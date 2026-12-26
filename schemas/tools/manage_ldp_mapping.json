@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "manage_ldp_mapping",
+  "type": "object",
+  "properties": {
+    "dst_address": {
+      "type": "string",
+      "minLength": 1
+    },
+    "label": {
+      "type": "integer",
+      "minimum": 16,
+      "maximum": 1048575
+    },
+    "nexthop": {
+      "type": "string",
+      "minLength": 1
+    },
+    "vrf": {
+      "type": "string",
+      "minLength": 1
+    },
+    "comment": {
+      "type": "string"
+    },
+    "disabled": {
+      "type": "boolean"
+    },
+    "direction": {
+      "type": "string",
+      "enum": ["local", "remote"]
+    },
+    "action": {
+      "type": "string",
+      "enum": ["add", "set", "remove"]
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$",
+      "description": "Stable .id from a fresh listing"
+    },
+    "confirm": {
+      "type": "boolean",
+      "description": "Set true after reviewing the target and impact"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+    }
+  },
+  "required": ["direction", "action", "confirm", "reason"]
+}

@@ -1,3 +1,4 @@
+import { rowOperation } from "./_row-operation";
 /** MPLS & LDP & Traffic Engineering — `/mpls`. */
 import { isRouterOS6 } from "../core/routeros-v6";
 import { z } from "zod";
@@ -247,6 +248,30 @@ export const mplsTools: ToolModule = [
       if (looksLikeError(result)) return `Failed to update MPLS settings: ${result}`;
       const details = await executeMikrotikCommand(`${menu} print`, ctx);
       return `MPLS settings updated successfully:\n\n${details}`;
+    },
+  }),
+  rowOperation({
+    name: "manage_ldp_mapping",
+    title: "Manage ldp mapping",
+    path: "/mpls ldp",
+    operation: "manage",
+    description:
+      "Manage static local or remote LDP mappings. Creation requires dst_address and label. Remote creation also needs nexthop. Refuse learned rows.",
+    fields: {
+      dst_address: z.string().trim().min(1).optional(),
+      label: z.number().int().min(16).max(1048575).optional(),
+      nexthop: z.string().trim().min(1).optional(),
+      vrf: z.string().trim().min(1).optional(),
+      comment: z.string().optional(),
+      disabled: z.boolean().optional(),
+    },
+    required: ["dst_address", "label"],
+    staticOnly: true,
+    paths: { local: "/mpls ldp local-mapping", remote: "/mpls ldp remote-mapping" },
+    validate: (a, op) => {
+      if (a.direction === "local" && a.nexthop) return "Local mappings cannot set nexthop.";
+      if (a.direction === "remote" && op === "add" && !a.nexthop)
+        return "Provide a remote nexthop.";
     },
   }),
 ];

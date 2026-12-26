@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.19.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1404,
+  "toolCount": 1405,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -16613,6 +16613,67 @@
             }
           }
         }
+      }
+    },
+    {
+      "name": "manage_ldp_mapping",
+      "title": "Manage ldp mapping",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Manage static local or remote LDP mappings. Creation requires dst_address and label. Remote creation also needs nexthop. Refuse learned rows. (/mpls ldp manage). Confirm the target. Refresh before retrying an unverified write.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "dst_address": {
+            "type": "string",
+            "minLength": 1
+          },
+          "label": {
+            "type": "integer",
+            "minimum": 16,
+            "maximum": 1048575
+          },
+          "nexthop": {
+            "type": "string",
+            "minLength": 1
+          },
+          "vrf": {
+            "type": "string",
+            "minLength": 1
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "direction": {
+            "type": "string",
+            "enum": ["local", "remote"]
+          },
+          "action": {
+            "type": "string",
+            "enum": ["add", "set", "remove"]
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "Set true after reviewing the target and impact"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+          }
+        },
+        "required": ["direction", "action", "confirm", "reason"]
       }
     },
     {

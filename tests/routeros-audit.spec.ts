@@ -844,3 +844,23 @@ test("update_vlan_interface preserves an explicit MVRP disable", async () => {
   expect(issued()).toContain("mvrp=no");
   expect(issued()).toContain("arp=local-proxy-arp");
 });
+
+test("manage_ldp_mapping builds the requested command", async () => {
+  command.mockResolvedValueOnce("*F");
+  await run("manage_ldp_mapping", {
+    action: "add",
+    confirm: true,
+    direction: "local",
+    dst_address: "192.0.2.0/24",
+    label: 101,
+  });
+  expect(issued()).toContain("local-mapping");
+  expect(issued()).toContain("label=101");
+});
+
+test("manage_ldp_mapping requires a stable ID for removal", async () => {
+  expect(
+    await run("manage_ldp_mapping", { action: "remove", confirm: true, direction: "local" }),
+  ).toContain("Error:");
+  expect(issued()).toBe("");
+});

@@ -774,7 +774,8 @@
         "add_mpls_ldp_interface",
         "get_mpls_forwarding_table",
         "list_mpls_traffic_eng",
-        "update_mpls_settings"
+        "update_mpls_settings",
+        "manage_ldp_mapping"
       ]
     },
     {
@@ -6265,6 +6266,14 @@
     },
     {
       "name": "update_mpls_settings",
+      "module": "mpls",
+      "group": "Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "manage_ldp_mapping",
       "module": "mpls",
       "group": "Routing",
       "noDevice": false,

@@ -14,6 +14,7 @@ description: "MPLS interfaces, LDP instances/neighbors, forwarding table, label 
 - [Get MPLS Forwarding Table & Label Bindings](#get_mpls_forwarding_table)
 - [List MPLS Traffic Engineering Tunnels & Paths](#list_mpls_traffic_eng)
 - [Update MPLS Settings](#update_mpls_settings)
+- [Manage ldp mapping](#manage_ldp_mapping)
 
 ## list_mpls_interfaces
 
@@ -118,3 +119,23 @@ Updates global MPLS settings (`/mpls settings set`).
 | `propagate_ttl`       | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 | `allow_fast_path`     | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 | `unset`               | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
+
+## manage_ldp_mapping
+
+**Manage ldp mapping** · Risk: **dangerous**
+
+Manage static local or remote LDP mappings. Creation requires dst_address and label. Remote creation also needs nexthop. Refuse learned rows. (/mpls ldp manage). Confirm the target. Refresh before retrying an unverified write.
+
+| Parameter     | Required | Definition                                                                                                                                                                        |
+| ------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dst_address` | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `label`       | No       | `{"type":"integer","minimum":16,"maximum":1048575}`                                                                                                                               |
+| `nexthop`     | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `vrf`         | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `comment`     | No       | `{"type":"string"}`                                                                                                                                                               |
+| `disabled`    | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `direction`   | Yes      | `{"type":"string","enum":["local","remote"]}`                                                                                                                                     |
+| `action`      | Yes      | `{"type":"string","enum":["add","set","remove"]}`                                                                                                                                 |
+| `id`          | No       | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                 |
+| `confirm`     | Yes      | Set true after reviewing the target and impact `{"type":"boolean"}`                                                                                                               |
+| `reason`      | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
