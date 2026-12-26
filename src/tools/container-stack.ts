@@ -20,32 +20,51 @@ const NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,40}$/;
 const ENV_KEY = /^[A-Za-z_][A-Za-z0-9_]{0,80}$/;
 const read = (ctx: ToolContext): ToolContext => ({ ...ctx, risk: "READ" });
 
-const serviceSchema = z.object({
-  name: z.string().regex(NAME).describe("Container name; also names its env list and mounts"),
-  image: z.string().min(1).describe("Image to pull, e.g. 'pihole/pihole:latest'"),
-  veth: z
-    .object({
-      name: z.string().regex(NAME),
-      address: z.string().describe("Address with prefix, e.g. '172.20.0.2/24'"),
-      gateway: z.string().describe("Gateway, e.g. '172.20.0.1'"),
-      bridge: z.string().optional().describe("Add the veth as a port of this existing bridge"),
-    })
-    .describe("The container's network interface, created when it does not exist"),
-  env: z.record(z.string().regex(ENV_KEY), z.string()).default({}),
-  mounts: z
-    .array(
-      z.object({
-        name: z.string().regex(NAME).describe("Mount name (used by older RouterOS versions)"),
-        src: z.string().min(1).describe("Path on the router, e.g. '/usb1/pihole/etc'"),
-        dst: z.string().min(1).describe("Path in the container, e.g. '/etc/pihole'"),
-      }),
-    )
-    .default([]),
-  root_dir: z.string().optional().describe("Where the image is unpacked, e.g. 'usb1/pihole/root'"),
-  cmd: z.string().optional(),
-  logging: z.boolean().default(true),
-  start_on_boot: z.boolean().default(true),
-});
+const archive = z
+  .string()
+  .max(240)
+  .regex(/^(?:[\w-][\w.-]*\/)*[\w-][\w.-]*\.(?:tar(?:\.gz|\.xz|\.zst)?|tgz)$/i);
+const serviceSchema = z
+  .object({
+    name: z.string().regex(NAME).describe("Container name; also names its env list and mounts"),
+    image: z
+      .string()
+      .min(1)
+      .optional()
+      .describe("Registry image to pull. Supply exactly one of image or file."),
+    file: archive
+      .optional()
+      .describe("Local image archive already on the router, instead of image."),
+    veth: z
+      .object({
+        name: z.string().regex(NAME),
+        address: z.string().describe("Address with prefix, e.g. '172.20.0.2/24'"),
+        gateway: z.string().describe("Gateway, e.g. '172.20.0.1'"),
+        bridge: z.string().optional().describe("Add the veth as a port of this existing bridge"),
+      })
+      .describe("The container's network interface, created when it does not exist"),
+    env: z.record(z.string().regex(ENV_KEY), z.string()).default({}),
+    mounts: z
+      .array(
+        z.object({
+          name: z.string().regex(NAME).describe("Mount name (used by older RouterOS versions)"),
+          src: z.string().min(1).describe("Path on the router, e.g. '/usb1/pihole/etc'"),
+          dst: z.string().min(1).describe("Path in the container, e.g. '/etc/pihole'"),
+        }),
+      )
+      .default([]),
+    root_dir: z
+      .string()
+      .optional()
+      .describe("Where the image is unpacked, e.g. 'usb1/pihole/root'"),
+    cmd: z.string().optional(),
+    logging: z.boolean().default(true),
+    start_on_boot: z.boolean().default(true),
+  })
+  .refine(
+    (s) => (s.image === undefined) !== (s.file === undefined),
+    "Choose exactly one image or file.",
+  );
 export type StackService = z.infer<typeof serviceSchema>;
 
 /** The commands for one service. `legacy` uses the setting names of older RouterOS. */
@@ -85,7 +104,8 @@ export function serviceCommands(service: StackService, legacy: boolean): string[
     );
   const add = new Cmd("/container add")
     .set("name", service.name)
-    .set("remote-image", service.image)
+    .opt("remote-image", service.image)
+    .opt("file", service.file)
     .set("interface", service.veth.name);
   if (Object.keys(service.env).length > 0) add.set(legacy ? "envlist" : "envlists", service.name);
   if (service.mounts.length > 0)
@@ -117,10 +137,6 @@ function lifecycle(row?: Record<string, string>) {
   const running = row.flags === "R" || /^(yes|true)$/.test(row.running ?? row[".running"]);
   return stopped === running ? "unknown" : stopped ? "stopped" : "running";
 }
-const archive = z
-  .string()
-  .max(240)
-  .regex(/^(?:[\w-][\w.-]*\/)*[\w-][\w.-]*\.(?:tar(?:\.gz|\.xz|\.zst)?|tgz)$/i);
 export const containerStackTools: ToolModule = [
   defineTool({
     name: "preview_container_cleanup",

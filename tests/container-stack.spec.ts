@@ -222,3 +222,17 @@ test("cleanup preview identifies shared storage and never fetches script bodies"
     expect(opts.maxMs).toBeLessThanOrEqual(3500);
   }
 });
+
+test("local stack archives exclude remote images and unsafe paths", async () => {
+  const schema = z.object(tool("deploy_container_stack").inputSchema);
+  const local = { ...pihole, image: undefined, file: "images/test.tar" };
+  expect(schema.safeParse({ services: [local] }).success).toBe(true);
+  expect(serviceCommands(local, false).at(-1)).toContain("file=images/test.tar");
+  expect(serviceCommands(local, false).at(-1)).not.toContain("remote-image");
+  for (const bad of [
+    { ...local, image: "image" },
+    { ...local, file: "../missing.tar" },
+    { ...local, file: undefined },
+  ])
+    expect(schema.safeParse({ services: [bad] }).success).toBe(false);
+});

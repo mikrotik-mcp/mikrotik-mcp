@@ -16,9 +16,15 @@
             "description": "Container name; also names its env list and mounts"
           },
           "image": {
+            "description": "Registry image to pull. Supply exactly one of image or file.",
             "type": "string",
-            "minLength": 1,
-            "description": "Image to pull, e.g. 'pihole/pihole:latest'"
+            "minLength": 1
+          },
+          "file": {
+            "description": "Local image archive already on the router, instead of image.",
+            "type": "string",
+            "maxLength": 240,
+            "pattern": "^(?:[\\w-][\\w.-]*\\/)*[\\w-][\\w.-]*\\.(?:tar(?:\\.gz|\\.xz|\\.zst)?|tgz)$"
           },
           "veth": {
             "type": "object",
@@ -95,7 +101,7 @@
             "type": "boolean"
           }
         },
-        "required": ["name", "image", "veth"]
+        "required": ["name", "veth"]
       }
     },
     "apply": {
