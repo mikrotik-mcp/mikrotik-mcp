@@ -14,14 +14,15 @@
       "maximum": 4294967295
     },
     "router_id": {
+      "description": "Before 7.20 only. On 7.20+ set router-id on the instance.",
       "type": "string"
     },
     "cluster_id": {
-      "description": "Route-reflector cluster ID (cluster-id)",
+      "description": "Before 7.20 only. On 7.20+ set cluster-id on the instance.",
       "type": "string"
     },
     "address_families": {
-      "description": "e.g. \"ip,ipv6\"",
+      "description": "RouterOS afi, e.g. \"ip,ipv6\"",
       "type": "string"
     },
     "hold_time": {
@@ -47,6 +48,7 @@
       "type": "string"
     },
     "output_filter": {
+      "description": "Routing filter chain for output.filter-chain",
       "type": "string"
     },
     "output_network": {

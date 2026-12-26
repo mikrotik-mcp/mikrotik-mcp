@@ -192,22 +192,22 @@ No tool-specific parameters.
 
 **Add BGP Template** · Risk: **write**
 
-Creates a BGP template (`/routing bgp template add`) to hold shared peer settings (AS, address-families, route filters, routing table) that multiple connections can inherit via their `templates` field, avoiding repetition across many peers. For `address_families` pass a comma-separated list, e.g. `"ip,ipv6"`. `input_filter`/`output_filter` reference `/routing filter` chain names. To create a peer that references this template use `add_bgp_connection`. To remove a template use `remove_bgp_template`. Returns success confirmation; verify with `list_bgp_templates`. Requires RouterOS v7 with the routing package.
+Creates a BGP template (`/routing bgp template add`) to hold shared peer settings (AS, AFI, route filters, routing table) that multiple connections can inherit via their `templates` field, avoiding repetition across many peers. For `address_families` pass a comma-separated list, e.g. `"ip,ipv6"`. `input_filter`/`output_filter` reference `/routing filter` chain names. To create a peer that references this template use `add_bgp_connection`. To remove a template use `remove_bgp_template`. Returns success confirmation; verify with `list_bgp_templates`. Requires RouterOS v7 with the routing package.
 
 | Parameter                  | Required | Definition                                                                                                   |
 | -------------------------- | -------- | ------------------------------------------------------------------------------------------------------------ |
 | `name`                     | Yes      | Template name `{"type":"string"}`                                                                            |
 | `as`                       | No       | Local AS number `{"type":"integer","minimum":1,"maximum":4294967295}`                                        |
-| `router_id`                | No       | `{"type":"string"}`                                                                                          |
-| `cluster_id`               | No       | Route-reflector cluster ID (cluster-id) `{"type":"string"}`                                                  |
-| `address_families`         | No       | e.g. "ip,ipv6" `{"type":"string"}`                                                                           |
+| `router_id`                | No       | Before 7.20 only. On 7.20+ set router-id on the instance. `{"type":"string"}`                                |
+| `cluster_id`               | No       | Before 7.20 only. On 7.20+ set cluster-id on the instance. `{"type":"string"}`                               |
+| `address_families`         | No       | RouterOS afi, e.g. "ip,ipv6" `{"type":"string"}`                                                             |
 | `hold_time`                | No       | e.g. "3m" or "180s" `{"type":"string"}`                                                                      |
 | `keepalive_time`           | No       | `{"type":"string"}`                                                                                          |
 | `multihop`                 | No       | Allow non-directly-connected peers `{"type":"boolean"}`                                                      |
 | `nexthop_choice`           | No       | default, force-self, or propagate `{"type":"string"}`                                                        |
 | `use_bfd`                  | No       | Use BFD for fast failure detection (use-bfd) `{"type":"boolean"}`                                            |
 | `input_filter`             | No       | `{"type":"string"}`                                                                                          |
-| `output_filter`            | No       | `{"type":"string"}`                                                                                          |
+| `output_filter`            | No       | Routing filter chain for output.filter-chain `{"type":"string"}`                                             |
 | `output_network`           | No       | Address list of networks to originate/advertise (output.network) `{"type":"string"}`                         |
 | `output_default_originate` | No       | Advertise a default route: never, if-installed, or always (output.default-originate) `{"type":"string"}`     |
 | `output_redistribute`      | No       | Comma list of route sources to redistribute, e.g. connected,static (output.redistribute) `{"type":"string"}` |

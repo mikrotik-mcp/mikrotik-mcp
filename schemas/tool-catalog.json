@@ -24364,7 +24364,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates a BGP template (`/routing bgp template add`) to hold shared peer settings (AS, address-families, route filters, routing table) that multiple connections can inherit via their `templates` field, avoiding repetition across many peers. For `address_families` pass a comma-separated list, e.g. `\"ip,ipv6\"`. `input_filter`/`output_filter` reference `/routing filter` chain names. To create a peer that references this template use `add_bgp_connection`. To remove a template use `remove_bgp_template`. Returns success confirmation; verify with `list_bgp_templates`. Requires RouterOS v7 with the routing package.",
+      "description": "Creates a BGP template (`/routing bgp template add`) to hold shared peer settings (AS, AFI, route filters, routing table) that multiple connections can inherit via their `templates` field, avoiding repetition across many peers. For `address_families` pass a comma-separated list, e.g. `\"ip,ipv6\"`. `input_filter`/`output_filter` reference `/routing filter` chain names. To create a peer that references this template use `add_bgp_connection`. To remove a template use `remove_bgp_template`. Returns success confirmation; verify with `list_bgp_templates`. Requires RouterOS v7 with the routing package.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -24380,14 +24380,15 @@
             "maximum": 4294967295
           },
           "router_id": {
+            "description": "Before 7.20 only. On 7.20+ set router-id on the instance.",
             "type": "string"
           },
           "cluster_id": {
-            "description": "Route-reflector cluster ID (cluster-id)",
+            "description": "Before 7.20 only. On 7.20+ set cluster-id on the instance.",
             "type": "string"
           },
           "address_families": {
-            "description": "e.g. \"ip,ipv6\"",
+            "description": "RouterOS afi, e.g. \"ip,ipv6\"",
             "type": "string"
           },
           "hold_time": {
@@ -24413,6 +24414,7 @@
             "type": "string"
           },
           "output_filter": {
+            "description": "Routing filter chain for output.filter-chain",
             "type": "string"
           },
           "output_network": {

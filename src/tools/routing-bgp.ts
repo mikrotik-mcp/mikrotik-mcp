@@ -537,7 +537,7 @@ export const routingBgpTools: ToolModule = [
     title: "Add BGP Template",
     annotations: WRITE,
     description:
-      "Creates a BGP template (`/routing bgp template add`) to hold shared peer settings (AS, address-families, " +
+      "Creates a BGP template (`/routing bgp template add`) to hold shared peer settings (AS, AFI, " +
       "route filters, routing table) that multiple connections can inherit via their `templates` field, avoiding " +
       'repetition across many peers. For `address_families` pass a comma-separated list, e.g. `"ip,ipv6"`. ' +
       "`input_filter`/`output_filter` reference `/routing filter` chain names. To create a peer that references " +
@@ -546,16 +546,22 @@ export const routingBgpTools: ToolModule = [
     inputSchema: {
       name: z.string().describe("Template name"),
       as: z.number().int().min(1).max(4294967295).optional().describe("Local AS number"),
-      router_id: z.string().optional(),
-      cluster_id: z.string().optional().describe("Route-reflector cluster ID (cluster-id)"),
-      address_families: z.string().optional().describe('e.g. "ip,ipv6"'),
+      router_id: z
+        .string()
+        .optional()
+        .describe("Before 7.20 only. On 7.20+ set router-id on the instance."),
+      cluster_id: z
+        .string()
+        .optional()
+        .describe("Before 7.20 only. On 7.20+ set cluster-id on the instance."),
+      address_families: z.string().optional().describe('RouterOS afi, e.g. "ip,ipv6"'),
       hold_time: z.string().optional().describe('e.g. "3m" or "180s"'),
       keepalive_time: z.string().optional(),
       multihop: z.boolean().optional().describe("Allow non-directly-connected peers"),
       nexthop_choice: z.string().optional().describe("default, force-self, or propagate"),
       use_bfd: z.boolean().optional().describe("Use BFD for fast failure detection (use-bfd)"),
       input_filter: z.string().optional(),
-      output_filter: z.string().optional(),
+      output_filter: z.string().optional().describe("Routing filter chain for output.filter-chain"),
       output_network: z
         .string()
         .optional()
@@ -578,19 +584,22 @@ export const routingBgpTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Adding BGP template: ${a.name}`);
+      const modern = await explicitInstances(ctx.device);
+      if (modern && (a.router_id !== undefined || a.cluster_id !== undefined))
+        return "Error: Configure router ID and cluster ID on the BGP instance.";
       const cmd = new Cmd("/routing bgp template add")
         .set("name", a.name)
         .opt("as", a.as)
         .opt("router-id", a.router_id)
         .opt("cluster-id", a.cluster_id)
-        .opt("address-families", a.address_families)
+        .opt("afi", a.address_families)
         .opt("hold-time", a.hold_time)
         .opt("keepalive-time", a.keepalive_time)
         .bool("multihop", a.multihop)
         .opt("nexthop-choice", a.nexthop_choice)
         .bool("use-bfd", a.use_bfd)
         .opt("input.filter", a.input_filter)
-        .opt("output.filter", a.output_filter)
+        .opt("output.filter-chain", a.output_filter)
         .opt("output.network", a.output_network)
         .opt("output.default-originate", a.output_default_originate)
         .opt("output.redistribute", a.output_redistribute)

@@ -106,3 +106,9 @@ test("update_bgp_connection builds the requested command", async () => {
   expect(issued()).toContain("instance=edge");
   expect(issued()).toContain("remote.ttl=3");
 });
+
+test("add_bgp_template builds the requested command", async () => {
+  await run("add_bgp_template", { name: "test", address_families: "ip", output_filter: "egress" });
+  expect(issued()).toContain("afi=ip");
+  expect(issued()).toContain("output.filter-chain=egress");
+});
