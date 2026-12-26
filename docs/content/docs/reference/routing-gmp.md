@@ -20,7 +20,7 @@ No tool-specific parameters.
 
 **List GMP Group Memberships** · Risk: **read**
 
-Lists GMP group membership records (`/routing gmp group`) — returns the multicast groups currently joined per interface as learned from downstream IGMP (IPv4) or MLD (IPv6) reports; the source of truth for which segments want which groups, used by PIM-SM and IGMP-proxy for forwarding decisions. For per-interface querier role and timer state use list_gmp_interfaces. Accepts optional filters: interface_filter (exact interface name) and group_filter (regex match on multicast group address). Read-only; requires RouterOS v7 with the routing/multicast package.
+Read configured GMP multicast receivers from /routing gmp. This is local configuration, not downstream live membership or querier state.
 
 | Parameter          | Required | Definition                                                     |
 | ------------------ | -------- | -------------------------------------------------------------- |

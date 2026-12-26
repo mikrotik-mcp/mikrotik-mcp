@@ -143,3 +143,10 @@ test("list_gmp_interfaces builds the requested command", async () => {
   expect(issued()).toContain("gmp");
   expect(issued()).toContain("print");
 });
+
+test("list_gmp_group_memberships builds the requested command", async () => {
+  await run("list_gmp_group_memberships", {});
+  expect(issued()).toContain("/routing");
+  expect(issued()).toContain("gmp");
+  expect(issued()).toContain("print");
+});
