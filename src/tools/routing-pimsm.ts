@@ -99,7 +99,7 @@ export const routingPimsmTools: ToolModule = [
       ctx.info(`Adding PIM-SM instance: ${a.name}`);
       const cmd = new Cmd("/routing pimsm instance add")
         .set("name", a.name)
-        .opt("afi", a.afi === "ipv4" ? "ip" : a.afi)
+        .opt("afi", a.afi === "ip" ? "ipv4" : a.afi)
         .opt("vrf", a.vrf)
         .opt("rp-set", a.rp_set)
         .opt("ssm-range", a.ssm_range)

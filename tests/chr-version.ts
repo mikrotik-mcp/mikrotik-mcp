@@ -8,6 +8,9 @@ export const reportDir = `.cache/chr-test/${version}`;
 // These are observed responses of the stock v6 image, including parser
 // incompatibilities in our tools. They are never counted as successful reads.
 const v6Errors: Record<string, string> = {
+  list_pimsm_rps: "is not available on this device",
+  list_gmp_interfaces: "is not available on this device",
+  list_gmp_group_memberships: "is not available on this device",
   inspect_routeros_command: "Could not inspect this path",
   list_ipv6_nat_rules: "bad command name nat",
   list_back_to_home_users: "bad command name back-to-home-user",

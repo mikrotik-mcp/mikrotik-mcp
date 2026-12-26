@@ -116,7 +116,8 @@ test("add_bgp_template builds the requested command", async () => {
 
 test("add_pimsm_instance builds the requested command", async () => {
   await run("add_pimsm_instance", { name: "edge", afi: "ipv4" });
-  expect(issued()).toContain("afi=ip");
+  await run("add_pimsm_instance", { name: "default" });
+  expect(issued().match(/afi=ipv4\b/g)).toHaveLength(2);
 });
 
 test("list_pimsm_rps builds the requested command", async () => {
