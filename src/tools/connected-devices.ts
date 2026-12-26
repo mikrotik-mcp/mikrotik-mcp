@@ -546,13 +546,15 @@ export async function blockDevice(
     return { ok: true, message: `Device ${mac} is already blocked.` };
   }
   const label = `${BLOCK_TAG}: ${mac}${comment ? ` (${comment})` : ""}`;
+  const rules = (await executeMikrotikCommand("/ip firewall filter print count-only", ctx)).trim();
+  if (!/^\d+$/.test(rules)) return { ok: false, message: "Cannot verify firewall rule count." };
   for (const chain of ["forward", "input"]) {
     const cmd = new Cmd("/ip firewall filter add")
       .set("chain", chain)
       .set("src-mac-address", mac)
       .set("action", "drop")
       .set("comment", label)
-      .raw("place-before=0")
+      .opt("place-before", rules === "0" && chain === "forward" ? undefined : 0)
       .build();
     const out = await executeMikrotikCommand(cmd, ctx);
     if (looksLikeError(out))

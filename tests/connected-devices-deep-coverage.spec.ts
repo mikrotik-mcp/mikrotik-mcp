@@ -65,13 +65,17 @@ test("bulk traffic reports counter failure while retaining queue limits", async 
 });
 
 test("block failure stops before later firewall and DHCP writes", async () => {
-  command.mockResolvedValueOnce("0").mockResolvedValueOnce("failure: denied");
+  command
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("failure: denied");
   expect(await blockDevice(ctx, "aa-bb-cc-dd-ee-ff")).toMatchObject({
     ok: false,
     message: "Failed to add forward block rule: failure: denied",
   });
-  expect(issued()).toHaveLength(2);
-  expect(issued()[1]).toContain("chain=forward");
+  expect(issued()).toHaveLength(3);
+  expect(issued()[2]).not.toContain("place-before");
+  expect(issued()[2]).toContain("chain=forward");
 });
 
 test("allow failure preserves DHCP block state; IP pin failure prevents address write", async () => {
