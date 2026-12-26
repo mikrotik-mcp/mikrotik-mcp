@@ -3,6 +3,13 @@
   "title": "add_ospf_interface_template",
   "type": "object",
   "properties": {
+    "use_bfd": {
+      "type": "boolean"
+    },
+    "place_before": {
+      "type": "string",
+      "pattern": "^\\*[0-9A-Fa-f]+$"
+    },
     "area": {
       "type": "string",
       "description": "OSPF area name to attach matched interfaces to"

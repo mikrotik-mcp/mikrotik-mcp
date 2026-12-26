@@ -399,6 +399,12 @@ export const routingOspfTools: ToolModule = [
       "Requires the area to already exist (add_ospf_area). " +
       "Returns the new template id (e.g. '*2') if RouterOS echoes one; use list_ospf_interface_templates to verify.",
     inputSchema: {
+      use_bfd: z.boolean().optional(),
+      place_before: z
+        .string()
+        .regex(/^\*[0-9A-Fa-f]+$/)
+        .optional(),
+
       area: z.string().describe("OSPF area name to attach matched interfaces to"),
       interfaces: z.string().optional().describe("Interface or interface-list name"),
       networks: z
@@ -467,6 +473,8 @@ export const routingOspfTools: ToolModule = [
       ctx.info(`Adding OSPF interface template for area ${a.area}`);
       const cmd = new Cmd("/routing ospf interface-template add")
         .set("area", a.area)
+        .bool("use-bfd", a.use_bfd)
+        .opt("place-before", a.place_before)
         .opt("interfaces", a.interfaces)
         .opt("networks", a.networks)
         .opt("cost", a.cost)

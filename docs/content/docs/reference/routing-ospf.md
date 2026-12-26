@@ -170,6 +170,8 @@ Bind interfaces or network prefixes to an OSPF area (`/routing ospf interface-te
 
 | Parameter             | Required | Definition                                                                                                    |
 | --------------------- | -------- | ------------------------------------------------------------------------------------------------------------- |
+| `use_bfd`             | No       | `{"type":"boolean"}`                                                                                          |
+| `place_before`        | No       | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                             |
 | `area`                | Yes      | OSPF area name to attach matched interfaces to `{"type":"string"}`                                            |
 | `interfaces`          | No       | Interface or interface-list name `{"type":"string"}`                                                          |
 | `networks`            | No       | Network prefix(es) to enable OSPF on, e.g. "10.0.0.0/24" `{"type":"string"}`                                  |

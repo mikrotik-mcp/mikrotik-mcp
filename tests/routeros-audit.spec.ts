@@ -711,3 +711,8 @@ test("update_hotspot_user builds the requested command", async () => {
   await run("update_hotspot_user", { id: "*A", confirm: true, address: "192.0.2.1" });
   expect(issued()).toContain("address=192.0.2.1");
 });
+
+test("add_ospf_interface_template builds the requested command", async () => {
+  await run("add_ospf_interface_template", { area: "backbone", use_bfd: true });
+  expect(issued()).toContain("use-bfd=yes");
+});
