@@ -436,7 +436,7 @@ export async function checkExtended(client: Client, q: Query) {
       "/ipv6 dhcp-client add interface=chr-client request=prefix pool-name=lab disabled=no",
     );
     const client_id = await id("/ipv6 dhcp-client find where interface=chr-client");
-    // A new v6 client can remain stopped while its link-local address initializes.
+    // Both versions can report a stopped client while the link-local address initializes.
     const ready = () =>
       expect
         .poll(() => q(":put [/ipv6 dhcp-client get [find where interface=chr-client] status]"), {
@@ -444,9 +444,9 @@ export async function checkExtended(client: Client, q: Query) {
           interval: 500,
         })
         .toMatch(/^(searching|bound)/);
-    if (v6) await ready();
+    await ready();
     await call("renew_ipv6_dhcp_client", { client_id }, /renew requested/);
-    if (v6) await ready();
+    await ready();
     await call("release_ipv6_dhcp_client", { client_id }, /released/);
     await call("setup_port_knock", {
       sequence: [13781, 13782, 13783],
