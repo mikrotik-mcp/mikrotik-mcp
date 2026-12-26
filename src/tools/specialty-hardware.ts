@@ -104,25 +104,47 @@ export const specialtyHardwareTools: ToolModule = [
     title: "Update RouterBOARD LCD Settings",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Configures front-panel LCD settings (`/system lcd set`) — enabled, read-only-mode, backlight-timeout.",
+      "Configures front-panel LCD settings (`/lcd set` or legacy `/system lcd set`). Send the PIN separately. To hide it on the device, include hide_pin_number=true.",
     inputSchema: {
       enabled: z.boolean().optional(),
       read_only_mode: z.boolean().optional(),
       backlight_timeout: z.string().optional().describe("e.g. '30m' or 'never'"),
-      pin: z.string().optional(),
+      pin: z.string().min(1).optional().describe("LCD PIN for /lcd pin set"),
+      hide_pin_number: z.boolean().optional().describe("Hide the PIN on modern LCDs"),
     },
     async handler(a, ctx) {
-      ctx.info("Updating /system lcd");
-      const cmd = new Cmd("/system lcd set")
+      const settings =
+        a.enabled !== undefined ||
+        a.read_only_mode !== undefined ||
+        a.backlight_timeout !== undefined;
+      const pinChange = a.pin !== undefined || a.hide_pin_number !== undefined;
+      if (pinChange && settings) return "Error: Set the LCD PIN separately.";
+      if (!settings && !pinChange) return "No updates specified.";
+      const probe = await executeMikrotikCommand("/lcd print", ctx);
+      const legacy = commandUnsupported(probe);
+      if (!legacy && looksLikeError(probe)) return "Error: Cannot inspect the LCD.";
+      const menu = legacy ? "/system lcd" : "/lcd";
+      if (pinChange) {
+        if (legacy && a.hide_pin_number !== undefined)
+          return "Error: PIN visibility requires /lcd pin support.";
+        const cmd = legacy
+          ? new Cmd("/system lcd set").opt("pin", a.pin)
+          : new Cmd("/lcd pin set")
+              .opt("pin-number", a.pin)
+              .bool("hide-pin-number", a.hide_pin_number);
+        const result = await executeMikrotikCommand(cmd.build(), ctx);
+        return looksLikeError(result)
+          ? "Error: LCD PIN update failed."
+          : "LCD PIN update accepted.";
+      }
+      const cmd = new Cmd(`${menu} set`)
         .bool("enabled", a.enabled)
         .bool("read-only-mode", a.read_only_mode)
-        .opt("backlight-timeout", a.backlight_timeout)
-        .opt("pin", a.pin)
-        .build();
-      if (cmd === "/system lcd set") return "No updates specified.";
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to update LCD settings: ${result}`;
-      const details = await executeMikrotikCommand("/system lcd print", ctx);
+        .opt("backlight-timeout", a.backlight_timeout);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      if (looksLikeError(result)) return "Error: LCD settings update failed.";
+      const details = await executeMikrotikCommand(`${menu} print`, ctx);
+      if (looksLikeError(details)) return "Error: Cannot verify LCD settings.";
       return `LCD settings updated successfully:\n\n${details}`;
     },
   }),

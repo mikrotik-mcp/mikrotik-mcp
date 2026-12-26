@@ -344,6 +344,10 @@ function fixture(name: string) {
     }
   }
   if (name === "set_ip_service") delete input.available_from;
+  if (name === "update_system_lcd") {
+    delete input.pin;
+    delete input.hide_pin_number;
+  }
   if (name === "update_netwatch")
     return tool.handler({ host: "example.org", type: "icmp", packet_count: 5 } as never, ctx);
   if (name === "update_bgp_connection") {

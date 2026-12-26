@@ -14,7 +14,13 @@
       "type": "string"
     },
     "pin": {
-      "type": "string"
+      "description": "LCD PIN for /lcd pin set",
+      "type": "string",
+      "minLength": 1
+    },
+    "hide_pin_number": {
+      "description": "Hide the PIN on modern LCDs",
+      "type": "boolean"
     }
   }
 }

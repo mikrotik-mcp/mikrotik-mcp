@@ -46156,7 +46156,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Configures front-panel LCD settings (`/system lcd set`) — enabled, read-only-mode, backlight-timeout.",
+      "description": "Configures front-panel LCD settings (`/lcd set` or legacy `/system lcd set`). Send the PIN separately. To hide it on the device, include hide_pin_number=true.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -46172,7 +46172,13 @@
             "type": "string"
           },
           "pin": {
-            "type": "string"
+            "description": "LCD PIN for /lcd pin set",
+            "type": "string",
+            "minLength": 1
+          },
+          "hide_pin_number": {
+            "description": "Hide the PIN on modern LCDs",
+            "type": "boolean"
           }
         }
       }

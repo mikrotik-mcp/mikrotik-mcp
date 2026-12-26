@@ -1013,7 +1013,10 @@ describe("Priorities 3 & 4: ZeroTier, IP Storage, Partitions, IoT/LoRa/GPS/UPS, 
       await getTool(specialtyHardwareTools, "get_system_lcd").handler({} as never, ctx),
     ).toContain("page0");
 
-    command.mockResolvedValueOnce("").mockResolvedValueOnce("read-only-mode: yes");
+    command
+      .mockResolvedValueOnce("enabled: yes")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("read-only-mode: yes");
     expect(
       await getTool(specialtyHardwareTools, "update_system_lcd").handler(
         { read_only_mode: true } as never,

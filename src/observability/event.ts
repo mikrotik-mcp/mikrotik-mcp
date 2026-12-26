@@ -93,7 +93,7 @@ export function riskOf(a: ToolAnnotations | undefined): Risk {
 
 /** Keys whose values are secrets and must never be stored verbatim. */
 const CREDENTIAL_KEY =
-  /password|passwd|passphrase|secret|private[-_]?key|pre[-_]?shared|psk|token|credential|authorization|cookie|api[-_]?key|(?:^|[-_])(?:pass|pwd)$/i;
+  /password|passwd|passphrase|secret|private[-_]?key|pre[-_]?shared|psk|token|credential|authorization|cookie|api[-_]?key|(?:^|[-_])(?:pass|pwd|pin(?:[-_]number)?)$/i;
 /** The marker {@link redact} substitutes for any secret value. */
 export const REDACTED = "«redacted»";
 
@@ -127,6 +127,10 @@ export function redactAuditText(text: string): string {
     /* RouterOS output and partial JSON are handled as text below. */
   }
   return redactSecrets(text)
+    .replace(
+      /(\bpin(?:[-_]number)?["']?\s*[:=]\s*)("(?:\\[\s\S]|[^"\\])*(?:"|$)|[^\s,;}]+)/gi,
+      `$1${REDACTED}`,
+    )
     .replace(
       /-----BEGIN [^-]*PRIVATE KEY-----[\s\S]*?(?:-----END [^-]*PRIVATE KEY-----|$)/g,
       REDACTED,

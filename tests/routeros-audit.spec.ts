@@ -1,4 +1,5 @@
 import { beforeEach, expect, test, vi } from "vite-plus/test";
+import { redact, redactAuditText } from "../src/observability/event";
 import { z } from "zod";
 import { moduleCatalog } from "../src/tools";
 import type { ToolContext } from "../src/core/context";
@@ -1137,4 +1138,19 @@ test("get_system_lcd reads the modern and legacy pages menus", async () => {
   command.mockResolvedValueOnce("bad command name lcd");
   await run("get_system_lcd", {});
   expect(issued()).toContain("/system lcd page print");
+});
+
+test("update_system_lcd probes before writing and keeps PIN responses private", async () => {
+  expect(redact({ pin: "0123" })).not.toEqual({ pin: "0123" });
+  expect(redactAuditText('/lcd pin set pin-number="0123"')).not.toContain("0123");
+  expect(await run("update_system_lcd", { pin: "0123", enabled: true })).toContain("separately");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("enabled: yes").mockResolvedValueOnce("failure: 0123");
+  expect(await run("update_system_lcd", { pin: "0123", hide_pin_number: true })).not.toContain(
+    "0123",
+  );
+  expect(issued()).toContain("/lcd pin set pin-number=0123 hide-pin-number=yes");
+  command.mockResolvedValueOnce("bad command name lcd");
+  await run("update_system_lcd", { enabled: false });
+  expect(issued()).toContain("/system lcd set enabled=no");
 });

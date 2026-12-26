@@ -53,14 +53,15 @@ No tool-specific parameters.
 
 **Update RouterBOARD LCD Settings** · Risk: **write-idempotent**
 
-Configures front-panel LCD settings (`/system lcd set`) — enabled, read-only-mode, backlight-timeout.
+Configures front-panel LCD settings (`/lcd set` or legacy `/system lcd set`). Send the PIN separately. To hide it on the device, include hide_pin_number=true.
 
-| Parameter           | Required | Definition                                |
-| ------------------- | -------- | ----------------------------------------- |
-| `enabled`           | No       | `{"type":"boolean"}`                      |
-| `read_only_mode`    | No       | `{"type":"boolean"}`                      |
-| `backlight_timeout` | No       | e.g. '30m' or 'never' `{"type":"string"}` |
-| `pin`               | No       | `{"type":"string"}`                       |
+| Parameter           | Required | Definition                                                 |
+| ------------------- | -------- | ---------------------------------------------------------- |
+| `enabled`           | No       | `{"type":"boolean"}`                                       |
+| `read_only_mode`    | No       | `{"type":"boolean"}`                                       |
+| `backlight_timeout` | No       | e.g. '30m' or 'never' `{"type":"string"}`                  |
+| `pin`               | No       | LCD PIN for /lcd pin set `{"type":"string","minLength":1}` |
+| `hide_pin_number`   | No       | Hide the PIN on modern LCDs `{"type":"boolean"}`           |
 
 ## list_special_logins
 
