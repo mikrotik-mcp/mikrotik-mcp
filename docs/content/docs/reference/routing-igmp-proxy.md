@@ -14,6 +14,7 @@ description: "IGMP proxy settings, interfaces and forwarding cache (`/routing ig
 - [Enable or Disable IGMP Proxy Interface](#set_igmp_proxy_interface_enabled)
 - [List IGMP Proxy Multicast Forwarding Cache](#list_igmp_proxy_mfc)
 - [Add igmp proxy mfc](#add_igmp_proxy_mfc)
+- [Update igmp proxy mfc](#update_igmp_proxy_mfc)
 
 ## get_igmp_proxy_settings
 
@@ -118,3 +119,21 @@ Add one static multicast forwarding rule. Dynamic rows are excluded (/routing ig
 | `disabled`              | No       | `{"type":"boolean"}`                                                                                                                                                              |
 | `confirm`               | Yes      | Set true after reviewing the target and impact `{"type":"boolean"}`                                                                                                               |
 | `reason`                | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
+
+## update_igmp_proxy_mfc
+
+**Update igmp proxy mfc** · Risk: **dangerous**
+
+Update one static multicast forwarding rule. Dynamic rows are excluded (/routing igmp-proxy mfc set). Confirm the target. Refresh before retrying an unverified write.
+
+| Parameter               | Required | Definition                                                                                                                                                                                                                                                   |
+| ----------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `group`                 | No       | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}`                                                                                 |
+| `source`                | No       | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}`                                                                                 |
+| `upstream_interface`    | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `downstream_interfaces` | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `disabled`              | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `unset`                 | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
+| `id`                    | Yes      | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                                                                                            |
+| `confirm`               | Yes      | Set true after reviewing the target and impact `{"type":"boolean"}`                                                                                                                                                                                          |
+| `reason`                | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}`                                                                            |

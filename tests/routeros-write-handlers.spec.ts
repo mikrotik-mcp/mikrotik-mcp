@@ -197,6 +197,7 @@ const cases = moduleCatalog.flatMap((module) => {
     if (!tool.inputSchema) return [];
     const args = argsFor(tool.inputSchema);
     if (!args) return [];
+    if (tool.name === "update_igmp_proxy_mfc") args.disabled = true;
     return [
       {
         name: tool.name,

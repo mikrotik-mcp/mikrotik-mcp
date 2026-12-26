@@ -744,3 +744,27 @@ test("add_igmp_proxy_mfc refuses unconfirmed writes", async () => {
   ).toContain("Error:");
   expect(command).not.toHaveBeenCalled();
 });
+
+test("update_igmp_proxy_mfc builds the requested command", async () => {
+  await run("update_igmp_proxy_mfc", {
+    confirm: true,
+    id: "*A",
+    group: "239.1.1.1",
+    source: "192.0.2.1",
+    upstream_interface: "wan",
+  });
+  expect(issued()).toContain("group=239.1.1.1");
+});
+
+test("update_igmp_proxy_mfc refuses unconfirmed writes", async () => {
+  expect(
+    await run("update_igmp_proxy_mfc", {
+      id: "*A",
+      group: "239.1.1.1",
+      source: "192.0.2.1",
+      upstream_interface: "wan",
+      confirm: false,
+    }),
+  ).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+});

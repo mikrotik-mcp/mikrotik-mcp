@@ -261,4 +261,19 @@ export const routingIgmpProxyTools: ToolModule = [
     },
     staticOnly: true,
   }),
+  rowOperation({
+    name: "update_igmp_proxy_mfc",
+    title: "Update igmp proxy mfc",
+    path: "/routing igmp-proxy mfc",
+    operation: "set",
+    description: "Update one static multicast forwarding rule. Dynamic rows are excluded",
+    fields: {
+      group: z.ipv4().optional(),
+      source: z.ipv4().optional(),
+      upstream_interface: z.string().trim().min(1).optional(),
+      downstream_interfaces: z.string().trim().min(1).optional(),
+      disabled: z.boolean().optional(),
+    },
+    staticOnly: true,
+  }),
 ];
