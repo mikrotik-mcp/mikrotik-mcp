@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "manage_zerotier_controller",
+  "type": "object",
+  "properties": {
+    "instance": {
+      "type": "string",
+      "minLength": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ip_range": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ip6_range": {
+      "type": "string",
+      "minLength": 1
+    },
+    "mtu": {
+      "type": "integer",
+      "minimum": 1280,
+      "maximum": 10000
+    },
+    "broadcast": {
+      "type": "boolean"
+    },
+    "multicast_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 65535
+    },
+    "private": {
+      "type": "boolean"
+    },
+    "disabled": {
+      "type": "boolean"
+    },
+    "comment": {
+      "type": "string"
+    },
+    "action": {
+      "type": "string",
+      "enum": ["add", "set", "remove"]
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$",
+      "description": "Stable .id from a fresh listing"
+    },
+    "confirm": {
+      "type": "boolean",
+      "description": "Set true after reviewing the target and impact"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+    }
+  },
+  "required": ["action", "confirm", "reason"]
+}

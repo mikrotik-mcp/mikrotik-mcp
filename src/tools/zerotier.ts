@@ -1,3 +1,4 @@
+import { rowOperation } from "./_row-operation";
 import {
   DANGEROUS,
   DESTRUCTIVE,
@@ -237,6 +238,31 @@ export const zerotierTools: ToolModule = [
       if ((await executeMikrotikCommand(post.build(), ctx)).trim() !== "1")
         return "Error: Could not verify member authorization.";
       return "Member authorization verified.";
+    },
+  }),
+  rowOperation({
+    name: "manage_zerotier_controller",
+    title: "Manage zerotier controller",
+    path: "/zerotier controller",
+    operation: "manage",
+    description:
+      "Manage a ZeroTier controller network. Creation requires name and instance. Explicitly review network privacy and routes.",
+    fields: {
+      instance: z.string().trim().min(1).optional(),
+      name: z.string().trim().min(1).optional(),
+      ip_range: z.string().trim().min(1).optional(),
+      ip6_range: z.string().trim().min(1).optional(),
+      mtu: z.number().int().min(1280).max(10000).optional(),
+      broadcast: z.boolean().optional(),
+      multicast_limit: z.number().int().min(0).max(65535).optional(),
+      private: z.boolean().optional(),
+      disabled: z.boolean().optional(),
+      comment: z.string().optional(),
+    },
+    required: ["instance", "name"],
+    validate: (a, op) => {
+      if (op === "add" && a.private !== true)
+        return "New networks must be private. Review member access before enabling.";
     },
   }),
 ];

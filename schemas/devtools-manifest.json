@@ -625,7 +625,8 @@
         "update_zerotier_interface",
         "remove_zerotier_interface",
         "list_zerotier_controller",
-        "manage_zerotier_member"
+        "manage_zerotier_member",
+        "manage_zerotier_controller"
       ]
     },
     {
@@ -5661,6 +5662,14 @@
     },
     {
       "name": "manage_zerotier_member",
+      "module": "zerotier",
+      "group": "VPN",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "manage_zerotier_controller",
       "module": "zerotier",
       "group": "VPN",
       "noDevice": false,

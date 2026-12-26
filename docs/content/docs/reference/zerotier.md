@@ -12,6 +12,7 @@ description: "ZeroTier instances, network interfaces, peers, and self-hosted con
 - [Remove ZeroTier Interface](#remove_zerotier_interface)
 - [List ZeroTier Self-Hosted Controller & Members](#list_zerotier_controller)
 - [Change one ZeroTier controller member](#manage_zerotier_member)
+- [Manage zerotier controller](#manage_zerotier_controller)
 
 ## list_zerotier
 
@@ -106,3 +107,26 @@ Authorize or deauthorize a single existing ZeroTier member. Confirm the network 
 | `authorized`     | Yes      | `{"type":"boolean"}`                                                                                                                                                              |
 | `confirm_target` | Yes      | Repeat authorize or revoke, network ID and node address separated by spaces. `{"type":"string"}`                                                                                  |
 | `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
+
+## manage_zerotier_controller
+
+**Manage zerotier controller** · Risk: **dangerous**
+
+Manage a ZeroTier controller network. Creation requires name and instance. Explicitly review network privacy and routes. (/zerotier controller manage). Confirm the target. Refresh before retrying an unverified write.
+
+| Parameter         | Required | Definition                                                                                                                                                                        |
+| ----------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `instance`        | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `name`            | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `ip_range`        | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `ip6_range`       | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `mtu`             | No       | `{"type":"integer","minimum":1280,"maximum":10000}`                                                                                                                               |
+| `broadcast`       | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `multicast_limit` | No       | `{"type":"integer","minimum":0,"maximum":65535}`                                                                                                                                  |
+| `private`         | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `disabled`        | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `comment`         | No       | `{"type":"string"}`                                                                                                                                                               |
+| `action`          | Yes      | `{"type":"string","enum":["add","set","remove"]}`                                                                                                                                 |
+| `id`              | No       | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                 |
+| `confirm`         | Yes      | Set true after reviewing the target and impact `{"type":"boolean"}`                                                                                                               |
+| `reason`          | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
