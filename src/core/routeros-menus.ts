@@ -346,6 +346,8 @@ export const moveMenus = [
   "/routing/rule",
 ] as const;
 export const monitorMenus = [
+  "/interface/ethernet/switch/l3hw-settings",
+  "/interface/ethernet/switch/qos",
   "/interface/bridge",
   "/interface/bridge/msti",
   "/interface/bridge/port",

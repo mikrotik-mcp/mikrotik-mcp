@@ -1053,3 +1053,13 @@ test("move_switch_rule confirms adjacency by stable id", async () => {
   command.mockResolvedValueOnce("*B\n*A").mockResolvedValueOnce("").mockResolvedValueOnce("*B\n*A");
   expect(await run("move_switch_rule", data)).toContain("not confirmed");
 });
+
+test("monitor_routeros_item reads singleton switch counters once", async () => {
+  for (const suffix of ["l3hw-settings", "qos"]) {
+    const menu = `/interface/ethernet/switch/${suffix}`;
+    expect(await run("monitor_routeros_item", { menu, id: "*A" })).toContain("no item ID");
+    await run("monitor_routeros_item", { menu });
+    expect(issued()).toContain(`/interface ethernet switch ${suffix} monitor once`);
+  }
+  expect(command).toHaveBeenCalledTimes(2);
+});

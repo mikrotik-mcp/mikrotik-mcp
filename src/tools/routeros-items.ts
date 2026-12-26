@@ -51,6 +51,8 @@ const monitorInput = {
   id: stableId.optional(),
 };
 const singletonMenus = new Set<string>([
+  "/interface/ethernet/switch/l3hw-settings",
+  "/interface/ethernet/switch/qos",
   "/ip/traffic-flow",
   "/queue",
   "/radius/incoming",
@@ -313,7 +315,7 @@ export const itemTools: ToolModule = [
     title: "Read one RouterOS monitor snapshot",
     annotations: READ,
     description:
-      "Read one bounded monitor once sample. Omit id for /ip/traffic-flow, /queue, /radius/incoming, /system/resource, /user-manager. For all other supported menus provide exactly one .id. For an OpenVPN client use monitor_ovpn_client.",
+      "Read one bounded monitor once sample. Omit id for /interface/ethernet/switch/l3hw-settings, /interface/ethernet/switch/qos, /ip/traffic-flow, /queue, /radius/incoming, /system/resource, /user-manager. For all other supported menus provide exactly one .id. For an OpenVPN client use monitor_ovpn_client.",
     inputSchema: monitorInput,
     async handler({ menu, id }, ctx) {
       const path = cliMenu(menu);
