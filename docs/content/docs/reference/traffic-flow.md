@@ -40,6 +40,9 @@ Configures `/ip traffic-flow` — enable/disable export, choose interfaces, and 
 
 | Parameter               | Required | Definition                                                                     |
 | ----------------------- | -------- | ------------------------------------------------------------------------------ |
+| `packet_sampling`       | No       | `{"type":"boolean"}`                                                           |
+| `sampling_interval`     | No       | `{"type":"integer","minimum":1,"maximum":4294967295}`                          |
+| `sampling_space`        | No       | `{"type":"integer","minimum":0,"maximum":4294967295}`                          |
 | `enabled`               | No       | Turn flow export on or off `{"type":"boolean"}`                                |
 | `interfaces`            | No       | Interface list, or "all" (default). e.g. "ether1,bridge" `{"type":"string"}`   |
 | `cache_entries`         | No       | Flow cache size, e.g. "4k", "16k" — bound on device memory `{"type":"string"}` |

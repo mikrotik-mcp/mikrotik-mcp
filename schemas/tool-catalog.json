@@ -49789,6 +49789,19 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "packet_sampling": {
+            "type": "boolean"
+          },
+          "sampling_interval": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4294967295
+          },
+          "sampling_space": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          },
           "enabled": {
             "description": "Turn flow export on or off",
             "type": "boolean"

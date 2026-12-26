@@ -785,3 +785,13 @@ test("remove_igmp_proxy_mfc refuses unconfirmed writes", async () => {
   ).toContain("Error:");
   expect(command).not.toHaveBeenCalled();
 });
+
+test("set_traffic_flow_settings builds the requested command", async () => {
+  await run("set_traffic_flow_settings", {
+    packet_sampling: true,
+    sampling_interval: 50,
+    sampling_space: 5,
+  });
+  expect(issued()).toContain("packet-sampling=yes");
+  expect(issued()).toContain("sampling-interval=50");
+});

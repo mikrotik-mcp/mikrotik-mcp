@@ -165,6 +165,10 @@ export const trafficFlowTools: ToolModule = [
       "`cache_entries` bounds device memory — raise it on a busy router that reports dropped flows. " +
       "Enabling export alone does nothing until a collector target exists (add_traffic_flow_target).",
     inputSchema: {
+      packet_sampling: z.boolean().optional(),
+      sampling_interval: z.number().int().min(1).max(4294967295).optional(),
+      sampling_space: z.number().int().min(0).max(4294967295).optional(),
+
       enabled: z.boolean().optional().describe("Turn flow export on or off"),
       interfaces: z
         .string()
@@ -182,6 +186,9 @@ export const trafficFlowTools: ToolModule = [
       const cmd = new Cmd("/ip traffic-flow set");
       if (a.enabled !== undefined) cmd.raw(`enabled=${yesno(a.enabled)}`);
       cmd
+        .bool("packet-sampling", a.packet_sampling)
+        .opt("sampling-interval", a.sampling_interval)
+        .opt("sampling-space", a.sampling_space)
         .opt("interfaces", a.interfaces)
         .opt("cache-entries", a.cache_entries)
         .opt("active-flow-timeout", a.active_flow_timeout)
