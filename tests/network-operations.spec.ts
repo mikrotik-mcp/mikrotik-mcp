@@ -127,3 +127,39 @@ test("diagnose_client_access handles scoped evidence", async () => {
   expect(r.next).toContain("blocked");
   expect(r.lease[0]).not.toHaveProperty("secret");
 });
+
+test("diagnose_dual_stack handles scoped evidence", async () => {
+  expect(await run("diagnose_dual_stack", { service_alias: "unknown" })).toContain("Error:");
+  const { getConfig } = await import("../src/core/runtime");
+  getConfig().serviceProbes.targets.demo = {
+    host: "demo.test",
+    kind: "https",
+    port: 443,
+    path: "/",
+    addresses: ["192.0.2.1", "2001:db8::1"],
+  };
+  getConfig().serviceProbes.targets.ip = {
+    host: "192.0.2.1",
+    kind: "https",
+    port: 443,
+    path: "/",
+    addresses: ["192.0.2.1"],
+  };
+  command.mockResolvedValueOnce('{"status":"finished","code":204}');
+  const check = await json("diagnose_dual_stack", {
+    service_alias: "ip",
+    vantage_points: ["router"],
+  });
+  expect(check.router.map((x: { status: string }) => x.status)).toEqual([
+    "HTTPS passed",
+    "no answer",
+  ]);
+  expect(command.mock.calls[0]?.[0]).toContain("check-certificate=yes");
+  const { probeFamilies } = await import("../src/tools/operations/probe");
+  const r = await probeFamilies("demo", 500, ["ipv4", "ipv6"], {
+    resolve: async () => ["192.0.2.1", "2001:db8::1"],
+    connect: async (t, ip) => ({ ok: !(ip.includes(":") && t.kind === "tls"), detail: "" }),
+  });
+  expect(r[0]?.first_failure).toBeNull();
+  expect(r[1]?.first_failure).toBe("tls");
+});

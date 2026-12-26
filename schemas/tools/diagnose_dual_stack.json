@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "diagnose_dual_stack",
+  "type": "object",
+  "properties": {
+    "service_alias": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+    },
+    "vantage_points": {
+      "default": ["host"],
+      "minItems": 1,
+      "maxItems": 2,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["host", "router"]
+      }
+    },
+    "tables": {
+      "default": ["main"],
+      "description": "Router HTTPS checks use main or a matching enabled VRF",
+      "minItems": 1,
+      "maxItems": 4,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_.-]{1,63}$"
+      }
+    },
+    "families": {
+      "default": ["ipv4", "ipv6"],
+      "minItems": 1,
+      "maxItems": 2,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["ipv4", "ipv6"]
+      }
+    },
+    "timeout_ms": {
+      "default": 2000,
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 5000
+    }
+  },
+  "required": ["service_alias"]
+}

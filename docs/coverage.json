@@ -1,6 +1,6 @@
 {
   "version": "7.19.0",
-  "toolCount": 1421,
+  "toolCount": 1422,
   "moduleCount": 196,
   "dashboardCount": 61,
   "modules": [
@@ -88,7 +88,8 @@
         "audit_vlan_path",
         "preflight_management_access",
         "explain_route_selection",
-        "diagnose_client_access"
+        "diagnose_client_access",
+        "diagnose_dual_stack"
       ]
     },
     {

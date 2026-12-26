@@ -11,6 +11,7 @@ description: "Network troubleshooting, coverage measurement and hardware operati
 - [Preflight management access](#preflight_management_access)
 - [Explain route selection](#explain_route_selection)
 - [Diagnose client access](#diagnose_client_access)
+- [Diagnose dual-stack service access](#diagnose_dual_stack)
 
 ## audit_routeros_coverage
 
@@ -101,3 +102,17 @@ Correlate a single client with current v7 DHCP/ARP or IPv6 neighbor evidence, Wi
 | `client_ip`      | No       | `{"anyOf":[{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"},{"type":"string","format":"ipv6","pattern":"^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}\|([0-9a-fA-F]{1,4}:){1,7}:\|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}\|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}\|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}\|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}\|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}\|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})\|:((:[0-9a-fA-F]{1,4}){1,7}\|:))$"}]}` |
 | `service_alias`  | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `address_family` | No       | `{"default":"auto","type":"string","enum":["auto","ipv4","ipv6"]}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+
+## diagnose_dual_stack
+
+**Diagnose dual-stack service access** · Risk: **read**
+
+Test an administrator-approved service alias from the MCP host. Pin the full approved DNS answer set, then run one TCP, TLS and HTTPS check per requested family up to the configured probe type. Optionally compare pinned router HTTPS HEAD results per VRF. DNS comes from the MCP host. No client delivery inference.
+
+| Parameter        | Required | Definition                                                                                                                                                                          |
+| ---------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `service_alias`  | Yes      | `{"type":"string","pattern":"^[a-zA-Z0-9_-]{1,64}$"}`                                                                                                                               |
+| `vantage_points` | No       | `{"default":["host"],"minItems":1,"maxItems":2,"type":"array","items":{"type":"string","enum":["host","router"]}}`                                                                  |
+| `tables`         | No       | Router HTTPS checks use main or a matching enabled VRF `{"default":["main"],"minItems":1,"maxItems":4,"type":"array","items":{"type":"string","pattern":"^[A-Za-z0-9_.-]{1,63}$"}}` |
+| `families`       | No       | `{"default":["ipv4","ipv6"],"minItems":1,"maxItems":2,"type":"array","items":{"type":"string","enum":["ipv4","ipv6"]}}`                                                             |
+| `timeout_ms`     | No       | `{"default":2000,"type":"integer","minimum":100,"maximum":5000}`                                                                                                                    |
