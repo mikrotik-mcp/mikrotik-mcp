@@ -28,7 +28,7 @@ test.each([
     await run("manage_bgp_session", { ...input, confirm_target: `${action} *A ${value}` }),
   ).toContain("accepted");
   expect(command.mock.calls.at(-1)?.[0]).toBe(
-    `/routing bgp session ${action} numbers=*A ${key.replace("_", "-")}=${value}`,
+    `/routing bgp session ${action} numbers=*A ${key === "afi" ? "address-family" : key.replace("_", "-")}=${value}`,
   );
 });
 test("BGP export refuses conflicting flags and existing files", async () => {
