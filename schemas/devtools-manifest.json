@@ -121,7 +121,8 @@
         "diff_routeros_capabilities",
         "audit_vlan_path",
         "preflight_management_access",
-        "explain_route_selection"
+        "explain_route_selection",
+        "diagnose_client_access"
       ]
     },
     {
@@ -3450,6 +3451,14 @@
     },
     {
       "name": "explain_route_selection",
+      "module": "routeros-operations",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "diagnose_client_access",
       "module": "routeros-operations",
       "group": "System & Ops",
       "noDevice": false,

@@ -116,3 +116,14 @@ test("explain_route_selection handles scoped evidence", async () => {
   expect(r.best[0].gateway).toBe("vpn");
   expect(r.status).toBe("active");
 });
+
+test("diagnose_client_access handles scoped evidence", async () => {
+  command
+    .mockResolvedValueOnce(
+      '[{"mac-address":"AA:BB:CC:DD:EE:FF","block-access":true,"secret":"omit"}]',
+    )
+    .mockResolvedValue("[]");
+  const r = await json("diagnose_client_access", { client_ip: "192.0.2.1" });
+  expect(r.next).toContain("blocked");
+  expect(r.lease[0]).not.toHaveProperty("secret");
+});
