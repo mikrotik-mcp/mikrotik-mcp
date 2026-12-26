@@ -62,6 +62,15 @@ async function updateMangleRule(
     fragment?: boolean;
     icmp_options?: string;
     ipv4_options?: string;
+    in_bridge_port?: string;
+    in_bridge_port_list?: string;
+    out_bridge_port?: string;
+    out_bridge_port_list?: string;
+    tos?: string;
+    tls_host?: string;
+    ingress_priority?: string;
+    realm?: string;
+    sniff_id?: string;
     limit?: string;
     dst_limit?: string;
     content?: string;
@@ -140,6 +149,15 @@ async function updateMangleRule(
   if (a.fragment !== undefined) updates.push(`fragment=${a.fragment ? "yes" : "no"}`);
   put("icmp-options", a.icmp_options);
   put("ipv4-options", a.ipv4_options);
+  put("in-bridge-port", a.in_bridge_port);
+  put("in-bridge-port-list", a.in_bridge_port_list);
+  put("out-bridge-port", a.out_bridge_port);
+  put("out-bridge-port-list", a.out_bridge_port_list);
+  put("tos", a.tos);
+  put("tls-host", a.tls_host);
+  put("ingress-priority", a.ingress_priority);
+  put("realm", a.realm);
+  put("sniff-id", a.sniff_id);
   put("limit", a.limit);
   put("dst-limit", a.dst_limit);
   put("content", a.content);
@@ -577,6 +595,16 @@ export const firewallMangleTools: ToolModule = [
       'Pass "" (empty string) for an optional field to clear it. ' +
       "Returns the updated rule's full detail.",
     inputSchema: {
+      in_bridge_port: z.string().trim().min(1).optional(),
+      in_bridge_port_list: z.string().trim().min(1).optional(),
+      out_bridge_port: z.string().trim().min(1).optional(),
+      out_bridge_port_list: z.string().trim().min(1).optional(),
+      tos: z.string().trim().min(1).optional(),
+      tls_host: z.string().trim().min(1).optional(),
+      ingress_priority: z.string().trim().min(1).optional(),
+      realm: z.string().trim().min(1).optional(),
+      sniff_id: z.string().trim().min(1).optional(),
+
       unset: unsetProperties,
       rule_id: z.string(),
       chain: z.string().optional(),
