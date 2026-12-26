@@ -3,6 +3,9 @@
   "title": "update_vlan_interface",
   "type": "object",
   "properties": {
+    "mvrp": {
+      "type": "boolean"
+    },
     "unset": {
       "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
       "type": "array",
@@ -48,7 +51,7 @@
     },
     "arp": {
       "type": "string",
-      "enum": ["enabled", "disabled", "proxy-arp", "reply-only"]
+      "enum": ["enabled", "disabled", "proxy-arp", "reply-only", "local-proxy-arp"]
     },
     "arp_timeout": {
       "type": "string"

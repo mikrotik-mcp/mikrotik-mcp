@@ -838,3 +838,9 @@ test("create_vlan_interface builds the requested command", async () => {
   });
   expect(issued()).toContain("mvrp=yes");
 });
+
+test("update_vlan_interface preserves an explicit MVRP disable", async () => {
+  await run("update_vlan_interface", { name: "vlan100", mvrp: false, arp: "local-proxy-arp" });
+  expect(issued()).toContain("mvrp=no");
+  expect(issued()).toContain("arp=local-proxy-arp");
+});

@@ -9385,11 +9385,14 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Modifies properties of an existing VLAN sub-interface (`/interface vlan set [find name=\"...\"]`). Accepts any subset of the create parameters; omit fields to leave them unchanged. Supply the current `name` from `list_vlan_interfaces` or `get_vlan_interface`; use `new_name` to rename the interface. For creating a new VLAN interface use `create_vlan_interface`; to permanently delete use `remove_vlan_interface`. Returns the updated interface's full detail after applying the change. ARP mode accepts: enabled, disabled, proxy-arp, reply-only.",
+      "description": "Modifies properties of an existing VLAN sub-interface (`/interface vlan set [find name=\"...\"]`). Accepts any subset of the create parameters; omit fields to leave them unchanged. Supply the current `name` from `list_vlan_interfaces` or `get_vlan_interface`; use `new_name` to rename the interface. For creating a new VLAN interface use `create_vlan_interface`; to permanently delete use `remove_vlan_interface`. Returns the updated interface's full detail after applying the change. ARP modes include enabled, disabled, proxy-arp, local-proxy-arp and reply-only.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "mvrp": {
+            "type": "boolean"
+          },
           "unset": {
             "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
             "type": "array",
@@ -9435,7 +9438,7 @@
           },
           "arp": {
             "type": "string",
-            "enum": ["enabled", "disabled", "proxy-arp", "reply-only"]
+            "enum": ["enabled", "disabled", "proxy-arp", "reply-only", "local-proxy-arp"]
           },
           "arp_timeout": {
             "type": "string"

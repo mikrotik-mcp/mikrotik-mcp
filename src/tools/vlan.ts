@@ -151,8 +151,9 @@ export const vlanTools: ToolModule = [
       " Supply the current `name` from `list_vlan_interfaces` or `get_vlan_interface`; use `new_name` to rename the interface." +
       " For creating a new VLAN interface use `create_vlan_interface`; to permanently delete use `remove_vlan_interface`." +
       " Returns the updated interface's full detail after applying the change." +
-      " ARP mode accepts: enabled, disabled, proxy-arp, reply-only.",
+      " ARP modes include enabled, disabled, proxy-arp, local-proxy-arp and reply-only.",
     inputSchema: {
+      mvrp: z.boolean().optional(),
       unset: unsetProperties,
       name: z.string().describe("Current name of the VLAN interface to update"),
       new_name: interfaceName().optional().describe("Rename the interface to this (no spaces)."),
@@ -166,7 +167,7 @@ export const vlanTools: ToolModule = [
         .optional()
         .describe("RouterOS 7.25+ forced VLAN interface MAC address"),
       use_service_tag: z.boolean().optional(),
-      arp: ArpMode.exclude(["local-proxy-arp"]).optional(),
+      arp: ArpMode.optional(),
       arp_timeout: z.string().optional(),
       loop_protect: LoopProtect.optional().describe("Loop protection: default, on, off"),
       loop_protect_disable_time: z
@@ -185,6 +186,7 @@ export const vlanTools: ToolModule = [
         .opt("vlan-id", a.vlan_id)
         .opt("interface", a.interface)
         .opt("comment", a.comment)
+        .bool("mvrp", a.mvrp)
         .bool("disabled", a.disabled)
         .opt("mtu", a.mtu)
         .opt("forced-mac-address", a.forced_mac_address)
