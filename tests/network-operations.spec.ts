@@ -336,3 +336,19 @@ test("explain_wifi_provisioning handles scoped evidence", async () => {
   expect(r.candidates[0].unresolved).toContain("supported-bands");
   expect(JSON.stringify(r)).not.toContain("secret");
 });
+
+test("trace_wifi_roaming handles scoped evidence", async () => {
+  const x = { mac: "AA:BB:CC:DD:EE:FF", ssid: "g" };
+  const r = await json("trace_wifi_roaming", {
+    client_mac: x.mac,
+    ssid: "g",
+    from: 0,
+    to: 200,
+    samples: [
+      { ...x, at: 100, ap: "b", vlan_id: 2 },
+      { ...x, at: 10, ap: "a", vlan_id: 1 },
+    ],
+  });
+  expect(r.transitions[0].vlan_changed).toBe(true);
+  expect(r.outage_ms).toBeNull();
+});

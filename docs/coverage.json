@@ -1,6 +1,6 @@
 {
   "version": "7.19.0",
-  "toolCount": 1435,
+  "toolCount": 1436,
   "moduleCount": 196,
   "dashboardCount": 61,
   "modules": [
@@ -102,7 +102,8 @@
         "verify_wan_recovery",
         "diagnose_vpn_peer",
         "trace_subscriber_session",
-        "explain_wifi_provisioning"
+        "explain_wifi_provisioning",
+        "trace_wifi_roaming"
       ]
     },
     {

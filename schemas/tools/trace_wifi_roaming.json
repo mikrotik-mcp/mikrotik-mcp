@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "trace_wifi_roaming",
+  "type": "object",
+  "properties": {
+    "client_mac": {
+      "type": "string",
+      "format": "mac",
+      "pattern": "^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+    },
+    "ssid": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "from": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 8640000000000000,
+      "description": "Unix epoch milliseconds"
+    },
+    "to": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 8640000000000000,
+      "description": "Unix epoch milliseconds"
+    },
+    "samples": {
+      "maxItems": 4096,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8640000000000000,
+            "description": "Unix epoch milliseconds"
+          },
+          "mac": {
+            "type": "string",
+            "format": "mac",
+            "pattern": "^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+          },
+          "ssid": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "ap": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "rssi": {
+            "type": "number",
+            "minimum": -150,
+            "maximum": 0
+          },
+          "vlan_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4094
+          },
+          "authentication": {
+            "type": "string",
+            "enum": ["ok", "failed", "pending"]
+          }
+        },
+        "required": ["at", "mac", "ssid", "ap"]
+      }
+    }
+  },
+  "required": ["client_mac", "ssid", "from", "to", "samples"]
+}
