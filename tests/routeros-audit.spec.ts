@@ -130,3 +130,9 @@ test("add_pimsm_rp builds the requested command", async () => {
   expect(issued()).toContain("static-rp");
   expect(issued()).toContain("add");
 });
+
+test("remove_pimsm_rp builds the requested command", async () => {
+  await run("remove_pimsm_rp", { rp_id: "*A" });
+  expect(issued()).toContain("static-rp");
+  expect(issued()).toContain("remove");
+});

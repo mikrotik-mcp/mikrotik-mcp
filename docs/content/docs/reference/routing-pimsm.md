@@ -122,7 +122,7 @@ Register a static Rendezvous Point (RP) for a multicast group range (`/routing p
 
 **Remove PIM-SM Rendezvous Point** · Risk: **destructive**
 
-Remove a static PIM-SM Rendezvous Point entry (`/routing pimsm rp`) by its `.id`, stopping the router from treating that address as the shared-tree root for the associated multicast group range. The rp_id (e.g. '*1') comes from list_pimsm_rps. To remove an interface template instead use remove_pimsm_interface_template; to tear down the whole PIM instance use remove_pimsm_instance. Confirms success or returns the RouterOS error on failure.
+Remove a static PIM-SM Rendezvous Point entry (`/routing pimsm static-rp`) by its `.id`, stopping the router from treating that address as the shared-tree root for the associated multicast group range. The rp_id (e.g. '*1') comes from list_pimsm_rps. To remove an interface template instead use remove_pimsm_interface_template; to tear down the whole PIM instance use remove_pimsm_instance. Confirms success or returns the RouterOS error on failure.
 
 | Parameter | Required | Definition                           |
 | --------- | -------- | ------------------------------------ |

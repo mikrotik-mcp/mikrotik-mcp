@@ -340,7 +340,7 @@ export const routingPimsmTools: ToolModule = [
     title: "Remove PIM-SM Rendezvous Point",
     annotations: DESTRUCTIVE,
     description:
-      "Remove a static PIM-SM Rendezvous Point entry (`/routing pimsm rp`) by its `.id`, stopping the router " +
+      "Remove a static PIM-SM Rendezvous Point entry (`/routing pimsm static-rp`) by its `.id`, stopping the router " +
       "from treating that address as the shared-tree root for the associated multicast group range. " +
       "The rp_id (e.g. '*1') comes from list_pimsm_rps. " +
       "To remove an interface template instead use remove_pimsm_interface_template; " +
@@ -350,7 +350,7 @@ export const routingPimsmTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info(`Removing PIM-SM RP ${a.rp_id}`);
       const result = await executeMikrotikCommand(
-        `/routing pimsm rp remove ${quoteValue(a.rp_id)}`,
+        `/routing pimsm static-rp remove ${quoteValue(a.rp_id)}`,
         ctx,
       );
       if (commandUnsupported(result)) return UNSUPPORTED;
