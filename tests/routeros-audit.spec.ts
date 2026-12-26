@@ -864,3 +864,19 @@ test("manage_ldp_mapping requires a stable ID for removal", async () => {
   ).toContain("Error:");
   expect(issued()).toBe("");
 });
+
+test("manage_ldp_neighbor builds the requested command", async () => {
+  command.mockResolvedValueOnce("*F");
+  await run("manage_ldp_neighbor", {
+    action: "add",
+    confirm: true,
+    transport: "192.0.2.2",
+    send_targeted: true,
+  });
+  expect(issued()).toContain("send-targeted=yes");
+});
+
+test("manage_ldp_neighbor requires a stable ID for removal", async () => {
+  expect(await run("manage_ldp_neighbor", { action: "remove", confirm: true })).toContain("Error:");
+  expect(issued()).toBe("");
+});

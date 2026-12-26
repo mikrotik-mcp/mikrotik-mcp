@@ -274,4 +274,20 @@ export const mplsTools: ToolModule = [
         return "Provide a remote nexthop.";
     },
   }),
+  rowOperation({
+    name: "manage_ldp_neighbor",
+    title: "Manage ldp neighbor",
+    path: "/mpls ldp neighbor",
+    operation: "manage",
+    description:
+      "Manage static LDP neighbors. Creation requires a transport address. Dynamic neighbors cannot be edited.",
+    fields: {
+      transport: z.string().trim().min(1).optional(),
+      send_targeted: z.boolean().optional(),
+      comment: z.string().optional(),
+      disabled: z.boolean().optional(),
+    },
+    required: ["transport"],
+    staticOnly: true,
+  }),
 ];

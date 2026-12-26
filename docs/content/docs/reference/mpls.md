@@ -15,6 +15,7 @@ description: "MPLS interfaces, LDP instances/neighbors, forwarding table, label 
 - [List MPLS Traffic Engineering Tunnels & Paths](#list_mpls_traffic_eng)
 - [Update MPLS Settings](#update_mpls_settings)
 - [Manage ldp mapping](#manage_ldp_mapping)
+- [Manage ldp neighbor](#manage_ldp_neighbor)
 
 ## list_mpls_interfaces
 
@@ -139,3 +140,20 @@ Manage static local or remote LDP mappings. Creation requires dst_address and la
 | `id`          | No       | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                 |
 | `confirm`     | Yes      | Set true after reviewing the target and impact `{"type":"boolean"}`                                                                                                               |
 | `reason`      | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
+
+## manage_ldp_neighbor
+
+**Manage ldp neighbor** · Risk: **dangerous**
+
+Manage static LDP neighbors. Creation requires a transport address. Dynamic neighbors cannot be edited. (/mpls ldp neighbor manage). Confirm the target. Refresh before retrying an unverified write.
+
+| Parameter       | Required | Definition                                                                                                                                                                        |
+| --------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `transport`     | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `send_targeted` | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `comment`       | No       | `{"type":"string"}`                                                                                                                                                               |
+| `disabled`      | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `action`        | Yes      | `{"type":"string","enum":["add","set","remove"]}`                                                                                                                                 |
+| `id`            | No       | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                 |
+| `confirm`       | Yes      | Set true after reviewing the target and impact `{"type":"boolean"}`                                                                                                               |
+| `reason`        | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
