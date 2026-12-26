@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.19.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1443,
+  "toolCount": 1444,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -3625,6 +3625,45 @@
           }
         },
         "required": ["table"]
+      }
+    },
+    {
+      "name": "read_gpio_state",
+      "title": "Read GPIO state",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Read one analog or digital channel by name. At most ten timestamped samples. Only signal and direction fields are projected. No scripts, switching outputs or changing sensor calibration.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["analog", "digital"]
+          },
+          "samples": {
+            "default": 1,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "interval_ms": {
+            "default": 250,
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 1000
+          }
+        },
+        "required": ["channel", "kind"]
       }
     },
     {

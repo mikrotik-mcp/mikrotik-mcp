@@ -27,6 +27,7 @@ import { manageSwitchQosMap } from "./manage-switch-qos-map";
 import { manageZerotierMembership } from "./manage-zerotier-membership";
 import { manageSwitchTxQueue } from "./manage-switch-tx-queue";
 import { inspectSwitchAcl } from "./inspect-switch-acl";
+import { readGpioState } from "./read-gpio-state";
 export const operations: ToolModule = [
   auditRouterosCoverage,
   diffRouterosCapabilities,
@@ -56,4 +57,5 @@ export const operations: ToolModule = [
   manageZerotierMembership,
   manageSwitchTxQueue,
   inspectSwitchAcl,
+  readGpioState,
 ];

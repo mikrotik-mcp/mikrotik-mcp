@@ -468,3 +468,10 @@ test("inspect_switch_acl handles scoped evidence", async () => {
     { name: "p" },
   ]);
 });
+
+test("read_gpio_state handles scoped evidence", async () => {
+  command.mockResolvedValueOnce('[{"name":"pin1","input":0,"script":"private"}]');
+  const r = await json("read_gpio_state", { channel: "pin1", kind: "digital" });
+  expect(r.samples[0].state.input).toBe("0");
+  expect(r.samples[0].state).not.toHaveProperty("script");
+});

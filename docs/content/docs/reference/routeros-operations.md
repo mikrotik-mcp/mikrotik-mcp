@@ -33,6 +33,7 @@ description: "Network troubleshooting, coverage measurement and hardware operati
 - [Manage ZeroTier controller membership](#manage_zerotier_membership)
 - [Manage a switch transmit queue](#manage_switch_tx_queue)
 - [Inspect hardware switch ACLs](#inspect_switch_acl)
+- [Read GPIO state](#read_gpio_state)
 
 ## audit_routeros_coverage
 
@@ -464,3 +465,16 @@ Read a bounded ACL or policer projection on supporting switch chips. This is the
 | `id`      | No       | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                     |
 | `fields`  | No       | `{"minItems":1,"maxItems":24,"type":"array","items":{"type":"string","minLength":1,"maxLength":128}}` |
 | `limit`   | No       | `{"default":64,"type":"integer","minimum":1,"maximum":128}`                                           |
+
+## read_gpio_state
+
+**Read GPIO state** · Risk: **read**
+
+Read one analog or digital channel by name. At most ten timestamped samples. Only signal and direction fields are projected. No scripts, switching outputs or changing sensor calibration.
+
+| Parameter     | Required | Definition                                                      |
+| ------------- | -------- | --------------------------------------------------------------- |
+| `channel`     | Yes      | `{"type":"string","minLength":1,"maxLength":128}`               |
+| `kind`        | Yes      | `{"type":"string","enum":["analog","digital"]}`                 |
+| `samples`     | No       | `{"default":1,"type":"integer","minimum":1,"maximum":10}`       |
+| `interval_ms` | No       | `{"default":250,"type":"integer","minimum":100,"maximum":1000}` |

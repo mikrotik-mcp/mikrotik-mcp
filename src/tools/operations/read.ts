@@ -57,7 +57,13 @@ export async function table(
           .filter(([k, v]) => allowed.has(k) && v != null)
           .map(([k, v]) => [
             k,
-            Array.isArray(v) ? v.join(",") : typeof v === "object" ? "" : String(v),
+            Array.isArray(v)
+              ? v.join(",")
+              : typeof v === "string"
+                ? v
+                : typeof v === "number" || typeof v === "boolean"
+                  ? String(v)
+                  : "",
           ]),
       ),
     );

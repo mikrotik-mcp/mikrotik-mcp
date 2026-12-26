@@ -144,7 +144,8 @@
         "manage_switch_qos_map",
         "manage_zerotier_membership",
         "manage_switch_tx_queue",
-        "inspect_switch_acl"
+        "inspect_switch_acl",
+        "read_gpio_state"
       ]
     },
     {
@@ -3657,6 +3658,14 @@
     },
     {
       "name": "inspect_switch_acl",
+      "module": "routeros-operations",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "read_gpio_state",
       "module": "routeros-operations",
       "group": "System & Ops",
       "noDevice": false,
