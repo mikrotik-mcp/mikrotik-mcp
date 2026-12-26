@@ -3,11 +3,62 @@
   "title": "read_routeros_table",
   "type": "object",
   "properties": {
+    "fields": {
+      "description": "Subset of the menu's public field names. Omit for all allowed fields.",
+      "minItems": 1,
+      "maxItems": 64,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "id": {
+      "description": "Match one stable .id before pagination",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
+    "filters": {
+      "description": "Exact matches on public fields, joined by AND before pagination",
+      "minItems": 1,
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "minLength": 1
+          },
+          "value": {
+            "type": "string",
+            "maxLength": 512
+          }
+        },
+        "required": ["field", "value"],
+        "additionalProperties": false
+      }
+    },
+    "order_by": {
+      "description": "Sort this page ascending by one selected field. Offset follows router order.",
+      "type": "string",
+      "minLength": 1
+    },
     "menu": {
       "type": "string",
       "enum": [
         "/tool/apptraffic/stats/categories",
         "/zerotier/peer/hint",
+        "/interface/ethernet/switch/rule",
+        "/ip/media",
+        "/mpls/ldp/local-mapping",
+        "/mpls/ldp/remote-mapping",
+        "/mpls/ldp/neighbor",
+        "/routing/igmp-proxy/mfc",
+        "/user-manager/profile",
+        "/user-manager/router",
+        "/user-manager/limitation",
+        "/zerotier/controller",
         "/interface/ethernet/switch/egress-vlan-translation",
         "/interface/ethernet/switch/ingress-vlan-translation",
         "/interface/ethernet/switch/host",
@@ -20,6 +71,8 @@
         "/ip/cloud/back-to-home-file",
         "/routing/bfd/authentication",
         "/routing/bgp/evpn/esi",
+        "/system/ptp/port",
+        "/system/ptp/status",
         "/system/ptp",
         "/system/resource/irq/rps",
         "/caps-man/rates",

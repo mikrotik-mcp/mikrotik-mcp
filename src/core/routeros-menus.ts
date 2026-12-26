@@ -4,6 +4,17 @@ export const inventoryFields = {
     "category,bytes-in,bytes-out,percent-in,percent-out,bytes-in-hour,bytes-out-hour",
   "/zerotier/peer/hint": "instance,identity,addresses,disabled",
   // Optional hardware and package menus in the MikroTik CLI manual.
+  "/interface/ethernet/switch/rule": "switch,ports,vlan-id,protocol,disabled,comment",
+  "/ip/media": "path,interface,friendly-name,allowed-ip,allowed-hostname,disabled",
+  "/mpls/ldp/local-mapping": "vrf,dst-address,label,dynamic,disabled",
+  "/mpls/ldp/remote-mapping": "vrf,dst-address,label,nexthop,dynamic,disabled",
+  "/mpls/ldp/neighbor": "transport,send-targeted,dynamic,disabled",
+  "/routing/igmp-proxy/mfc":
+    "group,source,upstream-interface,downstream-interfaces,dynamic,disabled",
+  "/user-manager/profile": "name,validity,starts-when,override-shared-users",
+  "/user-manager/router": "name,address,protocol,coa-port",
+  "/user-manager/limitation": "name,rate-limit-rx,rate-limit-tx,transfer-limit,uptime-limit",
+  "/zerotier/controller": "name,instance,network,private,broadcast,mtu,ip-range,disabled",
 
   "/interface/ethernet/switch/egress-vlan-translation":
     "ports,service-vid,customer-vid,new-service-vid,new-customer-vid,swap-vids",
@@ -19,6 +30,9 @@ export const inventoryFields = {
   "/ip/cloud/back-to-home-file": "path,allow-uploads,expires,downloads",
   "/routing/bfd/authentication": "keyring,key-id,type,transmit-after,accept-before",
   "/routing/bgp/evpn/esi": "esi,bond,peers,bds",
+  "/system/ptp/port":
+    "ptp,interface,role,announce-interval,sync-interval,delay-interval,pdelay-interval,vlan-id",
+  "/system/ptp/status": "interface,state,delay,port-nr,as-capable,neigh-freq-drift",
   "/system/ptp": "name,priority1,priority2,delay-mode,transport,profile,domain,ptp-mode",
   "/system/resource/irq/rps": "interface,disabled",
   "/caps-man/rates":

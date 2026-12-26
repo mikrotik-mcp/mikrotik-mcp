@@ -1063,3 +1063,49 @@ test("monitor_routeros_item reads singleton switch counters once", async () => {
   }
   expect(command).toHaveBeenCalledTimes(2);
 });
+
+test("read_routeros_table bounds and projects filtered PTP rows before local page sorting", async () => {
+  const args = {
+    menu: "/system/ptp/port",
+    fields: ["interface"],
+    order_by: "interface",
+    filters: [{ field: "role", value: "slave" }],
+  };
+  command.mockResolvedValueOnce(
+    JSON.stringify({
+      total: 2,
+      rows: [
+        { interface: "ether10", secret: "leak" },
+        { interface: "ether2", role: "slave" },
+      ],
+    }),
+  );
+  const result = JSON.parse(z.string().parse(await run("read_routeros_table", args)));
+  expect(result.rows).toEqual([{ interface: "ether2" }, { interface: "ether10" }]);
+  expect(issued()).toContain('find where role="slave"');
+  expect(issued()).toContain("proplist=interface ");
+  await run("read_routeros_table", {
+    menu: "/system/ptp/status",
+    id: "*A",
+    filters: [{ field: "state", value: 'a";$x' }],
+    count_only: true,
+  });
+  expect(issued()).toContain('print count-only where state="a\\";\\$x" and .id=*A');
+});
+
+test("read_routeros_table rejects unavailable fields before SSH", async () => {
+  for (const extra of [
+    { fields: ["secret"] },
+    { order_by: "role" },
+    { filters: [{ field: "name;:put", value: "x" }] },
+  ]) {
+    expect(
+      await run("read_routeros_table", {
+        menu: "/system/ptp/port",
+        fields: ["interface"],
+        ...extra,
+      }),
+    ).toContain("Error:");
+  }
+  expect(command).not.toHaveBeenCalled();
+});

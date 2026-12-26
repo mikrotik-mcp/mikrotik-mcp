@@ -3,7 +3,7 @@
  */
 import { isRouterOS6, legacyProjection, legacyRows } from "../core/routeros-v6";
 import { z } from "zod";
-import { Cmd, looksLikeError } from "../core/routeros";
+import { Cmd, looksLikeError, quoted } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { READ, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -22,7 +22,30 @@ const filterById = new Set<string>([
 type Menu = keyof typeof inventoryFields;
 const menus = Object.keys(inventoryFields) as [Menu, ...Menu[]];
 
+const selection = z
+  .array(z.string().min(1))
+  .min(1)
+  .max(64)
+  .optional()
+  .describe("Subset of the menu's public field names. Omit for all allowed fields.");
 const inventoryInput = {
+  fields: selection,
+  id: z
+    .string()
+    .regex(/^\*[0-9a-fA-F]+$/)
+    .optional()
+    .describe("Match one stable .id before pagination"),
+  filters: z
+    .array(z.object({ field: z.string().min(1), value: z.string().max(512) }).strict())
+    .min(1)
+    .max(8)
+    .optional()
+    .describe("Exact matches on public fields, joined by AND before pagination"),
+  order_by: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Sort this page ascending by one selected field. Offset follows router order."),
   menu: z.enum(menus),
   offset: z.number().int().min(0).max(1000000).default(0),
   limit: z.number().int().min(1).max(100).default(25),
@@ -65,12 +88,23 @@ export const inventoryTools: ToolModule = [
     inputSchema: inventoryInput,
     async handler(input, ctx) {
       const a = z.object(inventoryInput).parse(input);
-      const fields = inventoryFields[a.menu];
+      const available = inventoryFields[a.menu].split(",");
+      const selected = [...new Set(a.fields ?? available)];
+      if (
+        selected.some((k) => !available.includes(k)) ||
+        a.filters?.some(({ field }) => !available.includes(field)) ||
+        (a.order_by && !selected.includes(a.order_by))
+      )
+        return "Error: Select only public fields of this menu and sort by a selected field.";
+      const fields = selected.join(",");
+      const conditions = (a.filters ?? []).map(({ field, value }) => `${field}=${quoted(value)}`);
+      if (a.id) conditions.push(`.id=${a.id}`);
+      const where = conditions.length ? ` where ${conditions.join(" and ")}` : "";
       const path = a.menu.replaceAll("/", " ").trimStart();
       const base = `/${path}`;
       if (a.count_only) {
         const count = await executeMikrotikCommand(
-          new Cmd(`${base} print count-only`).build(),
+          new Cmd(`${base} print count-only${where}`).build(),
           ctx,
           { maxMs: 10000 },
         );
@@ -79,7 +113,7 @@ export const inventoryTools: ToolModule = [
         return count.trim();
       }
       const end = a.offset + a.limit;
-      const find = new Cmd(`${base} find`).build();
+      const find = new Cmd(`${base} find${where}`).build();
       // Limit rows on the router. An empty "from" needs a guard because it can select all records.
       const read = new Cmd(`${base} print as-value`)
         // CHR emits .id implicitly for as-value. Listing it as a CLI value-name rejects nonempty pages.
@@ -126,6 +160,12 @@ export const inventoryTools: ToolModule = [
           (!rows.length && result.total > a.offset)
         )
           return "Error: Inventory fields unavailable or table changed. Refresh before continuing.";
+        const order = a.order_by;
+        if (order) {
+          const collator = new Intl.Collator("en", { numeric: true });
+          const key = (v: unknown) => (typeof v === "string" ? v : (JSON.stringify(v ?? "") ?? ""));
+          rows.sort((left, right) => collator.compare(key(left[order]), key(right[order])));
+        }
         return JSON.stringify({
           menu: a.menu,
           total: result.total,
