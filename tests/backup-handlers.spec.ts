@@ -177,6 +177,16 @@ test("SFTP download and upload validate device file presence", async () => {
   expect(upload).toHaveBeenCalledOnce();
 });
 
+test("loads an unencrypted CHR backup and recognizes its reboot response", async () => {
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("System configuration restored, rebooting now");
+  const reply = await tool("restore_backup").handler({ filename: "fixture.backup" }, ctx);
+  expect(reply).toContain("Verify the configuration");
+  expect(command.mock.calls.at(-1)?.[0]).toBe(
+    '/system backup load name=fixture.backup password=""',
+  );
+});
 test("restore, import and remove verify existence before any destructive command", async () => {
   for (const [name, args] of [
     ["restore_backup", { filename: "fixture.backup" }],

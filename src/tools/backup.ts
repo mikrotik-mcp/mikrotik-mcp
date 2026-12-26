@@ -528,13 +528,18 @@ export const backupTools: ToolModule = [
 
       const cmd = new Cmd("/system backup load")
         .set("name", a.filename)
-        .opt("password", a.password)
+        .set("password", a.password ?? "")
         .build();
 
       const result = await executeMikrotikCommand(cmd, ctx);
 
-      if (result.includes("Restoring system configuration") || result.trim() === "") {
-        return `Backup '${a.filename}' restored successfully. System will reboot.`;
+      if (
+        /Restoring system configuration|System configuration restored, rebooting now/i.test(
+          result,
+        ) ||
+        result.trim() === ""
+      ) {
+        return `Backup '${a.filename}' restore requested. System will reboot. Verify the configuration after reconnecting.`;
       }
       return `Failed to restore backup: ${result}`;
     },
