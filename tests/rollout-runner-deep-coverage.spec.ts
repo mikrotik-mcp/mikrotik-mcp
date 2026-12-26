@@ -3,6 +3,7 @@ import { createDeviceExecutor, deviceAnswers, probeReachability } from "../src/r
 
 const mock = vi.hoisted(() => ({
   commands: [] as string[],
+  get: vi.fn(),
   rollback: vi.fn(async () => undefined),
   commit: vi.fn(async () => ({ ok: true, message: "ok" })),
   enable: vi.fn(async () => "Safe mode ENABLED"),
@@ -30,7 +31,7 @@ vi.mock("../src/observability/health", () => ({ probeDevice: mock.probe }));
 vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: mock.connector }));
 vi.mock("../src/snapshots/capture", () => ({ captureSnapshot: mock.snapshot }));
 vi.mock("../src/snapshots/store", () => ({
-  openSnapshotStore: async () => ({ get: () => undefined }),
+  openSnapshotStore: async () => ({ get: mock.get }),
 }));
 vi.mock("../src/logger", () => ({ logger: { info: vi.fn() } }));
 
@@ -95,6 +96,30 @@ describe("rollout device adapter", () => {
     expect(await deviceAnswers(ctx, "b")).toBe(true);
     expect(mock.connector).toHaveBeenLastCalledWith("/system identity print", { device: "b" });
   });
+
+  it.each([true, false])(
+    "verifies the export before committing a revert (matches=%s)",
+    async (matches) => {
+      const add = "/ip dhcp-client add interface=ether1";
+      const original = `${add}\n/system identity set name=before`;
+      const changed = `${add}\n/system identity set name=after`;
+      mock.get.mockReturnValueOnce({
+        device: "edge",
+        body: `# dec/26/2026 10:11:12 by RouterOS 6.49.18\n${original}`,
+      });
+      mock.execute
+        .mockResolvedValueOnce(changed)
+        .mockResolvedValueOnce("")
+        .mockResolvedValueOnce(matches ? original : changed);
+      const result = createDeviceExecutor(ctx, "roll-1").revert("edge", "snapshot-1");
+      if (matches) await result;
+      else await expect(result).rejects.toThrow(/does not match/);
+      expect(mock.execute).not.toHaveBeenCalledWith(add);
+      expect(mock.execute).toHaveBeenCalledWith("/system identity set name=before");
+      expect(mock.commit).toHaveBeenCalledTimes(matches ? 1 : 0);
+      expect(mock.rollback).toHaveBeenCalledTimes(matches ? 0 : 1);
+    },
+  );
 
   it("refuses missing snapshot references before opening a restore session", async () => {
     await expect(createDeviceExecutor(ctx, "roll-1").revert("edge", undefined)).rejects.toThrow(

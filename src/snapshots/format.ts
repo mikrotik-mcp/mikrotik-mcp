@@ -21,7 +21,8 @@
 import { createHash } from "node:crypto";
 
 /** Matches the volatile `# <timestamp> by RouterOS <ver>` export header line. */
-const TIMESTAMP_HEADER = /^#\s+\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\b.*by RouterOS/i;
+const TIMESTAMP_HEADER =
+  /^#\s+(?:\d{4}-\d{2}-\d{2}|[a-z]{3}\/\d{2}\/\d{4}) \d{2}:\d{2}:\d{2}\b.*by RouterOS/i;
 
 export interface ExportMeta {
   /** RouterOS version parsed from the export header, when present. */

@@ -21,7 +21,8 @@
 import { exportToCommands } from "../backups/vault";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolContext } from "../core/context";
-import { looksLikeError } from "../core/routeros";
+import { normalizeExport } from "../snapshots/format";
+import { invalidExport, looksLikeError } from "../core/routeros";
 import { getDevice, resolveDeviceName } from "../core/runtime";
 import { logger } from "../logger";
 import { probeDevice } from "../observability/health";
@@ -183,16 +184,31 @@ function on(ctx: ToolContext, device: string): ToolContext {
 }
 
 /** Apply a list of commands to one device under Safe Mode, verify, commit. */
-async function applyUnderSafeMode(device: string, commands: string[]): Promise<void> {
+async function applyUnderSafeMode(
+  device: string,
+  commands: string[],
+  restore?: string,
+): Promise<void> {
   const safe = getSafeModeManager(device);
   const enabled = await safe.enable();
   if (enabled.startsWith("Error")) throw new Error(enabled);
 
   try {
+    const readExport = async () => {
+      const body = await safe.execute("/export terse");
+      if (invalidExport(body) || !/^\/[a-z]/m.test(body))
+        throw new Error("Cannot verify a complete rollout export");
+      return body;
+    };
+    // A snapshot includes unchanged add commands (including the CHR management DHCP client).
+    const existing = restore ? new Set(exportToCommands(await readExport())) : undefined;
     for (const command of commands) {
+      if (existing?.has(command)) continue;
       const out = await safe.execute(command);
       if (looksLikeError(out)) throw new Error(`${command} -> ${out.trim()}`);
     }
+    if (restore && normalizeExport(await readExport()).trim() !== normalizeExport(restore).trim())
+      throw new Error("Restored configuration does not match the pre-rollout snapshot");
     // Reachability gate before committing: if the device stopped answering,
     // closing the session reverts it automatically — which is exactly what we
     // want, and far better than committing a change that locked us out.
@@ -272,12 +288,14 @@ export function createDeviceExecutor(ctx: ToolContext, rolloutId: string): Rollo
       if (!snapshot) {
         throw new Error(`snapshot ${snapshotId} is gone — restore '${device}' by hand`);
       }
+      if (snapshot.device !== device || invalidExport(snapshot.body))
+        throw new Error("Invalid rollout snapshot or device mismatch");
       const commands = exportToCommands(snapshot.body);
       if (commands.length === 0) {
         throw new Error(`snapshot ${snapshotId} contains no applicable commands`);
       }
       logger.info(`Rollout ${rolloutId}: reverting ${device} from ${snapshotId}`);
-      await applyUnderSafeMode(resolveDeviceName(device), commands);
+      await applyUnderSafeMode(resolveDeviceName(device), commands, snapshot.body);
     },
   };
 }
