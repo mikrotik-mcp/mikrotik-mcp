@@ -32,6 +32,7 @@ description: "Network troubleshooting, coverage measurement and hardware operati
 - [Manage switch QoS mapping](#manage_switch_qos_map)
 - [Manage ZeroTier controller membership](#manage_zerotier_membership)
 - [Manage a switch transmit queue](#manage_switch_tx_queue)
+- [Inspect hardware switch ACLs](#inspect_switch_acl)
 
 ## audit_routeros_coverage
 
@@ -450,3 +451,16 @@ Tune an existing hardware TX manager queue by stable ID. Check the manager and t
 | `wred`               | No       | `{"type":"boolean"}`                                                                                                                                                              |
 | `confirm`            | No       | `{"default":false,"type":"boolean"}`                                                                                                                                              |
 | `reason`             | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
+
+## inspect_switch_acl
+
+**Inspect hardware switch ACLs** · Risk: **read**
+
+Read a bounded ACL or policer projection on supporting switch chips. This is the hardware ACL table, distinct from switch rules. Narrow by stable ID when the table exceeds limit. No raw fields or packet payloads.
+
+| Parameter | Required | Definition                                                                                            |
+| --------- | -------- | ----------------------------------------------------------------------------------------------------- |
+| `table`   | Yes      | `{"type":"string","enum":["acl","policer"]}`                                                          |
+| `id`      | No       | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                     |
+| `fields`  | No       | `{"minItems":1,"maxItems":24,"type":"array","items":{"type":"string","minLength":1,"maxLength":128}}` |
+| `limit`   | No       | `{"default":64,"type":"integer","minimum":1,"maximum":128}`                                           |

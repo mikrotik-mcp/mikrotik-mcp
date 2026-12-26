@@ -143,7 +143,8 @@
         "manage_ptp_port",
         "manage_switch_qos_map",
         "manage_zerotier_membership",
-        "manage_switch_tx_queue"
+        "manage_switch_tx_queue",
+        "inspect_switch_acl"
       ]
     },
     {
@@ -3648,6 +3649,14 @@
     },
     {
       "name": "manage_switch_tx_queue",
+      "module": "routeros-operations",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "inspect_switch_acl",
       "module": "routeros-operations",
       "group": "System & Ops",
       "noDevice": false,

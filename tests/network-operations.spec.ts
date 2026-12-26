@@ -459,3 +459,12 @@ test("manage_switch_tx_queue handles scoped evidence", async () => {
   expect(await run("manage_switch_tx_queue", { ...x, confirm: true })).toContain("changed");
   expect(command).toHaveBeenCalledTimes(1);
 });
+
+test("inspect_switch_acl handles scoped evidence", async () => {
+  expect(await run("inspect_switch_acl", { table: "acl", fields: ["script"] })).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce('[{"name":"p","secret":"hide"}]');
+  expect((await json("inspect_switch_acl", { table: "policer", fields: ["name"] })).rows).toEqual([
+    { name: "p" },
+  ]);
+});

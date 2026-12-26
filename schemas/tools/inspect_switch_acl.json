@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "inspect_switch_acl",
+  "type": "object",
+  "properties": {
+    "table": {
+      "type": "string",
+      "enum": ["acl", "policer"]
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$",
+      "description": "Stable .id from a fresh listing"
+    },
+    "fields": {
+      "minItems": 1,
+      "maxItems": 24,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      }
+    },
+    "limit": {
+      "default": 64,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 128
+    }
+  },
+  "required": ["table"]
+}

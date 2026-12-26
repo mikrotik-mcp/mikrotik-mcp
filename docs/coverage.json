@@ -1,6 +1,6 @@
 {
   "version": "7.19.0",
-  "toolCount": 1442,
+  "toolCount": 1443,
   "moduleCount": 196,
   "dashboardCount": 61,
   "modules": [
@@ -109,7 +109,8 @@
         "manage_ptp_port",
         "manage_switch_qos_map",
         "manage_zerotier_membership",
-        "manage_switch_tx_queue"
+        "manage_switch_tx_queue",
+        "inspect_switch_acl"
       ]
     },
     {
