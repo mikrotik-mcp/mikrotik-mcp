@@ -29,7 +29,7 @@ test("ZeroTier binds authorization to one network and node, then checks the resu
   expect(await run("manage_zerotier_member", input)).toMatch(/^Error/);
   expect(await run("manage_zerotier_member", input)).toContain("verified");
   expect(command.mock.calls[2]?.[0]).toBe(
-    "/zerotier controller member set [find where network=abcdef0123456789 and zt-address=0123456789] authorized=no",
+    "/zerotier controller member set [find where network=[/zerotier controller find where network=abcdef0123456789] and zt-address=0123456789] authorized=no",
   );
   expect(command.mock.calls[3]?.[0]).toContain("and authorized=no");
 });

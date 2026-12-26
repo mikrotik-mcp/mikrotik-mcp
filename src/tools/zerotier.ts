@@ -221,8 +221,12 @@ export const zerotierTools: ToolModule = [
       const target = `${a.authorized ? "authorize" : "revoke"} ${a.network} ${a.address}`;
       if (a.confirm_target !== target)
         return "Error: Review and confirm the exact authorization change.";
+      // Members reference the controller row, not its public network ID.
+      const controller = new Cmd("/zerotier controller find where")
+        .set("network", a.network.toLowerCase())
+        .build();
       const where = new Cmd("where")
-        .set("network", a.network)
+        .raw(`network=[${controller}]`)
         .raw("and")
         .set("zt-address", a.address)
         .build();
