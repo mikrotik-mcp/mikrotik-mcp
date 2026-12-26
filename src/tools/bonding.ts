@@ -27,11 +27,21 @@ export const bondingTools: ToolModule = [
       "Creates an Ethernet link-aggregation / bonding interface (`/interface bonding add`) — " +
       "supports 802.3ad (LACP), active-backup, balance-rr, balance-xor, broadcast, balance-tlb, and balance-alb.",
     inputSchema: {
+      lacp_mode: z.enum(["passive", "active"]).optional(),
+      lacp_system_id: z.mac().optional(),
+      lacp_system_priority: z.number().int().min(0).max(65535).optional(),
+      min_links: z.number().int().min(0).max(255).optional(),
+      mlag_id: z.number().int().min(0).max(65535).optional(),
+      up_delay: z.string().trim().min(1).optional(),
+      down_delay: z.string().trim().min(1).optional(),
+      arp_interval: z.string().trim().min(1).optional(),
+      forced_mac_address: z.mac().optional(),
+
       name: interfaceName("Bonding interface name, e.g. 'bond-uplink'"),
       slaves: z.string().describe("Comma-separated member interfaces, e.g. 'sfp1,sfp2'"),
       mode: BondingMode.default("802.3ad").describe("Bonding mode (default: 802.3ad / LACP)"),
       transmit_hash_policy: z
-        .enum(["layer-2", "layer-2-and-3", "layer-3-and-4"])
+        .enum(["layer-2", "layer-2-and-3", "layer-3-and-4", "encap-2-and-3", "encap-3-and-4"])
         .optional()
         .describe("Transmit hash policy for 802.3ad / balance-xor"),
       lacp_rate: z.enum(["1sec", "30secs"]).optional().describe("LACPDU rate for 802.3ad"),
@@ -55,6 +65,15 @@ export const bondingTools: ToolModule = [
         .opt("mii-interval", a.mii_interval)
         .opt("arp-ip-targets", a.arp_ip_targets)
         .opt("primary", a.primary)
+        .opt("lacp-mode", a.lacp_mode)
+        .opt("lacp-system-id", a.lacp_system_id)
+        .opt("lacp-system-priority", a.lacp_system_priority)
+        .opt("min-links", a.min_links)
+        .opt("mlag-id", a.mlag_id)
+        .opt("up-delay", a.up_delay)
+        .opt("down-delay", a.down_delay)
+        .opt("arp-interval", a.arp_interval)
+        .opt("forced-mac-address", a.forced_mac_address)
         .opt("mtu", a.mtu)
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)

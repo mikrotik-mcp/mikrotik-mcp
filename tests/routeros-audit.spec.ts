@@ -806,3 +806,14 @@ test("add_logging_action builds the requested command", async () => {
   expect(issued()).toContain("remote-protocol=tls");
   expect(issued()).toContain("check-certificate=yes");
 });
+
+test("create_bonding_interface builds the requested command", async () => {
+  await run("create_bonding_interface", {
+    name: "bond",
+    slaves: "ether1,ether2",
+    lacp_mode: "active",
+    min_links: 2,
+  });
+  expect(issued()).toContain("lacp-mode=active");
+  expect(issued()).toContain("min-links=2");
+});
