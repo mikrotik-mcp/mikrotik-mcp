@@ -10,11 +10,13 @@
     },
     "source": {
       "type": "string",
-      "maxLength": 64
+      "minLength": 2,
+      "maxLength": 100
     },
     "destination": {
       "type": "string",
-      "maxLength": 64
+      "minLength": 2,
+      "maxLength": 100
     },
     "source_ports": {
       "default": "0-65535",
@@ -29,7 +31,7 @@
     "protocol": {
       "default": "tcp",
       "type": "string",
-      "enum": ["tcp", "udp"]
+      "enum": ["tcp", "udp", "icmpv6"]
     },
     "chain": {
       "default": "forward",
@@ -55,6 +57,21 @@
       "default": "drop",
       "type": "string",
       "enum": ["accept", "drop", "reject"]
+    },
+    "icmpv6_type": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+    },
+    "icmpv6_code": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+    },
+    "family": {
+      "default": "auto",
+      "type": "string",
+      "enum": ["auto", "ipv4", "ipv6"]
     }
   },
   "required": ["config_text", "source", "destination"]

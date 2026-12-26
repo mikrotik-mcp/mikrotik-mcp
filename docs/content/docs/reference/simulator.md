@@ -36,21 +36,24 @@ Compare two complete static exports across joint address and port partitions at 
 
 **Verify a Filter Policy over Address and Port Sets** · Risk: **read**
 
-Exhaustively checks IPv4 source/destination ranges and port ranges using equivalence partitions, not sampling. Returns proved, violated with a counterexample and rule trace, or unknown. Supplied static export only; packet fields are at filter-chain entry, AFTER any destination NAT. This is NOT routing/NAT/IPv6/conntrack verification and cannot prove no WAN leak. Unsupported constructs, dynamic lists or >4096 cells fail closed to unknown. No router I/O.
+Exhaustively checks IPv4 or IPv6 source/destination ranges and port ranges using equivalence partitions, not sampling. Returns proved, violated with a counterexample and rule trace, or unknown. Supplied static export only; packet fields are at filter-chain entry, AFTER any destination NAT. Use matching address families. ICMPv6 accepts a type and code. Excludes routing, NAT and conntrack verification and cannot prove no WAN leak. Unsupported constructs, dynamic lists or >4096 cells fail closed to unknown. No router I/O.
 
 | Parameter           | Required | Definition                                                                           |
 | ------------------- | -------- | ------------------------------------------------------------------------------------ |
 | `config_text`       | Yes      | `{"type":"string","minLength":1,"maxLength":200000}`                                 |
-| `source`            | Yes      | `{"type":"string","maxLength":64}`                                                   |
-| `destination`       | Yes      | `{"type":"string","maxLength":64}`                                                   |
+| `source`            | Yes      | `{"type":"string","minLength":2,"maxLength":100}`                                    |
+| `destination`       | Yes      | `{"type":"string","minLength":2,"maxLength":100}`                                    |
 | `source_ports`      | No       | `{"default":"0-65535","type":"string","maxLength":64}`                               |
 | `destination_ports` | No       | `{"default":"0-65535","type":"string","maxLength":64}`                               |
-| `protocol`          | No       | `{"default":"tcp","type":"string","enum":["tcp","udp"]}`                             |
+| `protocol`          | No       | `{"default":"tcp","type":"string","enum":["tcp","udp","icmpv6"]}`                    |
 | `chain`             | No       | `{"default":"forward","type":"string","enum":["input","forward","output"]}`          |
 | `in_interface`      | No       | `{"default":"bridge","type":"string","maxLength":128}`                               |
 | `out_interface`     | No       | `{"default":"ether1","type":"string","maxLength":128}`                               |
 | `connection_state`  | No       | `{"default":"new","type":"string","enum":["new","established","related","invalid"]}` |
 | `expect`            | No       | `{"default":"drop","type":"string","enum":["accept","drop","reject"]}`               |
+| `icmpv6_type`       | No       | `{"type":"integer","minimum":0,"maximum":255}`                                       |
+| `icmpv6_code`       | No       | `{"type":"integer","minimum":0,"maximum":255}`                                       |
+| `family`            | No       | `{"default":"auto","type":"string","enum":["auto","ipv4","ipv6"]}`                   |
 
 ## simulate_packet
 

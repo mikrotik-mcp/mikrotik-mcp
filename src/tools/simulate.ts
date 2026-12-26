@@ -25,7 +25,13 @@ import type { ToolModule } from "../core/registry";
 import { looksLikeError } from "../core/routeros";
 import { resolveDeviceName } from "../core/runtime";
 import { buildModel } from "../sim/model";
-import { compareFilters, impactSchema, verificationSchema, verifyPolicy } from "../sim/verify";
+import {
+  compareFilters,
+  impactSchema,
+  v6Verification,
+  verifyV6,
+  verifyPolicy,
+} from "../sim/verify";
 import type { SimModel } from "../sim/model";
 import { unreachableRules } from "../sim/firewall";
 import type { SimPacket } from "../sim/firewall";
@@ -152,10 +158,17 @@ export const simulateTools: ToolModule = [
     title: "Verify a Filter Policy over Address and Port Sets",
     annotations: READ,
     description:
-      "Exhaustively checks IPv4 source/destination ranges and port ranges using equivalence partitions, not sampling. Returns proved, violated with a counterexample and rule trace, or unknown. Supplied static export only; packet fields are at filter-chain entry, AFTER any destination NAT. This is NOT routing/NAT/IPv6/conntrack verification and cannot prove no WAN leak. Unsupported constructs, dynamic lists or >4096 cells fail closed to unknown. No router I/O.",
-    inputSchema: verificationSchema.shape,
+      "Exhaustively checks IPv4 or IPv6 source/destination ranges and port ranges using equivalence partitions, not sampling. Returns proved, violated with a counterexample and rule trace, or unknown. Supplied static export only; packet fields are at filter-chain entry, AFTER any destination NAT. Use matching address families. ICMPv6 accepts a type and code. Excludes routing, NAT and conntrack verification and cannot prove no WAN leak. Unsupported constructs, dynamic lists or >4096 cells fail closed to unknown. No router I/O.",
+    inputSchema: {
+      ...v6Verification.shape,
+      family: z.enum(["auto", "ipv4", "ipv6"]).default("auto"),
+    },
     handler(a) {
-      return JSON.stringify(verifyPolicy(a), null, 2);
+      const v6 =
+        a.family === "ipv6" || ((!a.family || a.family === "auto") && a.source.includes(":"));
+      if (!v6 && a.protocol === "icmpv6")
+        return JSON.stringify({ status: "unknown", reason: "ICMPv6 requires IPv6." });
+      return JSON.stringify(v6 ? verifyV6(a) : verifyPolicy(a), null, 2);
     },
   }),
   defineTool({

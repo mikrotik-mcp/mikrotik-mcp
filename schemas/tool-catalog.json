@@ -36683,7 +36683,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Exhaustively checks IPv4 source/destination ranges and port ranges using equivalence partitions, not sampling. Returns proved, violated with a counterexample and rule trace, or unknown. Supplied static export only; packet fields are at filter-chain entry, AFTER any destination NAT. This is NOT routing/NAT/IPv6/conntrack verification and cannot prove no WAN leak. Unsupported constructs, dynamic lists or >4096 cells fail closed to unknown. No router I/O.",
+      "description": "Exhaustively checks IPv4 or IPv6 source/destination ranges and port ranges using equivalence partitions, not sampling. Returns proved, violated with a counterexample and rule trace, or unknown. Supplied static export only; packet fields are at filter-chain entry, AFTER any destination NAT. Use matching address families. ICMPv6 accepts a type and code. Excludes routing, NAT and conntrack verification and cannot prove no WAN leak. Unsupported constructs, dynamic lists or >4096 cells fail closed to unknown. No router I/O.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -36695,11 +36695,13 @@
           },
           "source": {
             "type": "string",
-            "maxLength": 64
+            "minLength": 2,
+            "maxLength": 100
           },
           "destination": {
             "type": "string",
-            "maxLength": 64
+            "minLength": 2,
+            "maxLength": 100
           },
           "source_ports": {
             "default": "0-65535",
@@ -36714,7 +36716,7 @@
           "protocol": {
             "default": "tcp",
             "type": "string",
-            "enum": ["tcp", "udp"]
+            "enum": ["tcp", "udp", "icmpv6"]
           },
           "chain": {
             "default": "forward",
@@ -36740,6 +36742,21 @@
             "default": "drop",
             "type": "string",
             "enum": ["accept", "drop", "reject"]
+          },
+          "icmpv6_type": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
+          },
+          "icmpv6_code": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
+          },
+          "family": {
+            "default": "auto",
+            "type": "string",
+            "enum": ["auto", "ipv4", "ipv6"]
           }
         },
         "required": ["config_text", "source", "destination"]

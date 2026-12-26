@@ -567,3 +567,13 @@ test("trace_round_trip handles scoped evidence", async () => {
   expect(r.forward.hops[0]?.candidates).toHaveLength(2);
   expect(r.status).toBe("unknown");
 });
+
+test("verify_filter_policy handles scoped evidence", async () => {
+  const r = await json("verify_filter_policy", {
+    config_text: "/ipv6 firewall filter\nadd chain=forward action=drop",
+    source: "::/0",
+    destination: "2001:db8::1",
+  });
+  expect(r.status).toBe("proved");
+  expect(r.scope).toContain("IPv6");
+});
