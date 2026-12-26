@@ -282,24 +282,33 @@ Deactivates a queue tree node without removing it (`/queue tree set [find name=.
 
 Creates a flat per-target rate-limiting entry (`/queue simple add`) that shapes traffic for a specific IP address, CIDR subnet, or interface — the quickest way to cap upload/download bandwidth without building a queue tree hierarchy. `target` is the IP/CIDR or interface (e.g. '192.168.1.0/24', 'ether1'); `max_limit` caps bandwidth as 'UL/DL' or a single value (e.g. '10M/10M', '5M'); `limit_at` guarantees minimum bandwidth; `burst_limit`, `burst_threshold`, `burst_time` (e.g. '8s') allow short-term speed above `max_limit`; `queue` names the qdisc from `create_queue_type`. For packet-mark-based multi-level shaping use `create_queue_tree` instead. Returns the created entry's detail.
 
-| Parameter         | Required | Definition                                                                                          |
-| ----------------- | -------- | --------------------------------------------------------------------------------------------------- |
-| `name`            | Yes      | `{"type":"string"}`                                                                                 |
-| `target`          | Yes      | IP/CIDR or interface e.g. "192.168.1.0/24" or "ether1" `{"type":"string"}`                          |
-| `dst`             | No       | `{"type":"string"}`                                                                                 |
-| `max_limit`       | No       | Upload/download bandwidth as "UL/DL" e.g. "10M/10M", or single value e.g. "10M" `{"type":"string"}` |
-| `limit_at`        | No       | Upload/download bandwidth as "UL/DL" e.g. "10M/10M", or single value e.g. "10M" `{"type":"string"}` |
-| `burst_limit`     | No       | Upload/download bandwidth as "UL/DL" e.g. "10M/10M", or single value e.g. "10M" `{"type":"string"}` |
-| `burst_threshold` | No       | Upload/download bandwidth as "UL/DL" e.g. "10M/10M", or single value e.g. "10M" `{"type":"string"}` |
-| `burst_time`      | No       | Duration e.g. "8s" `{"type":"string"}`                                                              |
-| `bucket_size`     | No       | `{"type":"string"}`                                                                                 |
-| `queue`           | No       | `{"type":"string"}`                                                                                 |
-| `parent`          | No       | `{"type":"string"}`                                                                                 |
-| `priority`        | No       | 1 (highest) – 8 (lowest) `{"type":"string"}`                                                        |
-| `packet_marks`    | No       | `{"type":"string"}`                                                                                 |
-| `time`            | No       | Active time/days e.g. "0s-1d,sun,mon,tue,wed,thu,fri,sat" `{"type":"string"}`                       |
-| `comment`         | No       | `{"type":"string"}`                                                                                 |
-| `disabled`        | No       | `{"default":false,"type":"boolean"}`                                                                |
+| Parameter               | Required | Definition                                                                                          |
+| ----------------------- | -------- | --------------------------------------------------------------------------------------------------- |
+| `total_max_limit`       | No       | `{"type":"string","minLength":1}`                                                                   |
+| `total_limit_at`        | No       | `{"type":"string","minLength":1}`                                                                   |
+| `total_queue`           | No       | `{"type":"string","minLength":1}`                                                                   |
+| `total_priority`        | No       | `{"type":"integer","minimum":1,"maximum":8}`                                                        |
+| `total_burst_limit`     | No       | `{"type":"string","minLength":1}`                                                                   |
+| `total_burst_time`      | No       | `{"type":"string","minLength":1}`                                                                   |
+| `total_burst_threshold` | No       | `{"type":"string","minLength":1}`                                                                   |
+| `total_bucket_size`     | No       | `{"type":"string","minLength":1}`                                                                   |
+| `place_before`          | No       | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                   |
+| `name`                  | Yes      | `{"type":"string"}`                                                                                 |
+| `target`                | Yes      | IP/CIDR or interface e.g. "192.168.1.0/24" or "ether1" `{"type":"string"}`                          |
+| `dst`                   | No       | `{"type":"string"}`                                                                                 |
+| `max_limit`             | No       | Upload/download bandwidth as "UL/DL" e.g. "10M/10M", or single value e.g. "10M" `{"type":"string"}` |
+| `limit_at`              | No       | Upload/download bandwidth as "UL/DL" e.g. "10M/10M", or single value e.g. "10M" `{"type":"string"}` |
+| `burst_limit`           | No       | Upload/download bandwidth as "UL/DL" e.g. "10M/10M", or single value e.g. "10M" `{"type":"string"}` |
+| `burst_threshold`       | No       | Upload/download bandwidth as "UL/DL" e.g. "10M/10M", or single value e.g. "10M" `{"type":"string"}` |
+| `burst_time`            | No       | Duration e.g. "8s" `{"type":"string"}`                                                              |
+| `bucket_size`           | No       | `{"type":"string"}`                                                                                 |
+| `queue`                 | No       | `{"type":"string"}`                                                                                 |
+| `parent`                | No       | `{"type":"string"}`                                                                                 |
+| `priority`              | No       | 1 (highest) – 8 (lowest) `{"type":"string"}`                                                        |
+| `packet_marks`          | No       | `{"type":"string"}`                                                                                 |
+| `time`                  | No       | Active time/days e.g. "0s-1d,sun,mon,tue,wed,thu,fri,sat" `{"type":"string"}`                       |
+| `comment`               | No       | `{"type":"string"}`                                                                                 |
+| `disabled`              | No       | `{"default":false,"type":"boolean"}`                                                                |
 
 ## list_simple_queues
 

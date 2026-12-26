@@ -5,7 +5,7 @@
  * rate-limit queues, each with the full create/list/get/update/remove lifecycle
  * (trees and simple queues additionally expose enable/disable).
  */
-import { parseItemId } from "./_resolve-rule-id";
+import { parseItemId, listItemIds } from "./_resolve-rule-id";
 import { unsetProperties } from "../core/schema";
 import { z } from "zod";
 import type { ToolContext } from "../core/context";
@@ -675,6 +675,19 @@ export const queueTools: ToolModule = [
     description:
       "Creates a flat per-target rate-limiting entry (`/queue simple add`) that shapes traffic for a specific IP address, CIDR subnet, or interface — the quickest way to cap upload/download bandwidth without building a queue tree hierarchy. `target` is the IP/CIDR or interface (e.g. '192.168.1.0/24', 'ether1'); `max_limit` caps bandwidth as 'UL/DL' or a single value (e.g. '10M/10M', '5M'); `limit_at` guarantees minimum bandwidth; `burst_limit`, `burst_threshold`, `burst_time` (e.g. '8s') allow short-term speed above `max_limit`; `queue` names the qdisc from `create_queue_type`. For packet-mark-based multi-level shaping use `create_queue_tree` instead. Returns the created entry's detail.",
     inputSchema: {
+      total_max_limit: z.string().trim().min(1).optional(),
+      total_limit_at: z.string().trim().min(1).optional(),
+      total_queue: z.string().trim().min(1).optional(),
+      total_priority: z.number().int().min(1).max(8).optional(),
+      total_burst_limit: z.string().trim().min(1).optional(),
+      total_burst_time: z.string().trim().min(1).optional(),
+      total_burst_threshold: z.string().trim().min(1).optional(),
+      total_bucket_size: z.string().trim().min(1).optional(),
+      place_before: z
+        .string()
+        .regex(/^\*[0-9A-Fa-f]+$/)
+        .optional(),
+
       name: z.string(),
       target: z.string().describe('IP/CIDR or interface e.g. "192.168.1.0/24" or "ether1"'),
       dst: z.string().optional(),
@@ -728,6 +741,15 @@ export const queueTools: ToolModule = [
         .opt("burst-time", a.burst_time)
         .opt("bucket-size", a.bucket_size)
         .opt("queue", a.queue)
+        .opt("total-max-limit", a.total_max_limit)
+        .opt("total-limit-at", a.total_limit_at)
+        .opt("total-queue", a.total_queue)
+        .opt("total-priority", a.total_priority)
+        .opt("total-burst-limit", a.total_burst_limit)
+        .opt("total-burst-time", a.total_burst_time)
+        .opt("total-burst-threshold", a.total_burst_threshold)
+        .opt("total-bucket-size", a.total_bucket_size)
+        .opt("place-before", a.place_before)
         .opt("parent", a.parent)
         .opt("priority", a.priority)
         .opt("packet-marks", a.packet_marks)
@@ -736,7 +758,17 @@ export const queueTools: ToolModule = [
         .flag("disabled", a.disabled)
         .build();
 
-      const result = await executeMikrotikCommand(cmd, ctx);
+      const result = await executeMikrotikCommand(
+        a.place_before ? new Cmd(":put").raw(`[${cmd}]`).build() : cmd,
+        ctx,
+      );
+      if (a.place_before && !looksLikeError(result)) {
+        const id = parseItemId(result);
+        const ids = await listItemIds("/queue simple", ctx);
+        const index = id ? ids.indexOf(id) : -1;
+        if (index < 0 || ids[index + 1] !== a.place_before.toUpperCase())
+          return "Error: Creation order unverified. Inspect before retrying.";
+      }
       return verifyCreate(result, "/queue simple", a.name, "Simple queue", ctx);
     },
   }),

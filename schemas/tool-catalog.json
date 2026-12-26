@@ -41965,6 +41965,43 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "total_max_limit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "total_limit_at": {
+            "type": "string",
+            "minLength": 1
+          },
+          "total_queue": {
+            "type": "string",
+            "minLength": 1
+          },
+          "total_priority": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8
+          },
+          "total_burst_limit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "total_burst_time": {
+            "type": "string",
+            "minLength": 1
+          },
+          "total_burst_threshold": {
+            "type": "string",
+            "minLength": 1
+          },
+          "total_bucket_size": {
+            "type": "string",
+            "minLength": 1
+          },
+          "place_before": {
+            "type": "string",
+            "pattern": "^\\*[0-9A-Fa-f]+$"
+          },
           "name": {
             "type": "string"
           },

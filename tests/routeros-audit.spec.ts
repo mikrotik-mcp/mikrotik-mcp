@@ -514,3 +514,15 @@ test("update_queue_type builds the requested command", async () => {
   expect(issued()).toContain("fq-codel-flows=128");
   expect(issued()).toContain("fq-codel-ecn=no");
 });
+
+test("queue insertion verifies adjacency using actual IDs", async () => {
+  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("*A\n*F");
+  expect(
+    await run("create_simple_queue", { name: "q", target: "192.0.2.1", place_before: "*A" }),
+  ).toContain("order unverified");
+});
+
+test("create_simple_queue builds the requested command", async () => {
+  await run("create_simple_queue", { name: "q", target: "192.0.2.1", total_priority: 4 });
+  expect(issued()).toContain("total-priority=4");
+});
