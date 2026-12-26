@@ -19,7 +19,7 @@ import { READ, DANGEROUS, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import type { ToolContext } from "../core/context";
 
-const stableId = z
+export const stableId = z
   .string()
   .regex(/^\*[0-9A-Fa-f]+$/)
   .describe("Stable .id from a fresh device listing, never a row number");
@@ -45,6 +45,7 @@ const moveInput = {
   before_id: stableId,
   confirm: z.boolean(),
 };
+const moveSchema = z.object(moveInput);
 const monitorInput = {
   menu: z.enum(monitorMenus),
   id: stableId.optional(),
@@ -302,26 +303,8 @@ export const itemTools: ToolModule = [
       "Reorder one item using two stable IDs from the same supported ordered table. Covers simple queues, DNS static, bridge ports, VRFs, routing rules and filters, IPsec policies, Wi-Fi access lists and more. Can change policy precedence. Verifies adjacency after moving.",
     inputSchema: moveInput,
     async handler(input, ctx) {
-      const a = z.object(moveInput).parse(input);
-      if (!a.confirm || a.id.toUpperCase() === a.before_id.toUpperCase())
-        return "Error: Confirm two distinct IDs.";
-      const path = cliMenu(a.menu);
-      const position = async () => {
-        const ids = (await listItemIds(path, ctx)).map((s) => s.toUpperCase());
-        const from = ids.indexOf(a.id.toUpperCase()),
-          to = ids.indexOf(a.before_id.toUpperCase());
-        if (from < 0 || to < 0) return "missing";
-        return from + 1 === to ? "adjacent" : "different";
-      };
-      const initial = await position();
-      if (initial === "missing") return "Error: An ID is missing. Refresh the table.";
-      if (initial === "adjacent") return "Order already correct.";
-      const cmd = new Cmd(`${path} move`).set("numbers", a.id).set("destination", a.before_id);
-      if (looksLikeError(await executeMikrotikCommand(cmd.build(), ctx)))
-        return "Error: RouterOS rejected the move.";
-      return (await position()) === "adjacent"
-        ? "New order verified."
-        : "Error: Order not confirmed. Inspect before retrying.";
+      const a = moveSchema.parse(input);
+      return moveBefore(a, ctx);
     },
   }),
   defineTool({
@@ -900,3 +883,25 @@ export const itemTools: ToolModule = [
     },
   }),
 ];
+
+export async function moveBefore(a: z.infer<typeof moveSchema>, ctx: ToolContext) {
+  if (!a.confirm || a.id.toUpperCase() === a.before_id.toUpperCase())
+    return "Error: Confirm two distinct IDs.";
+  const path = cliMenu(a.menu);
+  const position = async () => {
+    const ids = (await listItemIds(path, ctx)).map((s) => s.toUpperCase());
+    const from = ids.indexOf(a.id.toUpperCase()),
+      to = ids.indexOf(a.before_id.toUpperCase());
+    if (from < 0 || to < 0) return "missing";
+    return from + 1 === to ? "adjacent" : "different";
+  };
+  const initial = await position();
+  if (initial === "missing") return "Error: An ID is missing. Refresh the table.";
+  if (initial === "adjacent") return "Order already correct.";
+  const cmd = new Cmd(`${path} move`).set("numbers", a.id).set("destination", a.before_id);
+  if (looksLikeError(await executeMikrotikCommand(cmd.build(), ctx)))
+    return "Error: RouterOS rejected the move.";
+  return (await position()) === "adjacent"
+    ? "New order verified."
+    : "Error: Order not confirmed. Inspect before retrying.";
+}

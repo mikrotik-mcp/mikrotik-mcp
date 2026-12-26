@@ -301,6 +301,7 @@ export const stateMenus = [
   "/system/logging",
 ] as const;
 export const moveMenus = [
+  "/interface/ethernet/switch/rule",
   "/interface/bridge/calea",
   "/ip/firewall/calea",
   "/tool/netinstall",

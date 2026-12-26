@@ -6,6 +6,7 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/interface/ethernet/switch/rule",
         "/interface/bridge/calea",
         "/ip/firewall/calea",
         "/tool/netinstall",

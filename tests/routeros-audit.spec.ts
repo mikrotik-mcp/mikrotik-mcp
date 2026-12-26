@@ -1028,3 +1028,16 @@ test("manage_back_to_home_file requires a stable ID for removal", async () => {
   );
   expect(issued()).toBe("");
 });
+
+test("move_routeros_item accepts switch rules and avoids redundant moves", async () => {
+  command.mockResolvedValueOnce("*A\n*B");
+  expect(
+    await run("move_routeros_item", {
+      menu: "/interface/ethernet/switch/rule",
+      id: "*A",
+      before_id: "*B",
+      confirm: true,
+    }),
+  ).toContain("already correct");
+  expect(command).toHaveBeenCalledTimes(1);
+});
