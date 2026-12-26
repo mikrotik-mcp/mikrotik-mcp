@@ -15,10 +15,7 @@ test("CALEA inspection uses firewall and bridge state fields and detects unavail
   command.mockResolvedValueOnce("bytes=0").mockResolvedValueOnce("");
   expect(await run("list_calea_rules")).toContain("bytes=0");
   expect(command.mock.calls.map(([cmd]) => cmd)).toEqual(
-    ["/ip firewall calea", "/interface bridge calea"].map(
-      (menu) =>
-        `${menu} print detail proplist=chain,action,disabled,invalid,bytes,packets without-paging`,
-    ),
+    ["/ip firewall calea", "/interface bridge calea"].map((menu) => `${menu} print`),
   );
   command.mockResolvedValueOnce("bad command name calea");
   expect(await run("list_calea_rules")).toMatch(/^Error/);

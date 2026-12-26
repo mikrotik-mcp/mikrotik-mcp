@@ -107,10 +107,8 @@ export const enterprisePackagesTools: ToolModule = [
         ["IP", "/ip firewall calea"],
         ["BRIDGE", "/interface bridge calea"],
       ] as const) {
-        const cmd = new Cmd(menu)
-          .raw("print detail")
-          .set("proplist", "chain,action,disabled,invalid,bytes,packets")
-          .raw("without-paging");
+        // The v6 IP CALEA menu accepts only a bare print.
+        const cmd = new Cmd(menu).raw("print");
         const raw = await executeMikrotikCommand(cmd.build(), ctx);
         if (looksLikeError(raw))
           return `Error: Unable to inspect ${label} CALEA rules. Check package support and permissions.`;
