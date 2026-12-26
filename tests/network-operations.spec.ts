@@ -47,3 +47,24 @@ test("audit_routeros_coverage handles scoped evidence", async () => {
     "/ip/service",
   );
 });
+
+test("diff_routeros_capabilities handles scoped evidence", async () => {
+  const x = { path: "/ip/dns/set", arguments: ["servers"] };
+  const snap = await json("audit_routeros_coverage", {
+    snapshot_id: "s1",
+    operations: [{ ...x, package: "routeros" }],
+  });
+  const filtered = await json("diff_routeros_capabilities", {
+    before: snap.snapshot,
+    after: { id: "s2", operations: [] },
+    package_filter: ["wifi"],
+  });
+  expect(filtered.changes).toEqual([]);
+  const r = await json("diff_routeros_capabilities", {
+    before: { id: "a", operations: [x, { path: "/ip/dns/print" }] },
+    after: { id: "b", operations: [{ ...x, arguments: ["servers", "new"] }] },
+  });
+  expect(r.changes[0].added).toEqual(["new"]);
+  expect(r.changes[1].status).toBe("unobserved");
+  expect(command).not.toHaveBeenCalled();
+});

@@ -116,7 +116,7 @@
       "group": "System & Ops",
       "description": "Network troubleshooting, coverage measurement and hardware operations with scoped evidence.",
       "alwaysOn": false,
-      "tools": ["audit_routeros_coverage"]
+      "tools": ["audit_routeros_coverage", "diff_routeros_capabilities"]
     },
     {
       "slug": "network-lab",
@@ -3415,6 +3415,14 @@
       "module": "routeros-operations",
       "group": "System & Ops",
       "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "diff_routeros_capabilities",
+      "module": "routeros-operations",
+      "group": "System & Ops",
+      "noDevice": true,
       "requires": null,
       "ui": null
     },
