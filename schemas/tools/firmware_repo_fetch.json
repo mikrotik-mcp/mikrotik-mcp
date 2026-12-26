@@ -25,6 +25,5 @@
       }
     }
   },
-  "required": ["version", "architecture", "packages"],
-  "additionalProperties": false
+  "required": ["version", "architecture"]
 }

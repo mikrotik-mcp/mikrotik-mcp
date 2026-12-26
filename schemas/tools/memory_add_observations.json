@@ -22,11 +22,9 @@
             "description": "Observations to add"
           }
         },
-        "required": ["entityName", "contents"],
-        "additionalProperties": false
+        "required": ["entityName", "contents"]
       }
     }
   },
-  "required": ["observations"],
-  "additionalProperties": false
+  "required": ["observations"]
 }

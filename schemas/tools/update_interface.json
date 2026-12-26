@@ -33,6 +33,5 @@
       "maximum": 65535
     }
   },
-  "required": ["name", "confirm"],
-  "additionalProperties": false
+  "required": ["name", "confirm"]
 }

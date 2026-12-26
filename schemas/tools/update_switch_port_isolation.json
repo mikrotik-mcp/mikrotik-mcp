@@ -23,6 +23,5 @@
       "type": "string"
     }
   },
-  "required": ["isolation_id"],
-  "additionalProperties": false
+  "required": ["isolation_id"]
 }

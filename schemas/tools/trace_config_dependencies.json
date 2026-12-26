@@ -33,11 +33,9 @@
             "type": "boolean"
           }
         },
-        "required": ["name", "kind", "requires"],
-        "additionalProperties": false
+        "required": ["name", "kind", "requires"]
       }
     }
   },
-  "required": ["nodes"],
-  "additionalProperties": false
+  "required": ["nodes"]
 }

@@ -61,6 +61,5 @@
       "enum": ["unicast", "blackhole"]
     }
   },
-  "required": ["dst_address", "gateway", "disabled"],
-  "additionalProperties": false
+  "required": ["dst_address", "gateway"]
 }

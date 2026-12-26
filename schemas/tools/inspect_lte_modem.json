@@ -12,6 +12,5 @@
       "enum": ["signal", "firmware", "eid_suffix"]
     }
   },
-  "required": ["id", "metric"],
-  "additionalProperties": false
+  "required": ["id", "metric"]
 }

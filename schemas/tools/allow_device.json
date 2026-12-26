@@ -8,6 +8,5 @@
       "description": "Device MAC address to unblock"
     }
   },
-  "required": ["mac"],
-  "additionalProperties": false
+  "required": ["mac"]
 }

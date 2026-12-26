@@ -7,6 +7,5 @@
       "description": "Optional search string to filter countries by name or code.",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

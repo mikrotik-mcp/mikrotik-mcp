@@ -8,6 +8,5 @@
       "description": "RouterOS .id (e.g. '*1') or the destination prefix"
     }
   },
-  "required": ["route_id"],
-  "additionalProperties": false
+  "required": ["route_id"]
 }

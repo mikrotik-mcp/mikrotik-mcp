@@ -66,6 +66,5 @@
       "type": "string"
     }
   },
-  "required": ["network", "gateway"],
-  "additionalProperties": false
+  "required": ["network", "gateway"]
 }

@@ -29,9 +29,9 @@ Returns alerts that fired or resolved over a time window, newest first, with the
 
 | Parameter | Required | Definition                                                                           |
 | --------- | -------- | ------------------------------------------------------------------------------------ |
-| `hours`   | Yes      | Window in hours. `{"default":24,"type":"number","exclusiveMinimum":0,"maximum":720}` |
+| `hours`   | No       | Window in hours. `{"default":24,"type":"number","exclusiveMinimum":0,"maximum":720}` |
 | `rule_id` | No       | Restrict to a single rule id. `{"type":"string"}`                                    |
-| `limit`   | Yes      | `{"default":100,"type":"integer","exclusiveMinimum":0,"maximum":1000}`               |
+| `limit`   | No       | `{"default":100,"type":"integer","exclusiveMinimum":0,"maximum":1000}`               |
 
 ## test_alert_channel
 
@@ -54,10 +54,10 @@ Adds an alert rule at runtime. `trigger` is a JSON object of exactly one kind: a
 | `id`          | Yes      | Unique id — keys muting and history, so make it stable. `{"type":"string","minLength":1}`                                                        |
 | `trigger`     | Yes      | The trigger as a JSON object (see the description). `{"type":"string"}`                                                                          |
 | `channels`    | Yes      | Where to deliver. `{"minItems":1,"type":"array","items":{"type":"string","enum":["slack","discord","ntfy","telegram","email","webhook","mcp"]}}` |
-| `severity`    | Yes      | `{"default":"medium","type":"string","enum":["low","medium","high","critical"]}`                                                                 |
+| `severity`    | No       | `{"default":"medium","type":"string","enum":["low","medium","high","critical"]}`                                                                 |
 | `description` | No       | Human-readable title used in the message. `{"type":"string"}`                                                                                    |
 | `for`         | No       | Hold time before firing, e.g. '2m'. `{"type":"string"}`                                                                                          |
-| `cooldown`    | Yes      | Minimum gap between fires. `{"default":"15m","type":"string"}`                                                                                   |
+| `cooldown`    | No       | Minimum gap between fires. `{"default":"15m","type":"string"}`                                                                                   |
 
 ## update_alert_rule
 
@@ -95,4 +95,4 @@ Silences one rule for a duration (e.g. '1h', '30m') without deleting it. A muted
 | Parameter  | Required | Definition                                                                         |
 | ---------- | -------- | ---------------------------------------------------------------------------------- |
 | `id`       | Yes      | `{"type":"string","minLength":1}`                                                  |
-| `duration` | Yes      | How long to stay quiet, e.g. '1h', '30m', '0s'. `{"default":"1h","type":"string"}` |
+| `duration` | No       | How long to stay quiet, e.g. '1h', '30m', '0s'. `{"default":"1h","type":"string"}` |

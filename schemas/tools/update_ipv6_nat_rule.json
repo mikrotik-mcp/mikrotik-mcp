@@ -165,6 +165,5 @@
       "type": "string"
     }
   },
-  "required": ["rule_id"],
-  "additionalProperties": false
+  "required": ["rule_id"]
 }

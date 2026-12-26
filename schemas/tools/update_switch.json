@@ -43,6 +43,5 @@
       "type": "boolean"
     }
   },
-  "required": ["switch_id"],
-  "additionalProperties": false
+  "required": ["switch_id"]
 }

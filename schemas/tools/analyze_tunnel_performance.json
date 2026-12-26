@@ -122,6 +122,5 @@
       }
     }
   },
-  "required": ["direction", "paths"],
-  "additionalProperties": false
+  "required": ["paths"]
 }

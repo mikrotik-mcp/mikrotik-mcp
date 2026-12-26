@@ -105,8 +105,11 @@
     "confirm_target": {
       "type": "string",
       "description": "Repeat action and version, then architecture for cache, ID and MAC for install, or reboot for downgrade. Separate with spaces."
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["version", "request", "confirm_target"],
-  "additionalProperties": false
+  "required": ["version", "request", "confirm_target", "reason"]
 }

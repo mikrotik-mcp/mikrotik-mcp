@@ -64,6 +64,5 @@
       "type": "boolean"
     }
   },
-  "required": ["menu", "id", "before_id", "confirm"],
-  "additionalProperties": false
+  "required": ["menu", "id", "before_id", "confirm"]
 }

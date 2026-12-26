@@ -45,6 +45,5 @@
       "type": "string"
     }
   },
-  "required": ["name", "apn", "add_default_route", "use_peer_dns"],
-  "additionalProperties": false
+  "required": ["name", "apn"]
 }

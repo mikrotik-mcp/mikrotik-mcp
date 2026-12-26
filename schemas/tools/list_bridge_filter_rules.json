@@ -16,7 +16,5 @@
       "default": true,
       "type": "boolean"
     }
-  },
-  "required": ["show_ids"],
-  "additionalProperties": false
+  }
 }

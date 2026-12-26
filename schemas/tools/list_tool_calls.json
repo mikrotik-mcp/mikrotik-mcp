@@ -65,7 +65,5 @@
       "minimum": 0,
       "maximum": 9007199254740991
     }
-  },
-  "required": ["limit", "offset"],
-  "additionalProperties": false
+  }
 }

@@ -24,7 +24,7 @@ Read the last five minutes of exact IPv4 TCP/UDP five-tuple NetFlow/IPFIX eviden
 | `source_port`      | Yes      | `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                             |
 | `destination_port` | Yes      | `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                             |
 | `protocol`         | Yes      | `{"type":"string","enum":["tcp","udp"]}`                                                                                                                                     |
-| `interface_names`  | Yes      | `{"default":[],"maxItems":8,"type":"array","items":{"type":"string","minLength":1,"maxLength":128}}`                                                                         |
+| `interface_names`  | No       | `{"default":[],"maxItems":8,"type":"array","items":{"type":"string","minLength":1,"maxLength":128}}`                                                                         |
 
 ## list_client_flow_candidates
 
@@ -47,7 +47,7 @@ Read client DHCP/ARP/bridge evidence and VLAN/interface/DNS/route/firewall/NAT c
 | `client`          | Yes      | `{"anyOf":[{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"},{"type":"string","pattern":"^(?:[\\da-f]{2}:){5}[\\da-f]{2}$"}]}` |
 | `target`          | Yes      | `{"type":"string","minLength":1,"maxLength":253,"pattern":"^[a-z\\d](?:[a-z\\d.-]*[a-z\\d])?$"}`                                                                                                                                                        |
 | `service`         | Yes      | `{"type":"string","minLength":1,"maxLength":120}`                                                                                                                                                                                                       |
-| `vantage_devices` | Yes      | `{"default":[],"maxItems":2,"type":"array","items":{"type":"string","minLength":1}}`                                                                                                                                                                    |
+| `vantage_devices` | No       | `{"default":[],"maxItems":2,"type":"array","items":{"type":"string","minLength":1}}`                                                                                                                                                                    |
 
 ## list_investigations
 

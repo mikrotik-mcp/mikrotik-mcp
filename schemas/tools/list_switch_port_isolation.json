@@ -7,6 +7,5 @@
       "description": "Partial source-port match",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

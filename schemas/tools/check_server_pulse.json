@@ -7,6 +7,5 @@
       "description": "Include the full GitHub release notes markdown (default true). Set false for a compact version-only check.",
       "type": "boolean"
     }
-  },
-  "additionalProperties": false
+  }
 }

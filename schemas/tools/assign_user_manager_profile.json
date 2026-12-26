@@ -12,6 +12,5 @@
       "description": "Profile to assign"
     }
   },
-  "required": ["user", "profile"],
-  "additionalProperties": false
+  "required": ["user", "profile"]
 }

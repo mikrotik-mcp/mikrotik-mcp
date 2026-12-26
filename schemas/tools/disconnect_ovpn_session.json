@@ -15,6 +15,5 @@
       "description": "Explicit operator approval to terminate this one live connection. The client can reconnect."
     }
   },
-  "required": ["token", "confirm"],
-  "additionalProperties": false
+  "required": ["token", "confirm"]
 }

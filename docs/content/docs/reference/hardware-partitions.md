@@ -48,7 +48,7 @@ Reads low-level hardware inventory and interrupt distribution: `/system resource
 
 | Parameter | Required | Definition                                                                                                      |
 | --------- | -------- | --------------------------------------------------------------------------------------------------------------- |
-| `section` | Yes      | Hardware section to inspect (default: all) `{"default":"all","type":"string","enum":["all","usb","pci","irq"]}` |
+| `section` | No       | Hardware section to inspect (default: all) `{"default":"all","type":"string","enum":["all","usb","pci","irq"]}` |
 
 ## maintain_routerboard_state
 
@@ -56,10 +56,11 @@ Reads low-level hardware inventory and interrupt distribution: `/system resource
 
 Save configuration to or restore from a non-running partition by name, reset one 60 GHz interface by ID, or flush the entire unicast FDB on a supporting switch. No support fallback. Review interruption and overwrite risk, verify a separate backup and recovery path before confirming. Omit confirm_target to preview.
 
-| Parameter           | Required | Definition                                                                                        |
-| ------------------- | -------- | ------------------------------------------------------------------------------------------------- |
-| `action`            | Yes      | `{"type":"string","enum":["save-config-to","restore-config-from","reset-configuration","flush"]}` |
-| `partition`         | No       | `{"type":"string","pattern":"^[A-Za-z][A-Za-z0-9_-]{0,40}$"}`                                     |
-| `id`                | No       | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                 |
-| `confirm_target`    | No       | `{"type":"string"}`                                                                               |
-| `recovery_verified` | No       | `{"type":"boolean"}`                                                                              |
+| Parameter           | Required | Definition                                                                                                                                                                        |
+| ------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `action`            | Yes      | `{"type":"string","enum":["save-config-to","restore-config-from","reset-configuration","flush"]}`                                                                                 |
+| `partition`         | No       | `{"type":"string","pattern":"^[A-Za-z][A-Za-z0-9_-]{0,40}$"}`                                                                                                                     |
+| `id`                | No       | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                                 |
+| `confirm_target`    | No       | `{"type":"string"}`                                                                                                                                                               |
+| `recovery_verified` | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `reason`            | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |

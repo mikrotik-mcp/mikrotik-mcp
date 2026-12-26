@@ -10,6 +10,5 @@
       "description": "Storage path for Dude DB, e.g. 'usb1/dude'",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

@@ -24,6 +24,5 @@
       "type": "boolean"
     }
   },
-  "required": ["slot"],
-  "additionalProperties": false
+  "required": ["slot"]
 }

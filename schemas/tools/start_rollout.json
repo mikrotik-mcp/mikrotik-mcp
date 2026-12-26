@@ -20,8 +20,7 @@
             "minLength": 1
           }
         },
-        "required": ["id", "device"],
-        "additionalProperties": false
+        "required": ["id", "device"]
       }
     },
     "commands": {
@@ -71,8 +70,7 @@
                 "type": "string"
               }
             }
-          },
-          "additionalProperties": false
+          }
         }
       ]
     },
@@ -102,8 +100,7 @@
           "type": "string",
           "enum": ["halt-and-revert", "halt-and-hold", "continue"]
         }
-      },
-      "additionalProperties": false
+      }
     },
     "label": {
       "type": "string"
@@ -112,8 +109,11 @@
       "default": false,
       "description": "Must be true to execute — false returns the plan instead",
       "type": "boolean"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["commands", "targets", "confirm"],
-  "additionalProperties": false
+  "required": ["commands", "targets", "reason"]
 }

@@ -8,6 +8,5 @@
       "description": "BGP template name to remove"
     }
   },
-  "required": ["name"],
-  "additionalProperties": false
+  "required": ["name"]
 }

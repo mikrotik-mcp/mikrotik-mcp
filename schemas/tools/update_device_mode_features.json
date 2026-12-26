@@ -92,8 +92,11 @@
       "type": "boolean",
       "const": true,
       "description": "Operator is physically present and has authorized the device-mode change."
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["physical_confirmation_available"],
-  "additionalProperties": false
+  "required": ["physical_confirmation_available", "reason"]
 }

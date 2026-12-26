@@ -10,6 +10,5 @@
       "description": "RouterOS regular expression for source and on-event. Do not supply secrets."
     }
   },
-  "required": ["pattern"],
-  "additionalProperties": false
+  "required": ["pattern"]
 }

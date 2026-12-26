@@ -67,11 +67,9 @@
             "maxLength": 120
           }
         },
-        "required": ["path", "ip", "at", "provider"],
-        "additionalProperties": false
+        "required": ["path", "ip", "at", "provider"]
       }
     }
   },
-  "required": ["target", "observations"],
-  "additionalProperties": false
+  "required": ["target", "observations"]
 }

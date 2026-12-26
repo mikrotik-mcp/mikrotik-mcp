@@ -8,6 +8,5 @@
       "maxLength": 64
     }
   },
-  "required": ["ip"],
-  "additionalProperties": false
+  "required": ["ip"]
 }

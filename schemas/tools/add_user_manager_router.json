@@ -33,6 +33,5 @@
       "type": "boolean"
     }
   },
-  "required": ["name", "address", "shared_secret", "disabled"],
-  "additionalProperties": false
+  "required": ["name", "address", "shared_secret"]
 }

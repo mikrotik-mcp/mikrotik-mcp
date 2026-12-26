@@ -56,6 +56,5 @@
       }
     }
   },
-  "required": ["service_name"],
-  "additionalProperties": false
+  "required": ["service_name"]
 }

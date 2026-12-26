@@ -79,11 +79,9 @@
             "maximum": 9007199254740991
           }
         },
-        "required": ["name", "rxGB", "txGB"],
-        "additionalProperties": false
+        "required": ["name", "rxGB", "txGB"]
       }
     }
   },
-  "required": ["billing", "periodDays", "hours", "currency", "accounts"],
-  "additionalProperties": false
+  "required": ["billing", "periodDays", "hours", "currency", "accounts"]
 }

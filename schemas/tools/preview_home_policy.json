@@ -29,6 +29,5 @@
       "maxLength": 64
     }
   },
-  "required": ["mac", "action", "minutes", "startInMinutes"],
-  "additionalProperties": false
+  "required": ["mac", "action"]
 }

@@ -8,6 +8,5 @@
       "description": "\"*N\" or \"N\" from list output e.g. \"*3\""
     }
   },
-  "required": ["route_id"],
-  "additionalProperties": false
+  "required": ["route_id"]
 }

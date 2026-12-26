@@ -7,6 +7,5 @@
       "description": "Exact list name",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

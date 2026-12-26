@@ -43,15 +43,17 @@
       "type": "boolean",
       "const": true,
       "description": "Human acknowledgement that the address you currently manage this device from is present in trusted_list_name. The tool cannot infer this — it must be explicitly true."
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
   "required": [
     "rule_types",
     "trusted_list_name",
-    "address_list_name",
-    "address_list_timeout",
     "confirm",
-    "confirmed_trusted_list_includes_my_ip"
-  ],
-  "additionalProperties": false
+    "confirmed_trusted_list_includes_my_ip",
+    "reason"
+  ]
 }

@@ -45,7 +45,7 @@ Creates an IPv4 GRE (Generic Routing Encapsulation) L3 tunnel interface (`/inter
 | `dscp`            | No       | DSCP for encapsulated packets: 'inherit' or 0-63 `{"type":"string"}`                           |
 | `mtu`             | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                              |
 | `comment`         | No       | `{"type":"string"}`                                                                            |
-| `disabled`        | Yes      | `{"default":false,"type":"boolean"}`                                                           |
+| `disabled`        | No       | `{"default":false,"type":"boolean"}`                                                           |
 
 ## list_gre_tunnels
 
@@ -119,7 +119,7 @@ Creates an IPv4 IPIP (IP-in-IP) L3 tunnel interface (`/interface ipip`). Use for
 | `dscp`            | No       | DSCP for encapsulated packets: 'inherit' or 0-63 `{"type":"string"}`                             |
 | `mtu`             | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                |
 | `comment`         | No       | `{"type":"string"}`                                                                              |
-| `disabled`        | Yes      | `{"default":false,"type":"boolean"}`                                                             |
+| `disabled`        | No       | `{"default":false,"type":"boolean"}`                                                             |
 
 ## list_ipip_tunnels
 
@@ -197,7 +197,7 @@ Creates an EoIP (Ethernet over IP) L2 tunnel interface (`/interface eoip`). Use 
 | `arp_timeout`     | No       | ARP entry timeout, e.g. '30s' or 'auto' `{"type":"string"}`                                                                                     |
 | `mtu`             | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                                               |
 | `comment`         | No       | `{"type":"string"}`                                                                                                                             |
-| `disabled`        | Yes      | `{"default":false,"type":"boolean"}`                                                                                                            |
+| `disabled`        | No       | `{"default":false,"type":"boolean"}`                                                                                                            |
 
 ## list_eoip_tunnels
 
@@ -266,7 +266,7 @@ Creates a VXLAN (Virtual Extensible LAN) L2 overlay interface (`/interface vxlan
 | ------------------ | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | `name`             | Yes      | Name for the new VXLAN interface, e.g. 'vxlan1' `{"type":"string","pattern":"^\\S+$"}`                                                          |
 | `vni`              | Yes      | VXLAN Network Identifier (VNI) `{"type":"integer","minimum":1,"maximum":16777215}`                                                              |
-| `port`             | Yes      | UDP port (default 8472) `{"default":8472,"type":"integer","minimum":1,"maximum":65535}`                                                         |
+| `port`             | No       | UDP port (default 8472) `{"default":8472,"type":"integer","minimum":1,"maximum":65535}`                                                         |
 | `local_address`    | No       | Local source IP address `{"type":"string"}`                                                                                                     |
 | `interface`        | No       | Source interface `{"type":"string"}`                                                                                                            |
 | `group`            | No       | Multicast group address for broadcast/unknown-unicast flooding `{"type":"string"}`                                                              |
@@ -278,7 +278,7 @@ Creates a VXLAN (Virtual Extensible LAN) L2 overlay interface (`/interface vxlan
 | `allow_fast_path`  | No       | Allow FastPath processing for this interface `{"type":"boolean"}`                                                                               |
 | `mtu`              | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                                               |
 | `comment`          | No       | `{"type":"string"}`                                                                                                                             |
-| `disabled`         | Yes      | `{"default":false,"type":"boolean"}`                                                                                                            |
+| `disabled`         | No       | `{"default":false,"type":"boolean"}`                                                                                                            |
 
 ## list_vxlan_tunnels
 

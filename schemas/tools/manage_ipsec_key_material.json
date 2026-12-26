@@ -22,7 +22,7 @@
               "enum": ["2048", "4096"]
             }
           },
-          "required": ["action", "name", "bits"],
+          "required": ["action", "name"],
           "additionalProperties": false
         },
         {
@@ -88,8 +88,11 @@
     "confirm_target": {
       "type": "string",
       "description": "Repeat action, name or peer, then applicable filename separated by spaces."
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["request", "confirm_target"],
-  "additionalProperties": false
+  "required": ["request", "confirm_target", "reason"]
 }

@@ -9,6 +9,5 @@
       "description": "The feed id used when subscribing"
     }
   },
-  "required": ["name"],
-  "additionalProperties": false
+  "required": ["name"]
 }

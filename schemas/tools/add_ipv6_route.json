@@ -61,6 +61,5 @@
       "type": "boolean"
     }
   },
-  "required": ["dst_address", "disabled"],
-  "additionalProperties": false
+  "required": ["dst_address"]
 }

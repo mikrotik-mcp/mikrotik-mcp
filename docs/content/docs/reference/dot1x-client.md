@@ -26,7 +26,7 @@ Adds an 802.1X supplicant client entry on a specific interface (`/interface dot1
 | `certificate`        | No       | Client certificate name (required for eap-tls) `{"type":"string"}`                         |
 | `password`           | No       | EAP password (password methods) `{"type":"string"}`                                        |
 | `comment`            | No       | `{"type":"string"}`                                                                        |
-| `disabled`           | Yes      | `{"default":false,"type":"boolean"}`                                                       |
+| `disabled`           | No       | `{"default":false,"type":"boolean"}`                                                       |
 
 ## list_dot1x_clients
 
@@ -38,7 +38,7 @@ Lists all 802.1X supplicant client entries configured on the device (`/interface
 | ------------------ | -------- | ------------------------------------------------------------------------ |
 | `interface_filter` | No       | `{"type":"string"}`                                                      |
 | `status_filter`    | No       | Match status, e.g. 'authenticated', 'authenticating' `{"type":"string"}` |
-| `disabled_only`    | Yes      | `{"default":false,"type":"boolean"}`                                     |
+| `disabled_only`    | No       | `{"default":false,"type":"boolean"}`                                     |
 
 ## get_dot1x_client
 

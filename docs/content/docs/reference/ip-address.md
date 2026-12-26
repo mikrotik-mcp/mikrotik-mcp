@@ -24,8 +24,8 @@ Assigns an IPv4 address to an interface (`/ip address add`). Use this to add a C
 | `network`       | No       | `{"type":"string"}`                                                                                                      |
 | `broadcast`     | No       | `{"type":"string"}`                                                                                                      |
 | `comment`       | No       | `{"type":"string"}`                                                                                                      |
-| `disabled`      | Yes      | `{"default":false,"type":"boolean"}`                                                                                     |
-| `allow_overlap` | Yes      | Bypass the duplicate/overlap guard to add a secondary address in an existing subnet `{"default":false,"type":"boolean"}` |
+| `disabled`      | No       | `{"default":false,"type":"boolean"}`                                                                                     |
+| `allow_overlap` | No       | Bypass the duplicate/overlap guard to add a secondary address in an existing subnet `{"default":false,"type":"boolean"}` |
 
 ## list_ip_addresses
 
@@ -38,8 +38,8 @@ Lists IPv4 interface address assignments (`/ip address print`). Use this to enum
 | `interface_filter` | No       | `{"type":"string"}`                  |
 | `address_filter`   | No       | `{"type":"string"}`                  |
 | `network_filter`   | No       | `{"type":"string"}`                  |
-| `disabled_only`    | Yes      | `{"default":false,"type":"boolean"}` |
-| `dynamic_only`     | Yes      | `{"default":false,"type":"boolean"}` |
+| `disabled_only`    | No       | `{"default":false,"type":"boolean"}` |
+| `dynamic_only`     | No       | `{"default":false,"type":"boolean"}` |
 
 ## get_ip_address
 

@@ -19,7 +19,7 @@ Opens a host-side TZSP receiver and configures the device's `/tool sniffer` (`/t
 | Parameter       | Required | Definition                                                                                      |
 | --------------- | -------- | ----------------------------------------------------------------------------------------------- |
 | `receiver_host` | Yes      | IP this host is reachable at from the device (the TZSP stream destination). `{"type":"string"}` |
-| `port`          | Yes      | `{"default":37008,"type":"integer","minimum":1,"maximum":65535}`                                |
+| `port`          | No       | `{"default":37008,"type":"integer","minimum":1,"maximum":65535}`                                |
 | `interface`     | No       | Capture interface, or omit for all (`filter-interface`). `{"type":"string"}`                    |
 | `protocol`      | No       | Limit to an IP protocol, e.g. "tcp", "icmp". `{"type":"string"}`                                |
 | `port_filter`   | No       | Limit to a TCP/UDP port number. `{"type":"string"}`                                             |
@@ -33,8 +33,8 @@ Adds a per-flow packet mirror (`/ip firewall mangle add action=sniff-tzsp`) that
 | Parameter       | Required | Definition                                                                                             |
 | --------------- | -------- | ------------------------------------------------------------------------------------------------------ |
 | `receiver_host` | Yes      | TZSP stream destination (this host's IP). `{"type":"string"}`                                          |
-| `port`          | Yes      | `{"default":37008,"type":"integer","minimum":1,"maximum":65535}`                                       |
-| `chain`         | Yes      | `{"default":"forward","type":"string","enum":["forward","input","output","prerouting","postrouting"]}` |
+| `port`          | No       | `{"default":37008,"type":"integer","minimum":1,"maximum":65535}`                                       |
+| `chain`         | No       | `{"default":"forward","type":"string","enum":["forward","input","output","prerouting","postrouting"]}` |
 | `src_address`   | No       | `{"type":"string"}`                                                                                    |
 | `dst_address`   | No       | `{"type":"string"}`                                                                                    |
 | `protocol`      | No       | `{"type":"string"}`                                                                                    |
@@ -48,7 +48,7 @@ Reads the current state of the in-process TZSP capture receiver — whether it i
 
 | Parameter | Required | Definition                                                                             |
 | --------- | -------- | -------------------------------------------------------------------------------------- |
-| `limit`   | Yes      | Recent packets to include. `{"default":40,"type":"integer","minimum":1,"maximum":500}` |
+| `limit`   | No       | Recent packets to include. `{"default":40,"type":"integer","minimum":1,"maximum":500}` |
 
 ## stop_packet_capture
 

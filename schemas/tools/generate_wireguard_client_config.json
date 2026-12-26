@@ -35,14 +35,5 @@
       "maximum": 65535
     }
   },
-  "required": [
-    "client_private_key",
-    "client_address",
-    "server_public_key",
-    "server_endpoint",
-    "server_port",
-    "allowed_ips",
-    "persistent_keepalive"
-  ],
-  "additionalProperties": false
+  "required": ["client_private_key", "client_address", "server_public_key", "server_endpoint"]
 }

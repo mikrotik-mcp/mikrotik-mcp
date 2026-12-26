@@ -14,6 +14,5 @@
       "description": "Revision returned by update_mcp_settings or get_mcp_settings."
     }
   },
-  "required": ["pending_id", "revision"],
-  "additionalProperties": false
+  "required": ["pending_id", "revision"]
 }

@@ -67,6 +67,5 @@
       "type": "boolean"
     }
   },
-  "required": ["name", "version", "disabled"],
-  "additionalProperties": false
+  "required": ["name"]
 }

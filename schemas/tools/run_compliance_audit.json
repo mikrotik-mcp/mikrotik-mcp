@@ -33,7 +33,5 @@
       "description": "Append a combined RouterOS fix script for all failing checks.",
       "type": "boolean"
     }
-  },
-  "required": ["generate_fix_script"],
-  "additionalProperties": false
+  }
 }

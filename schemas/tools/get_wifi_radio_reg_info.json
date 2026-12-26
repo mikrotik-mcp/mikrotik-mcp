@@ -23,6 +23,5 @@
       "maxLength": 100
     }
   },
-  "required": ["radio", "country"],
-  "additionalProperties": false
+  "required": ["radio", "country"]
 }

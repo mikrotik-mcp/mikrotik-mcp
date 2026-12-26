@@ -75,6 +75,6 @@ Renders the most recent policy check as Markdown, JSON or **SARIF 2.1.0**. SARIF
 
 | Parameter  | Required | Definition                                                                             |
 | ---------- | -------- | -------------------------------------------------------------------------------------- |
-| `format`   | Yes      | `{"default":"markdown","type":"string","enum":["markdown","json","sarif"]}`            |
+| `format`   | No       | `{"default":"markdown","type":"string","enum":["markdown","json","sarif"]}`            |
 | `device`   | No       | Which device's report, when several were checked `{"type":"string"}`                   |
 | `artifact` | No       | SARIF artifact path the findings point at (default `<device>.rsc`) `{"type":"string"}` |

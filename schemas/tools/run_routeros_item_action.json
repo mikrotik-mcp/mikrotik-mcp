@@ -56,8 +56,11 @@
     "confirm_target": {
       "description": "Repeat the exact action path, a space and the item ID. Omit for a target preview.",
       "type": "string"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["action", "id"],
-  "additionalProperties": false
+  "required": ["action", "id", "reason"]
 }

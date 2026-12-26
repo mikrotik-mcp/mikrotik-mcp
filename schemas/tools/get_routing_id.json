@@ -8,6 +8,5 @@
       "description": "Router-ID instance name"
     }
   },
-  "required": ["name"],
-  "additionalProperties": false
+  "required": ["name"]
 }

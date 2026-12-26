@@ -38,8 +38,7 @@
             }
           }
         },
-        "required": ["target", "maxLatencyMs", "expectedStatus"],
-        "additionalProperties": false
+        "required": ["target"]
       }
     },
     "packetSuiteId": {
@@ -48,6 +47,5 @@
       "maxLength": 120
     }
   },
-  "required": ["name", "checks"],
-  "additionalProperties": false
+  "required": ["name", "checks"]
 }

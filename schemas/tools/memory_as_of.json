@@ -35,6 +35,5 @@
       "maximum": 100
     }
   },
-  "required": ["at", "query", "limit"],
-  "additionalProperties": false
+  "required": ["at"]
 }

@@ -10,6 +10,5 @@
       "description": "Desired number of flash partitions (1-8)"
     }
   },
-  "required": ["partitions"],
-  "additionalProperties": false
+  "required": ["partitions"]
 }

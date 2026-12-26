@@ -38,7 +38,7 @@ Read shared version-aware container knowledge: prerequisites, image compatibilit
 
 | Parameter | Required | Definition                                                                                                                        |
 | --------- | -------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `topic`   | Yes      | `{"default":"all","type":"string","enum":["all","prerequisites","images","networking","lifecycle","security","troubleshooting"]}` |
+| `topic`   | No       | `{"default":"all","type":"string","enum":["all","prerequisites","images","networking","lifecycle","security","troubleshooting"]}` |
 
 ## update_container_mount
 
@@ -46,14 +46,15 @@ Read shared version-aware container knowledge: prerequisites, image compatibilit
 
 Edit only the mode, disabled flag or comment of one mount by ID. Review all consumers and any need for restarts first. Does not change source or destination paths or restart a container.
 
-| Parameter        | Required | Definition                                                                  |
-| ---------------- | -------- | --------------------------------------------------------------------------- |
-| `id`             | Yes      | `{"type":"string","pattern":"^\\*[\\da-fA-F]+$"}`                           |
-| `mode`           | No       | `{"type":"string","enum":["ro","rw","ro,noexec","rw,noexec"]}`              |
-| `disabled`       | No       | `{"type":"boolean"}`                                                        |
-| `comment`        | No       | `{"type":"string","maxLength":512}`                                         |
-| `unset`          | No       | `{"maxItems":1,"type":"array","items":{"type":"string","const":"comment"}}` |
-| `confirm_target` | Yes      | Repeat the selected mount ID. `{"type":"string"}`                           |
+| Parameter        | Required | Definition                                                                                                                                                                        |
+| ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`             | Yes      | `{"type":"string","pattern":"^\\*[\\da-fA-F]+$"}`                                                                                                                                 |
+| `mode`           | No       | `{"type":"string","enum":["ro","rw","ro,noexec","rw,noexec"]}`                                                                                                                    |
+| `disabled`       | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `comment`        | No       | `{"type":"string","maxLength":512}`                                                                                                                                               |
+| `unset`          | No       | `{"maxItems":1,"type":"array","items":{"type":"string","const":"comment"}}`                                                                                                       |
+| `confirm_target` | Yes      | Repeat the selected mount ID. `{"type":"string"}`                                                                                                                                 |
+| `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## maintain_container
 
@@ -61,12 +62,13 @@ Edit only the mode, disabled flag or comment of one mount by ID. Review all cons
 
 Operate on a trusted container by fresh ID. Run starts a stopped container with existing image settings detached. Kill sends SIGTERM only to a running container. Update uses the configured source. Save writes a new root .tar archive without committing root changes. Images may be sensitive. Verify storage, image trust and recovery. No command, entrypoint, TTY or user overrides.
 
-| Parameter        | Required | Definition                                                                                     |
-| ---------------- | -------- | ---------------------------------------------------------------------------------------------- |
-| `id`             | Yes      | `{"type":"string","pattern":"^\\*[\\da-fA-F]+$"}`                                              |
-| `action`         | Yes      | `{"type":"string","enum":["run","kill","update","save"]}`                                      |
-| `archive`        | No       | `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.tar$"}`                                    |
-| `confirm_target` | Yes      | Repeat action and ID, then the archive name for save, separated by spaces. `{"type":"string"}` |
+| Parameter        | Required | Definition                                                                                                                                                                        |
+| ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`             | Yes      | `{"type":"string","pattern":"^\\*[\\da-fA-F]+$"}`                                                                                                                                 |
+| `action`         | Yes      | `{"type":"string","enum":["run","kill","update","save"]}`                                                                                                                         |
+| `archive`        | No       | `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.tar$"}`                                                                                                                       |
+| `confirm_target` | Yes      | Repeat action and ID, then the archive name for save, separated by spaces. `{"type":"string"}`                                                                                    |
+| `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## exec_container_command
 
@@ -74,13 +76,14 @@ Operate on a trusted container by fresh ID. Run starts a stopped container with 
 
 Run one bounded noninteractive diagnostic (uptime, architecture, UTC clock, TCP listeners or root disk space) in an approved running container with /container shell no-sh. Select one ID, name or tag. No arbitrary commands, arguments, file access or environment dumps. Only use trusted images. The selected program must exist in the image.
 
-| Parameter    | Required | Definition                                                                                              |
-| ------------ | -------- | ------------------------------------------------------------------------------------------------------- |
-| `id`         | No       | Stable .id from fresh discovery; never a row number `{"type":"string","pattern":"^\\*[\\da-fA-F]+$"}`   |
-| `name`       | No       | Exact unique container name `{"type":"string","minLength":1}`                                           |
-| `tag`        | No       | Exact unique image tag, not a regex; prefer id when images are shared `{"type":"string","minLength":1}` |
-| `diagnostic` | Yes      | `{"type":"string","enum":["uptime","architecture","utc","storage","listeners"]}`                        |
-| `confirm`    | Yes      | `{"type":"boolean"}`                                                                                    |
+| Parameter    | Required | Definition                                                                                                                                                                        |
+| ------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`         | No       | Stable .id from fresh discovery; never a row number `{"type":"string","pattern":"^\\*[\\da-fA-F]+$"}`                                                                             |
+| `name`       | No       | Exact unique container name `{"type":"string","minLength":1}`                                                                                                                     |
+| `tag`        | No       | Exact unique image tag, not a regex; prefer id when images are shared `{"type":"string","minLength":1}`                                                                           |
+| `diagnostic` | Yes      | `{"type":"string","enum":["uptime","architecture","utc","storage","listeners"]}`                                                                                                  |
+| `confirm`    | Yes      | `{"type":"boolean"}`                                                                                                                                                              |
+| `reason`     | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## list_veth_interfaces
 
@@ -91,7 +94,7 @@ List virtual Ethernet interfaces for containers (/interface veth), including con
 | Parameter | Required | Definition                                                  |
 | --------- | -------- | ----------------------------------------------------------- |
 | `name`    | No       | Exact VETH interface name `{"type":"string","minLength":1}` |
-| `detail`  | Yes      | `{"default":false,"type":"boolean"}`                        |
+| `detail`  | No       | `{"default":false,"type":"boolean"}`                        |
 
 ## create_veth_interface
 
@@ -130,7 +133,7 @@ Discover container .ids, exact names/tags and lifecycle status/flags. Pull/start
 | `tag_filter`    | No       | `{"type":"string"}`                                                                                   |
 | `flag_filter`   | No       | Exact lifecycle flag on newer RouterOS versions `{"type":"string","enum":["running","stopped"]}`      |
 | `status_filter` | No       | Legacy status regex; newer releases may expose flags instead `{"type":"string"}`                      |
-| `detail`        | Yes      | `{"default":false,"type":"boolean"}`                                                                  |
+| `detail`        | No       | `{"default":false,"type":"boolean"}`                                                                  |
 
 ## count_container_file_references
 
@@ -153,7 +156,7 @@ Read one exact, unique container by stable id, name or exact tag; rejects ambigu
 | `id`             | No       | Stable .id from fresh discovery; never a row number `{"type":"string","pattern":"^\\*[\\da-fA-F]+$"}`                                                                                                      |
 | `name`           | No       | Exact unique container name `{"type":"string","minLength":1}`                                                                                                                                              |
 | `tag`            | No       | Exact unique image tag, not a regex; prefer id when images are shared `{"type":"string","minLength":1}`                                                                                                    |
-| `runtime_fields` | Yes      | Read individual lifecycle, image, mount, resource and network properties, including defaults omitted from print detail. Unavailable properties are marked explicitly. `{"default":false,"type":"boolean"}` |
+| `runtime_fields` | No       | Read individual lifecycle, image, mount, resource and network properties, including defaults omitted from print detail. Unavailable properties are marked explicitly. `{"default":false,"type":"boolean"}` |
 
 ## add_container
 

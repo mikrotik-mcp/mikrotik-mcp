@@ -7,6 +7,5 @@
       "description": "Match an advisory id (substring, e.g. `2023`).",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

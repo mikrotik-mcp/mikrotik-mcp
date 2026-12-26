@@ -70,8 +70,8 @@ Creates an IPv6 firewall FILTER rule (`/ipv6 firewall filter`) — the accept/dr
 | `address_list`              | No       | Address-list name when action=add-src/dst-to-address-list `{"type":"string"}`                                                                                                 |
 | `address_list_timeout`      | No       | Timeout for the added address-list entry e.g. "1d" or "none" `{"type":"string"}`                                                                                              |
 | `comment`                   | No       | `{"type":"string"}`                                                                                                                                                           |
-| `disabled`                  | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                                          |
-| `log`                       | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                                          |
+| `disabled`                  | No       | `{"default":false,"type":"boolean"}`                                                                                                                                          |
+| `log`                       | No       | `{"default":false,"type":"boolean"}`                                                                                                                                          |
 | `log_prefix`                | No       | `{"type":"string"}`                                                                                                                                                           |
 | `place_before`              | No       | Rule number or ID (*N) to insert before e.g. "0" or "*3" `{"type":"string"}`                                                                                                  |
 
@@ -89,9 +89,9 @@ Lists all IPv6 firewall FILTER rules (`/ipv6 firewall filter`) with optional fil
 | `dst_address_filter` | No       | `{"type":"string"}`                  |
 | `protocol_filter`    | No       | `{"type":"string"}`                  |
 | `interface_filter`   | No       | `{"type":"string"}`                  |
-| `disabled_only`      | Yes      | `{"default":false,"type":"boolean"}` |
-| `invalid_only`       | Yes      | `{"default":false,"type":"boolean"}` |
-| `dynamic_only`       | Yes      | `{"default":false,"type":"boolean"}` |
+| `disabled_only`      | No       | `{"default":false,"type":"boolean"}` |
+| `invalid_only`       | No       | `{"default":false,"type":"boolean"}` |
+| `dynamic_only`       | No       | `{"default":false,"type":"boolean"}` |
 
 ## get_ipv6_filter_rule
 

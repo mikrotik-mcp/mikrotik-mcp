@@ -52,6 +52,5 @@
       "type": "boolean"
     }
   },
-  "required": ["server_id"],
-  "additionalProperties": false
+  "required": ["server_id"]
 }

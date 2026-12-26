@@ -47,10 +47,10 @@ Creates an SMB network share (`/ip smb shares add`) exposing a router disk/direc
 | `name`         | Yes      | Share name `{"type":"string"}`                                           |
 | `directory`    | Yes      | Directory path on router/USB disk, e.g. 'usb1/share' `{"type":"string"}` |
 | `valid_users`  | No       | Comma-separated allowed SMB users `{"type":"string"}`                    |
-| `read_only`    | Yes      | `{"default":false,"type":"boolean"}`                                     |
+| `read_only`    | No       | `{"default":false,"type":"boolean"}`                                     |
 | `max_sessions` | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`              |
 | `comment`      | No       | `{"type":"string"}`                                                      |
-| `disabled`     | Yes      | `{"default":false,"type":"boolean"}`                                     |
+| `disabled`     | No       | `{"default":false,"type":"boolean"}`                                     |
 
 ## remove_smb_share
 
@@ -81,10 +81,10 @@ Adds a TFTP file-serving rule (`/ip tftp add`) for PXE boot or device provisioni
 | `req_filename`  | Yes      | Requested filename regex, e.g. '.*' or 'pxelinux.0' `{"type":"string"}` |
 | `real_filename` | Yes      | Actual path on router storage `{"type":"string"}`                       |
 | `ip_addresses`  | No       | Allowed client IP/CIDR `{"type":"string"}`                              |
-| `allow`         | Yes      | `{"default":true,"type":"boolean"}`                                     |
-| `read_only`     | Yes      | `{"default":true,"type":"boolean"}`                                     |
+| `allow`         | No       | `{"default":true,"type":"boolean"}`                                     |
+| `read_only`     | No       | `{"default":true,"type":"boolean"}`                                     |
 | `comment`       | No       | `{"type":"string"}`                                                     |
-| `disabled`      | Yes      | `{"default":false,"type":"boolean"}`                                    |
+| `disabled`      | No       | `{"default":false,"type":"boolean"}`                                    |
 
 ## remove_tftp_rule
 

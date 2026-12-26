@@ -17,6 +17,5 @@
       "minimum": -9007199254740991,
       "maximum": -1
     }
-  },
-  "additionalProperties": false
+  }
 }

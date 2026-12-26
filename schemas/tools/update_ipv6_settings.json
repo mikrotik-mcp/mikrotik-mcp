@@ -51,6 +51,5 @@
       "description": "Allow IPv6 FastPath processing.",
       "type": "boolean"
     }
-  },
-  "additionalProperties": false
+  }
 }

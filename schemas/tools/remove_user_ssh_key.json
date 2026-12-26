@@ -7,6 +7,5 @@
       "type": "string"
     }
   },
-  "required": ["key_id"],
-  "additionalProperties": false
+  "required": ["key_id"]
 }

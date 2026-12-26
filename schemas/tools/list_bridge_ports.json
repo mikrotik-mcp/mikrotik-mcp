@@ -11,6 +11,5 @@
       "description": "Exact interface name",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

@@ -8,6 +8,5 @@
       "description": "Routing table name"
     }
   },
-  "required": ["name"],
-  "additionalProperties": false
+  "required": ["name"]
 }

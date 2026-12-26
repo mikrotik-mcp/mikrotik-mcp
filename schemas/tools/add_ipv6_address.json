@@ -39,6 +39,5 @@
       "type": "boolean"
     }
   },
-  "required": ["address", "interface", "disabled", "allow_overlap"],
-  "additionalProperties": false
+  "required": ["address", "interface"]
 }

@@ -8,6 +8,5 @@
       "description": "RP id, e.g. \"*1\""
     }
   },
-  "required": ["rp_id"],
-  "additionalProperties": false
+  "required": ["rp_id"]
 }

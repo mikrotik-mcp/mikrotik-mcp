@@ -19,8 +19,11 @@
     "confirm_target": {
       "type": "string",
       "description": "Repeat the isolated radio .id, space and file stem."
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["id", "basename", "exclusive_lab", "confirm_target"],
-  "additionalProperties": false
+  "required": ["id", "basename", "exclusive_lab", "confirm_target", "reason"]
 }

@@ -8,7 +8,5 @@
       "description": "Also list `/interface pppoe-server print` bindings",
       "type": "boolean"
     }
-  },
-  "required": ["include_bindings"],
-  "additionalProperties": false
+  }
 }

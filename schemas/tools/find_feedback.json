@@ -57,7 +57,5 @@
       "minimum": 0,
       "maximum": 1000000
     }
-  },
-  "required": ["query", "status", "sort", "limit", "offset"],
-  "additionalProperties": false
+  }
 }

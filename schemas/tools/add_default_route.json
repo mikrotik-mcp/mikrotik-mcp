@@ -20,6 +20,5 @@
       "type": "string"
     }
   },
-  "required": ["gateway", "distance", "check_gateway"],
-  "additionalProperties": false
+  "required": ["gateway"]
 }

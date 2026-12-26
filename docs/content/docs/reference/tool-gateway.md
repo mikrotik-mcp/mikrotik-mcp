@@ -35,8 +35,8 @@ Lists recent saved MCP tool calls from this server's local observability databas
 | `since`   | No       | Lower bound timestamp (ISO-8601 string such as '2026-12-10T00:00:00Z' or epoch ms). `{"anyOf":[{"type":"string","minLength":1},{"type":"integer","minimum":0,"maximum":9007199254740991}]}` |
 | `until`   | No       | Upper bound timestamp (ISO-8601 string or epoch ms). `{"anyOf":[{"type":"string","minLength":1},{"type":"integer","minimum":0,"maximum":9007199254740991}]}`                                |
 | `q`       | No       | Free-text filter across tool, title, input, output, and error. `{"type":"string","minLength":1}`                                                                                            |
-| `limit`   | Yes      | Max rows to return (default 50, max 200). `{"default":50,"type":"integer","minimum":1,"maximum":200}`                                                                                       |
-| `offset`  | Yes      | Pagination offset (default 0). `{"default":0,"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                      |
+| `limit`   | No       | Max rows to return (default 50, max 200). `{"default":50,"type":"integer","minimum":1,"maximum":200}`                                                                                       |
+| `offset`  | No       | Pagination offset (default 0). `{"default":0,"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                      |
 
 ## find_tools
 

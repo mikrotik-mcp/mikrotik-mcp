@@ -16,6 +16,5 @@
       "description": "Show per-port counts without listing individual hosts.",
       "type": "boolean"
     }
-  },
-  "additionalProperties": false
+  }
 }

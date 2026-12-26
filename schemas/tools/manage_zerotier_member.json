@@ -17,8 +17,11 @@
     "confirm_target": {
       "type": "string",
       "description": "Repeat authorize or revoke, network ID and node address separated by spaces."
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["network", "address", "authorized", "confirm_target"],
-  "additionalProperties": false
+  "required": ["network", "address", "authorized", "confirm_target", "reason"]
 }

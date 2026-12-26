@@ -38,6 +38,5 @@
       "type": "boolean"
     }
   },
-  "required": ["name", "instance", "network", "allow_managed", "disabled"],
-  "additionalProperties": false
+  "required": ["name", "network"]
 }

@@ -39,6 +39,5 @@
       "type": "boolean"
     }
   },
-  "required": ["session_id"],
-  "additionalProperties": false
+  "required": ["session_id"]
 }

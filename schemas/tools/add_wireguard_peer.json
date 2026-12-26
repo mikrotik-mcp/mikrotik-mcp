@@ -77,6 +77,5 @@
       "type": "boolean"
     }
   },
-  "required": ["interface", "public_key", "allowed_address", "disabled"],
-  "additionalProperties": false
+  "required": ["interface", "public_key", "allowed_address"]
 }

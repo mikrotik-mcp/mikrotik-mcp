@@ -8,6 +8,5 @@
       "description": "RouterOS .id (e.g. '*1') or the interface name"
     }
   },
-  "required": ["client_id"],
-  "additionalProperties": false
+  "required": ["client_id"]
 }

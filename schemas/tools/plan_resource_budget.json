@@ -60,11 +60,9 @@
             "type": "boolean"
           }
         },
-        "required": ["name", "router", "mbps"],
-        "additionalProperties": false
+        "required": ["name", "router", "mbps"]
       }
     }
   },
-  "required": ["limitMbps", "slots", "cpuLimit", "jobs"],
-  "additionalProperties": false
+  "required": ["limitMbps", "slots", "cpuLimit", "jobs"]
 }

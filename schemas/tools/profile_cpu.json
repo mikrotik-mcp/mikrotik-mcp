@@ -14,7 +14,5 @@
       "description": "Limit to a specific CPU core (e.g. '0'), or 'all'",
       "type": "string"
     }
-  },
-  "required": ["duration"],
-  "additionalProperties": false
+  }
 }

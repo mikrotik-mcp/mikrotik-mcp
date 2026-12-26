@@ -61,6 +61,5 @@
       "type": "boolean"
     }
   },
-  "required": ["peer", "auth_method", "disabled"],
-  "additionalProperties": false
+  "required": ["peer"]
 }

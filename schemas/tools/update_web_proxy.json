@@ -23,7 +23,11 @@
     "confirm_firewall_ready": {
       "description": "Required when enabling: IPv4 and IPv6 input firewall access has been verified.",
       "type": "boolean"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "additionalProperties": false
+  "required": ["reason"]
 }

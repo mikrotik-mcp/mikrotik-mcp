@@ -21,7 +21,7 @@ Inspects ZeroTier SD-WAN configuration and runtime state on RouterOS v7 (`/zerot
 
 | Parameter       | Required | Definition                          |
 | --------------- | -------- | ----------------------------------- |
-| `include_peers` | Yes      | `{"default":true,"type":"boolean"}` |
+| `include_peers` | No       | `{"default":true,"type":"boolean"}` |
 
 ## update_zerotier_instance
 
@@ -31,7 +31,7 @@ Enables/disables or tunes a ZeroTier instance (`/zerotier set [find name=...]`) 
 
 | Parameter        | Required | Definition                                                                                                                                                                                                                                                   |
 | ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `name`           | Yes      | ZeroTier instance name (default: 'zt1') `{"default":"zt1","type":"string"}`                                                                                                                                                                                  |
+| `name`           | No       | ZeroTier instance name (default: 'zt1') `{"default":"zt1","type":"string"}`                                                                                                                                                                                  |
 | `port`           | No       | UDP port (default 9993) `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                                                                                     |
 | `interfaces`     | No       | Interface list or 'all' `{"type":"string"}`                                                                                                                                                                                                                  |
 | `route_distance` | No       | `{"type":"integer","minimum":1,"maximum":255}`                                                                                                                                                                                                               |
@@ -48,13 +48,13 @@ Joins a ZeroTier 16-hex-digit network (`/zerotier interface add`) on an existing
 | Parameter       | Required | Definition                                                              |
 | --------------- | -------- | ----------------------------------------------------------------------- |
 | `name`          | Yes      | Interface name, e.g. 'zerotier1' `{"type":"string","pattern":"^\\S+$"}` |
-| `instance`      | Yes      | ZeroTier instance name `{"default":"zt1","type":"string"}`              |
+| `instance`      | No       | ZeroTier instance name `{"default":"zt1","type":"string"}`              |
 | `network`       | Yes      | 16-character hex ZeroTier network ID `{"type":"string"}`                |
 | `allow_default` | No       | Accept default route from ZeroTier `{"type":"boolean"}`                 |
 | `allow_global`  | No       | Accept global IP routes `{"type":"boolean"}`                            |
-| `allow_managed` | Yes      | Accept managed IPs and routes `{"default":true,"type":"boolean"}`       |
+| `allow_managed` | No       | Accept managed IPs and routes `{"default":true,"type":"boolean"}`       |
 | `comment`       | No       | `{"type":"string"}`                                                     |
-| `disabled`      | Yes      | `{"default":false,"type":"boolean"}`                                    |
+| `disabled`      | No       | `{"default":false,"type":"boolean"}`                                    |
 
 ## update_zerotier_interface
 
@@ -99,9 +99,10 @@ Lists self-hosted ZeroTier controller networks and authorized members (`/zerotie
 
 Authorize or deauthorize a single existing ZeroTier member. Confirm the network ID and the 10-digit ZeroTier node address after checking list_zerotier_controller. May grant or interrupt network access.
 
-| Parameter        | Required | Definition                                                                                       |
-| ---------------- | -------- | ------------------------------------------------------------------------------------------------ |
-| `network`        | Yes      | `{"type":"string","pattern":"^[a-fA-F0-9]{16}$"}`                                                |
-| `address`        | Yes      | `{"type":"string","pattern":"^[a-fA-F0-9]{10}$"}`                                                |
-| `authorized`     | Yes      | `{"type":"boolean"}`                                                                             |
-| `confirm_target` | Yes      | Repeat authorize or revoke, network ID and node address separated by spaces. `{"type":"string"}` |
+| Parameter        | Required | Definition                                                                                                                                                                        |
+| ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `network`        | Yes      | `{"type":"string","pattern":"^[a-fA-F0-9]{16}$"}`                                                                                                                                 |
+| `address`        | Yes      | `{"type":"string","pattern":"^[a-fA-F0-9]{10}$"}`                                                                                                                                 |
+| `authorized`     | Yes      | `{"type":"boolean"}`                                                                                                                                                              |
+| `confirm_target` | Yes      | Repeat authorize or revoke, network ID and node address separated by spaces. `{"type":"string"}`                                                                                  |
+| `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |

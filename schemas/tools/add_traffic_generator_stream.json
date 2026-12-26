@@ -48,6 +48,5 @@
       "type": "boolean"
     }
   },
-  "required": ["name", "port", "disabled"],
-  "additionalProperties": false
+  "required": ["name", "port"]
 }

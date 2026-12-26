@@ -22,11 +22,9 @@
             "description": "Exact observation strings to delete"
           }
         },
-        "required": ["entityName", "observations"],
-        "additionalProperties": false
+        "required": ["entityName", "observations"]
       }
     }
   },
-  "required": ["deletions"],
-  "additionalProperties": false
+  "required": ["deletions"]
 }

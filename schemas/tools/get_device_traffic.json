@@ -8,6 +8,5 @@
       "description": "Device IP address"
     }
   },
-  "required": ["ip"],
-  "additionalProperties": false
+  "required": ["ip"]
 }

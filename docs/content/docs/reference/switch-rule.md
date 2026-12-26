@@ -55,7 +55,7 @@ mac_protocol: e.g. 'ip', 'arp', 'vlan', or an EtherType number.
 | `mirror`            | No       | `{"type":"boolean"}`                                                                  |
 | `rate`              | No       | Rate limit in bits/second `{"type":"string"}`                                         |
 | `comment`           | No       | `{"type":"string"}`                                                                   |
-| `disabled`          | Yes      | `{"default":false,"type":"boolean"}`                                                  |
+| `disabled`          | No       | `{"default":false,"type":"boolean"}`                                                  |
 
 ## list_switch_rules
 
@@ -67,7 +67,7 @@ Lists all hardware switch ACL/redirect rules (`/interface ethernet switch rule p
 | --------------- | -------- | ------------------------------------ |
 | `switch_filter` | No       | `{"type":"string"}`                  |
 | `ports_filter`  | No       | `{"type":"string"}`                  |
-| `disabled_only` | Yes      | `{"default":false,"type":"boolean"}` |
+| `disabled_only` | No       | `{"default":false,"type":"boolean"}` |
 
 ## get_switch_rule
 

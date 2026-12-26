@@ -28,6 +28,5 @@
       "minimum": 1,
       "maximum": 65535
     }
-  },
-  "additionalProperties": false
+  }
 }

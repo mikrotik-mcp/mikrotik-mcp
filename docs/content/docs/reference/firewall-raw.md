@@ -49,8 +49,8 @@ Creates an IPv4 firewall raw rule (`/ip firewall raw add`) — the pre-connectio
 | `address_list`         | No       | `{"type":"string"}`                                                                                               |
 | `address_list_timeout` | No       | `{"type":"string"}`                                                                                               |
 | `comment`              | No       | `{"type":"string"}`                                                                                               |
-| `disabled`             | Yes      | `{"default":false,"type":"boolean"}`                                                                              |
-| `log`                  | Yes      | `{"default":false,"type":"boolean"}`                                                                              |
+| `disabled`             | No       | `{"default":false,"type":"boolean"}`                                                                              |
+| `log`                  | No       | `{"default":false,"type":"boolean"}`                                                                              |
 | `log_prefix`           | No       | `{"type":"string"}`                                                                                               |
 | `place_before`         | No       | Rule ID to insert this rule before, e.g. '*1' `{"type":"string"}`                                                 |
 
@@ -65,8 +65,8 @@ List IPv4 `/ip firewall raw` rules in evaluation order. Inspect prerouting drops
 | `chain_filter`   | No       | Exact chain, e.g. prerouting or a custom chain `{"type":"string"}`                                                  |
 | `action_filter`  | No       | Exact action, e.g. drop or notrack `{"type":"string"}`                                                              |
 | `comment_filter` | No       | Partial comment match (regex/substring) `{"type":"string"}`                                                         |
-| `disabled_only`  | Yes      | `{"default":false,"type":"boolean"}`                                                                                |
-| `show_ids`       | Yes      | Include stable RouterOS `.id` values (`show-ids`) for update/move/place-before `{"default":false,"type":"boolean"}` |
+| `disabled_only`  | No       | `{"default":false,"type":"boolean"}`                                                                                |
+| `show_ids`       | No       | Include stable RouterOS `.id` values (`show-ids`) for update/move/place-before `{"default":false,"type":"boolean"}` |
 
 ## get_raw_rule
 

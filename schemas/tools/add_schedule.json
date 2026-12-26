@@ -45,6 +45,5 @@
       "maximum": 9007199254740991
     }
   },
-  "required": ["id", "cron", "tool"],
-  "additionalProperties": false
+  "required": ["id", "cron", "tool"]
 }

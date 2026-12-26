@@ -77,11 +77,10 @@
             "enum": ["supports", "conflicts", "causes", "derived"]
           }
         },
-        "required": ["type", "content", "source", "importance", "pinned", "relation"],
+        "required": ["type", "content"],
         "additionalProperties": false
       }
     }
   },
-  "required": ["entityName", "requestId", "items"],
-  "additionalProperties": false
+  "required": ["entityName", "requestId", "items"]
 }

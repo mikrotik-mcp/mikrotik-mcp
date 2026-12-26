@@ -96,6 +96,5 @@
       "type": "string"
     }
   },
-  "required": ["chain", "action", "disabled", "log"],
-  "additionalProperties": false
+  "required": ["chain", "action"]
 }

@@ -8,6 +8,5 @@
       "description": "Service name, e.g. 'ssh', 'www', 'winbox'"
     }
   },
-  "required": ["name"],
-  "additionalProperties": false
+  "required": ["name"]
 }

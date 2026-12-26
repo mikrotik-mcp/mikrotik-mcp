@@ -8,6 +8,5 @@
       "description": "Interface name, e.g. 'ether1'"
     }
   },
-  "required": ["interface"],
-  "additionalProperties": false
+  "required": ["interface"]
 }

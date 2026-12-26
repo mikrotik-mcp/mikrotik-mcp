@@ -22,8 +22,11 @@
     "confirm_copy": {
       "type": "string",
       "description": "Repeat kind, source .id and new name separated by spaces."
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["kind", "source_id", "name", "exclusive_lab", "confirm_copy"],
-  "additionalProperties": false
+  "required": ["kind", "source_id", "name", "exclusive_lab", "confirm_copy", "reason"]
 }

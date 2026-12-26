@@ -73,4 +73,4 @@ Findings over time for a job (optionally one device): each run with its severity
 | --------- | -------- | ------------------------------------------------------------------------------------------------------- |
 | `job_id`  | Yes      | Which job's history to show. `{"type":"string"}`                                                        |
 | `device`  | No       | Restrict to one device. `{"type":"string"}`                                                             |
-| `limit`   | Yes      | How many runs to show. Default 20. `{"default":20,"type":"integer","exclusiveMinimum":0,"maximum":200}` |
+| `limit`   | No       | How many runs to show. Default 20. `{"default":20,"type":"integer","exclusiveMinimum":0,"maximum":200}` |

@@ -16,7 +16,5 @@
       "description": "SARIF artifact path the findings point at (default `<device>.rsc`)",
       "type": "string"
     }
-  },
-  "required": ["format"],
-  "additionalProperties": false
+  }
 }

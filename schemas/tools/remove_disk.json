@@ -8,6 +8,5 @@
       "description": "Virtual disk slot to remove"
     }
   },
-  "required": ["slot"],
-  "additionalProperties": false
+  "required": ["slot"]
 }

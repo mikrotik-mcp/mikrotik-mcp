@@ -30,16 +30,16 @@ Creates a PPPoE client interface (`/interface pppoe-client add`) for ISP WAN upl
 | `service_name`           | No       | ISP PPPoE service name `{"type":"string"}`                                            |
 | `ac_name`                | No       | Access Concentrator name `{"type":"string"}`                                          |
 | `profile`                | No       | PPP profile name (default: 'default') `{"type":"string"}`                             |
-| `add_default_route`      | Yes      | Install default route via PPPoE `{"default":true,"type":"boolean"}`                   |
+| `add_default_route`      | No       | Install default route via PPPoE `{"default":true,"type":"boolean"}`                   |
 | `default_route_distance` | No       | `{"type":"integer","minimum":1,"maximum":255}`                                        |
-| `use_peer_dns`           | Yes      | Accept DNS servers from ISP `{"default":false,"type":"boolean"}`                      |
+| `use_peer_dns`           | No       | Accept DNS servers from ISP `{"default":false,"type":"boolean"}`                      |
 | `dial_on_demand`         | No       | `{"type":"boolean"}`                                                                  |
 | `max_mtu`                | No       | Max MTU, e.g. 1480 or 1492 `{"type":"integer","minimum":68,"maximum":65535}`          |
 | `max_mru`                | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                     |
 | `mrru`                   | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                     |
 | `keepalive_timeout`      | No       | e.g. '10' or 'disabled' `{"type":"string"}`                                           |
 | `comment`                | No       | `{"type":"string"}`                                                                   |
-| `disabled`               | Yes      | `{"default":false,"type":"boolean"}`                                                  |
+| `disabled`               | No       | `{"default":false,"type":"boolean"}`                                                  |
 
 ## list_pppoe_clients
 
@@ -118,7 +118,7 @@ Creates a PPPoE server listener on an interface (`/interface pppoe-server server
 | `max_sessions`         | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`           |
 | `one_session_per_host` | No       | `{"type":"boolean"}`                                                  |
 | `authentication`       | No       | Comma-separated methods: pap,chap,mschap1,mschap2 `{"type":"string"}` |
-| `disabled`             | Yes      | `{"default":false,"type":"boolean"}`                                  |
+| `disabled`             | No       | `{"default":false,"type":"boolean"}`                                  |
 
 ## list_pppoe_servers
 
@@ -128,7 +128,7 @@ Lists configured PPPoE server listeners (`/interface pppoe-server server print d
 
 | Parameter          | Required | Definition                                                                              |
 | ------------------ | -------- | --------------------------------------------------------------------------------------- |
-| `include_bindings` | Yes      | Also list `/interface pppoe-server print` bindings `{"default":false,"type":"boolean"}` |
+| `include_bindings` | No       | Also list `/interface pppoe-server print` bindings `{"default":false,"type":"boolean"}` |
 
 ## update_pppoe_server
 

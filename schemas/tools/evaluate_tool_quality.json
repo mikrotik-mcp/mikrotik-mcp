@@ -24,8 +24,7 @@
             "maximum": 1000000000000
           }
         },
-        "required": ["tool", "failed", "ms"],
-        "additionalProperties": false
+        "required": ["tool", "failed", "ms"]
       }
     },
     "fixtures": {
@@ -50,11 +49,8 @@
             "maxLength": 120
           }
         },
-        "required": ["tool", "input", "expectTitle"],
-        "additionalProperties": false
+        "required": ["tool", "input", "expectTitle"]
       }
     }
-  },
-  "required": ["calls", "fixtures"],
-  "additionalProperties": false
+  }
 }

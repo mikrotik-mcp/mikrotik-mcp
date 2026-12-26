@@ -55,7 +55,7 @@ Creates an L2TP dial-out client interface (`/interface l2tp-client add`) that co
 | `connect_to`             | Yes      | Remote L2TP server address `{"type":"string"}`                                                               |
 | `user`                   | Yes      | Username for authentication `{"type":"string"}`                                                              |
 | `password`               | Yes      | Password for authentication `{"type":"string"}`                                                              |
-| `profile`                | Yes      | `{"default":"default-encryption","type":"string"}`                                                           |
+| `profile`                | No       | `{"default":"default-encryption","type":"string"}`                                                           |
 | `add_default_route`      | No       | `{"type":"boolean"}`                                                                                         |
 | `default_route_distance` | No       | Distance of the auto-added default route `{"type":"integer","minimum":1,"maximum":255}`                      |
 | `use_ipsec`              | No       | `{"type":"string","enum":["yes","no"]}`                                                                      |
@@ -68,7 +68,7 @@ Creates an L2TP dial-out client interface (`/interface l2tp-client add`) that co
 | `max_mru`                | No       | Maximum receive unit `{"type":"integer","minimum":68,"maximum":65535}`                                       |
 | `mrru`                   | No       | Max receive reconstructed unit for MRRU (multilink) `{"type":"integer","minimum":68,"maximum":65535}`        |
 | `comment`                | No       | `{"type":"string"}`                                                                                          |
-| `disabled`               | Yes      | `{"default":false,"type":"boolean"}`                                                                         |
+| `disabled`               | No       | `{"default":false,"type":"boolean"}`                                                                         |
 
 ## list_l2tp_clients
 

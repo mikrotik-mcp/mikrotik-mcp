@@ -71,6 +71,5 @@
       "type": "string"
     }
   },
-  "required": ["name", "interface", "lease_time", "disabled", "authoritative"],
-  "additionalProperties": false
+  "required": ["name", "interface"]
 }

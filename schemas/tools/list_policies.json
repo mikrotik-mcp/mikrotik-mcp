@@ -12,6 +12,5 @@
       "type": "string",
       "enum": ["critical", "high", "medium", "low", "info"]
     }
-  },
-  "additionalProperties": false
+  }
 }

@@ -8,7 +8,5 @@
       "description": "LTE interface name, e.g. 'lte1'",
       "type": "string"
     }
-  },
-  "required": ["name"],
-  "additionalProperties": false
+  }
 }

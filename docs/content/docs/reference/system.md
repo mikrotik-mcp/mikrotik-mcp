@@ -152,9 +152,10 @@ No tool-specific parameters.
 
 Send a reboot command to the device (`/system reboot`). This is a high-blast-radius action: all connections drop and the device is offline for 1-2 minutes while it restarts. Must pass `confirm=true` or the command is rejected without touching the device. For a permanent power-off use `shutdown_system`.
 
-| Parameter | Required | Definition                                                      |
-| --------- | -------- | --------------------------------------------------------------- |
-| `confirm` | Yes      | Must be true to actually reboot the device `{"type":"boolean"}` |
+| Parameter | Required | Definition                                                                                                                                                                        |
+| --------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `confirm` | Yes      | Must be true to actually reboot the device `{"type":"boolean"}`                                                                                                                   |
+| `reason`  | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## shutdown_system
 
@@ -162,9 +163,10 @@ Send a reboot command to the device (`/system reboot`). This is a high-blast-rad
 
 Power off the device (`/system shutdown`). This is a high-blast-radius action: all connections drop and the device remains offline until physically powered on again. Must pass `confirm=true` or the command is rejected without touching the device. For a temporary restart use `reboot_system`.
 
-| Parameter | Required | Definition                                                         |
-| --------- | -------- | ------------------------------------------------------------------ |
-| `confirm` | Yes      | Must be true to actually shut down the device `{"type":"boolean"}` |
+| Parameter | Required | Definition                                                                                                                                                                        |
+| --------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `confirm` | Yes      | Must be true to actually shut down the device `{"type":"boolean"}`                                                                                                                |
+| `reason`  | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## schedule_routeros_package
 
@@ -172,11 +174,12 @@ Power off the device (`/system shutdown`). This is a high-blast-radius action: a
 
 Schedule enable, disable or uninstall on one named RouterOS package. Use unschedule to cancel a pending action. Read get_installed_packages first. This tool never calls apply-changes and never reboots the router. A later reboot can apply scheduled changes.
 
-| Parameter        | Required | Definition                                                                   |
-| ---------------- | -------- | ---------------------------------------------------------------------------- |
-| `name`           | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$"}`            |
-| `action`         | Yes      | `{"type":"string","enum":["enable","disable","uninstall","unschedule"]}`     |
-| `confirm_target` | Yes      | Repeat the action and package name separated by a space. `{"type":"string"}` |
+| Parameter        | Required | Definition                                                                                                                                                                        |
+| ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`           | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$"}`                                                                                                                 |
+| `action`         | Yes      | `{"type":"string","enum":["enable","disable","uninstall","unschedule"]}`                                                                                                          |
+| `confirm_target` | Yes      | Repeat the action and package name separated by a space. `{"type":"string"}`                                                                                                      |
+| `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## apply_routeros_package_changes
 
@@ -184,10 +187,11 @@ Schedule enable, disable or uninstall on one named RouterOS package. Use unsched
 
 Apply pending package changes and REBOOT. Read get_installed_packages first. Confirm the full set of package names scheduled for changes, the target router, a maintenance window and a recovery path. An SSH disconnect is not proof of success. Recheck installed packages after reconnecting.
 
-| Parameter        | Required | Definition                                                                                                             |
-| ---------------- | -------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `packages`       | Yes      | `{"minItems":1,"maxItems":128,"type":"array","items":{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$"}}` |
-| `confirm_reboot` | Yes      | `{"type":"boolean","const":true}`                                                                                      |
+| Parameter        | Required | Definition                                                                                                                                                                        |
+| ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages`       | Yes      | `{"minItems":1,"maxItems":128,"type":"array","items":{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$"}}`                                                            |
+| `confirm_reboot` | Yes      | `{"type":"boolean","const":true}`                                                                                                                                                 |
+| `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## cycle_usb_bus_power
 
@@ -195,13 +199,14 @@ Apply pending package changes and REBOOT. Read get_installed_packages first. Con
 
 Reset power to one selected USB bus on supported hardware. All attached storage and modems on the bus can lose power. Verify an independent management route and unmount disks first. Select the supported menu explicitly. No fallback or automatic retry.
 
-| Parameter        | Required | Definition                                                                                                     |
-| ---------------- | -------- | -------------------------------------------------------------------------------------------------------------- |
-| `menu`           | Yes      | `{"type":"string","enum":["/system/resource/hardware/usb-power-reset","/system/routerboard/usb/power-reset"]}` |
-| `bus`            | Yes      | `{"type":"integer","minimum":0,"maximum":255}`                                                                 |
-| `seconds`        | Yes      | `{"type":"integer","minimum":1,"maximum":10}`                                                                  |
-| `confirm_target` | Yes      | Repeat full menu path, bus and seconds separated by spaces. `{"type":"string"}`                                |
-| `disks_safe`     | Yes      | `{"type":"boolean","const":true}`                                                                              |
+| Parameter        | Required | Definition                                                                                                                                                                        |
+| ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `menu`           | Yes      | `{"type":"string","enum":["/system/resource/hardware/usb-power-reset","/system/routerboard/usb/power-reset"]}`                                                                    |
+| `bus`            | Yes      | `{"type":"integer","minimum":0,"maximum":255}`                                                                                                                                    |
+| `seconds`        | Yes      | `{"type":"integer","minimum":1,"maximum":10}`                                                                                                                                     |
+| `confirm_target` | Yes      | Repeat full menu path, bus and seconds separated by spaces. `{"type":"string"}`                                                                                                   |
+| `disks_safe`     | Yes      | `{"type":"boolean","const":true}`                                                                                                                                                 |
+| `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## apply_routeros_history_step
 
@@ -209,10 +214,11 @@ Reset power to one selected USB bus on supported hardware. All attached storage 
 
 Undo or redo one step in the current RouterOS history. Review get_system_history first, avoid concurrent changes and keep an independent recovery route. Omit approval to obtain an action, device and history fingerprint. Repeat it only after review. History may be session-specific. Never retries or loops.
 
-| Parameter  | Required | Definition                                     |
-| ---------- | -------- | ---------------------------------------------- |
-| `action`   | Yes      | `{"type":"string","enum":["undo","redo"]}`     |
-| `approval` | No       | `{"type":"string","pattern":"^[a-f0-9]{64}$"}` |
+| Parameter  | Required | Definition                                                                                                                                                                        |
+| ---------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `action`   | Yes      | `{"type":"string","enum":["undo","redo"]}`                                                                                                                                        |
+| `approval` | No       | `{"type":"string","pattern":"^[a-f0-9]{64}$"}`                                                                                                                                    |
+| `reason`   | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## run_routeros_health_check
 
@@ -220,12 +226,13 @@ Undo or redo one step in the current RouterOS history. Review get_system_history
 
 Rescan local storage, check installation or disk, request a nexthop graph, or create one local support file. Disk checking can disrupt service. Confirm maintenance access. Diagnostic files can contain private information. Never uploads files. Read results are limited to 4096 characters.
 
-| Parameter            | Required | Definition                                                                                                                                   |
-| -------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `action`             | Yes      | `{"type":"string","enum":["/disk/scan","/system/check-installation","/system/check-disk","/system/sup-output","/routing/nexthop/dump-dot"]}` |
-| `filename`           | No       | `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.rif$"}`                                                                                  |
-| `confirm_target`     | Yes      | Repeat action path and applicable filename separated by a space. `{"type":"string"}`                                                         |
-| `maintenance_window` | No       | `{"type":"boolean"}`                                                                                                                         |
+| Parameter            | Required | Definition                                                                                                                                                                        |
+| -------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `action`             | Yes      | `{"type":"string","enum":["/disk/scan","/system/check-installation","/system/check-disk","/system/sup-output","/routing/nexthop/dump-dot"]}`                                      |
+| `filename`           | No       | `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.rif$"}`                                                                                                                       |
+| `confirm_target`     | Yes      | Repeat action path and applicable filename separated by a space. `{"type":"string"}`                                                                                              |
+| `maintenance_window` | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `reason`             | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## manage_chr_license
 
@@ -238,6 +245,7 @@ Verify the current CHR system ID first. Generate a new ID only for a newly clone
 | `system_id`      | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9-]{4,64}$"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `request`        | Yes      | `{"oneOf":[{"type":"object","properties":{"action":{"type":"string","const":"generate-new-id"},"never_licensed_clone":{"type":"boolean","const":true}},"required":["action","never_licensed_clone"],"additionalProperties":false},{"type":"object","properties":{"action":{"type":"string","const":"renew"},"account":{"type":"string","minLength":1,"maxLength":254},"password":{"type":"string","minLength":1,"maxLength":512},"level":{"type":"string","enum":["p1","p10","p-unlimited"]}},"required":["action","account","password","level"],"additionalProperties":false}]}` |
 | `confirm_target` | Yes      | Repeat action, current system ID and requested level for renewal separated by spaces. `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 ## request_routeros_installation
 
@@ -250,3 +258,4 @@ Prepare Netinstall cache for an architecture, request installation on one verifi
 | `version`        | Yes      | `{"type":"string","pattern":"^7\\.\\d{1,3}(?:\\.\\d{1,3})?$"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `request`        | Yes      | `{"oneOf":[{"type":"object","properties":{"action":{"type":"string","const":"cache"},"arch":{"type":"string","enum":["arm","arm64","mipsbe","mmips","ppc","smips","tile","x86"]}},"required":["action","arch"],"additionalProperties":false},{"type":"object","properties":{"action":{"type":"string","const":"install"},"id":{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"},"mac":{"type":"string","pattern":"^(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$"},"backup_verified":{"type":"boolean","const":true},"physical_recovery":{"type":"boolean","const":true},"confirm_erase":{"type":"boolean","const":true}},"required":["action","id","mac","backup_verified","physical_recovery","confirm_erase"],"additionalProperties":false},{"type":"object","properties":{"action":{"type":"string","const":"downgrade"},"packages":{"minItems":1,"maxItems":64,"type":"array","items":{"type":"string","pattern":"^[A-Za-z0-9_.-]+\\.npk$"}},"backup_verified":{"type":"boolean","const":true},"physical_recovery":{"type":"boolean","const":true},"confirm_reboot":{"type":"boolean","const":true}},"required":["action","packages","backup_verified","physical_recovery","confirm_reboot"],"additionalProperties":false}]}` |
 | `confirm_target` | Yes      | Repeat action and version, then architecture for cache, ID and MAC for install, or reboot for downgrade. Separate with spaces. `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |

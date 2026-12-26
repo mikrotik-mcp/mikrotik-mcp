@@ -9,6 +9,5 @@
       "description": "Which graphing table to list"
     }
   },
-  "required": ["kind"],
-  "additionalProperties": false
+  "required": ["kind"]
 }

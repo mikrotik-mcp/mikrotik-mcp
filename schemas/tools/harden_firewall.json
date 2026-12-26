@@ -87,18 +87,11 @@
     "i_accept_lockout_risk": {
       "default": false,
       "type": "boolean"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": [
-    "preset",
-    "mgmt_ports",
-    "ssh_ports",
-    "conn_limit",
-    "syn_rate",
-    "icmp_rate",
-    "apply",
-    "safe_mode",
-    "i_accept_lockout_risk"
-  ],
-  "additionalProperties": false
+  "required": ["reason"]
 }

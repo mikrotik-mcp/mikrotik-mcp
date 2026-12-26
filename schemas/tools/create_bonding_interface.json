@@ -66,6 +66,5 @@
       "type": "boolean"
     }
   },
-  "required": ["name", "slaves", "mode", "disabled"],
-  "additionalProperties": false
+  "required": ["name", "slaves"]
 }

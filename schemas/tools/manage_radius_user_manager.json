@@ -16,6 +16,5 @@
         "um-sessions"
       ]
     }
-  },
-  "additionalProperties": false
+  }
 }

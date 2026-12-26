@@ -12,6 +12,5 @@
       "type": "string"
     }
   },
-  "required": ["rollout_id"],
-  "additionalProperties": false
+  "required": ["rollout_id"]
 }

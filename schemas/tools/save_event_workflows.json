@@ -45,8 +45,7 @@
                 "maxLength": 100
               }
             },
-            "required": ["metric", "limit", "name"],
-            "additionalProperties": false
+            "required": ["metric", "limit"]
           },
           "guards": {
             "maxItems": 4,
@@ -79,8 +78,7 @@
                   "maxLength": 100
                 }
               },
-              "required": ["metric", "limit", "name"],
-              "additionalProperties": false
+              "required": ["metric", "limit"]
             }
           },
           "consecutive": {
@@ -111,12 +109,10 @@
                 "maxLength": 64
               }
             },
-            "required": ["policyId", "table"],
-            "additionalProperties": false
+            "required": ["policyId", "table"]
           }
         },
-        "required": ["name", "enabled", "trigger", "guards", "consecutive", "cooldown", "action"],
-        "additionalProperties": false
+        "required": ["name", "enabled", "trigger", "guards", "consecutive", "cooldown", "action"]
       }
     },
     "revision": {
@@ -125,6 +121,5 @@
       "maximum": 9007199254740991
     }
   },
-  "required": ["flows", "revision"],
-  "additionalProperties": false
+  "required": ["flows", "revision"]
 }

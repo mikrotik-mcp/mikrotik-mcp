@@ -19,6 +19,5 @@
         "vpn_security"
       ]
     }
-  },
-  "additionalProperties": false
+  }
 }

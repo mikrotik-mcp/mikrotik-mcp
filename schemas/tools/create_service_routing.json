@@ -77,15 +77,5 @@
       "maximum": 3600
     }
   },
-  "required": [
-    "name",
-    "family",
-    "sources",
-    "tables",
-    "primary",
-    "maxLatencyMs",
-    "failuresBeforeSwitch",
-    "cooldownSeconds"
-  ],
-  "additionalProperties": false
+  "required": ["name", "family", "sources", "tables", "primary"]
 }

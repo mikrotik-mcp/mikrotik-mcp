@@ -16,6 +16,5 @@
       "description": "Full RouterOS CLI command, e.g. \"/ip address add address=...\""
     }
   },
-  "required": ["txn_id", "target_device", "command"],
-  "additionalProperties": false
+  "required": ["txn_id", "target_device", "command"]
 }

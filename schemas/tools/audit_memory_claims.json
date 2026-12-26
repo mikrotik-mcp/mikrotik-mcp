@@ -135,11 +135,9 @@
           "expiresAt",
           "supersededBy",
           "hasSource"
-        ],
-        "additionalProperties": false
+        ]
       }
     }
   },
-  "required": ["asOf", "halfLifeDays", "facts"],
-  "additionalProperties": false
+  "required": ["asOf", "facts"]
 }

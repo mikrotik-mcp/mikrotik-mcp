@@ -21,6 +21,5 @@
       "type": "boolean"
     }
   },
-  "required": ["family", "table", "all"],
-  "additionalProperties": false
+  "required": ["family", "table"]
 }

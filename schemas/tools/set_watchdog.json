@@ -27,6 +27,5 @@
       "description": "Email the generated supout.rif",
       "type": "boolean"
     }
-  },
-  "additionalProperties": false
+  }
 }

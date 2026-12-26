@@ -33,8 +33,8 @@ advertise: include this prefix in Router Advertisements (ND).
 | `from_pool`     | No       | IPv6 pool name to take the prefix from `{"type":"string"}`                                                               |
 | `no_dad`        | No       | Skip Duplicate Address Detection for this address `{"type":"boolean"}`                                                   |
 | `comment`       | No       | `{"type":"string"}`                                                                                                      |
-| `disabled`      | Yes      | `{"default":false,"type":"boolean"}`                                                                                     |
-| `allow_overlap` | Yes      | Bypass the duplicate/overlap guard to add a secondary address in an existing prefix `{"default":false,"type":"boolean"}` |
+| `disabled`      | No       | `{"default":false,"type":"boolean"}`                                                                                     |
+| `allow_overlap` | No       | Bypass the duplicate/overlap guard to add a secondary address in an existing prefix `{"default":false,"type":"boolean"}` |
 
 ## list_ipv6_addresses
 
@@ -46,9 +46,9 @@ List all IPv6 addresses assigned to interfaces (`/ipv6 address print`) — use t
 | ------------------ | -------- | ------------------------------------ |
 | `interface_filter` | No       | `{"type":"string"}`                  |
 | `address_filter`   | No       | `{"type":"string"}`                  |
-| `disabled_only`    | Yes      | `{"default":false,"type":"boolean"}` |
-| `dynamic_only`     | Yes      | `{"default":false,"type":"boolean"}` |
-| `link_local_only`  | Yes      | `{"default":false,"type":"boolean"}` |
+| `disabled_only`    | No       | `{"default":false,"type":"boolean"}` |
+| `dynamic_only`     | No       | `{"default":false,"type":"boolean"}` |
+| `link_local_only`  | No       | `{"default":false,"type":"boolean"}` |
 
 ## get_ipv6_address
 

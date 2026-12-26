@@ -22,8 +22,11 @@
     "sensitive_file_approved": {
       "type": "boolean",
       "const": true
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["id", "user", "file", "confirm_target", "sensitive_file_approved"],
-  "additionalProperties": false
+  "required": ["id", "user", "file", "confirm_target", "sensitive_file_approved", "reason"]
 }

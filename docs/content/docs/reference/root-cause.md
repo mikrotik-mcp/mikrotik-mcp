@@ -31,8 +31,8 @@ Trace the full network path from this device to a destination with hop-by-hop an
 | Parameter | Required | Definition                                                                             |
 | --------- | -------- | -------------------------------------------------------------------------------------- |
 | `target`  | Yes      | Destination IP or hostname to trace to. `{"type":"string"}`                            |
-| `count`   | Yes      | Probes per hop (default: 3). `{"default":3,"type":"integer","minimum":1,"maximum":10}` |
-| `use_dns` | Yes      | Resolve hop addresses to hostnames. `{"default":true,"type":"boolean"}`                |
+| `count`   | No       | Probes per hop (default: 3). `{"default":3,"type":"integer","minimum":1,"maximum":10}` |
+| `use_dns` | No       | Resolve hop addresses to hostnames. `{"default":true,"type":"boolean"}`                |
 
 ## correlate_events
 
@@ -44,8 +44,8 @@ Search and correlate system log events across topics (firewall, DHCP, routing, s
 | ------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `keyword`     | No       | Filter logs by keyword (IP address, interface name, error message). Omit to show all error/warning/critical events. `{"type":"string"}`                 |
 | `topics`      | No       | Comma-separated log topics to search (e.g. 'firewall,dhcp,system'). Default: error, warning, critical, firewall, system, interface. `{"type":"string"}` |
-| `time_window` | Yes      | How far back to search: '10m', '1h', '6h', '1d' (default: 30m). `{"default":"30m","type":"string"}`                                                     |
-| `limit`       | Yes      | Maximum log entries to return (default: 100). `{"default":100,"type":"integer","minimum":1,"maximum":500}`                                              |
+| `time_window` | No       | How far back to search: '10m', '1h', '6h', '1d' (default: 30m). `{"default":"30m","type":"string"}`                                                     |
+| `limit`       | No       | Maximum log entries to return (default: 100). `{"default":100,"type":"integer","minimum":1,"maximum":500}`                                              |
 
 ## suggest_fix
 

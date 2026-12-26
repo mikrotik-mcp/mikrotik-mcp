@@ -23,7 +23,7 @@ Start here when a household client reports slow internet. Read router CPU/memory
 | Parameter | Required | Definition                                                                                                                                                                   |
 | --------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `client`  | Yes      | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}` |
-| `target`  | Yes      | `{"default":"example.com","type":"string","maxLength":253,"pattern":"^[a-z\\d](?:[a-z\\d.-]*[a-z\\d])?$"}`                                                                   |
+| `target`  | No       | `{"default":"example.com","type":"string","maxLength":253,"pattern":"^[a-z\\d](?:[a-z\\d.-]*[a-z\\d])?$"}`                                                                   |
 
 ## compare_home_paths
 
@@ -35,7 +35,7 @@ Compare up to three existing enabled FIB routing tables with five ICMP probes ea
 | --------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `target`  | Yes      | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}` |
 | `tables`  | Yes      | `{"minItems":1,"maxItems":3,"type":"array","items":{"type":"string","minLength":1,"maxLength":64}}`                                                                          |
-| `goal`    | Yes      | `{"default":"calls","type":"string","enum":["calls","gaming","download"]}`                                                                                                   |
+| `goal`    | No       | `{"default":"calls","type":"string","enum":["calls","gaming","download"]}`                                                                                                   |
 
 ## get_home_internet
 
@@ -75,8 +75,8 @@ Prepare a device-bound five-minute consent preview for a reserved IPv4 DHCP clie
 | ---------------- | -------- | ---------------------------------------------------------------- |
 | `mac`            | Yes      | `{"type":"string","pattern":"^(?:[\\da-f]{2}:){5}[\\da-f]{2}$"}` |
 | `action`         | Yes      | `{"type":"string","enum":["pause","priority","route"]}`          |
-| `minutes`        | Yes      | `{"default":30,"type":"integer","minimum":5,"maximum":120}`      |
-| `startInMinutes` | Yes      | `{"default":0,"type":"integer","minimum":0,"maximum":1440}`      |
+| `minutes`        | No       | `{"default":30,"type":"integer","minimum":5,"maximum":120}`      |
+| `startInMinutes` | No       | `{"default":0,"type":"integer","minimum":0,"maximum":1440}`      |
 | `table`          | No       | `{"type":"string","minLength":1,"maxLength":64}`                 |
 
 ## apply_home_policy
@@ -88,7 +88,7 @@ Only after explicit user approval of preview_home_policy: consume its one-use ID
 | Parameter | Required | Definition                                                                                                                                                                                                               |
 | --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `id`      | Yes      | `{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\|00000000-0000-0000-0000-000000000000\|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}` |
-| `confirm` | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                                                                                     |
+| `confirm` | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                                                     |
 
 ## undo_home_policy
 
@@ -99,4 +99,4 @@ With user confirmation remove only this policy's tagged rules/timers and restore
 | Parameter | Required | Definition                                                                                                                                                                                                               |
 | --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `id`      | Yes      | `{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\|00000000-0000-0000-0000-000000000000\|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}` |
-| `confirm` | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                                                                                     |
+| `confirm` | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                                                     |

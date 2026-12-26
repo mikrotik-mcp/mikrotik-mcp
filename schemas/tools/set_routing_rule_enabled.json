@@ -12,6 +12,5 @@
       "description": "true to enable, false to disable"
     }
   },
-  "required": ["rule_id", "enabled"],
-  "additionalProperties": false
+  "required": ["rule_id", "enabled"]
 }

@@ -33,7 +33,7 @@ Reads live cellular metrics (`/interface lte monitor ... once`) — RSRP, RSRQ, 
 
 | Parameter | Required | Definition                                                           |
 | --------- | -------- | -------------------------------------------------------------------- |
-| `name`    | Yes      | LTE interface name, e.g. 'lte1' `{"default":"lte1","type":"string"}` |
+| `name`    | No       | LTE interface name, e.g. 'lte1' `{"default":"lte1","type":"string"}` |
 
 ## update_lte_interface
 
@@ -76,9 +76,9 @@ Creates an LTE APN profile (`/interface lte apn add`) with APN name, authenticat
 | `user`                   | No       | `{"type":"string"}`                                           |
 | `password`               | No       | `{"type":"string"}`                                           |
 | `ip_type`                | No       | `{"type":"string","enum":["auto","ipv4","ipv6","ipv4-ipv6"]}` |
-| `add_default_route`      | Yes      | `{"default":true,"type":"boolean"}`                           |
+| `add_default_route`      | No       | `{"default":true,"type":"boolean"}`                           |
 | `default_route_distance` | No       | `{"type":"integer","minimum":1,"maximum":255}`                |
-| `use_peer_dns`           | Yes      | `{"default":true,"type":"boolean"}`                           |
+| `use_peer_dns`           | No       | `{"default":true,"type":"boolean"}`                           |
 | `passthrough_interface`  | No       | `{"type":"string"}`                                           |
 | `comment`                | No       | `{"type":"string"}`                                           |
 
@@ -98,13 +98,14 @@ Deletes an LTE APN profile (`/interface lte apn remove [find name=...]`).
 
 Activate, deactivate, rename or delete one existing profile. Refresh profiles or send pending notifications for one LTE interface. Use profile .id for profile operations and LTE interface .id for modem operations. Changing profiles may disconnect management. No forced deletion. Omit confirm_target to preview.
 
-| Parameter        | Required | Definition                                                                                                               |
-| ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `action`         | Yes      | `{"type":"string","enum":["activate","deactivate","delete","set-nickname","refresh-profile-list","send-notifications"]}` |
-| `id`             | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                        |
-| `nickname`       | No       | `{"type":"string","minLength":1,"maxLength":64,"pattern":"^[\\p{L}\\p{M}\\p{N} _.-]+$"}`                                 |
-| `confirm_target` | No       | `{"type":"string"}`                                                                                                      |
-| `confirm_delete` | No       | `{"type":"boolean"}`                                                                                                     |
+| Parameter        | Required | Definition                                                                                                                                                                        |
+| ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `action`         | Yes      | `{"type":"string","enum":["activate","deactivate","delete","set-nickname","refresh-profile-list","send-notifications"]}`                                                          |
+| `id`             | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                                 |
+| `nickname`       | No       | `{"type":"string","minLength":1,"maxLength":64,"pattern":"^[\\p{L}\\p{M}\\p{N} _.-]+$"}`                                                                                          |
+| `confirm_target` | No       | `{"type":"string"}`                                                                                                                                                               |
+| `confirm_delete` | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## inspect_lte_modem
 
@@ -123,9 +124,10 @@ Read signal quality or firmware revision using one fixed modem query, or inspect
 
 Submit an authorized carrier activation code to one selected LTE modem. The code may be single-use. Activation is disabled. Never retry a timeout automatically. Verify the profile before using manage_lte_esim. Use a secure MCP client and never put the code in the reason.
 
-| Parameter             | Required | Definition                                         |
-| --------------------- | -------- | -------------------------------------------------- |
-| `id`                  | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`  |
-| `activation_secret`   | Yes      | `{"type":"string","minLength":1,"maxLength":2048}` |
-| `confirmation_secret` | No       | `{"type":"string","minLength":1,"maxLength":128}`  |
-| `confirm_modem`       | Yes      | `{"type":"string"}`                                |
+| Parameter             | Required | Definition                                                                                                                                                                        |
+| --------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                  | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                                 |
+| `activation_secret`   | Yes      | `{"type":"string","minLength":1,"maxLength":2048}`                                                                                                                                |
+| `confirmation_secret` | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                 |
+| `confirm_modem`       | Yes      | `{"type":"string"}`                                                                                                                                                               |
+| `reason`              | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |

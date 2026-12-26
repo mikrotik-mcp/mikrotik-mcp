@@ -35,14 +35,12 @@
           "maxLength": 64
         }
       },
-      "required": ["name", "revision", "table"],
-      "additionalProperties": false
+      "required": ["name", "revision", "table"]
     },
     "confirm": {
       "default": false,
       "type": "boolean"
     }
   },
-  "required": ["id", "minutes", "confirm"],
-  "additionalProperties": false
+  "required": ["id", "minutes"]
 }

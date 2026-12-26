@@ -57,7 +57,5 @@
       "default": false,
       "type": "boolean"
     }
-  },
-  "required": ["detail", "show_ids", "running_only", "disabled_only"],
-  "additionalProperties": false
+  }
 }

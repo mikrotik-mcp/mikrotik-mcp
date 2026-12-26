@@ -104,6 +104,5 @@
     "comment": {
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

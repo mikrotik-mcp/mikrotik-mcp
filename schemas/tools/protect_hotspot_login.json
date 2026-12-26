@@ -26,7 +26,5 @@
       "description": "false = show the rules; true = add them",
       "type": "boolean"
     }
-  },
-  "required": ["per_minute", "burst", "block_minutes", "apply"],
-  "additionalProperties": false
+  }
 }

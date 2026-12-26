@@ -63,8 +63,8 @@ Points the device at a flow collector (`/ip traffic-flow target add`) — normal
 | Parameter             | Required | Definition                                                                                                       |
 | --------------------- | -------- | ---------------------------------------------------------------------------------------------------------------- |
 | `dst_address`         | Yes      | Collector IP — the address of this MCP host as the router sees it `{"type":"string"}`                            |
-| `port`                | Yes      | Collector UDP port `{"default":2055,"type":"integer","minimum":1,"maximum":65535}`                               |
-| `version`             | Yes      | Export version; prefer 9 or ipfix `{"default":"9","type":"string","enum":["1","5","9","ipfix"]}`                 |
+| `port`                | No       | Collector UDP port `{"default":2055,"type":"integer","minimum":1,"maximum":65535}`                               |
+| `version`             | No       | Export version; prefer 9 or ipfix `{"default":"9","type":"string","enum":["1","5","9","ipfix"]}`                 |
 | `v9_template_refresh` | No       | Packets between template resends (v9/IPFIX) `{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}` |
 | `v9_template_timeout` | No       | Time between template resends, e.g. "30s" — lower means faster first decode `{"type":"string"}`                  |
 
@@ -104,9 +104,9 @@ Ranks collected flows by bytes over a window — the direct answer to 'who is us
 
 | Parameter   | Required | Definition                                                                                                          |
 | ----------- | -------- | ------------------------------------------------------------------------------------------------------------------- |
-| `dimension` | Yes      | What to rank by `{"default":"source","type":"string","enum":["source","destination","conversation","application"]}` |
-| `window`    | Yes      | How far back to look `{"default":"1h","type":"string","enum":["5m","15m","1h","6h","24h"]}`                         |
-| `limit`     | Yes      | `{"default":10,"type":"integer","exclusiveMinimum":0,"maximum":100}`                                                |
+| `dimension` | No       | What to rank by `{"default":"source","type":"string","enum":["source","destination","conversation","application"]}` |
+| `window`    | No       | How far back to look `{"default":"1h","type":"string","enum":["5m","15m","1h","6h","24h"]}`                         |
+| `limit`     | No       | `{"default":10,"type":"integer","exclusiveMinimum":0,"maximum":100}`                                                |
 | `address`   | No       | Restrict to flows touching this address `{"type":"string"}`                                                         |
 
 ## analyze_flows
@@ -117,6 +117,6 @@ A rendered traffic report over the collected flows: top talkers, busiest convers
 
 | Parameter       | Required | Definition                                                                                          |
 | --------------- | -------- | --------------------------------------------------------------------------------------------------- |
-| `window`        | Yes      | How far back to look `{"default":"1h","type":"string","enum":["5m","15m","1h","6h","24h"]}`         |
+| `window`        | No       | How far back to look `{"default":"1h","type":"string","enum":["5m","15m","1h","6h","24h"]}`         |
 | `address`       | No       | Focus the whole report on one address `{"type":"string"}`                                           |
-| `anomaly_ratio` | Yes      | Flag a talker at this multiple of its baseline `{"default":3,"type":"number","exclusiveMinimum":0}` |
+| `anomaly_ratio` | No       | Flag a talker at this multiple of its baseline `{"default":3,"type":"number","exclusiveMinimum":0}` |

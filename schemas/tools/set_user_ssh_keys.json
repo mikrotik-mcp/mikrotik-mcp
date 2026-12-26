@@ -10,6 +10,5 @@
       "type": "string"
     }
   },
-  "required": ["username", "key_file"],
-  "additionalProperties": false
+  "required": ["username", "key_file"]
 }

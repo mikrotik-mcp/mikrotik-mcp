@@ -7,6 +7,5 @@
       "description": "Partial peer name match",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

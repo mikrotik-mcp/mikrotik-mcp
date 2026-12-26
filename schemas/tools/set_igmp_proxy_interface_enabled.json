@@ -11,6 +11,5 @@
       "type": "boolean"
     }
   },
-  "required": ["interface", "enabled"],
-  "additionalProperties": false
+  "required": ["interface", "enabled"]
 }

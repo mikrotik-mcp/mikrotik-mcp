@@ -8,6 +8,5 @@
       "description": "Service name to disable, e.g. 'telnet'"
     }
   },
-  "required": ["name"],
-  "additionalProperties": false
+  "required": ["name"]
 }

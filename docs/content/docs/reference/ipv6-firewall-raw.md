@@ -47,8 +47,8 @@ Creates an IPv6 raw rule (`/ipv6 firewall raw`) — the pre-connection-tracking 
 | `ipsec_policy`       | No       | IPsec policy match e.g. "in,ipsec" or "out,none" `{"type":"string"}`                       |
 | `limit`              | No       | Rate/burst string e.g. "10,5:packet" `{"type":"string"}`                                   |
 | `comment`            | No       | `{"type":"string"}`                                                                        |
-| `disabled`           | Yes      | `{"default":false,"type":"boolean"}`                                                       |
-| `log`                | Yes      | `{"default":false,"type":"boolean"}`                                                       |
+| `disabled`           | No       | `{"default":false,"type":"boolean"}`                                                       |
+| `log`                | No       | `{"default":false,"type":"boolean"}`                                                       |
 | `log_prefix`         | No       | `{"type":"string"}`                                                                        |
 | `place_before`       | No       | Rule number or ID (*N) to insert before `{"type":"string"}`                                |
 
@@ -64,9 +64,9 @@ Lists IPv6 raw rules (`/ipv6 firewall raw`) — the pre-connection-tracking tabl
 | `action_filter`      | No       | `{"type":"string"}`                  |
 | `src_address_filter` | No       | `{"type":"string"}`                  |
 | `dst_address_filter` | No       | `{"type":"string"}`                  |
-| `disabled_only`      | Yes      | `{"default":false,"type":"boolean"}` |
-| `invalid_only`       | Yes      | `{"default":false,"type":"boolean"}` |
-| `dynamic_only`       | Yes      | `{"default":false,"type":"boolean"}` |
+| `disabled_only`      | No       | `{"default":false,"type":"boolean"}` |
+| `invalid_only`       | No       | `{"default":false,"type":"boolean"}` |
+| `dynamic_only`       | No       | `{"default":false,"type":"boolean"}` |
 
 ## get_ipv6_raw_rule
 

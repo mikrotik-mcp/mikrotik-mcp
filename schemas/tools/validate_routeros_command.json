@@ -25,11 +25,9 @@
             "type": "string"
           }
         },
-        "required": ["name", "disabled"],
-        "additionalProperties": false
+        "required": ["name", "disabled"]
       }
     }
   },
-  "required": ["command"],
-  "additionalProperties": false
+  "required": ["command"]
 }

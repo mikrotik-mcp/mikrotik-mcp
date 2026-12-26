@@ -9,6 +9,5 @@
       "maxLength": 200
     }
   },
-  "required": ["entityName"],
-  "additionalProperties": false
+  "required": ["entityName"]
 }

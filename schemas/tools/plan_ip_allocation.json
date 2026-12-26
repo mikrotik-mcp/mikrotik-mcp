@@ -35,11 +35,9 @@
             "pattern": "^[0-9.]+(?:\\/\\d{1,2})?$"
           }
         },
-        "required": ["address"],
-        "additionalProperties": false
+        "required": ["address"]
       }
     }
   },
-  "required": ["pool", "hosts", "occupied", "netbox"],
-  "additionalProperties": false
+  "required": ["pool", "hosts", "occupied"]
 }

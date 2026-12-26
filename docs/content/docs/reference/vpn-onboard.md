@@ -22,12 +22,12 @@ Generates a ready-to-use WireGuard remote-access profile for one user: creates a
 | `user`        | Yes      | User/device label, e.g. 'alice-laptop' `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9._@-]{0,62}$"}`                     |
 | `address`     | No       | Tunnel IP for the client, e.g. '10.20.0.50'. Omit to take the lowest free one. `{"type":"string"}`                            |
 | `expires`     | No       | Last day the user may connect, e.g. '2026-12-31' `{"type":"string"}`                                                          |
-| `save`        | Yes      | Write <user>.conf and a <user>.png QR code on the MCP host `{"default":false,"type":"boolean"}`                               |
+| `save`        | No       | Write <user>.conf and a <user>.png QR code on the MCP host `{"default":false,"type":"boolean"}`                               |
 | `email_to`    | No       | Email the profile to this address (needs the alert email channel) `{"type":"string","pattern":"^[^\\s<>@,;]+@[^\\s<>@,;]+$"}` |
 | `endpoint`    | Yes      | Server public endpoint host:port, e.g. 'vpn.example.com:13231' `{"type":"string"}`                                            |
 | `dns`         | No       | DNS for the client, e.g. '10.20.0.1' `{"type":"string"}`                                                                      |
-| `allowed_ips` | Yes      | Client AllowedIPs: '0.0.0.0/0' full-tunnel, or a LAN subnet for split-tunnel `{"default":"0.0.0.0/0","type":"string"}`        |
-| `keepalive`   | Yes      | PersistentKeepalive seconds `{"default":"25","type":"string"}`                                                                |
+| `allowed_ips` | No       | Client AllowedIPs: '0.0.0.0/0' full-tunnel, or a LAN subnet for split-tunnel `{"default":"0.0.0.0/0","type":"string"}`        |
+| `keepalive`   | No       | PersistentKeepalive seconds `{"default":"25","type":"string"}`                                                                |
 
 ## revoke_wireguard_user
 
@@ -57,5 +57,5 @@ Acts on the remote-access users whose `expires` date (set at onboard_wireguard_u
 
 | Parameter | Required | Definition                                                                   |
 | --------- | -------- | ---------------------------------------------------------------------------- |
-| `action`  | Yes      | `{"default":"disable","type":"string","enum":["disable","remove"]}`          |
-| `apply`   | Yes      | false = list only (default); true = act `{"default":false,"type":"boolean"}` |
+| `action`  | No       | `{"default":"disable","type":"string","enum":["disable","remove"]}`          |
+| `apply`   | No       | false = list only (default); true = act `{"default":false,"type":"boolean"}` |

@@ -19,6 +19,5 @@
       "description": "The later `/export` text",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

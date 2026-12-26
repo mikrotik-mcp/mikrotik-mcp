@@ -29,8 +29,11 @@
       "default": false,
       "description": "false = preview only (default); true = execute",
       "type": "boolean"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["primary_gateway", "backup_gateways", "check", "comment_prefix", "apply"],
-  "additionalProperties": false
+  "required": ["primary_gateway", "backup_gateways", "reason"]
 }

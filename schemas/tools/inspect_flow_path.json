@@ -38,13 +38,5 @@
       }
     }
   },
-  "required": [
-    "client",
-    "destination",
-    "source_port",
-    "destination_port",
-    "protocol",
-    "interface_names"
-  ],
-  "additionalProperties": false
+  "required": ["client", "destination", "source_port", "destination_port", "protocol"]
 }

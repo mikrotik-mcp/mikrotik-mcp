@@ -9,6 +9,5 @@
       "description": "Existing OpenVPN client interface name"
     }
   },
-  "required": ["name"],
-  "additionalProperties": false
+  "required": ["name"]
 }

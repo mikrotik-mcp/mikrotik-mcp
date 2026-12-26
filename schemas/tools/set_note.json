@@ -11,6 +11,5 @@
       "description": "Show the note on login",
       "type": "boolean"
     }
-  },
-  "additionalProperties": false
+  }
 }

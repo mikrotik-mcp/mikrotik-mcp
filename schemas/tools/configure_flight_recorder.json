@@ -28,6 +28,5 @@
       "maximum": 30
     }
   },
-  "required": ["enabled"],
-  "additionalProperties": false
+  "required": ["enabled"]
 }

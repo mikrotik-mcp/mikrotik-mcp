@@ -33,6 +33,5 @@
       "type": "boolean"
     }
   },
-  "required": ["interface", "eap_methods", "disabled"],
-  "additionalProperties": false
+  "required": ["interface", "eap_methods"]
 }

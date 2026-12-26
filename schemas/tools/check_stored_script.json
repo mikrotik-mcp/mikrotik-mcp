@@ -9,6 +9,5 @@
       "description": "Exact stored script name"
     }
   },
-  "required": ["name"],
-  "additionalProperties": false
+  "required": ["name"]
 }

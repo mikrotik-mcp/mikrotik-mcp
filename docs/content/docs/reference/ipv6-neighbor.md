@@ -21,7 +21,7 @@ List IPv6 neighbor cache entries (`/ipv6 neighbor`) — the IPv6 equivalent of t
 | `address_filter`   | No       | `{"type":"string"}`                                                           |
 | `mac_filter`       | No       | `{"type":"string"}`                                                           |
 | `status_filter`    | No       | Match status, e.g. 'reachable', 'stale', 'delay', 'probe' `{"type":"string"}` |
-| `router_only`      | Yes      | Only entries flagged as routers `{"default":false,"type":"boolean"}`          |
+| `router_only`      | No       | Only entries flagged as routers `{"default":false,"type":"boolean"}`          |
 
 ## get_ipv6_neighbor
 

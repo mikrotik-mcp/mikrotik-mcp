@@ -21,7 +21,7 @@ Scans an Ethernet/bridge interface for active Layer-2 MAC addresses (`/tool mac-
 | Parameter   | Required | Definition                                                            |
 | ----------- | -------- | --------------------------------------------------------------------- |
 | `interface` | Yes      | Interface to scan, e.g. 'bridge' or 'ether2' `{"type":"string"}`      |
-| `duration`  | Yes      | Scan duration, e.g. '5s' (max 30s) `{"default":"5s","type":"string"}` |
+| `duration`  | No       | Scan duration, e.g. '5s' (max 30s) `{"default":"5s","type":"string"}` |
 
 ## ping_speed
 
@@ -32,7 +32,7 @@ Estimates round-trip throughput to a remote IP using ICMP echo bursts (`/tool pi
 | Parameter  | Required | Definition                                                                  |
 | ---------- | -------- | --------------------------------------------------------------------------- |
 | `address`  | Yes      | Target IPv4/IPv6 address `{"type":"string"}`                                |
-| `duration` | Yes      | Test duration, e.g. '5s' `{"default":"5s","type":"string"}`                 |
+| `duration` | No       | Test duration, e.g. '5s' `{"default":"5s","type":"string"}`                 |
 | `size`     | No       | ICMP packet size in bytes `{"type":"integer","minimum":28,"maximum":65500}` |
 | `interval` | No       | `{"type":"string"}`                                                         |
 | `vrf`      | No       | `{"type":"string"}`                                                         |
@@ -75,7 +75,7 @@ Adds a serial-port signal watch trigger (`/tool sigwatch add`) that runs a scrip
 | `state`    | Yes      | Trigger state `{"type":"string","enum":["on","off"]}`                             |
 | `script`   | No       | Script name or body to run on trigger `{"type":"string"}`                         |
 | `comment`  | No       | `{"type":"string"}`                                                               |
-| `disabled` | Yes      | `{"default":false,"type":"boolean"}`                                              |
+| `disabled` | No       | `{"default":false,"type":"boolean"}`                                              |
 
 ## remove_sigwatch
 

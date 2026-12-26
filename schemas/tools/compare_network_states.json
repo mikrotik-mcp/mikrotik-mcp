@@ -92,8 +92,7 @@
             "maxLength": 512
           }
         },
-        "required": ["at", "source", "title"],
-        "additionalProperties": false
+        "required": ["at", "source", "title"]
       }
     },
     "start": {
@@ -109,6 +108,5 @@
       "maximum": 720
     }
   },
-  "required": ["samples", "events", "start", "end"],
-  "additionalProperties": false
+  "required": ["samples", "events"]
 }

@@ -16,7 +16,7 @@ Plans the migration of a router from the legacy `wireless` package (`/interface 
 
 | Parameter | Required | Definition                                                                                               |
 | --------- | -------- | -------------------------------------------------------------------------------------------------------- |
-| `save`    | Yes      | Store the plan on the MCP host for apply_wireless_to_wifi_migration `{"default":false,"type":"boolean"}` |
+| `save`    | No       | Store the plan on the MCP host for apply_wireless_to_wifi_migration `{"default":false,"type":"boolean"}` |
 
 ## apply_wireless_to_wifi_migration
 
@@ -26,6 +26,6 @@ Applies the plan that `plan_wireless_to_wifi_migration save=true` stored for thi
 
 | Parameter         | Required | Definition                                                                                                                                                                                                                                                                                                           |
 | ----------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `passwords_from`  | Yes      | For each security profile: where its password is (a secret reference) `{"default":{},"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"type":"string","pattern":"^(?:env:[A-Za-z_][A-Za-z0-9_]*\|file:.+\|keyring:[A-Za-z0-9][A-Za-z0-9._@-]{0,63}\\/[A-Za-z0-9][A-Za-z0-9._@-]{0,63})$"}}` |
-| `ignore_blockers` | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                                                                                                                                                                                 |
-| `apply`           | Yes      | false = show the commands; true = apply `{"default":false,"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `passwords_from`  | No       | For each security profile: where its password is (a secret reference) `{"default":{},"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"type":"string","pattern":"^(?:env:[A-Za-z_][A-Za-z0-9_]*\|file:.+\|keyring:[A-Za-z0-9][A-Za-z0-9._@-]{0,63}\\/[A-Za-z0-9][A-Za-z0-9._@-]{0,63})$"}}` |
+| `ignore_blockers` | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                                                                                                                                                 |
+| `apply`           | No       | false = show the commands; true = apply `{"default":false,"type":"boolean"}`                                                                                                                                                                                                                                         |

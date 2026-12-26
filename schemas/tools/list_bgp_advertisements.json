@@ -7,6 +7,5 @@
       "description": "Substring match on the peer name",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

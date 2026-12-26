@@ -15,6 +15,5 @@
       "description": "Label the report with this device name",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

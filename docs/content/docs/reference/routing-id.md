@@ -44,7 +44,7 @@ Creates a new Router-ID instance (`/routing id add`) that assigns a stable 32-bi
 | `id`                | No       | Fixed router-id as an IPv4 address, e.g. '10.0.0.1' `{"type":"string"}`                     |
 | `select_dynamic_id` | No       | Interface/loopback name to auto-derive the id from when `id` is omitted `{"type":"string"}` |
 | `comment`           | No       | `{"type":"string"}`                                                                         |
-| `disabled`          | Yes      | `{"default":false,"type":"boolean"}`                                                        |
+| `disabled`          | No       | `{"default":false,"type":"boolean"}`                                                        |
 
 ## update_routing_id
 

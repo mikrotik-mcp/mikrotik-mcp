@@ -17,6 +17,5 @@
       "maxLength": 80
     }
   },
-  "required": ["mac", "name"],
-  "additionalProperties": false
+  "required": ["mac", "name"]
 }

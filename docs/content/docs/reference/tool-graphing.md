@@ -19,7 +19,7 @@ Adds an interface graphing rule (`/tool graphing interface add`) so the device b
 
 | Parameter       | Required | Definition                                                              |
 | --------------- | -------- | ----------------------------------------------------------------------- |
-| `interface`     | Yes      | Interface to graph, or 'all' `{"default":"all","type":"string"}`        |
+| `interface`     | No       | Interface to graph, or 'all' `{"default":"all","type":"string"}`        |
 | `allow_address` | No       | Subnet allowed to view the graphs, e.g. '0.0.0.0/0' `{"type":"string"}` |
 | `store_on_disk` | No       | `{"type":"boolean"}`                                                    |
 | `disabled`      | No       | Whether the graphing rule is disabled `{"type":"boolean"}`              |
@@ -33,7 +33,7 @@ Adds a simple-queue graphing rule (`/tool graphing queue add`) so the device rec
 
 | Parameter       | Required | Definition                                                          |
 | --------------- | -------- | ------------------------------------------------------------------- |
-| `simple_queue`  | Yes      | Simple queue to graph, or 'all' `{"default":"all","type":"string"}` |
+| `simple_queue`  | No       | Simple queue to graph, or 'all' `{"default":"all","type":"string"}` |
 | `allow_address` | No       | `{"type":"string"}`                                                 |
 | `store_on_disk` | No       | `{"type":"boolean"}`                                                |
 | `disabled`      | No       | Whether the graphing rule is disabled `{"type":"boolean"}`          |

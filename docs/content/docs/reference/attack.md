@@ -22,7 +22,7 @@ Reads recent logs from every configured device, runs the attack detectors, and c
 | Parameter        | Required | Definition                                                                                                                                                                                     |
 | ---------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `devices`        | No       | Limit to these devices (default: all). `{"type":"array","items":{"type":"string"}}`                                                                                                            |
-| `online_only`    | Yes      | Skip devices the health probe currently reports as unreachable. A device not yet probed is still scanned — never probed is not the same as known-offline. `{"default":false,"type":"boolean"}` |
+| `online_only`    | No       | Skip devices the health probe currently reports as unreachable. A device not yet probed is still scanned — never probed is not the same as known-offline. `{"default":false,"type":"boolean"}` |
 | `window_minutes` | No       | How far back to read. Default from config (10). `{"type":"integer","exclusiveMinimum":0,"maximum":1440}`                                                                                       |
 
 ## list_attack_incidents
@@ -33,9 +33,9 @@ Lists recorded attack incidents newest-first: attacker address, how far they got
 
 | Parameter        | Required | Definition                                                                                                 |
 | ---------------- | -------- | ---------------------------------------------------------------------------------------------------------- |
-| `hours`          | Yes      | How far back. `{"default":24,"type":"integer","exclusiveMinimum":0,"maximum":8760}`                        |
+| `hours`          | No       | How far back. `{"default":24,"type":"integer","exclusiveMinimum":0,"maximum":8760}`                        |
 | `min_confidence` | No       | Only incidents at or above this confidence. `{"type":"string","enum":["low","medium","high","confirmed"]}` |
-| `limit`          | Yes      | `{"default":50,"type":"integer","exclusiveMinimum":0,"maximum":500}`                                       |
+| `limit`          | No       | `{"default":50,"type":"integer","exclusiveMinimum":0,"maximum":500}`                                       |
 
 ## get_attack_incident
 
@@ -57,7 +57,7 @@ Blocks an attacker by adding their address to the `mcp-attack-block` address lis
 | ------------- | -------- | ---------------------------------------------------------------------------------------------------- |
 | `incident_id` | Yes      | Incident to act on, from list_attack_incidents. `{"type":"string"}`                                  |
 | `timeout`     | No       | How long, e.g. '1h', '1d00:00:00'. Empty string means permanent (needs confirm). `{"type":"string"}` |
-| `confirm`     | Yes      | Actually apply it. Default false = dry run. `{"default":false,"type":"boolean"}`                     |
+| `confirm`     | No       | Actually apply it. Default false = dry run. `{"default":false,"type":"boolean"}`                     |
 
 ## unblock_attacker
 
@@ -78,8 +78,8 @@ Every block this server has applied: what, why, from which incident, on which de
 
 | Parameter     | Required | Definition                                                           |
 | ------------- | -------- | -------------------------------------------------------------------- |
-| `active_only` | Yes      | Only blocks still in force. `{"default":true,"type":"boolean"}`      |
-| `limit`       | Yes      | `{"default":50,"type":"integer","exclusiveMinimum":0,"maximum":500}` |
+| `active_only` | No       | Only blocks still in force. `{"default":true,"type":"boolean"}`      |
+| `limit`       | No       | `{"default":50,"type":"integer","exclusiveMinimum":0,"maximum":500}` |
 
 ## configure_attack_response
 

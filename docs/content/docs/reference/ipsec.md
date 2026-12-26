@@ -44,9 +44,9 @@ Creates an IPsec phase-1 profile (`/ip ipsec profile add`) — the IKE algorithm
 | Parameter              | Required | Definition                                                                               |
 | ---------------------- | -------- | ---------------------------------------------------------------------------------------- |
 | `name`                 | Yes      | Name for the new IPsec profile `{"type":"string"}`                                       |
-| `dh_group`             | Yes      | Diffie-Hellman group, e.g. 'modp2048' `{"default":"modp2048","type":"string"}`           |
+| `dh_group`             | No       | Diffie-Hellman group, e.g. 'modp2048' `{"default":"modp2048","type":"string"}`           |
 | `enc_algorithm`        | No       | Encryption algorithm, e.g. 'aes-256' `{"type":"string"}`                                 |
-| `hash_algorithm`       | Yes      | Hash algorithm, e.g. 'sha256' `{"default":"sha256","type":"string"}`                     |
+| `hash_algorithm`       | No       | Hash algorithm, e.g. 'sha256' `{"default":"sha256","type":"string"}`                     |
 | `prf_algorithm`        | No       | PRF algorithm, e.g. 'auto' or 'sha256' `{"type":"string"}`                               |
 | `lifetime`             | No       | Phase-1 lifetime, e.g. '1d' `{"type":"string"}`                                          |
 | `nat_traversal`        | No       | Enable NAT-T `{"type":"boolean"}`                                                        |
@@ -114,13 +114,13 @@ Creates an IPsec peer (`/ip ipsec peer add`) — the named remote-gateway entry 
 | `name`                 | Yes      | Name for the new IPsec peer `{"type":"string"}`                                             |
 | `address`              | No       | Remote address, e.g. '203.0.113.1' or '0.0.0.0/0' for responder `{"type":"string"}`         |
 | `profile`              | No       | Phase-1 profile name `{"type":"string"}`                                                    |
-| `exchange_mode`        | Yes      | IKE exchange mode `{"default":"ike2","type":"string","enum":["main","aggressive","ike2"]}`  |
+| `exchange_mode`        | No       | IKE exchange mode `{"default":"ike2","type":"string","enum":["main","aggressive","ike2"]}`  |
 | `local_address`        | No       | `{"type":"string"}`                                                                         |
 | `port`                 | No       | UDP port for IKE negotiation (default 500) `{"type":"integer","minimum":1,"maximum":65535}` |
 | `passive`              | No       | Passive (responder only) `{"type":"boolean"}`                                               |
 | `send_initial_contact` | No       | `{"type":"boolean"}`                                                                        |
 | `comment`              | No       | `{"type":"string"}`                                                                         |
-| `disabled`             | Yes      | `{"default":false,"type":"boolean"}`                                                        |
+| `disabled`             | No       | `{"default":false,"type":"boolean"}`                                                        |
 
 ## list_ipsec_peers
 
@@ -182,7 +182,7 @@ Creates an IPsec identity (`/ip ipsec identity add`) — the authentication bind
 | Parameter               | Required | Definition                                                                                                                                            |
 | ----------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `peer`                  | Yes      | Peer name this identity authenticates `{"type":"string"}`                                                                                             |
-| `auth_method`           | Yes      | Authentication method `{"default":"pre-shared-key","type":"string","enum":["pre-shared-key","rsa-signature","digital-signature","eap","eap-radius"]}` |
+| `auth_method`           | No       | Authentication method `{"default":"pre-shared-key","type":"string","enum":["pre-shared-key","rsa-signature","digital-signature","eap","eap-radius"]}` |
 | `secret`                | No       | Pre-shared key secret `{"type":"string"}`                                                                                                             |
 | `my_id`                 | No       | `{"type":"string"}`                                                                                                                                   |
 | `remote_id`             | No       | `{"type":"string"}`                                                                                                                                   |
@@ -195,7 +195,7 @@ Creates an IPsec identity (`/ip ipsec identity add`) — the authentication bind
 | `eap_methods`           | No       | EAP method(s), e.g. 'eap-tls' (eap auth) `{"type":"string"}`                                                                                          |
 | `notrack_chain`         | No       | Raw firewall chain to bypass connection tracking for matched traffic `{"type":"string"}`                                                              |
 | `comment`               | No       | `{"type":"string"}`                                                                                                                                   |
-| `disabled`              | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                  |
+| `disabled`              | No       | `{"default":false,"type":"boolean"}`                                                                                                                  |
 
 ## list_ipsec_identities
 
@@ -226,11 +226,11 @@ Creates an IPsec phase-2 proposal (`/ip ipsec proposal add`) — the named ESP/A
 | Parameter         | Required | Definition                                                                            |
 | ----------------- | -------- | ------------------------------------------------------------------------------------- |
 | `name`            | Yes      | Name for the new IPsec proposal `{"type":"string"}`                                   |
-| `auth_algorithms` | Yes      | Authentication algorithms, e.g. 'sha256' `{"default":"sha256","type":"string"}`       |
-| `enc_algorithms`  | Yes      | Encryption algorithms, e.g. 'aes-256-cbc' `{"default":"aes-256-cbc","type":"string"}` |
-| `pfs_group`       | Yes      | PFS group, e.g. 'modp2048' `{"default":"modp2048","type":"string"}`                   |
+| `auth_algorithms` | No       | Authentication algorithms, e.g. 'sha256' `{"default":"sha256","type":"string"}`       |
+| `enc_algorithms`  | No       | Encryption algorithms, e.g. 'aes-256-cbc' `{"default":"aes-256-cbc","type":"string"}` |
+| `pfs_group`       | No       | PFS group, e.g. 'modp2048' `{"default":"modp2048","type":"string"}`                   |
 | `lifetime`        | No       | Phase-2 lifetime, e.g. '30m' `{"type":"string"}`                                      |
-| `disabled`        | Yes      | `{"default":false,"type":"boolean"}`                                                  |
+| `disabled`        | No       | `{"default":false,"type":"boolean"}`                                                  |
 
 ## list_ipsec_proposals
 
@@ -293,17 +293,17 @@ Creates an IPsec policy (`/ip ipsec policy add`) — the traffic selector that d
 | `dst_address`    | No       | Destination subnet, e.g. '10.0.1.0/24' `{"type":"string"}`                           |
 | `dst_port`       | No       | Destination port to match (0 = any) `{"type":"integer","minimum":1,"maximum":65535}` |
 | `protocol`       | No       | `{"type":"string"}`                                                                  |
-| `action`         | Yes      | `{"default":"encrypt","type":"string","enum":["encrypt","discard","none"]}`          |
+| `action`         | No       | `{"default":"encrypt","type":"string","enum":["encrypt","discard","none"]}`          |
 | `level`          | No       | `{"type":"string","enum":["require","unique","use"]}`                                |
 | `proposal`       | No       | Phase-2 proposal name `{"type":"string"}`                                            |
-| `tunnel`         | Yes      | Tunnel mode (vs transport) `{"default":true,"type":"boolean"}`                       |
+| `tunnel`         | No       | Tunnel mode (vs transport) `{"default":true,"type":"boolean"}`                       |
 | `sa_src_address` | No       | `{"type":"string"}`                                                                  |
 | `sa_dst_address` | No       | `{"type":"string"}`                                                                  |
 | `priority`       | No       | Policy ordering priority `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
 | `template`       | No       | Policy template (for dynamic policies) `{"type":"boolean"}`                          |
 | `group`          | No       | Policy template group (when template=true) `{"type":"string"}`                       |
 | `comment`        | No       | `{"type":"string"}`                                                                  |
-| `disabled`       | Yes      | `{"default":false,"type":"boolean"}`                                                 |
+| `disabled`       | No       | `{"default":false,"type":"boolean"}`                                                 |
 
 ## list_ipsec_policies
 
@@ -383,6 +383,7 @@ Edit traffic selectors, peer, proposal, group, SA endpoints and action for one p
 | `group`           | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `comment`         | No       | `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `disabled`        | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `reason`          | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
 ## disconnect_all_ipsec_peers
 
@@ -390,10 +391,11 @@ Edit traffic selectors, peer, proposal, group, SA endpoints and action for one p
 
 This RouterOS operation disconnects ALL remote IPsec peers. There is no single-peer selector. Review get_ipsec_active_peers and confirm full impact, peer count and management recovery first. Connections can return immediately.
 
-| Parameter        | Required | Definition                                         |
-| ---------------- | -------- | -------------------------------------------------- |
-| `expected_count` | Yes      | `{"type":"integer","minimum":1,"maximum":1000000}` |
-| `confirm_all`    | Yes      | `{"type":"boolean","const":true}`                  |
+| Parameter        | Required | Definition                                                                                                                                                                        |
+| ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `expected_count` | Yes      | `{"type":"integer","minimum":1,"maximum":1000000}`                                                                                                                                |
+| `confirm_all`    | Yes      | `{"type":"boolean","const":true}`                                                                                                                                                 |
+| `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## update_ipsec_identity
 
@@ -401,18 +403,19 @@ This RouterOS operation disconnects ALL remote IPsec peers. There is no single-p
 
 Change a peer, certificate binding, mode configuration or policy generation on one identity. Leaves authentication secrets unchanged. May break tunnel negotiation. Confirm a fresh stable .id. Only supplied properties change. Clear the comment with unset.
 
-| Parameter            | Required | Definition                                                                  |
-| -------------------- | -------- | --------------------------------------------------------------------------- |
-| `id`                 | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                           |
-| `confirm`            | Yes      | `{"type":"boolean"}`                                                        |
-| `unset`              | No       | `{"maxItems":1,"type":"array","items":{"type":"string","const":"comment"}}` |
-| `peer`               | No       | `{"type":"string","minLength":1,"maxLength":128}`                           |
-| `certificate`        | No       | `{"type":"string","minLength":1,"maxLength":128}`                           |
-| `remote_certificate` | No       | `{"type":"string","minLength":1,"maxLength":128}`                           |
-| `mode_config`        | No       | `{"type":"string","minLength":1,"maxLength":128}`                           |
-| `generate_policy`    | No       | `{"type":"string","enum":["no","port-override","port-strict"]}`             |
-| `disabled`           | No       | `{"type":"boolean"}`                                                        |
-| `comment`            | No       | `{"type":"string","maxLength":512}`                                         |
+| Parameter            | Required | Definition                                                                                                                                                                        |
+| -------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                 | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                                 |
+| `confirm`            | Yes      | `{"type":"boolean"}`                                                                                                                                                              |
+| `unset`              | No       | `{"maxItems":1,"type":"array","items":{"type":"string","const":"comment"}}`                                                                                                       |
+| `peer`               | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                 |
+| `certificate`        | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                 |
+| `remote_certificate` | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                 |
+| `mode_config`        | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                 |
+| `generate_policy`    | No       | `{"type":"string","enum":["no","port-override","port-strict"]}`                                                                                                                   |
+| `disabled`           | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `comment`            | No       | `{"type":"string","maxLength":512}`                                                                                                                                               |
+| `reason`             | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## manage_ipsec_key_material
 
@@ -420,7 +423,8 @@ Change a peer, certificate binding, mode configuration or policy generation on o
 
 Generate a new RSA key, import a trusted encrypted key from a local file, export only the public portion to a new .pub, or request one generated PSK for an existing peer. Confirm the peer or key and any file. No secret output. Verify the configured peer before changing keys.
 
-| Parameter        | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| ---------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `request`        | Yes      | `{"oneOf":[{"type":"object","properties":{"action":{"type":"string","const":"generate"},"name":{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"},"bits":{"default":"4096","type":"string","enum":["2048","4096"]}},"required":["action","name","bits"],"additionalProperties":false},{"type":"object","properties":{"action":{"type":"string","const":"import"},"name":{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"},"file":{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.(?:pem\|key)$"},"passphrase":{"type":"string","minLength":1,"maxLength":512}},"required":["action","name","file","passphrase"],"additionalProperties":false},{"type":"object","properties":{"action":{"type":"string","const":"export-public"},"name":{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"},"file":{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.pub$"}},"required":["action","name","file"],"additionalProperties":false},{"type":"object","properties":{"action":{"type":"string","const":"generate-psk"},"peer":{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"}},"required":["action","peer"],"additionalProperties":false}]}` |
-| `confirm_target` | Yes      | Repeat action, name or peer, then applicable filename separated by spaces. `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Parameter        | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ---------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `request`        | Yes      | `{"oneOf":[{"type":"object","properties":{"action":{"type":"string","const":"generate"},"name":{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"},"bits":{"default":"4096","type":"string","enum":["2048","4096"]}},"required":["action","name"],"additionalProperties":false},{"type":"object","properties":{"action":{"type":"string","const":"import"},"name":{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"},"file":{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.(?:pem\|key)$"},"passphrase":{"type":"string","minLength":1,"maxLength":512}},"required":["action","name","file","passphrase"],"additionalProperties":false},{"type":"object","properties":{"action":{"type":"string","const":"export-public"},"name":{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"},"file":{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.pub$"}},"required":["action","name","file"],"additionalProperties":false},{"type":"object","properties":{"action":{"type":"string","const":"generate-psk"},"peer":{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"}},"required":["action","peer"],"additionalProperties":false}]}` |
+| `confirm_target` | Yes      | Repeat action, name or peer, then applicable filename separated by spaces. `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |

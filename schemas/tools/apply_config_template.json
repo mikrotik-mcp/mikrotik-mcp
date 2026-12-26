@@ -51,6 +51,5 @@
       "type": "boolean"
     }
   },
-  "required": ["name", "devices", "variables", "per_device", "apply"],
-  "additionalProperties": false
+  "required": ["name", "devices"]
 }

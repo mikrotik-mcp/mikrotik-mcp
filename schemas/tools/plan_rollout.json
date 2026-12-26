@@ -50,8 +50,7 @@
                 "type": "string"
               }
             }
-          },
-          "additionalProperties": false
+          }
         }
       ],
       "description": "Device names, or a selector like {\"tags\":[\"branch\"]}"
@@ -82,14 +81,12 @@
           "type": "string",
           "enum": ["halt-and-revert", "halt-and-hold", "continue"]
         }
-      },
-      "additionalProperties": false
+      }
     },
     "label": {
       "description": "What this change is, e.g. \"ntp servers\"",
       "type": "string"
     }
   },
-  "required": ["commands", "targets"],
-  "additionalProperties": false
+  "required": ["commands", "targets"]
 }

@@ -8,6 +8,5 @@
       "description": "Backup filename to delete."
     }
   },
-  "required": ["name"],
-  "additionalProperties": false
+  "required": ["name"]
 }

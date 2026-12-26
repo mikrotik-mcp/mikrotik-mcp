@@ -27,9 +27,9 @@ Creates a bridge interface (`/interface bridge`) — combines multiple interface
 | ----------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `name`                        | Yes      | Name for the new bridge, e.g. 'bridge1' `{"type":"string","pattern":"^\\S+$"}`                                                                     |
 | `comment`                     | No       | `{"type":"string"}`                                                                                                                                |
-| `vlan_filtering`              | Yes      | Enable 802.1Q VLAN filtering on the bridge `{"default":false,"type":"boolean"}`                                                                    |
+| `vlan_filtering`              | No       | Enable 802.1Q VLAN filtering on the bridge `{"default":false,"type":"boolean"}`                                                                    |
 | `protocol_mode`               | No       | Spanning-tree protocol mode `{"type":"string","enum":["none","rstp","stp","mstp"]}`                                                                |
-| `disabled`                    | Yes      | `{"default":false,"type":"boolean"}`                                                                                                               |
+| `disabled`                    | No       | `{"default":false,"type":"boolean"}`                                                                                                               |
 | `mtu`                         | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                                                  |
 | `ageing_time`                 | No       | Host table entry timeout, e.g. '5m' `{"type":"string"}`                                                                                            |
 | `arp`                         | No       | ARP resolution mode `{"type":"string","enum":["disabled","enabled","proxy-arp","reply-only","local-proxy-arp"]}`                                   |

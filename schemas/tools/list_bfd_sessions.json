@@ -8,7 +8,5 @@
       "description": "Show only sessions currently up",
       "type": "boolean"
     }
-  },
-  "required": ["up_only"],
-  "additionalProperties": false
+  }
 }

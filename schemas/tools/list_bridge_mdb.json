@@ -10,6 +10,5 @@
       "description": "Partial multicast group IP/MAC match",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

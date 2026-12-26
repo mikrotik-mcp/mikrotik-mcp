@@ -46,10 +46,11 @@ Get detailed Power-over-Ethernet settings for a single ethernet interface (`/int
 
 Set a single PoE-out mode (auto-on or off) and/or priority, or power-cycle one connected device for 1 to 60 seconds. Never forces passive power. Check get_poe_settings and the physical port first. Loss of power may disconnect downstream devices. Repeat the exact port name in confirm_port to proceed.
 
-| Parameter       | Required | Definition                                                      |
-| --------------- | -------- | --------------------------------------------------------------- |
-| `port`          | Yes      | `{"type":"string","pattern":"^[A-Za-z][A-Za-z0-9._:-]{0,62}$"}` |
-| `mode`          | No       | `{"type":"string","enum":["auto-on","off"]}`                    |
-| `priority`      | No       | `{"type":"integer","minimum":0,"maximum":99}`                   |
-| `cycle_seconds` | No       | `{"type":"integer","minimum":1,"maximum":60}`                   |
-| `confirm_port`  | Yes      | `{"type":"string"}`                                             |
+| Parameter       | Required | Definition                                                                                                                                                                        |
+| --------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `port`          | Yes      | `{"type":"string","pattern":"^[A-Za-z][A-Za-z0-9._:-]{0,62}$"}`                                                                                                                   |
+| `mode`          | No       | `{"type":"string","enum":["auto-on","off"]}`                                                                                                                                      |
+| `priority`      | No       | `{"type":"integer","minimum":0,"maximum":99}`                                                                                                                                     |
+| `cycle_seconds` | No       | `{"type":"integer","minimum":1,"maximum":60}`                                                                                                                                     |
+| `confirm_port`  | Yes      | `{"type":"string"}`                                                                                                                                                               |
+| `reason`        | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |

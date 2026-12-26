@@ -51,6 +51,5 @@
       "maximum": 15
     }
   },
-  "required": ["interface", "duration_seconds"],
-  "additionalProperties": false
+  "required": ["interface"]
 }

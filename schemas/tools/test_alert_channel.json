@@ -9,6 +9,5 @@
       "description": "Which configured channel to test."
     }
   },
-  "required": ["channel"],
-  "additionalProperties": false
+  "required": ["channel"]
 }

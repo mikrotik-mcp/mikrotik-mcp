@@ -15,6 +15,5 @@
       "minLength": 1
     }
   },
-  "required": ["from_ref", "to_ref"],
-  "additionalProperties": false
+  "required": ["from_ref"]
 }

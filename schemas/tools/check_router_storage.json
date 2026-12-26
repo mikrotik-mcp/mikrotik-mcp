@@ -54,8 +54,11 @@
     "confirm_target": {
       "type": "string",
       "description": "Repeat nvme and address, or copy, source, destination and byte count separated by spaces."
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["request", "confirm_target"],
-  "additionalProperties": false
+  "required": ["request", "confirm_target", "reason"]
 }

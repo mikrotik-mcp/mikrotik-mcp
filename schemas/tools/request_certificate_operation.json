@@ -126,8 +126,11 @@
     "confirm_target": {
       "type": "string",
       "description": "Repeat action and target separated by spaces. Targets: ACME name and domain, SCEP name and host, create template, sign CA and file, grant ID and fingerprint."
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["request", "confirm_target"],
-  "additionalProperties": false
+  "required": ["request", "confirm_target", "reason"]
 }

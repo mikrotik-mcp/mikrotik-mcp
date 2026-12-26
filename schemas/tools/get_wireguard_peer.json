@@ -8,6 +8,5 @@
       "description": "\"*N\" or \"N\" from list output e.g. \"*2\""
     }
   },
-  "required": ["peer_id"],
-  "additionalProperties": false
+  "required": ["peer_id"]
 }

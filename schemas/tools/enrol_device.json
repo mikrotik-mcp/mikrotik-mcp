@@ -51,6 +51,5 @@
       "type": "boolean"
     }
   },
-  "required": ["name", "port", "username", "ssh_agent", "apply"],
-  "additionalProperties": false
+  "required": ["name"]
 }

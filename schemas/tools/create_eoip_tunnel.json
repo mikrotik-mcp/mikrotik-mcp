@@ -73,6 +73,5 @@
       "type": "boolean"
     }
   },
-  "required": ["name", "remote_address", "tunnel_id", "disabled"],
-  "additionalProperties": false
+  "required": ["name", "remote_address", "tunnel_id"]
 }

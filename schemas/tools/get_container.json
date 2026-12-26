@@ -23,7 +23,5 @@
       "description": "Read individual lifecycle, image, mount, resource and network properties, including defaults omitted from print detail. Unavailable properties are marked explicitly.",
       "type": "boolean"
     }
-  },
-  "required": ["runtime_fields"],
-  "additionalProperties": false
+  }
 }

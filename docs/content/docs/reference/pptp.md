@@ -58,7 +58,7 @@ Creates a PPTP dial-out client interface (`/interface pptp-client add`) — adds
 | `mrru`                   | No       | Max packet size for MP reassembly, or 'disabled' `{"type":"string"}`                                    |
 | `keepalive_timeout`      | No       | Keepalive timeout in seconds, or 'disabled' `{"type":"string"}`                                         |
 | `comment`                | No       | `{"type":"string"}`                                                                                     |
-| `disabled`               | Yes      | `{"default":false,"type":"boolean"}`                                                                    |
+| `disabled`               | No       | `{"default":false,"type":"boolean"}`                                                                    |
 
 ## list_pptp_clients
 

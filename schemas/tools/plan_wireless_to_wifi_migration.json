@@ -8,7 +8,5 @@
       "description": "Store the plan on the MCP host for apply_wireless_to_wifi_migration",
       "type": "boolean"
     }
-  },
-  "required": ["save"],
-  "additionalProperties": false
+  }
 }

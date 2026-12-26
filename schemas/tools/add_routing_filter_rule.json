@@ -23,6 +23,5 @@
       "type": "string"
     }
   },
-  "required": ["chain", "rule", "disabled"],
-  "additionalProperties": false
+  "required": ["chain", "rule"]
 }

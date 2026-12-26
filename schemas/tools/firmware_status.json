@@ -12,7 +12,5 @@
       "description": "The version that was running before the upgrade (for comparison context). If not provided, the post-check captures the snapshot without comparison.",
       "type": "string"
     }
-  },
-  "required": ["post_check"],
-  "additionalProperties": false
+  }
 }

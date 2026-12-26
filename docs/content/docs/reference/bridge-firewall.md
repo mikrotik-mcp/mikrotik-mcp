@@ -44,8 +44,8 @@ Creates a Layer-2 bridge firewall filter rule (`/interface bridge filter add`) â
 | `new_packet_mark`    | No       | `{"type":"string"}`                                                                                       |
 | `jump_target`        | No       | `{"type":"string"}`                                                                                       |
 | `comment`            | No       | `{"type":"string"}`                                                                                       |
-| `disabled`           | Yes      | `{"default":false,"type":"boolean"}`                                                                      |
-| `log`                | Yes      | `{"default":false,"type":"boolean"}`                                                                      |
+| `disabled`           | No       | `{"default":false,"type":"boolean"}`                                                                      |
+| `log`                | No       | `{"default":false,"type":"boolean"}`                                                                      |
 | `log_prefix`         | No       | `{"type":"string"}`                                                                                       |
 | `place_before`       | No       | Rule ID (*N) or position to insert before `{"type":"string"}`                                             |
 
@@ -60,7 +60,7 @@ Lists Layer-2 bridge firewall filter rules (`/interface bridge filter print deta
 | `chain_filter`   | No       | `{"type":"string"}`                 |
 | `action_filter`  | No       | `{"type":"string"}`                 |
 | `comment_filter` | No       | `{"type":"string"}`                 |
-| `show_ids`       | Yes      | `{"default":true,"type":"boolean"}` |
+| `show_ids`       | No       | `{"default":true,"type":"boolean"}` |
 
 ## update_bridge_filter_rule
 
@@ -130,7 +130,7 @@ Creates a Layer-2 bridge NAT rule (`/interface bridge nat add`) â€” MAC src-nat/
 | `to_dst_mac_address`       | No       | `{"type":"string"}`                                                                                        |
 | `to_arp_reply_mac_address` | No       | `{"type":"string"}`                                                                                        |
 | `comment`                  | No       | `{"type":"string"}`                                                                                        |
-| `disabled`                 | Yes      | `{"default":false,"type":"boolean"}`                                                                       |
+| `disabled`                 | No       | `{"default":false,"type":"boolean"}`                                                                       |
 
 ## list_bridge_nat_rules
 
@@ -142,7 +142,7 @@ Lists Layer-2 bridge NAT rules (`/interface bridge nat print detail`).
 | ---------------- | -------- | ----------------------------------- |
 | `chain_filter`   | No       | `{"type":"string"}`                 |
 | `comment_filter` | No       | `{"type":"string"}`                 |
-| `show_ids`       | Yes      | `{"default":true,"type":"boolean"}` |
+| `show_ids`       | No       | `{"default":true,"type":"boolean"}` |
 
 ## update_bridge_nat_rule
 

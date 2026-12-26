@@ -15,5 +15,5 @@ Sample CPU usage by RouterOS process/classifier over a bounded window (`/tool pr
 
 | Parameter  | Required | Definition                                                                                                            |
 | ---------- | -------- | --------------------------------------------------------------------------------------------------------------------- |
-| `duration` | Yes      | Sampling duration in seconds (bounds the run) `{"default":5,"type":"integer","minimum":1,"maximum":9007199254740991}` |
+| `duration` | No       | Sampling duration in seconds (bounds the run) `{"default":5,"type":"integer","minimum":1,"maximum":9007199254740991}` |
 | `cpu`      | No       | Limit to a specific CPU core (e.g. '0'), or 'all' `{"type":"string"}`                                                 |

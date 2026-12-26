@@ -21,6 +21,5 @@
       "minLength": 1
     }
   },
-  "required": ["name"],
-  "additionalProperties": false
+  "required": ["name"]
 }

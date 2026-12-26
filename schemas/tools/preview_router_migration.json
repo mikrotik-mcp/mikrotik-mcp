@@ -57,6 +57,5 @@
       }
     }
   },
-  "required": ["source", "target", "managementInterface", "mapping", "sections"],
-  "additionalProperties": false
+  "required": ["source", "target", "managementInterface", "mapping", "sections"]
 }

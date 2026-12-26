@@ -11,6 +11,5 @@
       "description": "Path to a rule file to read instead",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

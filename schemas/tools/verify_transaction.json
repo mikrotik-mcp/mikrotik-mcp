@@ -8,6 +8,5 @@
       "description": "Transaction id from begin_transaction"
     }
   },
-  "required": ["txn_id"],
-  "additionalProperties": false
+  "required": ["txn_id"]
 }

@@ -155,8 +155,11 @@
     "confirm_menu": {
       "description": "Repeat the selected menu to confirm creation.",
       "type": "string"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["menu"],
-  "additionalProperties": false
+  "required": ["menu", "reason"]
 }

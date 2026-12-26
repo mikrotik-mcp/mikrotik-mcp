@@ -8,6 +8,5 @@
       "description": "Internal entry id, e.g. '*1'"
     }
   },
-  "required": ["entry_id"],
-  "additionalProperties": false
+  "required": ["entry_id"]
 }

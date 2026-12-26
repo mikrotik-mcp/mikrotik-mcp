@@ -16,6 +16,5 @@
       "type": "boolean"
     }
   },
-  "required": ["user", "port", "disabled"],
-  "additionalProperties": false
+  "required": ["user", "port"]
 }

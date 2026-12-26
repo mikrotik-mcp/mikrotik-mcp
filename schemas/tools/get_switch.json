@@ -8,6 +8,5 @@
       "description": "Switch name (e.g. 'switch1') or RouterOS '.id'"
     }
   },
-  "required": ["switch_id"],
-  "additionalProperties": false
+  "required": ["switch_id"]
 }

@@ -43,8 +43,7 @@
                 "description": "Target address"
               }
             },
-            "required": ["kind", "from", "to"],
-            "additionalProperties": false
+            "required": ["kind", "from", "to"]
           },
           {
             "type": "object",
@@ -61,8 +60,7 @@
                 "description": "Peer public key"
               }
             },
-            "required": ["kind", "device", "peer"],
-            "additionalProperties": false
+            "required": ["kind", "device", "peer"]
           },
           {
             "type": "object",
@@ -79,8 +77,7 @@
                 "description": "Destination prefix, e.g. \"10.0.0.0/30\""
               }
             },
-            "required": ["kind", "device", "dst"],
-            "additionalProperties": false
+            "required": ["kind", "device", "dst"]
           },
           {
             "type": "object",
@@ -93,8 +90,7 @@
                 "type": "string"
               }
             },
-            "required": ["kind", "device"],
-            "additionalProperties": false
+            "required": ["kind", "device"]
           }
         ]
       }
@@ -104,6 +100,5 @@
       "type": "string"
     }
   },
-  "required": ["devices"],
-  "additionalProperties": false
+  "required": ["devices"]
 }

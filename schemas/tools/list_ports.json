@@ -7,6 +7,5 @@
       "description": "Partial port name match",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

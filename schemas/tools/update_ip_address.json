@@ -33,6 +33,5 @@
       }
     }
   },
-  "required": ["address_id"],
-  "additionalProperties": false
+  "required": ["address_id"]
 }

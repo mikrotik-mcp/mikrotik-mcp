@@ -13,7 +13,5 @@
       "description": "Also audit `/ip firewall mangle`.",
       "type": "boolean"
     }
-  },
-  "required": ["include_nat", "include_mangle"],
-  "additionalProperties": false
+  }
 }

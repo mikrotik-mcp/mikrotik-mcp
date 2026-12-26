@@ -7,6 +7,5 @@
       "description": "Partial user match",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

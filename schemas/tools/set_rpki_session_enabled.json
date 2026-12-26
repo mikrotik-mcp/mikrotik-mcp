@@ -11,6 +11,5 @@
       "type": "boolean"
     }
   },
-  "required": ["session_id", "enabled"],
-  "additionalProperties": false
+  "required": ["session_id", "enabled"]
 }

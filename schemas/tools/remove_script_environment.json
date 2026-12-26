@@ -8,6 +8,5 @@
       "description": "Exact global variable name to remove"
     }
   },
-  "required": ["name"],
-  "additionalProperties": false
+  "required": ["name"]
 }

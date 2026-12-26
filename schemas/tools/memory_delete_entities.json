@@ -12,6 +12,5 @@
       "description": "Names of entities to delete"
     }
   },
-  "required": ["entityNames"],
-  "additionalProperties": false
+  "required": ["entityNames"]
 }

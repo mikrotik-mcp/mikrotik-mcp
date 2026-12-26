@@ -16,7 +16,5 @@
       "description": "Include the Mermaid topology diagram",
       "type": "boolean"
     }
-  },
-  "required": ["diagram"],
-  "additionalProperties": false
+  }
 }

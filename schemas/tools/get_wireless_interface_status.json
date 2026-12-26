@@ -8,6 +8,5 @@
       "minLength": 1
     }
   },
-  "required": ["interface"],
-  "additionalProperties": false
+  "required": ["interface"]
 }

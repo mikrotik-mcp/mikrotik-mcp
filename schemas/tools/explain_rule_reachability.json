@@ -13,6 +13,5 @@
       "description": "Restrict to one chain, e.g. `input`",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

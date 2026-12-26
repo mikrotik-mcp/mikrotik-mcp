@@ -19,6 +19,5 @@
       "description": "Auto-detect the time zone from the public IP",
       "type": "boolean"
     }
-  },
-  "additionalProperties": false
+  }
 }

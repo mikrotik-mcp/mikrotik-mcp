@@ -64,6 +64,5 @@
       "type": "boolean"
     }
   },
-  "required": ["interface", "request", "disabled"],
-  "additionalProperties": false
+  "required": ["interface"]
 }

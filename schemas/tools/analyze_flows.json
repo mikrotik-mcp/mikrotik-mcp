@@ -19,7 +19,5 @@
       "type": "number",
       "exclusiveMinimum": 0
     }
-  },
-  "required": ["window", "anomaly_ratio"],
-  "additionalProperties": false
+  }
 }

@@ -24,7 +24,5 @@
       "description": "false = show the commands; true = apply",
       "type": "boolean"
     }
-  },
-  "required": ["passwords_from", "ignore_blockers", "apply"],
-  "additionalProperties": false
+  }
 }

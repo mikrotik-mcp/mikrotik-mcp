@@ -24,6 +24,5 @@
       ]
     }
   },
-  "required": ["target"],
-  "additionalProperties": false
+  "required": ["target"]
 }

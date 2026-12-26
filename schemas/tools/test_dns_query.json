@@ -19,6 +19,5 @@
       "enum": ["A", "AAAA", "ANY", "ANY6"]
     }
   },
-  "required": ["name", "type"],
-  "additionalProperties": false
+  "required": ["name"]
 }

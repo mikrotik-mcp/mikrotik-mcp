@@ -27,7 +27,7 @@ List all storage devices (`/disk print`) attached to the MikroTik — NVMe, SATA
 | `slot_filter`      | No       | Partial slot match, e.g. 'usb' `{"type":"string"}`                         |
 | `type_filter`      | No       | Partial type match, e.g. 'raid', 'partition' `{"type":"string"}`           |
 | `interface_filter` | No       | Partial interface match, e.g. 'nvme', 'usb' `{"type":"string"}`            |
-| `detail`           | Yes      | Show the full per-disk property block `{"default":false,"type":"boolean"}` |
+| `detail`           | No       | Show the full per-disk property block `{"default":false,"type":"boolean"}` |
 
 ## get_disk
 
@@ -45,15 +45,16 @@ Get full detail for a single disk by slot (`/disk print detail where slot=...`) 
 
 Erase and (re)format a disk or partition (`/disk format` or legacy `format-drive`) — PERMANENTLY DESTROYS all data on the target slot. Use to prepare new storage, change filesystem, repartition, or enable encryption. Requires confirm=true. `file_system` picks the filesystem (ext4, exfat, fat32, ntfs). `label` sets the volume label. `partition_size` (e.g. '10G') formats only part of the drive (creating a partition) instead of the whole device. `encryption` + `encryption_password` create an encrypted volume (supply the RouterOS encryption value, e.g. 'aes-cbc'). Identify the disk by `slot` from list_disks. For read-only inspection use list_disks / get_disk.
 
-| Parameter             | Required | Definition                                                                                                  |
-| --------------------- | -------- | ----------------------------------------------------------------------------------------------------------- |
-| `slot`                | Yes      | Disk slot to format, e.g. 'usb1' `{"type":"string"}`                                                        |
-| `file_system`         | No       | Filesystem to create (RouterOS can format these) `{"type":"string","enum":["ext4","exfat","fat32","ntfs"]}` |
-| `label`               | No       | Volume label `{"type":"string"}`                                                                            |
-| `partition_size`      | No       | Format only this much as a partition, e.g. '10G' (omit = whole drive) `{"type":"string"}`                   |
-| `encryption`          | No       | Encryption algorithm to enable, e.g. 'aes-cbc' (RouterOS value) `{"type":"string"}`                         |
-| `encryption_password` | No       | Passphrase when encryption is set `{"type":"string"}`                                                       |
-| `confirm`             | Yes      | Must be true to actually ERASE the disk `{"type":"boolean"}`                                                |
+| Parameter             | Required | Definition                                                                                                                                                                        |
+| --------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `slot`                | Yes      | Disk slot to format, e.g. 'usb1' `{"type":"string"}`                                                                                                                              |
+| `file_system`         | No       | Filesystem to create (RouterOS can format these) `{"type":"string","enum":["ext4","exfat","fat32","ntfs"]}`                                                                       |
+| `label`               | No       | Volume label `{"type":"string"}`                                                                                                                                                  |
+| `partition_size`      | No       | Format only this much as a partition, e.g. '10G' (omit = whole drive) `{"type":"string"}`                                                                                         |
+| `encryption`          | No       | Encryption algorithm to enable, e.g. 'aes-cbc' (RouterOS value) `{"type":"string"}`                                                                                               |
+| `encryption_password` | No       | Passphrase when encryption is set `{"type":"string"}`                                                                                                                             |
+| `confirm`             | Yes      | Must be true to actually ERASE the disk `{"type":"boolean"}`                                                                                                                      |
+| `reason`              | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## set_disk
 
@@ -126,15 +127,16 @@ Delete a virtual disk entry (`/disk remove [find slot=...]`) — for software RA
 
 Add an empty disk, remove a member by Btrfs device ID, replace a member with an empty disk, or start a data balance. Requires a verified external backup. Confirm membership, available space, redundancy and physical slot first. Omit confirm_target to check the targets without modifying them. No formatting, automatic retries or RAID conversion.
 
-| Parameter         | Required | Definition                                                                                 |
-| ----------------- | -------- | ------------------------------------------------------------------------------------------ |
-| `id`              | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                          |
-| `action`          | Yes      | `{"type":"string","enum":["add-device","remove-device","replace-device","balance-start"]}` |
-| `new_slot`        | No       | `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"}`                          |
-| `member_id`       | No       | `{"type":"integer","minimum":1,"maximum":4294967295}`                                      |
-| `data_usage`      | No       | `{"type":"integer","minimum":1,"maximum":100}`                                             |
-| `confirm_target`  | No       | `{"type":"string"}`                                                                        |
-| `backup_verified` | No       | `{"type":"boolean"}`                                                                       |
+| Parameter         | Required | Definition                                                                                                                                                                        |
+| ----------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`              | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                                 |
+| `action`          | Yes      | `{"type":"string","enum":["add-device","remove-device","replace-device","balance-start"]}`                                                                                        |
+| `new_slot`        | No       | `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"}`                                                                                                                 |
+| `member_id`       | No       | `{"type":"integer","minimum":1,"maximum":4294967295}`                                                                                                                             |
+| `data_usage`      | No       | `{"type":"integer","minimum":1,"maximum":100}`                                                                                                                                    |
+| `confirm_target`  | No       | `{"type":"string"}`                                                                                                                                                               |
+| `backup_verified` | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `reason`          | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## check_router_storage
 
@@ -146,3 +148,4 @@ Count responses from one authorized NVMe discovery controller on port 4420, or c
 | ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `request`        | Yes      | `{"oneOf":[{"type":"object","properties":{"action":{"type":"string","const":"nvme"},"address":{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"},"host_nqn":{"type":"string","pattern":"^nqn\\.[A-Za-z0-9._:-]{5,200}$"}},"required":["action","address","host_nqn"],"additionalProperties":false},{"type":"object","properties":{"action":{"type":"string","const":"copy"},"source":{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.scratch$"},"destination":{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.scratch$"},"bytes":{"type":"integer","minimum":1,"maximum":1048576}},"required":["action","source","destination","bytes"],"additionalProperties":false}]}` |
 | `confirm_target` | Yes      | Repeat nvme and address, or copy, source, destination and byte count separated by spaces. `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |

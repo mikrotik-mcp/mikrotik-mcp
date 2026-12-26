@@ -35,6 +35,5 @@
       "additionalProperties": false
     }
   },
-  "required": ["changes"],
-  "additionalProperties": false
+  "required": ["changes"]
 }

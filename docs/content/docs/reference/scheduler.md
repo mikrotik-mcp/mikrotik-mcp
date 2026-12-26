@@ -40,7 +40,7 @@ Creates a scheduler entry (`/system scheduler add`) — time-driven automation t
 | `start_date` | No       | Start date, e.g. 'jan/01/2026' `{"type":"string"}`                                |
 | `policy`     | No       | Permission policy list, e.g. 'read,write,test,policy' `{"type":"string"}`         |
 | `comment`    | No       | `{"type":"string"}`                                                               |
-| `disabled`   | Yes      | `{"default":false,"type":"boolean"}`                                              |
+| `disabled`   | No       | `{"default":false,"type":"boolean"}`                                              |
 
 ## list_schedulers
 
@@ -123,7 +123,7 @@ Stores a named script in the system script repository (`/system script add`) —
 | `source`                   | Yes      | Script source code, VERBATIM (may contain spaces/semicolons/quotes — they are quoted and escaped for the console automatically). Never HTML-escape it: pass `<`, `>`, `&` as themselves, since `&lt;`/`&gt;`/`&amp;` are stored literally and break comparisons. `{"type":"string"}` |
 | `policy`                   | No       | Permission policy list, e.g. 'read,write,test,policy' `{"type":"string"}`                                                                                                                                                                                                            |
 | `comment`                  | No       | `{"type":"string"}`                                                                                                                                                                                                                                                                  |
-| `dont_require_permissions` | Yes      | Run without checking the policy permissions of the caller `{"default":false,"type":"boolean"}`                                                                                                                                                                                       |
+| `dont_require_permissions` | No       | Run without checking the policy permissions of the caller `{"default":false,"type":"boolean"}`                                                                                                                                                                                       |
 
 ## list_scripts
 
@@ -164,7 +164,7 @@ Retrieves full detail — including the complete `source`, `policy`, `dont-requi
 | Parameter     | Required | Definition                                                                                     |
 | ------------- | -------- | ---------------------------------------------------------------------------------------------- |
 | `name`        | Yes      | Exact name of the script to inspect `{"type":"string"}`                                        |
-| `source_only` | Yes      | Read source text only. May include sensitive script data. `{"default":false,"type":"boolean"}` |
+| `source_only` | No       | Read source text only. May include sensitive script data. `{"default":false,"type":"boolean"}` |
 
 ## update_script
 

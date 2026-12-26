@@ -8,6 +8,5 @@
       "type": "string",
       "enum": ["stable", "long-term", "testing"]
     }
-  },
-  "additionalProperties": false
+  }
 }

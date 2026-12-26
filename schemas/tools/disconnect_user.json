@@ -16,6 +16,5 @@
       "minLength": 1
     }
   },
-  "required": ["user_id", "expected_address", "expected_when"],
-  "additionalProperties": false
+  "required": ["user_id", "expected_address", "expected_when"]
 }

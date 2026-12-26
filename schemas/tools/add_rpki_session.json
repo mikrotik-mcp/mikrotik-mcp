@@ -41,6 +41,5 @@
       "type": "boolean"
     }
   },
-  "required": ["group", "address", "port", "disabled"],
-  "additionalProperties": false
+  "required": ["group", "address"]
 }

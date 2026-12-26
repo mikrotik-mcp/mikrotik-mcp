@@ -30,8 +30,11 @@
     "confirm_target": {
       "type": "string",
       "description": "Repeat transport, IP if TCP, unit, start register and count separated by spaces."
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["transport", "unit", "register", "count", "confirm_target"],
-  "additionalProperties": false
+  "required": ["transport", "unit", "register", "count", "confirm_target", "reason"]
 }

@@ -33,8 +33,7 @@
             "maxLength": 128
           }
         },
-        "required": ["table", "id", "field", "expected"],
-        "additionalProperties": false
+        "required": ["table", "id", "field", "expected"]
       }
     },
     "rollback": {
@@ -47,6 +46,5 @@
       "type": "boolean"
     }
   },
-  "required": ["id", "references", "rollback", "allowLargeChange"],
-  "additionalProperties": false
+  "required": ["id"]
 }

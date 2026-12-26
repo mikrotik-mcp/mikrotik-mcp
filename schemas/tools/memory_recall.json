@@ -36,7 +36,5 @@
     "explain": {
       "type": "boolean"
     }
-  },
-  "required": ["query", "limit", "maxChars", "includeRelated"],
-  "additionalProperties": false
+  }
 }

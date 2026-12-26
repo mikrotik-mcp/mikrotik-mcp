@@ -35,10 +35,8 @@
             "maxLength": 100
           }
         },
-        "required": ["metric", "limit", "name"],
-        "additionalProperties": false
+        "required": ["metric", "limit"]
       }
     }
-  },
-  "additionalProperties": false
+  }
 }

@@ -59,6 +59,5 @@
       "type": "string",
       "enum": ["ip-address", "number"]
     }
-  },
-  "additionalProperties": false
+  }
 }

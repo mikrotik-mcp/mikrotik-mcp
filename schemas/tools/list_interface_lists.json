@@ -7,6 +7,5 @@
       "description": "Partial interface-list name match",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

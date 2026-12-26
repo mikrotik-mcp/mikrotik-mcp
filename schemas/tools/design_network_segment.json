@@ -75,8 +75,11 @@
       "default": false,
       "description": "false = preview (default); true = build",
       "type": "boolean"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["vlan_id", "name", "subnet", "gateway", "bridge", "dhcp", "internet", "apply"],
-  "additionalProperties": false
+  "required": ["vlan_id", "name", "subnet", "gateway", "reason"]
 }

@@ -17,12 +17,12 @@ Schedules per-device internet access and content blocking. Cuts internet for dev
 | Parameter       | Required | Definition                                                                            |
 | --------------- | -------- | ------------------------------------------------------------------------------------- |
 | `name`          | Yes      | Policy id, e.g. 'kids-bedtime' `{"type":"string"}`                                    |
-| `list`          | Yes      | Address-list of the affected devices `{"default":"parental-devices","type":"string"}` |
+| `list`          | No       | Address-list of the affected devices `{"default":"parental-devices","type":"string"}` |
 | `addresses`     | No       | Device IPs to add to the list `{"type":"array","items":{"type":"string"}}`            |
-| `block_start`   | Yes      | Daily cut-off time (HH:MM) `{"default":"22:00","type":"string"}`                      |
-| `block_end`     | Yes      | Daily restore time (HH:MM) `{"default":"07:00","type":"string"}`                      |
+| `block_start`   | No       | Daily cut-off time (HH:MM) `{"default":"22:00","type":"string"}`                      |
+| `block_end`     | No       | Daily restore time (HH:MM) `{"default":"07:00","type":"string"}`                      |
 | `block_domains` | No       | Domains to always block via DNS `{"type":"array","items":{"type":"string"}}`          |
-| `apply`         | Yes      | false = preview (default); true = install `{"default":false,"type":"boolean"}`        |
+| `apply`         | No       | false = preview (default); true = install `{"default":false,"type":"boolean"}`        |
 
 ## remove_time_policy
 

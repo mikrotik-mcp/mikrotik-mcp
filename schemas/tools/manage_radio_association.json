@@ -43,8 +43,11 @@
     "confirm_target": {
       "type": "string",
       "description": "Repeat action and ID, then the AP MAC when applicable, separated by spaces."
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["action", "id", "confirm_target"],
-  "additionalProperties": false
+  "required": ["action", "id", "confirm_target", "reason"]
 }

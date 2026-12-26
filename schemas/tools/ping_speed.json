@@ -25,6 +25,5 @@
       "type": "string"
     }
   },
-  "required": ["address", "duration"],
-  "additionalProperties": false
+  "required": ["address"]
 }

@@ -127,6 +127,5 @@
       "maximum": 10
     }
   },
-  "required": ["name", "vlan_filtering", "disabled"],
-  "additionalProperties": false
+  "required": ["name"]
 }

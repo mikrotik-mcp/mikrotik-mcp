@@ -20,7 +20,7 @@ Inspects RouterOS v7 IS-IS routing instances (`/routing isis instance print deta
 
 | Parameter     | Required | Definition                                                                |
 | ------------- | -------- | ------------------------------------------------------------------------- |
-| `include_lsp` | Yes      | Also print `/routing isis lsp print` `{"default":false,"type":"boolean"}` |
+| `include_lsp` | No       | Also print `/routing isis lsp print` `{"default":false,"type":"boolean"}` |
 
 ## create_isis_instance
 
@@ -37,7 +37,7 @@ Creates a RouterOS v7 IS-IS routing instance (`/routing isis instance add`) with
 | `l1_l2_type` | No       | IS-IS level `{"type":"string","enum":["l1","l2","l1-l2"]}`        |
 | `vrf`        | No       | `{"type":"string"}`                                               |
 | `comment`    | No       | `{"type":"string"}`                                               |
-| `disabled`   | Yes      | `{"default":false,"type":"boolean"}`                              |
+| `disabled`   | No       | `{"default":false,"type":"boolean"}`                              |
 
 ## update_isis_instance
 
@@ -77,10 +77,10 @@ Adds an interface template to an IS-IS instance (`/routing isis interface-templa
 | `instance`       | Yes      | IS-IS instance name `{"type":"string"}`             |
 | `interfaces`     | Yes      | Comma-separated interface names `{"type":"string"}` |
 | `levels`         | No       | `{"type":"string","enum":["l1","l2","l1,l2"]}`      |
-| `passive`        | Yes      | `{"default":false,"type":"boolean"}`                |
+| `passive`        | No       | `{"default":false,"type":"boolean"}`                |
 | `hello_interval` | No       | `{"type":"string"}`                                 |
 | `comment`        | No       | `{"type":"string"}`                                 |
-| `disabled`       | Yes      | `{"default":false,"type":"boolean"}`                |
+| `disabled`       | No       | `{"default":false,"type":"boolean"}`                |
 
 ## get_routing_stats
 

@@ -25,6 +25,5 @@
     "sim_pin": {
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

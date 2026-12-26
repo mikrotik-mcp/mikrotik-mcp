@@ -7,6 +7,5 @@
       "description": "Show only rules in this chain",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

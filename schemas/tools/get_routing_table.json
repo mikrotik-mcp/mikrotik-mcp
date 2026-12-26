@@ -14,7 +14,5 @@
       "default": true,
       "type": "boolean"
     }
-  },
-  "required": ["table_name", "active_only"],
-  "additionalProperties": false
+  }
 }

@@ -21,6 +21,5 @@
       "maximum": 1000
     }
   },
-  "required": ["interface", "capacity_mbps", "monthly_growth_pct"],
-  "additionalProperties": false
+  "required": ["interface"]
 }

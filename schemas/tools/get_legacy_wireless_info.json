@@ -49,6 +49,5 @@
       "minLength": 1
     }
   },
-  "required": ["topic"],
-  "additionalProperties": false
+  "required": ["topic"]
 }

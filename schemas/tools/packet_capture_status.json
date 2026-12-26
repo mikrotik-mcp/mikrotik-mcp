@@ -10,7 +10,5 @@
       "minimum": 1,
       "maximum": 500
     }
-  },
-  "required": ["limit"],
-  "additionalProperties": false
+  }
 }

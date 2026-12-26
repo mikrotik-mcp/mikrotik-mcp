@@ -128,10 +128,11 @@ No tool-specific parameters.
 
 Brief /tool sniffer quick diagnostic for one authorized interface. Returns only timing, direction, protocol and size metadata. One to ten seconds, at most 50 displayed rows. No payload, files, streaming or persistent configuration changes.
 
-| Parameter   | Required | Definition                                                   |
-| ----------- | -------- | ------------------------------------------------------------ |
-| `interface` | Yes      | `{"type":"string","minLength":1,"maxLength":80}`             |
-| `seconds`   | Yes      | `{"default":3,"type":"integer","minimum":1,"maximum":10}`    |
-| `rows`      | Yes      | `{"default":20,"type":"integer","minimum":1,"maximum":50}`   |
-| `direction` | Yes      | `{"default":"any","type":"string","enum":["rx","tx","any"]}` |
-| `confirm`   | Yes      | `{"type":"boolean"}`                                         |
+| Parameter   | Required | Definition                                                                                                                                                                        |
+| ----------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `interface` | Yes      | `{"type":"string","minLength":1,"maxLength":80}`                                                                                                                                  |
+| `seconds`   | No       | `{"default":3,"type":"integer","minimum":1,"maximum":10}`                                                                                                                         |
+| `rows`      | No       | `{"default":20,"type":"integer","minimum":1,"maximum":50}`                                                                                                                        |
+| `direction` | No       | `{"default":"any","type":"string","enum":["rx","tx","any"]}`                                                                                                                      |
+| `confirm`   | Yes      | `{"type":"boolean"}`                                                                                                                                                              |
+| `reason`    | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |

@@ -21,6 +21,5 @@
       "maximum": 32768
     }
   },
-  "required": ["file", "offset", "bytes"],
-  "additionalProperties": false
+  "required": ["file"]
 }

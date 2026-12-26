@@ -11,6 +11,5 @@
       "type": "boolean"
     }
   },
-  "required": ["id", "confirm"],
-  "additionalProperties": false
+  "required": ["id", "confirm"]
 }

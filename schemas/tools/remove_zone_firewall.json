@@ -8,7 +8,5 @@
       "description": "false = count only; true = remove",
       "type": "boolean"
     }
-  },
-  "required": ["apply"],
-  "additionalProperties": false
+  }
 }

@@ -18,6 +18,5 @@
       "type": "string"
     }
   },
-  "required": ["dst_address", "distance"],
-  "additionalProperties": false
+  "required": ["dst_address"]
 }

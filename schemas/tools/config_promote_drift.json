@@ -11,6 +11,5 @@
       "description": "Why the drift is being accepted.",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

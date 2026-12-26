@@ -8,6 +8,5 @@
       "description": "Internal .id from list output, e.g. '*1'"
     }
   },
-  "required": ["policy_id"],
-  "additionalProperties": false
+  "required": ["policy_id"]
 }

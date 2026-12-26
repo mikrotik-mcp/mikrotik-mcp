@@ -20,7 +20,5 @@
       "description": "Show the full per-disk property block",
       "type": "boolean"
     }
-  },
-  "required": ["detail"],
-  "additionalProperties": false
+  }
 }

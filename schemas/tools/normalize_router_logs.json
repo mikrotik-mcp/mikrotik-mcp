@@ -23,11 +23,9 @@
             "maxLength": 100
           }
         },
-        "required": ["at", "message"],
-        "additionalProperties": false
+        "required": ["at", "message"]
       }
     }
   },
-  "required": ["rows"],
-  "additionalProperties": false
+  "required": ["rows"]
 }

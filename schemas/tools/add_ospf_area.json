@@ -37,6 +37,5 @@
       "type": "boolean"
     }
   },
-  "required": ["name", "area_id", "instance", "disabled"],
-  "additionalProperties": false
+  "required": ["name", "area_id", "instance"]
 }

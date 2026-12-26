@@ -26,8 +26,8 @@ Show every device on the network as a unified table — merges `/ip dhcp-server 
 | --------------- | -------- | ------------------------------------------------------------------------- |
 | `name_filter`   | No       | Match host-name or comment (substring) `{"type":"string"}`                |
 | `status_filter` | No       | e.g. "bound", "waiting", "arp-only" `{"type":"string"}`                   |
-| `static_only`   | Yes      | Only devices with a pinned/static IP `{"default":false,"type":"boolean"}` |
-| `blocked_only`  | Yes      | Only blocked devices `{"default":false,"type":"boolean"}`                 |
+| `static_only`   | No       | Only devices with a pinned/static IP `{"default":false,"type":"boolean"}` |
+| `blocked_only`  | No       | Only blocked devices `{"default":false,"type":"boolean"}`                 |
 
 ## get_connected_device
 

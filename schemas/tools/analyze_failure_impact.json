@@ -28,8 +28,7 @@
             "pattern": "^[a-z][a-z0-9-]{0,30}$"
           }
         },
-        "required": ["from", "to"],
-        "additionalProperties": false
+        "required": ["from", "to"]
       }
     },
     "exit": {
@@ -46,6 +45,5 @@
       }
     }
   },
-  "required": ["nodes", "links", "exit", "failed"],
-  "additionalProperties": false
+  "required": ["nodes", "links", "exit"]
 }

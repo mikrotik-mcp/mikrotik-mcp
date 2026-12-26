@@ -8,6 +8,5 @@
       "description": "OSPF area name to remove"
     }
   },
-  "required": ["name"],
-  "additionalProperties": false
+  "required": ["name"]
 }

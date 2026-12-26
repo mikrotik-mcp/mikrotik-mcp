@@ -75,6 +75,5 @@
       "type": "string"
     }
   },
-  "required": ["name", "disabled"],
-  "additionalProperties": false
+  "required": ["name"]
 }

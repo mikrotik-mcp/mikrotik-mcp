@@ -46,6 +46,5 @@
       "description": "A note recorded with the scope, shown in denials.",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

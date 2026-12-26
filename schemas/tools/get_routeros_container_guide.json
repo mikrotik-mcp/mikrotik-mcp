@@ -16,7 +16,5 @@
         "troubleshooting"
       ]
     }
-  },
-  "required": ["topic"],
-  "additionalProperties": false
+  }
 }

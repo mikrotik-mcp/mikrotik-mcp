@@ -33,7 +33,7 @@ Create a PIM-SM protocol instance (`/routing pimsm instance`). An instance is re
 | Parameter                 | Required | Definition                                                                                                         |
 | ------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------ |
 | `name`                    | Yes      | Unique instance name `{"type":"string"}`                                                                           |
-| `afi`                     | Yes      | Address family `{"default":"ipv4","type":"string","enum":["ipv4","ipv6"]}`                                         |
+| `afi`                     | No       | Address family `{"default":"ipv4","type":"string","enum":["ipv4","ipv6"]}`                                         |
 | `vrf`                     | No       | `{"type":"string"}`                                                                                                |
 | `rp_set`                  | No       | Static RP-set name, if used `{"type":"string"}`                                                                    |
 | `ssm_range`               | No       | Source-Specific Multicast group range(s) for this instance `{"type":"string"}`                                     |
@@ -45,7 +45,7 @@ Create a PIM-SM protocol instance (`/routing pimsm instance`). An instance is re
 | `bsm_forward_back`        | No       | Forward bootstrap (BSM) messages back out the receiving interface `{"type":"boolean"}`                             |
 | `crp_advertise_contained` | No       | Candidate-RP advertises only contained group ranges `{"type":"boolean"}`                                           |
 | `comment`                 | No       | `{"type":"string"}`                                                                                                |
-| `disabled`                | Yes      | `{"default":false,"type":"boolean"}`                                                                               |
+| `disabled`                | No       | `{"default":false,"type":"boolean"}`                                                                               |
 
 ## remove_pimsm_instance
 
@@ -84,7 +84,7 @@ Activate PIM-SM on one or more interfaces by creating an interface template (`/r
 | `propagation_delay`     | No       | Expected link propagation delay, e.g. "500ms" `{"type":"string"}`                   |
 | `source_addresses`      | No       | Source IP address(es) used for PIM messages on these interfaces `{"type":"string"}` |
 | `comment`               | No       | `{"type":"string"}`                                                                 |
-| `disabled`              | Yes      | `{"default":false,"type":"boolean"}`                                                |
+| `disabled`              | No       | `{"default":false,"type":"boolean"}`                                                |
 
 ## remove_pimsm_interface_template
 
@@ -116,7 +116,7 @@ Register a static Rendezvous Point (RP) for a multicast group range (`/routing p
 | `address`  | Yes      | RP IP address `{"type":"string"}`                             |
 | `group`    | No       | Multicast group range, e.g. "239.0.0.0/8" `{"type":"string"}` |
 | `comment`  | No       | `{"type":"string"}`                                           |
-| `disabled` | Yes      | `{"default":false,"type":"boolean"}`                          |
+| `disabled` | No       | `{"default":false,"type":"boolean"}`                          |
 
 ## remove_pimsm_rp
 

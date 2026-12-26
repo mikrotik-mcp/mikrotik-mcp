@@ -17,6 +17,5 @@
       "description": "Free-text comment for the rule",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

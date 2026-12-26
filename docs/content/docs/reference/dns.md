@@ -79,7 +79,7 @@ Creates a static DNS record in `/ip dns static` — the local override table tha
 | `srv_target`      | No       | `{"type":"string"}`                                                                         |
 | `ttl`             | No       | `{"type":"string"}`                                                                         |
 | `comment`         | No       | `{"type":"string"}`                                                                         |
-| `disabled`        | Yes      | `{"default":false,"type":"boolean"}`                                                        |
+| `disabled`        | No       | `{"default":false,"type":"boolean"}`                                                        |
 | `regexp`          | No       | `{"type":"string"}`                                                                         |
 
 ## list_dns_static
@@ -93,8 +93,8 @@ Lists static DNS records from `/ip dns static print` — the local resolver over
 | `name_filter`    | No       | `{"type":"string"}`                  |
 | `address_filter` | No       | `{"type":"string"}`                  |
 | `type_filter`    | No       | `{"type":"string"}`                  |
-| `disabled_only`  | Yes      | `{"default":false,"type":"boolean"}` |
-| `regexp_only`    | Yes      | `{"default":false,"type":"boolean"}` |
+| `disabled_only`  | No       | `{"default":false,"type":"boolean"}` |
+| `regexp_only`    | No       | `{"default":false,"type":"boolean"}` |
 
 ## get_dns_static
 
@@ -200,9 +200,9 @@ Creates a regexp-pattern static DNS record (`/ip dns static add`) that matches a
 | ---------- | -------- | ------------------------------------ |
 | `regexp`   | Yes      | `{"type":"string"}`                  |
 | `address`  | Yes      | `{"type":"string"}`                  |
-| `ttl`      | Yes      | `{"default":"1d","type":"string"}`   |
+| `ttl`      | No       | `{"default":"1d","type":"string"}`   |
 | `comment`  | No       | `{"type":"string"}`                  |
-| `disabled` | Yes      | `{"default":false,"type":"boolean"}` |
+| `disabled` | No       | `{"default":false,"type":"boolean"}` |
 
 ## test_dns_query
 
@@ -214,7 +214,7 @@ Resolves a hostname using the router's own DNS resolver (`:put [:resolve ...]`) 
 | --------- | -------- | ----------------------------------------------------------------------- |
 | `name`    | Yes      | DNS name to resolve, e.g. example.com `{"type":"string","minLength":1}` |
 | `server`  | No       | Optional DNS server IP address `{"type":"string","minLength":1}`        |
-| `type`    | Yes      | `{"default":"A","type":"string","enum":["A","AAAA","ANY","ANY6"]}`      |
+| `type`    | No       | `{"default":"A","type":"string","enum":["A","AAAA","ANY","ANY6"]}`      |
 
 ## export_dns_config
 

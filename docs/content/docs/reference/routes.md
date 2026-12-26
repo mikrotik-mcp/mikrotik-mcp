@@ -36,7 +36,7 @@ Adds an IPv4 static route (`/ip route add`) to the routing table — use this to
 | `routing_table`       | No       | Policy-routing table name, e.g. "main" or a custom table (RouterOS v7) `{"type":"string"}`                                                                      |
 | `routing_mark`        | No       | Deprecated alias for routing_table (RouterOS v6 name) `{"type":"string"}`                                                                                       |
 | `comment`             | No       | `{"type":"string"}`                                                                                                                                             |
-| `disabled`            | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                            |
+| `disabled`            | No       | `{"default":false,"type":"boolean"}`                                                                                                                            |
 | `vrf_interface`       | No       | `{"type":"string"}`                                                                                                                                             |
 | `pref_src`            | No       | `{"type":"string"}`                                                                                                                                             |
 | `check_gateway`       | No       | "ping" or "arp" `{"type":"string"}`                                                                                                                             |
@@ -57,10 +57,10 @@ Lists IPv4 routes from `/ip route` with optional filters — the primary tool fo
 | `routing_table_filter` | No       | Exact policy-routing table name (RouterOS v7) `{"type":"string"}`                                     |
 | `routing_mark_filter`  | No       | Deprecated alias for routing_table_filter `{"type":"string"}`                                         |
 | `distance_filter`      | No       | `{"type":"integer","minimum":1,"maximum":255}`                                                        |
-| `active_only`          | Yes      | `{"default":false,"type":"boolean"}`                                                                  |
-| `disabled_only`        | Yes      | `{"default":false,"type":"boolean"}`                                                                  |
-| `dynamic_only`         | Yes      | `{"default":false,"type":"boolean"}`                                                                  |
-| `static_only`          | Yes      | `{"default":false,"type":"boolean"}`                                                                  |
+| `active_only`          | No       | `{"default":false,"type":"boolean"}`                                                                  |
+| `disabled_only`        | No       | `{"default":false,"type":"boolean"}`                                                                  |
+| `dynamic_only`         | No       | `{"default":false,"type":"boolean"}`                                                                  |
+| `static_only`          | No       | `{"default":false,"type":"boolean"}`                                                                  |
 
 ## get_route
 
@@ -135,9 +135,9 @@ Reads IPv4 route entries scoped by routing table (`/ip route print`) — for any
 
 | Parameter         | Required | Definition                           |
 | ----------------- | -------- | ------------------------------------ |
-| `table_name`      | Yes      | `{"default":"main","type":"string"}` |
+| `table_name`      | No       | `{"default":"main","type":"string"}` |
 | `protocol_filter` | No       | `{"type":"string"}`                  |
-| `active_only`     | Yes      | `{"default":true,"type":"boolean"}`  |
+| `active_only`     | No       | `{"default":true,"type":"boolean"}`  |
 
 ## check_route_path
 
@@ -175,9 +175,9 @@ Adds an IPv4 default route (`/ip route add dst-address=0.0.0.0/0`) with gateway 
 | Parameter       | Required | Definition                                                 |
 | --------------- | -------- | ---------------------------------------------------------- |
 | `gateway`       | Yes      | `{"type":"string"}`                                        |
-| `distance`      | Yes      | `{"default":1,"type":"integer","minimum":1,"maximum":255}` |
+| `distance`      | No       | `{"default":1,"type":"integer","minimum":1,"maximum":255}` |
 | `comment`       | No       | `{"type":"string"}`                                        |
-| `check_gateway` | Yes      | `{"default":"ping","type":"string"}`                       |
+| `check_gateway` | No       | `{"default":"ping","type":"string"}`                       |
 
 ## add_blackhole_route
 
@@ -188,7 +188,7 @@ Adds an IPv4 null/blackhole route (`/ip route add … blackhole`) — traffic to
 | Parameter     | Required | Definition                                                       |
 | ------------- | -------- | ---------------------------------------------------------------- |
 | `dst_address` | Yes      | CIDR e.g. "10.0.0.0/8" `{"type":"string"}`                       |
-| `distance`    | Yes      | 1-255 `{"default":1,"type":"integer","minimum":1,"maximum":255}` |
+| `distance`    | No       | 1-255 `{"default":1,"type":"integer","minimum":1,"maximum":255}` |
 | `comment`     | No       | `{"type":"string"}`                                              |
 
 ## get_route_statistics

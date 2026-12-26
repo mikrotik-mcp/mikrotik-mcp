@@ -21,7 +21,7 @@ List policy routing rules (`/routing rule`) — the ordered table that steers pa
 | Parameter       | Required | Definition                                           |
 | --------------- | -------- | ---------------------------------------------------- |
 | `table_filter`  | No       | Match rules targeting this table `{"type":"string"}` |
-| `disabled_only` | Yes      | `{"default":false,"type":"boolean"}`                 |
+| `disabled_only` | No       | `{"default":false,"type":"boolean"}`                 |
 
 ## get_routing_rule
 
@@ -41,7 +41,7 @@ Add a policy routing rule (`/routing rule add`) to steer matched packets into a 
 
 | Parameter      | Required | Definition                                                                                           |
 | -------------- | -------- | ---------------------------------------------------------------------------------------------------- |
-| `action`       | Yes      | `{"default":"lookup","type":"string","enum":["lookup","lookup-only-in-table","drop","unreachable"]}` |
+| `action`       | No       | `{"default":"lookup","type":"string","enum":["lookup","lookup-only-in-table","drop","unreachable"]}` |
 | `table`        | No       | Target routing table for lookup actions `{"type":"string"}`                                          |
 | `src_address`  | No       | Source prefix, e.g. "192.168.10.0/24" `{"type":"string"}`                                            |
 | `dst_address`  | No       | Destination prefix `{"type":"string"}`                                                               |
@@ -49,7 +49,7 @@ Add a policy routing rule (`/routing rule add`) to steer matched packets into a 
 | `interface`    | No       | Match this incoming interface `{"type":"string"}`                                                    |
 | `min_prefix`   | No       | `{"type":"integer","minimum":0,"maximum":128}`                                                       |
 | `comment`      | No       | `{"type":"string"}`                                                                                  |
-| `disabled`     | Yes      | `{"default":false,"type":"boolean"}`                                                                 |
+| `disabled`     | No       | `{"default":false,"type":"boolean"}`                                                                 |
 | `place_before` | No       | Insert before this rule id to control ordering `{"type":"string"}`                                   |
 
 ## update_routing_rule

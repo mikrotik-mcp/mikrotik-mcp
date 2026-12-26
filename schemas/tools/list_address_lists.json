@@ -30,7 +30,5 @@
       "description": "Return only the matching entry count (`count-only`) — fast for large lists",
       "type": "boolean"
     }
-  },
-  "required": ["dynamic_only", "detail", "count_only"],
-  "additionalProperties": false
+  }
 }

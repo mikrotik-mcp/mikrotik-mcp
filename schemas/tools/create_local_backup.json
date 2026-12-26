@@ -27,7 +27,5 @@
       "description": "One self-contained, machine-readable line per item (RouterOS `terse`).",
       "type": "boolean"
     }
-  },
-  "required": ["show_sensitive", "verbose", "compact", "terse"],
-  "additionalProperties": false
+  }
 }

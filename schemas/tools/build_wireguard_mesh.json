@@ -65,16 +65,11 @@
       "default": false,
       "description": "false = preview the plan (default); true = build",
       "type": "boolean"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": [
-    "devices",
-    "address_prefix",
-    "interface",
-    "listen_port",
-    "topology",
-    "persistent_keepalive",
-    "apply"
-  ],
-  "additionalProperties": false
+  "required": ["devices", "reason"]
 }

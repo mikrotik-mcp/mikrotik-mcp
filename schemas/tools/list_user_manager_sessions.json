@@ -17,7 +17,5 @@
       "description": "Only show currently active sessions",
       "type": "boolean"
     }
-  },
-  "required": ["active_only"],
-  "additionalProperties": false
+  }
 }

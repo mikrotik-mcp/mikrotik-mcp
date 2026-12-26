@@ -32,8 +32,7 @@
             "type": "string"
           }
         },
-        "required": ["name", "target", "max_limit", "priority"],
-        "additionalProperties": false
+        "required": ["name", "target", "max_limit"]
       },
       "description": "Shaping classes to create, in priority order"
     },
@@ -43,6 +42,5 @@
       "type": "boolean"
     }
   },
-  "required": ["classes", "apply"],
-  "additionalProperties": false
+  "required": ["classes"]
 }

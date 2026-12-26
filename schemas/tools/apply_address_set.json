@@ -18,6 +18,5 @@
       "type": "boolean"
     }
   },
-  "required": ["id", "planId", "confirm"],
-  "additionalProperties": false
+  "required": ["id", "planId"]
 }

@@ -18,7 +18,5 @@
       "type": "string",
       "enum": ["plain", "csv"]
     }
-  },
-  "required": ["format"],
-  "additionalProperties": false
+  }
 }

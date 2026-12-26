@@ -25,6 +25,5 @@
       "type": "boolean"
     }
   },
-  "required": ["interface", "accept_dynamic_neighbors", "disabled"],
-  "additionalProperties": false
+  "required": ["interface"]
 }

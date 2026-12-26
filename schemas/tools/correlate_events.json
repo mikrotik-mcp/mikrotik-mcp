@@ -23,7 +23,5 @@
       "minimum": 1,
       "maximum": 500
     }
-  },
-  "required": ["time_window", "limit"],
-  "additionalProperties": false
+  }
 }

@@ -13,6 +13,5 @@
       "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,30}$"
     }
   },
-  "required": ["interface", "list"],
-  "additionalProperties": false
+  "required": ["interface"]
 }

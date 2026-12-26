@@ -8,6 +8,5 @@
       "description": "Bonding interface name"
     }
   },
-  "required": ["name"],
-  "additionalProperties": false
+  "required": ["name"]
 }

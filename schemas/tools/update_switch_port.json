@@ -31,6 +31,5 @@
       "type": "boolean"
     }
   },
-  "required": ["port_id"],
-  "additionalProperties": false
+  "required": ["port_id"]
 }

@@ -7,6 +7,5 @@
       "description": "Partial host match",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

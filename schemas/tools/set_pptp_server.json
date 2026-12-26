@@ -32,6 +32,5 @@
       "description": "Keepalive timeout in seconds, or 'disabled'",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

@@ -22,11 +22,11 @@ Creates a virtual MACVLAN interface (`/interface macvlan add`) on RouterOS v7 â€
 | ------------- | -------- | ----------------------------------------------------------------------------------------------------------------- |
 | `name`        | Yes      | MACVLAN interface name, e.g. 'macvlan1' `{"type":"string","pattern":"^\\S+$"}`                                    |
 | `interface`   | Yes      | Parent physical or bridge interface `{"type":"string"}`                                                           |
-| `mode`        | Yes      | MACVLAN mode: private, vepa, or bridge `{"default":"private","type":"string","enum":["bridge","private","vepa"]}` |
+| `mode`        | No       | MACVLAN mode: private, vepa, or bridge `{"default":"private","type":"string","enum":["bridge","private","vepa"]}` |
 | `mac_address` | No       | Explicit MAC address (auto-generated if omitted) `{"type":"string"}`                                              |
 | `mtu`         | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                 |
 | `comment`     | No       | `{"type":"string"}`                                                                                               |
-| `disabled`    | Yes      | `{"default":false,"type":"boolean"}`                                                                              |
+| `disabled`    | No       | `{"default":false,"type":"boolean"}`                                                                              |
 
 ## list_macvlan_interfaces
 

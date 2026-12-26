@@ -19,6 +19,5 @@
       "description": "Include DHCP/PPPoE circuit-id in RADIUS NAS-Port-Id attribute",
       "type": "boolean"
     }
-  },
-  "additionalProperties": false
+  }
 }

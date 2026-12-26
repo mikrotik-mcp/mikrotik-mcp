@@ -20,6 +20,5 @@
       "description": "VRF the NTP client operates in (e.g. 'main')",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

@@ -29,7 +29,5 @@
       "description": "Free-form comment for the port entry",
       "type": "string"
     }
-  },
-  "required": ["interface", "disabled"],
-  "additionalProperties": false
+  }
 }

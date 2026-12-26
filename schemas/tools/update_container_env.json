@@ -45,6 +45,5 @@
       "type": "boolean"
     }
   },
-  "required": ["confirm"],
-  "additionalProperties": false
+  "required": ["confirm"]
 }

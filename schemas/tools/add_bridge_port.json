@@ -124,6 +124,5 @@
       "type": "boolean"
     }
   },
-  "required": ["bridge", "interface"],
-  "additionalProperties": false
+  "required": ["bridge", "interface"]
 }

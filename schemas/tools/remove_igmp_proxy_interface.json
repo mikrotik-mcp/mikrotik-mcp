@@ -8,6 +8,5 @@
       "description": "IGMP-proxy interface name to remove"
     }
   },
-  "required": ["interface"],
-  "additionalProperties": false
+  "required": ["interface"]
 }

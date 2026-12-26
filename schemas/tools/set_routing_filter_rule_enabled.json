@@ -11,6 +11,5 @@
       "type": "boolean"
     }
   },
-  "required": ["rule_id", "enabled"],
-  "additionalProperties": false
+  "required": ["rule_id", "enabled"]
 }

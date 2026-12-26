@@ -8,6 +8,5 @@
       "description": "Interface name or RouterOS '.id'"
     }
   },
-  "required": ["client_id"],
-  "additionalProperties": false
+  "required": ["client_id"]
 }

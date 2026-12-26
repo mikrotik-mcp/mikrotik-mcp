@@ -11,6 +11,5 @@
       "description": "Partial switch-type match",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

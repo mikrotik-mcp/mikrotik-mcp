@@ -15,6 +15,5 @@
       "maximum": 30
     }
   },
-  "required": ["entityName", "limit"],
-  "additionalProperties": false
+  "required": ["entityName"]
 }

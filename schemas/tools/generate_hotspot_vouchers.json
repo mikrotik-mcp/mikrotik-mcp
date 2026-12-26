@@ -63,7 +63,5 @@
       "description": "false = preview codes (default); true = create",
       "type": "boolean"
     }
-  },
-  "required": ["count", "print", "title", "code_prefix", "apply"],
-  "additionalProperties": false
+  }
 }

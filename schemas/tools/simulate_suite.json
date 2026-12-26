@@ -47,16 +47,7 @@
             "description": "The verdict this flow must get"
           }
         },
-        "required": [
-          "name",
-          "src_address",
-          "dst_address",
-          "protocol",
-          "in_interface",
-          "connection_state",
-          "expect"
-        ],
-        "additionalProperties": false
+        "required": ["name", "src_address", "dst_address", "in_interface", "expect"]
       }
     },
     "snapshot_id": {
@@ -66,6 +57,5 @@
       "type": "string"
     }
   },
-  "required": ["packets"],
-  "additionalProperties": false
+  "required": ["packets"]
 }

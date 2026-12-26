@@ -69,8 +69,8 @@ Creates an IPv6 NAT rule (`/ipv6 firewall nat add`) — the address/port transla
 | `address_list`              | No       | List name for add-src-to-address-list / add-dst-to-address-list `{"type":"string"}`                                                                                                       |
 | `address_list_timeout`      | No       | Timeout for the address-list entry, e.g. "1h" or "none" `{"type":"string"}`                                                                                                               |
 | `comment`                   | No       | `{"type":"string"}`                                                                                                                                                                       |
-| `disabled`                  | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                                                      |
-| `log`                       | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                                                      |
+| `disabled`                  | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                      |
+| `log`                       | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                      |
 | `log_prefix`                | No       | `{"type":"string"}`                                                                                                                                                                       |
 | `place_before`              | No       | Rule number or ID (*N) to insert before `{"type":"string"}`                                                                                                                               |
 
@@ -86,9 +86,9 @@ Lists IPv6 NAT rules (`/ipv6 firewall nat print`) with optional filters — use 
 | `action_filter`      | No       | `{"type":"string"}`                  |
 | `src_address_filter` | No       | `{"type":"string"}`                  |
 | `dst_address_filter` | No       | `{"type":"string"}`                  |
-| `disabled_only`      | Yes      | `{"default":false,"type":"boolean"}` |
-| `invalid_only`       | Yes      | `{"default":false,"type":"boolean"}` |
-| `dynamic_only`       | Yes      | `{"default":false,"type":"boolean"}` |
+| `disabled_only`      | No       | `{"default":false,"type":"boolean"}` |
+| `invalid_only`       | No       | `{"default":false,"type":"boolean"}` |
+| `dynamic_only`       | No       | `{"default":false,"type":"boolean"}` |
 
 ## get_ipv6_nat_rule
 

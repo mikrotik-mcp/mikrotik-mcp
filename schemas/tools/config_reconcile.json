@@ -7,8 +7,11 @@
       "default": false,
       "description": "false = dry-run (apply + rollback); true = commit for real.",
       "type": "boolean"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["confirm"],
-  "additionalProperties": false
+  "required": ["reason"]
 }

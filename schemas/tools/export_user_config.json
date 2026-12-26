@@ -6,6 +6,5 @@
     "filename": {
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

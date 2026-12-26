@@ -42,6 +42,5 @@
       "pattern": "^\\d+(?:ms|s)$"
     }
   },
-  "required": ["address", "count"],
-  "additionalProperties": false
+  "required": ["address"]
 }

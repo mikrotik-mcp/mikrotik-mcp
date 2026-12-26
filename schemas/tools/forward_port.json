@@ -38,8 +38,11 @@
       "default": false,
       "description": "false = preview (default); true = create",
       "type": "boolean"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["protocol", "external_port", "internal_host", "apply"],
-  "additionalProperties": false
+  "required": ["external_port", "internal_host", "reason"]
 }

@@ -19,6 +19,5 @@
       "type": "boolean"
     }
   },
-  "required": ["batch", "include_used", "apply"],
-  "additionalProperties": false
+  "required": ["batch"]
 }

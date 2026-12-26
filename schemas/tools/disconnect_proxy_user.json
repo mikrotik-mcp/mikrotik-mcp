@@ -13,6 +13,5 @@
       "maxLength": 255
     }
   },
-  "required": ["protocol", "username"],
-  "additionalProperties": false
+  "required": ["protocol", "username"]
 }

@@ -25,6 +25,5 @@
       "description": "Stable .id from a fresh device listing, never a row number"
     }
   },
-  "required": ["action", "id"],
-  "additionalProperties": false
+  "required": ["action", "id"]
 }

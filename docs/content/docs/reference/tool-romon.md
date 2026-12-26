@@ -39,11 +39,11 @@ Add an interface entry to the RoMON port table (`/tool romon port add`) — cont
 
 | Parameter   | Required | Definition                                                                            |
 | ----------- | -------- | ------------------------------------------------------------------------------------- |
-| `interface` | Yes      | Interface, or 'all' for the default entry `{"default":"all","type":"string"}`         |
+| `interface` | No       | Interface, or 'all' for the default entry `{"default":"all","type":"string"}`         |
 | `cost`      | No       | Path cost for the overlay `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
 | `secrets`   | No       | `{"type":"string"}`                                                                   |
 | `forbid`    | No       | Forbid RoMON on this interface `{"type":"boolean"}`                                   |
-| `disabled`  | Yes      | `{"default":false,"type":"boolean"}`                                                  |
+| `disabled`  | No       | `{"default":false,"type":"boolean"}`                                                  |
 | `comment`   | No       | Free-form comment for the port entry `{"type":"string"}`                              |
 
 ## list_romon_ports

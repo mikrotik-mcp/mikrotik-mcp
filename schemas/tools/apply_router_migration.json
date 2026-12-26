@@ -22,6 +22,5 @@
       "type": "boolean"
     }
   },
-  "required": ["id", "mode", "confirm", "acknowledgeManual"],
-  "additionalProperties": false
+  "required": ["id"]
 }

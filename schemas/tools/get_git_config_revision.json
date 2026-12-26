@@ -9,7 +9,5 @@
       "type": "string",
       "minLength": 1
     }
-  },
-  "required": ["ref"],
-  "additionalProperties": false
+  }
 }

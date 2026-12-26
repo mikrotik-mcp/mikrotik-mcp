@@ -52,6 +52,5 @@
       ]
     }
   },
-  "required": ["menu"],
-  "additionalProperties": false
+  "required": ["menu"]
 }

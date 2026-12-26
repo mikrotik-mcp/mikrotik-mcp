@@ -8,6 +8,5 @@
       "type": "string",
       "enum": ["never", "immediate", "after-1h", "after-1min"]
     }
-  },
-  "additionalProperties": false
+  }
 }

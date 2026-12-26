@@ -7,6 +7,5 @@
       "description": "Limit to one interface name, e.g. 'wg-mesh'",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

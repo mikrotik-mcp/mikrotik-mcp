@@ -30,6 +30,5 @@
       "enum": ["none", "hardware", "xon-xoff"]
     }
   },
-  "required": ["name"],
-  "additionalProperties": false
+  "required": ["name"]
 }

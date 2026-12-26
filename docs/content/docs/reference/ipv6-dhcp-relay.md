@@ -29,7 +29,7 @@ interface: the interface facing the DHCPv6 clients.
 | `dhcp_server` | Yes      | Comma-separated upstream DHCPv6 server IPv6 address(es) `{"type":"string"}` |
 | `delay_time`  | No       | `{"type":"string"}`                                                         |
 | `comment`     | No       | `{"type":"string"}`                                                         |
-| `disabled`    | Yes      | `{"default":false,"type":"boolean"}`                                        |
+| `disabled`    | No       | `{"default":false,"type":"boolean"}`                                        |
 
 ## list_ipv6_dhcp_relays
 
@@ -41,7 +41,7 @@ Lists IPv6 DHCP relay agents (`/ipv6 dhcp-relay`) configured on the device. Use 
 | ------------------ | -------- | ------------------------------------ |
 | `name_filter`      | No       | `{"type":"string"}`                  |
 | `interface_filter` | No       | `{"type":"string"}`                  |
-| `disabled_only`    | Yes      | `{"default":false,"type":"boolean"}` |
+| `disabled_only`    | No       | `{"default":false,"type":"boolean"}` |
 
 ## get_ipv6_dhcp_relay
 

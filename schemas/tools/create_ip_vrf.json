@@ -19,6 +19,5 @@
       "type": "boolean"
     }
   },
-  "required": ["name", "interfaces", "disabled"],
-  "additionalProperties": false
+  "required": ["name", "interfaces"]
 }

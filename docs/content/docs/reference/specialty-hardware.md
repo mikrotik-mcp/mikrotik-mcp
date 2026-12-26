@@ -80,7 +80,7 @@ Binds a RouterOS user to a serial port (`/special-login add`) so logging in as t
 | ---------- | -------- | -------------------------------------------------------------- |
 | `user`     | Yes      | Existing RouterOS username `{"type":"string"}`                 |
 | `port`     | Yes      | Serial port name, e.g. 'serial0' or 'usb1' `{"type":"string"}` |
-| `disabled` | Yes      | `{"default":false,"type":"boolean"}`                           |
+| `disabled` | No       | `{"default":false,"type":"boolean"}`                           |
 
 ## remove_special_login
 

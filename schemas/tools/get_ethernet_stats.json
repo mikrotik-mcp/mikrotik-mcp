@@ -11,6 +11,5 @@
       "description": "Partial interface name regex/substring match",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

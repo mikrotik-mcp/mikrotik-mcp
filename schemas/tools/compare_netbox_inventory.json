@@ -23,6 +23,5 @@
       }
     }
   },
-  "required": ["pool", "hosts", "occupied"],
-  "additionalProperties": false
+  "required": ["pool", "hosts", "occupied"]
 }

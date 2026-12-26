@@ -53,6 +53,5 @@
       "type": "boolean"
     }
   },
-  "required": ["instance", "interfaces", "disabled"],
-  "additionalProperties": false
+  "required": ["instance", "interfaces"]
 }

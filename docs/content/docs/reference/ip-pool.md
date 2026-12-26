@@ -36,7 +36,7 @@ Lists all configured IPv4 address pools (`/ip pool print`) — the named range s
 | --------------- | -------- | ------------------------------------ |
 | `name_filter`   | No       | `{"type":"string"}`                  |
 | `ranges_filter` | No       | `{"type":"string"}`                  |
-| `include_used`  | Yes      | `{"default":false,"type":"boolean"}` |
+| `include_used`  | No       | `{"default":false,"type":"boolean"}` |
 
 ## get_ip_pool
 

@@ -19,8 +19,11 @@
     "confirm_target": {
       "type": "string",
       "description": "Repeat action path, ID or global, and minutes separated by spaces."
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["action", "minutes", "confirm_target"],
-  "additionalProperties": false
+  "required": ["action", "minutes", "confirm_target", "reason"]
 }

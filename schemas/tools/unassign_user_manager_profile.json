@@ -16,6 +16,5 @@
       "minLength": 1
     }
   },
-  "required": ["id", "user", "profile"],
-  "additionalProperties": false
+  "required": ["id", "user", "profile"]
 }

@@ -12,6 +12,5 @@
       "description": "New reserved IP address"
     }
   },
-  "required": ["mac", "ip"],
-  "additionalProperties": false
+  "required": ["mac", "ip"]
 }

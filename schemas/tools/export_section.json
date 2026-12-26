@@ -18,6 +18,5 @@
       "type": "boolean"
     }
   },
-  "required": ["section", "hide_sensitive", "compact"],
-  "additionalProperties": false
+  "required": ["section"]
 }

@@ -11,6 +11,5 @@
       "description": "Exact action name",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

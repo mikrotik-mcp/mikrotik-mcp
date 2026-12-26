@@ -7,6 +7,5 @@
       "description": "Ask whether this address would be refused, and why.",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

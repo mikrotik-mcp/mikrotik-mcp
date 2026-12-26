@@ -8,6 +8,5 @@
       "description": "Static-neighbor id, e.g. \"*1\""
     }
   },
-  "required": ["neighbor_id"],
-  "additionalProperties": false
+  "required": ["neighbor_id"]
 }

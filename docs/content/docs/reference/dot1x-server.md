@@ -38,7 +38,7 @@ interim_update: RADIUS interim-accounting update interval, e.g. '5m' or '0s'.
 | `reauth_timeout`      | No       | Re-auth period or 'none' `{"type":"string"}`                                  |
 | `reauth_period`       | No       | RouterOS 7.25+ re-authentication period `{"type":"string"}`                   |
 | `comment`             | No       | `{"type":"string"}`                                                           |
-| `disabled`            | Yes      | `{"default":false,"type":"boolean"}`                                          |
+| `disabled`            | No       | `{"default":false,"type":"boolean"}`                                          |
 
 ## list_dot1x_servers
 
@@ -49,7 +49,7 @@ Lists all 802.1X authenticator entries (`/interface dot1x server print`). Option
 | Parameter          | Required | Definition                           |
 | ------------------ | -------- | ------------------------------------ |
 | `interface_filter` | No       | `{"type":"string"}`                  |
-| `disabled_only`    | Yes      | `{"default":false,"type":"boolean"}` |
+| `disabled_only`    | No       | `{"default":false,"type":"boolean"}` |
 
 ## get_dot1x_server
 

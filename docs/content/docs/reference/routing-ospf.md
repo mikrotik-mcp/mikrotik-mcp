@@ -38,7 +38,7 @@ Create an OSPF instance (`/routing ospf instance add`) — the top-level OSPF pr
 | Parameter           | Required | Definition                                                                                        |
 | ------------------- | -------- | ------------------------------------------------------------------------------------------------- |
 | `name`              | Yes      | Unique instance name `{"type":"string"}`                                                          |
-| `version`           | Yes      | 2 = OSPFv2, 3 = OSPFv3 `{"default":2,"type":"integer","minimum":2,"maximum":3}`                   |
+| `version`           | No       | 2 = OSPFv2, 3 = OSPFv3 `{"default":2,"type":"integer","minimum":2,"maximum":3}`                   |
 | `router_id`         | No       | IPv4 address, 'main', or a /routing id name `{"type":"string"}`                                   |
 | `vrf`               | No       | `{"type":"string"}`                                                                               |
 | `redistribute`      | No       | Comma list, e.g. "connected,static" `{"type":"string"}`                                           |
@@ -51,7 +51,7 @@ Create an OSPF instance (`/routing ospf instance add`) — the top-level OSPF pr
 | `mpls_te_area`      | No       | Area used for MPLS traffic engineering `{"type":"string"}`                                        |
 | `mpls_te_address`   | No       | Router address advertised for MPLS TE `{"type":"string"}`                                         |
 | `comment`           | No       | `{"type":"string"}`                                                                               |
-| `disabled`          | Yes      | `{"default":false,"type":"boolean"}`                                                              |
+| `disabled`          | No       | `{"default":false,"type":"boolean"}`                                                              |
 
 ## update_ospf_instance
 
@@ -109,7 +109,7 @@ Create an OSPF area (`/routing ospf area add`) within a named instance — area-
 | `no_summaries` | No       | Make a totally-stubby/NSSA area (block summary LSAs) `{"type":"boolean"}`                                                  |
 | `default_cost` | No       | Cost of the default route an ABR injects into a stub/NSSA area `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
 | `comment`      | No       | `{"type":"string"}`                                                                                                        |
-| `disabled`     | Yes      | `{"default":false,"type":"boolean"}`                                                                                       |
+| `disabled`     | No       | `{"default":false,"type":"boolean"}`                                                                                       |
 
 ## remove_ospf_area
 
@@ -139,7 +139,7 @@ Add an OSPF area summarisation range (`/routing ospf area range add`) to a named
 | ----------- | -------- | ------------------------------------------------------------------------------- |
 | `area`      | Yes      | OSPF area name `{"type":"string"}`                                              |
 | `prefix`    | Yes      | Aggregate prefix, e.g. "10.10.0.0/16" `{"type":"string"}`                       |
-| `advertise` | Yes      | Advertise the summary (false suppresses it) `{"default":true,"type":"boolean"}` |
+| `advertise` | No       | Advertise the summary (false suppresses it) `{"default":true,"type":"boolean"}` |
 | `cost`      | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                     |
 | `comment`   | No       | `{"type":"string"}`                                                             |
 | `disabled`  | No       | `{"type":"boolean"}`                                                            |
@@ -189,7 +189,7 @@ Bind interfaces or network prefixes to an OSPF area (`/routing ospf interface-te
 | `auth_id`             | No       | Key id for keyed authentication `{"type":"integer","minimum":0,"maximum":255}`                                |
 | `auth_key`            | No       | Authentication key/password `{"type":"string"}`                                                               |
 | `comment`             | No       | `{"type":"string"}`                                                                                           |
-| `disabled`            | Yes      | `{"default":false,"type":"boolean"}`                                                                          |
+| `disabled`            | No       | `{"default":false,"type":"boolean"}`                                                                          |
 
 ## remove_ospf_interface_template
 

@@ -8,6 +8,5 @@
       "description": "Rule id, e.g. \"*3\""
     }
   },
-  "required": ["rule_id"],
-  "additionalProperties": false
+  "required": ["rule_id"]
 }

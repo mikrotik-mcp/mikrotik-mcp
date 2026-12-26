@@ -61,6 +61,5 @@
       "type": "string"
     }
   },
-  "required": ["name", "vlan_id", "interface", "disabled", "use_service_tag", "arp"],
-  "additionalProperties": false
+  "required": ["name", "vlan_id", "interface"]
 }

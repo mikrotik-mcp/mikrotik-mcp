@@ -20,8 +20,11 @@
     },
     "recovery_verified": {
       "type": "boolean"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["action"],
-  "additionalProperties": false
+  "required": ["action", "reason"]
 }

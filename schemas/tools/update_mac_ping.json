@@ -8,6 +8,5 @@
       "description": "Whether MAC-ping is enabled"
     }
   },
-  "required": ["enabled"],
-  "additionalProperties": false
+  "required": ["enabled"]
 }

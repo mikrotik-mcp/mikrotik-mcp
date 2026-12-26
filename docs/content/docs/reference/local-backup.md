@@ -21,10 +21,10 @@ Captures the device's full configuration with `/export` and saves it as a timest
 | Parameter        | Required | Definition                                                                                                    |
 | ---------------- | -------- | ------------------------------------------------------------------------------------------------------------- |
 | `label`          | No       | Optional label appended to the filename, e.g. "pre-upgrade". `{"type":"string"}`                              |
-| `show_sensitive` | Yes      | Include secrets (keys/passwords) in the export. Default false. `{"default":false,"type":"boolean"}`           |
-| `verbose`        | Yes      | Include every parameter, even defaults (RouterOS `verbose`). `{"default":false,"type":"boolean"}`             |
-| `compact`        | Yes      | Export only non-default values (RouterOS `compact`; ignored if verbose). `{"default":false,"type":"boolean"}` |
-| `terse`          | Yes      | One self-contained, machine-readable line per item (RouterOS `terse`). `{"default":false,"type":"boolean"}`   |
+| `show_sensitive` | No       | Include secrets (keys/passwords) in the export. Default false. `{"default":false,"type":"boolean"}`           |
+| `verbose`        | No       | Include every parameter, even defaults (RouterOS `verbose`). `{"default":false,"type":"boolean"}`             |
+| `compact`        | No       | Export only non-default values (RouterOS `compact`; ignored if verbose). `{"default":false,"type":"boolean"}` |
+| `terse`          | No       | One self-contained, machine-readable line per item (RouterOS `terse`). `{"default":false,"type":"boolean"}`   |
 
 ## list_local_backups
 
@@ -71,7 +71,8 @@ Permanently deletes one backup file from the MCP server's LOCAL vault by filenam
 
 Replays a LOCAL vault backup's `/export` configuration onto a device INSIDE RouterOS Safe Mode — every command is held in memory and AUTO-REVERTS if the SSH session drops, so a change that would lock you out is undone instead of sticking. With confirm=false (default) it applies the whole config, then rolls it all back — a true dry-run that proves the restore runs cleanly. With confirm=true it commits, but ONLY after verifying the device still answers. Because a `/export` is additive, restoring onto an already-configured device LAYERS the saved config on top (duplicate rules are possible) — it is cleanest on a freshly reset device. Requires SSH (Safe Mode is not available on MAC-Telnet devices). Alternatives: import_configuration runs a `.rsc` already ON the device; restore_backup loads a binary `.backup` (and reboots). `name` is the filename from list_local_backups.
 
-| Parameter | Required | Definition                                                                                                      |
-| --------- | -------- | --------------------------------------------------------------------------------------------------------------- |
-| `name`    | Yes      | Backup filename to restore (from list_local_backups). `{"type":"string"}`                                       |
-| `confirm` | Yes      | false = apply, then roll back (dry-run). true = commit if still reachable. `{"default":false,"type":"boolean"}` |
+| Parameter | Required | Definition                                                                                                                                                                        |
+| --------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`    | Yes      | Backup filename to restore (from list_local_backups). `{"type":"string"}`                                                                                                         |
+| `confirm` | No       | false = apply, then roll back (dry-run). true = commit if still reachable. `{"default":false,"type":"boolean"}`                                                                   |
+| `reason`  | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |

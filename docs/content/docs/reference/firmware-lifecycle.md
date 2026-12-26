@@ -18,7 +18,7 @@ Discover available RouterOS updates for a single device or the entire fleet. Que
 
 | Parameter | Required | Definition                                                                                                   |
 | --------- | -------- | ------------------------------------------------------------------------------------------------------------ |
-| `fleet`   | Yes      | Check all configured devices instead of just one. `{"default":false,"type":"boolean"}`                       |
+| `fleet`   | No       | Check all configured devices instead of just one. `{"default":false,"type":"boolean"}`                       |
 | `devices` | No       | Specific device names to check (fleet mode). Omit to check all. `{"type":"array","items":{"type":"string"}}` |
 
 ## firmware_stage
@@ -37,13 +37,14 @@ Download and pre-stage RouterOS update packages on the device WITHOUT installing
 
 Execute the RouterOS upgrade pipeline on a device. Takes a pre-upgrade health snapshot, installs staged packages (device reboots automatically), and optionally schedules the upgrade for a future maintenance window. RouterOS has a built-in fallback mechanism: if the device fails to boot after an upgrade, it automatically reverts to the previous firmware. Use `firmware_check` first to verify an update is available, and `firmware_stage` to pre-download packages. After the device reboots, use `firmware_status` to verify the upgrade and run the post-upgrade health comparison. Requires `confirm=true` — the device WILL REBOOT and be offline for 1-3 minutes.
 
-| Parameter             | Required | Definition                                                                                                                                                                   |
-| --------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `confirm`             | Yes      | Must be true to execute the upgrade. Device will reboot. `{"type":"boolean"}`                                                                                                |
-| `schedule_time`       | No       | Schedule the upgrade for a future time instead of immediate execution. Format: HH:MM:SS (e.g. '03:00:00' for 3 AM). The device will reboot at this time. `{"type":"string"}` |
-| `schedule_date`       | No       | Date for scheduled upgrade. Format: 'jan/01/2026'. Omit to use today (or the next occurrence of schedule_time). `{"type":"string"}`                                          |
-| `upgrade_routerboard` | Yes      | Also upgrade RouterBOARD firmware after RouterOS upgrade (`/system routerboard upgrade`). Requires a second reboot. `{"default":false,"type":"boolean"}`                     |
-| `capture_health`      | Yes      | Capture a pre-upgrade health snapshot for later comparison. `{"default":true,"type":"boolean"}`                                                                              |
+| Parameter             | Required | Definition                                                                                                                                                                        |
+| --------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `confirm`             | Yes      | Must be true to execute the upgrade. Device will reboot. `{"type":"boolean"}`                                                                                                     |
+| `schedule_time`       | No       | Schedule the upgrade for a future time instead of immediate execution. Format: HH:MM:SS (e.g. '03:00:00' for 3 AM). The device will reboot at this time. `{"type":"string"}`      |
+| `schedule_date`       | No       | Date for scheduled upgrade. Format: 'jan/01/2026'. Omit to use today (or the next occurrence of schedule_time). `{"type":"string"}`                                               |
+| `upgrade_routerboard` | No       | Also upgrade RouterBOARD firmware after RouterOS upgrade (`/system routerboard upgrade`). Requires a second reboot. `{"default":false,"type":"boolean"}`                          |
+| `capture_health`      | No       | Capture a pre-upgrade health snapshot for later comparison. `{"default":true,"type":"boolean"}`                                                                                   |
+| `reason`              | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## firmware_status
 
@@ -53,5 +54,5 @@ Show detailed firmware status for a device: RouterOS version, architecture, inst
 
 | Parameter              | Required | Definition                                                                                                                                                                |
 | ---------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `post_check`           | Yes      | Capture a health snapshot and compare against the pre-upgrade baseline. Use after an upgrade to verify the device came back healthy. `{"default":false,"type":"boolean"}` |
+| `post_check`           | No       | Capture a health snapshot and compare against the pre-upgrade baseline. Use after an upgrade to verify the device came back healthy. `{"default":false,"type":"boolean"}` |
 | `pre_snapshot_version` | No       | The version that was running before the upgrade (for comparison context). If not provided, the post-check captures the snapshot without comparison. `{"type":"string"}`   |

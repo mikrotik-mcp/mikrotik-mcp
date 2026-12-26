@@ -8,6 +8,5 @@
       "description": "Rule id from list output, e.g. \"*3\""
     }
   },
-  "required": ["rule_id"],
-  "additionalProperties": false
+  "required": ["rule_id"]
 }

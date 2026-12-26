@@ -26,12 +26,12 @@ Tests an SSH connection FROM THE MACHINE RUNNING THIS MCP SERVER to an ARBITRARY
 | Parameter        | Required | Definition                                                                                                                 |
 | ---------------- | -------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `host`           | Yes      | Target IP or hostname `{"type":"string"}`                                                                                  |
-| `port`           | Yes      | `{"default":22,"type":"integer","minimum":1,"maximum":65535}`                                                              |
+| `port`           | No       | `{"default":22,"type":"integer","minimum":1,"maximum":65535}`                                                              |
 | `username`       | Yes      | `{"type":"string"}`                                                                                                        |
 | `password`       | No       | Password auth (omit if using a key) `{"type":"string"}`                                                                    |
 | `key_path`       | No       | Path (on the MCP host) to a private key file `{"type":"string"}`                                                           |
 | `key_passphrase` | No       | `{"type":"string"}`                                                                                                        |
-| `command`        | Yes      | Command to run once connected (a harmless RouterOS read by default) `{"default":"/system identity print","type":"string"}` |
+| `command`        | No       | Command to run once connected (a harmless RouterOS read by default) `{"default":"/system identity print","type":"string"}` |
 
 ## test_ssh_from_device
 
@@ -42,6 +42,6 @@ Tests SSH OUTBOUND FROM a RouterOS device to a remote host using the device's OW
 | Parameter | Required | Definition                                                                                                        |
 | --------- | -------- | ----------------------------------------------------------------------------------------------------------------- |
 | `host`    | Yes      | Remote host the ROUTER should SSH to `{"type":"string"}`                                                          |
-| `port`    | Yes      | `{"default":22,"type":"integer","minimum":1,"maximum":65535}`                                                     |
+| `port`    | No       | `{"default":22,"type":"integer","minimum":1,"maximum":65535}`                                                     |
 | `user`    | Yes      | Username on the remote host `{"type":"string"}`                                                                   |
-| `command` | Yes      | Command to run on the remote host as the connectivity test `{"default":"/system identity print","type":"string"}` |
+| `command` | No       | Command to run on the remote host as the connectivity test `{"default":"/system identity print","type":"string"}` |

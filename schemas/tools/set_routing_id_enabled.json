@@ -12,6 +12,5 @@
       "description": "true to enable, false to disable"
     }
   },
-  "required": ["name", "enabled"],
-  "additionalProperties": false
+  "required": ["name", "enabled"]
 }

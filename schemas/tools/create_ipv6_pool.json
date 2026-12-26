@@ -20,6 +20,5 @@
       "type": "string"
     }
   },
-  "required": ["name", "prefix", "prefix_length"],
-  "additionalProperties": false
+  "required": ["name", "prefix", "prefix_length"]
 }

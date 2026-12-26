@@ -59,11 +59,11 @@ Recall scoped context, relevant lessons with feedback IDs, recent events and ope
 
 | Parameter        | Required | Definition                                                        |
 | ---------------- | -------- | ----------------------------------------------------------------- |
-| `query`          | Yes      | `{"default":"","type":"string","maxLength":500}`                  |
+| `query`          | No       | `{"default":"","type":"string","maxLength":500}`                  |
 | `entityName`     | Yes      | `{"type":"string","minLength":1,"maxLength":200}`                 |
-| `limit`          | Yes      | `{"default":12,"type":"integer","minimum":1,"maximum":50}`        |
-| `maxChars`       | Yes      | `{"default":6000,"type":"integer","minimum":500,"maximum":16000}` |
-| `includeRelated` | Yes      | `{"default":true,"type":"boolean"}`                               |
+| `limit`          | No       | `{"default":12,"type":"integer","minimum":1,"maximum":50}`        |
+| `maxChars`       | No       | `{"default":6000,"type":"integer","minimum":500,"maximum":16000}` |
+| `includeRelated` | No       | `{"default":true,"type":"boolean"}`                               |
 | `mode`           | No       | `{"type":"string","enum":["lexical","hybrid"]}`                   |
 | `explain`        | No       | `{"type":"boolean"}`                                              |
 
@@ -73,11 +73,11 @@ Recall scoped context, relevant lessons with feedback IDs, recent events and ope
 
 Save one atomic batch for an existing entity. Supply a unique requestId and reuse it only to retry the same batch. Use keyed_fact with a stable key for changing values. No secrets.
 
-| Parameter    | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| ------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `entityName` | Yes      | `{"type":"string","minLength":1,"maxLength":200}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `requestId`  | Yes      | `{"type":"string","minLength":1,"maxLength":120}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `items`      | Yes      | `{"minItems":1,"maxItems":50,"type":"array","items":{"type":"object","properties":{"type":{"type":"string","enum":["fact","keyed_fact","decision","lesson","failure","goal","activity","milestone","constraint","procedure","preference"]},"content":{"type":"string","minLength":1,"maxLength":4000},"source":{"default":"agent","type":"string","minLength":1,"maxLength":200},"key":{"type":"string","minLength":1,"maxLength":120},"importance":{"default":0.5,"type":"number","minimum":0,"maximum":1},"pinned":{"default":false,"type":"boolean"},"status":{"type":"string","enum":["pending","in_progress","blocked","done","cancelled"]},"parent":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\|00000000-0000-0000-0000-000000000000\|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"relation":{"default":"derived","type":"string","enum":["supports","conflicts","causes","derived"]}},"required":["type","content","source","importance","pinned","relation"],"additionalProperties":false}}` |
+| Parameter    | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entityName` | Yes      | `{"type":"string","minLength":1,"maxLength":200}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `requestId`  | Yes      | `{"type":"string","minLength":1,"maxLength":120}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `items`      | Yes      | `{"minItems":1,"maxItems":50,"type":"array","items":{"type":"object","properties":{"type":{"type":"string","enum":["fact","keyed_fact","decision","lesson","failure","goal","activity","milestone","constraint","procedure","preference"]},"content":{"type":"string","minLength":1,"maxLength":4000},"source":{"default":"agent","type":"string","minLength":1,"maxLength":200},"key":{"type":"string","minLength":1,"maxLength":120},"importance":{"default":0.5,"type":"number","minimum":0,"maximum":1},"pinned":{"default":false,"type":"boolean"},"status":{"type":"string","enum":["pending","in_progress","blocked","done","cancelled"]},"parent":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\|00000000-0000-0000-0000-000000000000\|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"relation":{"default":"derived","type":"string","enum":["supports","conflicts","causes","derived"]}},"required":["type","content"],"additionalProperties":false}}` |
 
 ## memory_find_lessons
 
@@ -87,11 +87,11 @@ Find relevant lessons for an exact entity and its policies. Returns a surfaceId 
 
 | Parameter        | Required | Definition                                                        |
 | ---------------- | -------- | ----------------------------------------------------------------- |
-| `query`          | Yes      | `{"default":"","type":"string","maxLength":500}`                  |
+| `query`          | No       | `{"default":"","type":"string","maxLength":500}`                  |
 | `entityName`     | Yes      | `{"type":"string","minLength":1,"maxLength":200}`                 |
-| `limit`          | Yes      | `{"default":12,"type":"integer","minimum":1,"maximum":50}`        |
-| `maxChars`       | Yes      | `{"default":6000,"type":"integer","minimum":500,"maximum":16000}` |
-| `includeRelated` | Yes      | `{"default":true,"type":"boolean"}`                               |
+| `limit`          | No       | `{"default":12,"type":"integer","minimum":1,"maximum":50}`        |
+| `maxChars`       | No       | `{"default":6000,"type":"integer","minimum":500,"maximum":16000}` |
+| `includeRelated` | No       | `{"default":true,"type":"boolean"}`                               |
 | `mode`           | No       | `{"type":"string","enum":["lexical","hybrid"]}`                   |
 | `explain`        | No       | `{"type":"boolean"}`                                              |
 
@@ -116,7 +116,7 @@ Return the recent memory journal and unfinished goals for the selected entity. D
 | Parameter    | Required | Definition                                                |
 | ------------ | -------- | --------------------------------------------------------- |
 | `entityName` | Yes      | `{"type":"string","minLength":1,"maxLength":200}`         |
-| `limit`      | Yes      | `{"default":8,"type":"integer","minimum":1,"maximum":30}` |
+| `limit`      | No       | `{"default":8,"type":"integer","minimum":1,"maximum":30}` |
 
 ## memory_list_goals
 
@@ -162,9 +162,9 @@ Explicitly configure Device, Group or Shared scope for an existing knowledge ent
 | ------------------ | -------- | ------------------------------------------------------------------------------------------------------ |
 | `entityName`       | Yes      | `{"type":"string","minLength":1,"maxLength":200}`                                                      |
 | `scope`            | Yes      | `{"type":"string","enum":["device","group","shared"]}`                                                 |
-| `members`          | Yes      | `{"default":[],"maxItems":100,"type":"array","items":{"type":"string","minLength":1,"maxLength":200}}` |
+| `members`          | No       | `{"default":[],"maxItems":100,"type":"array","items":{"type":"string","minLength":1,"maxLength":200}}` |
 | `expectedRevision` | Yes      | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                            |
-| `confirmSharing`   | Yes      | `{"default":false,"type":"boolean"}`                                                                   |
+| `confirmSharing`   | No       | `{"default":false,"type":"boolean"}`                                                                   |
 
 ## memory_remember
 
@@ -177,12 +177,12 @@ Save a fact, constraint, lesson, preference or procedure for an existing entity.
 | `entityName` | Yes      | `{"type":"string","minLength":1,"maxLength":200}`                                                                                                                                                                                            |
 | `content`    | Yes      | `{"type":"string","minLength":1,"maxLength":8000}`                                                                                                                                                                                           |
 | `key`        | No       | `{"anyOf":[{"type":"string","minLength":1,"maxLength":120},{"type":"null"}]}`                                                                                                                                                                |
-| `kind`       | Yes      | `{"default":"fact","type":"string","enum":["fact","constraint","lesson","preference","procedure"]}`                                                                                                                                          |
-| `source`     | Yes      | `{"default":"unspecified","type":"string","minLength":1,"maxLength":500}`                                                                                                                                                                    |
-| `confidence` | Yes      | `{"default":0.5,"type":"number","minimum":0,"maximum":1}`                                                                                                                                                                                    |
-| `pinned`     | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                                                                                                         |
-| `expiresAt`  | Yes      | `{"default":null,"anyOf":[{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991},{"type":"null"}]}`                                                                                                                              |
-| `supersedes` | Yes      | IDs of memories that this one replaces because they say something else. They are archived, with their history kept. `{"default":[],"maxItems":20,"type":"array","items":{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}}` |
+| `kind`       | No       | `{"default":"fact","type":"string","enum":["fact","constraint","lesson","preference","procedure"]}`                                                                                                                                          |
+| `source`     | No       | `{"default":"unspecified","type":"string","minLength":1,"maxLength":500}`                                                                                                                                                                    |
+| `confidence` | No       | `{"default":0.5,"type":"number","minimum":0,"maximum":1}`                                                                                                                                                                                    |
+| `pinned`     | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                                                                         |
+| `expiresAt`  | No       | `{"default":null,"anyOf":[{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991},{"type":"null"}]}`                                                                                                                              |
+| `supersedes` | No       | IDs of memories that this one replaces because they say something else. They are archived, with their history kept. `{"default":[],"maxItems":20,"type":"array","items":{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}}` |
 
 ## memory_knowledge
 
@@ -192,11 +192,11 @@ Search the read-only Rosetta knowledge graph with RouterOS terms or a CLI path. 
 
 | Parameter | Required | Definition                                                                                                                    |
 | --------- | -------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `query`   | Yes      | RouterOS terms, model or command. Empty opens the library root. `{"default":"","type":"string","maxLength":500}`              |
+| `query`   | No       | RouterOS terms, model or command. Empty opens the library root. `{"default":"","type":"string","maxLength":500}`              |
 | `node`    | No       | Exact reference node ID from a search, recall or link. `{"type":"string","pattern":"^rosetta:[a-f0-9]{16}:\\d+$"}`            |
-| `offset`  | Yes      | Offset in search matches or linked nodes. `{"default":0,"type":"integer","minimum":0,"maximum":5000000}`                      |
-| `limit`   | Yes      | `{"default":10,"type":"integer","minimum":1,"maximum":30}`                                                                    |
-| `start`   | Yes      | Character offset in the open node. Use nextStart to continue. `{"default":0,"type":"integer","minimum":0,"maximum":50000000}` |
+| `offset`  | No       | Offset in search matches or linked nodes. `{"default":0,"type":"integer","minimum":0,"maximum":5000000}`                      |
+| `limit`   | No       | `{"default":10,"type":"integer","minimum":1,"maximum":30}`                                                                    |
+| `start`   | No       | Character offset in the open node. Use nextStart to continue. `{"default":0,"type":"integer","minimum":0,"maximum":50000000}` |
 
 ## memory_recall
 
@@ -206,11 +206,11 @@ Start every device task here using its exact entityName. Query terms also retrie
 
 | Parameter        | Required | Definition                                                        |
 | ---------------- | -------- | ----------------------------------------------------------------- |
-| `query`          | Yes      | `{"default":"","type":"string","maxLength":500}`                  |
+| `query`          | No       | `{"default":"","type":"string","maxLength":500}`                  |
 | `entityName`     | No       | `{"type":"string","minLength":1,"maxLength":200}`                 |
-| `limit`          | Yes      | `{"default":12,"type":"integer","minimum":1,"maximum":50}`        |
-| `maxChars`       | Yes      | `{"default":6000,"type":"integer","minimum":500,"maximum":16000}` |
-| `includeRelated` | Yes      | `{"default":true,"type":"boolean"}`                               |
+| `limit`          | No       | `{"default":12,"type":"integer","minimum":1,"maximum":50}`        |
+| `maxChars`       | No       | `{"default":6000,"type":"integer","minimum":500,"maximum":16000}` |
+| `includeRelated` | No       | `{"default":true,"type":"boolean"}`                               |
 | `mode`           | No       | `{"type":"string","enum":["lexical","hybrid"]}`                   |
 | `explain`        | No       | `{"type":"boolean"}`                                              |
 
@@ -222,13 +222,13 @@ Browse paginated memories by entity, kind, text and state. state=review finds ex
 
 | Parameter    | Required | Definition                                                                                                        |
 | ------------ | -------- | ----------------------------------------------------------------------------------------------------------------- |
-| `query`      | Yes      | `{"default":"","type":"string","maxLength":500}`                                                                  |
+| `query`      | No       | `{"default":"","type":"string","maxLength":500}`                                                                  |
 | `entityName` | No       | `{"type":"string","minLength":1,"maxLength":200}`                                                                 |
 | `scope`      | No       | `{"type":"string","enum":["device","group","shared"]}`                                                            |
 | `kind`       | No       | `{"type":"string","enum":["fact","constraint","lesson","preference","procedure"]}`                                |
-| `state`      | Yes      | `{"default":"active","type":"string","enum":["active","expired","unindexed","review","pinned","archived","all"]}` |
-| `limit`      | Yes      | `{"default":30,"type":"integer","minimum":1,"maximum":100}`                                                       |
-| `offset`     | Yes      | `{"default":0,"type":"integer","minimum":0,"maximum":1000000}`                                                    |
+| `state`      | No       | `{"default":"active","type":"string","enum":["active","expired","unindexed","review","pinned","archived","all"]}` |
+| `limit`      | No       | `{"default":30,"type":"integer","minimum":1,"maximum":100}`                                                       |
+| `offset`     | No       | `{"default":0,"type":"integer","minimum":0,"maximum":1000000}`                                                    |
 
 ## memory_revise
 
@@ -270,8 +270,8 @@ Read memory as it was at a past moment: what was believed then, before later rev
 | ------------ | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `at`         | Yes      | The moment to read memory at: epoch milliseconds, or text such as "2026-11-01" or "2026-11-01T14:30:00Z". `{"anyOf":[{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991},{"type":"string","minLength":4,"maxLength":40}]}` |
 | `entityName` | No       | `{"type":"string","minLength":1,"maxLength":200}`                                                                                                                                                                                         |
-| `query`      | Yes      | `{"default":"","type":"string","maxLength":500}`                                                                                                                                                                                          |
-| `limit`      | Yes      | `{"default":30,"type":"integer","minimum":1,"maximum":100}`                                                                                                                                                                               |
+| `query`      | No       | `{"default":"","type":"string","maxLength":500}`                                                                                                                                                                                          |
+| `limit`      | No       | `{"default":30,"type":"integer","minimum":1,"maximum":100}`                                                                                                                                                                               |
 
 ## memory_history
 
@@ -289,9 +289,9 @@ Read up to 100 previous revisions of one memory, newest first. Historical values
 
 Create one or more new entities in the persistent knowledge graph. Each entity has a unique name, a type (e.g. 'router', 'subnet', 'vlan', 'person', 'config_pattern'), and optional initial observations. Entities that already exist are silently skipped. Use this to record things the AI learns about the network, devices, users, or patterns.
 
-| Parameter  | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| ---------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `entities` | Yes      | Entities to create `{"minItems":1,"type":"array","items":{"type":"object","properties":{"name":{"type":"string","description":"Unique name of the entity"},"entityType":{"type":"string","description":"Type/category of the entity (e.g. 'router', 'subnet', 'person')"},"observations":{"description":"Initial observations (facts) to attach","type":"array","items":{"type":"string"}}},"required":["name","entityType"],"additionalProperties":false}}` |
+| Parameter  | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ---------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entities` | Yes      | Entities to create `{"minItems":1,"type":"array","items":{"type":"object","properties":{"name":{"type":"string","description":"Unique name of the entity"},"entityType":{"type":"string","description":"Type/category of the entity (e.g. 'router', 'subnet', 'person')"},"observations":{"description":"Initial observations (facts) to attach","type":"array","items":{"type":"string"}}},"required":["name","entityType"]}}` |
 
 ## memory_create_relations
 
@@ -299,9 +299,9 @@ Create one or more new entities in the persistent knowledge graph. Each entity h
 
 Create directed relations between existing entities in the knowledge graph. Both endpoint entities must already exist. Use active voice for relation types (e.g. 'manages', 'connects_to', 'provides_dhcp_for', 'part_of'). Duplicate relations are silently skipped.
 
-| Parameter   | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                                           |
-| ----------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `relations` | Yes      | Relations to create `{"minItems":1,"type":"array","items":{"type":"object","properties":{"from":{"type":"string","description":"Source entity name"},"to":{"type":"string","description":"Target entity name"},"relationType":{"type":"string","description":"Relation type in active voice (e.g. 'manages', 'connects_to', 'depends_on')"}},"required":["from","to","relationType"],"additionalProperties":false}}` |
+| Parameter   | Required | Definition                                                                                                                                                                                                                                                                                                                                                                              |
+| ----------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `relations` | Yes      | Relations to create `{"minItems":1,"type":"array","items":{"type":"object","properties":{"from":{"type":"string","description":"Source entity name"},"to":{"type":"string","description":"Target entity name"},"relationType":{"type":"string","description":"Relation type in active voice (e.g. 'manages', 'connects_to', 'depends_on')"}},"required":["from","to","relationType"]}}` |
 
 ## memory_add_observations
 
@@ -309,9 +309,9 @@ Create directed relations between existing entities in the knowledge graph. Both
 
 Add new observations (discrete facts) to existing entities in the knowledge graph. Each observation is a string (e.g. 'runs RouterOS 7.16', 'has 4 ether ports', 'managed by John'). Duplicate observations on the same entity are silently skipped. The entity must already exist.
 
-| Parameter      | Required | Definition                                                                                                                                                                                                                                                                                                                   |
-| -------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `observations` | Yes      | `{"minItems":1,"type":"array","items":{"type":"object","properties":{"entityName":{"type":"string","description":"Name of the existing entity"},"contents":{"minItems":1,"type":"array","items":{"type":"string"},"description":"Observations to add"}},"required":["entityName","contents"],"additionalProperties":false}}` |
+| Parameter      | Required | Definition                                                                                                                                                                                                                                                                                      |
+| -------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `observations` | Yes      | `{"minItems":1,"type":"array","items":{"type":"object","properties":{"entityName":{"type":"string","description":"Name of the existing entity"},"contents":{"minItems":1,"type":"array","items":{"type":"string"},"description":"Observations to add"}},"required":["entityName","contents"]}}` |
 
 ## memory_delete_entities
 
@@ -329,9 +329,9 @@ Remove entities from the knowledge graph. This also deletes all their observatio
 
 Remove specific observations from entities in the knowledge graph. The entity itself is kept; only the named observation strings are removed.
 
-| Parameter   | Required | Definition                                                                                                                                                                                                                                                                                                                                                  |
-| ----------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `deletions` | Yes      | `{"minItems":1,"type":"array","items":{"type":"object","properties":{"entityName":{"type":"string","description":"Entity to remove observations from"},"observations":{"minItems":1,"type":"array","items":{"type":"string"},"description":"Exact observation strings to delete"}},"required":["entityName","observations"],"additionalProperties":false}}` |
+| Parameter   | Required | Definition                                                                                                                                                                                                                                                                                                                     |
+| ----------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `deletions` | Yes      | `{"minItems":1,"type":"array","items":{"type":"object","properties":{"entityName":{"type":"string","description":"Entity to remove observations from"},"observations":{"minItems":1,"type":"array","items":{"type":"string"},"description":"Exact observation strings to delete"}},"required":["entityName","observations"]}}` |
 
 ## memory_delete_relations
 
@@ -339,9 +339,9 @@ Remove specific observations from entities in the knowledge graph. The entity it
 
 Remove specific relations from the knowledge graph. Each relation is identified by its (from, to, relationType) triple.
 
-| Parameter   | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                                           |
-| ----------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `relations` | Yes      | Relations to delete `{"minItems":1,"type":"array","items":{"type":"object","properties":{"from":{"type":"string","description":"Source entity name"},"to":{"type":"string","description":"Target entity name"},"relationType":{"type":"string","description":"Relation type in active voice (e.g. 'manages', 'connects_to', 'depends_on')"}},"required":["from","to","relationType"],"additionalProperties":false}}` |
+| Parameter   | Required | Definition                                                                                                                                                                                                                                                                                                                                                                              |
+| ----------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `relations` | Yes      | Relations to delete `{"minItems":1,"type":"array","items":{"type":"object","properties":{"from":{"type":"string","description":"Source entity name"},"to":{"type":"string","description":"Target entity name"},"relationType":{"type":"string","description":"Relation type in active voice (e.g. 'manages', 'connects_to', 'depends_on')"}},"required":["from","to","relationType"]}}` |
 
 ## memory_read_graph
 

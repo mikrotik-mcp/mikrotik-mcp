@@ -44,7 +44,5 @@
       "description": "When true, uses `stats-detail` (includes tx-queue-drop, fp-rx/tx, errors); when false, compact `stats` table.",
       "type": "boolean"
     }
-  },
-  "required": ["running_only", "detail"],
-  "additionalProperties": false
+  }
 }

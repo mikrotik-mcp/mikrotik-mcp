@@ -23,6 +23,5 @@
       "description": "Accounting interim update interval, e.g. '5m'",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

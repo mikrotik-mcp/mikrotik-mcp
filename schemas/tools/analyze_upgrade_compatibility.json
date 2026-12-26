@@ -14,6 +14,5 @@
       "maxLength": 36
     }
   },
-  "required": ["to"],
-  "additionalProperties": false
+  "required": ["to"]
 }

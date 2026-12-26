@@ -105,6 +105,5 @@
       "minLength": 1
     }
   },
-  "required": ["interface", "root_dir", "name"],
-  "additionalProperties": false
+  "required": ["interface", "root_dir", "name"]
 }

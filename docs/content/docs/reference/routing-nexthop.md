@@ -17,7 +17,7 @@ List resolved routing next-hops (`/routing nexthop`) — the recursive next-hop 
 | Parameter        | Required | Definition                                                          |
 | ---------------- | -------- | ------------------------------------------------------------------- |
 | `gateway_filter` | No       | Substring match on the resolved gateway address `{"type":"string"}` |
-| `active_only`    | Yes      | `{"default":false,"type":"boolean"}`                                |
+| `active_only`    | No       | `{"default":false,"type":"boolean"}`                                |
 
 ## get_routing_nexthop_stats
 

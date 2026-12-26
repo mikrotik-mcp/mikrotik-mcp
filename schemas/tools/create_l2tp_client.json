@@ -85,6 +85,5 @@
       "type": "boolean"
     }
   },
-  "required": ["name", "connect_to", "user", "password", "profile", "disabled"],
-  "additionalProperties": false
+  "required": ["name", "connect_to", "user", "password"]
 }

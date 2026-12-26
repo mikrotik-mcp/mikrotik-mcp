@@ -13,6 +13,5 @@
       "enum": ["pending", "in_progress", "blocked", "done", "cancelled"]
     }
   },
-  "required": ["entityName"],
-  "additionalProperties": false
+  "required": ["entityName"]
 }

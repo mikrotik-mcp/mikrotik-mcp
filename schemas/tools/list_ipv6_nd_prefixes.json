@@ -13,7 +13,5 @@
       "default": false,
       "type": "boolean"
     }
-  },
-  "required": ["dynamic_only"],
-  "additionalProperties": false
+  }
 }

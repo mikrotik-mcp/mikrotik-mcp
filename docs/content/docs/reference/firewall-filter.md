@@ -42,7 +42,7 @@ Find stable RouterOS rule IDs (.id), packets, bytes, chain, action and comment i
 
 | Parameter          | Required | Definition                                                                                   |
 | ------------------ | -------- | -------------------------------------------------------------------------------------------- |
-| `family`           | Yes      | `{"default":"ipv4","type":"string","enum":["ipv4","ipv6"]}`                                  |
+| `family`           | No       | `{"default":"ipv4","type":"string","enum":["ipv4","ipv6"]}`                                  |
 | `table`            | Yes      | `{"type":"string","enum":["filter","nat","mangle","raw"]}`                                   |
 | `chain`            | No       | Exact chain filter, e.g. 'forward', 'input', 'prerouting', 'postrouting' `{"type":"string"}` |
 | `action`           | No       | Exact action filter, e.g. 'fasttrack-connection', 'mark-routing', 'drop' `{"type":"string"}` |
@@ -105,8 +105,8 @@ Creates an IPv4 firewall FILTER rule (`/ip firewall filter`) — the accept/drop
 | `address_list`         | No       | List name for add-src-to-address-list / add-dst-to-address-list actions `{"type":"string"}`                                                                                                                                                                                             |
 | `address_list_timeout` | No       | Timeout for the address-list entry e.g. "1d" or "none" `{"type":"string"}`                                                                                                                                                                                                              |
 | `comment`              | No       | `{"type":"string"}`                                                                                                                                                                                                                                                                     |
-| `disabled`             | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                                                                                                                                                    |
-| `log`                  | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                                                                                                                                                    |
+| `disabled`             | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                                                                                                                    |
+| `log`                  | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                                                                                                                    |
 | `log_prefix`           | No       | `{"type":"string"}`                                                                                                                                                                                                                                                                     |
 | `place_before`         | No       | Insert before this position. Either a bare ordinal/row number (e.g. "0", "13") OR a CURRENT internal .id ("*N") from list_filter_rules. Note: a "*N" .id is hexadecimal and reassigned over time — it is NOT the row number, so "*13" ≠ the 13th rule. `{"type":"string"}`              |
 
@@ -127,10 +127,10 @@ Lists IPv4 firewall FILTER rules (`/ip firewall filter`) in chain/match order �
 | `protocol_filter`    | No       | `{"type":"string"}`                                                                                                 |
 | `interface_filter`   | No       | `{"type":"string"}`                                                                                                 |
 | `comment_filter`     | No       | Partial comment match (regex/substring) `{"type":"string"}`                                                         |
-| `disabled_only`      | Yes      | `{"default":false,"type":"boolean"}`                                                                                |
-| `invalid_only`       | Yes      | `{"default":false,"type":"boolean"}`                                                                                |
-| `dynamic_only`       | Yes      | `{"default":false,"type":"boolean"}`                                                                                |
-| `show_ids`           | Yes      | Include stable RouterOS `.id` values (`show-ids`) for update/move/place-before `{"default":false,"type":"boolean"}` |
+| `disabled_only`      | No       | `{"default":false,"type":"boolean"}`                                                                                |
+| `invalid_only`       | No       | `{"default":false,"type":"boolean"}`                                                                                |
+| `dynamic_only`       | No       | `{"default":false,"type":"boolean"}`                                                                                |
+| `show_ids`           | No       | Include stable RouterOS `.id` values (`show-ids`) for update/move/place-before `{"default":false,"type":"boolean"}` |
 
 ## get_filter_rule
 
@@ -250,7 +250,9 @@ Disables one IPv4 firewall FILTER rule (`/ip firewall filter`) by id WITHOUT del
 
 Appends a starter set of IPv4 input-chain FILTER rules (`/ip firewall filter`): accept established/related, drop invalid, accept ICMP, and a management allow — a safe baseline for a fresh router. DANGEROUS: adds several live rules at once and is NOT idempotent (running twice duplicates them). Ensure a management-allow rule precedes any drop, or you can lock yourself out — prefer plan_changes/apply_plan (Safe Mode) to stage it safely.
 
-No tool-specific parameters.
+| Parameter | Required | Definition                                                                                                                                                                        |
+| --------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `reason`  | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## reset_firewall_rule_counters
 
@@ -263,4 +265,4 @@ Reset packet and byte counters for one stable rule_id or explicitly all rules in
 | `family`  | Yes      | `{"type":"string","enum":["ipv4","ipv6"]}`                                                       |
 | `table`   | Yes      | `{"type":"string","enum":["filter","mangle","nat","raw"]}`                                       |
 | `rule_id` | No       | `{"type":"string","pattern":"^\\*[0-9a-f]+$"}`                                                   |
-| `all`     | Yes      | Explicitly reset every counter in this table. Omit rule_id. `{"default":false,"type":"boolean"}` |
+| `all`     | No       | Explicitly reset every counter in this table. Omit rule_id. `{"default":false,"type":"boolean"}` |

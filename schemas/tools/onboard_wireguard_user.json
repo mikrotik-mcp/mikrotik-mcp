@@ -49,6 +49,5 @@
       "type": "string"
     }
   },
-  "required": ["interface", "user", "save", "endpoint", "allowed_ips", "keepalive"],
-  "additionalProperties": false
+  "required": ["interface", "user", "endpoint"]
 }

@@ -11,6 +11,5 @@
       "description": "Exact underlying interface name",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

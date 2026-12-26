@@ -44,7 +44,5 @@
       "description": "Insert before this rule id to control ordering",
       "type": "string"
     }
-  },
-  "required": ["action", "disabled"],
-  "additionalProperties": false
+  }
 }

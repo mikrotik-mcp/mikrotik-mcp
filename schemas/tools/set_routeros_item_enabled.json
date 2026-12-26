@@ -102,6 +102,5 @@
       "type": "boolean"
     }
   },
-  "required": ["menu", "id", "enabled", "confirm"],
-  "additionalProperties": false
+  "required": ["menu", "id", "enabled", "confirm"]
 }

@@ -81,11 +81,9 @@
             "maximum": 100
           }
         },
-        "required": ["path", "service", "at", "health"],
-        "additionalProperties": false
+        "required": ["path", "service", "at", "health"]
       }
     }
   },
-  "required": ["workload", "asOf", "windowMinutes", "samples"],
-  "additionalProperties": false
+  "required": ["workload", "asOf", "samples"]
 }

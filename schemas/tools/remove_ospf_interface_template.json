@@ -8,6 +8,5 @@
       "description": "Template id, e.g. \"*2\""
     }
   },
-  "required": ["template_id"],
-  "additionalProperties": false
+  "required": ["template_id"]
 }

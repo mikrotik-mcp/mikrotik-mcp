@@ -20,6 +20,5 @@
       "type": "boolean"
     }
   },
-  "required": ["topics", "disabled"],
-  "additionalProperties": false
+  "required": ["topics"]
 }

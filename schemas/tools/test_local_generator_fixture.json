@@ -10,8 +10,11 @@
     "confirm_fixture": {
       "type": "string",
       "const": "mcp-lab mcp-bench lab-selftest"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["exclusive_lab", "confirm_fixture"],
-  "additionalProperties": false
+  "required": ["exclusive_lab", "confirm_fixture", "reason"]
 }

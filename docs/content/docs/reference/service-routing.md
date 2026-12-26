@@ -53,7 +53,7 @@ Read the next bounded page of this router's IPv4 or IPv6 address-list members. U
 | Parameter | Required | Definition                                                     |
 | --------- | -------- | -------------------------------------------------------------- |
 | `family`  | Yes      | `{"type":"string","enum":["ipv4","ipv6"]}`                     |
-| `offset`  | Yes      | `{"default":0,"type":"integer","minimum":0,"maximum":1000000}` |
+| `offset`  | No       | `{"default":0,"type":"integer","minimum":0,"maximum":1000000}` |
 
 ## service_routing_traffic
 
@@ -82,9 +82,9 @@ Save a single-family exact domain or *.example.com route for explicit client sub
 | `sources`              | Yes      | `{"minItems":1,"maxItems":8,"type":"array","items":{"type":"string"}}`                                                                                                                       |
 | `tables`               | Yes      | `{"minItems":1,"maxItems":3,"type":"array","items":{"type":"string","minLength":1,"maxLength":64,"pattern":"^[a-zA-Z0-9_.-]+$"}}`                                                            |
 | `primary`              | Yes      | `{"type":"string","minLength":1,"maxLength":64,"pattern":"^[a-zA-Z0-9_.-]+$"}`                                                                                                               |
-| `maxLatencyMs`         | Yes      | `{"default":5000,"type":"integer","minimum":100,"maximum":15000}`                                                                                                                            |
-| `failuresBeforeSwitch` | Yes      | `{"default":3,"type":"integer","minimum":2,"maximum":10}`                                                                                                                                    |
-| `cooldownSeconds`      | Yes      | `{"default":300,"type":"integer","minimum":120,"maximum":3600}`                                                                                                                              |
+| `maxLatencyMs`         | No       | `{"default":5000,"type":"integer","minimum":100,"maximum":15000}`                                                                                                                            |
+| `failuresBeforeSwitch` | No       | `{"default":3,"type":"integer","minimum":2,"maximum":10}`                                                                                                                                    |
+| `cooldownSeconds`      | No       | `{"default":300,"type":"integer","minimum":120,"maximum":3600}`                                                                                                                              |
 
 ## probe_service_routing
 
@@ -106,7 +106,7 @@ Read router state and save a two-minute state-bound preview for applying/switchi
 | --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `id`      | Yes      | `{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\|00000000-0000-0000-0000-000000000000\|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}` |
 | `table`   | Yes      | `{"type":"string","minLength":1,"maxLength":64}`                                                                                                                                                                         |
-| `remove`  | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                                                                                     |
+| `remove`  | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                                                     |
 
 ## apply_service_routing
 
@@ -118,7 +118,7 @@ After explicit user confirmation, apply the exact fresh preview with a backup, e
 | --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `id`      | Yes      | `{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\|00000000-0000-0000-0000-000000000000\|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}` |
 | `planId`  | Yes      | `{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\|00000000-0000-0000-0000-000000000000\|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}` |
-| `confirm` | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                                                                                     |
+| `confirm` | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                                                     |
 
 ## rollback_service_routing
 
@@ -138,10 +138,10 @@ With explicit confirmation of the current rollback ID from list_service_routing,
 
 Explicitly authorize automatic switching between saved exits for 1-60 minutes, or pause with 0. Requires fresh passing VRF evidence for every exit and cooldown. For a one-shot event switch provide workflow name, saved revision and destination table with separate explicit consent. This disables periodic switching. Defaults to repeated definite failures. Only set optimizeLatency after separate explicit consent to switch healthy routes when three consecutive paired HTTPS probes are at least 25% and 30 ms faster; UNKNOWN never triggers a switch. Expiry stops automation but retains the current route. No new exits or global policy rewrites.
 
-| Parameter         | Required | Definition                                                                                                                                                                                                                                                                                        |
-| ----------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`              | Yes      | `{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\|00000000-0000-0000-0000-000000000000\|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}`                                                                          |
-| `minutes`         | Yes      | `{"type":"integer","minimum":0,"maximum":60}`                                                                                                                                                                                                                                                     |
-| `optimizeLatency` | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                                                              |
-| `workflow`        | No       | `{"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":64},"revision":{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991},"table":{"type":"string","minLength":1,"maxLength":64}},"required":["name","revision","table"],"additionalProperties":false}` |
-| `confirm`         | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                                                                                                                                                              |
+| Parameter         | Required | Definition                                                                                                                                                                                                                                                           |
+| ----------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`              | Yes      | `{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\|00000000-0000-0000-0000-000000000000\|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}`                                             |
+| `minutes`         | Yes      | `{"type":"integer","minimum":0,"maximum":60}`                                                                                                                                                                                                                        |
+| `optimizeLatency` | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                                 |
+| `workflow`        | No       | `{"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":64},"revision":{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991},"table":{"type":"string","minLength":1,"maxLength":64}},"required":["name","revision","table"]}` |
+| `confirm`         | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                                                                                                 |

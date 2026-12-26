@@ -8,6 +8,5 @@
       "description": "Interface-list name, or 'all' / 'none'"
     }
   },
-  "required": ["allowed_interface_list"],
-  "additionalProperties": false
+  "required": ["allowed_interface_list"]
 }

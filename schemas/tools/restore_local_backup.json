@@ -11,8 +11,11 @@
       "default": false,
       "description": "false = apply, then roll back (dry-run). true = commit if still reachable.",
       "type": "boolean"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["name", "confirm"],
-  "additionalProperties": false
+  "required": ["name", "reason"]
 }

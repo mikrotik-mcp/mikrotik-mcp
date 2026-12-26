@@ -11,6 +11,5 @@
       "description": "Device IP address (used if mac is omitted)",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

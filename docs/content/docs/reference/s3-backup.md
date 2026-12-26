@@ -65,7 +65,7 @@ List objects in the configured S3 bucket (MCP-side `S3.list()` call — no Route
 | Parameter  | Required | Definition                                                                                                 |
 | ---------- | -------- | ---------------------------------------------------------------------------------------------------------- |
 | `prefix`   | No       | Key prefix to list under (defaults to this device's '<prefix>/<device>/') `{"type":"string"}`              |
-| `max_keys` | Yes      | Maximum number of objects to return (1-1000) `{"default":100,"type":"integer","minimum":1,"maximum":1000}` |
+| `max_keys` | No       | Maximum number of objects to return (1-1000) `{"default":100,"type":"integer","minimum":1,"maximum":1000}` |
 
 ## s3_backup_info
 

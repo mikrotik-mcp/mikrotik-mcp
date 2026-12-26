@@ -72,7 +72,7 @@ Create an outbound SSTP client tunnel interface (`/interface sstp-client add`) s
 | `keepalive_timeout`         | No       | Seconds before an idle connection is considered down `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
 | `http_proxy`                | No       | `{"type":"string"}`                                                                                              |
 | `comment`                   | No       | `{"type":"string"}`                                                                                              |
-| `disabled`                  | Yes      | `{"default":false,"type":"boolean"}`                                                                             |
+| `disabled`                  | No       | `{"default":false,"type":"boolean"}`                                                                             |
 
 ## list_sstp_clients
 

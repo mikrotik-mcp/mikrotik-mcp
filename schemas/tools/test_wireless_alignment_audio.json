@@ -13,6 +13,5 @@
       "const": true
     }
   },
-  "required": ["test_value", "confirm_audible_test"],
-  "additionalProperties": false
+  "required": ["test_value", "confirm_audible_test"]
 }

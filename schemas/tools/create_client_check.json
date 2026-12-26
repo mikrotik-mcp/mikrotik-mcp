@@ -20,6 +20,5 @@
       "maximum": 60
     }
   },
-  "required": ["label", "minutes"],
-  "additionalProperties": false
+  "required": ["label"]
 }

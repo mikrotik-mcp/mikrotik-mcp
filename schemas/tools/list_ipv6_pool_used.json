@@ -7,6 +7,5 @@
       "description": "Partial pool-name match",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

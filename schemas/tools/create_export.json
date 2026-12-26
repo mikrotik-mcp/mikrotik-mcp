@@ -31,7 +31,5 @@
     "comment": {
       "type": "string"
     }
-  },
-  "required": ["file_format", "export_type", "hide_sensitive", "verbose", "compact"],
-  "additionalProperties": false
+  }
 }

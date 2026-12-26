@@ -28,7 +28,7 @@ Creates an IPv6 encapsulation tunnel interface: `/interface gre6 add`, `/interfa
 | `ipsec_secret`   | No       | `{"type":"string"}`                                                                                     |
 | `mtu`            | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                       |
 | `comment`        | No       | `{"type":"string"}`                                                                                     |
-| `disabled`       | Yes      | `{"default":false,"type":"boolean"}`                                                                    |
+| `disabled`       | No       | `{"default":false,"type":"boolean"}`                                                                    |
 
 ## list_ipv6_tunnels
 

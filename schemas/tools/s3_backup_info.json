@@ -8,6 +8,5 @@
       "description": "S3 object key"
     }
   },
-  "required": ["key"],
-  "additionalProperties": false
+  "required": ["key"]
 }

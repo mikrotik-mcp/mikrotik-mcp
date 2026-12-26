@@ -9,6 +9,5 @@
       "description": "Exact RouterOS archive path including storage prefix"
     }
   },
-  "required": ["file"],
-  "additionalProperties": false
+  "required": ["file"]
 }

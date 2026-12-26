@@ -135,6 +135,5 @@
       "maximum": 10
     }
   },
-  "required": ["name"],
-  "additionalProperties": false
+  "required": ["name"]
 }

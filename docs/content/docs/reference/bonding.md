@@ -21,7 +21,7 @@ Creates an Ethernet link-aggregation / bonding interface (`/interface bonding ad
 | ---------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `name`                 | Yes      | Bonding interface name, e.g. 'bond-uplink' `{"type":"string","pattern":"^\\S+$"}`                                                                                                    |
 | `slaves`               | Yes      | Comma-separated member interfaces, e.g. 'sfp1,sfp2' `{"type":"string"}`                                                                                                              |
-| `mode`                 | Yes      | Bonding mode (default: 802.3ad / LACP) `{"default":"802.3ad","type":"string","enum":["802.3ad","active-backup","balance-alb","balance-rr","balance-tlb","balance-xor","broadcast"]}` |
+| `mode`                 | No       | Bonding mode (default: 802.3ad / LACP) `{"default":"802.3ad","type":"string","enum":["802.3ad","active-backup","balance-alb","balance-rr","balance-tlb","balance-xor","broadcast"]}` |
 | `transmit_hash_policy` | No       | Transmit hash policy for 802.3ad / balance-xor `{"type":"string","enum":["layer-2","layer-2-and-3","layer-3-and-4"]}`                                                                |
 | `lacp_rate`            | No       | LACPDU rate for 802.3ad `{"type":"string","enum":["1sec","30secs"]}`                                                                                                                 |
 | `link_monitoring`      | No       | Link monitoring method: mii, arp, none `{"type":"string","enum":["mii","arp","none"]}`                                                                                               |
@@ -30,7 +30,7 @@ Creates an Ethernet link-aggregation / bonding interface (`/interface bonding ad
 | `primary`              | No       | Primary slave interface for active-backup mode `{"type":"string"}`                                                                                                                   |
 | `mtu`                  | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                                                                                    |
 | `comment`              | No       | `{"type":"string"}`                                                                                                                                                                  |
-| `disabled`             | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                                                 |
+| `disabled`             | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                 |
 
 ## list_bonding_interfaces
 

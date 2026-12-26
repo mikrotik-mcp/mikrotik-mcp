@@ -8,7 +8,5 @@
       "description": "Show only established sessions",
       "type": "boolean"
     }
-  },
-  "required": ["established_only"],
-  "additionalProperties": false
+  }
 }

@@ -19,6 +19,5 @@
       "type": "boolean"
     }
   },
-  "required": ["address", "disabled"],
-  "additionalProperties": false
+  "required": ["address"]
 }

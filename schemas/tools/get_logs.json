@@ -37,7 +37,5 @@
       "type": "string",
       "enum": ["value", "detail", "terse"]
     }
-  },
-  "required": ["follow", "print_as"],
-  "additionalProperties": false
+  }
 }

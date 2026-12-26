@@ -23,7 +23,5 @@
         "minLength": 1
       }
     }
-  },
-  "required": ["upgrade_routerboard", "commands"],
-  "additionalProperties": false
+  }
 }

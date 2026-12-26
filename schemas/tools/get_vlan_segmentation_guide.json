@@ -8,7 +8,5 @@
       "type": "string",
       "enum": ["all", "overview", "discovery", "layer2", "policy", "migration", "verification"]
     }
-  },
-  "required": ["topic"],
-  "additionalProperties": false
+  }
 }

@@ -8,6 +8,5 @@
       "description": "Exact interface name, e.g. 'ether1', 'wg0'"
     }
   },
-  "required": ["name"],
-  "additionalProperties": false
+  "required": ["name"]
 }

@@ -17,4 +17,4 @@ Actively probe an IPv4 address range or an interface's connected subnet for live
 | --------------- | -------- | ----------------------------------------------------------------------------------------------------------------- |
 | `address_range` | No       | Range/CIDR to scan, e.g. '192.168.1.0/24' `{"type":"string"}`                                                     |
 | `interface`     | No       | Scan the subnet on this interface, e.g. 'ether1' `{"type":"string"}`                                              |
-| `duration`      | Yes      | Scan duration in seconds (bounds the run) `{"default":5,"type":"integer","minimum":1,"maximum":9007199254740991}` |
+| `duration`      | No       | Scan duration in seconds (bounds the run) `{"default":5,"type":"integer","minimum":1,"maximum":9007199254740991}` |

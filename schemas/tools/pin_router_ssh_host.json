@@ -27,8 +27,11 @@
     },
     "confirm_host": {
       "type": "string"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["host", "public_key", "expected_fingerprint", "confirm_host"],
-  "additionalProperties": false
+  "required": ["host", "public_key", "expected_fingerprint", "confirm_host", "reason"]
 }

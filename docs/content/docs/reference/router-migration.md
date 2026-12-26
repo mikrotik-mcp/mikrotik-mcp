@@ -50,9 +50,9 @@ Only after user reviews the exact preview: back up source and target locally, re
 | Parameter           | Required | Definition                                                                                                                                                                                                               |
 | ------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `id`                | Yes      | `{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\|00000000-0000-0000-0000-000000000000\|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}` |
-| `mode`              | Yes      | `{"default":"rehearse","type":"string","enum":["rehearse","stage"]}`                                                                                                                                                     |
-| `confirm`           | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                                                                                     |
-| `acknowledgeManual` | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                                                                                     |
+| `mode`              | No       | `{"default":"rehearse","type":"string","enum":["rehearse","stage"]}`                                                                                                                                                     |
+| `confirm`           | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                                                     |
+| `acknowledgeManual` | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                                                     |
 
 ## undo_router_migration
 
@@ -63,4 +63,4 @@ After explicit approval remove ONLY this plan's staged objects under Safe Mode, 
 | Parameter | Required | Definition                                                                                                                                                                                                               |
 | --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `id`      | Yes      | `{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\|00000000-0000-0000-0000-000000000000\|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}` |
-| `confirm` | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                                                                                     |
+| `confirm` | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                                                     |

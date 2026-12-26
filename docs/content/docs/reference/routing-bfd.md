@@ -35,7 +35,7 @@ Creates a BFD timer-profile entry (`/routing bfd configuration add`) that binds 
 | `multiplier` | No       | Detection multiplier, e.g. 5 `{"type":"integer","minimum":1,"maximum":255}` |
 | `forbid_bfd` | No       | Forbid BFD on the matched interfaces `{"type":"boolean"}`                   |
 | `comment`    | No       | `{"type":"string"}`                                                         |
-| `disabled`   | Yes      | `{"default":false,"type":"boolean"}`                                        |
+| `disabled`   | No       | `{"default":false,"type":"boolean"}`                                        |
 
 ## update_bfd_configuration
 
@@ -85,4 +85,4 @@ Lists live BFD neighbor sessions (`/routing bfd session print detail`) — shows
 
 | Parameter | Required | Definition                                                           |
 | --------- | -------- | -------------------------------------------------------------------- |
-| `up_only` | Yes      | Show only sessions currently up `{"default":false,"type":"boolean"}` |
+| `up_only` | No       | Show only sessions currently up `{"default":false,"type":"boolean"}` |

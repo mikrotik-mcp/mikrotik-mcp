@@ -65,14 +65,5 @@
       "type": "boolean"
     }
   },
-  "required": [
-    "address",
-    "secret",
-    "service",
-    "authentication_port",
-    "accounting_port",
-    "accounting_backup",
-    "disabled"
-  ],
-  "additionalProperties": false
+  "required": ["address", "secret", "service"]
 }

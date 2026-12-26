@@ -25,7 +25,5 @@
       "description": "Restrict to flows touching this address",
       "type": "string"
     }
-  },
-  "required": ["dimension", "window", "limit"],
-  "additionalProperties": false
+  }
 }

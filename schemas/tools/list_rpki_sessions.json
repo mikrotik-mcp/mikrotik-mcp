@@ -7,6 +7,5 @@
       "description": "Show only sessions in this group",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

@@ -16,6 +16,5 @@
     "internet_interface_list": {
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

@@ -18,6 +18,5 @@
       "maxLength": 500
     }
   },
-  "required": ["surfaceId", "outcome", "note"],
-  "additionalProperties": false
+  "required": ["surfaceId", "outcome", "note"]
 }

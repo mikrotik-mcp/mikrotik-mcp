@@ -23,6 +23,5 @@
       "description": "e.g. \"15s\"",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

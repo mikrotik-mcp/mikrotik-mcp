@@ -15,6 +15,5 @@
       "type": "string"
     }
   },
-  "required": ["list", "key", "value"],
-  "additionalProperties": false
+  "required": ["list", "key", "value"]
 }

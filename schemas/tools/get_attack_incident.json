@@ -8,6 +8,5 @@
       "description": "Incident id from list_attack_incidents."
     }
   },
-  "required": ["id"],
-  "additionalProperties": false
+  "required": ["id"]
 }

@@ -31,6 +31,5 @@
       "type": "string"
     }
   },
-  "required": ["dst_address", "port", "version"],
-  "additionalProperties": false
+  "required": ["dst_address"]
 }

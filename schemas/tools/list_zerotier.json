@@ -7,7 +7,5 @@
       "default": true,
       "type": "boolean"
     }
-  },
-  "required": ["include_peers"],
-  "additionalProperties": false
+  }
 }

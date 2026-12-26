@@ -25,6 +25,5 @@
       "type": "boolean"
     }
   },
-  "required": ["broker", "topic", "message", "qos", "retain"],
-  "additionalProperties": false
+  "required": ["broker", "topic", "message"]
 }

@@ -8,7 +8,5 @@
       "type": "string",
       "enum": ["city", "asn", "both"]
     }
-  },
-  "required": ["target"],
-  "additionalProperties": false
+  }
 }

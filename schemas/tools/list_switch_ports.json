@@ -11,6 +11,5 @@
       "description": "Filter by owning switch, e.g. 'switch1'",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

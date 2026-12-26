@@ -27,8 +27,8 @@ Adds a RADIUS server entry (`/radius add`) — configures the router as a RADIUS
 | `address`             | Yes      | RADIUS server IP address or hostname `{"type":"string"}`                                              |
 | `secret`              | Yes      | Shared secret used with the RADIUS server `{"type":"string"}`                                         |
 | `service`             | Yes      | Comma-separated services, e.g. "login,ppp,hotspot,wireless,dhcp,ipsec,dot1x" `{"type":"string"}`      |
-| `authentication_port` | Yes      | `{"default":1812,"type":"integer","minimum":1,"maximum":65535}`                                       |
-| `accounting_port`     | Yes      | `{"default":1813,"type":"integer","minimum":1,"maximum":65535}`                                       |
+| `authentication_port` | No       | `{"default":1812,"type":"integer","minimum":1,"maximum":65535}`                                       |
+| `accounting_port`     | No       | `{"default":1813,"type":"integer","minimum":1,"maximum":65535}`                                       |
 | `timeout`             | No       | Request timeout, e.g. "300ms" `{"type":"string"}`                                                     |
 | `src_address`         | No       | `{"type":"string"}`                                                                                   |
 | `realm`               | No       | `{"type":"string"}`                                                                                   |
@@ -36,9 +36,9 @@ Adds a RADIUS server entry (`/radius add`) — configures the router as a RADIUS
 | `domain`              | No       | `{"type":"string"}`                                                                                   |
 | `protocol`            | No       | Transport protocol used to reach the server (default udp) `{"type":"string","enum":["udp","radsec"]}` |
 | `certificate`         | No       | Certificate name to present when protocol is radsec `{"type":"string"}`                               |
-| `accounting_backup`   | Yes      | Mark this entry as a backup accounting server `{"default":false,"type":"boolean"}`                    |
+| `accounting_backup`   | No       | Mark this entry as a backup accounting server `{"default":false,"type":"boolean"}`                    |
 | `comment`             | No       | `{"type":"string"}`                                                                                   |
-| `disabled`            | Yes      | `{"default":false,"type":"boolean"}`                                                                  |
+| `disabled`            | No       | `{"default":false,"type":"boolean"}`                                                                  |
 
 ## list_radius_servers
 

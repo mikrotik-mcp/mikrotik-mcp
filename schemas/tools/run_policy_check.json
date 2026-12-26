@@ -7,6 +7,5 @@
       "description": "Only evaluate rules carrying this tag",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

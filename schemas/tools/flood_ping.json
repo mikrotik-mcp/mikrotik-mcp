@@ -29,6 +29,5 @@
       "type": "string"
     }
   },
-  "required": ["address", "count"],
-  "additionalProperties": false
+  "required": ["address"]
 }

@@ -51,11 +51,11 @@ Add an interface to the IGMP proxy configuration (`/routing igmp-proxy interface
 | Parameter             | Required | Definition                                                                               |
 | --------------------- | -------- | ---------------------------------------------------------------------------------------- |
 | `interface`           | Yes      | Interface name `{"type":"string"}`                                                       |
-| `upstream`            | Yes      | true = upstream (toward source), false = downstream `{"default":false,"type":"boolean"}` |
+| `upstream`            | No       | true = upstream (toward source), false = downstream `{"default":false,"type":"boolean"}` |
 | `alternative_subnets` | No       | Comma list of source subnets, e.g. "10.0.0.0/8" `{"type":"string"}`                      |
 | `threshold`           | No       | Minimum TTL to forward `{"type":"integer","minimum":0,"maximum":9007199254740991}`       |
 | `comment`             | No       | `{"type":"string"}`                                                                      |
-| `disabled`            | Yes      | `{"default":false,"type":"boolean"}`                                                     |
+| `disabled`            | No       | `{"default":false,"type":"boolean"}`                                                     |
 
 ## update_igmp_proxy_interface
 

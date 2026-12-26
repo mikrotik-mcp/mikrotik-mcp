@@ -43,8 +43,7 @@
             "enum": ["waiting", "running", "completed", "failed", "approval"]
           }
         },
-        "required": ["agent", "tool", "device", "at", "durationMs", "write", "phase"],
-        "additionalProperties": false
+        "required": ["agent", "tool", "device", "at", "durationMs", "write", "phase"]
       }
     },
     "activeOnly": {
@@ -52,6 +51,5 @@
       "type": "boolean"
     }
   },
-  "required": ["calls", "activeOnly"],
-  "additionalProperties": false
+  "required": ["calls"]
 }

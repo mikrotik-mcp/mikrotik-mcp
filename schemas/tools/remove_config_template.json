@@ -9,6 +9,5 @@
       "description": "Template name"
     }
   },
-  "required": ["name"],
-  "additionalProperties": false
+  "required": ["name"]
 }

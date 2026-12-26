@@ -43,9 +43,9 @@ Creates a binary system backup (`/system backup save`) — a full snapshot of al
 | Parameter          | Required | Definition                                                                                                                                                                        |
 | ------------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `name`             | No       | `{"type":"string"}`                                                                                                                                                               |
-| `dont_encrypt`     | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                                              |
+| `dont_encrypt`     | No       | `{"default":false,"type":"boolean"}`                                                                                                                                              |
 | `password_ref`     | No       | Dedicated MCP host environment reference, e.g. env:MIKROTIK_BACKUP_PASSWORD. Never send the value. `{"type":"string","pattern":"^env:MIKROTIK_BACKUP_PASSWORD(?:_[A-Z0-9_]+)?$"}` |
-| `include_password` | Yes      | Binary backups include sensitive settings. Use a sanitized export to omit them. `{"default":true,"type":"boolean"}`                                                               |
+| `include_password` | No       | Binary backups include sensitive settings. Use a sanitized export to omit them. `{"default":true,"type":"boolean"}`                                                               |
 | `comment`          | No       | `{"type":"string"}`                                                                                                                                                               |
 
 ## list_backups
@@ -57,7 +57,7 @@ Lists `.backup` binary files on the device filesystem (`/file print where type=b
 | Parameter         | Required | Definition                           |
 | ----------------- | -------- | ------------------------------------ |
 | `name_filter`     | No       | `{"type":"string"}`                  |
-| `include_exports` | Yes      | `{"default":false,"type":"boolean"}` |
+| `include_exports` | No       | `{"default":false,"type":"boolean"}` |
 
 ## create_export
 
@@ -68,11 +68,11 @@ Exports the complete device configuration to a `.rsc` plain-text script file (`/
 | Parameter        | Required | Definition                                                               |
 | ---------------- | -------- | ------------------------------------------------------------------------ |
 | `name`           | No       | `{"type":"string"}`                                                      |
-| `file_format`    | Yes      | `{"default":"rsc","type":"string","enum":["rsc","json","xml"]}`          |
-| `export_type`    | Yes      | `{"default":"full","type":"string","enum":["full","compact","verbose"]}` |
-| `hide_sensitive` | Yes      | `{"default":true,"type":"boolean"}`                                      |
-| `verbose`        | Yes      | `{"default":false,"type":"boolean"}`                                     |
-| `compact`        | Yes      | `{"default":false,"type":"boolean"}`                                     |
+| `file_format`    | No       | `{"default":"rsc","type":"string","enum":["rsc","json","xml"]}`          |
+| `export_type`    | No       | `{"default":"full","type":"string","enum":["full","compact","verbose"]}` |
+| `hide_sensitive` | No       | `{"default":true,"type":"boolean"}`                                      |
+| `verbose`        | No       | `{"default":false,"type":"boolean"}`                                     |
+| `compact`        | No       | `{"default":false,"type":"boolean"}`                                     |
 | `comment`        | No       | `{"type":"string"}`                                                      |
 
 ## export_section
@@ -85,8 +85,8 @@ Exports one RouterOS subsection to a `.rsc` script file (`/<section> export file
 | ---------------- | -------- | ------------------------------------ |
 | `section`        | Yes      | `{"type":"string"}`                  |
 | `name`           | No       | `{"type":"string"}`                  |
-| `hide_sensitive` | Yes      | `{"default":true,"type":"boolean"}`  |
-| `compact`        | Yes      | `{"default":false,"type":"boolean"}` |
+| `hide_sensitive` | No       | `{"default":true,"type":"boolean"}`  |
+| `compact`        | No       | `{"default":false,"type":"boolean"}` |
 
 ## download_file
 
@@ -115,10 +115,11 @@ Transfer a file to the device filesystem over SFTP (the file subsystem RouterOS 
 
 Loads a `.backup` file from the device filesystem and replaces the running configuration (`/system backup load`). DANGEROUS: the device REBOOTS immediately — all current config is replaced with the snapshot. Verifies file existence first (`/file print count-only`). Provide `password` if the backup was created with encryption. For applying a text `.rsc` script without rebooting use `import_configuration`; to create a new backup first use `create_backup`.
 
-| Parameter  | Required | Definition          |
-| ---------- | -------- | ------------------- |
-| `filename` | Yes      | `{"type":"string"}` |
-| `password` | No       | `{"type":"string"}` |
+| Parameter  | Required | Definition                                                                                                                                                                        |
+| ---------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `filename` | Yes      | `{"type":"string"}`                                                                                                                                                               |
+| `password` | No       | `{"type":"string"}`                                                                                                                                                               |
+| `reason`   | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## import_configuration
 
@@ -126,11 +127,12 @@ Loads a `.backup` file from the device filesystem and replaces the running confi
 
 Executes a `.rsc` script file already on the device filesystem (`/import file=<filename>`). Use to apply a configuration exported by `create_export` or `export_section`. DANGEROUS: the script's commands run immediately and can overwrite live configuration; unlike `restore_backup` no reboot is triggered. `run_after_reset=true` defers execution until after the next factory-reset; `verbose=true` logs each command as it runs. Returns the script execution output or a success message.
 
-| Parameter         | Required | Definition                           |
-| ----------------- | -------- | ------------------------------------ |
-| `filename`        | Yes      | `{"type":"string"}`                  |
-| `run_after_reset` | Yes      | `{"default":false,"type":"boolean"}` |
-| `verbose`         | Yes      | `{"default":false,"type":"boolean"}` |
+| Parameter         | Required | Definition                                                                                                                                                                        |
+| ----------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `filename`        | Yes      | `{"type":"string"}`                                                                                                                                                               |
+| `run_after_reset` | No       | `{"default":false,"type":"boolean"}`                                                                                                                                              |
+| `verbose`         | No       | `{"default":false,"type":"boolean"}`                                                                                                                                              |
+| `reason`          | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## remove_file
 
@@ -138,9 +140,10 @@ Executes a `.rsc` script file already on the device filesystem (`/import file=<f
 
 Permanently deletes a named file from the device filesystem (`/file remove <filename>`). DANGEROUS: deletion is immediate and irreversible — applies to any file type (`.backup`, `.rsc`, logs, etc.). Verifies existence first via `/file print count-only`; returns success or a not-found message.
 
-| Parameter  | Required | Definition          |
-| ---------- | -------- | ------------------- |
-| `filename` | Yes      | `{"type":"string"}` |
+| Parameter  | Required | Definition                                                                                                                                                                        |
+| ---------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `filename` | Yes      | `{"type":"string"}`                                                                                                                                                               |
+| `reason`   | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## backup_info
 
@@ -169,12 +172,13 @@ Create a new empty file or directory with /file add. Use a relative RouterOS pat
 
 Copy or rename a single existing file in the router root. Omit confirm_target to preview. Uses conservative names and refuses directories, startup scripts, packages and existing destinations. Changes no file contents. Verify sufficient free space first.
 
-| Parameter        | Required | Definition                                                                     |
-| ---------------- | -------- | ------------------------------------------------------------------------------ |
-| `action`         | Yes      | `{"type":"string","enum":["copy","rename"]}`                                   |
-| `source`         | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$"}`             |
-| `destination`    | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$"}`             |
-| `confirm_target` | No       | Repeat action, source and destination separated by spaces. `{"type":"string"}` |
+| Parameter        | Required | Definition                                                                                                                                                                        |
+| ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `action`         | Yes      | `{"type":"string","enum":["copy","rename"]}`                                                                                                                                      |
+| `source`         | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$"}`                                                                                                                |
+| `destination`    | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$"}`                                                                                                                |
+| `confirm_target` | No       | Repeat action, source and destination separated by spaces. `{"type":"string"}`                                                                                                    |
+| `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## preview_router_file
 
@@ -196,14 +200,15 @@ Read a bounded head, tail or byte range of a known non-sensitive text file in th
 
 Upload an existing encrypted root .backup to MikroTik cloud storage under a new name, download one owned cloud backup by ID to a new local file without applying it, or remove one by ID after independent backup verification. Requires explicit approval of transfer or deletion. Never returns download keys. Check storage and permissions first.
 
-| Parameter         | Required | Definition                                                                                                         |
-| ----------------- | -------- | ------------------------------------------------------------------------------------------------------------------ |
-| `action`          | Yes      | `{"type":"string","enum":["upload","download","remove"]}`                                                          |
-| `id`              | No       | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                  |
-| `cloud_name`      | No       | `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}$"}`                                                              |
-| `file`            | No       | `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.backup$"}`                                                     |
-| `confirm_target`  | Yes      | Repeat action, cloud name (upload) or ID, then local file if applicable. Separate with spaces. `{"type":"string"}` |
-| `backup_verified` | No       | `{"type":"boolean"}`                                                                                               |
+| Parameter         | Required | Definition                                                                                                                                                                        |
+| ----------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `action`          | Yes      | `{"type":"string","enum":["upload","download","remove"]}`                                                                                                                         |
+| `id`              | No       | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                                 |
+| `cloud_name`      | No       | `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}$"}`                                                                                                                             |
+| `file`            | No       | `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.backup$"}`                                                                                                                    |
+| `confirm_target`  | Yes      | Repeat action, cloud name (upload) or ID, then local file if applicable. Separate with spaces. `{"type":"string"}`                                                                |
+| `backup_verified` | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `reason`          | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## transfer_routeros_database
 
@@ -211,12 +216,13 @@ Upload an existing encrypted root .backup to MikroTik cloud storage under a new 
 
 Export or import a Dude .db, restore User Manager from .umb (replaces existing records), or migrate a legacy directory without overwrite. Use only a trusted local root file or directory. Omit confirm_target to check the file. Verify another backup and plan downtime before any import. Use save_user_manager_database for a User Manager backup.
 
-| Parameter         | Required | Definition                                                                                                                                |
-| ----------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `action`          | Yes      | `{"type":"string","enum":["/dude/export-db","/dude/import-db","/user-manager/database/load","/user-manager/database/migrate-legacy-db"]}` |
-| `path`            | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_-]{0,80}(?:\\.(?:db\|umb))?$"}`                                                       |
-| `confirm_target`  | No       | `{"type":"string"}`                                                                                                                       |
-| `backup_verified` | No       | `{"type":"boolean"}`                                                                                                                      |
+| Parameter         | Required | Definition                                                                                                                                                                        |
+| ----------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `action`          | Yes      | `{"type":"string","enum":["/dude/export-db","/dude/import-db","/user-manager/database/load","/user-manager/database/migrate-legacy-db"]}`                                         |
+| `path`            | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_-]{0,80}(?:\\.(?:db\|umb))?$"}`                                                                                               |
+| `confirm_target`  | No       | `{"type":"string"}`                                                                                                                                                               |
+| `backup_verified` | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `reason`          | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## transfer_local_vpn_profile
 
@@ -229,6 +235,7 @@ Transfer a trusted, root-level VPN profile on the router. Import can change rout
 | `request`                 | Yes      | `{"oneOf":[{"type":"object","properties":{"action":{"type":"string","const":"wg-import"},"file":{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.conf$"}},"required":["action","file"],"additionalProperties":false},{"type":"object","properties":{"action":{"type":"string","const":"wg-export"},"id":{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"},"file":{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.conf$"}},"required":["action","id","file"],"additionalProperties":false},{"type":"object","properties":{"action":{"type":"string","const":"peer-export"},"id":{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"},"file":{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.conf$"}},"required":["action","id","file"],"additionalProperties":false},{"type":"object","properties":{"action":{"type":"string","const":"ovpn-import"},"file":{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.ovpn$"},"username":{"type":"string","minLength":1,"maxLength":128},"password":{"type":"string","minLength":1,"maxLength":256},"key_passphrase":{"type":"string","minLength":1,"maxLength":256}},"required":["action","file","username","password"],"additionalProperties":false},{"type":"object","properties":{"action":{"type":"string","const":"ovpn-export"},"file":{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.ovpn$"},"server":{"type":"string","pattern":"^[a-zA-Z0-9._-]{1,63}$"},"address":{"type":"string","pattern":"^[A-Za-z0-9.:-]{1,253}$"},"ca":{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.(?:crt\|pem)$"},"certificate":{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.(?:crt\|pem)$"},"client_key":{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.(?:key\|pem)$"}},"required":["action","file","server","address","ca","certificate","client_key"],"additionalProperties":false}]}` |
 | `confirm_target`          | Yes      | Repeat action, ID or server when exporting, and filename separated by spaces. `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `sensitive_file_approved` | Yes      | `{"type":"boolean","const":true}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `reason`                  | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 ## save_back_to_home_profile
 
@@ -236,10 +243,11 @@ Transfer a trusted, root-level VPN profile on the router. Import can change rout
 
 Save the WireGuard text of a reviewed Back To Home user to a new local .conf. Requires supported cloud VPN firmware. The file may contain private keys and a file access token. Protect router storage and remove the file after secure collection. No profile or QR content returned.
 
-| Parameter                 | Required | Definition                                                                     |
-| ------------------------- | -------- | ------------------------------------------------------------------------------ |
-| `id`                      | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                              |
-| `user`                    | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9_.-]{1,63}$"}`                         |
-| `file`                    | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.conf$"}`                   |
-| `confirm_target`          | Yes      | Repeat user ID, username and filename separated by spaces. `{"type":"string"}` |
-| `sensitive_file_approved` | Yes      | `{"type":"boolean","const":true}`                                              |
+| Parameter                 | Required | Definition                                                                                                                                                                        |
+| ------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                      | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                                 |
+| `user`                    | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9_.-]{1,63}$"}`                                                                                                                            |
+| `file`                    | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.conf$"}`                                                                                                                      |
+| `confirm_target`          | Yes      | Repeat user ID, username and filename separated by spaces. `{"type":"string"}`                                                                                                    |
+| `sensitive_file_approved` | Yes      | `{"type":"boolean","const":true}`                                                                                                                                                 |
+| `reason`                  | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |

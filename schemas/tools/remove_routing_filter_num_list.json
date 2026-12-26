@@ -8,6 +8,5 @@
       "description": "Entry id, e.g. \"*3\""
     }
   },
-  "required": ["entry_id"],
-  "additionalProperties": false
+  "required": ["entry_id"]
 }

@@ -102,7 +102,7 @@ Creates a BGP peer connection (`/routing bgp connection add`) — the per-peer c
 | `routing_table`                         | No       | RIB to install learned routes into `{"type":"string"}`                                                           |
 | `vrf`                                   | No       | `{"type":"string"}`                                                                                              |
 | `comment`                               | No       | `{"type":"string"}`                                                                                              |
-| `disabled`                              | Yes      | `{"default":false,"type":"boolean"}`                                                                             |
+| `disabled`                              | No       | `{"default":false,"type":"boolean"}`                                                                             |
 
 ## update_bgp_connection
 
@@ -201,7 +201,7 @@ Creates a BGP template (`/routing bgp template add`) to hold shared peer setting
 | `output_redistribute`      | No       | Comma list of route sources to redistribute, e.g. connected,static (output.redistribute) `{"type":"string"}` |
 | `routing_table`            | No       | `{"type":"string"}`                                                                                          |
 | `comment`                  | No       | `{"type":"string"}`                                                                                          |
-| `disabled`                 | Yes      | `{"default":false,"type":"boolean"}`                                                                         |
+| `disabled`                 | No       | `{"default":false,"type":"boolean"}`                                                                         |
 
 ## remove_bgp_template
 
@@ -221,7 +221,7 @@ Lists runtime BGP session state (`/routing bgp session print detail`) — negoti
 
 | Parameter          | Required | Definition                                                          |
 | ------------------ | -------- | ------------------------------------------------------------------- |
-| `established_only` | Yes      | Show only established sessions `{"default":false,"type":"boolean"}` |
+| `established_only` | No       | Show only established sessions `{"default":false,"type":"boolean"}` |
 
 ## list_bgp_advertisements
 
@@ -239,11 +239,12 @@ Lists prefixes currently being advertised to BGP peers (`/routing bgp advertisem
 
 Clear one session flag, request a route refresh, resend one address family, or save already retained advertisements to a new local PCAP. Refresh and resend can affect route processing. Export requires output.keep-sent-attributes and does not change it. Verify the session immediately before use. Omit confirm_target to preview.
 
-| Parameter        | Required | Definition                                                                                                                     |
-| ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `id`             | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                              |
-| `action`         | Yes      | `{"type":"string","enum":["clear","refresh","resend","dump-saved-advertisements"]}`                                            |
-| `afi`            | No       | `{"type":"string","enum":["ip","ipv6","l2vpn","vpnv4"]}`                                                                       |
-| `flag`           | No       | `{"type":"string","enum":["input-last-notification","limit-exceeded","output-last-notification","refused-cap-opt","stopped"]}` |
-| `save_to`        | No       | `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,56}\\.pcap$"}`                                                                   |
-| `confirm_target` | No       | Repeat action, ID and argument separated by spaces. `{"type":"string"}`                                                        |
+| Parameter        | Required | Definition                                                                                                                                                                        |
+| ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`             | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                                 |
+| `action`         | Yes      | `{"type":"string","enum":["clear","refresh","resend","dump-saved-advertisements"]}`                                                                                               |
+| `afi`            | No       | `{"type":"string","enum":["ip","ipv6","l2vpn","vpnv4"]}`                                                                                                                          |
+| `flag`           | No       | `{"type":"string","enum":["input-last-notification","limit-exceeded","output-last-notification","refused-cap-opt","stopped"]}`                                                    |
+| `save_to`        | No       | `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,56}\\.pcap$"}`                                                                                                                      |
+| `confirm_target` | No       | Repeat action, ID and argument separated by spaces. `{"type":"string"}`                                                                                                           |
+| `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |

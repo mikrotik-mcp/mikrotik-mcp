@@ -9,6 +9,5 @@
       "description": "One advertisement from your sensor, in hexadecimal without separators."
     }
   },
-  "required": ["data_hex"],
-  "additionalProperties": false
+  "required": ["data_hex"]
 }

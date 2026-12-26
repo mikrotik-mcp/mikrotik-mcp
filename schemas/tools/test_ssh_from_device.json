@@ -23,6 +23,5 @@
       "type": "string"
     }
   },
-  "required": ["host", "port", "user", "command"],
-  "additionalProperties": false
+  "required": ["host", "user"]
 }

@@ -23,6 +23,5 @@
       "type": "boolean"
     }
   },
-  "required": ["instance", "address", "disabled"],
-  "additionalProperties": false
+  "required": ["instance", "address"]
 }

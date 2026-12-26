@@ -7,6 +7,5 @@
       "description": "Exact bridge name",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

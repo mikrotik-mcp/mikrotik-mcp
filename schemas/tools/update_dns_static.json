@@ -85,6 +85,5 @@
       "type": "string"
     }
   },
-  "required": ["entry_id"],
-  "additionalProperties": false
+  "required": ["entry_id"]
 }

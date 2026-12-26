@@ -21,7 +21,7 @@ Creates a Virtual Routing and Forwarding instance (`/ip vrf add`) to isolate int
 | `name`       | Yes      | VRF name (also becomes the routing-table name) `{"type":"string"}`                        |
 | `interfaces` | Yes      | Comma-separated interfaces assigned to this VRF, e.g. 'ether2,vlan10' `{"type":"string"}` |
 | `comment`    | No       | `{"type":"string"}`                                                                       |
-| `disabled`   | Yes      | `{"default":false,"type":"boolean"}`                                                      |
+| `disabled`   | No       | `{"default":false,"type":"boolean"}`                                                      |
 
 ## list_ip_vrfs
 

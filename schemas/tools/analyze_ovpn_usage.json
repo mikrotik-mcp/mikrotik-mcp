@@ -209,19 +209,5 @@
       "minimum": 0,
       "maximum": 9007199254740991
     }
-  },
-  "required": [
-    "user_match",
-    "enrich_ip_geo",
-    "status",
-    "exclude_zero_traffic",
-    "include_daily_breakdown",
-    "include_sessions",
-    "include_inactive_users",
-    "sort_users_by",
-    "sort_sessions_by",
-    "session_limit",
-    "session_offset"
-  ],
-  "additionalProperties": false
+  }
 }

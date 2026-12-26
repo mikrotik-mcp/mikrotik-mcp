@@ -26,8 +26,11 @@
     "confirm_target": {
       "type": "string",
       "description": "Repeat action, provider ID and any SAE or key ID separated by spaces."
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["id", "action", "confirm_target"],
-  "additionalProperties": false
+  "required": ["id", "action", "confirm_target", "reason"]
 }

@@ -2,6 +2,5 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "s3_backup_status",
   "type": "object",
-  "properties": {},
-  "additionalProperties": false
+  "properties": {}
 }

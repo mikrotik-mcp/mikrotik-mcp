@@ -47,7 +47,9 @@ Note: this is NOT the SSH port/ACL — for that use set_ip_service on the `ssh` 
 
 Regenerate the router's SSH host key (`/ip ssh regenerate-host-key`), using the current `host-key-type`/`host-key-size`. WARNING: this changes the server's identity — EVERY existing SSH client will get a host-key-mismatch warning and must re-trust the router (remove its old entry from `~/.ssh/known_hosts`). Do this only when rotating keys or after changing `host_key_type`. It does not drop the current session.
 
-No tool-specific parameters.
+| Parameter | Required | Definition                                                                                                                                                                        |
+| --------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `reason`  | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## export_ssh_host_key
 
@@ -65,7 +67,8 @@ Export the router's SSH host public key to file(s) on the device (`/ip ssh expor
 
 Import an SSH host key onto the router from key files already on the device (`/ip ssh import-host-key`). Provide the private-key file and its matching public-key file (upload them first with upload_file). WARNING: this replaces the server's host identity — existing clients will see a changed host key and must re-trust the router.
 
-| Parameter          | Required | Definition                                                                                |
-| ------------------ | -------- | ----------------------------------------------------------------------------------------- |
-| `private_key_file` | Yes      | Private-key filename on the device, e.g. 'host_key'. `{"type":"string"}`                  |
-| `public_key_file`  | No       | Public-key filename on the device (e.g. 'host_key.pub'), if required. `{"type":"string"}` |
+| Parameter          | Required | Definition                                                                                                                                                                        |
+| ------------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `private_key_file` | Yes      | Private-key filename on the device, e.g. 'host_key'. `{"type":"string"}`                                                                                                          |
+| `public_key_file`  | No       | Public-key filename on the device (e.g. 'host_key.pub'), if required. `{"type":"string"}`                                                                                         |
+| `reason`           | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |

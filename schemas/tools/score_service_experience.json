@@ -36,11 +36,9 @@
             "maximum": 1000000000000
           }
         },
-        "required": ["target", "status", "at", "ms"],
-        "additionalProperties": false
+        "required": ["target", "status", "at", "ms"]
       }
     }
   },
-  "required": ["targetMs", "checks"],
-  "additionalProperties": false
+  "required": ["checks"]
 }

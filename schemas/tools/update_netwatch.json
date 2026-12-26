@@ -39,6 +39,5 @@
       "type": "boolean"
     }
   },
-  "required": ["host"],
-  "additionalProperties": false
+  "required": ["host"]
 }

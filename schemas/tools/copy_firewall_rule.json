@@ -26,6 +26,5 @@
       "description": "Unique temporary group marker stored as the exact comment"
     }
   },
-  "required": ["table", "copy_from", "placement"],
-  "additionalProperties": false
+  "required": ["table", "copy_from", "placement"]
 }

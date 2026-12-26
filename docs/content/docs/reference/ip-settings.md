@@ -98,11 +98,11 @@ Inspect live IPv4 tracked connections (`/ip firewall connection print`) — see 
 | `src_port_filter`          | No       | Exact source port `{"type":"integer","minimum":1,"maximum":65535}`                                      |
 | `dst_port_filter`          | No       | Exact destination port, e.g. 1194 or 443 `{"type":"integer","minimum":1,"maximum":65535}`               |
 | `connection_mark_filter`   | No       | Exact connection-mark match `{"type":"string"}`                                                         |
-| `fasttrack_only`           | Yes      | Show only fasttracked connections `{"default":false,"type":"boolean"}`                                  |
-| `count_only`               | Yes      | Return only the matching connection count `{"default":false,"type":"boolean"}`                          |
-| `limit`                    | Yes      | Max lines to return (ignored if count_only) `{"default":50,"type":"integer","minimum":1,"maximum":200}` |
-| `show_ids`                 | Yes      | Show stable .id values for connection management `{"default":false,"type":"boolean"}`                   |
-| `detail`                   | Yes      | Include all connection fields `{"default":false,"type":"boolean"}`                                      |
+| `fasttrack_only`           | No       | Show only fasttracked connections `{"default":false,"type":"boolean"}`                                  |
+| `count_only`               | No       | Return only the matching connection count `{"default":false,"type":"boolean"}`                          |
+| `limit`                    | No       | Max lines to return (ignored if count_only) `{"default":50,"type":"integer","minimum":1,"maximum":200}` |
+| `show_ids`                 | No       | Show stable .id values for connection management `{"default":false,"type":"boolean"}`                   |
+| `detail`                   | No       | Include all connection fields `{"default":false,"type":"boolean"}`                                      |
 | `tcp_state`                | No       | Exact TCP state such as established `{"type":"string","minLength":1}`                                   |
 | `reply_src_address_filter` | No       | Reply source address pattern `{"type":"string"}`                                                        |
 | `reply_dst_address_filter` | No       | Reply destination address pattern `{"type":"string"}`                                                   |
@@ -123,11 +123,11 @@ Read /ipv6 firewall connection print with exact protocol, ports, TCP state, mark
 | `src_port_filter`          | No       | Exact source port `{"type":"integer","minimum":1,"maximum":65535}`                                      |
 | `dst_port_filter`          | No       | Exact destination port, e.g. 1194 or 443 `{"type":"integer","minimum":1,"maximum":65535}`               |
 | `connection_mark_filter`   | No       | Exact connection-mark match `{"type":"string"}`                                                         |
-| `fasttrack_only`           | Yes      | Show only fasttracked connections `{"default":false,"type":"boolean"}`                                  |
-| `count_only`               | Yes      | Return only the matching connection count `{"default":false,"type":"boolean"}`                          |
-| `limit`                    | Yes      | Max lines to return (ignored if count_only) `{"default":50,"type":"integer","minimum":1,"maximum":200}` |
-| `show_ids`                 | Yes      | Show stable .id values for connection management `{"default":false,"type":"boolean"}`                   |
-| `detail`                   | Yes      | Include all connection fields `{"default":false,"type":"boolean"}`                                      |
+| `fasttrack_only`           | No       | Show only fasttracked connections `{"default":false,"type":"boolean"}`                                  |
+| `count_only`               | No       | Return only the matching connection count `{"default":false,"type":"boolean"}`                          |
+| `limit`                    | No       | Max lines to return (ignored if count_only) `{"default":50,"type":"integer","minimum":1,"maximum":200}` |
+| `show_ids`                 | No       | Show stable .id values for connection management `{"default":false,"type":"boolean"}`                   |
+| `detail`                   | No       | Include all connection fields `{"default":false,"type":"boolean"}`                                      |
 | `tcp_state`                | No       | Exact TCP state such as established `{"type":"string","minLength":1}`                                   |
 | `reply_src_address_filter` | No       | Reply source address pattern `{"type":"string"}`                                                        |
 | `reply_dst_address_filter` | No       | Reply destination address pattern `{"type":"string"}`                                                   |

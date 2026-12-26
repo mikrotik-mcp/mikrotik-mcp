@@ -14,6 +14,5 @@
       "enum": ["json", "html"]
     }
   },
-  "required": ["id", "format"],
-  "additionalProperties": false
+  "required": ["id"]
 }

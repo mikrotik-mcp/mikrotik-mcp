@@ -11,6 +11,5 @@
       "description": "Partial queue-type-name match",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

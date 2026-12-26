@@ -8,6 +8,5 @@
       "description": "Interface name or '.id'"
     }
   },
-  "required": ["nd_id"],
-  "additionalProperties": false
+  "required": ["nd_id"]
 }

@@ -8,6 +8,5 @@
       "description": "Source port name or RouterOS '.id'"
     }
   },
-  "required": ["isolation_id"],
-  "additionalProperties": false
+  "required": ["isolation_id"]
 }

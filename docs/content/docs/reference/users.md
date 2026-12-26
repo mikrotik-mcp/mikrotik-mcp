@@ -38,10 +38,10 @@ Create a local user account (`/user add`) — grants interactive access to the r
 | ---------- | -------- | ------------------------------------ |
 | `name`     | Yes      | `{"type":"string"}`                  |
 | `password` | Yes      | `{"type":"string"}`                  |
-| `group`    | Yes      | `{"default":"read","type":"string"}` |
+| `group`    | No       | `{"default":"read","type":"string"}` |
 | `address`  | No       | `{"type":"string"}`                  |
 | `comment`  | No       | `{"type":"string"}`                  |
-| `disabled` | Yes      | `{"default":false,"type":"boolean"}` |
+| `disabled` | No       | `{"default":false,"type":"boolean"}` |
 
 ## list_users
 
@@ -53,8 +53,8 @@ List local router user accounts (`/user print`) — shows each account's group, 
 | --------------- | -------- | ------------------------------------ |
 | `name_filter`   | No       | `{"type":"string"}`                  |
 | `group_filter`  | No       | `{"type":"string"}`                  |
-| `disabled_only` | Yes      | `{"default":false,"type":"boolean"}` |
-| `active_only`   | Yes      | `{"default":false,"type":"boolean"}` |
+| `disabled_only` | No       | `{"default":false,"type":"boolean"}` |
+| `active_only`   | No       | `{"default":false,"type":"boolean"}` |
 
 ## get_user
 
@@ -259,14 +259,15 @@ Updates router administrator AAA/RADIUS settings (`/user aaa set`) — toggle RA
 
 Expire a password for one local account or import a trusted encrypted SSH private key from one local root file for the named user. Requires both fresh .id and username. Private key import gives the router outbound identity. Check ownership and maintain independent administrative access. Never reads the key back.
 
-| Parameter        | Required | Definition                                                                                   |
-| ---------------- | -------- | -------------------------------------------------------------------------------------------- |
-| `action`         | Yes      | `{"type":"string","enum":["expire-password","import-private-key"]}`                          |
-| `id`             | Yes      | `{"type":"string","pattern":"^\\*[0-9a-f]+$"}`                                               |
-| `user`           | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9_.@-]{1,64}$"}`                                      |
-| `file`           | No       | `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.(?:pem\|key)$"}`                         |
-| `passphrase`     | No       | `{"type":"string","minLength":1,"maxLength":512}`                                            |
-| `confirm_target` | Yes      | Repeat action, ID, username and applicable filename separated by spaces. `{"type":"string"}` |
+| Parameter        | Required | Definition                                                                                                                                                                        |
+| ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `action`         | Yes      | `{"type":"string","enum":["expire-password","import-private-key"]}`                                                                                                               |
+| `id`             | Yes      | `{"type":"string","pattern":"^\\*[0-9a-f]+$"}`                                                                                                                                    |
+| `user`           | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9_.@-]{1,64}$"}`                                                                                                                           |
+| `file`           | No       | `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.(?:pem\|key)$"}`                                                                                                              |
+| `passphrase`     | No       | `{"type":"string","minLength":1,"maxLength":512}`                                                                                                                                 |
+| `confirm_target` | Yes      | Repeat action, ID, username and applicable filename separated by spaces. `{"type":"string"}`                                                                                      |
+| `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## pin_router_ssh_host
 
@@ -280,3 +281,4 @@ Add a public Ed25519 host key to RouterOS known hosts for one IPv4 or IPv6 addre
 | `public_key`           | Yes      | `{"type":"string","pattern":"^ssh-ed25519 [A-Za-z0-9+/]{68}$"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `expected_fingerprint` | Yes      | `{"type":"string","pattern":"^SHA256:[A-Za-z0-9+/]{43}$"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `confirm_host`         | Yes      | `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `reason`               | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                            |

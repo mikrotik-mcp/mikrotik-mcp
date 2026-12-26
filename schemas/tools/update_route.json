@@ -72,6 +72,5 @@
       "enum": ["unicast", "blackhole"]
     }
   },
-  "required": ["route_id"],
-  "additionalProperties": false
+  "required": ["route_id"]
 }

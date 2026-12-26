@@ -79,6 +79,5 @@
       "type": "boolean"
     }
   },
-  "required": ["name", "interface", "vrid", "priority", "disabled"],
-  "additionalProperties": false
+  "required": ["name", "interface"]
 }

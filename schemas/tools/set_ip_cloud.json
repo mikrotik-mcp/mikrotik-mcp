@@ -15,6 +15,5 @@
       "description": "How often to push DDNS updates (e.g. '1m', '1h') or 'none' for the default",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

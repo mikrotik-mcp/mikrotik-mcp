@@ -71,8 +71,11 @@
     "confirm_target": {
       "type": "string",
       "description": "Repeat action, ID, selected path/name/MAC and the requested value, separated by spaces. Hardware values: allow or deny."
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["id", "request", "confirm_target"],
-  "additionalProperties": false
+  "required": ["id", "request", "confirm_target", "reason"]
 }

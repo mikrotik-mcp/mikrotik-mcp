@@ -7,6 +7,5 @@
       "description": "Partial name match, e.g. 'ether'",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

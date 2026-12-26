@@ -8,6 +8,5 @@
       "description": "The job id to run."
     }
   },
-  "required": ["id"],
-  "additionalProperties": false
+  "required": ["id"]
 }

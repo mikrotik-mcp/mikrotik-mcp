@@ -28,6 +28,5 @@
       "type": "boolean"
     }
   },
-  "required": ["area", "prefix", "advertise"],
-  "additionalProperties": false
+  "required": ["area", "prefix"]
 }

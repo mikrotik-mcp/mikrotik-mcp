@@ -98,6 +98,5 @@
       "type": "boolean"
     }
   },
-  "required": ["area", "disabled"],
-  "additionalProperties": false
+  "required": ["area"]
 }

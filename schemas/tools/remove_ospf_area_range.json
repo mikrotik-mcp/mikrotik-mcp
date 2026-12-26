@@ -8,6 +8,5 @@
       "description": "Range id, e.g. \"*1\""
     }
   },
-  "required": ["range_id"],
-  "additionalProperties": false
+  "required": ["range_id"]
 }

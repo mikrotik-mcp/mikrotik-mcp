@@ -7,6 +7,5 @@
       "description": "Show only entries of this named list",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

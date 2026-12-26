@@ -8,6 +8,5 @@
       "description": "Service name to enable, e.g. 'ssh'"
     }
   },
-  "required": ["name"],
-  "additionalProperties": false
+  "required": ["name"]
 }

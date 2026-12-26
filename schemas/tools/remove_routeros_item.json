@@ -189,8 +189,11 @@
       "minLength": 1,
       "maxLength": 240,
       "description": "Repeat the exact slash-separated menu and stable ID separated by one space, only after confirming the router and row with the operator."
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["menu", "id", "confirm_target"],
-  "additionalProperties": false
+  "required": ["menu", "id", "confirm_target", "reason"]
 }

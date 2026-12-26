@@ -67,6 +67,5 @@
       "type": "boolean"
     }
   },
-  "required": ["action"],
-  "additionalProperties": false
+  "required": ["action"]
 }

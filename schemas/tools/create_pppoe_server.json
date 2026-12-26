@@ -50,6 +50,5 @@
       "type": "boolean"
     }
   },
-  "required": ["service_name", "interface", "disabled"],
-  "additionalProperties": false
+  "required": ["service_name", "interface"]
 }

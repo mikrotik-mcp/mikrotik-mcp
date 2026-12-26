@@ -20,6 +20,5 @@
       "type": "string"
     }
   },
-  "required": ["name", "code", "value"],
-  "additionalProperties": false
+  "required": ["name", "code", "value"]
 }

@@ -31,6 +31,5 @@
       "type": "boolean"
     }
   },
-  "required": ["lsr_id", "transport_addresses", "af", "disabled"],
-  "additionalProperties": false
+  "required": ["lsr_id", "transport_addresses"]
 }

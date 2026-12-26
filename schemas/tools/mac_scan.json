@@ -13,6 +13,5 @@
       "type": "string"
     }
   },
-  "required": ["interface", "duration"],
-  "additionalProperties": false
+  "required": ["interface"]
 }

@@ -9,7 +9,5 @@
       "type": "string",
       "enum": ["all", "usb", "pci", "irq"]
     }
-  },
-  "required": ["section"],
-  "additionalProperties": false
+  }
 }

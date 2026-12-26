@@ -41,7 +41,7 @@ routing_table: target a named routing table/FIB.
 | `route_tag`           | No       | Route tag for matching in routing filters `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
 | `suppress_hw_offload` | No       | Disable hardware offloading for this route `{"type":"boolean"}`                                       |
 | `comment`             | No       | `{"type":"string"}`                                                                                   |
-| `disabled`            | Yes      | `{"default":false,"type":"boolean"}`                                                                  |
+| `disabled`            | No       | `{"default":false,"type":"boolean"}`                                                                  |
 
 ## add_ipv6_default_route
 
@@ -56,7 +56,7 @@ Adds an IPv6 default route (::/0) (`/ipv6 route add`) via the specified gateway 
 | `check_gateway` | No       | `{"type":"string"}`                                    |
 | `routing_table` | No       | `{"type":"string"}`                                    |
 | `comment`       | No       | `{"type":"string"}`                                    |
-| `disabled`      | Yes      | `{"default":false,"type":"boolean"}`                   |
+| `disabled`      | No       | `{"default":false,"type":"boolean"}`                   |
 
 ## list_ipv6_routes
 
@@ -69,9 +69,9 @@ Lists IPv6 routes (`/ipv6 route print`) from the routing table — use to inspec
 | `dst_filter`           | No       | `{"type":"string"}`                  |
 | `gateway_filter`       | No       | `{"type":"string"}`                  |
 | `routing_table_filter` | No       | `{"type":"string"}`                  |
-| `active_only`          | Yes      | `{"default":false,"type":"boolean"}` |
-| `disabled_only`        | Yes      | `{"default":false,"type":"boolean"}` |
-| `dynamic_only`         | Yes      | `{"default":false,"type":"boolean"}` |
+| `active_only`          | No       | `{"default":false,"type":"boolean"}` |
+| `disabled_only`        | No       | `{"default":false,"type":"boolean"}` |
+| `dynamic_only`         | No       | `{"default":false,"type":"boolean"}` |
 
 ## get_ipv6_route
 
@@ -135,3 +135,4 @@ Update the destination, next hop, routing table, distance and flags on one IPv6 
 | `vrf_interface` | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `comment`       | No       | `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `disabled`      | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `reason`        | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}`                                                                                                                                                                                                                                                                                                            |

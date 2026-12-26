@@ -12,7 +12,5 @@
       "description": "Also print `/ip cloud print` (includes back-to-home-vpn state)",
       "type": "boolean"
     }
-  },
-  "required": ["include_vpn_status"],
-  "additionalProperties": false
+  }
 }

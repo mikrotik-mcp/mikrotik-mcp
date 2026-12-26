@@ -23,7 +23,5 @@
       "description": "Free-text comment for the rule",
       "type": "string"
     }
-  },
-  "required": ["interface"],
-  "additionalProperties": false
+  }
 }

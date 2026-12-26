@@ -19,6 +19,5 @@
       "maximum": 200
     }
   },
-  "required": ["job_id", "limit"],
-  "additionalProperties": false
+  "required": ["job_id"]
 }

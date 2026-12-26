@@ -53,6 +53,5 @@
       "type": "boolean"
     }
   },
-  "required": ["name", "parent", "disabled"],
-  "additionalProperties": false
+  "required": ["name", "parent"]
 }

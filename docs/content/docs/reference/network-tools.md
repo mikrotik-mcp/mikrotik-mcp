@@ -30,7 +30,7 @@ Run a bounded RouterOS Torch sample on one interface. Shows live flow addresses,
 | `port`             | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                                                                                                                                                                                                                                              |
 | `src_address`      | No       | `{"anyOf":[{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"},{"type":"string","format":"cidrv4","pattern":"^((25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\/([0-9]\|[1-2][0-9]\|3[0-2])$"}]}` |
 | `dst_address`      | No       | `{"anyOf":[{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"},{"type":"string","format":"cidrv4","pattern":"^((25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\/([0-9]\|[1-2][0-9]\|3[0-2])$"}]}` |
-| `duration_seconds` | Yes      | `{"default":5,"type":"integer","minimum":1,"maximum":15}`                                                                                                                                                                                                                                                                                                                                     |
+| `duration_seconds` | No       | `{"default":5,"type":"integer","minimum":1,"maximum":15}`                                                                                                                                                                                                                                                                                                                                     |
 
 ## ping
 
@@ -42,7 +42,7 @@ Sends ICMP echo requests to a target host (`/ping`) from the RouterOS device —
 | ----------------- | -------- | ------------------------------------------------------------------------------------------------------------------ |
 | `as_value`        | No       | Preview /ping as-value rows inline as JSON without storing or running a notification script. `{"type":"boolean"}`  |
 | `address`         | Yes      | Target host or IP to ping `{"type":"string"}`                                                                      |
-| `count`           | Yes      | Number of echo requests (1-100) `{"default":4,"type":"integer","minimum":1,"maximum":100}`                         |
+| `count`           | No       | Number of echo requests (1-100) `{"default":4,"type":"integer","minimum":1,"maximum":100}`                         |
 | `interface`       | No       | Outgoing interface `{"type":"string"}`                                                                             |
 | `src_address`     | No       | Source address to ping from `{"type":"string"}`                                                                    |
 | `size`            | No       | Packet size in bytes `{"type":"integer","minimum":28,"maximum":65535}`                                             |
@@ -58,7 +58,7 @@ Traces the network path to a target host hop by hop (`/tool traceroute`) — use
 | Parameter | Required | Definition                                                                                                             |
 | --------- | -------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `address` | Yes      | Target host or IP to trace `{"type":"string"}`                                                                         |
-| `count`   | Yes      | Number of probes per hop (1–20; keep small to bound the run) `{"default":3,"type":"integer","minimum":1,"maximum":20}` |
+| `count`   | No       | Number of probes per hop (1–20; keep small to bound the run) `{"default":3,"type":"integer","minimum":1,"maximum":20}` |
 | `use_dns` | No       | Resolve hop addresses to names `{"type":"boolean"}`                                                                    |
 
 ## bandwidth_test
@@ -70,11 +70,11 @@ Runs a RouterOS throughput test to a remote host (`/tool bandwidth-test`) — us
 | Parameter   | Required | Definition                                                                                       |
 | ----------- | -------- | ------------------------------------------------------------------------------------------------ |
 | `address`   | Yes      | Target running a bandwidth-test server `{"type":"string"}`                                       |
-| `duration`  | Yes      | Test duration in seconds `{"default":5,"type":"integer","minimum":1,"maximum":9007199254740991}` |
-| `direction` | Yes      | `{"default":"receive","type":"string","enum":["receive","transmit","both"]}`                     |
+| `duration`  | No       | Test duration in seconds `{"default":5,"type":"integer","minimum":1,"maximum":9007199254740991}` |
+| `direction` | No       | `{"default":"receive","type":"string","enum":["receive","transmit","both"]}`                     |
 | `user`      | No       | Username for the bandwidth-test server `{"type":"string"}`                                       |
 | `password`  | No       | Password for the bandwidth-test server `{"type":"string"}`                                       |
-| `protocol`  | Yes      | `{"default":"tcp","type":"string","enum":["tcp","udp"]}`                                         |
+| `protocol`  | No       | `{"default":"tcp","type":"string","enum":["tcp","udp"]}`                                         |
 
 ## resolve_dns
 
@@ -104,7 +104,7 @@ Creates a host-monitoring entry (`/tool netwatch add`) that probes a host at a s
 | `up_script`   | No       | Script to run when the host comes up `{"type":"string"}`                                                           |
 | `down_script` | No       | Script to run when the host goes down `{"type":"string"}`                                                          |
 | `comment`     | No       | `{"type":"string"}`                                                                                                |
-| `disabled`    | Yes      | `{"default":false,"type":"boolean"}`                                                                               |
+| `disabled`    | No       | `{"default":false,"type":"boolean"}`                                                                               |
 
 ## list_netwatch
 
@@ -145,7 +145,7 @@ Run one bounded RouterOS /tool fetch GET or HEAD from the router. Reports transf
 | Parameter     | Required | Definition                                                                                                                                                                                                      |
 | ------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `url`         | Yes      | HTTP or HTTPS endpoint without embedded credentials, query or fragment `{"type":"string","maxLength":2048,"format":"uri"}`                                                                                      |
-| `method`      | Yes      | `{"default":"get","type":"string","enum":["get","head"]}`                                                                                                                                                       |
+| `method`      | No       | `{"default":"get","type":"string","enum":["get","head"]}`                                                                                                                                                       |
 | `src_address` | No       | Optional local IPv4 source address `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}` |
 
 ## update_netwatch

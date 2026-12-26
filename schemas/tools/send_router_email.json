@@ -38,6 +38,5 @@
       "enum": ["no", "yes", "starttls"]
     }
   },
-  "required": ["to", "subject"],
-  "additionalProperties": false
+  "required": ["to", "subject"]
 }

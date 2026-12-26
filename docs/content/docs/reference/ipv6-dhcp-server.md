@@ -34,7 +34,7 @@ dhcp_option: list of custom DHCPv6 option names defined via add_ipv6_dhcp_option
 | `name`                   | Yes      | `{"type":"string"}`                                                          |
 | `interface`              | Yes      | `{"type":"string"}`                                                          |
 | `address_pool`           | Yes      | IPv6 pool name the server delegates from `{"type":"string"}`                 |
-| `lease_time`             | Yes      | Lease duration e.g. '1d', '12h', '30m' `{"default":"3d","type":"string"}`    |
+| `lease_time`             | No       | Lease duration e.g. '1d', '12h', '30m' `{"default":"3d","type":"string"}`    |
 | `binding_script`         | No       | `{"type":"string"}`                                                          |
 | `rapid_commit`           | No       | `{"type":"boolean"}`                                                         |
 | `add_dns_entries`        | No       | RouterOS 7.25+ create AAAA DNS entries for client FQDNs `{"type":"boolean"}` |
@@ -46,7 +46,7 @@ dhcp_option: list of custom DHCPv6 option names defined via add_ipv6_dhcp_option
 | `parent_queue`           | No       | Parent queue for dynamically created simple queues `{"type":"string"}`       |
 | `dhcp_option`            | No       | Custom DHCPv6 option names `{"type":"array","items":{"type":"string"}}`      |
 | `comment`                | No       | `{"type":"string"}`                                                          |
-| `disabled`               | Yes      | `{"default":false,"type":"boolean"}`                                         |
+| `disabled`               | No       | `{"default":false,"type":"boolean"}`                                         |
 
 ## list_ipv6_dhcp_servers
 
@@ -58,8 +58,8 @@ Lists all IPv6 DHCPv6 server instances (`/ipv6 dhcp-server`) configured on the d
 | ------------------ | -------- | ------------------------------------ |
 | `name_filter`      | No       | `{"type":"string"}`                  |
 | `interface_filter` | No       | `{"type":"string"}`                  |
-| `disabled_only`    | Yes      | `{"default":false,"type":"boolean"}` |
-| `invalid_only`     | Yes      | `{"default":false,"type":"boolean"}` |
+| `disabled_only`    | No       | `{"default":false,"type":"boolean"}` |
+| `invalid_only`     | No       | `{"default":false,"type":"boolean"}` |
 
 ## get_ipv6_dhcp_server
 
@@ -104,7 +104,7 @@ life_time: RouterOS duration string e.g. '1d', '12h'.
 | `server`    | No       | DHCPv6 server name, or 'all' `{"type":"string"}`             |
 | `life_time` | No       | `{"type":"string"}`                                          |
 | `comment`   | No       | `{"type":"string"}`                                          |
-| `disabled`  | Yes      | `{"default":false,"type":"boolean"}`                         |
+| `disabled`  | No       | `{"default":false,"type":"boolean"}`                         |
 
 ## list_ipv6_dhcp_bindings
 
@@ -116,7 +116,7 @@ Lists IPv6 DHCPv6 server bindings (`/ipv6 dhcp-server binding`) — both static 
 | --------------- | -------- | ------------------------------------ |
 | `server_filter` | No       | `{"type":"string"}`                  |
 | `duid_filter`   | No       | `{"type":"string"}`                  |
-| `dynamic_only`  | Yes      | `{"default":false,"type":"boolean"}` |
+| `dynamic_only`  | No       | `{"default":false,"type":"boolean"}` |
 
 ## remove_ipv6_dhcp_binding
 

@@ -19,6 +19,5 @@
       "type": "string"
     }
   },
-  "required": ["name", "policy"],
-  "additionalProperties": false
+  "required": ["name", "policy"]
 }

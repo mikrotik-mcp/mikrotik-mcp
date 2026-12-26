@@ -64,6 +64,5 @@
       "type": "boolean"
     }
   },
-  "required": ["name", "afi", "disabled"],
-  "additionalProperties": false
+  "required": ["name"]
 }

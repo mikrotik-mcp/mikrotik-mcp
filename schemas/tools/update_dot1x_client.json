@@ -37,6 +37,5 @@
       "type": "boolean"
     }
   },
-  "required": ["client_id"],
-  "additionalProperties": false
+  "required": ["client_id"]
 }

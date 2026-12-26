@@ -24,9 +24,9 @@ Runs `/export` (or `/<section> export` when `section` is set) on the device and 
 | ---------------- | -------- | ------------------------------------------------------------------------------------------------------------- |
 | `label`          | No       | Human label, e.g. 'pre-firewall-change'. `{"type":"string"}`                                                  |
 | `section`        | No       | RouterOS path without leading slash, e.g. "ip firewall filter". Omit for full config. `{"type":"string"}`     |
-| `terse`          | Yes      | Use `/export terse` (one self-contained line per item) for cleaner diffs. `{"default":true,"type":"boolean"}` |
-| `show_sensitive` | Yes      | `{"default":false,"type":"boolean"}`                                                                          |
-| `force`          | Yes      | `{"default":false,"type":"boolean"}`                                                                          |
+| `terse`          | No       | Use `/export terse` (one self-contained line per item) for cleaner diffs. `{"default":true,"type":"boolean"}` |
+| `show_sensitive` | No       | `{"default":false,"type":"boolean"}`                                                                          |
+| `force`          | No       | `{"default":false,"type":"boolean"}`                                                                          |
 
 ## list_config_snapshots
 
@@ -36,7 +36,7 @@ Lists metadata for stored configuration snapshots for the current device from th
 
 | Parameter | Required | Definition                                                  |
 | --------- | -------- | ----------------------------------------------------------- |
-| `limit`   | Yes      | `{"default":50,"type":"integer","minimum":1,"maximum":500}` |
+| `limit`   | No       | `{"default":50,"type":"integer","minimum":1,"maximum":500}` |
 
 ## get_config_snapshot
 
@@ -47,7 +47,7 @@ Retrieves a stored configuration snapshot by id from the local MCP-host SQLite d
 | Parameter      | Required | Definition                          |
 | -------------- | -------- | ----------------------------------- |
 | `id`           | Yes      | `{"type":"string"}`                 |
-| `include_body` | Yes      | `{"default":true,"type":"boolean"}` |
+| `include_body` | No       | `{"default":true,"type":"boolean"}` |
 
 ## diff_config_snapshots
 
@@ -58,9 +58,9 @@ Compares two RouterOS `/export` configurations and returns a unified diff (lines
 | Parameter          | Required | Definition                                                                                                                                    |
 | ------------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `from`             | Yes      | Baseline side: `<id>`, `latest` (newest stored), or `live` (capture the device now). `{"type":"string"}`                                      |
-| `to`               | Yes      | Comparison side: `<id>`, `latest` (newest stored), or `live` (capture the device now). Defaults to live. `{"default":"live","type":"string"}` |
-| `context_lines`    | Yes      | Unchanged lines around each change (0–20, default 3). `{"default":3,"type":"integer","minimum":0,"maximum":20}`                               |
-| `max_output_lines` | Yes      | Maximum output lines (50–5000, default 800). `{"default":800,"type":"integer","minimum":50,"maximum":5000}`                                   |
+| `to`               | No       | Comparison side: `<id>`, `latest` (newest stored), or `live` (capture the device now). Defaults to live. `{"default":"live","type":"string"}` |
+| `context_lines`    | No       | Unchanged lines around each change (0–20, default 3). `{"default":3,"type":"integer","minimum":0,"maximum":20}`                               |
+| `max_output_lines` | No       | Maximum output lines (50–5000, default 800). `{"default":800,"type":"integer","minimum":50,"maximum":5000}`                                   |
 
 ## remove_config_snapshot
 
@@ -80,7 +80,7 @@ Lists Git commit history for a router's mirrored `.rsc` configuration in the con
 
 | Parameter | Required | Definition                                                  |
 | --------- | -------- | ----------------------------------------------------------- |
-| `limit`   | Yes      | `{"default":20,"type":"integer","minimum":1,"maximum":200}` |
+| `limit`   | No       | `{"default":20,"type":"integer","minimum":1,"maximum":200}` |
 
 ## diff_git_config
 
@@ -91,7 +91,7 @@ Shows a unified Git diff between two commits/refs for a router's mirrored `.rsc`
 | Parameter  | Required | Definition                                                                      |
 | ---------- | -------- | ------------------------------------------------------------------------------- |
 | `from_ref` | Yes      | Base Git ref or commit SHA (e.g. HEAD~1) `{"type":"string","minLength":1}`      |
-| `to_ref`   | Yes      | Target Git ref or commit SHA `{"default":"HEAD","type":"string","minLength":1}` |
+| `to_ref`   | No       | Target Git ref or commit SHA `{"default":"HEAD","type":"string","minLength":1}` |
 
 ## get_git_config_revision
 
@@ -101,4 +101,4 @@ Reads a historical `.rsc` configuration for a router from a specific Git commit/
 
 | Parameter | Required | Definition                                                                       |
 | --------- | -------- | -------------------------------------------------------------------------------- |
-| `ref`     | Yes      | Git ref or commit SHA to read `{"default":"HEAD","type":"string","minLength":1}` |
+| `ref`     | No       | Git ref or commit SHA to read `{"default":"HEAD","type":"string","minLength":1}` |

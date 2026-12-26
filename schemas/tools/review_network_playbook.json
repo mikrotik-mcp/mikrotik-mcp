@@ -55,11 +55,9 @@
             "enum": ["stop", "continue"]
           }
         },
-        "required": ["task", "verify", "changesState", "result", "onFailure"],
-        "additionalProperties": false
+        "required": ["task", "verify", "changesState", "result"]
       }
     }
   },
-  "required": ["name", "prerequisites", "ready", "steps"],
-  "additionalProperties": false
+  "required": ["name", "prerequisites", "ready", "steps"]
 }

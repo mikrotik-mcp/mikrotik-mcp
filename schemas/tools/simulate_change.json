@@ -60,13 +60,5 @@
       "type": "string"
     }
   },
-  "required": [
-    "src_address",
-    "dst_address",
-    "protocol",
-    "in_interface",
-    "connection_state",
-    "changes"
-  ],
-  "additionalProperties": false
+  "required": ["src_address", "dst_address", "in_interface", "changes"]
 }

@@ -15,5 +15,5 @@ Audits IPv4 firewall rulesets (`/ip firewall filter print detail`; optionally `/
 
 | Parameter        | Required | Definition                                                             |
 | ---------------- | -------- | ---------------------------------------------------------------------- |
-| `include_nat`    | Yes      | Also audit `/ip firewall nat`. `{"default":true,"type":"boolean"}`     |
-| `include_mangle` | Yes      | Also audit `/ip firewall mangle`. `{"default":false,"type":"boolean"}` |
+| `include_nat`    | No       | Also audit `/ip firewall nat`. `{"default":true,"type":"boolean"}`     |
+| `include_mangle` | No       | Also audit `/ip firewall mangle`. `{"default":false,"type":"boolean"}` |

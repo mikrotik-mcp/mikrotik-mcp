@@ -195,6 +195,5 @@
         "maxLength": 64
       }
     }
-  },
-  "additionalProperties": false
+  }
 }

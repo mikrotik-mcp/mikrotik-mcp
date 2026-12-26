@@ -8,6 +8,5 @@
       "description": "Router-ID instance name to remove"
     }
   },
-  "required": ["name"],
-  "additionalProperties": false
+  "required": ["name"]
 }

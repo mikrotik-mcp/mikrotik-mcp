@@ -26,8 +26,11 @@
     "run_after_reset": {
       "description": "Script file to run after reset",
       "type": "string"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["confirm"],
-  "additionalProperties": false
+  "required": ["confirm", "reason"]
 }

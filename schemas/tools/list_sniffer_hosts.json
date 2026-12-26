@@ -6,6 +6,5 @@
     "address_filter": {
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

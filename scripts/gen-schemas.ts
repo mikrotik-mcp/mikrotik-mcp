@@ -21,6 +21,7 @@ import { z } from "zod";
 import { MikrotikConfigSchema } from "../src/config";
 import { SCHEMAS_DIR } from "../src/paths";
 import { allToolModules } from "../src/tools";
+import { withAuditReason } from "../src/core/registry";
 import { VERSION } from "../src/version";
 import { buildDevtoolsManifest } from "./devtools-manifest";
 
@@ -43,9 +44,12 @@ let count = 0;
 
 for (const mod of allToolModules) {
   for (const tool of mod) {
-    const shape = tool.inputSchema ?? {};
-    const inputSchema = z.toJSONSchema(z.object(shape as z.ZodRawShape), {
+    const shape = tool.dispatcher
+      ? tool.inputSchema
+      : withAuditReason(tool.inputSchema, tool.annotations);
+    const inputSchema = z.toJSONSchema(z.object(shape ?? {}), {
       target: "draft-2020-12",
+      io: "input",
     });
     const entry = {
       name: tool.name,

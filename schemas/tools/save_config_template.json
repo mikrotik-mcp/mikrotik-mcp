@@ -15,6 +15,5 @@
       "description": "RouterOS script text with {{variable}} places"
     }
   },
-  "required": ["name", "content"],
-  "additionalProperties": false
+  "required": ["name", "content"]
 }

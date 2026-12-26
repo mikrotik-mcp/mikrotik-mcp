@@ -16,7 +16,5 @@
       "description": "Only show dynamically-added entries",
       "type": "boolean"
     }
-  },
-  "required": ["dynamic_only"],
-  "additionalProperties": false
+  }
 }

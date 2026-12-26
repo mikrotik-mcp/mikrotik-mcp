@@ -105,6 +105,5 @@
       "maximum": 600
     }
   },
-  "required": ["changes", "revision", "confirm", "rollback_seconds"],
-  "additionalProperties": false
+  "required": ["changes", "revision", "confirm"]
 }

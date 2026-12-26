@@ -12,6 +12,5 @@
       "maximum": 9007199254740991
     }
   },
-  "required": ["rule_id", "destination"],
-  "additionalProperties": false
+  "required": ["rule_id", "destination"]
 }

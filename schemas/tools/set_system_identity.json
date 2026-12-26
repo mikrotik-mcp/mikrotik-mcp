@@ -8,6 +8,5 @@
       "description": "New system identity / hostname"
     }
   },
-  "required": ["name"],
-  "additionalProperties": false
+  "required": ["name"]
 }

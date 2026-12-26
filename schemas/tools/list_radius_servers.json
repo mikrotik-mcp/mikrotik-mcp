@@ -11,6 +11,5 @@
       "description": "Partial address match",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

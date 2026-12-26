@@ -25,6 +25,5 @@
       "type": "boolean"
     }
   },
-  "required": ["name", "interface", "dhcp_server", "disabled"],
-  "additionalProperties": false
+  "required": ["name", "interface", "dhcp_server"]
 }

@@ -6,6 +6,5 @@
     "network_filter": {
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

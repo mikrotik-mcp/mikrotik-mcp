@@ -29,10 +29,10 @@ authoritative: "yes" | "no" | "after-2sec-delay"
 | --------------------- | -------- | ---------------------------------------------------------------------------------------------------------------- |
 | `name`                | Yes      | `{"type":"string"}`                                                                                              |
 | `interface`           | Yes      | `{"type":"string"}`                                                                                              |
-| `lease_time`          | Yes      | Lease duration e.g. "1d", "12h", "30m", "1h30m" `{"default":"1d","type":"string"}`                               |
+| `lease_time`          | No       | Lease duration e.g. "1d", "12h", "30m", "1h30m" `{"default":"1d","type":"string"}`                               |
 | `address_pool`        | No       | `{"type":"string"}`                                                                                              |
-| `disabled`            | Yes      | `{"default":false,"type":"boolean"}`                                                                             |
-| `authoritative`       | Yes      | `{"default":"yes","type":"string","enum":["yes","no","after-2sec-delay"]}`                                       |
+| `disabled`            | No       | `{"default":false,"type":"boolean"}`                                                                             |
+| `authoritative`       | No       | `{"default":"yes","type":"string","enum":["yes","no","after-2sec-delay"]}`                                       |
 | `delay_threshold`     | No       | `{"type":"string"}`                                                                                              |
 | `add_arp`             | No       | Add dynamic ARP entry for each lease (use with reply-only ARP on the interface) `{"type":"boolean"}`             |
 | `always_broadcast`    | No       | Always send replies as broadcast `{"type":"boolean"}`                                                            |
@@ -55,8 +55,8 @@ Lists all IPv4 DHCP server instances (`/ip dhcp-server`) — returns name, inter
 | ------------------ | -------- | ------------------------------------ |
 | `name_filter`      | No       | `{"type":"string"}`                  |
 | `interface_filter` | No       | `{"type":"string"}`                  |
-| `disabled_only`    | Yes      | `{"default":false,"type":"boolean"}` |
-| `invalid_only`     | Yes      | `{"default":false,"type":"boolean"}` |
+| `disabled_only`    | No       | `{"default":false,"type":"boolean"}` |
+| `invalid_only`     | No       | `{"default":false,"type":"boolean"}` |
 
 ## get_dhcp_server
 
@@ -139,7 +139,7 @@ Create a DHCP server alert on one interface. Set an optional list of trusted ser
 | `interface`     | Yes      | `{"type":"string","minLength":1}`                                                                                     |
 | `valid_servers` | No       | `{"minItems":1,"maxItems":128,"type":"array","items":{"type":"string","pattern":"^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"}}` |
 | `alert_timeout` | No       | `{"type":"string","minLength":1}`                                                                                     |
-| `disabled`      | Yes      | `{"default":false,"type":"boolean"}`                                                                                  |
+| `disabled`      | No       | `{"default":false,"type":"boolean"}`                                                                                  |
 | `comment`       | No       | `{"type":"string"}`                                                                                                   |
 
 ## update_dhcp_alert
@@ -148,13 +148,14 @@ Create a DHCP server alert on one interface. Set an optional list of trusted ser
 
 Change the monitored interface, timeout or trusted server MACs without modifying the on-alert script. Confirm a fresh stable .id. Only supplied properties change. Clear the comment with unset.
 
-| Parameter       | Required | Definition                                                                                                 |
-| --------------- | -------- | ---------------------------------------------------------------------------------------------------------- |
-| `id`            | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                          |
-| `confirm`       | Yes      | `{"type":"boolean"}`                                                                                       |
-| `unset`         | No       | `{"maxItems":1,"type":"array","items":{"type":"string","const":"comment"}}`                                |
-| `interface`     | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                          |
-| `alert_timeout` | No       | `{"type":"string","pattern":"^(?:none\|[1-9][0-9]{0,5}[smhd])$"}`                                          |
-| `valid_server`  | No       | `{"type":"string","pattern":"^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}(?:,(?:[0-9a-f]{2}:){5}[0-9a-f]{2}){0,127}$"}` |
-| `disabled`      | No       | `{"type":"boolean"}`                                                                                       |
-| `comment`       | No       | `{"type":"string","maxLength":512}`                                                                        |
+| Parameter       | Required | Definition                                                                                                                                                                        |
+| --------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`            | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                                 |
+| `confirm`       | Yes      | `{"type":"boolean"}`                                                                                                                                                              |
+| `unset`         | No       | `{"maxItems":1,"type":"array","items":{"type":"string","const":"comment"}}`                                                                                                       |
+| `interface`     | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                 |
+| `alert_timeout` | No       | `{"type":"string","pattern":"^(?:none\|[1-9][0-9]{0,5}[smhd])$"}`                                                                                                                 |
+| `valid_server`  | No       | `{"type":"string","pattern":"^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}(?:,(?:[0-9a-f]{2}:){5}[0-9a-f]{2}){0,127}$"}`                                                                        |
+| `disabled`      | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `comment`       | No       | `{"type":"string","maxLength":512}`                                                                                                                                               |
+| `reason`        | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |

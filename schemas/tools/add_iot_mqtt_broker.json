@@ -37,6 +37,5 @@
       "type": "string"
     }
   },
-  "required": ["name", "address", "port", "ssl", "auto_connect"],
-  "additionalProperties": false
+  "required": ["name", "address"]
 }

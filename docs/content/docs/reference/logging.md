@@ -25,7 +25,7 @@ Creates a system logging rule (`/system logging add`) that routes log messages m
 | `topics`   | Yes      | Comma-separated log topics, e.g. "info", "firewall,!debug" `{"type":"string"}` |
 | `action`   | No       | Logging action name (default 'memory') `{"type":"string"}`                     |
 | `prefix`   | No       | Text prepended to each matching log message `{"type":"string"}`                |
-| `disabled` | Yes      | `{"default":false,"type":"boolean"}`                                           |
+| `disabled` | No       | `{"default":false,"type":"boolean"}`                                           |
 
 ## list_logging_rules
 
@@ -73,7 +73,7 @@ Creates a system logging action (`/system logging action add`) defining a physic
 | `memory_stop_on_full` | No       | Stop saving once memory-lines is reached (target=memory) `{"type":"boolean"}`                               |
 | `remember`            | No       | Keep messages not yet displayed in console (target=memory) `{"type":"boolean"}`                             |
 | `email_to`            | No       | Recipient address for target=email `{"type":"string"}`                                                      |
-| `disabled`            | Yes      | `{"default":false,"type":"boolean"}`                                                                        |
+| `disabled`            | No       | `{"default":false,"type":"boolean"}`                                                                        |
 
 ## list_logging_actions
 
@@ -101,17 +101,18 @@ Permanently removes a system logging action (`/system logging action remove`) by
 
 Edit topics, action, prefix or regex on a single existing logging rule. Check that the selected logging action exists first. Confirm a fresh stable .id. Only supplied properties change. Clear the comment with unset.
 
-| Parameter  | Required | Definition                                                                  |
-| ---------- | -------- | --------------------------------------------------------------------------- |
-| `id`       | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                           |
-| `confirm`  | Yes      | `{"type":"boolean"}`                                                        |
-| `unset`    | No       | `{"maxItems":1,"type":"array","items":{"type":"string","const":"comment"}}` |
-| `topics`   | No       | `{"type":"string","minLength":1}`                                           |
-| `action`   | No       | `{"type":"string","minLength":1}`                                           |
-| `prefix`   | No       | `{"type":"string"}`                                                         |
-| `regex`    | No       | `{"type":"string"}`                                                         |
-| `comment`  | No       | `{"type":"string"}`                                                         |
-| `disabled` | No       | `{"type":"boolean"}`                                                        |
+| Parameter  | Required | Definition                                                                                                                                                                        |
+| ---------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`       | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                                 |
+| `confirm`  | Yes      | `{"type":"boolean"}`                                                                                                                                                              |
+| `unset`    | No       | `{"maxItems":1,"type":"array","items":{"type":"string","const":"comment"}}`                                                                                                       |
+| `topics`   | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `action`   | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `prefix`   | No       | `{"type":"string"}`                                                                                                                                                               |
+| `regex`    | No       | `{"type":"string"}`                                                                                                                                                               |
+| `comment`  | No       | `{"type":"string"}`                                                                                                                                                               |
+| `disabled` | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `reason`   | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## reset_diagnostic_log_fixture
 
@@ -119,7 +120,8 @@ Edit topics, action, prefix or regex on a single existing logging rule. Check th
 
 Clear only the dedicated mcp-fixture memory action after a logging test. Requires comment 'MCP test fixture', no attached rules and only exact 'MCP diagnostic test' messages. Confirm the expected number of synthetic lines. Cannot target production logs, default buffers or arbitrary actions.
 
-| Parameter         | Required | Definition                                     |
-| ----------------- | -------- | ---------------------------------------------- |
-| `expected_lines`  | Yes      | `{"type":"integer","minimum":1,"maximum":100}` |
-| `confirm_fixture` | Yes      | `{"type":"string","const":"mcp-fixture"}`      |
+| Parameter         | Required | Definition                                                                                                                                                                        |
+| ----------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `expected_lines`  | Yes      | `{"type":"integer","minimum":1,"maximum":100}`                                                                                                                                    |
+| `confirm_fixture` | Yes      | `{"type":"string","const":"mcp-fixture"}`                                                                                                                                         |
+| `reason`          | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |

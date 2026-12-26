@@ -57,11 +57,9 @@
             "maximum": 1000000000000
           }
         },
-        "required": ["from", "to", "at", "state"],
-        "additionalProperties": false
+        "required": ["from", "to", "at", "state"]
       }
     }
   },
-  "required": ["asOf", "maxAgeMinutes", "nodes", "edges"],
-  "additionalProperties": false
+  "required": ["asOf", "nodes", "edges"]
 }

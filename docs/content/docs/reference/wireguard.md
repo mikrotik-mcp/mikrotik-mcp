@@ -35,7 +35,7 @@ Creates a WireGuard tunnel interface (`/interface wireguard`) — the local VPN 
 | `private_key` | No       | `{"type":"string"}`                                                                                               |
 | `mtu`         | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                 |
 | `comment`     | No       | `{"type":"string"}`                                                                                               |
-| `disabled`    | Yes      | `{"default":false,"type":"boolean"}`                                                                              |
+| `disabled`    | No       | `{"default":false,"type":"boolean"}`                                                                              |
 
 ## list_wireguard_interfaces
 
@@ -46,8 +46,8 @@ Creates a WireGuard tunnel interface (`/interface wireguard`) — the local VPN 
 | Parameter       | Required | Definition                           |
 | --------------- | -------- | ------------------------------------ |
 | `name_filter`   | No       | `{"type":"string"}`                  |
-| `disabled_only` | Yes      | `{"default":false,"type":"boolean"}` |
-| `running_only`  | Yes      | `{"default":false,"type":"boolean"}` |
+| `disabled_only` | No       | `{"default":false,"type":"boolean"}` |
+| `running_only`  | No       | `{"default":false,"type":"boolean"}` |
 
 ## get_wireguard_interface
 
@@ -146,7 +146,7 @@ persistent_keepalive: seconds as string e.g. "25"
 | `client_listen_port`   | No       | listen-port written into the generated client config `{"type":"integer","minimum":1,"maximum":65535}`     |
 | `client_mtu`           | No       | RouterOS 7.25+ MTU in generated client configuration `{"type":"integer","minimum":576,"maximum":65535}`   |
 | `comment`              | No       | `{"type":"string"}`                                                                                       |
-| `disabled`             | Yes      | `{"default":false,"type":"boolean"}`                                                                      |
+| `disabled`             | No       | `{"default":false,"type":"boolean"}`                                                                      |
 
 ## list_wireguard_peers
 
@@ -157,7 +157,7 @@ persistent_keepalive: seconds as string e.g. "25"
 | Parameter          | Required | Definition                                                          |
 | ------------------ | -------- | ------------------------------------------------------------------- |
 | `interface_filter` | No       | `{"type":"string"}`                                                 |
-| `disabled_only`    | Yes      | `{"default":false,"type":"boolean"}`                                |
+| `disabled_only`    | No       | `{"default":false,"type":"boolean"}`                                |
 | `key_free`         | No       | Exclude public keys from the router projection `{"type":"boolean"}` |
 
 ## get_wireguard_peer
@@ -262,7 +262,7 @@ persistent_keepalive: seconds integer, default 25
 | `client_address`       | Yes      | `{"type":"string"}`                                              |
 | `server_public_key`    | Yes      | `{"type":"string"}`                                              |
 | `server_endpoint`      | Yes      | `{"type":"string"}`                                              |
-| `server_port`          | Yes      | `{"default":51820,"type":"integer","minimum":1,"maximum":65535}` |
-| `allowed_ips`          | Yes      | `{"default":"0.0.0.0/0","type":"string"}`                        |
+| `server_port`          | No       | `{"default":51820,"type":"integer","minimum":1,"maximum":65535}` |
+| `allowed_ips`          | No       | `{"default":"0.0.0.0/0","type":"string"}`                        |
 | `dns`                  | No       | `{"type":"string"}`                                              |
-| `persistent_keepalive` | Yes      | `{"default":25,"type":"integer","minimum":0,"maximum":65535}`    |
+| `persistent_keepalive` | No       | `{"default":25,"type":"integer","minimum":0,"maximum":65535}`    |

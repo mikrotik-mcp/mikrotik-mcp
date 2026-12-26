@@ -31,6 +31,5 @@
       "type": "boolean"
     }
   },
-  "required": ["req_filename", "real_filename", "allow", "read_only", "disabled"],
-  "additionalProperties": false
+  "required": ["req_filename", "real_filename"]
 }

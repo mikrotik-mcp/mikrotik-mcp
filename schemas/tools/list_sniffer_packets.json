@@ -10,6 +10,5 @@
     "protocol_filter": {
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

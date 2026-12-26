@@ -37,6 +37,5 @@
       "type": "boolean"
     }
   },
-  "required": ["query", "entityName", "limit", "maxChars", "includeRelated"],
-  "additionalProperties": false
+  "required": ["entityName"]
 }

@@ -8,6 +8,5 @@
       "enum": ["frame", "inventory", "defaults", "peers", "vpn", "scripts", "identity"]
     }
   },
-  "required": ["channel"],
-  "additionalProperties": false
+  "required": ["channel"]
 }

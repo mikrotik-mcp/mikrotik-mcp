@@ -27,8 +27,11 @@
     "confirm_target": {
       "type": "string",
       "description": "Repeat action, ID, username and applicable filename separated by spaces."
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["action", "id", "user", "confirm_target"],
-  "additionalProperties": false
+  "required": ["action", "id", "user", "confirm_target", "reason"]
 }

@@ -11,6 +11,5 @@
       "description": "Regex match on the multicast group address",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

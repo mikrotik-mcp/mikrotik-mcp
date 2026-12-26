@@ -82,7 +82,7 @@ Creates a new user in the User Manager RADIUS database (`/user-manager user add`
 | `caller_id`    | No       | Caller ID the user is restricted to (e.g. MAC) `{"type":"string"}`                    |
 | `otp_secret`   | No       | Base32 OTP shared secret for two-factor auth `{"type":"string"}`                      |
 | `comment`      | No       | `{"type":"string"}`                                                                   |
-| `disabled`     | Yes      | `{"default":false,"type":"boolean"}`                                                  |
+| `disabled`     | No       | `{"default":false,"type":"boolean"}`                                                  |
 
 ## list_user_manager_users
 
@@ -231,7 +231,7 @@ Registers a new RADIUS client (router or NAS device) in User Manager (`/user-man
 | `coa_port`      | No       | Change-of-Authorization port `{"type":"integer","minimum":1,"maximum":65535}`       |
 | `protocol`      | No       | RADIUS transport protocol for this client (e.g. radius, radsec) `{"type":"string"}` |
 | `comment`       | No       | `{"type":"string"}`                                                                 |
-| `disabled`      | Yes      | `{"default":false,"type":"boolean"}`                                                |
+| `disabled`      | No       | `{"default":false,"type":"boolean"}`                                                |
 
 ## list_user_manager_routers
 
@@ -323,7 +323,7 @@ Returns User Manager RADIUS accounting session records (`/user-manager session p
 | ------------- | -------- | ------------------------------------------------------------------------------------------------------- |
 | `user_filter` | No       | Partial user match `{"type":"string"}`                                                                  |
 | `exact_user`  | No       | Exact account for before/after session checks, without regex matching `{"type":"string","minLength":1}` |
-| `active_only` | Yes      | Only show currently active sessions `{"default":false,"type":"boolean"}`                                |
+| `active_only` | No       | Only show currently active sessions `{"default":false,"type":"boolean"}`                                |
 
 ## list_user_manager_profile_limitations
 
@@ -354,10 +354,11 @@ Link an existing profile and limitation in /user-manager profile-limitation with
 
 Save the RADIUS User Manager database to a new .umb file on the router. This sensitive backup is separate from the system backup. Provide a base name without the .umb extension. Never overwrites an existing backup or downloads the contents.
 
-| Parameter | Required | Definition                                             |
-| --------- | -------- | ------------------------------------------------------ |
-| `name`    | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,100}$"}` |
-| `confirm` | Yes      | `{"type":"boolean"}`                                   |
+| Parameter | Required | Definition                                                                                                                                                                        |
+| --------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`    | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,100}$"}`                                                                                                                            |
+| `confirm` | Yes      | `{"type":"boolean"}`                                                                                                                                                              |
+| `reason`  | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## prepare_user_manager_output
 
@@ -369,3 +370,4 @@ Generate a local report with uptime and traffic columns, one printable voucher f
 | ---------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `request`        | Yes      | `{"oneOf":[{"type":"object","properties":{"action":{"type":"string","const":"report"}},"required":["action"],"additionalProperties":false},{"type":"object","properties":{"action":{"type":"string","const":"voucher"},"id":{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"},"user":{"type":"string","minLength":1,"maxLength":64},"private_storage":{"type":"boolean","const":true}},"required":["action","id","user","private_storage"],"additionalProperties":false},{"type":"object","properties":{"action":{"type":"string","const":"batch"},"prefix":{"type":"string","pattern":"^[A-Za-z][A-Za-z0-9_-]{0,15}$"},"count":{"type":"integer","minimum":1,"maximum":20}},"required":["action","prefix","count"],"additionalProperties":false}]}` |
 | `confirm_target` | Yes      | Repeat report, voucher ID username, or batch prefix count, separated by spaces. `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |

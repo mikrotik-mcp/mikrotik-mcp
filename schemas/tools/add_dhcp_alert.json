@@ -28,6 +28,5 @@
       "type": "string"
     }
   },
-  "required": ["interface", "disabled"],
-  "additionalProperties": false
+  "required": ["interface"]
 }

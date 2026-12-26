@@ -32,9 +32,9 @@ Enables MPLS on an interface (`/mpls interface add`) with a specified MPLS MTU.
 | Parameter   | Required | Definition                                                                                         |
 | ----------- | -------- | -------------------------------------------------------------------------------------------------- |
 | `interface` | Yes      | Interface name or 'all' `{"type":"string"}`                                                        |
-| `mpls_mtu`  | Yes      | MPLS MTU in bytes (default: 1508) `{"default":1508,"type":"integer","minimum":68,"maximum":65535}` |
+| `mpls_mtu`  | No       | MPLS MTU in bytes (default: 1508) `{"default":1508,"type":"integer","minimum":68,"maximum":65535}` |
 | `comment`   | No       | `{"type":"string"}`                                                                                |
-| `disabled`  | Yes      | `{"default":false,"type":"boolean"}`                                                               |
+| `disabled`  | No       | `{"default":false,"type":"boolean"}`                                                               |
 
 ## remove_mpls_interface
 
@@ -54,7 +54,7 @@ Inspects MPLS LDP configuration and live neighbor state (`/mpls ldp print detail
 
 | Parameter           | Required | Definition                          |
 | ------------------- | -------- | ----------------------------------- |
-| `include_neighbors` | Yes      | `{"default":true,"type":"boolean"}` |
+| `include_neighbors` | No       | `{"default":true,"type":"boolean"}` |
 
 ## create_mpls_ldp_instance
 
@@ -66,11 +66,11 @@ Creates an MPLS LDP instance (`/mpls ldp add`) on RouterOS v7 with LSR ID and tr
 | --------------------- | -------- | ---------------------------------------------------------------------- |
 | `lsr_id`              | Yes      | LDP Router ID (typically loopback IPv4) `{"type":"string"}`            |
 | `transport_addresses` | Yes      | Transport IP address(es), e.g. loopback IP `{"type":"string"}`         |
-| `af`                  | Yes      | Address family `{"default":"ip","type":"string","enum":["ip","ipv6"]}` |
+| `af`                  | No       | Address family `{"default":"ip","type":"string","enum":["ip","ipv6"]}` |
 | `vrf`                 | No       | `{"type":"string"}`                                                    |
 | `preferred_path`      | No       | `{"type":"string"}`                                                    |
 | `comment`             | No       | `{"type":"string"}`                                                    |
-| `disabled`            | Yes      | `{"default":false,"type":"boolean"}`                                   |
+| `disabled`            | No       | `{"default":false,"type":"boolean"}`                                   |
 
 ## add_mpls_ldp_interface
 
@@ -81,11 +81,11 @@ Adds an interface to LDP discovery (`/mpls ldp interface add`).
 | Parameter                  | Required | Definition                           |
 | -------------------------- | -------- | ------------------------------------ |
 | `interface`                | Yes      | Interface name `{"type":"string"}`   |
-| `accept_dynamic_neighbors` | Yes      | `{"default":true,"type":"boolean"}`  |
+| `accept_dynamic_neighbors` | No       | `{"default":true,"type":"boolean"}`  |
 | `hello_interval`           | No       | `{"type":"string"}`                  |
 | `hold_time`                | No       | `{"type":"string"}`                  |
 | `comment`                  | No       | `{"type":"string"}`                  |
-| `disabled`                 | Yes      | `{"default":false,"type":"boolean"}` |
+| `disabled`                 | No       | `{"default":false,"type":"boolean"}` |
 
 ## get_mpls_forwarding_table
 
@@ -96,7 +96,7 @@ Inspects the live MPLS label forwarding table (`/mpls forwarding-table print`), 
 | Parameter            | Required | Definition                                                                      |
 | -------------------- | -------- | ------------------------------------------------------------------------------- |
 | `dst_address_filter` | No       | Partial destination prefix match `{"type":"string"}`                            |
-| `include_bindings`   | Yes      | Also include local and remote LDP bindings `{"default":false,"type":"boolean"}` |
+| `include_bindings`   | No       | Also include local and remote LDP bindings `{"default":false,"type":"boolean"}` |
 
 ## list_mpls_traffic_eng
 

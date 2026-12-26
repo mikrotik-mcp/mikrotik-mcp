@@ -71,15 +71,5 @@
       }
     }
   },
-  "required": [
-    "entityName",
-    "content",
-    "kind",
-    "source",
-    "confidence",
-    "pinned",
-    "expiresAt",
-    "supersedes"
-  ],
-  "additionalProperties": false
+  "required": ["entityName", "content"]
 }

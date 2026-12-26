@@ -8,6 +8,5 @@
       "description": "Port name (e.g. 'ether1') or RouterOS '.id'"
     }
   },
-  "required": ["port_id"],
-  "additionalProperties": false
+  "required": ["port_id"]
 }

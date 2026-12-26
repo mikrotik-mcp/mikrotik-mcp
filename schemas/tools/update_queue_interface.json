@@ -20,6 +20,5 @@
       "description": "Queue-type name to apply to the interface"
     }
   },
-  "required": ["interface_id", "queue"],
-  "additionalProperties": false
+  "required": ["interface_id", "queue"]
 }

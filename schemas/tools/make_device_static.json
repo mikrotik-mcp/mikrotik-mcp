@@ -8,6 +8,5 @@
       "description": "Device MAC address"
     }
   },
-  "required": ["mac"],
-  "additionalProperties": false
+  "required": ["mac"]
 }

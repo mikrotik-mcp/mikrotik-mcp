@@ -8,6 +8,5 @@
       "description": "Exact ethernet interface name, e.g. 'ether1'"
     }
   },
-  "required": ["name"],
-  "additionalProperties": false
+  "required": ["name"]
 }

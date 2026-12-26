@@ -131,6 +131,5 @@
       "type": "boolean"
     }
   },
-  "required": ["kind", "impact", "title", "tags", "force_new"],
-  "additionalProperties": false
+  "required": ["kind", "title"]
 }

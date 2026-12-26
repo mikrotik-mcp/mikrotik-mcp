@@ -2,6 +2,5 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "refresh_home_devices",
   "type": "object",
-  "properties": {},
-  "additionalProperties": false
+  "properties": {}
 }

@@ -7,6 +7,5 @@
       "description": "Show only LSAs for this area",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

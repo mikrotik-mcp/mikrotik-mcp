@@ -36,7 +36,7 @@ on_event: RouterOS script source or script name to execute when the trigger fire
 | `threshold` | Yes      | Rate threshold in bits/second `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
 | `on_event`  | No       | Script source/name to run on trigger `{"type":"string"}`                                  |
 | `comment`   | No       | `{"type":"string"}`                                                                       |
-| `disabled`  | Yes      | `{"default":false,"type":"boolean"}`                                                      |
+| `disabled`  | No       | `{"default":false,"type":"boolean"}`                                                      |
 
 ## list_traffic_monitors
 
@@ -48,7 +48,7 @@ Lists all traffic-monitor entries (`/tool traffic-monitor print`) — for auditi
 | ------------------ | -------- | ------------------------------------ |
 | `name_filter`      | No       | `{"type":"string"}`                  |
 | `interface_filter` | No       | `{"type":"string"}`                  |
-| `disabled_only`    | Yes      | `{"default":false,"type":"boolean"}` |
+| `disabled_only`    | No       | `{"default":false,"type":"boolean"}` |
 
 ## get_traffic_monitor
 

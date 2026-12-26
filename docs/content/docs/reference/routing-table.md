@@ -41,9 +41,9 @@ Creates a named routing table (`/routing table add`) on RouterOS v7 — establis
 | Parameter  | Required | Definition                                                                         |
 | ---------- | -------- | ---------------------------------------------------------------------------------- |
 | `name`     | Yes      | Unique table name, referenced by routes and routing rules `{"type":"string"}`      |
-| `fib`      | Yes      | Install routes into the FIB (forwarding plane) `{"default":true,"type":"boolean"}` |
+| `fib`      | No       | Install routes into the FIB (forwarding plane) `{"default":true,"type":"boolean"}` |
 | `comment`  | No       | `{"type":"string"}`                                                                |
-| `disabled` | Yes      | `{"default":false,"type":"boolean"}`                                               |
+| `disabled` | No       | `{"default":false,"type":"boolean"}`                                               |
 
 ## update_routing_table
 

@@ -7,6 +7,5 @@
       "description": "Rollout id from start_rollout",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

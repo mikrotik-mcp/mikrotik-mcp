@@ -8,6 +8,5 @@
       "description": "Output file name, e.g. 'capture'"
     }
   },
-  "required": ["file_name"],
-  "additionalProperties": false
+  "required": ["file_name"]
 }

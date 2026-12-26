@@ -7,7 +7,5 @@
       "default": false,
       "type": "boolean"
     }
-  },
-  "required": ["include_traffic"],
-  "additionalProperties": false
+  }
 }

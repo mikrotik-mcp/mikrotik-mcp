@@ -31,8 +31,8 @@ Fetch RouterOS log entries (`/log print`) with any combination of topic, severit
 | `message_filter` | No       | `{"type":"string"}`                                                                                |
 | `prefix_filter`  | No       | `{"type":"string"}`                                                                                |
 | `limit`          | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                        |
-| `follow`         | Yes      | `{"default":false,"type":"boolean"}`                                                               |
-| `print_as`       | Yes      | `{"default":"value","type":"string","enum":["value","detail","terse"]}`                            |
+| `follow`         | No       | `{"default":false,"type":"boolean"}`                                                               |
+| `print_as`       | No       | `{"default":"value","type":"string","enum":["value","detail","terse"]}`                            |
 
 ## get_logs_by_severity
 
@@ -68,7 +68,7 @@ Search RouterOS log entries (`/log print where message~"<term>"`) for lines cont
 | ---------------- | -------- | ------------------------------------------------------------------ |
 | `search_term`    | Yes      | `{"type":"string"}`                                                |
 | `time_filter`    | No       | `{"type":"string","pattern":"^\\d+(?:[wdhms](?:\\d+[wdhms])*)?$"}` |
-| `case_sensitive` | Yes      | `{"default":false,"type":"boolean"}`                               |
+| `case_sensitive` | No       | `{"default":false,"type":"boolean"}`                               |
 | `limit`          | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`        |
 
 ## get_system_events
@@ -121,7 +121,7 @@ Export RouterOS log entries to a file on the device filesystem (`/log print file
 | `filename`    | No       | `{"type":"string"}`                                                |
 | `topics`      | No       | `{"type":"string"}`                                                |
 | `time_filter` | No       | `{"type":"string","pattern":"^\\d+(?:[wdhms](?:\\d+[wdhms])*)?$"}` |
-| `format`      | Yes      | `{"default":"plain","type":"string","enum":["plain","csv"]}`       |
+| `format`      | No       | `{"default":"plain","type":"string","enum":["plain","csv"]}`       |
 
 ## monitor_logs
 
@@ -133,4 +133,4 @@ Fetch RouterOS log entries (`/log print where <entry is newer than duration>`) r
 | ---------- | -------- | ------------------------------------------------------------------------ |
 | `topics`   | No       | `{"type":"string"}`                                                      |
 | `action`   | No       | `{"type":"string"}`                                                      |
-| `duration` | Yes      | `{"default":10,"type":"integer","minimum":1,"maximum":9007199254740991}` |
+| `duration` | No       | `{"default":10,"type":"integer","minimum":1,"maximum":9007199254740991}` |

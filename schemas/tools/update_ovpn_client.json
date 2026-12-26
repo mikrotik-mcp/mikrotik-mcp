@@ -57,6 +57,5 @@
       "type": "boolean"
     }
   },
-  "required": ["name", "confirm"],
-  "additionalProperties": false
+  "required": ["name", "confirm"]
 }

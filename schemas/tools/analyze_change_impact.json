@@ -57,18 +57,5 @@
       "maxLength": 200000
     }
   },
-  "required": [
-    "config_text",
-    "source",
-    "destination",
-    "source_ports",
-    "destination_ports",
-    "protocol",
-    "chain",
-    "in_interface",
-    "out_interface",
-    "connection_state",
-    "candidate"
-  ],
-  "additionalProperties": false
+  "required": ["config_text", "source", "destination", "candidate"]
 }

@@ -18,6 +18,5 @@
       "type": "boolean"
     }
   },
-  "required": ["id", "table", "remove"],
-  "additionalProperties": false
+  "required": ["id", "table"]
 }

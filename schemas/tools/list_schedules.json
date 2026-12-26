@@ -7,6 +7,5 @@
       "description": "Only this job.",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

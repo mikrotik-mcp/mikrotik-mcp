@@ -33,6 +33,5 @@
       "type": "boolean"
     }
   },
-  "required": ["name", "url", "address_list", "interval", "drop", "apply"],
-  "additionalProperties": false
+  "required": ["name", "url"]
 }

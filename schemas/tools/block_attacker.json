@@ -17,6 +17,5 @@
       "type": "boolean"
     }
   },
-  "required": ["incident_id", "confirm"],
-  "additionalProperties": false
+  "required": ["incident_id"]
 }

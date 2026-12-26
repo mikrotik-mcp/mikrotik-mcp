@@ -17,7 +17,5 @@
       "description": "Include full detail fields (session-id, caller-id, encoding, etc.)",
       "type": "boolean"
     }
-  },
-  "required": ["detail"],
-  "additionalProperties": false
+  }
 }

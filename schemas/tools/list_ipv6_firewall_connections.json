@@ -77,7 +77,5 @@
     "assured": {
       "type": "boolean"
     }
-  },
-  "required": ["fasttrack_only", "count_only", "limit", "show_ids", "detail"],
-  "additionalProperties": false
+  }
 }

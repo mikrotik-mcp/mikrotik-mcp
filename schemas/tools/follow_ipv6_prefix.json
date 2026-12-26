@@ -31,8 +31,7 @@
             "description": "Fixed part of the address, e.g. '::10'"
           }
         },
-        "required": ["name", "suffix"],
-        "additionalProperties": false
+        "required": ["name", "suffix"]
       }
     },
     "replace": {
@@ -46,6 +45,5 @@
       "type": "boolean"
     }
   },
-  "required": ["interface", "list", "hosts", "replace", "apply"],
-  "additionalProperties": false
+  "required": ["interface"]
 }

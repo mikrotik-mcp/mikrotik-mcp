@@ -66,6 +66,5 @@
     "only_headers": {
       "type": "boolean"
     }
-  },
-  "additionalProperties": false
+  }
 }

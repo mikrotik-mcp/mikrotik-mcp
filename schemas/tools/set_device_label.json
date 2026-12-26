@@ -12,6 +12,5 @@
       "description": "Friendly name, e.g. \"Ali phone\". Pass \"\" to clear."
     }
   },
-  "required": ["mac", "label"],
-  "additionalProperties": false
+  "required": ["mac", "label"]
 }

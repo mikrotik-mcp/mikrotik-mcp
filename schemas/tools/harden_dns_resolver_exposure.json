@@ -15,8 +15,11 @@
       "default": false,
       "description": "Must be true to write. false (default) returns a dry-run preview and changes nothing.",
       "type": "boolean"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["finding_ids", "confirm"],
-  "additionalProperties": false
+  "required": ["finding_ids", "reason"]
 }

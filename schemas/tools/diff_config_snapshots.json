@@ -27,6 +27,5 @@
       "maximum": 5000
     }
   },
-  "required": ["from", "to", "context_lines", "max_output_lines"],
-  "additionalProperties": false
+  "required": ["from"]
 }

@@ -7,6 +7,5 @@
       "description": "Optional UPS name to monitor live battery/load metrics",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

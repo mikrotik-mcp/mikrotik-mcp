@@ -41,7 +41,6 @@
               }
             },
             "required": ["name", "address", "gateway"],
-            "additionalProperties": false,
             "description": "The container's network interface, created when it does not exist"
           },
           "env": {
@@ -77,8 +76,7 @@
                   "description": "Path in the container, e.g. '/etc/pihole'"
                 }
               },
-              "required": ["name", "src", "dst"],
-              "additionalProperties": false
+              "required": ["name", "src", "dst"]
             }
           },
           "root_dir": {
@@ -97,8 +95,7 @@
             "type": "boolean"
           }
         },
-        "required": ["name", "image", "veth", "env", "mounts", "logging", "start_on_boot"],
-        "additionalProperties": false
+        "required": ["name", "image", "veth"]
       }
     },
     "apply": {
@@ -107,6 +104,5 @@
       "type": "boolean"
     }
   },
-  "required": ["services", "apply"],
-  "additionalProperties": false
+  "required": ["services"]
 }

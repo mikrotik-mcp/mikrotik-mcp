@@ -21,8 +21,11 @@
       "default": true,
       "description": "false = write directly without Safe Mode (snapshot first, read-back diff after, no automatic rollback). Use only when the user explicitly asks for it.",
       "type": "boolean"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["confirm", "use_safe_mode"],
-  "additionalProperties": false
+  "required": ["reason"]
 }

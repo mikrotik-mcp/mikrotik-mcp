@@ -85,8 +85,8 @@ Creates an IPv4 mangle rule (`/ip firewall mangle add`) — the packet-marking a
 | `address_list_timeout`      | No       | Entry timeout for add-*-to-address-list e.g. "1h", "none" `{"type":"string"}`                                                                                                                                                                                                                                |
 | `passthrough`               | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                                                                         |
 | `comment`                   | No       | `{"type":"string"}`                                                                                                                                                                                                                                                                                          |
-| `disabled`                  | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                                                                                                                                                                         |
-| `log`                       | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                                                                                                                                                                         |
+| `disabled`                  | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                                                                                                                                         |
+| `log`                       | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                                                                                                                                         |
 | `log_prefix`                | No       | `{"type":"string"}`                                                                                                                                                                                                                                                                                          |
 | `place_before`              | No       | Rule number or ID (*N) to insert before `{"type":"string"}`                                                                                                                                                                                                                                                  |
 
@@ -110,10 +110,10 @@ Lists IPv4 mangle rules (`/ip firewall mangle print`) with their chains, actions
 | `connection_mark_filter`  | No       | `{"type":"string"}`                                                                                                 |
 | `packet_mark_filter`      | No       | `{"type":"string"}`                                                                                                 |
 | `comment_filter`          | No       | Partial comment match (regex/substring) `{"type":"string"}`                                                         |
-| `disabled_only`           | Yes      | `{"default":false,"type":"boolean"}`                                                                                |
-| `invalid_only`            | Yes      | `{"default":false,"type":"boolean"}`                                                                                |
-| `dynamic_only`            | Yes      | `{"default":false,"type":"boolean"}`                                                                                |
-| `show_ids`                | Yes      | Include stable RouterOS `.id` values (`show-ids`) for update/move/place-before `{"default":false,"type":"boolean"}` |
+| `disabled_only`           | No       | `{"default":false,"type":"boolean"}`                                                                                |
+| `invalid_only`            | No       | `{"default":false,"type":"boolean"}`                                                                                |
+| `dynamic_only`            | No       | `{"default":false,"type":"boolean"}`                                                                                |
+| `show_ids`                | No       | Include stable RouterOS `.id` values (`show-ids`) for update/move/place-before `{"default":false,"type":"boolean"}` |
 
 ## get_mangle_rule
 

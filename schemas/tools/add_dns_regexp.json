@@ -21,6 +21,5 @@
       "type": "boolean"
     }
   },
-  "required": ["regexp", "address", "ttl", "disabled"],
-  "additionalProperties": false
+  "required": ["regexp", "address"]
 }

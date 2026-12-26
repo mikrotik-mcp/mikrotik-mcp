@@ -41,8 +41,11 @@
       "default": false,
       "description": "false = preview (default); true = build",
       "type": "boolean"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["interface", "subnet", "gateway", "rate_limit", "apply"],
-  "additionalProperties": false
+  "required": ["interface", "reason"]
 }

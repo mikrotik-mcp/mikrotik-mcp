@@ -42,7 +42,7 @@ Create a RIP process instance (`/routing rip instance add`) — the top-level RI
 | `out_filter_chain`  | No       | `{"type":"string"}`                                             |
 | `originate_default` | No       | never, if-installed, or always `{"type":"string"}`              |
 | `comment`           | No       | `{"type":"string"}`                                             |
-| `disabled`          | Yes      | `{"default":false,"type":"boolean"}`                            |
+| `disabled`          | No       | `{"default":false,"type":"boolean"}`                            |
 
 ## update_rip_instance
 
@@ -96,7 +96,7 @@ Bind interfaces to a RIP instance (`/routing rip interface-template add`) so the
 | `poison_reverse` | No       | Advertise back with infinite metric `{"type":"boolean"}`  |
 | `key_chain`      | No       | Key-chain name for authentication `{"type":"string"}`     |
 | `comment`        | No       | `{"type":"string"}`                                       |
-| `disabled`       | Yes      | `{"default":false,"type":"boolean"}`                      |
+| `disabled`       | No       | `{"default":false,"type":"boolean"}`                      |
 
 ## remove_rip_interface_template
 
@@ -127,7 +127,7 @@ Add a static RIP neighbor entry (`/routing rip static-neighbor add`) to unicast 
 | `address`  | Yes      | Neighbor IP address `{"type":"string"}` |
 | `instance` | No       | RIP instance name `{"type":"string"}`   |
 | `comment`  | No       | `{"type":"string"}`                     |
-| `disabled` | Yes      | `{"default":false,"type":"boolean"}`    |
+| `disabled` | No       | `{"default":false,"type":"boolean"}`    |
 
 ## remove_rip_static_neighbor
 

@@ -29,11 +29,11 @@ List all interfaces (`/interface print`) — the primary discovery tool for ever
 | `terse`         | No       | Return redacted native terse layout for the first 100 matches, capped at 16 KiB. `{"type":"boolean"}`                                                                                                                                                            |
 | `type_filter`   | No       | RouterOS interface type, e.g. 'ether', 'bridge' `{"type":"string","enum":["ether","wg","bridge","vlan","pppoe-out","pppoe-server","ovpn-in","ovpn-out","gre-tunnel","ipip-tunnel","eoip-tunnel","veth","wifi","wireless","lte","loopback","sfp","sfp-sfpplus"]}` |
 | `exact_name`    | No       | Exact interface name. Use instead of name_filter. `{"type":"string","minLength":1}`                                                                                                                                                                              |
-| `detail`        | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                                                                                                                             |
-| `show_ids`      | Yes      | Include RouterOS .id values `{"default":false,"type":"boolean"}`                                                                                                                                                                                                 |
+| `detail`        | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                                                                                             |
+| `show_ids`      | No       | Include RouterOS .id values `{"default":false,"type":"boolean"}`                                                                                                                                                                                                 |
 | `name_filter`   | No       | Partial name match, e.g. 'ether' `{"type":"string"}`                                                                                                                                                                                                             |
-| `running_only`  | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                                                                                                                             |
-| `disabled_only` | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                                                                                                                             |
+| `running_only`  | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                                                                                             |
+| `disabled_only` | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                                                                                             |
 
 ## get_interface
 
@@ -56,8 +56,8 @@ Read per-interface traffic, drop, queue-drop, error, and FastPath counters (`/in
 | `name`         | No       | Exact interface name, e.g. 'ether3' or 'gre-nl2' `{"type":"string"}`                                                                                                                                                                                                                  |
 | `name_filter`  | No       | Partial interface name regex/substring match `{"type":"string"}`                                                                                                                                                                                                                      |
 | `type_filter`  | No       | RouterOS interface type, e.g. 'ether', 'wg', 'gre-tunnel', 'ovpn-in' `{"type":"string","enum":["ether","wg","bridge","vlan","pppoe-out","pppoe-server","ovpn-in","ovpn-out","gre-tunnel","ipip-tunnel","eoip-tunnel","veth","wifi","wireless","lte","loopback","sfp","sfp-sfpplus"]}` |
-| `running_only` | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                                                                                                                                                  |
-| `detail`       | Yes      | When true, uses `stats-detail` (includes tx-queue-drop, fp-rx/tx, errors); when false, compact `stats` table. `{"default":true,"type":"boolean"}`                                                                                                                                     |
+| `running_only` | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                                                                                                                  |
+| `detail`       | No       | When true, uses `stats-detail` (includes tx-queue-drop, fp-rx/tx, errors); when false, compact `stats` table. `{"default":true,"type":"boolean"}`                                                                                                                                     |
 
 ## monitor_ethernet_interface
 
@@ -110,7 +110,7 @@ Lists interface-list membership entries (`/interface list member print`), includ
 | ------------------ | -------- | -------------------------------------------------------------------------- |
 | `list_filter`      | No       | Exact or partial list name, e.g. 'WAN' or 'FIBER_OVPN' `{"type":"string"}` |
 | `interface_filter` | No       | Partial interface name match `{"type":"string"}`                           |
-| `dynamic_only`     | Yes      | Only show dynamic members `{"default":false,"type":"boolean"}`             |
+| `dynamic_only`     | No       | Only show dynamic members `{"default":false,"type":"boolean"}`             |
 
 ## enable_interface
 

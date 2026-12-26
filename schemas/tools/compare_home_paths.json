@@ -24,6 +24,5 @@
       "enum": ["calls", "gaming", "download"]
     }
   },
-  "required": ["target", "tables", "goal"],
-  "additionalProperties": false
+  "required": ["target", "tables"]
 }

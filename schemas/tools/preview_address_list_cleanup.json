@@ -45,8 +45,7 @@
                 "pattern": "^\\*[\\da-f]+$"
               }
             },
-            "required": ["list", "address", "table", "id"],
-            "additionalProperties": false
+            "required": ["list", "address", "table", "id"]
           },
           {
             "type": "object",
@@ -72,13 +71,11 @@
                 "minLength": 1
               }
             },
-            "required": ["table", "id", "chain", "action", "dst_address_list"],
-            "additionalProperties": false
+            "required": ["table", "id", "chain", "action", "dst_address_list"]
           }
         ]
       }
     }
   },
-  "required": ["group", "targets"],
-  "additionalProperties": false
+  "required": ["group", "targets"]
 }

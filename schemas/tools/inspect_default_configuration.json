@@ -8,6 +8,5 @@
       "enum": ["default", "caps-mode-script", "custom-script", "script"]
     }
   },
-  "required": ["view"],
-  "additionalProperties": false
+  "required": ["view"]
 }

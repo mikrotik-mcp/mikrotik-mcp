@@ -9,6 +9,5 @@
       "minimum": 0,
       "maximum": 200
     }
-  },
-  "additionalProperties": false
+  }
 }

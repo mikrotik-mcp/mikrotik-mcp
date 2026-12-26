@@ -35,11 +35,9 @@
             ]
           }
         },
-        "required": ["list", "address"],
-        "additionalProperties": false
+        "required": ["list", "address"]
       }
     }
   },
-  "required": ["group", "entries"],
-  "additionalProperties": false
+  "required": ["group", "entries"]
 }

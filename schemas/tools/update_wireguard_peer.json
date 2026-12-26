@@ -91,6 +91,5 @@
       "type": "boolean"
     }
   },
-  "required": ["peer_id"],
-  "additionalProperties": false
+  "required": ["peer_id"]
 }

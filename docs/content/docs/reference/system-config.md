@@ -169,14 +169,15 @@ No tool-specific parameters.
 
 Sends a factory-reset command to the device (`/system reset-configuration`). Use ONLY to wipe the entire configuration and reboot into defaults — the SSH connection will drop immediately after and all config will be lost. Requires `confirm=true`; without it the command is blocked. Optional: `keep_users` (preserve user accounts), `no_defaults` (skip loading default config), `skip_backup` (skip automatic pre-reset backup), `caps_mode` (reset into CAPsMAN-managed CAP mode), `run_after_reset` (script to execute post-reboot). This operation is irreversible — there is no undo.
 
-| Parameter         | Required | Definition                                                                     |
-| ----------------- | -------- | ------------------------------------------------------------------------------ |
-| `confirm`         | Yes      | Must be true to actually ERASE the configuration `{"type":"boolean"}`          |
-| `keep_users`      | No       | Keep existing user accounts after reset `{"type":"boolean"}`                   |
-| `no_defaults`     | No       | Do not load the default configuration `{"type":"boolean"}`                     |
-| `skip_backup`     | No       | Skip the automatic backup before reset `{"type":"boolean"}`                    |
-| `caps_mode`       | No       | Reset into CAPsMAN-managed CAP mode instead of standalone `{"type":"boolean"}` |
-| `run_after_reset` | No       | Script file to run after reset `{"type":"string"}`                             |
+| Parameter         | Required | Definition                                                                                                                                                                        |
+| ----------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `confirm`         | Yes      | Must be true to actually ERASE the configuration `{"type":"boolean"}`                                                                                                             |
+| `keep_users`      | No       | Keep existing user accounts after reset `{"type":"boolean"}`                                                                                                                      |
+| `no_defaults`     | No       | Do not load the default configuration `{"type":"boolean"}`                                                                                                                        |
+| `skip_backup`     | No       | Skip the automatic backup before reset `{"type":"boolean"}`                                                                                                                       |
+| `caps_mode`       | No       | Reset into CAPsMAN-managed CAP mode instead of standalone `{"type":"boolean"}`                                                                                                    |
+| `run_after_reset` | No       | Script file to run after reset `{"type":"string"}`                                                                                                                                |
+| `reason`          | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## list_special_login
 

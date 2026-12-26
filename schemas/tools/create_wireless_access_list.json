@@ -22,6 +22,5 @@
       "type": "boolean"
     }
   },
-  "required": ["mac", "action"],
-  "additionalProperties": false
+  "required": ["mac", "action"]
 }

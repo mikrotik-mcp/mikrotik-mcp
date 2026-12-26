@@ -19,8 +19,11 @@
     "confirm_target": {
       "type": "string",
       "description": "Repeat the action path, hostname, and ID if editing, separated by spaces."
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["action", "url", "confirm_target"],
-  "additionalProperties": false
+  "required": ["action", "url", "confirm_target", "reason"]
 }

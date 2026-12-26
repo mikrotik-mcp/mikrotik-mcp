@@ -31,6 +31,5 @@
       "type": "boolean"
     }
   },
-  "required": ["name", "auth_algorithms", "enc_algorithms", "pfs_group", "disabled"],
-  "additionalProperties": false
+  "required": ["name"]
 }

@@ -22,6 +22,5 @@
       "type": "boolean"
     }
   },
-  "required": ["interface", "mpls_mtu", "disabled"],
-  "additionalProperties": false
+  "required": ["interface"]
 }

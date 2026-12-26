@@ -20,6 +20,5 @@
       "type": "string"
     }
   },
-  "required": ["ip"],
-  "additionalProperties": false
+  "required": ["ip"]
 }

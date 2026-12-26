@@ -35,6 +35,5 @@
       "type": "boolean"
     }
   },
-  "required": ["name", "interface", "mode", "disabled"],
-  "additionalProperties": false
+  "required": ["name", "interface"]
 }

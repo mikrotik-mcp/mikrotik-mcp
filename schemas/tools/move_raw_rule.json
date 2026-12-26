@@ -12,6 +12,5 @@
       "description": "Target rule ID to place this rule before"
     }
   },
-  "required": ["rule_id", "destination"],
-  "additionalProperties": false
+  "required": ["rule_id", "destination"]
 }

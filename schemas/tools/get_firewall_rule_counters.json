@@ -35,6 +35,5 @@
       "minLength": 1
     }
   },
-  "required": ["family", "table"],
-  "additionalProperties": false
+  "required": ["table"]
 }

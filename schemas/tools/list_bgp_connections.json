@@ -7,6 +7,5 @@
       "description": "Substring match on connection name",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

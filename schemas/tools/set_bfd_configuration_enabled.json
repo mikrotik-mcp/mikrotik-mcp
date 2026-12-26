@@ -11,6 +11,5 @@
       "type": "boolean"
     }
   },
-  "required": ["config_id", "enabled"],
-  "additionalProperties": false
+  "required": ["config_id", "enabled"]
 }

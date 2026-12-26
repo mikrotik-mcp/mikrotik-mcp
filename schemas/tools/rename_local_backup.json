@@ -12,6 +12,5 @@
       "description": "Desired filename (an `.rsc` suffix is added if missing)."
     }
   },
-  "required": ["name", "new_name"],
-  "additionalProperties": false
+  "required": ["name", "new_name"]
 }

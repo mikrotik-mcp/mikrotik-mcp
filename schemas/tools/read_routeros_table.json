@@ -214,6 +214,5 @@
       "type": "boolean"
     }
   },
-  "required": ["menu", "offset", "limit", "count_only"],
-  "additionalProperties": false
+  "required": ["menu"]
 }

@@ -33,7 +33,5 @@
       "description": "Preview fix commands without applying (default: true). Set false to apply.",
       "type": "boolean"
     }
-  },
-  "required": ["dry_run"],
-  "additionalProperties": false
+  }
 }

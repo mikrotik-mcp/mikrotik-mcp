@@ -21,7 +21,5 @@
       "description": "Only entries flagged as routers",
       "type": "boolean"
     }
-  },
-  "required": ["router_only"],
-  "additionalProperties": false
+  }
 }

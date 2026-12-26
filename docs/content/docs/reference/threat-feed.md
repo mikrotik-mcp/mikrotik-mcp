@@ -18,10 +18,10 @@ Subscribes the router to an external threat-intelligence IP feed: installs a `/s
 | -------------- | -------- | ---------------------------------------------------------------------------------------------- |
 | `name`         | Yes      | Short feed id, e.g. 'spamhaus-drop' `{"type":"string","pattern":"^[A-Za-z0-9][\\w.-]{0,40}$"}` |
 | `url`          | Yes      | HTTPS URL of a RouterOS .rsc address-list file `{"type":"string"}`                             |
-| `address_list` | Yes      | Address-list to populate `{"default":"threat-blocklist","type":"string"}`                      |
-| `interval`     | Yes      | How often to refresh the feed `{"default":"1h","type":"string"}`                               |
-| `drop`         | Yes      | Also add a raw drop rule for the address-list `{"default":true,"type":"boolean"}`              |
-| `apply`        | Yes      | false = preview (default); true = install `{"default":false,"type":"boolean"}`                 |
+| `address_list` | No       | Address-list to populate `{"default":"threat-blocklist","type":"string"}`                      |
+| `interval`     | No       | How often to refresh the feed `{"default":"1h","type":"string"}`                               |
+| `drop`         | No       | Also add a raw drop rule for the address-list `{"default":true,"type":"boolean"}`              |
+| `apply`        | No       | false = preview (default); true = install `{"default":false,"type":"boolean"}`                 |
 
 ## remove_threat_feed
 

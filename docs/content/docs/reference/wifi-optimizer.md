@@ -16,5 +16,5 @@ Runs an RF survey on a wireless radio (`/interface wireless frequency-monitor`, 
 | Parameter   | Required | Definition                                                                               |
 | ----------- | -------- | ---------------------------------------------------------------------------------------- |
 | `interface` | Yes      | Wireless interface, e.g. 'wlan1' `{"type":"string"}`                                     |
-| `duration`  | Yes      | Survey duration in seconds `{"default":"5","type":"string"}`                             |
-| `apply`     | Yes      | false = survey & recommend (default); true = set it `{"default":false,"type":"boolean"}` |
+| `duration`  | No       | Survey duration in seconds `{"default":"5","type":"string"}`                             |
+| `apply`     | No       | false = survey & recommend (default); true = set it `{"default":false,"type":"boolean"}` |

@@ -20,6 +20,5 @@
       "type": "string"
     }
   },
-  "required": ["action"],
-  "additionalProperties": false
+  "required": ["action"]
 }

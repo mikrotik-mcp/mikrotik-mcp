@@ -29,7 +29,7 @@ prefix_hint: hint the desired delegated prefix, e.g. '::/56'.
 | Parameter                | Required | Definition                                                                                           |
 | ------------------------ | -------- | ---------------------------------------------------------------------------------------------------- |
 | `interface`              | Yes      | `{"type":"string"}`                                                                                  |
-| `request`                | Yes      | `{"default":"prefix","type":"string","enum":["address","prefix","address,prefix"]}`                  |
+| `request`                | No       | `{"default":"prefix","type":"string","enum":["address","prefix","address,prefix"]}`                  |
 | `pool_name`              | No       | Name of the IPv6 pool to expose the delegated prefix as `{"type":"string"}`                          |
 | `pool_prefix_length`     | No       | Prefix length carved from the delegated pool, e.g. 64 `{"type":"integer","minimum":1,"maximum":128}` |
 | `prefix_hint`            | No       | Hint the desired delegated prefix, e.g. '::/56' `{"type":"string"}`                                  |
@@ -42,7 +42,7 @@ prefix_hint: hint the desired delegated prefix, e.g. '::/56'.
 | `custom_duid`            | No       | Override the DUID with a custom hex value, e.g. '0x00010001...' `{"type":"string"}`                  |
 | `script`                 | No       | RouterOS script run on lease bind/release/renew events `{"type":"string"}`                           |
 | `comment`                | No       | `{"type":"string"}`                                                                                  |
-| `disabled`               | Yes      | `{"default":false,"type":"boolean"}`                                                                 |
+| `disabled`               | No       | `{"default":false,"type":"boolean"}`                                                                 |
 
 ## list_ipv6_dhcp_clients
 
@@ -54,8 +54,8 @@ Lists all IPv6 DHCP clients (`/ipv6 dhcp-client`) configured on the router — e
 | ------------------ | -------- | ---------------------------------------------------------------------- |
 | `interface_filter` | No       | `{"type":"string"}`                                                    |
 | `status_filter`    | No       | Match status, e.g. 'bound', 'searching', 'stopped' `{"type":"string"}` |
-| `disabled_only`    | Yes      | `{"default":false,"type":"boolean"}`                                   |
-| `invalid_only`     | Yes      | `{"default":false,"type":"boolean"}`                                   |
+| `disabled_only`    | No       | `{"default":false,"type":"boolean"}`                                   |
+| `invalid_only`     | No       | `{"default":false,"type":"boolean"}`                                   |
 
 ## get_ipv6_dhcp_client
 

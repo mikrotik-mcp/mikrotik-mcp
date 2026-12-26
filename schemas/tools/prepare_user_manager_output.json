@@ -65,8 +65,11 @@
     "confirm_target": {
       "type": "string",
       "description": "Repeat report, voucher ID username, or batch prefix count, separated by spaces."
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["request", "confirm_target"],
-  "additionalProperties": false
+  "required": ["request", "confirm_target", "reason"]
 }

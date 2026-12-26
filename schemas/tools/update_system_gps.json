@@ -21,6 +21,5 @@
     "set_system_time": {
       "type": "boolean"
     }
-  },
-  "additionalProperties": false
+  }
 }

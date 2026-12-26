@@ -82,6 +82,5 @@
       "type": "boolean"
     }
   },
-  "required": ["name", "target", "disabled"],
-  "additionalProperties": false
+  "required": ["name", "target"]
 }

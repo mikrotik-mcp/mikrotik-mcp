@@ -7,6 +7,5 @@
       "description": "Only users of this WireGuard interface",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

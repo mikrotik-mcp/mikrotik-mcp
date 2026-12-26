@@ -77,12 +77,13 @@ No tool-specific parameters.
 
 Steers ONE weak client toward a better AP. `mode=hard` installs an access-list signal-range REJECT on the client's current radio so it re-associates on a neighbor it hears stronger (can briefly disconnect it). `mode=soft` is 802.11k/v-only and installs no rule (advisory — enable steering via enable_capsman_ft). ADVISORY: RouterOS has no force-move, so the client ultimately decides. DRY RUN unless confirm=true. Snapshots first and applies inside Safe Mode (auto-revert on lockout). Idempotent — a re-run for the same MAC adds nothing.
 
-| Parameter          | Required | Definition                                                                                                                |
-| ------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `mac`              | Yes      | Client MAC address to steer. `{"type":"string","minLength":1}`                                                            |
-| `mode`             | Yes      | hard = signal-range reject; soft = k/v only (no write). `{"default":"hard","type":"string","enum":["soft","hard"]}`       |
-| `reject_above_dbm` | No       | dBm ceiling of the reject band for hard mode (default -70). `{"type":"integer","minimum":-9007199254740991,"maximum":-1}` |
-| `confirm`          | No       | Must be true to write; omit for a dry-run preview. `{"type":"boolean","const":true}`                                      |
+| Parameter          | Required | Definition                                                                                                                                                                        |
+| ------------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mac`              | Yes      | Client MAC address to steer. `{"type":"string","minLength":1}`                                                                                                                    |
+| `mode`             | No       | hard = signal-range reject; soft = k/v only (no write). `{"default":"hard","type":"string","enum":["soft","hard"]}`                                                               |
+| `reject_above_dbm` | No       | dBm ceiling of the reject band for hard mode (default -70). `{"type":"integer","minimum":-9007199254740991,"maximum":-1}`                                                         |
+| `confirm`          | No       | Must be true to write; omit for a dry-run preview. `{"type":"boolean","const":true}`                                                                                              |
+| `reason`           | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## apply_capsman_load_balance
 
@@ -90,9 +91,10 @@ Steers ONE weak client toward a better AP. `mode=hard` installs an access-list s
 
 Applies a resource-aware rebalance: for each overloaded / CPU-constrained radio that has an adjacent radio with spare capacity, installs a connect-priority nudge so NEW clients prefer the idle neighbor (gentle — does not disconnect existing clients). ADVISORY. DRY RUN unless confirm=true. Snapshots first, applies inside Safe Mode. Idempotent. Preview the plan with audit_capsman_load first.
 
-| Parameter | Required | Definition                                                                           |
-| --------- | -------- | ------------------------------------------------------------------------------------ |
-| `confirm` | No       | Must be true to write; omit for a dry-run preview. `{"type":"boolean","const":true}` |
+| Parameter | Required | Definition                                                                                                                                                                        |
+| --------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `confirm` | No       | Must be true to write; omit for a dry-run preview. `{"type":"boolean","const":true}`                                                                                              |
+| `reason`  | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## apply_capsman_channel_plan
 
@@ -100,10 +102,11 @@ Applies a resource-aware rebalance: for each overloaded / CPU-constrained radio 
 
 Applies the proposed non-overlapping manual channel plan (from audit_capsman_coverage) to the managed radios by setting each radio's frequency — resolving co-channel conflicts. Optionally scope to specific radios with `radio_ids`. DRY RUN unless confirm=true. Snapshots first, applies inside Safe Mode; idempotent (radios already on the target channel are skipped). v7 `/interface wifi` only — on legacy `/caps-man` the channel lives in named channel objects, so edit those manually (the audit still shows the plan).
 
-| Parameter   | Required | Definition                                                                                                  |
-| ----------- | -------- | ----------------------------------------------------------------------------------------------------------- |
-| `radio_ids` | No       | Only re-channel these radio ids. Omit to apply the whole plan. `{"type":"array","items":{"type":"string"}}` |
-| `confirm`   | No       | Must be true to write; omit for a dry-run preview. `{"type":"boolean","const":true}`                        |
+| Parameter   | Required | Definition                                                                                                                                                                        |
+| ----------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `radio_ids` | No       | Only re-channel these radio ids. Omit to apply the whole plan. `{"type":"array","items":{"type":"string"}}`                                                                       |
+| `confirm`   | No       | Must be true to write; omit for a dry-run preview. `{"type":"boolean","const":true}`                                                                                              |
+| `reason`    | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## enable_capsman_ft
 
@@ -111,11 +114,12 @@ Applies the proposed non-overlapping manual channel plan (from audit_capsman_cov
 
 Enables 802.11r fast-transition on the CAPsMAN security configs, converging every one on a SINGLE shared `ft-mobility-domain` (so roaming between floors is seamless and consistent) — fixing the ft-off and ft-domain-mismatch findings. Scope with `config_names`; set the domain with `mobility_domain` (default: the existing domain, else 0001). Note: enabling FT changes the SSID's roaming behaviour and briefly re-keys clients. DRY RUN unless confirm=true. Snapshots first, applies inside Safe Mode; idempotent. 802.11k/v steering is configured separately.
 
-| Parameter         | Required | Definition                                                                                              |
-| ----------------- | -------- | ------------------------------------------------------------------------------------------------------- |
-| `config_names`    | No       | Only enable FT on these security configs. Omit for all. `{"type":"array","items":{"type":"string"}}`    |
-| `mobility_domain` | No       | Shared ft-mobility-domain to converge on. Omit to adopt the existing one (or 0001). `{"type":"string"}` |
-| `confirm`         | No       | Must be true to write; omit for a dry-run preview. `{"type":"boolean","const":true}`                    |
+| Parameter         | Required | Definition                                                                                                                                                                        |
+| ----------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `config_names`    | No       | Only enable FT on these security configs. Omit for all. `{"type":"array","items":{"type":"string"}}`                                                                              |
+| `mobility_domain` | No       | Shared ft-mobility-domain to converge on. Omit to adopt the existing one (or 0001). `{"type":"string"}`                                                                           |
+| `confirm`         | No       | Must be true to write; omit for a dry-run preview. `{"type":"boolean","const":true}`                                                                                              |
+| `reason`          | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## setup_capsman_ha
 
@@ -123,10 +127,11 @@ Enables 802.11r fast-transition on the CAPsMAN security configs, converging ever
 
 Hardens CAPsMAN redundancy. Applies what THIS manager can safely do — enable require-peer-certificate (so a rogue manager can't adopt your CAPs) — and returns the exact manual, multi-device steps to finish HA (stand up a second manager with the same certificate, point every CAP at both managers). Standing up the backup + editing each CAP is inherently multi-device, so it is NOT auto-applied. HIGHEST blast radius — DRY RUN unless confirm=true; snapshots first, applies inside Safe Mode. Requires a `reason`.
 
-| Parameter                | Required | Definition                                                                            |
-| ------------------------ | -------- | ------------------------------------------------------------------------------------- |
-| `backup_manager_address` | No       | Address of the (planned) backup manager, woven into the guidance. `{"type":"string"}` |
-| `confirm`                | No       | Must be true to write; omit for a dry-run preview. `{"type":"boolean","const":true}`  |
+| Parameter                | Required | Definition                                                                                                                                                                        |
+| ------------------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `backup_manager_address` | No       | Address of the (planned) backup manager, woven into the guidance. `{"type":"string"}`                                                                                             |
+| `confirm`                | No       | Must be true to write; omit for a dry-run preview. `{"type":"boolean","const":true}`                                                                                              |
+| `reason`                 | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## apply_capsman_fixes
 
@@ -134,7 +139,8 @@ Hardens CAPsMAN redundancy. Applies what THIS manager can safely do — enable r
 
 Applies specific finding_ids from a prior run_capsman_audit, dispatching each to its remediation in a SAFE order (coverage/channel-plan → load-balance → steer → FT → HA), all wrapped in ONE snapshot + ONE Safe-Mode session. Returns the applied commands + snapshot id. DRY RUN unless confirm=true. NEVER a blanket 'fix everything' — pass explicit finding_ids from an audit. Steering/balancing remain advisory; HA require-cert is applied but the multi-device HA steps are not.
 
-| Parameter     | Required | Definition                                                                                                                         |
-| ------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `finding_ids` | Yes      | Explicit finding_id(s) from a prior run_capsman_audit. No blanket apply. `{"minItems":1,"type":"array","items":{"type":"string"}}` |
-| `confirm`     | No       | Must be true to write; omit for a dry-run preview. `{"type":"boolean","const":true}`                                               |
+| Parameter     | Required | Definition                                                                                                                                                                        |
+| ------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `finding_ids` | Yes      | Explicit finding_id(s) from a prior run_capsman_audit. No blanket apply. `{"minItems":1,"type":"array","items":{"type":"string"}}`                                                |
+| `confirm`     | No       | Must be true to write; omit for a dry-run preview. `{"type":"boolean","const":true}`                                                                                              |
+| `reason`      | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |

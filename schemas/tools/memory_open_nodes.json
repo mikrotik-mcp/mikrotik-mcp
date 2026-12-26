@@ -12,6 +12,5 @@
       "description": "Exact entity names to retrieve"
     }
   },
-  "required": ["names"],
-  "additionalProperties": false
+  "required": ["names"]
 }

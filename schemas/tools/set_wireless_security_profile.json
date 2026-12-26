@@ -12,6 +12,5 @@
       "minLength": 1
     }
   },
-  "required": ["interface_name", "security_profile"],
-  "additionalProperties": false
+  "required": ["interface_name", "security_profile"]
 }

@@ -35,6 +35,5 @@
       "type": "boolean"
     }
   },
-  "required": ["name", "interface", "traffic", "trigger", "threshold", "disabled"],
-  "additionalProperties": false
+  "required": ["name", "interface", "traffic", "trigger", "threshold"]
 }

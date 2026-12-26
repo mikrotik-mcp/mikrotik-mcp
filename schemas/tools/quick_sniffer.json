@@ -27,8 +27,11 @@
     },
     "confirm": {
       "type": "boolean"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["interface", "seconds", "rows", "direction", "confirm"],
-  "additionalProperties": false
+  "required": ["interface", "confirm", "reason"]
 }

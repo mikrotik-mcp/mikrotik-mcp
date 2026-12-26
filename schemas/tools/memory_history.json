@@ -9,6 +9,5 @@
       "maximum": 9007199254740991
     }
   },
-  "required": ["id"],
-  "additionalProperties": false
+  "required": ["id"]
 }

@@ -22,7 +22,5 @@
       "description": "Free-text comment for the rule",
       "type": "string"
     }
-  },
-  "required": ["simple_queue"],
-  "additionalProperties": false
+  }
 }

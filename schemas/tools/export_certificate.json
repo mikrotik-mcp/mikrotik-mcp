@@ -13,6 +13,5 @@
       "description": "New filename without extension or directory"
     }
   },
-  "required": ["name", "file_name"],
-  "additionalProperties": false
+  "required": ["name", "file_name"]
 }

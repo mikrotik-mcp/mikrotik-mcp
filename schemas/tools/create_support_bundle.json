@@ -36,6 +36,5 @@
       "type": "boolean"
     }
   },
-  "required": ["since", "until", "cases", "includeEvents", "includeSnapshots", "includeChecks"],
-  "additionalProperties": false
+  "required": ["since", "until"]
 }

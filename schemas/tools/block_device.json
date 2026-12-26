@@ -12,6 +12,5 @@
       "type": "string"
     }
   },
-  "required": ["mac"],
-  "additionalProperties": false
+  "required": ["mac"]
 }

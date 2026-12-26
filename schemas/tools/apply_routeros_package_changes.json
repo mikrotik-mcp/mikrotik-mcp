@@ -15,8 +15,11 @@
     "confirm_reboot": {
       "type": "boolean",
       "const": true
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["packages", "confirm_reboot"],
-  "additionalProperties": false
+  "required": ["packages", "confirm_reboot", "reason"]
 }

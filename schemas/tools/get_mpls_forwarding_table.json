@@ -12,7 +12,5 @@
       "description": "Also include local and remote LDP bindings",
       "type": "boolean"
     }
-  },
-  "required": ["include_bindings"],
-  "additionalProperties": false
+  }
 }

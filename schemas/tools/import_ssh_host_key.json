@@ -10,8 +10,11 @@
     "public_key_file": {
       "description": "Public-key filename on the device (e.g. 'host_key.pub'), if required.",
       "type": "string"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["private_key_file"],
-  "additionalProperties": false
+  "required": ["private_key_file", "reason"]
 }

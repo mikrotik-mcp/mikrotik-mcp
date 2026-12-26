@@ -24,7 +24,7 @@ Adds an IPv6 address or prefix to a named group (`/ipv6 firewall address-list`) 
 | `address`  | Yes      | IPv6 address or prefix to add, e.g. '2001:db8::1' or '2001:db8::/32' `{"type":"string"}` |
 | `timeout`  | No       | Auto-remove timeout, e.g. '1d00:00:00' `{"type":"string"}`                               |
 | `comment`  | No       | `{"type":"string"}`                                                                      |
-| `disabled` | Yes      | `{"default":false,"type":"boolean"}`                                                     |
+| `disabled` | No       | `{"default":false,"type":"boolean"}`                                                     |
 
 ## list_ipv6_address_lists
 
@@ -36,7 +36,7 @@ Lists all IPv6 firewall address-list entries (`/ipv6 firewall address-list`) —
 | ---------------- | -------- | ------------------------------------------------------------------------ |
 | `list_filter`    | No       | Partial list-name match `{"type":"string"}`                              |
 | `address_filter` | No       | Partial address match `{"type":"string"}`                                |
-| `dynamic_only`   | Yes      | Only show dynamically-added entries `{"default":false,"type":"boolean"}` |
+| `dynamic_only`   | No       | Only show dynamically-added entries `{"default":false,"type":"boolean"}` |
 
 ## get_ipv6_address_list_entry
 

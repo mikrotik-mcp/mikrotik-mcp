@@ -129,7 +129,7 @@ Creates a PPP secret — a VPN user credential (`/ppp secret add`) — used by t
 | ----------------- | -------- | --------------------------------------------------------------------------------------------------------------------- |
 | `name`            | Yes      | Username for the secret `{"type":"string"}`                                                                           |
 | `password`        | Yes      | Password for the secret `{"type":"string"}`                                                                           |
-| `service`         | Yes      | Service this secret applies to `{"default":"any","type":"string","enum":["any","l2tp","pptp","sstp","ovpn","pppoe"]}` |
+| `service`         | No       | Service this secret applies to `{"default":"any","type":"string","enum":["any","l2tp","pptp","sstp","ovpn","pppoe"]}` |
 | `profile`         | No       | `{"type":"string"}`                                                                                                   |
 | `local_address`   | No       | `{"type":"string"}`                                                                                                   |
 | `remote_address`  | No       | `{"type":"string"}`                                                                                                   |
@@ -138,7 +138,7 @@ Creates a PPP secret — a VPN user credential (`/ppp secret add`) — used by t
 | `limit_bytes_in`  | No       | Max bytes the client may upload `{"type":"integer","minimum":0,"maximum":9007199254740991}`                           |
 | `limit_bytes_out` | No       | Max bytes the client may download `{"type":"integer","minimum":0,"maximum":9007199254740991}`                         |
 | `comment`         | No       | `{"type":"string"}`                                                                                                   |
-| `disabled`        | Yes      | `{"default":false,"type":"boolean"}`                                                                                  |
+| `disabled`        | No       | `{"default":false,"type":"boolean"}`                                                                                  |
 
 ## list_ppp_secrets
 
@@ -204,7 +204,7 @@ Lists currently connected PPP sessions (`/ppp active print`) — L2TP, PPTP, SST
 | ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `name_filter`    | No       | Partial username match `{"type":"string"}`                                                                                      |
 | `service_filter` | No       | Filter by PPP service type, e.g. 'ovpn', 'l2tp', 'pppoe' `{"type":"string","enum":["any","l2tp","pptp","sstp","ovpn","pppoe"]}` |
-| `detail`         | Yes      | Include full detail fields (session-id, caller-id, encoding, etc.) `{"default":false,"type":"boolean"}`                         |
+| `detail`         | No       | Include full detail fields (session-id, caller-id, encoding, etc.) `{"default":false,"type":"boolean"}`                         |
 
 ## get_ppp_aaa
 

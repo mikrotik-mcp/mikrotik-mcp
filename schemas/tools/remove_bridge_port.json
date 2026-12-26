@@ -8,6 +8,5 @@
       "description": "Interface to remove from the bridge"
     }
   },
-  "required": ["interface"],
-  "additionalProperties": false
+  "required": ["interface"]
 }

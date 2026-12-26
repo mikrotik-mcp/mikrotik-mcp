@@ -7,6 +7,5 @@
       "description": "Optional w60g interface name to read live RSSI/MCS/distance",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

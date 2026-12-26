@@ -20,6 +20,5 @@
       "type": "boolean"
     }
   },
-  "required": ["target", "count", "use_dns"],
-  "additionalProperties": false
+  "required": ["target"]
 }

@@ -16,6 +16,5 @@
       "description": "Explicitly confirm ending this connection"
     }
   },
-  "required": ["family", "connection_id", "confirm"],
-  "additionalProperties": false
+  "required": ["family", "connection_id", "confirm"]
 }

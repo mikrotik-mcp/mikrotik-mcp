@@ -18,8 +18,11 @@
     "confirm_target": {
       "description": "Repeat action, source and destination separated by spaces.",
       "type": "string"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["action", "source", "destination"],
-  "additionalProperties": false
+  "required": ["action", "source", "destination", "reason"]
 }

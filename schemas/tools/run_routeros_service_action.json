@@ -42,8 +42,11 @@
     "confirm_action": {
       "description": "Repeat the exact operation after operator approval. Omit for a local preview.",
       "type": "string"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["action"],
-  "additionalProperties": false
+  "required": ["action", "reason"]
 }

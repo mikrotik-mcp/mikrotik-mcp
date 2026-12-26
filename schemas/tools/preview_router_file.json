@@ -27,6 +27,5 @@
       "maximum": 4096
     }
   },
-  "required": ["mode"],
-  "additionalProperties": false
+  "required": ["mode"]
 }

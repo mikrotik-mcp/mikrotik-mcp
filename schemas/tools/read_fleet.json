@@ -126,7 +126,6 @@
           "maximum": 250
         }
       },
-      "required": ["direction", "limit"],
       "additionalProperties": false
     },
     "jq_filter": {
@@ -136,6 +135,5 @@
       "maxLength": 400
     }
   },
-  "required": ["tool", "targets", "arguments"],
-  "additionalProperties": false
+  "required": ["tool", "targets"]
 }

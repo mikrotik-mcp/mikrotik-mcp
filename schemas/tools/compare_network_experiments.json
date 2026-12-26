@@ -51,11 +51,9 @@
             }
           }
         },
-        "required": ["name", "samples"],
-        "additionalProperties": false
+        "required": ["name", "samples"]
       }
     }
   },
-  "required": ["metric", "repetitions", "variants"],
-  "additionalProperties": false
+  "required": ["metric", "repetitions", "variants"]
 }

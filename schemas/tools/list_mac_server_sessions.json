@@ -6,6 +6,5 @@
     "interface_filter": {
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

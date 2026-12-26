@@ -8,6 +8,5 @@
       "description": "Name of the logging action to remove"
     }
   },
-  "required": ["name"],
-  "additionalProperties": false
+  "required": ["name"]
 }

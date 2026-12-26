@@ -8,6 +8,5 @@
       "description": "Collector address of the target to remove"
     }
   },
-  "required": ["dst_address"],
-  "additionalProperties": false
+  "required": ["dst_address"]
 }

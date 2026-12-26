@@ -23,8 +23,7 @@
             "description": "Interfaces in this zone"
           }
         },
-        "required": ["name", "interfaces"],
-        "additionalProperties": false
+        "required": ["name", "interfaces"]
       }
     },
     "policies": {
@@ -61,8 +60,7 @@
             "maxLength": 60
           }
         },
-        "required": ["from", "to", "action"],
-        "additionalProperties": false
+        "required": ["from", "to"]
       }
     },
     "protect_router": {
@@ -76,6 +74,5 @@
       "type": "boolean"
     }
   },
-  "required": ["zones", "policies", "protect_router", "apply"],
-  "additionalProperties": false
+  "required": ["zones"]
 }

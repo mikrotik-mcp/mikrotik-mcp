@@ -9,6 +9,5 @@
     "interface": {
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

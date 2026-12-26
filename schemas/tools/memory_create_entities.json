@@ -25,12 +25,10 @@
             }
           }
         },
-        "required": ["name", "entityType"],
-        "additionalProperties": false
+        "required": ["name", "entityType"]
       },
       "description": "Entities to create"
     }
   },
-  "required": ["entities"],
-  "additionalProperties": false
+  "required": ["entities"]
 }

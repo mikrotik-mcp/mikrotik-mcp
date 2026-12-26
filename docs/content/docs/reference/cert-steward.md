@@ -16,7 +16,7 @@ Scans every certificate in the device store (`/certificate print detail`) and re
 
 | Parameter          | Required | Definition                                                                                                                                   |
 | ------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `warn_within_days` | Yes      | Flag certificates expiring within this many days as 'expiring soon' `{"default":30,"type":"integer","minimum":1,"maximum":9007199254740991}` |
+| `warn_within_days` | No       | Flag certificates expiring within this many days as 'expiring soon' `{"default":30,"type":"integer","minimum":1,"maximum":9007199254740991}` |
 
 ## request_letsencrypt_certificate
 

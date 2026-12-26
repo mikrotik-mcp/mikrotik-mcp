@@ -17,6 +17,5 @@
       "type": "boolean"
     }
   },
-  "required": ["id", "rollbackId", "confirm"],
-  "additionalProperties": false
+  "required": ["id", "rollbackId", "confirm"]
 }

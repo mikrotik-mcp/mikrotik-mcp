@@ -35,6 +35,5 @@
       "type": "boolean"
     }
   },
-  "required": ["name", "on_event", "disabled"],
-  "additionalProperties": false
+  "required": ["name", "on_event"]
 }

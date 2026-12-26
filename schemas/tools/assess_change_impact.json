@@ -33,8 +33,7 @@
             "type": "boolean"
           }
         },
-        "required": ["name", "kind", "requires"],
-        "additionalProperties": false
+        "required": ["name", "kind", "requires"]
       }
     },
     "changes": {
@@ -71,11 +70,9 @@
             "enum": ["pass", "fail", "unknown"]
           }
         },
-        "required": ["name", "result"],
-        "additionalProperties": false
+        "required": ["name", "result"]
       }
     }
   },
-  "required": ["nodes", "changes", "backupVerified", "rollbackReady", "checks"],
-  "additionalProperties": false
+  "required": ["nodes", "changes", "checks"]
 }

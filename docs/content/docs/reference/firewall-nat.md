@@ -88,8 +88,8 @@ Creates an IPv4 NAT rule (`/ip firewall nat add`) — the address-translation ta
 | `to_addresses`              | No       | Single IP or range e.g. "10.0.0.1" or "10.0.0.1-10.0.0.10" `{"type":"string"}`             |
 | `to_ports`                  | No       | Single port or range e.g. "8080" or "8080-8090" `{"type":"string"}`                        |
 | `comment`                   | No       | `{"type":"string"}`                                                                        |
-| `disabled`                  | Yes      | `{"default":false,"type":"boolean"}`                                                       |
-| `log`                       | Yes      | `{"default":false,"type":"boolean"}`                                                       |
+| `disabled`                  | No       | `{"default":false,"type":"boolean"}`                                                       |
+| `log`                       | No       | `{"default":false,"type":"boolean"}`                                                       |
 | `log_prefix`                | No       | `{"type":"string"}`                                                                        |
 | `place_before`              | No       | Rule number or ID (*N) to insert before e.g. "0" or "*3" `{"type":"string"}`               |
 
@@ -109,9 +109,9 @@ Lists IPv4 NAT rules (`/ip firewall nat print`) — returns all srcnat and dstna
 | `protocol_filter`    | No       | `{"type":"string"}`                                                                                                 |
 | `interface_filter`   | No       | `{"type":"string"}`                                                                                                 |
 | `comment_filter`     | No       | Partial comment match (regex/substring) `{"type":"string"}`                                                         |
-| `disabled_only`      | Yes      | `{"default":false,"type":"boolean"}`                                                                                |
-| `invalid_only`       | Yes      | `{"default":false,"type":"boolean"}`                                                                                |
-| `show_ids`           | Yes      | Include stable RouterOS `.id` values (`show-ids`) for update/move/place-before `{"default":false,"type":"boolean"}` |
+| `disabled_only`      | No       | `{"default":false,"type":"boolean"}`                                                                                |
+| `invalid_only`       | No       | `{"default":false,"type":"boolean"}`                                                                                |
+| `show_ids`           | No       | Include stable RouterOS `.id` values (`show-ids`) for update/move/place-before `{"default":false,"type":"boolean"}` |
 
 ## get_nat_rule
 

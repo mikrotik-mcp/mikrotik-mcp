@@ -8,6 +8,5 @@
       "description": "The policy id used when installing"
     }
   },
-  "required": ["name"],
-  "additionalProperties": false
+  "required": ["name"]
 }

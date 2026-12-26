@@ -151,6 +151,5 @@
       "type": "boolean"
     }
   },
-  "required": ["name", "remote_address", "disabled"],
-  "additionalProperties": false
+  "required": ["name", "remote_address"]
 }

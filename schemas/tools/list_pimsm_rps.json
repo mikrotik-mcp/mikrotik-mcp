@@ -2,6 +2,5 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "list_pimsm_rps",
   "type": "object",
-  "properties": {},
-  "additionalProperties": false
+  "properties": {}
 }

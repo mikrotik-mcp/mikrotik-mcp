@@ -8,6 +8,5 @@
       "description": "Disk slot, e.g. 'nvme1', 'usb1'"
     }
   },
-  "required": ["slot"],
-  "additionalProperties": false
+  "required": ["slot"]
 }

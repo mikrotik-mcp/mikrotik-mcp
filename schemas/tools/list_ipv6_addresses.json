@@ -21,7 +21,5 @@
       "default": false,
       "type": "boolean"
     }
-  },
-  "required": ["disabled_only", "dynamic_only", "link_local_only"],
-  "additionalProperties": false
+  }
 }

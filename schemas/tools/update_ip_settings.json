@@ -74,6 +74,5 @@
       "description": "Use loose TCP connection tracking state checks.",
       "type": "boolean"
     }
-  },
-  "additionalProperties": false
+  }
 }

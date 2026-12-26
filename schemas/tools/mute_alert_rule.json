@@ -13,6 +13,5 @@
       "type": "string"
     }
   },
-  "required": ["id", "duration"],
-  "additionalProperties": false
+  "required": ["id"]
 }

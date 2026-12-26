@@ -20,6 +20,5 @@
       "type": "boolean"
     }
   },
-  "required": ["name", "fib", "disabled"],
-  "additionalProperties": false
+  "required": ["name"]
 }

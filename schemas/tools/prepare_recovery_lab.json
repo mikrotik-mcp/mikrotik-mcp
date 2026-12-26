@@ -18,6 +18,5 @@
       "enum": ["restore", "upgrade"]
     }
   },
-  "required": ["snapshotId", "version", "mode"],
-  "additionalProperties": false
+  "required": ["snapshotId", "version"]
 }

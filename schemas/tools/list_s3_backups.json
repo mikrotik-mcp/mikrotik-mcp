@@ -14,7 +14,5 @@
       "minimum": 1,
       "maximum": 1000
     }
-  },
-  "required": ["max_keys"],
-  "additionalProperties": false
+  }
 }

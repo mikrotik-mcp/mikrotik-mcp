@@ -8,6 +8,5 @@
       "description": "Username of the active session to disconnect"
     }
   },
-  "required": ["name"],
-  "additionalProperties": false
+  "required": ["name"]
 }

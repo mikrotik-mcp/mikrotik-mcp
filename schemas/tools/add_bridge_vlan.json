@@ -27,6 +27,5 @@
       "type": "boolean"
     }
   },
-  "required": ["bridge", "vlan_ids"],
-  "additionalProperties": false
+  "required": ["bridge", "vlan_ids"]
 }

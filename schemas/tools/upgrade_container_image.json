@@ -30,6 +30,5 @@
       "type": "boolean"
     }
   },
-  "required": ["name", "stop", "accept_data_loss", "apply"],
-  "additionalProperties": false
+  "required": ["name"]
 }

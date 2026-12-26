@@ -37,11 +37,9 @@
             "maxLength": 120
           }
         },
-        "required": ["target", "at", "rule", "severity"],
-        "additionalProperties": false
+        "required": ["target", "at", "rule", "severity"]
       }
     }
   },
-  "required": ["windowSeconds", "alerts"],
-  "additionalProperties": false
+  "required": ["alerts"]
 }

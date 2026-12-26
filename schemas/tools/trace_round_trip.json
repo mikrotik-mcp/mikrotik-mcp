@@ -21,8 +21,7 @@
             "maxLength": 128
           }
         },
-        "required": ["device", "id"],
-        "additionalProperties": false
+        "required": ["device", "id"]
       }
     },
     "forward": {
@@ -48,8 +47,7 @@
             "maxLength": 128
           }
         },
-        "required": ["device", "ingress", "egress"],
-        "additionalProperties": false
+        "required": ["device", "ingress", "egress"]
       }
     },
     "reverse": {
@@ -75,8 +73,7 @@
             "maxLength": 128
           }
         },
-        "required": ["device", "ingress", "egress"],
-        "additionalProperties": false
+        "required": ["device", "ingress", "egress"]
       }
     },
     "packet": {
@@ -108,8 +105,7 @@
           "maximum": 65535
         }
       },
-      "required": ["srcAddress", "dstAddress", "protocol"],
-      "additionalProperties": false
+      "required": ["srcAddress", "dstAddress"]
     },
     "maxAgeSeconds": {
       "default": 900,
@@ -124,6 +120,5 @@
       "maximum": 3600
     }
   },
-  "required": ["snapshots", "forward", "reverse", "packet", "maxAgeSeconds", "maxSkewSeconds"],
-  "additionalProperties": false
+  "required": ["snapshots", "forward", "reverse", "packet"]
 }

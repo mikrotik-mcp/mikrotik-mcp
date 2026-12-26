@@ -8,6 +8,5 @@
       "description": "Routing table name to remove"
     }
   },
-  "required": ["name"],
-  "additionalProperties": false
+  "required": ["name"]
 }

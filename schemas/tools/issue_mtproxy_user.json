@@ -14,6 +14,5 @@
       "description": "Future RFC 3339 expiration within the configured maximum credential lifetime."
     }
   },
-  "required": ["username", "expiresAt"],
-  "additionalProperties": false
+  "required": ["username", "expiresAt"]
 }

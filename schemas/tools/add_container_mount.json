@@ -27,6 +27,5 @@
       "enum": ["ro", "rw", "ro,noexec", "rw,noexec"]
     }
   },
-  "required": ["src", "dst"],
-  "additionalProperties": false
+  "required": ["src", "dst"]
 }

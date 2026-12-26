@@ -8,6 +8,5 @@
       "description": "Session id, e.g. \"*1\""
     }
   },
-  "required": ["session_id"],
-  "additionalProperties": false
+  "required": ["session_id"]
 }

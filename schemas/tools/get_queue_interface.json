@@ -8,6 +8,5 @@
       "description": "Interface name (e.g. 'ether1') or RouterOS '.id'"
     }
   },
-  "required": ["interface_id"],
-  "additionalProperties": false
+  "required": ["interface_id"]
 }

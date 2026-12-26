@@ -78,6 +78,5 @@
       "type": "boolean"
     }
   },
-  "required": ["name", "interface", "user", "add_default_route", "use_peer_dns", "disabled"],
-  "additionalProperties": false
+  "required": ["name", "interface", "user"]
 }

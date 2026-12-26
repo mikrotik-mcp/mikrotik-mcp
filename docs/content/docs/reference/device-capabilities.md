@@ -33,4 +33,4 @@ Discover child menus, commands and argument names from RouterOS v7 /console insp
 
 | Parameter | Required | Definition                                                                                                    |
 | --------- | -------- | ------------------------------------------------------------------------------------------------------------- |
-| `path`    | Yes      | `{"default":"","type":"string","maxLength":180,"pattern":"^\\/?(?:[a-zA-Z0-9.-]+(?:[ /][a-zA-Z0-9.-]+)*)?$"}` |
+| `path`    | No       | `{"default":"","type":"string","maxLength":180,"pattern":"^\\/?(?:[a-zA-Z0-9.-]+(?:[ /][a-zA-Z0-9.-]+)*)?$"}` |

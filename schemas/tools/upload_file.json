@@ -12,6 +12,5 @@
       "description": "File bytes, base64-encoded (binary-safe)"
     }
   },
-  "required": ["filename", "content_base64"],
-  "additionalProperties": false
+  "required": ["filename", "content_base64"]
 }

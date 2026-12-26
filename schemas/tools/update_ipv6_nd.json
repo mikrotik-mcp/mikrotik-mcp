@@ -65,6 +65,5 @@
       "type": "boolean"
     }
   },
-  "required": ["nd_id"],
-  "additionalProperties": false
+  "required": ["nd_id"]
 }

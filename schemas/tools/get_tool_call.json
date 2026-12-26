@@ -11,6 +11,5 @@
       "description": "Full Tool call ID (UUID for new calls; legacy activity IDs are also accepted)."
     }
   },
-  "required": ["call_id"],
-  "additionalProperties": false
+  "required": ["call_id"]
 }

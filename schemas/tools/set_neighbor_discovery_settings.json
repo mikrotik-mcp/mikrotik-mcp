@@ -32,6 +32,5 @@
       "description": "Include the Port VLAN ID and VLAN Name TLVs in LLDP frames.",
       "type": "boolean"
     }
-  },
-  "additionalProperties": false
+  }
 }

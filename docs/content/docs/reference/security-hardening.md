@@ -133,10 +133,11 @@ No tool-specific parameters.
 
 Applies default-deny remediations by finding_id from a prior audit_firewall_default_deny run: inserts the canonical safe tail (accept established/related/untracked → drop invalid → final unconditional drop), and/or re-enables a specific disabled catch-all drop (a separate finding_id, since re-enabling a deliberately-disabled rule is a different risk than inserting a new tail). DRY RUN unless confirm=true. Snapshots first and runs inside Safe Mode (auto-revert on lockout). Idempotent: a re-run finds nothing to add.
 
-| Parameter     | Required | Definition                                                                                                                                  |
-| ------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `finding_ids` | Yes      | Specific finding_id(s) from a prior audit_firewall_default_deny run to remediate. `{"minItems":1,"type":"array","items":{"type":"string"}}` |
-| `confirm`     | Yes      | Must be true to write. false (default) returns a dry-run preview and changes nothing. `{"default":false,"type":"boolean"}`                  |
+| Parameter     | Required | Definition                                                                                                                                                                        |
+| ------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `finding_ids` | Yes      | Specific finding_id(s) from a prior audit_firewall_default_deny run to remediate. `{"minItems":1,"type":"array","items":{"type":"string"}}`                                       |
+| `confirm`     | No       | Must be true to write. false (default) returns a dry-run preview and changes nothing. `{"default":false,"type":"boolean"}`                                                        |
+| `reason`      | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## enforce_address_list_blocking
 
@@ -144,10 +145,11 @@ Applies default-deny remediations by finding_id from a prior audit_firewall_defa
 
 For each unenforced-list finding_id from a prior audit_address_list_enforcement run, inserts a drop rule matching that list (src- or dst- as appropriate) positioned before the chain's default-deny tail. DRY RUN unless confirm=true. Snapshots first and runs inside Safe Mode.
 
-| Parameter     | Required | Definition                                                                                                                                     |
-| ------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `finding_ids` | Yes      | Specific finding_id(s) from a prior audit_address_list_enforcement run to remediate. `{"minItems":1,"type":"array","items":{"type":"string"}}` |
-| `confirm`     | Yes      | Must be true to write. false (default) returns a dry-run preview and changes nothing. `{"default":false,"type":"boolean"}`                     |
+| Parameter     | Required | Definition                                                                                                                                                                        |
+| ------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `finding_ids` | Yes      | Specific finding_id(s) from a prior audit_address_list_enforcement run to remediate. `{"minItems":1,"type":"array","items":{"type":"string"}}`                                    |
+| `confirm`     | No       | Must be true to write. false (default) returns a dry-run preview and changes nothing. `{"default":false,"type":"boolean"}`                                                        |
+| `reason`      | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## harden_kernel_ip_settings
 
@@ -158,7 +160,7 @@ Applies `/ip settings set` (and `/ipv6 settings set`) corrections for the kernel
 | Parameter     | Required | Definition                                                                                                                                |
 | ------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | `finding_ids` | Yes      | Specific finding_id(s) from a prior audit_kernel_ip_hardening run to remediate. `{"minItems":1,"type":"array","items":{"type":"string"}}` |
-| `confirm`     | Yes      | Must be true to write. false (default) returns a dry-run preview and changes nothing. `{"default":false,"type":"boolean"}`                |
+| `confirm`     | No       | Must be true to write. false (default) returns a dry-run preview and changes nothing. `{"default":false,"type":"boolean"}`                |
 
 ## bootstrap_ipv6_firewall_baseline
 
@@ -166,10 +168,11 @@ Applies `/ip settings set` (and `/ipv6 settings set`) corrections for the kernel
 
 Applies ONE of the two mutually-exclusive IPv6 baseline finding_ids from a prior audit_ipv6_firewall_baseline run (bootstrap filter, or disable forwarding). Pass exactly one option's finding_id. DRY RUN unless confirm=true. Snapshots first and runs inside Safe Mode.
 
-| Parameter     | Required | Definition                                                                                                                                   |
-| ------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `finding_ids` | Yes      | Specific finding_id(s) from a prior audit_ipv6_firewall_baseline run to remediate. `{"minItems":1,"type":"array","items":{"type":"string"}}` |
-| `confirm`     | Yes      | Must be true to write. false (default) returns a dry-run preview and changes nothing. `{"default":false,"type":"boolean"}`                   |
+| Parameter     | Required | Definition                                                                                                                                                                        |
+| ------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `finding_ids` | Yes      | Specific finding_id(s) from a prior audit_ipv6_firewall_baseline run to remediate. `{"minItems":1,"type":"array","items":{"type":"string"}}`                                      |
+| `confirm`     | No       | Must be true to write. false (default) returns a dry-run preview and changes nothing. `{"default":false,"type":"boolean"}`                                                        |
+| `reason`      | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## harden_ssh_service
 
@@ -177,10 +180,11 @@ Applies ONE of the two mutually-exclusive IPv6 baseline finding_ids from a prior
 
 Applies the auto-fixable SSH finding_ids from a prior audit_ssh_hardening run (currently strong-crypto=yes). Host-key regeneration is NEVER auto-applied (report-only). DRY RUN unless confirm=true. Snapshots first and runs inside Safe Mode.
 
-| Parameter     | Required | Definition                                                                                                                          |
-| ------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `finding_ids` | Yes      | Specific finding_id(s) from a prior audit_ssh_hardening run to remediate. `{"minItems":1,"type":"array","items":{"type":"string"}}` |
-| `confirm`     | Yes      | Must be true to write. false (default) returns a dry-run preview and changes nothing. `{"default":false,"type":"boolean"}`          |
+| Parameter     | Required | Definition                                                                                                                                                                        |
+| ------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `finding_ids` | Yes      | Specific finding_id(s) from a prior audit_ssh_hardening run to remediate. `{"minItems":1,"type":"array","items":{"type":"string"}}`                                               |
+| `confirm`     | No       | Must be true to write. false (default) returns a dry-run preview and changes nothing. `{"default":false,"type":"boolean"}`                                                        |
+| `reason`      | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## harden_ip_service_exposure
 
@@ -188,10 +192,11 @@ Applies the auto-fixable SSH finding_ids from a prior audit_ssh_hardening run (c
 
 For the service-exposure finding_ids from a prior audit_ip_service_exposure run, restricts the service address or disables it (telnet/reverse-proxy default to disable). DRY RUN unless confirm=true. Snapshots first and runs inside Safe Mode.
 
-| Parameter     | Required | Definition                                                                                                                                |
-| ------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `finding_ids` | Yes      | Specific finding_id(s) from a prior audit_ip_service_exposure run to remediate. `{"minItems":1,"type":"array","items":{"type":"string"}}` |
-| `confirm`     | Yes      | Must be true to write. false (default) returns a dry-run preview and changes nothing. `{"default":false,"type":"boolean"}`                |
+| Parameter     | Required | Definition                                                                                                                                                                        |
+| ------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `finding_ids` | Yes      | Specific finding_id(s) from a prior audit_ip_service_exposure run to remediate. `{"minItems":1,"type":"array","items":{"type":"string"}}`                                         |
+| `confirm`     | No       | Must be true to write. false (default) returns a dry-run preview and changes nothing. `{"default":false,"type":"boolean"}`                                                        |
+| `reason`      | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## harden_connection_tracking_helpers
 
@@ -202,7 +207,7 @@ Disables the auto-fixable helper finding_ids from a prior audit_connection_track
 | Parameter     | Required | Definition                                                                                                                                        |
 | ------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `finding_ids` | Yes      | Specific finding_id(s) from a prior audit_connection_tracking_helpers run to remediate. `{"minItems":1,"type":"array","items":{"type":"string"}}` |
-| `confirm`     | Yes      | Must be true to write. false (default) returns a dry-run preview and changes nothing. `{"default":false,"type":"boolean"}`                        |
+| `confirm`     | No       | Must be true to write. false (default) returns a dry-run preview and changes nothing. `{"default":false,"type":"boolean"}`                        |
 
 ## harden_management_plane_exposure
 
@@ -213,7 +218,7 @@ Applies the auto-fixable management-plane finding_ids from a prior audit run (e.
 | Parameter     | Required | Definition                                                                                                                                      |
 | ------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | `finding_ids` | Yes      | Specific finding_id(s) from a prior audit_management_plane_exposure run to remediate. `{"minItems":1,"type":"array","items":{"type":"string"}}` |
-| `confirm`     | Yes      | Must be true to write. false (default) returns a dry-run preview and changes nothing. `{"default":false,"type":"boolean"}`                      |
+| `confirm`     | No       | Must be true to write. false (default) returns a dry-run preview and changes nothing. `{"default":false,"type":"boolean"}`                      |
 
 ## fix_password_policy
 
@@ -224,7 +229,7 @@ Narrow companion to audit_account_hygiene: applies ONLY the `/user settings` pas
 | Parameter     | Required | Definition                                                                                                                            |
 | ------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | `finding_ids` | Yes      | Specific finding_id(s) from a prior audit_account_hygiene run to remediate. `{"minItems":1,"type":"array","items":{"type":"string"}}` |
-| `confirm`     | Yes      | Must be true to write. false (default) returns a dry-run preview and changes nothing. `{"default":false,"type":"boolean"}`            |
+| `confirm`     | No       | Must be true to write. false (default) returns a dry-run preview and changes nothing. `{"default":false,"type":"boolean"}`            |
 
 ## fix_certificate_crl_policy
 
@@ -235,7 +240,7 @@ Sets crl-use=yes / crl-download=yes for the certificate finding_id from a prior 
 | Parameter     | Required | Definition                                                                                                                                |
 | ------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | `finding_ids` | Yes      | Specific finding_id(s) from a prior audit_certificate_hygiene run to remediate. `{"minItems":1,"type":"array","items":{"type":"string"}}` |
-| `confirm`     | Yes      | Must be true to write. false (default) returns a dry-run preview and changes nothing. `{"default":false,"type":"boolean"}`                |
+| `confirm`     | No       | Must be true to write. false (default) returns a dry-run preview and changes nothing. `{"default":false,"type":"boolean"}`                |
 
 ## harden_dns_resolver_exposure
 
@@ -243,10 +248,11 @@ Sets crl-use=yes / crl-download=yes for the certificate finding_id from a prior 
 
 For the DNS finding_id from a prior audit_dns_resolver_exposure run, either restricts input port 53 (TCP+UDP) or disables allow-remote-requests (when the resolver only serves the router's own DHCP clients). DRY RUN unless confirm=true. Snapshots first and runs inside Safe Mode.
 
-| Parameter     | Required | Definition                                                                                                                                  |
-| ------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `finding_ids` | Yes      | Specific finding_id(s) from a prior audit_dns_resolver_exposure run to remediate. `{"minItems":1,"type":"array","items":{"type":"string"}}` |
-| `confirm`     | Yes      | Must be true to write. false (default) returns a dry-run preview and changes nothing. `{"default":false,"type":"boolean"}`                  |
+| Parameter     | Required | Definition                                                                                                                                                                        |
+| ------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `finding_ids` | Yes      | Specific finding_id(s) from a prior audit_dns_resolver_exposure run to remediate. `{"minItems":1,"type":"array","items":{"type":"string"}}`                                       |
+| `confirm`     | No       | Must be true to write. false (default) returns a dry-run preview and changes nothing. `{"default":false,"type":"boolean"}`                                                        |
+| `reason`      | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## run_security_hardening_audit
 
@@ -264,7 +270,8 @@ Runs EVERY security-hardening category against the device in one pass (firewall 
 
 Applies specific finding_ids from a prior run_security_hardening_audit, dispatching each to its category's remediation in a SAFE ORDER (firewall default-deny and address-list enforcement before service-exposure before helper/hygiene), all wrapped in ONE Safe-Mode session with ONE pre-change snapshot. Returns a per-finding success/failure result plus the snapshot id (roll back with diff_config_snapshots). DRY RUN unless confirm=true. NEVER accepts a blanket 'fix everything' flag — you must pass explicit finding_ids sourced from an audit.
 
-| Parameter     | Required | Definition                                                                                                                                    |
-| ------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `finding_ids` | Yes      | Explicit finding_id(s) from a prior run_security_hardening_audit. No blanket apply. `{"minItems":1,"type":"array","items":{"type":"string"}}` |
-| `confirm`     | Yes      | Must be true to write. false (default) returns a dry-run preview and changes nothing. `{"default":false,"type":"boolean"}`                    |
+| Parameter     | Required | Definition                                                                                                                                                                        |
+| ------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `finding_ids` | Yes      | Explicit finding_id(s) from a prior run_security_hardening_audit. No blanket apply. `{"minItems":1,"type":"array","items":{"type":"string"}}`                                     |
+| `confirm`     | No       | Must be true to write. false (default) returns a dry-run preview and changes nothing. `{"default":false,"type":"boolean"}`                                                        |
+| `reason`      | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |

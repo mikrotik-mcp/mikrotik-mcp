@@ -23,7 +23,5 @@
     "comment": {
       "type": "string"
     }
-  },
-  "required": ["dont_encrypt", "include_password"],
-  "additionalProperties": false
+  }
 }

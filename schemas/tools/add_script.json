@@ -24,6 +24,5 @@
       "type": "boolean"
     }
   },
-  "required": ["name", "source", "dont_require_permissions"],
-  "additionalProperties": false
+  "required": ["name", "source"]
 }

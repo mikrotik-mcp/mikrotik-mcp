@@ -24,8 +24,11 @@
       "description": "Must be true to write; omit for a dry-run preview.",
       "type": "boolean",
       "const": true
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["mac", "mode"],
-  "additionalProperties": false
+  "required": ["mac", "reason"]
 }

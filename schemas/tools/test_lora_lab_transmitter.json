@@ -20,8 +20,11 @@
     "confirm_channel": {
       "type": "string",
       "description": "Repeat the approved device ID, a space and test frequency in Hz."
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["device_id", "frequency_hz", "confirm_shielded_bench", "confirm_channel"],
-  "additionalProperties": false
+  "required": ["device_id", "frequency_hz", "confirm_shielded_bench", "confirm_channel", "reason"]
 }

@@ -38,6 +38,5 @@
       }
     }
   },
-  "required": ["op", "slug"],
-  "additionalProperties": false
+  "required": ["op", "slug"]
 }

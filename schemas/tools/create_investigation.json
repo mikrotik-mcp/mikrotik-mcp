@@ -37,6 +37,5 @@
       }
     }
   },
-  "required": ["client", "target", "service", "vantage_devices"],
-  "additionalProperties": false
+  "required": ["client", "target", "service"]
 }

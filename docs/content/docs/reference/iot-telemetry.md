@@ -39,11 +39,11 @@ Adds an MQTT broker connection (`/iot mqtt brokers add`) for IoT telemetry publi
 | -------------- | -------- | --------------------------------------------------------------- |
 | `name`         | Yes      | `{"type":"string"}`                                             |
 | `address`      | Yes      | Broker hostname or IP `{"type":"string"}`                       |
-| `port`         | Yes      | `{"default":1883,"type":"integer","minimum":1,"maximum":65535}` |
+| `port`         | No       | `{"default":1883,"type":"integer","minimum":1,"maximum":65535}` |
 | `username`     | No       | `{"type":"string"}`                                             |
 | `password`     | No       | `{"type":"string"}`                                             |
-| `ssl`          | Yes      | `{"default":false,"type":"boolean"}`                            |
-| `auto_connect` | Yes      | `{"default":true,"type":"boolean"}`                             |
+| `ssl`          | No       | `{"default":false,"type":"boolean"}`                            |
+| `auto_connect` | No       | `{"default":true,"type":"boolean"}`                             |
 | `client_id`    | No       | `{"type":"string"}`                                             |
 | `comment`      | No       | `{"type":"string"}`                                             |
 
@@ -58,8 +58,8 @@ Publishes a payload to an MQTT topic via a configured broker (`/iot mqtt publish
 | `broker`  | Yes      | Configured broker name `{"type":"string"}`             |
 | `topic`   | Yes      | MQTT topic path `{"type":"string"}`                    |
 | `message` | Yes      | Payload string `{"type":"string"}`                     |
-| `qos`     | Yes      | `{"default":"0","type":"string","enum":["0","1","2"]}` |
-| `retain`  | Yes      | `{"default":false,"type":"boolean"}`                   |
+| `qos`     | No       | `{"default":"0","type":"string","enum":["0","1","2"]}` |
+| `retain`  | No       | `{"default":false,"type":"boolean"}`                   |
 
 ## get_iot_status
 
@@ -77,7 +77,7 @@ Inspects LoRaWAN gateway interfaces (`/lora print detail`), network servers (`/l
 
 | Parameter         | Required | Definition                           |
 | ----------------- | -------- | ------------------------------------ |
-| `include_traffic` | Yes      | `{"default":false,"type":"boolean"}` |
+| `include_traffic` | No       | `{"default":false,"type":"boolean"}` |
 
 ## get_system_gps
 
@@ -123,7 +123,7 @@ Registers a connected UPS unit (`/system ups add`) for battery monitoring and gr
 | `port`         | Yes      | Serial/USB port, e.g. 'usbhid1' or 'serial0' `{"type":"string"}` |
 | `min_runtime`  | No       | Hibernate threshold runtime, e.g. '5m' `{"type":"string"}`       |
 | `offline_time` | No       | `{"type":"string"}`                                              |
-| `disabled`     | Yes      | `{"default":false,"type":"boolean"}`                             |
+| `disabled`     | No       | `{"default":false,"type":"boolean"}`                             |
 
 ## remove_system_ups
 
@@ -141,13 +141,14 @@ Removes a UPS entry (`/system ups remove [find name=...]`).
 
 Connect or disconnect one configured broker, or subscribe or unsubscribe a single exact topic. Wildcards and forced subscription are excluded. Review any existing broker event scripts first. No publish or payload inspection.
 
-| Parameter        | Required | Definition                                                                          |
-| ---------------- | -------- | ----------------------------------------------------------------------------------- |
-| `broker`         | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9._-]{1,64}$"}`                              |
-| `action`         | Yes      | `{"type":"string","enum":["connect","disconnect","subscribe","unsubscribe"]}`       |
-| `topic`          | No       | `{"type":"string","minLength":1,"maxLength":200,"pattern":"^[A-Za-z0-9_./-]+$"}`    |
-| `qos`            | No       | `{"type":"integer","minimum":0,"maximum":2}`                                        |
-| `confirm_target` | Yes      | Repeat action, broker and applicable topic separated by spaces. `{"type":"string"}` |
+| Parameter        | Required | Definition                                                                                                                                                                        |
+| ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `broker`         | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9._-]{1,64}$"}`                                                                                                                            |
+| `action`         | Yes      | `{"type":"string","enum":["connect","disconnect","subscribe","unsubscribe"]}`                                                                                                     |
+| `topic`          | No       | `{"type":"string","minLength":1,"maxLength":200,"pattern":"^[A-Za-z0-9_./-]+$"}`                                                                                                  |
+| `qos`            | No       | `{"type":"integer","minimum":0,"maximum":2}`                                                                                                                                      |
+| `confirm_target` | Yes      | Repeat action, broker and applicable topic separated by spaces. `{"type":"string"}`                                                                                               |
+| `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## manage_bluetooth_peripheral
 
@@ -155,15 +156,16 @@ Connect or disconnect one configured broker, or subscribe or unsubscribe a singl
 
 Use only an authorized, preconfigured peripheral by exact name. Connect, disconnect, read one characteristic, subscribe or unsubscribe to notifications or indications, or write up to 20 bytes to a reviewed characteristic. Check the device specification first. No discovery, pairing or automated retries. Reads return a bounded value to the client only. Write without response cannot verify delivery.
 
-| Parameter        | Required | Definition                                                                                                                        |
-| ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `peripheral`     | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9_.-]{1,64}$"}`                                                                            |
-| `action`         | Yes      | `{"type":"string","enum":["connect","disconnect","read","write","write-no-resp","subscribe","unsubscribe"]}`                      |
-| `uuid`           | No       | `{"type":"string","pattern":"^(?:[A-Fa-f0-9]{4}\|[A-Fa-f0-9]{8}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{12})$"}` |
-| `type`           | No       | `{"type":"string","enum":["indication","notification"]}`                                                                          |
-| `data_hex`       | No       | `{"type":"string","pattern":"^(?:[a-fA-F0-9]{2}){1,20}$"}`                                                                        |
-| `confirm_write`  | No       | `{"type":"boolean"}`                                                                                                              |
-| `confirm_target` | Yes      | Repeat action, peripheral and applicable UUID separated by spaces. `{"type":"string"}`                                            |
+| Parameter        | Required | Definition                                                                                                                                                                        |
+| ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `peripheral`     | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9_.-]{1,64}$"}`                                                                                                                            |
+| `action`         | Yes      | `{"type":"string","enum":["connect","disconnect","read","write","write-no-resp","subscribe","unsubscribe"]}`                                                                      |
+| `uuid`           | No       | `{"type":"string","pattern":"^(?:[A-Fa-f0-9]{4}\|[A-Fa-f0-9]{8}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{12})$"}`                                                 |
+| `type`           | No       | `{"type":"string","enum":["indication","notification"]}`                                                                                                                          |
+| `data_hex`       | No       | `{"type":"string","pattern":"^(?:[a-fA-F0-9]{2}){1,20}$"}`                                                                                                                        |
+| `confirm_write`  | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `confirm_target` | Yes      | Repeat action, peripheral and applicable UUID separated by spaces. `{"type":"string"}`                                                                                            |
+| `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## read_modbus_holding_registers
 
@@ -171,14 +173,15 @@ Use only an authorized, preconfigured peripheral by exact name. Connect, disconn
 
 Read 1 to 8 known holding registers on one authorized instrument. Use the instrument register map. Native TCP on port 502 or serial RTU with fixed function 3. No broadcast, arbitrary function, discovery or write. Confirm the transport and exact address range before reading.
 
-| Parameter        | Required | Definition                                                                                                                                                                   |
-| ---------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `transport`      | Yes      | `{"type":"string","enum":["tcp","rtu"]}`                                                                                                                                     |
-| `ip`             | No       | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}` |
-| `unit`           | Yes      | `{"type":"integer","minimum":1,"maximum":247}`                                                                                                                               |
-| `register`       | Yes      | `{"type":"integer","minimum":0,"maximum":65535}`                                                                                                                             |
-| `count`          | Yes      | `{"type":"integer","minimum":1,"maximum":8}`                                                                                                                                 |
-| `confirm_target` | Yes      | Repeat transport, IP if TCP, unit, start register and count separated by spaces. `{"type":"string"}`                                                                         |
+| Parameter        | Required | Definition                                                                                                                                                                        |
+| ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `transport`      | Yes      | `{"type":"string","enum":["tcp","rtu"]}`                                                                                                                                          |
+| `ip`             | No       | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}`      |
+| `unit`           | Yes      | `{"type":"integer","minimum":1,"maximum":247}`                                                                                                                                    |
+| `register`       | Yes      | `{"type":"integer","minimum":0,"maximum":65535}`                                                                                                                                  |
+| `count`          | Yes      | `{"type":"integer","minimum":1,"maximum":8}`                                                                                                                                      |
+| `confirm_target` | Yes      | Repeat transport, IP if TCP, unit, start register and count separated by spaces. `{"type":"string"}`                                                                              |
+| `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## decode_bluetooth_sensor_sample
 
@@ -196,9 +199,10 @@ Decode one supplied, unencrypted Bluetooth advertisement on the router. Returns 
 
 Send one fixed test marker on an authorized, shielded bench with one enabled LoRa radio. Use only a device-approved test channel, in the integer format of the RouterOS CLI example. Fixed 0 dBm request, SF7, 125 kHz and MOD_LORA. No payload input, continuous carrier or retry. Confirm the RF setup and device support independently before use.
 
-| Parameter                | Required | Definition                                                                           |
-| ------------------------ | -------- | ------------------------------------------------------------------------------------ |
-| `device_id`              | Yes      | `{"type":"integer","minimum":0,"maximum":255}`                                       |
-| `frequency_hz`           | Yes      | `{"type":"integer","minimum":100000000,"maximum":1000000000}`                        |
-| `confirm_shielded_bench` | Yes      | `{"type":"boolean","const":true}`                                                    |
-| `confirm_channel`        | Yes      | Repeat the approved device ID, a space and test frequency in Hz. `{"type":"string"}` |
+| Parameter                | Required | Definition                                                                                                                                                                        |
+| ------------------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `device_id`              | Yes      | `{"type":"integer","minimum":0,"maximum":255}`                                                                                                                                    |
+| `frequency_hz`           | Yes      | `{"type":"integer","minimum":100000000,"maximum":1000000000}`                                                                                                                     |
+| `confirm_shielded_bench` | Yes      | `{"type":"boolean","const":true}`                                                                                                                                                 |
+| `confirm_channel`        | Yes      | Repeat the approved device ID, a space and test frequency in Hz. `{"type":"string"}`                                                                                              |
+| `reason`                 | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |

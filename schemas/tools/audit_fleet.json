@@ -20,7 +20,5 @@
       "description": "Append per-device fix scripts.",
       "type": "boolean"
     }
-  },
-  "required": ["generate_fix_script"],
-  "additionalProperties": false
+  }
 }

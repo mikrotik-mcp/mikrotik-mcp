@@ -19,7 +19,7 @@ Lists Back to Home (BTH) WireGuard VPN users configured on RouterOS v7 (`/ip clo
 | Parameter            | Required | Definition                                                                                         |
 | -------------------- | -------- | -------------------------------------------------------------------------------------------------- |
 | `name_filter`        | No       | Partial username match `{"type":"string"}`                                                         |
-| `include_vpn_status` | Yes      | Also print `/ip cloud print` (includes back-to-home-vpn state) `{"default":true,"type":"boolean"}` |
+| `include_vpn_status` | No       | Also print `/ip cloud print` (includes back-to-home-vpn state) `{"default":true,"type":"boolean"}` |
 
 ## add_back_to_home_user
 
@@ -30,10 +30,10 @@ Creates a new Back to Home VPN user (`/ip cloud back-to-home-user add`) on Route
 | Parameter   | Required | Definition                                                      |
 | ----------- | -------- | --------------------------------------------------------------- |
 | `name`      | Yes      | Username / device label `{"type":"string"}`                     |
-| `allow_lan` | Yes      | Allow access to LAN subnets `{"default":true,"type":"boolean"}` |
+| `allow_lan` | No       | Allow access to LAN subnets `{"default":true,"type":"boolean"}` |
 | `expires`   | No       | Optional expiry date/time `{"type":"string"}`                   |
 | `comment`   | No       | `{"type":"string"}`                                             |
-| `disabled`  | Yes      | `{"default":false,"type":"boolean"}`                            |
+| `disabled`  | No       | `{"default":false,"type":"boolean"}`                            |
 
 ## update_back_to_home_user
 

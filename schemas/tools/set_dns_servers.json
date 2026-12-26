@@ -78,6 +78,5 @@
       "description": "VRF the resolver uses for upstream queries",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

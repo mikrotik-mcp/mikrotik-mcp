@@ -40,6 +40,5 @@
       "type": "boolean"
     }
   },
-  "required": ["name", "password", "disabled"],
-  "additionalProperties": false
+  "required": ["name", "password"]
 }

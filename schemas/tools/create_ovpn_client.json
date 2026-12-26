@@ -80,6 +80,5 @@
       "type": "boolean"
     }
   },
-  "required": ["name", "connect_to", "port", "disabled"],
-  "additionalProperties": false
+  "required": ["name", "connect_to"]
 }

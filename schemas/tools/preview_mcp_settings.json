@@ -89,6 +89,5 @@
       "description": "Only the fields to change; omitted values are preserved."
     }
   },
-  "required": ["changes"],
-  "additionalProperties": false
+  "required": ["changes"]
 }

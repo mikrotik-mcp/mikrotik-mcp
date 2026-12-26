@@ -24,6 +24,5 @@
       "type": "boolean"
     }
   },
-  "required": ["name", "allow_lan", "disabled"],
-  "additionalProperties": false
+  "required": ["name"]
 }

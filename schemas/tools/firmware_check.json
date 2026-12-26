@@ -15,7 +15,5 @@
         "type": "string"
       }
     }
-  },
-  "required": ["fleet"],
-  "additionalProperties": false
+  }
 }

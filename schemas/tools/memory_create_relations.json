@@ -22,12 +22,10 @@
             "description": "Relation type in active voice (e.g. 'manages', 'connects_to', 'depends_on')"
           }
         },
-        "required": ["from", "to", "relationType"],
-        "additionalProperties": false
+        "required": ["from", "to", "relationType"]
       },
       "description": "Relations to create"
     }
   },
-  "required": ["relations"],
-  "additionalProperties": false
+  "required": ["relations"]
 }

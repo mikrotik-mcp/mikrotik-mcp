@@ -34,7 +34,7 @@ Creates a named queue discipline (`/queue type`) — the algorithm (cake, fq-cod
 | Parameter               | Required | Definition                                                                                                                      |
 | ----------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `name`                  | Yes      | `{"type":"string"}`                                                                                                             |
-| `kind`                  | Yes      | `{"default":"cake","type":"string","enum":["cake","fq-codel","sfq","red","pcq","pfifo","bfifo","pfifo-bpf","mq-pfifo","none"]}` |
+| `kind`                  | No       | `{"default":"cake","type":"string","enum":["cake","fq-codel","sfq","red","pcq","pfifo","bfifo","pfifo-bpf","mq-pfifo","none"]}` |
 | `cake_flowmode`         | No       | `{"type":"string","enum":["triple-isolate","dual-srchost","dual-dsthost","host","flow","none"]}`                                |
 | `cake_nat`              | No       | `{"type":"boolean"}`                                                                                                            |
 | `cake_overhead`         | No       | `{"type":"integer","minimum":-64,"maximum":256}`                                                                                |
@@ -160,7 +160,7 @@ Creates a hierarchical bandwidth-shaping node (`/queue tree add`) attached to a 
 | `bucket_size`     | No       | `{"type":"string"}`                                                   |
 | `priority`        | No       | 1 (highest) – 8 (lowest) `{"type":"integer","minimum":1,"maximum":8}` |
 | `comment`         | No       | `{"type":"string"}`                                                   |
-| `disabled`        | Yes      | `{"default":false,"type":"boolean"}`                                  |
+| `disabled`        | No       | `{"default":false,"type":"boolean"}`                                  |
 
 ## list_queue_trees
 
@@ -173,8 +173,8 @@ Lists all hierarchical queue tree nodes (`/queue tree print`) on the device. Sup
 | `stats`         | No       | Read live rate, byte, packet and drop counters with /queue tree print stats. `{"type":"boolean"}` |
 | `name_filter`   | No       | `{"type":"string"}`                                                                               |
 | `parent_filter` | No       | `{"type":"string"}`                                                                               |
-| `disabled_only` | Yes      | `{"default":false,"type":"boolean"}`                                                              |
-| `invalid_only`  | Yes      | `{"default":false,"type":"boolean"}`                                                              |
+| `disabled_only` | No       | `{"default":false,"type":"boolean"}`                                                              |
+| `invalid_only`  | No       | `{"default":false,"type":"boolean"}`                                                              |
 
 ## get_queue_tree
 
@@ -264,7 +264,7 @@ Creates a flat per-target rate-limiting entry (`/queue simple add`) that shapes 
 | `packet_marks`    | No       | `{"type":"string"}`                                                                                 |
 | `time`            | No       | Active time/days e.g. "0s-1d,sun,mon,tue,wed,thu,fri,sat" `{"type":"string"}`                       |
 | `comment`         | No       | `{"type":"string"}`                                                                                 |
-| `disabled`        | Yes      | `{"default":false,"type":"boolean"}`                                                                |
+| `disabled`        | No       | `{"default":false,"type":"boolean"}`                                                                |
 
 ## list_simple_queues
 
@@ -276,8 +276,8 @@ Lists all per-target rate-limiting entries (`/queue simple print`) on the device
 | --------------- | -------- | ------------------------------------ |
 | `name_filter`   | No       | `{"type":"string"}`                  |
 | `target_filter` | No       | `{"type":"string"}`                  |
-| `disabled_only` | Yes      | `{"default":false,"type":"boolean"}` |
-| `invalid_only`  | Yes      | `{"default":false,"type":"boolean"}` |
+| `disabled_only` | No       | `{"default":false,"type":"boolean"}` |
+| `invalid_only`  | No       | `{"default":false,"type":"boolean"}` |
 
 ## get_simple_queue
 

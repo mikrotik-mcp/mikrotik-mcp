@@ -15,6 +15,5 @@
       "enum": ["directory", "file"]
     }
   },
-  "required": ["name", "type"],
-  "additionalProperties": false
+  "required": ["name", "type"]
 }

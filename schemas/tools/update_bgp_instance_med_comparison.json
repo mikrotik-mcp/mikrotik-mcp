@@ -17,6 +17,5 @@
       "description": "Operator approved the best-path behavior change"
     }
   },
-  "required": ["name", "always_compare_med", "confirm_routing_change"],
-  "additionalProperties": false
+  "required": ["name", "always_compare_med", "confirm_routing_change"]
 }

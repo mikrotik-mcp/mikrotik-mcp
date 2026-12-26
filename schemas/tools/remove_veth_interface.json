@@ -9,6 +9,5 @@
       "description": "Exact VETH interface name"
     }
   },
-  "required": ["name"],
-  "additionalProperties": false
+  "required": ["name"]
 }

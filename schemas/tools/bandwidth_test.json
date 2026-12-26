@@ -33,6 +33,5 @@
       "enum": ["tcp", "udp"]
     }
   },
-  "required": ["address", "duration", "direction", "protocol"],
-  "additionalProperties": false
+  "required": ["address"]
 }

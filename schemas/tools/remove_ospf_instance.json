@@ -8,6 +8,5 @@
       "description": "OSPF instance name to remove"
     }
   },
-  "required": ["name"],
-  "additionalProperties": false
+  "required": ["name"]
 }

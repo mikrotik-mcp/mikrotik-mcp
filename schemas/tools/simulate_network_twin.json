@@ -49,8 +49,7 @@
             "enum": ["ready", "unavailable", "unknown"]
           }
         },
-        "required": ["client", "family", "service", "hops", "priority", "weight", "state"],
-        "additionalProperties": false
+        "required": ["client", "family", "service", "hops", "priority", "weight", "state"]
       }
     },
     "offline": {
@@ -64,6 +63,5 @@
       }
     }
   },
-  "required": ["paths", "offline"],
-  "additionalProperties": false
+  "required": ["paths"]
 }

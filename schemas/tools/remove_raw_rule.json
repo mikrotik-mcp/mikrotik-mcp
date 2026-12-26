@@ -8,6 +8,5 @@
       "description": "Rule ID from list_raw_rules e.g. \"*1\""
     }
   },
-  "required": ["rule_id"],
-  "additionalProperties": false
+  "required": ["rule_id"]
 }

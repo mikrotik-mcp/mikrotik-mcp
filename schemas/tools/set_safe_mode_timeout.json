@@ -16,6 +16,5 @@
       "description": "Maximum silence in milliseconds; must not exceed commandTimeoutMs."
     }
   },
-  "required": ["commandTimeoutMs", "idleTimeoutMs"],
-  "additionalProperties": false
+  "required": ["commandTimeoutMs", "idleTimeoutMs"]
 }

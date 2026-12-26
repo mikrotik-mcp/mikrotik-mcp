@@ -54,8 +54,11 @@
     "confirm_target": {
       "type": "string",
       "description": "Repeat action, current system ID and requested level for renewal separated by spaces."
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["system_id", "request", "confirm_target"],
-  "additionalProperties": false
+  "required": ["system_id", "request", "confirm_target", "reason"]
 }

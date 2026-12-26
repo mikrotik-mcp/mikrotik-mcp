@@ -10,7 +10,5 @@
       "default": false,
       "type": "boolean"
     }
-  },
-  "required": ["include_exports"],
-  "additionalProperties": false
+  }
 }

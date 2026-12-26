@@ -42,7 +42,7 @@ ra_interval: min-max range, e.g. '3m20s-10m'.
 | `advertise_mac_address`         | No       | `{"type":"boolean"}`                                                                      |
 | `dns`                           | No       | Recursive DNS servers advertised via RA (RDNSS), comma-separated IPv6 `{"type":"string"}` |
 | `comment`                       | No       | `{"type":"string"}`                                                                       |
-| `disabled`                      | Yes      | `{"default":false,"type":"boolean"}`                                                      |
+| `disabled`                      | No       | `{"default":false,"type":"boolean"}`                                                      |
 
 ## list_ipv6_nd
 
@@ -53,7 +53,7 @@ List all per-interface IPv6 Neighbor Discovery / Router Advertisement configurat
 | Parameter          | Required | Definition                           |
 | ------------------ | -------- | ------------------------------------ |
 | `interface_filter` | No       | `{"type":"string"}`                  |
-| `disabled_only`    | Yes      | `{"default":false,"type":"boolean"}` |
+| `disabled_only`    | No       | `{"default":false,"type":"boolean"}` |
 
 ## get_ipv6_nd
 
@@ -119,7 +119,7 @@ prefix format: e.g. '2001:db8:1::/64'.
 | `preferred_lifetime` | No       | `{"type":"string"}`                                             |
 | `autonomous`         | No       | `{"type":"boolean"}`                                            |
 | `comment`            | No       | `{"type":"string"}`                                             |
-| `disabled`           | Yes      | `{"default":false,"type":"boolean"}`                            |
+| `disabled`           | No       | `{"default":false,"type":"boolean"}`                            |
 
 ## list_ipv6_nd_prefixes
 
@@ -131,7 +131,7 @@ List all IPv6 prefixes advertised in Router Advertisement messages (`/ipv6 nd pr
 | ------------------ | -------- | ------------------------------------ |
 | `interface_filter` | No       | `{"type":"string"}`                  |
 | `prefix_filter`    | No       | `{"type":"string"}`                  |
-| `dynamic_only`     | Yes      | `{"default":false,"type":"boolean"}` |
+| `dynamic_only`     | No       | `{"default":false,"type":"boolean"}` |
 
 ## remove_ipv6_nd_prefix
 

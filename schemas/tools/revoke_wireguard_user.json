@@ -9,6 +9,5 @@
       "description": "The user label used at onboarding"
     }
   },
-  "required": ["user"],
-  "additionalProperties": false
+  "required": ["user"]
 }

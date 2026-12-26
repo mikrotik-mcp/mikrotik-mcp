@@ -27,7 +27,5 @@
       "default": false,
       "type": "boolean"
     }
-  },
-  "required": ["detail"],
-  "additionalProperties": false
+  }
 }

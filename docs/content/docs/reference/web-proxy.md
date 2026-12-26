@@ -27,14 +27,15 @@ No tool-specific parameters.
 
 Configure RouterOS `/ip proxy`. Enabling a listener does not restrict who may connect: configure IPv4/IPv6 input firewall rules and inspect web proxy access rules first. The outgoing src_address can select existing source-based policy routing; verify the route and NAT separately.
 
-| Parameter                | Required | Definition                                                                                          |
-| ------------------------ | -------- | --------------------------------------------------------------------------------------------------- |
-| `enabled`                | No       | `{"type":"boolean"}`                                                                                |
-| `port`                   | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                    |
-| `src_address`            | No       | `{"type":"string"}`                                                                                 |
-| `anonymous`              | No       | `{"type":"boolean"}`                                                                                |
-| `max_cache_size`         | No       | `{"type":"string"}`                                                                                 |
-| `confirm_firewall_ready` | No       | Required when enabling: IPv4 and IPv6 input firewall access has been verified. `{"type":"boolean"}` |
+| Parameter                | Required | Definition                                                                                                                                                                        |
+| ------------------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `enabled`                | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `port`                   | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                                  |
+| `src_address`            | No       | `{"type":"string"}`                                                                                                                                                               |
+| `anonymous`              | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `max_cache_size`         | No       | `{"type":"string"}`                                                                                                                                                               |
+| `confirm_firewall_ready` | No       | Required when enabling: IPv4 and IPv6 input firewall access has been verified. `{"type":"boolean"}`                                                                               |
+| `reason`                 | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## monitor_web_proxy
 

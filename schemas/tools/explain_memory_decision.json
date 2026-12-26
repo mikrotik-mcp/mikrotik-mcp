@@ -48,11 +48,9 @@
             "description": "UTC epoch milliseconds"
           }
         },
-        "required": ["name", "kind", "requires", "summary", "state", "at"],
-        "additionalProperties": false
+        "required": ["name", "kind", "requires", "summary", "state", "at"]
       }
     }
   },
-  "required": ["reasoning"],
-  "additionalProperties": false
+  "required": ["reasoning"]
 }

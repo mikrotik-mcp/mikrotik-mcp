@@ -30,6 +30,5 @@
       "type": "boolean"
     }
   },
-  "required": ["interface", "upstream", "disabled"],
-  "additionalProperties": false
+  "required": ["interface"]
 }

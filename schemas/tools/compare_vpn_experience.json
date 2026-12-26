@@ -80,8 +80,7 @@
             "maximum": 1000000000000
           }
         },
-        "required": ["user", "at", "family", "path", "idle", "loaded", "failures"],
-        "additionalProperties": false
+        "required": ["user", "at", "family", "path", "idle", "loaded", "failures"]
       }
     },
     "sessions": {
@@ -120,11 +119,9 @@
             "maxLength": 120
           }
         },
-        "required": ["kind", "at", "ref"],
-        "additionalProperties": false
+        "required": ["kind", "at", "ref"]
       }
     }
   },
-  "required": ["includeOtherPaths", "checks", "sessions"],
-  "additionalProperties": false
+  "required": ["checks"]
 }

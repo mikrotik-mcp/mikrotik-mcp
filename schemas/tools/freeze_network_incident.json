@@ -9,6 +9,5 @@
       "maxLength": 120
     }
   },
-  "required": ["title"],
-  "additionalProperties": false
+  "required": ["title"]
 }

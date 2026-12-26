@@ -25,8 +25,11 @@
     "confirm_target": {
       "type": "string",
       "description": "Repeat action, broker and applicable topic separated by spaces."
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["broker", "action", "confirm_target"],
-  "additionalProperties": false
+  "required": ["broker", "action", "confirm_target", "reason"]
 }

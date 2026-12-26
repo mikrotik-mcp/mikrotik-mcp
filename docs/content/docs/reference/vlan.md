@@ -23,11 +23,11 @@ Creates an 802.1Q VLAN sub-interface (`/interface vlan`) on a specified parent p
 | `vlan_id`                    | Yes      | 802.1Q VLAN ID (1-4094) `{"type":"integer","minimum":1,"maximum":4094}`                        |
 | `interface`                  | Yes      | Parent interface, e.g. 'ether1' or 'bridge' `{"type":"string"}`                                |
 | `comment`                    | No       | `{"type":"string"}`                                                                            |
-| `disabled`                   | Yes      | `{"default":false,"type":"boolean"}`                                                           |
+| `disabled`                   | No       | `{"default":false,"type":"boolean"}`                                                           |
 | `mtu`                        | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                              |
 | `forced_mac_address`         | No       | RouterOS 7.25+ forced VLAN interface MAC address `{"type":"string"}`                           |
-| `use_service_tag`            | Yes      | Use 802.1ad service tag (QinQ) `{"default":false,"type":"boolean"}`                            |
-| `arp`                        | Yes      | `{"default":"enabled","type":"string","enum":["enabled","disabled","proxy-arp","reply-only"]}` |
+| `use_service_tag`            | No       | Use 802.1ad service tag (QinQ) `{"default":false,"type":"boolean"}`                            |
+| `arp`                        | No       | `{"default":"enabled","type":"string","enum":["enabled","disabled","proxy-arp","reply-only"]}` |
 | `arp_timeout`                | No       | `{"type":"string"}`                                                                            |
 | `loop_protect`               | No       | Loop protection: default, on, off `{"type":"string","enum":["default","on","off"]}`            |
 | `loop_protect_disable_time`  | No       | Time to disable interface on loop detection, e.g. '5m' (0 = forever) `{"type":"string"}`       |
@@ -44,7 +44,7 @@ Lists all 802.1Q VLAN sub-interfaces (`/interface vlan print`) with optional fil
 | `name_filter`      | No       | Partial name match `{"type":"string"}`          |
 | `vlan_id_filter`   | No       | `{"type":"integer","minimum":1,"maximum":4094}` |
 | `interface_filter` | No       | Exact parent interface name `{"type":"string"}` |
-| `disabled_only`    | Yes      | `{"default":false,"type":"boolean"}`            |
+| `disabled_only`    | No       | `{"default":false,"type":"boolean"}`            |
 
 ## get_vlan_interface
 

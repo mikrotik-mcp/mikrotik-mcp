@@ -20,16 +20,17 @@ description: "Stand up a guest hotspot with a captive portal (gateway, DHCP, /ip
 
 Stands up a guest hotspot with a captive sign-in portal in one call: the gateway IP, an address pool, a DHCP server, the `/ip hotspot` server + profile (with a per-guest `rate_limit` bandwidth cap and optional `dns_name`), and a walled garden (the `walled_garden` domains reachable BEFORE sign-in, e.g. your payment/login pages). DEFAULTS TO A DRY RUN (`apply=false`) showing every command; set `apply=true` to build it. Generate printable guest codes with generate_hotspot_vouchers. Returns the plan or a build report.
 
-| Parameter       | Required | Definition                                                                                           |
-| --------------- | -------- | ---------------------------------------------------------------------------------------------------- |
-| `interface`     | Yes      | Interface/bridge the hotspot runs on, e.g. 'guest-bridge' `{"type":"string"}`                        |
-| `subnet`        | Yes      | Hotspot subnet `{"default":"10.5.50.0/24","type":"string"}`                                          |
-| `gateway`       | Yes      | Router address in the hotspot subnet `{"default":"10.5.50.1","type":"string"}`                       |
-| `pool_range`    | No       | DHCP/hotspot pool; defaults to .10–.254 `{"type":"string"}`                                          |
-| `dns_name`      | No       | Captive-portal hostname, e.g. 'guest.wifi' `{"type":"string"}`                                       |
-| `rate_limit`    | Yes      | Per-guest max-limit (rx/tx) `{"default":"5M/5M","type":"string"}`                                    |
-| `walled_garden` | No       | Domains reachable before sign-in, e.g. ['*.stripe.com'] `{"type":"array","items":{"type":"string"}}` |
-| `apply`         | Yes      | false = preview (default); true = build `{"default":false,"type":"boolean"}`                         |
+| Parameter       | Required | Definition                                                                                                                                                                        |
+| --------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `interface`     | Yes      | Interface/bridge the hotspot runs on, e.g. 'guest-bridge' `{"type":"string"}`                                                                                                     |
+| `subnet`        | No       | Hotspot subnet `{"default":"10.5.50.0/24","type":"string"}`                                                                                                                       |
+| `gateway`       | No       | Router address in the hotspot subnet `{"default":"10.5.50.1","type":"string"}`                                                                                                    |
+| `pool_range`    | No       | DHCP/hotspot pool; defaults to .10–.254 `{"type":"string"}`                                                                                                                       |
+| `dns_name`      | No       | Captive-portal hostname, e.g. 'guest.wifi' `{"type":"string"}`                                                                                                                    |
+| `rate_limit`    | No       | Per-guest max-limit (rx/tx) `{"default":"5M/5M","type":"string"}`                                                                                                                 |
+| `walled_garden` | No       | Domains reachable before sign-in, e.g. ['*.stripe.com'] `{"type":"array","items":{"type":"string"}}`                                                                              |
+| `apply`         | No       | false = preview (default); true = build `{"default":false,"type":"boolean"}`                                                                                                      |
+| `reason`        | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## generate_hotspot_vouchers
 
@@ -39,18 +40,18 @@ Creates `count` random guest login codes as `/ip hotspot user` entries (the same
 
 | Parameter      | Required | Definition                                                                                               |
 | -------------- | -------- | -------------------------------------------------------------------------------------------------------- |
-| `count`        | Yes      | `{"default":10,"type":"integer","minimum":1,"maximum":200}`                                              |
+| `count`        | No       | `{"default":10,"type":"integer","minimum":1,"maximum":200}`                                              |
 | `batch`        | No       | Batch name, e.g. 'hotel-2026-11' `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_-]{0,30}$"}`        |
-| `print`        | Yes      | Write a printable HTML sheet and a CSV file `{"default":false,"type":"boolean"}`                         |
-| `title`        | Yes      | Printed on each card `{"default":"Guest Wi-Fi","type":"string","maxLength":60}`                          |
+| `print`        | No       | Write a printable HTML sheet and a CSV file `{"default":false,"type":"boolean"}`                         |
+| `title`        | No       | Printed on each card `{"default":"Guest Wi-Fi","type":"string","maxLength":60}`                          |
 | `validity`     | No       | Printed text, e.g. '1 day' `{"type":"string","maxLength":40}`                                            |
 | `price`        | No       | Printed text, e.g. '5 EUR' `{"type":"string","maxLength":20}`                                            |
 | `note`         | No       | Small print, e.g. how to connect `{"type":"string","maxLength":120}`                                     |
 | `login_url`    | No       | Hotspot login address, e.g. 'http://hotspot.lan/login', for a QR code `{"type":"string","format":"uri"}` |
 | `uptime_limit` | No       | Per-voucher uptime, e.g. '1h', '1d' `{"type":"string"}`                                                  |
 | `profile`      | No       | Hotspot user profile to assign `{"type":"string"}`                                                       |
-| `code_prefix`  | Yes      | Prefix for the generated codes `{"default":"g","type":"string"}`                                         |
-| `apply`        | Yes      | false = preview codes (default); true = create `{"default":false,"type":"boolean"}`                      |
+| `code_prefix`  | No       | Prefix for the generated codes `{"default":"g","type":"string"}`                                         |
+| `apply`        | No       | false = preview codes (default); true = create `{"default":false,"type":"boolean"}`                      |
 
 ## list_voucher_batches
 
@@ -69,8 +70,8 @@ Removes the vouchers of one batch made by generate_hotspot_vouchers. By default 
 | Parameter      | Required | Definition                                                                      |
 | -------------- | -------- | ------------------------------------------------------------------------------- |
 | `batch`        | Yes      | The batch name `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_-]{0,30}$"}` |
-| `include_used` | Yes      | Also remove vouchers that were used `{"default":false,"type":"boolean"}`        |
-| `apply`        | Yes      | false = count only; true = remove `{"default":false,"type":"boolean"}`          |
+| `include_used` | No       | Also remove vouchers that were used `{"default":false,"type":"boolean"}`        |
+| `apply`        | No       | false = count only; true = remove `{"default":false,"type":"boolean"}`          |
 
 ## protect_hotspot_login
 
@@ -80,10 +81,10 @@ Limits how fast one client can open connections to the hotspot login service, so
 
 | Parameter       | Required | Definition                                                                   |
 | --------------- | -------- | ---------------------------------------------------------------------------- |
-| `per_minute`    | Yes      | `{"default":30,"type":"integer","minimum":5,"maximum":600}`                  |
-| `burst`         | Yes      | `{"default":15,"type":"integer","minimum":1,"maximum":200}`                  |
-| `block_minutes` | Yes      | `{"default":10,"type":"integer","minimum":1,"maximum":1440}`                 |
-| `apply`         | Yes      | false = show the rules; true = add them `{"default":false,"type":"boolean"}` |
+| `per_minute`    | No       | `{"default":30,"type":"integer","minimum":5,"maximum":600}`                  |
+| `burst`         | No       | `{"default":15,"type":"integer","minimum":1,"maximum":200}`                  |
+| `block_minutes` | No       | `{"default":10,"type":"integer","minimum":1,"maximum":1440}`                 |
+| `apply`         | No       | false = show the rules; true = add them `{"default":false,"type":"boolean"}` |
 
 ## unprotect_hotspot_login
 
@@ -99,19 +100,20 @@ No tool-specific parameters.
 
 Set a user profile, server, byte quota or uptime limit. A quota of zero removes that byte limit. Does not change credentials. Confirm a fresh stable .id. Only supplied properties change. Clear the comment with unset.
 
-| Parameter           | Required | Definition                                                                  |
-| ------------------- | -------- | --------------------------------------------------------------------------- |
-| `id`                | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                           |
-| `confirm`           | Yes      | `{"type":"boolean"}`                                                        |
-| `unset`             | No       | `{"maxItems":1,"type":"array","items":{"type":"string","const":"comment"}}` |
-| `profile`           | No       | `{"type":"string","minLength":1,"maxLength":128}`                           |
-| `server`            | No       | `{"type":"string","minLength":1,"maxLength":128}`                           |
-| `limit_bytes_in`    | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                 |
-| `limit_bytes_out`   | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                 |
-| `limit_bytes_total` | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                 |
-| `limit_uptime`      | No       | `{"type":"string","pattern":"^[0-9]{1,6}[smhdw]$"}`                         |
-| `disabled`          | No       | `{"type":"boolean"}`                                                        |
-| `comment`           | No       | `{"type":"string","maxLength":512}`                                         |
+| Parameter           | Required | Definition                                                                                                                                                                        |
+| ------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                                 |
+| `confirm`           | Yes      | `{"type":"boolean"}`                                                                                                                                                              |
+| `unset`             | No       | `{"maxItems":1,"type":"array","items":{"type":"string","const":"comment"}}`                                                                                                       |
+| `profile`           | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                 |
+| `server`            | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                 |
+| `limit_bytes_in`    | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                                                       |
+| `limit_bytes_out`   | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                                                       |
+| `limit_bytes_total` | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                                                       |
+| `limit_uptime`      | No       | `{"type":"string","pattern":"^[0-9]{1,6}[smhdw]$"}`                                                                                                                               |
+| `disabled`          | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `comment`           | No       | `{"type":"string","maxLength":512}`                                                                                                                                               |
+| `reason`            | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## redeem_hotspot_voucher
 
@@ -119,10 +121,11 @@ Set a user profile, server, byte quota or uptime limit. A quota of zero removes 
 
 Redeem a single known, locally generated guest voucher on the guest's confirmed IPv4 and MAC address. Only supports the named batch from generate_hotspot_vouchers. Requires exactly one waiting host. Consumes the voucher's allowance. Never retry a rejected or uncertain login.
 
-| Parameter          | Required | Definition                                                                                                                                                                   |
-| ------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ip`               | Yes      | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}` |
-| `mac`              | Yes      | `{"type":"string","format":"mac","pattern":"^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$\|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"}`                                                            |
-| `batch`            | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_-]{0,30}$"}`                                                                                                             |
-| `voucher_password` | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9_-]{0,24}[a-f0-9]{6}$"}`                                                                                                             |
-| `confirm_guest`    | Yes      | Repeat the consenting guest's IPv4, a space and MAC. `{"type":"string"}`                                                                                                     |
+| Parameter          | Required | Definition                                                                                                                                                                        |
+| ------------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ip`               | Yes      | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}`      |
+| `mac`              | Yes      | `{"type":"string","format":"mac","pattern":"^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$\|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"}`                                                                 |
+| `batch`            | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_-]{0,30}$"}`                                                                                                                  |
+| `voucher_password` | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9_-]{0,24}[a-f0-9]{6}$"}`                                                                                                                  |
+| `confirm_guest`    | Yes      | Repeat the consenting guest's IPv4, a space and MAC. `{"type":"string"}`                                                                                                          |
+| `reason`           | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |

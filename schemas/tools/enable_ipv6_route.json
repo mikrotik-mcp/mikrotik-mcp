@@ -7,6 +7,5 @@
       "type": "string"
     }
   },
-  "required": ["route_id"],
-  "additionalProperties": false
+  "required": ["route_id"]
 }

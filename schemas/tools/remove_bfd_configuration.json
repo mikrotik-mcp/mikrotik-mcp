@@ -8,6 +8,5 @@
       "description": "Configuration id, e.g. \"*1\""
     }
   },
-  "required": ["config_id"],
-  "additionalProperties": false
+  "required": ["config_id"]
 }

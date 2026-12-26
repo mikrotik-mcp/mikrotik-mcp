@@ -58,6 +58,5 @@
       "description": "e.g. '10m'",
       "type": "string"
     }
-  },
-  "additionalProperties": false
+  }
 }

@@ -8,6 +8,5 @@
       "description": "S3 object key to delete"
     }
   },
-  "required": ["key"],
-  "additionalProperties": false
+  "required": ["key"]
 }

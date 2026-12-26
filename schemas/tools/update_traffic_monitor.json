@@ -40,6 +40,5 @@
       "type": "boolean"
     }
   },
-  "required": ["name"],
-  "additionalProperties": false
+  "required": ["name"]
 }

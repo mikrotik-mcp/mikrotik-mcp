@@ -26,8 +26,11 @@
       "default": false,
       "description": "Must be true to actually run the drill",
       "type": "boolean"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["target_type", "target", "verify_host", "ping_count", "confirm"],
-  "additionalProperties": false
+  "required": ["target", "verify_host", "reason"]
 }

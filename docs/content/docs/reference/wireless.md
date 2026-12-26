@@ -44,7 +44,7 @@ Creates a wireless interface (`/interface wifi`, `/interface wifiwave2`, `/inter
 | ------------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `name`                   | Yes      | Name for the new wireless interface (no spaces). `{"type":"string","pattern":"^\\S+$"}`                                                            |
 | `ssid`                   | No       | `{"type":"string"}`                                                                                                                                |
-| `disabled`               | Yes      | `{"default":false,"type":"boolean"}`                                                                                                               |
+| `disabled`               | No       | `{"default":false,"type":"boolean"}`                                                                                                               |
 | `comment`                | No       | `{"type":"string"}`                                                                                                                                |
 | `radio_name`             | No       | Required for legacy wireless systems, e.g. 'wlan1' `{"type":"string"}`                                                                             |
 | `mode`                   | No       | `{"type":"string","enum":["ap-bridge","bridge","station","station-pseudobridge","station-bridge","station-wds","ap-bridge-wds","alignment-only"]}` |
@@ -78,8 +78,8 @@ Lists all wireless interfaces (`/interface wifi`, `/interface wifiwave2`, `/inte
 | Parameter       | Required | Definition                           |
 | --------------- | -------- | ------------------------------------ |
 | `name_filter`   | No       | `{"type":"string"}`                  |
-| `disabled_only` | Yes      | `{"default":false,"type":"boolean"}` |
-| `running_only`  | Yes      | `{"default":false,"type":"boolean"}` |
+| `disabled_only` | No       | `{"default":false,"type":"boolean"}` |
+| `running_only`  | No       | `{"default":false,"type":"boolean"}` |
 
 ## get_wireless_interface
 
@@ -140,8 +140,8 @@ Scans for visible nearby wireless networks/SSIDs/APs in range (`<auto-detected p
 | Parameter   | Required | Definition                                                                                                |
 | ----------- | -------- | --------------------------------------------------------------------------------------------------------- |
 | `interface` | Yes      | `{"type":"string","minLength":1}`                                                                         |
-| `duration`  | Yes      | `{"default":5,"type":"integer","minimum":1,"maximum":30}`                                                 |
-| `confirm`   | Yes      | Explicit user approval for a scan that can disconnect Wi-Fi clients. `{"default":false,"type":"boolean"}` |
+| `duration`  | No       | `{"default":5,"type":"integer","minimum":1,"maximum":30}`                                                 |
+| `confirm`   | No       | Explicit user approval for a scan that can disconnect Wi-Fi clients. `{"default":false,"type":"boolean"}` |
 
 ## scan_wifi_channels
 
@@ -152,8 +152,8 @@ Runs a bounded /interface wifi (or wifiwave2) frequency-scan to measure channel 
 | Parameter   | Required | Definition                                                                                           |
 | ----------- | -------- | ---------------------------------------------------------------------------------------------------- |
 | `interface` | Yes      | `{"type":"string","minLength":1}`                                                                    |
-| `duration`  | Yes      | `{"default":5,"type":"integer","minimum":1,"maximum":30}`                                            |
-| `confirm`   | Yes      | Explicit user approval to temporarily disconnect Wi-Fi clients. `{"default":false,"type":"boolean"}` |
+| `duration`  | No       | `{"default":5,"type":"integer","minimum":1,"maximum":30}`                                            |
+| `confirm`   | No       | Explicit user approval to temporarily disconnect Wi-Fi clients. `{"default":false,"type":"boolean"}` |
 
 ## get_wireless_registration_table
 
@@ -164,7 +164,7 @@ Retrieves the wireless registration table — the list of client stations curren
 | Parameter   | Required | Definition                                                                                                                                                                   |
 | ----------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `interface` | No       | `{"type":"string"}`                                                                                                                                                          |
-| `stats`     | Yes      | When true, prints live per-client TX/RX rates, packet/byte counters, and throughput (`print stats`); when false, prints `print detail`. `{"default":false,"type":"boolean"}` |
+| `stats`     | No       | When true, prints live per-client TX/RX rates, packet/byte counters, and throughput (`print stats`); when false, prints `print detail`. `{"default":false,"type":"boolean"}` |
 
 ## list_wifi_radios
 
@@ -194,7 +194,7 @@ Create a named personal Wi-Fi profile without assigning it. Modern Wi-Fi support
 | ---------------- | -------- | ----------------------------------------------------------------------------------------------------- |
 | `name`           | Yes      | `{"type":"string","minLength":1}`                                                                     |
 | `passphrase`     | Yes      | 8–63 printable ASCII characters `{"type":"string","minLength":8,"maxLength":63,"pattern":"^[ -~]+$"}` |
-| `authentication` | Yes      | `{"default":"wpa2-psk","type":"string","enum":["wpa2-psk","wpa3-psk","wpa2-psk,wpa3-psk"]}`           |
+| `authentication` | No       | `{"default":"wpa2-psk","type":"string","enum":["wpa2-psk","wpa3-psk","wpa2-psk,wpa3-psk"]}`           |
 | `comment`        | No       | `{"type":"string"}`                                                                                   |
 
 ## list_wireless_security_profiles
@@ -373,10 +373,11 @@ Play one alignment audio test on a legacy wireless device with the wireless-rep 
 
 Read one aggregate packet-processing sample on your authorized, isolated test radio. Requires headers-only mode, no file, no streaming, a single channel and an empty buffer. This may interrupt the radio and leave header metadata in router memory. No packet data or station lists are returned.
 
-| Parameter            | Required | Definition                                                  |
-| -------------------- | -------- | ----------------------------------------------------------- |
-| `id`                 | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`           |
-| `confirm_test_radio` | Yes      | Repeat the isolated test interface .id. `{"type":"string"}` |
+| Parameter            | Required | Definition                                                                                                                                                                        |
+| -------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                 | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                                 |
+| `confirm_test_radio` | Yes      | Repeat the isolated test interface .id. `{"type":"string"}`                                                                                                                       |
+| `reason`             | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## measure_legacy_channel_load
 
@@ -384,10 +385,11 @@ Read one aggregate packet-processing sample on your authorized, isolated test ra
 
 Take one local bandwidth and airtime sample on an authorized legacy test radio. Requires single-channel mode and an enabled interface. May briefly interrupt connectivity. Returns only aggregate utilization and bandwidth from a recognized channel summary. No station list, files, raw output or changes to the channel plan.
 
-| Parameter            | Required | Definition                                                               |
-| -------------------- | -------- | ------------------------------------------------------------------------ |
-| `id`                 | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                        |
-| `confirm_test_radio` | Yes      | Repeat the stable .id of your authorized test radio. `{"type":"string"}` |
+| Parameter            | Required | Definition                                                                                                                                                                        |
+| -------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                 | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                                 |
+| `confirm_test_radio` | Yes      | Repeat the stable .id of your authorized test radio. `{"type":"string"}`                                                                                                          |
+| `reason`             | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## save_lab_radio_headers
 
@@ -395,9 +397,10 @@ Take one local bandwidth and airtime sample on an authorized legacy test radio. 
 
 On a dedicated, isolated bench with exclusive radio access, take one fresh headers-only sample and save it on the router. Requires no streaming, one channel, no file and an empty buffer. Rejects unrelated frames or an existing file. May interrupt the link. Headers contain sensitive metadata. Never downloads data or exports a previous capture.
 
-| Parameter        | Required | Definition                                                                                                                |
-| ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `id`             | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                         |
-| `basename`       | Yes      | New local file stem beginning with lab-. No path or extension. `{"type":"string","pattern":"^lab-[a-z][a-z0-9-]{0,30}$"}` |
-| `exclusive_lab`  | Yes      | `{"type":"boolean","const":true}`                                                                                         |
-| `confirm_target` | Yes      | Repeat the isolated radio .id, space and file stem. `{"type":"string"}`                                                   |
+| Parameter        | Required | Definition                                                                                                                                                                        |
+| ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`             | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                                 |
+| `basename`       | Yes      | New local file stem beginning with lab-. No path or extension. `{"type":"string","pattern":"^lab-[a-z][a-z0-9-]{0,30}$"}`                                                         |
+| `exclusive_lab`  | Yes      | `{"type":"boolean","const":true}`                                                                                                                                                 |
+| `confirm_target` | Yes      | Repeat the isolated radio .id, space and file stem. `{"type":"string"}`                                                                                                           |
+| `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |

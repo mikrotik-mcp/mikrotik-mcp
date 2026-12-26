@@ -40,6 +40,5 @@
       "type": "string"
     }
   },
-  "required": ["id", "trigger", "channels", "severity", "cooldown"],
-  "additionalProperties": false
+  "required": ["id", "trigger", "channels"]
 }

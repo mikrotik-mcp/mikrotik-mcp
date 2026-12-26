@@ -27,6 +27,5 @@
       "type": "string"
     }
   },
-  "required": ["section"],
-  "additionalProperties": false
+  "required": ["section"]
 }

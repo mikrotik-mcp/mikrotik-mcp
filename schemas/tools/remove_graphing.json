@@ -12,6 +12,5 @@
       "description": "RouterOS '.id', e.g. '*1'"
     }
   },
-  "required": ["kind", "entry_id"],
-  "additionalProperties": false
+  "required": ["kind", "entry_id"]
 }

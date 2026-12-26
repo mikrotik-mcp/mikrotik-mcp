@@ -23,6 +23,5 @@
       "type": "boolean"
     }
   },
-  "required": ["command", "reason", "check_syntax"],
-  "additionalProperties": false
+  "required": ["command", "reason"]
 }

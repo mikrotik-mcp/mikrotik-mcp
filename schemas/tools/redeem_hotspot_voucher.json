@@ -24,8 +24,11 @@
     "confirm_guest": {
       "type": "string",
       "description": "Repeat the consenting guest's IPv4, a space and MAC."
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["ip", "mac", "batch", "voucher_password", "confirm_guest"],
-  "additionalProperties": false
+  "required": ["ip", "mac", "batch", "voucher_password", "confirm_guest", "reason"]
 }

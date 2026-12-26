@@ -76,8 +76,8 @@ Creates an IPv6 mangle rule (`/ipv6 firewall mangle add`) — the packet-marking
 | `sniff_target_port`         | No       | TZSP collector UDP port for sniff-tzsp `{"type":"string"}`                                                                                                                                                |
 | `passthrough`               | No       | `{"type":"boolean"}`                                                                                                                                                                                      |
 | `comment`                   | No       | `{"type":"string"}`                                                                                                                                                                                       |
-| `disabled`                  | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                                                                      |
-| `log`                       | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                                                                      |
+| `disabled`                  | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                                      |
+| `log`                       | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                                      |
 | `log_prefix`                | No       | `{"type":"string"}`                                                                                                                                                                                       |
 | `place_before`              | No       | Rule number or ID (*N) to insert before `{"type":"string"}`                                                                                                                                               |
 
@@ -93,9 +93,9 @@ Lists IPv6 mangle rules (`/ipv6 firewall mangle print`) — returns all rules in
 | `action_filter`          | No       | `{"type":"string"}`                  |
 | `connection_mark_filter` | No       | `{"type":"string"}`                  |
 | `packet_mark_filter`     | No       | `{"type":"string"}`                  |
-| `disabled_only`          | Yes      | `{"default":false,"type":"boolean"}` |
-| `invalid_only`           | Yes      | `{"default":false,"type":"boolean"}` |
-| `dynamic_only`           | Yes      | `{"default":false,"type":"boolean"}` |
+| `disabled_only`          | No       | `{"default":false,"type":"boolean"}` |
+| `invalid_only`           | No       | `{"default":false,"type":"boolean"}` |
+| `dynamic_only`           | No       | `{"default":false,"type":"boolean"}` |
 
 ## get_ipv6_mangle_rule
 

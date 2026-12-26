@@ -11,8 +11,11 @@
     "confirm_all": {
       "type": "boolean",
       "const": true
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["expected_count", "confirm_all"],
-  "additionalProperties": false
+  "required": ["expected_count", "confirm_all", "reason"]
 }

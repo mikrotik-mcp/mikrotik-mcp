@@ -16,5 +16,5 @@ Estimates when an interface will saturate. Samples its current throughput (`/int
 | Parameter            | Required | Definition                                                                                              |
 | -------------------- | -------- | ------------------------------------------------------------------------------------------------------- |
 | `interface`          | Yes      | Interface to sample, e.g. 'ether1-wan' `{"type":"string"}`                                              |
-| `capacity_mbps`      | Yes      | Link rated speed in Mbit/s (e.g. 1000 for gig) `{"default":1000,"type":"number","exclusiveMinimum":0}`  |
-| `monthly_growth_pct` | Yes      | Assumed month-over-month traffic growth % `{"default":10,"type":"number","minimum":-99,"maximum":1000}` |
+| `capacity_mbps`      | No       | Link rated speed in Mbit/s (e.g. 1000 for gig) `{"default":1000,"type":"number","exclusiveMinimum":0}`  |
+| `monthly_growth_pct` | No       | Assumed month-over-month traffic growth % `{"default":10,"type":"number","minimum":-99,"maximum":1000}` |

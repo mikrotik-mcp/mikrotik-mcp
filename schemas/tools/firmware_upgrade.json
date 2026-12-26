@@ -24,8 +24,11 @@
       "default": true,
       "description": "Capture a pre-upgrade health snapshot for later comparison.",
       "type": "boolean"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["confirm", "upgrade_routerboard", "capture_health"],
-  "additionalProperties": false
+  "required": ["confirm", "reason"]
 }

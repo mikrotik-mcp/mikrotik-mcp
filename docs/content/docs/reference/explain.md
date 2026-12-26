@@ -19,7 +19,7 @@ Writes a plain-language architecture document for a router: what it is FOR (infe
 | ------------- | -------- | ------------------------------------------------------------------------ |
 | `snapshot_id` | No       | Explain a stored snapshot instead of the live device `{"type":"string"}` |
 | `config_text` | No       | Explain this raw `/export` text instead `{"type":"string"}`              |
-| `diagram`     | Yes      | Include the Mermaid topology diagram `{"default":true,"type":"boolean"}` |
+| `diagram`     | No       | Include the Mermaid topology diagram `{"default":true,"type":"boolean"}` |
 
 ## explain_section
 

@@ -21,7 +21,5 @@
       "exclusiveMinimum": 0,
       "maximum": 500
     }
-  },
-  "required": ["hours", "limit"],
-  "additionalProperties": false
+  }
 }

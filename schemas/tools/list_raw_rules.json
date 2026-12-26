@@ -24,7 +24,5 @@
       "description": "Include stable RouterOS `.id` values (`show-ids`) for update/move/place-before",
       "type": "boolean"
     }
-  },
-  "required": ["disabled_only", "show_ids"],
-  "additionalProperties": false
+  }
 }

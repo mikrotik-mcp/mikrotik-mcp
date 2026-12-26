@@ -45,6 +45,5 @@
       "type": "boolean"
     }
   },
-  "required": ["name", "exchange_mode", "disabled"],
-  "additionalProperties": false
+  "required": ["name"]
 }

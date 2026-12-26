@@ -65,6 +65,5 @@
       "maximum": 2000000
     }
   },
-  "required": ["section", "query", "test", "packetSize", "minMbps", "limit", "offset"],
-  "additionalProperties": false
+  "required": ["section"]
 }

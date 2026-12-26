@@ -33,6 +33,5 @@
       }
     }
   },
-  "required": ["type"],
-  "additionalProperties": false
+  "required": ["type"]
 }

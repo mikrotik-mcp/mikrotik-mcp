@@ -26,7 +26,7 @@ Adds a traffic-generator port (`/tool traffic-generator port add`), binding a lo
 | ----------- | -------- | ------------------------------------ |
 | `name`      | Yes      | `{"type":"string"}`                  |
 | `interface` | Yes      | `{"type":"string"}`                  |
-| `disabled`  | Yes      | `{"default":false,"type":"boolean"}` |
+| `disabled`  | No       | `{"default":false,"type":"boolean"}` |
 
 ## list_traffic_generator_ports
 
@@ -65,7 +65,7 @@ Adds a traffic-generator stream (`/tool traffic-generator stream add`) — defin
 | `pps`         | No       | Target throughput in packets per second `{"type":"integer","minimum":0,"maximum":9007199254740991}`  |
 | `mbps`        | No       | Target throughput in megabits per second `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
 | `comment`     | No       | `{"type":"string"}`                                                                                  |
-| `disabled`    | Yes      | `{"default":false,"type":"boolean"}`                                                                 |
+| `disabled`    | No       | `{"default":false,"type":"boolean"}`                                                                 |
 
 ## list_traffic_generator_streams
 
@@ -112,13 +112,14 @@ No tool-specific parameters.
 
 Add one standard or raw template by copying a pre-approved local fixture on the mcp-bench generator port of the empty mcp-lab bridge. Bridge and source must have comment approved-offline-fixture. Use an exclusive lab with no streams. No custom headers, payloads, destinations or packet transmission. Requires RouterOS copy-from support.
 
-| Parameter       | Required | Definition                                                                    |
-| --------------- | -------- | ----------------------------------------------------------------------------- |
-| `kind`          | Yes      | `{"type":"string","enum":["standard","raw"]}`                                 |
-| `source_id`     | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                             |
-| `name`          | Yes      | `{"type":"string","pattern":"^lab-[a-z][a-z0-9-]{0,30}$"}`                    |
-| `exclusive_lab` | Yes      | `{"type":"boolean","const":true}`                                             |
-| `confirm_copy`  | Yes      | Repeat kind, source .id and new name separated by spaces. `{"type":"string"}` |
+| Parameter       | Required | Definition                                                                                                                                                                        |
+| --------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kind`          | Yes      | `{"type":"string","enum":["standard","raw"]}`                                                                                                                                     |
+| `source_id`     | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                                 |
+| `name`          | Yes      | `{"type":"string","pattern":"^lab-[a-z][a-z0-9-]{0,30}$"}`                                                                                                                        |
+| `exclusive_lab` | Yes      | `{"type":"boolean","const":true}`                                                                                                                                                 |
+| `confirm_copy`  | Yes      | Repeat kind, source .id and new name separated by spaces. `{"type":"string"}`                                                                                                     |
+| `reason`        | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## test_local_generator_fixture
 
@@ -126,7 +127,8 @@ Add one standard or raw template by copying a pre-approved local fixture on the 
 
 Check the local generator using only the pre-approved standard lab-selftest MAC fixture on mcp-bench. Requires an exclusive offline lab and the empty mcp-lab bridge. One 64-byte frame at one packet per second for at most one second. No streams, raw template, physical port, destination or rate input. Reports local generator counters only. Cannot measure path throughput.
 
-| Parameter         | Required | Definition                                                   |
-| ----------------- | -------- | ------------------------------------------------------------ |
-| `exclusive_lab`   | Yes      | `{"type":"boolean","const":true}`                            |
-| `confirm_fixture` | Yes      | `{"type":"string","const":"mcp-lab mcp-bench lab-selftest"}` |
+| Parameter         | Required | Definition                                                                                                                                                                        |
+| ----------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `exclusive_lab`   | Yes      | `{"type":"boolean","const":true}`                                                                                                                                                 |
+| `confirm_fixture` | Yes      | `{"type":"string","const":"mcp-lab mcp-bench lab-selftest"}`                                                                                                                      |
+| `reason`          | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |

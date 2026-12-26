@@ -24,6 +24,5 @@
       "type": "boolean"
     }
   },
-  "required": ["action", "limit", "count_only"],
-  "additionalProperties": false
+  "required": ["action"]
 }

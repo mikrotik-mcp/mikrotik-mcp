@@ -8,6 +8,5 @@
       "description": "The job id to remove."
     }
   },
-  "required": ["id"],
-  "additionalProperties": false
+  "required": ["id"]
 }

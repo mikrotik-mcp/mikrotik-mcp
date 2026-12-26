@@ -13,7 +13,5 @@
       "description": "false = list only (default); true = act",
       "type": "boolean"
     }
-  },
-  "required": ["action", "apply"],
-  "additionalProperties": false
+  }
 }

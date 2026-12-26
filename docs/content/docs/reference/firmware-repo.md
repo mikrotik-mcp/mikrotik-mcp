@@ -28,7 +28,7 @@ Downloads RouterOS packages for one version and architecture from MikroTik (down
 | -------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `version`      | Yes      | RouterOS version, for example '7.25.1' `{"type":"string","pattern":"^\\d+\\.\\d+(?:\\.\\d+)?(?:(?:beta\|rc)\\d+)?$"}`                                                                                |
 | `architecture` | Yes      | Package architecture. Use x86 for CHR and x86_64 routers. `{"type":"string","enum":["arm","arm64","mipsbe","mmips","smips","ppc","tile","x86"]}`                                                     |
-| `packages`     | Yes      | Package names without version, for example ['routeros','wireless'] `{"default":["routeros"],"minItems":1,"maxItems":20,"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9-]{0,40}$"}}` |
+| `packages`     | No       | Package names without version, for example ['routeros','wireless'] `{"default":["routeros"],"minItems":1,"maxItems":20,"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9-]{0,40}$"}}` |
 
 ## firmware_stage_from_repo
 
@@ -39,7 +39,7 @@ Uploads the RouterOS packages of one version from the firmware repository on the
 | Parameter | Required | Definition                                                                                                                |
 | --------- | -------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `version` | Yes      | The version to stage, for example '7.25.1' `{"type":"string","pattern":"^\\d+\\.\\d+(?:\\.\\d+)?(?:(?:beta\|rc)\\d+)?$"}` |
-| `apply`   | Yes      | false = show the plan (default); true = upload `{"default":false,"type":"boolean"}`                                       |
+| `apply`   | No       | false = show the plan (default); true = upload `{"default":false,"type":"boolean"}`                                       |
 
 ## firmware_post_upgrade
 
@@ -50,5 +50,5 @@ The step after a RouterOS upgrade reboot. It (1) checks that the router now runs
 | Parameter             | Required | Definition                                                                                                                                          |
 | --------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `expected_version`    | No       | Stop when the router does not run this version, for example '7.25.1' `{"type":"string","pattern":"^\\d+\\.\\d+(?:\\.\\d+)?(?:(?:beta\|rc)\\d+)?$"}` |
-| `upgrade_routerboard` | Yes      | Queue the RouterBOOT upgrade when its version differs `{"default":false,"type":"boolean"}`                                                          |
-| `commands`            | Yes      | RouterOS commands to run after the checks, in order `{"default":[],"maxItems":50,"type":"array","items":{"type":"string","minLength":1}}`           |
+| `upgrade_routerboard` | No       | Queue the RouterBOOT upgrade when its version differs `{"default":false,"type":"boolean"}`                                                          |
+| `commands`            | No       | RouterOS commands to run after the checks, in order `{"default":[],"maxItems":50,"type":"array","items":{"type":"string","minLength":1}}`           |

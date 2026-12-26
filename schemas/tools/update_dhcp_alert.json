@@ -37,8 +37,11 @@
     "comment": {
       "type": "string",
       "maxLength": 512
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["id", "confirm"],
-  "additionalProperties": false
+  "required": ["id", "confirm", "reason"]
 }

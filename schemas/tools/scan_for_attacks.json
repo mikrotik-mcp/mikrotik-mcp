@@ -21,7 +21,5 @@
       "exclusiveMinimum": 0,
       "maximum": 1440
     }
-  },
-  "required": ["online_only"],
-  "additionalProperties": false
+  }
 }
