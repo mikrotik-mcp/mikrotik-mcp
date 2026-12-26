@@ -23,7 +23,7 @@ jobs:
     env:
       CHR_VERSION: ${{ matrix.version }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,18 +42,25 @@ jobs:
           curl --retry 3 --fail --location --proto '=https' --output chr.zip "https://download.mikrotik.com/routeros/$CHR_VERSION/chr-$CHR_VERSION.img.zip"
           echo '${{ matrix.sha256 }}  chr.zip' | sha256sum --check
           unzip chr.zip "chr-$CHR_VERSION.img"
-      - name: Verify RouterOS 6 multicast and NTP packages
-        if: matrix.version == '6.49.18'
+      - name: Verify optional x86 packages
         run: |
           cd .cache/chr-test
-          curl --retry 3 --fail --location --proto '=https' --output packages6.zip "https://download.mikrotik.com/routeros/$CHR_VERSION/all_packages-x86-$CHR_VERSION.zip"
-          echo '62282c17be3c3565c30e8e0314453113ffb527e82ec0ae01aebf45bf5f074d3c  packages6.zip' | sha256sum --check
-          unzip packages6.zip "multicast-$CHR_VERSION.npk" "ntp-$CHR_VERSION.npk"
+          if [[ "$CHR_VERSION" == 6.* ]]; then
+            sha=62282c17be3c3565c30e8e0314453113ffb527e82ec0ae01aebf45bf5f074d3c
+          else
+            sha=f5dd7b357921042a2b1f430657c5e29a025fa82c9b5d9cfa175beba409726e60
+          fi
+          curl --retry 3 --fail --location --proto '=https' --output packages.zip "https://download.mikrotik.com/routeros/$CHR_VERSION/all_packages-x86-$CHR_VERSION.zip"
+          echo "$sha  packages.zip" | sha256sum --check
+          unzip packages.zip '*.npk'
       - name: Run MCP against a disposable RouterOS VM
         env:
+          CHR_EXTENDED: "1"
           CHR_CHECK_COVERAGE: "1"
         run: bun run test:chr
       - name: Summarize live tool coverage
+        env:
+          CHR_EXTENDED: "1"
         run: |
           bun scripts/chr-coverage.ts
           echo "CHR $CHR_VERSION successful tools: $(jq length .cache/chr-test/$CHR_VERSION/exercised.json)" >> "$GITHUB_STEP_SUMMARY"
@@ -63,6 +70,7 @@ jobs:
           name: chr-exercised-tools-${{ matrix.version }}
           path: |
             .cache/chr-test/${{ matrix.version }}/exercised.json
+            .cache/chr-test/${{ matrix.version }}/workflow-local.json
             .cache/chr-test/${{ matrix.version }}/coverage.tsv
             .cache/chr-test/${{ matrix.version }}/operations.tsv
           include-hidden-files: true

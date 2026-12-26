@@ -1,3 +1,5 @@
+/// <reference types="node" />
+import { checkExtended } from "./chr-extended";
 import { checkOperations } from "./chr-operations";
 import { named, indexed, settings } from "./chr-cases";
 import {
@@ -23,6 +25,12 @@ import type { StartedTestContainer } from "testcontainers";
 import { MikrotikConfigSchema } from "../src/config";
 import { getConfig, setConfig } from "../src/core/runtime";
 import { createServer } from "../src/server";
+
+// Keep the test guest's snapshots, template state and transaction log out of the user's database.
+vi.mock("../src/config", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/config")>()),
+  DEFAULT_SNAPSHOT_DB: ":memory:",
+}));
 
 describe.runIf(process.env.CHR_TEST === "1")("RouterOS CHR over SSH", () => {
   const v7Test = it.skipIf(isV6);
@@ -73,10 +81,7 @@ describe.runIf(process.env.CHR_TEST === "1")("RouterOS CHR over SSH", () => {
       .withStartupTimeout(120000)
       .start();
   }
-  beforeAll(async () => {
-    vi.doMock("bun:sqlite", () => import("./_stubs/sqlite"));
-    const { GenericContainer } = await import("testcontainers");
-    await GenericContainer.fromDockerfile("deployments/chr-lab", "Dockerfile.test").build(image);
+  async function startGuest() {
     guest = await boot();
     setConfig(
       MikrotikConfigSchema.parse({
@@ -95,6 +100,12 @@ describe.runIf(process.env.CHR_TEST === "1")("RouterOS CHR over SSH", () => {
         mcp: { toolSurface: "full" },
       }),
     );
+  }
+  beforeAll(async () => {
+    vi.doMock("bun:sqlite", () => import("./_stubs/sqlite"));
+    const { GenericContainer } = await import("testcontainers");
+    await GenericContainer.fromDockerfile("deployments/chr-lab", "Dockerfile.test").build(image);
+    await startGuest();
     server = createServer().server;
     const [ct, st] = InMemoryTransport.createLinkedPair();
     await server.connect(st);
@@ -792,8 +803,15 @@ describe.runIf(process.env.CHR_TEST === "1")("RouterOS CHR over SSH", () => {
       expect(await call("list_ovpn_servers")).toMatch(/enabled[:=]\s*no/);
       return;
     }
+    const noListener = await client.callTool({
+      name: "set_ovpn_server",
+      arguments: { enabled: false },
+    });
+    expect(noListener.isError).toBe(true);
+    expect(JSON.stringify(noListener.content)).toContain("exactly one OpenVPN server");
     const name = "labovpn";
     await call("add_ovpn_server", { name, port: 11194, disabled: true });
+    expect(await call("set_ovpn_server", { port: 21193, enabled: false })).toContain("21193");
     await call("update_ovpn_server", { name, port: 21194 });
     expect(await call("list_ovpn_servers")).toContain("21194");
     await call("enable_ovpn_server", { name });
@@ -1174,4 +1192,20 @@ describe.runIf(process.env.CHR_TEST === "1")("RouterOS CHR over SSH", () => {
       await peer.stop();
     }
   }, 300000);
+
+  it.runIf(process.env.CHR_EXTENDED === "1")(
+    "extended catalog with optional packages",
+    async () => {
+      // Preserve all stock-image checks, including negative package tests.
+      await guest?.stop();
+      await startGuest();
+      await vi.waitFor(
+        async () => expect(await query(":put [/system resource get version]")).toContain(version),
+        { timeout: 75000, interval: 1500 },
+      );
+      const names = await checkExtended(client, query);
+      for (const name of names) exercised.add(name);
+    },
+    900000,
+  );
 });
