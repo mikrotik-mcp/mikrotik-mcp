@@ -1,14 +1,18 @@
 import { getCapabilities } from "./capability-cache";
 import { Cmd, quoted } from "./routeros";
 
-export async function isRouterOS6(ctx: { device?: string }) {
+export async function routerOSVersion(device?: string) {
   try {
-    return (await getCapabilities(ctx.device)).version?.major === 6;
+    return (await getCapabilities(device)).version;
   } catch {
     // Unknown versions retain the existing command dialect. The connector
     // still resolves and authorizes the target before executing anything.
-    return false;
+    return null;
   }
+}
+
+export async function isRouterOS6(ctx: { device?: string }) {
+  return (await routerOSVersion(ctx.device))?.major === 6;
 }
 
 // Only use with generated print commands and fixed, allowlisted fields.

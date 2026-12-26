@@ -13,6 +13,7 @@
  * For sticky per-source/per-connection balancing (PCC) use the firewall mangle +
  * routing-table tools.
  */
+import { routerOSVersion } from "../core/routeros-v6";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { DANGEROUS, defineTool } from "../core/registry";
@@ -90,8 +91,8 @@ export const multiwanTools: ToolModule = [
     title: "Set Up Multi-WAN Load Balancing (ECMP)",
     annotations: DANGEROUS,
     description:
-      "Builds ECMP (equal-cost multi-path) load balancing across multiple WANs by adding ONE default " +
-      "route whose `gateway` lists every WAN — RouterOS then spreads connections across the links " +
+      "Builds ECMP (equal-cost multi-path) load balancing across multiple WANs with one multi-gateway route on RouterOS 6 " +
+      "or one equal-cost route per gateway on RouterOS 7 — RouterOS then spreads connections across the links " +
       "(per-connection, so a single flow stays on one WAN). `check-gateway` drops a dead link from " +
       "the set. DEFAULTS TO A DRY RUN (`apply=false`); set `apply=true` to execute. Does NOT remove " +
       "existing 0.0.0.0/0 routes — clear conflicting ones first. ECMP is simple but balances by " +
@@ -107,13 +108,17 @@ export const multiwanTools: ToolModule = [
     async handler(a, ctx) {
       const gateways = a.gateways as string[];
       ctx.info(`Multi-WAN ECMP across ${gateways.length} gateways, apply=${a.apply}`);
-      const cmd = new Cmd("/ip route add")
-        .set("dst-address", "0.0.0.0/0")
-        .set("gateway", gateways.join(","))
-        .set("check-gateway", a.check)
-        .set("comment", a.comment)
-        .build();
-      return runOrPreview([cmd], a.apply, ctx, `ECMP balancing across ${gateways.length} WANs`);
+      const version = await routerOSVersion(ctx.device);
+      const nextHops = version && version.major >= 7 ? gateways : [gateways.join(",")];
+      const commands = nextHops.map((gateway) =>
+        new Cmd("/ip route add")
+          .set("dst-address", "0.0.0.0/0")
+          .set("gateway", gateway)
+          .set("check-gateway", a.check)
+          .set("comment", a.comment)
+          .build(),
+      );
+      return runOrPreview(commands, a.apply, ctx, `ECMP balancing across ${gateways.length} WANs`);
     },
   }),
 ];
