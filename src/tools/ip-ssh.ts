@@ -10,7 +10,7 @@
  */
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
-import { DANGEROUS, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
+import { DANGEROUS, READ, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError } from "../core/routeros";
 
@@ -142,12 +142,10 @@ export const ipSshTools: ToolModule = [
 
   defineTool({
     name: "export_ssh_host_key",
-    title: "Export SSH Host Public Key",
-    annotations: WRITE,
+    title: "Export SSH Host Keys",
+    annotations: DANGEROUS,
     description:
-      "Export the router's SSH host public key to file(s) on the device (`/ip ssh export-host-key`), " +
-      "named with the given prefix (e.g. prefix `myrouter` → `myrouter_*` files in `/file`). Useful to " +
-      "pin/distribute the host key. Download the resulting file with download_file.",
+      "Export SSH host keys to files on the router. This writes PRIVATE key material as well as public keys. Protect the destination, distribute only verified public keys and remove sensitive exports when finished.",
     inputSchema: {
       key_file_prefix: z
         .string()
@@ -160,7 +158,7 @@ export const ipSshTools: ToolModule = [
         .build();
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to export SSH host key: ${result}`;
-      return `SSH host key exported with prefix '${a.key_file_prefix}'. List with list_files / download with download_file.`;
+      return `SSH host key exported with prefix '${a.key_file_prefix}'. Files include private key material. Protect and remove the exports when finished.`;
     },
   }),
 

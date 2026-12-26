@@ -60,7 +60,7 @@ test("host key export and import build file arguments and report errors", async 
   );
   expect(command.mock.calls[0][0]).toBe('/ip ssh export-host-key key-file-prefix="edge host"');
   expect(await call("export_ssh_host_key", { key_file_prefix: "edge" })).toContain(
-    "exported with prefix",
+    "private key material",
   );
   expect(
     await call("import_ssh_host_key", {

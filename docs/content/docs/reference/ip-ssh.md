@@ -8,7 +8,7 @@ description: "SSH server settings (`/ip ssh`) — TCP forwarding (jump-host/Prox
 - [Get SSH Server Settings](#get_ssh_settings)
 - [Configure SSH Server Settings](#set_ssh_settings)
 - [Regenerate SSH Host Key](#regenerate_ssh_host_key)
-- [Export SSH Host Public Key](#export_ssh_host_key)
+- [Export SSH Host Keys](#export_ssh_host_key)
 - [Import SSH Host Key](#import_ssh_host_key)
 
 ## get_ssh_settings
@@ -53,13 +53,14 @@ Regenerate the router's SSH host key (`/ip ssh regenerate-host-key`), using the 
 
 ## export_ssh_host_key
 
-**Export SSH Host Public Key** · Risk: **write**
+**Export SSH Host Keys** · Risk: **dangerous**
 
-Export the router's SSH host public key to file(s) on the device (`/ip ssh export-host-key`), named with the given prefix (e.g. prefix `myrouter` → `myrouter_*` files in `/file`). Useful to pin/distribute the host key. Download the resulting file with download_file.
+Export SSH host keys to files on the router. This writes PRIVATE key material as well as public keys. Protect the destination, distribute only verified public keys and remove sensitive exports when finished.
 
-| Parameter         | Required | Definition                                                                         |
-| ----------------- | -------- | ---------------------------------------------------------------------------------- |
-| `key_file_prefix` | Yes      | Filename prefix for the exported key file(s), e.g. 'myrouter'. `{"type":"string"}` |
+| Parameter         | Required | Definition                                                                                                                                                                        |
+| ----------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `key_file_prefix` | Yes      | Filename prefix for the exported key file(s), e.g. 'myrouter'. `{"type":"string"}`                                                                                                |
+| `reason`          | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## import_ssh_host_key
 

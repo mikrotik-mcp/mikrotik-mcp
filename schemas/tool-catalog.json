@@ -37670,13 +37670,13 @@
     },
     {
       "name": "export_ssh_host_key",
-      "title": "Export SSH Host Public Key",
-      "risk": "write",
+      "title": "Export SSH Host Keys",
+      "risk": "dangerous",
       "annotations": {
-        "destructiveHint": false,
+        "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Export the router's SSH host public key to file(s) on the device (`/ip ssh export-host-key`), named with the given prefix (e.g. prefix `myrouter` → `myrouter_*` files in `/file`). Useful to pin/distribute the host key. Download the resulting file with download_file.",
+      "description": "Export SSH host keys to files on the router. This writes PRIVATE key material as well as public keys. Protect the destination, distribute only verified public keys and remove sensitive exports when finished.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -37684,9 +37684,13 @@
           "key_file_prefix": {
             "type": "string",
             "description": "Filename prefix for the exported key file(s), e.g. 'myrouter'."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
           }
         },
-        "required": ["key_file_prefix"]
+        "required": ["key_file_prefix", "reason"]
       }
     },
     {

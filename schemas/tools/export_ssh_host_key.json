@@ -6,7 +6,11 @@
     "key_file_prefix": {
       "type": "string",
       "description": "Filename prefix for the exported key file(s), e.g. 'myrouter'."
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["key_file_prefix"]
+  "required": ["key_file_prefix", "reason"]
 }
