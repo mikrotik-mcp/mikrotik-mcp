@@ -66,17 +66,28 @@ test("proxy access move uses a stable ID instead of an ordinal", async () => {
 });
 
 test("device-mode update is a pending physical request, not a claim of activation", async () => {
-  command.mockResolvedValue("pending activation");
+  command.mockResolvedValue("1");
   const result = await run(deviceModeTools, "update_device_mode_features", {
     proxy: true,
     hotspot: true,
     email: true,
     physical_confirmation_available: true,
   });
-  expect(command.mock.calls[0][0]).toBe(
+  expect(command.mock.calls[0][0]).toContain("where .id=$job");
+  expect(command.mock.calls[0][0]).toContain(
     "/system device-mode update proxy=yes hotspot=yes email=yes",
   );
   expect(result).toContain("physical confirmation is required");
+});
+
+test("device-mode refuses an unverified background request", async () => {
+  command.mockResolvedValue("0");
+  expect(
+    await run(deviceModeTools, "update_device_mode_features", {
+      container: true,
+      physical_confirmation_available: true,
+    }),
+  ).toContain("Could not verify");
 });
 
 test("device-mode exposes every documented feature and maps API names to RouterOS properties", async () => {
@@ -103,7 +114,7 @@ test("device-mode exposes every documented feature and maps API names to RouterO
     "routerboard",
   ];
   for (const key of featureKeys) expect(key in tool.inputSchema!).toBe(true);
-  command.mockResolvedValue("pending");
+  command.mockResolvedValue("1");
   await run(deviceModeTools, "update_device_mode_features", {
     ...Object.fromEntries(featureKeys.map((key) => [key, true])),
     activation_timeout: "5m",

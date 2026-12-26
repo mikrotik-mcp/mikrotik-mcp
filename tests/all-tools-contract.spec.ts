@@ -459,18 +459,14 @@ update_zerotier_instance update_zerotier_interface wake_on_lan
     .trim()
     .split(/\s+/),
 )("%s reports a rejected command and stops before read-back", async (name) => {
+  // An async device-mode write ends with a job count in the same command.
+  const countProbe = (cmd: string) => cmd.includes("count-only") && !cmd.includes(":execute");
   command.mockImplementation(async (cmd: string) =>
-    cmd.includes("count-only")
-      ? "1"
-      : cmd.startsWith(":foreach i in=[/")
-        ? "*1\n*2"
-        : "failure: denied",
+    countProbe(cmd) ? "1" : cmd.startsWith(":foreach i in=[/") ? "*1\n*2" : "failure: denied",
   );
   expect(await reply(name)).toMatch(/^(Failed|Error:)/);
   expect(
-    command.mock.calls.filter(
-      ([cmd]) => !cmd.includes("count-only") && !cmd.startsWith(":foreach i in=[/"),
-    ),
+    command.mock.calls.filter(([cmd]) => !countProbe(cmd) && !cmd.startsWith(":foreach i in=[/")),
   ).toHaveLength(1);
 });
 

@@ -108,9 +108,16 @@ export const deviceModeTools: ToolModule = [
         .bool("flagging-enabled", a.flagging_enabled)
         .bool("flagged", a.flagged);
       if (cmd.build() === "/system device-mode update") return "No feature changes specified.";
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
-      if (looksLikeError(result)) return `Failed to request device-mode update: ${result}`;
-      return `Device-mode update requested; physical confirmation is required before treating it as active. Router response:\n${result}`;
+      // The update holds SSH open until physical confirmation or expiry. Only
+      // report a pending request when this exact job survived validation.
+      const request = new Cmd(":local job [:execute {")
+        .raw(cmd.build())
+        .raw("}]; :delay 1s; /system script job print count-only where .id=$job")
+        .build();
+      const result = await executeMikrotikCommand(request, ctx);
+      if (looksLikeError(result) || result.trim() !== "1")
+        return "Error: Could not verify a pending device-mode request. Check the router before retrying.";
+      return "Device-mode update pending. Local physical confirmation is required. Verify device-mode after reboot.";
     },
   }),
 ];
