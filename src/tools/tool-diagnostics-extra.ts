@@ -1,4 +1,5 @@
 /** Extra Diagnostic Tools — `/tool mac-scan`, `/tool ping-speed`, `/tool dns-update`, `/tool sigwatch`. */
+import { isRouterOS6 } from "../core/routeros-v6";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, defineTool } from "../core/registry";
@@ -121,14 +122,16 @@ export const diagnosticExtrasTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Adding sigwatch entry: name=${a.name}`);
+      const legacy = await isRouterOS6(ctx);
+      const pins: Record<string, number> = { dcd: 1, dtr: 4, dsr: 6, rts: 7, cts: 8, ri: 9 };
       const cmd = new Cmd("/tool sigwatch add")
         .set("name", a.name)
         .set("port", a.port)
-        .set("signal", a.signal)
-        .set("state", a.state)
+        .set(legacy ? "pin" : "signal", legacy ? pins[a.signal] : a.signal)
+        .set(legacy ? "on-condition" : "state", a.state)
         .opt("script", a.script)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
+        .bool("disabled", a.disabled)
         .build();
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to add sigwatch entry: ${result}`;
