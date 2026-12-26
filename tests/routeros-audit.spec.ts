@@ -330,3 +330,8 @@ test("set_dns_servers builds the requested command", async () => {
   expect(issued()).toContain("mdns-repeat-ifaces=lan,iot");
   expect(issued()).toContain("address-list-extra-time=1m");
 });
+
+test("create_filter_rule builds the requested command", async () => {
+  await run("create_filter_rule", { chain: "forward", action: "accept", in_bridge_port: "ether3" });
+  expect(issued()).toContain("in-bridge-port=ether3");
+});

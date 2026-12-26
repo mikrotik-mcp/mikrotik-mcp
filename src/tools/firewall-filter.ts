@@ -290,6 +290,20 @@ export const firewallFilterTools: ToolModule = [
       'tcp_flags: RouterOS flag expression e.g. "syn,!ack". ' +
       'place_before: rule number or ID (*N) to insert before e.g. "0" or "*3".',
     inputSchema: {
+      in_bridge_port: z.string().trim().min(1).optional(),
+      in_bridge_port_list: z.string().trim().min(1).optional(),
+      out_bridge_port: z.string().trim().min(1).optional(),
+      out_bridge_port_list: z.string().trim().min(1).optional(),
+      tos: z.string().trim().min(1).optional(),
+      tls_host: z.string().trim().min(1).optional(),
+      dst_limit: z.string().trim().min(1).optional(),
+      ingress_priority: z.string().trim().min(1).optional(),
+      ipv4_options: z.string().trim().min(1).optional(),
+      per_connection_classifier: z.string().trim().min(1).optional(),
+      psd: z.string().trim().min(1).optional(),
+      realm: z.string().trim().min(1).optional(),
+      p2p: z.string().trim().min(1).optional(),
+
       chain: z
         .string()
         .describe(
@@ -429,6 +443,19 @@ export const firewallFilterTools: ToolModule = [
         .opt("connection-nat-state", a.connection_nat_state)
         .opt("src-address-list", a.src_address_list)
         .opt("dst-address-list", a.dst_address_list)
+        .opt("in-bridge-port", a.in_bridge_port)
+        .opt("in-bridge-port-list", a.in_bridge_port_list)
+        .opt("out-bridge-port", a.out_bridge_port)
+        .opt("out-bridge-port-list", a.out_bridge_port_list)
+        .opt("tos", a.tos)
+        .opt("tls-host", a.tls_host)
+        .opt("dst-limit", a.dst_limit)
+        .opt("ingress-priority", a.ingress_priority)
+        .opt("ipv4-options", a.ipv4_options)
+        .opt("per-connection-classifier", a.per_connection_classifier)
+        .opt("psd", a.psd)
+        .opt("realm", a.realm)
+        .opt("p2p", a.p2p)
         .opt("limit", a.limit)
         .opt("tcp-flags", a.tcp_flags)
         .opt("src-mac-address", a.src_mac_address)
