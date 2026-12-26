@@ -3,6 +3,9 @@
   "title": "create_vlan_interface",
   "type": "object",
   "properties": {
+    "mvrp": {
+      "type": "boolean"
+    },
     "name": {
       "type": "string",
       "pattern": "^\\S+$",
@@ -42,7 +45,7 @@
     "arp": {
       "default": "enabled",
       "type": "string",
-      "enum": ["enabled", "disabled", "proxy-arp", "reply-only"]
+      "enum": ["enabled", "disabled", "proxy-arp", "reply-only", "local-proxy-arp"]
     },
     "arp_timeout": {
       "type": "string"

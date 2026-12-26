@@ -15,23 +15,24 @@ description: "802.1Q VLAN interfaces (`/interface vlan`)."
 
 **Create VLAN Interface** · Risk: **write**
 
-Creates an 802.1Q VLAN sub-interface (`/interface vlan`) on a specified parent physical or bridge interface. This creates only a VLAN sub-interface, NOT bridge port membership, PVID, firewall isolation or SSID mapping. For a bridge member use the bridge as routed parent; read get_vlan_segmentation_guide before migration. Set `use_service_tag=true` for 802.1ad QinQ double-tagging. For listing existing VLAN interfaces use `list_vlan_interfaces`; for editing an existing VLAN use `update_vlan_interface`. Returns the created interface's full detail including its name, which is the identifier accepted by `get_vlan_interface`, `update_vlan_interface`, and `remove_vlan_interface`. ARP mode accepts: enabled (default), disabled, proxy-arp, reply-only.
+Creates an 802.1Q VLAN sub-interface (`/interface vlan`) on a specified parent physical or bridge interface. This creates only a VLAN sub-interface, NOT bridge port membership, PVID, firewall isolation or SSID mapping. For a bridge member use the bridge as routed parent; read get_vlan_segmentation_guide before migration. Set `use_service_tag=true` for 802.1ad QinQ double-tagging. For listing existing VLAN interfaces use `list_vlan_interfaces`; for editing an existing VLAN use `update_vlan_interface`. Returns the created interface's full detail including its name, which is the identifier accepted by `get_vlan_interface`, `update_vlan_interface`, and `remove_vlan_interface`. ARP modes include enabled (default), disabled, proxy-arp, local-proxy-arp and reply-only.
 
-| Parameter                    | Required | Definition                                                                                     |
-| ---------------------------- | -------- | ---------------------------------------------------------------------------------------------- |
-| `name`                       | Yes      | Name for the new VLAN interface, e.g. 'vlan100' `{"type":"string","pattern":"^\\S+$"}`         |
-| `vlan_id`                    | Yes      | 802.1Q VLAN ID (1-4094) `{"type":"integer","minimum":1,"maximum":4094}`                        |
-| `interface`                  | Yes      | Parent interface, e.g. 'ether1' or 'bridge' `{"type":"string"}`                                |
-| `comment`                    | No       | `{"type":"string"}`                                                                            |
-| `disabled`                   | No       | `{"default":false,"type":"boolean"}`                                                           |
-| `mtu`                        | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                              |
-| `forced_mac_address`         | No       | RouterOS 7.25+ forced VLAN interface MAC address `{"type":"string"}`                           |
-| `use_service_tag`            | No       | Use 802.1ad service tag (QinQ) `{"default":false,"type":"boolean"}`                            |
-| `arp`                        | No       | `{"default":"enabled","type":"string","enum":["enabled","disabled","proxy-arp","reply-only"]}` |
-| `arp_timeout`                | No       | `{"type":"string"}`                                                                            |
-| `loop_protect`               | No       | Loop protection: default, on, off `{"type":"string","enum":["default","on","off"]}`            |
-| `loop_protect_disable_time`  | No       | Time to disable interface on loop detection, e.g. '5m' (0 = forever) `{"type":"string"}`       |
-| `loop_protect_send_interval` | No       | Interval between loop-protect probe packets, e.g. '5s' `{"type":"string"}`                     |
+| Parameter                    | Required | Definition                                                                                                       |
+| ---------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------- |
+| `mvrp`                       | No       | `{"type":"boolean"}`                                                                                             |
+| `name`                       | Yes      | Name for the new VLAN interface, e.g. 'vlan100' `{"type":"string","pattern":"^\\S+$"}`                           |
+| `vlan_id`                    | Yes      | 802.1Q VLAN ID (1-4094) `{"type":"integer","minimum":1,"maximum":4094}`                                          |
+| `interface`                  | Yes      | Parent interface, e.g. 'ether1' or 'bridge' `{"type":"string"}`                                                  |
+| `comment`                    | No       | `{"type":"string"}`                                                                                              |
+| `disabled`                   | No       | `{"default":false,"type":"boolean"}`                                                                             |
+| `mtu`                        | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                |
+| `forced_mac_address`         | No       | RouterOS 7.25+ forced VLAN interface MAC address `{"type":"string"}`                                             |
+| `use_service_tag`            | No       | Use 802.1ad service tag (QinQ) `{"default":false,"type":"boolean"}`                                              |
+| `arp`                        | No       | `{"default":"enabled","type":"string","enum":["enabled","disabled","proxy-arp","reply-only","local-proxy-arp"]}` |
+| `arp_timeout`                | No       | `{"type":"string"}`                                                                                              |
+| `loop_protect`               | No       | Loop protection: default, on, off `{"type":"string","enum":["default","on","off"]}`                              |
+| `loop_protect_disable_time`  | No       | Time to disable interface on loop detection, e.g. '5m' (0 = forever) `{"type":"string"}`                         |
+| `loop_protect_send_interval` | No       | Interval between loop-protect probe packets, e.g. '5s' `{"type":"string"}`                                       |
 
 ## list_vlan_interfaces
 

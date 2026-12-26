@@ -13,7 +13,7 @@ import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/
 import type { ToolModule } from "../core/registry";
 import { whereClause, looksLikeError, isEmpty, Cmd, quoted, quoteValue } from "../core/routeros";
 
-const ArpMode = z.enum(["enabled", "disabled", "proxy-arp", "reply-only"]);
+const ArpMode = z.enum(["enabled", "disabled", "proxy-arp", "reply-only", "local-proxy-arp"]);
 const LoopProtect = z.enum(["default", "on", "off"]);
 
 export const vlanTools: ToolModule = [
@@ -26,8 +26,10 @@ export const vlanTools: ToolModule = [
       " This creates only a VLAN sub-interface, NOT bridge port membership, PVID, firewall isolation or SSID mapping. For a bridge member use the bridge as routed parent; read get_vlan_segmentation_guide before migration. Set `use_service_tag=true` for 802.1ad QinQ double-tagging." +
       " For listing existing VLAN interfaces use `list_vlan_interfaces`; for editing an existing VLAN use `update_vlan_interface`." +
       " Returns the created interface's full detail including its name, which is the identifier accepted by `get_vlan_interface`, `update_vlan_interface`, and `remove_vlan_interface`." +
-      " ARP mode accepts: enabled (default), disabled, proxy-arp, reply-only.",
+      " ARP modes include enabled (default), disabled, proxy-arp, local-proxy-arp and reply-only.",
     inputSchema: {
+      mvrp: z.boolean().optional(),
+
       name: interfaceName("Name for the new VLAN interface, e.g. 'vlan100'"),
       vlan_id: z.number().int().min(1).max(4094).describe("802.1Q VLAN ID (1-4094)"),
       interface: z.string().describe("Parent interface, e.g. 'ether1' or 'bridge'"),
@@ -61,6 +63,7 @@ export const vlanTools: ToolModule = [
         .set("interface", a.interface)
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)
+        .bool("mvrp", a.mvrp)
         .opt("mtu", a.mtu)
         .opt("forced-mac-address", a.forced_mac_address)
         .flag("use-service-tag", a.use_service_tag)
@@ -163,7 +166,7 @@ export const vlanTools: ToolModule = [
         .optional()
         .describe("RouterOS 7.25+ forced VLAN interface MAC address"),
       use_service_tag: z.boolean().optional(),
-      arp: ArpMode.optional(),
+      arp: ArpMode.exclude(["local-proxy-arp"]).optional(),
       arp_timeout: z.string().optional(),
       loop_protect: LoopProtect.optional().describe("Loop protection: default, on, off"),
       loop_protect_disable_time: z

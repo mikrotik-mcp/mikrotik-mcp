@@ -828,3 +828,13 @@ test("update_bonding_interface builds the requested command", async () => {
   expect(issued()).toContain("lacp-mode=active");
   expect(issued()).toContain("min-links=2");
 });
+
+test("create_vlan_interface builds the requested command", async () => {
+  await run("create_vlan_interface", {
+    name: "guest",
+    vlan_id: 100,
+    interface: "bridge",
+    mvrp: true,
+  });
+  expect(issued()).toContain("mvrp=yes");
+});
