@@ -1,3 +1,4 @@
+import { Cmd, isEmpty, quoteValue, quoted } from "../core/routeros";
 /**
  * Intelligent Root-Cause Analyzer — `diagnose`, `trace_path`,
  * `correlate_events`, `suggest_fix`.
@@ -26,7 +27,6 @@ import { READ, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { isYes } from "../utils/yes";
 import { resolveDeviceName } from "../core/runtime";
-import { isEmpty, quoteValue, quoted } from "../core/routeros";
 import { parseKeyValues, parsePercent, parseRecords, parseSize } from "../core/routeros-parse";
 import { isIpAddress, isIpLike } from "../utils/ip";
 import { num } from "../utils/num";
@@ -468,6 +468,17 @@ export const rootCauseTools: ToolModule = [
       "Use for path-specific troubleshooting — where packets are being dropped or " +
       "rerouted. For full multi-dimensional root-cause analysis use `diagnose`.",
     inputSchema: {
+      src_address: z.union([z.ipv4(), z.ipv6()]).optional(),
+      interface: z.string().trim().min(1).optional(),
+      vrf: z.string().trim().min(1).optional(),
+      protocol: z.enum(["icmp", "udp"]).optional(),
+      port: z.number().int().min(1).max(65535).optional(),
+      max_hops: z.number().int().min(1).max(255).optional(),
+      timeout: z.string().trim().min(1).optional(),
+      size: z.number().int().min(28).max(65535).optional(),
+      dscp: z.number().int().min(0).max(63).optional(),
+      do_not_fragment: z.boolean().optional(),
+
       target: z.string().describe("Destination IP or hostname to trace to."),
       count: z.number().int().min(1).max(10).default(3).describe("Probes per hop (default: 3)."),
       use_dns: z.boolean().default(true).describe("Resolve hop addresses to hostnames."),
@@ -479,11 +490,42 @@ export const rootCauseTools: ToolModule = [
       // Run traceroute and ping in parallel
       const [traceResult, pingResult, routeResult] = await Promise.all([
         safe(
-          `/tool traceroute ${quoteValue(a.target)} count=${a.count} use-dns=${a.use_dns ? "yes" : "no"}`,
+          new Cmd("/tool traceroute")
+            .raw(quoteValue(a.target))
+            .set("count", a.count)
+            .bool("use-dns", a.use_dns)
+            .opt("src-address", a.src_address)
+            .opt("interface", a.interface)
+            .opt("vrf", a.vrf)
+            .opt("protocol", a.protocol)
+            .opt("port", a.port)
+            .opt("max-hops", a.max_hops)
+            .opt("timeout", a.timeout)
+            .opt("size", a.size)
+            .opt("dscp", a.dscp)
+            .bool("do-not-fragment", a.do_not_fragment)
+            .build(),
           ctx,
         ),
-        safe(`/ping ${quoteValue(a.target)} count=5`, ctx),
-        safe(`/ip route print where dst-address=0.0.0.0/0`, ctx),
+        safe(
+          new Cmd("/ping")
+            .raw(quoteValue(a.target))
+            .set("count", 5)
+            .opt("src-address", a.src_address)
+            .opt("interface", a.interface)
+            .opt("vrf", a.vrf)
+            .opt("dscp", a.dscp)
+            .opt("size", a.size)
+            .bool("do-not-fragment", a.do_not_fragment)
+            .build(),
+          ctx,
+        ),
+        safe(
+          new Cmd("/ip route print where dst-address=0.0.0.0/0")
+            .opt("routing-table", a.vrf)
+            .build(),
+          ctx,
+        ),
       ]);
 
       const ping = parsePingSummary(pingResult);

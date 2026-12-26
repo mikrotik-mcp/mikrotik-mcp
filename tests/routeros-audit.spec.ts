@@ -448,3 +448,8 @@ test("traceroute builds the requested command", async () => {
   expect(issued()).toContain("max-hops=8");
   expect(issued()).toContain("protocol=udp");
 });
+
+test("trace_path accepts supported inputs", async () => {
+  const data = parse("trace_path", { target: "192.0.2.1", vrf: "lab", max_hops: 8 });
+  expect(data).toMatchObject({ target: "192.0.2.1", vrf: "lab", max_hops: 8 });
+});
