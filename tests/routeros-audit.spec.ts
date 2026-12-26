@@ -857,6 +857,7 @@ test("manage_ldp_mapping builds the requested command", async () => {
     label: 101,
   });
   expect(issued()).toContain("local-mapping");
+  expect(issued()).toContain("and !dynamic");
   expect(issued()).toContain("label=101");
 });
 

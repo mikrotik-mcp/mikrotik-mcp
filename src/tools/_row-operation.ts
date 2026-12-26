@@ -69,7 +69,11 @@ export function rowOperation({
       if (invalid) return `Error: ${invalid}`;
       const count = async (target: string) => {
         const check = new Cmd(`${path} print count-only where`).set(".id", target);
-        if (staticOnly) check.raw("and").bool("dynamic", false);
+        if (staticOnly) {
+          // LDP omits the dynamic property on static rows.
+          if (path.startsWith("/mpls ldp ")) check.raw("and !dynamic");
+          else check.raw("and").bool("dynamic", false);
+        }
         if (serverSelector) check.raw("and").set("server", String(a.server));
         return (await executeMikrotikCommand(check.build(), ctx)).trim();
       };
