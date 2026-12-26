@@ -11,7 +11,7 @@ description: "Log retrieval, search, statistics and export (`/log`)."
 - [Search Log Messages by Keyword](#search_logs)
 - [Fetch System Event Log Entries](#get_system_events)
 - [Fetch Security-Related Log Entries](#get_security_logs)
-- [Clear Router Log Buffer](#clear_logs)
+- [Check Router Log Clearing Limitation](#clear_logs)
 - [Get Log Entry Statistics](#get_log_statistics)
 - [Export Log Entries to a Device File](#export_logs)
 - [Fetch Log Entries Within a Recent Time Window](#monitor_logs)
@@ -96,9 +96,9 @@ Fetch RouterOS log entries (`/log print where (topics~"system" or topics~"firewa
 
 ## clear_logs
 
-**Clear Router Log Buffer** · Risk: **destructive**
+**Check Router Log Clearing Limitation** · Risk: **destructive**
 
-Runs `/log print follow-only` as a non-interactive SSH exec — because the session is non-interactive, the command skips all pre-existing entries and exits immediately, returning no output. The tool treats an empty response as success and returns 'Logs cleared successfully.' Note: this does NOT delete entries from the RouterOS in-memory log buffer; existing entries remain in the device buffer until it cycles on its own. Entries already sent to a remote syslog or written to an export file are unaffected. For reading entries before running this command use `get_logs`; to save entries to a device file first use `export_logs`.
+Compatibility endpoint. Reports the current log count and returns an error because clearing the entire log buffer is unsupported. Does not delete entries. Use export_logs to preserve logs or get_logs to read them.
 
 No tool-specific parameters.
 

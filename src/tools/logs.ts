@@ -331,23 +331,14 @@ export const logTools: ToolModule = [
 
   defineTool({
     name: "clear_logs",
-    title: "Clear Router Log Buffer",
+    title: "Check Router Log Clearing Limitation",
     annotations: DESTRUCTIVE,
     description:
-      "Runs `/log print follow-only` as a non-interactive SSH exec — because the session is" +
-      " non-interactive, the command skips all pre-existing entries and exits immediately," +
-      " returning no output. The tool treats an empty response as success and returns" +
-      " 'Logs cleared successfully.' Note: this does NOT delete entries from the RouterOS" +
-      " in-memory log buffer; existing entries remain in the device buffer until it cycles" +
-      " on its own. Entries already sent to a remote syslog or written to an export file" +
-      " are unaffected. For reading entries before running this command use `get_logs`;" +
-      " to save entries to a device file first use `export_logs`.",
+      "Compatibility endpoint. Reports the current log count and returns an error because clearing the entire log buffer is unsupported. Does not delete entries. Use export_logs to preserve logs or get_logs to read them.",
     async handler(_a, ctx) {
-      ctx.info("Clearing all logs");
-
-      const result = await executeMikrotikCommand("/log print follow-only", ctx);
-      if (result.trim() === "") return "Logs cleared successfully.";
-      return `Log clear result: ${result}`;
+      const count = (await executeMikrotikCommand("/log print count-only", ctx)).trim();
+      if (!/^\d+$/.test(count)) return "Error: Cannot verify log count. No logs were cleared.";
+      return `Error: Clearing the entire log buffer is unsupported. No logs were cleared. Current entries: ${count}.`;
     },
   }),
 

@@ -149,10 +149,11 @@ describe("log handlers", () => {
     expect(await run("monitor_logs", { duration: 5 })).toContain("No log entries in this window");
   });
 
-  test("clear follows current non-interactive command contract", async () => {
-    expect(await run("clear_logs")).toBe("Logs cleared successfully.");
-    expect(command.mock.calls[0]?.[0]).toBe("/log print follow-only");
+  test("reports the count without opening a follow stream or claiming deletion", async () => {
+    command.mockResolvedValueOnce("12");
+    expect(await run("clear_logs")).toContain("No logs were cleared. Current entries: 12.");
+    expect(command.mock.calls[0]?.[0]).toBe("/log print count-only");
     command.mockResolvedValueOnce("failure: denied");
-    expect(await run("clear_logs")).toBe("Log clear result: failure: denied");
+    expect(await run("clear_logs")).toContain("Error: Cannot verify log count");
   });
 });
