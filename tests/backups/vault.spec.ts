@@ -1,3 +1,4 @@
+/// <reference types="node" />
 /**
  * Unit tests for the local backup vault — the pure command-reconstruction and
  * the path-traversal guard, plus a round-trip over a temp directory.
@@ -18,6 +19,13 @@ import {
 } from "../../src/backups/vault";
 
 describe("exportToCommands", () => {
+  test("preserves complete terse export lines when restoring a snapshot", () => {
+    const commands = [
+      "/system identity set name=chr-test",
+      "/ip address add address=192.0.2.1/24 interface=ether1",
+    ];
+    expect(exportToCommands(["# RouterOS", ...commands].join("\r\n"))).toEqual(commands);
+  });
   test("prefixes each item line with its section path", () => {
     const exp = [
       "# 2026-06-25 10:00:00 by RouterOS 7.23",

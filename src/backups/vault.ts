@@ -198,7 +198,13 @@ export function exportToCommands(text: string): string[] {
     const t = line.trim();
     if (!t || t.startsWith("#")) continue; // blank / comment / header
     if (t.startsWith("/")) {
-      section = t; // section path, e.g. `/ip firewall filter`
+      // Terse exports repeat the path on every command, with no section header.
+      if (/^\/[\w-]+(?: [\w-]+)* (?:set|add|enable|disable)\s+/.test(t)) {
+        cmds.push(t);
+        section = "";
+      } else {
+        section = t;
+      }
       continue;
     }
     cmds.push(section ? `${section} ${t}` : t);
