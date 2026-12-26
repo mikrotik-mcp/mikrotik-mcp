@@ -51,6 +51,7 @@ async function verifyCreate(
 }
 
 const QueueKind = z.enum([
+  "codel",
   "cake",
   "fq-codel",
   "sfq",
@@ -62,7 +63,18 @@ const QueueKind = z.enum([
   "mq-pfifo",
   "none",
 ]);
+function canonicalFlow(value?: string) {
+  if (value === "host") return "hosts";
+  if (value === "flow") return "flows";
+  if (value === "none") return "flowblind";
+  return value;
+}
 const CakeFlowmode = z.enum([
+  "hosts",
+  "flows",
+  "flowblind",
+  "srchost",
+  "dsthost",
   "triple-isolate",
   "dual-srchost",
   "dual-dsthost",
@@ -70,7 +82,7 @@ const CakeFlowmode = z.enum([
   "flow",
   "none",
 ]);
-const CakeDiffserv = z.enum(["besteffort", "diffserv3", "diffserv4", "diffserv8"]);
+const CakeDiffserv = z.enum(["precedence", "besteffort", "diffserv3", "diffserv4", "diffserv8"]);
 const CakeAckFilter = z.enum(["filter", "aggressive", "none"]);
 
 const treeStats = z
@@ -85,8 +97,20 @@ export const queueTools: ToolModule = [
     title: "Create Queue Type (Qdisc)",
     annotations: WRITE,
     description:
-      "Creates a named queue discipline (`/queue type`) — the algorithm (cake, fq-codel, sfq, red, pcq, pfifo, bfifo, pfifo-bpf, mq-pfifo, none) that controls how packets within a queue are scheduled and dropped. Queue types are referenced by name in `create_queue_tree` and `create_simple_queue` via their `queue` parameter. `kind` selects the discipline; remaining params are per-discipline options (e.g. cake_flowmode, cake_nat, pcq_rate, pcq_classifier, fq_codel_target). For hierarchical bandwidth shaping use `create_queue_tree`; for flat per-target rate limiting use `create_simple_queue`. Returns details of the created queue type.",
+      "Creates a named queue discipline (`/queue type`) — the algorithm (cake, codel, fq-codel, sfq, red, pcq, pfifo, bfifo, pfifo-bpf, mq-pfifo, none) that controls how packets within a queue are scheduled and dropped. Queue types are referenced by name in `create_queue_tree` and `create_simple_queue` via their `queue` parameter. `kind` selects the discipline; remaining params are per-discipline options (e.g. cake_flowmode, cake_nat, pcq_rate, pcq_classifier, fq_codel_target). For hierarchical bandwidth shaping use `create_queue_tree`; for flat per-target rate limiting use `create_simple_queue`. Returns details of the created queue type.",
     inputSchema: {
+      cake_rtt_scheme: z.string().trim().min(1).optional(),
+      codel_ce_threshold: z.string().trim().min(1).optional(),
+      codel_ecn: z.boolean().optional(),
+      codel_interval: z.string().trim().min(1).optional(),
+      codel_limit: z.number().int().min(1).max(4294967295).optional(),
+      codel_target: z.string().trim().min(1).optional(),
+      fq_codel_ce_threshold: z.string().trim().min(1).optional(),
+      fq_codel_ecn: z.boolean().optional(),
+      fq_codel_flows: z.number().int().min(1).max(65535).optional(),
+      fq_codel_memlimit: z.string().trim().min(1).optional(),
+      mq_pfifo_limit: z.number().int().min(1).max(4294967295).optional(),
+
       name: z.string(),
       kind: QueueKind.default("cake"),
       cake_flowmode: CakeFlowmode.optional(),
@@ -171,7 +195,7 @@ export const queueTools: ToolModule = [
         .set("name", a.name)
         .set("kind", a.kind)
         // CAKE parameters
-        .opt("cake-flowmode", a.cake_flowmode)
+        .opt("cake-flowmode", canonicalFlow(a.cake_flowmode))
         .bool("cake-nat", a.cake_nat)
         .opt("cake-overhead", a.cake_overhead)
         .opt("cake-mpu", a.cake_mpu)
@@ -185,6 +209,17 @@ export const queueTools: ToolModule = [
         .bool("cake-autorate-ingress", a.cake_autorate_ingress)
         .opt("cake-memlimit", a.cake_memlimit)
         // PCQ parameters
+        .opt("cake-rtt-scheme", a.cake_rtt_scheme)
+        .opt("codel-ce-threshold", a.codel_ce_threshold)
+        .bool("codel-ecn", a.codel_ecn)
+        .opt("codel-interval", a.codel_interval)
+        .opt("codel-limit", a.codel_limit)
+        .opt("codel-target", a.codel_target)
+        .opt("fq-codel-ce-threshold", a.fq_codel_ce_threshold)
+        .bool("fq-codel-ecn", a.fq_codel_ecn)
+        .opt("fq-codel-flows", a.fq_codel_flows)
+        .opt("fq-codel-memlimit", a.fq_codel_memlimit)
+        .opt("mq-pfifo-limit", a.mq_pfifo_limit)
         .opt("pcq-rate", a.pcq_rate)
         .opt("pcq-limit", a.pcq_limit)
         .opt("pcq-classifier", a.pcq_classifier)

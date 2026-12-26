@@ -29,49 +29,60 @@ description: "Queue types, queue trees and simple queues (`/queue`)."
 
 **Create Queue Type (Qdisc)** · Risk: **write**
 
-Creates a named queue discipline (`/queue type`) — the algorithm (cake, fq-codel, sfq, red, pcq, pfifo, bfifo, pfifo-bpf, mq-pfifo, none) that controls how packets within a queue are scheduled and dropped. Queue types are referenced by name in `create_queue_tree` and `create_simple_queue` via their `queue` parameter. `kind` selects the discipline; remaining params are per-discipline options (e.g. cake_flowmode, cake_nat, pcq_rate, pcq_classifier, fq_codel_target). For hierarchical bandwidth shaping use `create_queue_tree`; for flat per-target rate limiting use `create_simple_queue`. Returns details of the created queue type.
+Creates a named queue discipline (`/queue type`) — the algorithm (cake, codel, fq-codel, sfq, red, pcq, pfifo, bfifo, pfifo-bpf, mq-pfifo, none) that controls how packets within a queue are scheduled and dropped. Queue types are referenced by name in `create_queue_tree` and `create_simple_queue` via their `queue` parameter. `kind` selects the discipline; remaining params are per-discipline options (e.g. cake_flowmode, cake_nat, pcq_rate, pcq_classifier, fq_codel_target). For hierarchical bandwidth shaping use `create_queue_tree`; for flat per-target rate limiting use `create_simple_queue`. Returns details of the created queue type.
 
-| Parameter               | Required | Definition                                                                                                                      |
-| ----------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `name`                  | Yes      | `{"type":"string"}`                                                                                                             |
-| `kind`                  | No       | `{"default":"cake","type":"string","enum":["cake","fq-codel","sfq","red","pcq","pfifo","bfifo","pfifo-bpf","mq-pfifo","none"]}` |
-| `cake_flowmode`         | No       | `{"type":"string","enum":["triple-isolate","dual-srchost","dual-dsthost","host","flow","none"]}`                                |
-| `cake_nat`              | No       | `{"type":"boolean"}`                                                                                                            |
-| `cake_overhead`         | No       | `{"type":"integer","minimum":-64,"maximum":256}`                                                                                |
-| `cake_mpu`              | No       | `{"type":"integer","minimum":0,"maximum":256}`                                                                                  |
-| `cake_diffserv`         | No       | `{"type":"string","enum":["besteffort","diffserv3","diffserv4","diffserv8"]}`                                                   |
-| `cake_ack_filter`       | No       | `{"type":"string","enum":["filter","aggressive","none"]}`                                                                       |
-| `cake_rtt`              | No       | Round-trip time e.g. "50ms", "100ms" `{"type":"string"}`                                                                        |
-| `cake_wash`             | No       | `{"type":"boolean"}`                                                                                                            |
-| `cake_overhead_scheme`  | No       | `{"type":"string"}`                                                                                                             |
-| `cake_bandwidth`        | No       | CAKE shaper bandwidth e.g. "100M", "0" for unlimited `{"type":"string"}`                                                        |
-| `cake_atm`              | No       | Link-layer ATM/PTM compensation `{"type":"string","enum":["none","atm","ptm"]}`                                                 |
-| `cake_autorate_ingress` | No       | Automatic ingress rate estimation `{"type":"boolean"}`                                                                          |
-| `cake_memlimit`         | No       | Override CAKE buffer memory limit `{"type":"string"}`                                                                           |
-| `pcq_rate`              | No       | Bandwidth per flow e.g. "1M", "512k" `{"type":"string"}`                                                                        |
-| `pcq_limit`             | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                                                     |
-| `pcq_classifier`        | No       | Comma-separated classifiers e.g. "src-address,dst-address" `{"type":"string"}`                                                  |
-| `pcq_total_limit`       | No       | Total packet limit across all PCQ sub-queues `{"type":"integer","minimum":1,"maximum":9007199254740991}`                        |
-| `pcq_burst_rate`        | No       | PCQ burst rate e.g. "1M" `{"type":"string"}`                                                                                    |
-| `pcq_burst_threshold`   | No       | PCQ burst threshold e.g. "512k" `{"type":"string"}`                                                                             |
-| `pcq_burst_time`        | No       | PCQ burst time e.g. "10s" `{"type":"string"}`                                                                                   |
-| `pcq_src_address_mask`  | No       | IPv4 src classifier mask bits (0-32) `{"type":"integer","minimum":0,"maximum":32}`                                              |
-| `pcq_dst_address_mask`  | No       | IPv4 dst classifier mask bits (0-32) `{"type":"integer","minimum":0,"maximum":32}`                                              |
-| `pcq_src_address6_mask` | No       | IPv6 src classifier mask bits (0-128) `{"type":"integer","minimum":0,"maximum":128}`                                            |
-| `pcq_dst_address6_mask` | No       | IPv6 dst classifier mask bits (0-128) `{"type":"integer","minimum":0,"maximum":128}`                                            |
-| `pfifo_limit`           | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                                                     |
-| `bfifo_limit`           | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                                                     |
-| `sfq_perturb`           | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                                                     |
-| `sfq_allot`             | No       | `{"type":"integer","minimum":64,"maximum":9007199254740991}`                                                                    |
-| `fq_codel_limit`        | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                                                     |
-| `fq_codel_quantum`      | No       | `{"type":"integer","minimum":64,"maximum":9007199254740991}`                                                                    |
-| `fq_codel_target`       | No       | Time e.g. "5ms", "100ms" `{"type":"string"}`                                                                                    |
-| `fq_codel_interval`     | No       | Time e.g. "5ms", "100ms" `{"type":"string"}`                                                                                    |
-| `red_limit`             | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                                                     |
-| `red_min_threshold`     | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                     |
-| `red_max_threshold`     | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                     |
-| `red_burst`             | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                                                     |
-| `red_avg_packet`        | No       | `{"type":"integer","minimum":64,"maximum":9007199254740991}`                                                                    |
+| Parameter               | Required | Definition                                                                                                                                       |
+| ----------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `cake_rtt_scheme`       | No       | `{"type":"string","minLength":1}`                                                                                                                |
+| `codel_ce_threshold`    | No       | `{"type":"string","minLength":1}`                                                                                                                |
+| `codel_ecn`             | No       | `{"type":"boolean"}`                                                                                                                             |
+| `codel_interval`        | No       | `{"type":"string","minLength":1}`                                                                                                                |
+| `codel_limit`           | No       | `{"type":"integer","minimum":1,"maximum":4294967295}`                                                                                            |
+| `codel_target`          | No       | `{"type":"string","minLength":1}`                                                                                                                |
+| `fq_codel_ce_threshold` | No       | `{"type":"string","minLength":1}`                                                                                                                |
+| `fq_codel_ecn`          | No       | `{"type":"boolean"}`                                                                                                                             |
+| `fq_codel_flows`        | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                 |
+| `fq_codel_memlimit`     | No       | `{"type":"string","minLength":1}`                                                                                                                |
+| `mq_pfifo_limit`        | No       | `{"type":"integer","minimum":1,"maximum":4294967295}`                                                                                            |
+| `name`                  | Yes      | `{"type":"string"}`                                                                                                                              |
+| `kind`                  | No       | `{"default":"cake","type":"string","enum":["codel","cake","fq-codel","sfq","red","pcq","pfifo","bfifo","pfifo-bpf","mq-pfifo","none"]}`          |
+| `cake_flowmode`         | No       | `{"type":"string","enum":["hosts","flows","flowblind","srchost","dsthost","triple-isolate","dual-srchost","dual-dsthost","host","flow","none"]}` |
+| `cake_nat`              | No       | `{"type":"boolean"}`                                                                                                                             |
+| `cake_overhead`         | No       | `{"type":"integer","minimum":-64,"maximum":256}`                                                                                                 |
+| `cake_mpu`              | No       | `{"type":"integer","minimum":0,"maximum":256}`                                                                                                   |
+| `cake_diffserv`         | No       | `{"type":"string","enum":["precedence","besteffort","diffserv3","diffserv4","diffserv8"]}`                                                       |
+| `cake_ack_filter`       | No       | `{"type":"string","enum":["filter","aggressive","none"]}`                                                                                        |
+| `cake_rtt`              | No       | Round-trip time e.g. "50ms", "100ms" `{"type":"string"}`                                                                                         |
+| `cake_wash`             | No       | `{"type":"boolean"}`                                                                                                                             |
+| `cake_overhead_scheme`  | No       | `{"type":"string"}`                                                                                                                              |
+| `cake_bandwidth`        | No       | CAKE shaper bandwidth e.g. "100M", "0" for unlimited `{"type":"string"}`                                                                         |
+| `cake_atm`              | No       | Link-layer ATM/PTM compensation `{"type":"string","enum":["none","atm","ptm"]}`                                                                  |
+| `cake_autorate_ingress` | No       | Automatic ingress rate estimation `{"type":"boolean"}`                                                                                           |
+| `cake_memlimit`         | No       | Override CAKE buffer memory limit `{"type":"string"}`                                                                                            |
+| `pcq_rate`              | No       | Bandwidth per flow e.g. "1M", "512k" `{"type":"string"}`                                                                                         |
+| `pcq_limit`             | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                                                                      |
+| `pcq_classifier`        | No       | Comma-separated classifiers e.g. "src-address,dst-address" `{"type":"string"}`                                                                   |
+| `pcq_total_limit`       | No       | Total packet limit across all PCQ sub-queues `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                         |
+| `pcq_burst_rate`        | No       | PCQ burst rate e.g. "1M" `{"type":"string"}`                                                                                                     |
+| `pcq_burst_threshold`   | No       | PCQ burst threshold e.g. "512k" `{"type":"string"}`                                                                                              |
+| `pcq_burst_time`        | No       | PCQ burst time e.g. "10s" `{"type":"string"}`                                                                                                    |
+| `pcq_src_address_mask`  | No       | IPv4 src classifier mask bits (0-32) `{"type":"integer","minimum":0,"maximum":32}`                                                               |
+| `pcq_dst_address_mask`  | No       | IPv4 dst classifier mask bits (0-32) `{"type":"integer","minimum":0,"maximum":32}`                                                               |
+| `pcq_src_address6_mask` | No       | IPv6 src classifier mask bits (0-128) `{"type":"integer","minimum":0,"maximum":128}`                                                             |
+| `pcq_dst_address6_mask` | No       | IPv6 dst classifier mask bits (0-128) `{"type":"integer","minimum":0,"maximum":128}`                                                             |
+| `pfifo_limit`           | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                                                                      |
+| `bfifo_limit`           | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                                                                      |
+| `sfq_perturb`           | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                                                                      |
+| `sfq_allot`             | No       | `{"type":"integer","minimum":64,"maximum":9007199254740991}`                                                                                     |
+| `fq_codel_limit`        | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                                                                      |
+| `fq_codel_quantum`      | No       | `{"type":"integer","minimum":64,"maximum":9007199254740991}`                                                                                     |
+| `fq_codel_target`       | No       | Time e.g. "5ms", "100ms" `{"type":"string"}`                                                                                                     |
+| `fq_codel_interval`     | No       | Time e.g. "5ms", "100ms" `{"type":"string"}`                                                                                                     |
+| `red_limit`             | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                                                                      |
+| `red_min_threshold`     | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                      |
+| `red_max_threshold`     | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                      |
+| `red_burst`             | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                                                                      |
+| `red_avg_packet`        | No       | `{"type":"integer","minimum":64,"maximum":9007199254740991}`                                                                                     |
 
 ## list_queue_types
 

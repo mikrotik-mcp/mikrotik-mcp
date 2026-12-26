@@ -41147,11 +41147,56 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates a named queue discipline (`/queue type`) — the algorithm (cake, fq-codel, sfq, red, pcq, pfifo, bfifo, pfifo-bpf, mq-pfifo, none) that controls how packets within a queue are scheduled and dropped. Queue types are referenced by name in `create_queue_tree` and `create_simple_queue` via their `queue` parameter. `kind` selects the discipline; remaining params are per-discipline options (e.g. cake_flowmode, cake_nat, pcq_rate, pcq_classifier, fq_codel_target). For hierarchical bandwidth shaping use `create_queue_tree`; for flat per-target rate limiting use `create_simple_queue`. Returns details of the created queue type.",
+      "description": "Creates a named queue discipline (`/queue type`) — the algorithm (cake, codel, fq-codel, sfq, red, pcq, pfifo, bfifo, pfifo-bpf, mq-pfifo, none) that controls how packets within a queue are scheduled and dropped. Queue types are referenced by name in `create_queue_tree` and `create_simple_queue` via their `queue` parameter. `kind` selects the discipline; remaining params are per-discipline options (e.g. cake_flowmode, cake_nat, pcq_rate, pcq_classifier, fq_codel_target). For hierarchical bandwidth shaping use `create_queue_tree`; for flat per-target rate limiting use `create_simple_queue`. Returns details of the created queue type.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "cake_rtt_scheme": {
+            "type": "string",
+            "minLength": 1
+          },
+          "codel_ce_threshold": {
+            "type": "string",
+            "minLength": 1
+          },
+          "codel_ecn": {
+            "type": "boolean"
+          },
+          "codel_interval": {
+            "type": "string",
+            "minLength": 1
+          },
+          "codel_limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4294967295
+          },
+          "codel_target": {
+            "type": "string",
+            "minLength": 1
+          },
+          "fq_codel_ce_threshold": {
+            "type": "string",
+            "minLength": 1
+          },
+          "fq_codel_ecn": {
+            "type": "boolean"
+          },
+          "fq_codel_flows": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "fq_codel_memlimit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "mq_pfifo_limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4294967295
+          },
           "name": {
             "type": "string"
           },
@@ -41159,6 +41204,7 @@
             "default": "cake",
             "type": "string",
             "enum": [
+              "codel",
               "cake",
               "fq-codel",
               "sfq",
@@ -41173,7 +41219,19 @@
           },
           "cake_flowmode": {
             "type": "string",
-            "enum": ["triple-isolate", "dual-srchost", "dual-dsthost", "host", "flow", "none"]
+            "enum": [
+              "hosts",
+              "flows",
+              "flowblind",
+              "srchost",
+              "dsthost",
+              "triple-isolate",
+              "dual-srchost",
+              "dual-dsthost",
+              "host",
+              "flow",
+              "none"
+            ]
           },
           "cake_nat": {
             "type": "boolean"
@@ -41190,7 +41248,7 @@
           },
           "cake_diffserv": {
             "type": "string",
-            "enum": ["besteffort", "diffserv3", "diffserv4", "diffserv8"]
+            "enum": ["precedence", "besteffort", "diffserv3", "diffserv4", "diffserv8"]
           },
           "cake_ack_filter": {
             "type": "string",

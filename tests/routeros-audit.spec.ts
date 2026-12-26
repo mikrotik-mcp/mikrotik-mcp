@@ -498,3 +498,13 @@ test("add_bridge_vlan builds the requested command", async () => {
   await run("add_bridge_vlan", { bridge: "lan", vlan_ids: "99", mvrp_forbidden: "ether3" });
   expect(issued()).toContain("mvrp-forbidden=ether3");
 });
+
+test("create_queue_type maps legacy cake flow modes", async () => {
+  await run("create_queue_type", { name: "cake-backcompat", cake_flowmode: "host" });
+  expect(issued()).toContain("cake-flowmode=hosts");
+});
+
+test("create_queue_type builds the requested command", async () => {
+  await run("create_queue_type", { name: "q", kind: "codel", codel_ecn: true });
+  expect(issued()).toContain("codel-ecn=yes");
+});
