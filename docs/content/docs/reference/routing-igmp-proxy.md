@@ -15,6 +15,7 @@ description: "IGMP proxy settings, interfaces and forwarding cache (`/routing ig
 - [List IGMP Proxy Multicast Forwarding Cache](#list_igmp_proxy_mfc)
 - [Add igmp proxy mfc](#add_igmp_proxy_mfc)
 - [Update igmp proxy mfc](#update_igmp_proxy_mfc)
+- [Remove igmp proxy mfc](#remove_igmp_proxy_mfc)
 
 ## get_igmp_proxy_settings
 
@@ -137,3 +138,15 @@ Update one static multicast forwarding rule. Dynamic rows are excluded (/routing
 | `id`                    | Yes      | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                                                                                            |
 | `confirm`               | Yes      | Set true after reviewing the target and impact `{"type":"boolean"}`                                                                                                                                                                                          |
 | `reason`                | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}`                                                                            |
+
+## remove_igmp_proxy_mfc
+
+**Remove igmp proxy mfc** · Risk: **dangerous**
+
+Remove one static multicast forwarding rule. Dynamic rows are excluded (/routing igmp-proxy mfc remove). Confirm the target. Refresh before retrying an unverified write.
+
+| Parameter | Required | Definition                                                                                                                                                                        |
+| --------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`      | Yes      | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                 |
+| `confirm` | Yes      | Set true after reviewing the target and impact `{"type":"boolean"}`                                                                                                               |
+| `reason`  | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |

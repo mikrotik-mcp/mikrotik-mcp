@@ -1325,7 +1325,8 @@
         "set_igmp_proxy_interface_enabled",
         "list_igmp_proxy_mfc",
         "add_igmp_proxy_mfc",
-        "update_igmp_proxy_mfc"
+        "update_igmp_proxy_mfc",
+        "remove_igmp_proxy_mfc"
       ]
     },
     {
@@ -8676,6 +8677,14 @@
     },
     {
       "name": "update_igmp_proxy_mfc",
+      "module": "routing-igmp-proxy",
+      "group": "Dynamic Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "remove_igmp_proxy_mfc",
       "module": "routing-igmp-proxy",
       "group": "Dynamic Routing",
       "noDevice": false,

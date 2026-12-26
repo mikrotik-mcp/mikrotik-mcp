@@ -276,4 +276,13 @@ export const routingIgmpProxyTools: ToolModule = [
     },
     staticOnly: true,
   }),
+  rowOperation({
+    name: "remove_igmp_proxy_mfc",
+    title: "Remove igmp proxy mfc",
+    path: "/routing igmp-proxy mfc",
+    operation: "remove",
+    description: "Remove one static multicast forwarding rule. Dynamic rows are excluded",
+    fields: {},
+    staticOnly: true,
+  }),
 ];
