@@ -1,3 +1,4 @@
+import { routerOSVersion } from "../core/routeros-v6";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { defineTool, WRITE } from "../core/registry";
@@ -31,10 +32,12 @@ export const provisionUserManagerRouter = defineTool({
     comment: z.string().optional(),
   },
   async handler(a, ctx) {
+    const version = await routerOSVersion(ctx.device);
+    const udpOnly = version?.major === 7 && version.minor <= 17;
     const addNas = new Cmd("/user-manager router add")
       .set("name", a.name)
       .set("address", a.address)
-      .set("protocol", "udp")
+      .opt("protocol", udpOnly ? undefined : "udp")
       .set("disabled", "yes")
       .opt("comment", a.comment)
       .raw("shared-secret=$nasKey");
@@ -53,7 +56,7 @@ export const provisionUserManagerRouter = defineTool({
           :if (([:len $fileIds] = 1) && ([:len $names] = 1) && ([:len $addresses] = 1)) do={
             :if (([:tostr $names] = [:tostr $addresses]) && ([/file get $fileIds size] = 64)) do={
               :local storedKey [/file get $fileIds contents];
-              :if (([:len $storedKey] = 64) && (!($storedKey ~ "[^a-zA-Z0-9]")) && ([/user-manager router get $names protocol] = "udp") && ([/user-manager router get $names disabled] = false) && ($storedKey = [/user-manager router get $names shared-secret])) do={ :return "matched" };
+              :if (([:len $storedKey] = 64) && (!($storedKey ~ "[^a-zA-Z0-9]")) && ${udpOnly ? "true" : '([/user-manager router get $names protocol] = "udp")'} && ([/user-manager router get $names disabled] = false) && ($storedKey = [/user-manager router get $names shared-secret])) do={ :return "matched" };
             };
           };
           :return "conflict";
