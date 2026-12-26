@@ -15,6 +15,7 @@ description: "DHCP servers, networks and pools (`/ip dhcp-server`)."
 - [Create a DHCP server alert](#add_dhcp_alert)
 - [Edit a DHCP alert](#update_dhcp_alert)
 - [List DHCP leases](#list_dhcp_leases)
+- [Update dhcp lease](#update_dhcp_lease)
 
 ## create_dhcp_server
 
@@ -174,3 +175,31 @@ Read leases by server, status, static/dynamic state, MAC or address. Returns sta
 | `mac_address` | No       | `{"type":"string","format":"mac","pattern":"^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$\|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"}`                                                            |
 | `status`      | No       | `{"type":"string","enum":["waiting","testing","declined","offered","bound","authorizing","conflict","busy"]}`                                                                |
 | `dynamic`     | No       | `{"type":"boolean"}`                                                                                                                                                         |
+
+## update_dhcp_lease
+
+**Update dhcp lease** · Risk: **dangerous**
+
+Change one static lease. Supply its current server and stable ID. Pin a dynamic lease first. Server is a selector only (/ip dhcp-server lease set). Confirm the target. Refresh before retrying an unverified write.
+
+| Parameter          | Required | Definition                                                                                                                                                                                                                                                   |
+| ------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `server`           | Yes      | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `address`          | No       | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}`                                                                                 |
+| `mac_address`      | No       | `{"type":"string","format":"mac","pattern":"^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$\|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"}`                                                                                                                                            |
+| `lease_time`       | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `rate_limit`       | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `dhcp_option_set`  | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `address_lists`    | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `block_access`     | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `disabled`         | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `comment`          | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `client_id`        | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `parent_queue`     | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `queue_type`       | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `routes`           | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `always_broadcast` | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `unset`            | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
+| `id`               | Yes      | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                                                                                            |
+| `confirm`          | Yes      | Set true after reviewing the target and impact `{"type":"boolean"}`                                                                                                                                                                                          |
+| `reason`           | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}`                                                                            |

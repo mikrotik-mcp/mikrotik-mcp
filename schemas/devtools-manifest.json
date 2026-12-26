@@ -838,7 +838,8 @@
         "list_dhcp_networks",
         "add_dhcp_alert",
         "update_dhcp_alert",
-        "list_dhcp_leases"
+        "list_dhcp_leases",
+        "update_dhcp_lease"
       ]
     },
     {
@@ -6552,6 +6553,14 @@
         "visibility": ["model", "app"],
         "automatic": true
       }
+    },
+    {
+      "name": "update_dhcp_lease",
+      "module": "dhcp",
+      "group": "Addressing & Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
     },
     {
       "name": "list_dhcp_clients",

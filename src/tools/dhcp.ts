@@ -1,3 +1,4 @@
+import { rowOperation } from "./_row-operation";
 /** DHCP servers, networks, and address pools — `/ip dhcp-server` and `/ip pool`. */
 import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
 import { DANGEROUS, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -444,5 +445,32 @@ export const dhcpTools: ToolModule = [
           ? "No matching leases."
           : out;
     },
+  }),
+  rowOperation({
+    name: "update_dhcp_lease",
+    title: "Update dhcp lease",
+    path: "/ip dhcp-server lease",
+    operation: "set",
+    description:
+      "Change one static lease. Supply its current server and stable ID. Pin a dynamic lease first. Server is a selector only",
+    fields: {
+      server: z.string().trim().min(1),
+      address: z.ipv4().optional(),
+      mac_address: z.mac().optional(),
+      lease_time: z.string().trim().min(1).optional(),
+      rate_limit: z.string().trim().min(1).optional(),
+      dhcp_option_set: z.string().trim().min(1).optional(),
+      address_lists: z.string().trim().min(1).optional(),
+      block_access: z.boolean().optional(),
+      disabled: z.boolean().optional(),
+      comment: z.string().optional(),
+      client_id: z.string().trim().min(1).optional(),
+      parent_queue: z.string().trim().min(1).optional(),
+      queue_type: z.string().trim().min(1).optional(),
+      routes: z.string().trim().min(1).optional(),
+      always_broadcast: z.boolean().optional(),
+    },
+    staticOnly: true,
+    serverSelector: true,
   }),
 ];

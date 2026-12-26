@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "update_dhcp_lease",
+  "type": "object",
+  "properties": {
+    "server": {
+      "type": "string",
+      "minLength": 1
+    },
+    "address": {
+      "type": "string",
+      "format": "ipv4",
+      "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+    },
+    "mac_address": {
+      "type": "string",
+      "format": "mac",
+      "pattern": "^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+    },
+    "lease_time": {
+      "type": "string",
+      "minLength": 1
+    },
+    "rate_limit": {
+      "type": "string",
+      "minLength": 1
+    },
+    "dhcp_option_set": {
+      "type": "string",
+      "minLength": 1
+    },
+    "address_lists": {
+      "type": "string",
+      "minLength": 1
+    },
+    "block_access": {
+      "type": "boolean"
+    },
+    "disabled": {
+      "type": "boolean"
+    },
+    "comment": {
+      "type": "string"
+    },
+    "client_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "parent_queue": {
+      "type": "string",
+      "minLength": 1
+    },
+    "queue_type": {
+      "type": "string",
+      "minLength": 1
+    },
+    "routes": {
+      "type": "string",
+      "minLength": 1
+    },
+    "always_broadcast": {
+      "type": "boolean"
+    },
+    "unset": {
+      "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_-]*$"
+      }
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$",
+      "description": "Stable .id from a fresh listing"
+    },
+    "confirm": {
+      "type": "boolean",
+      "description": "Set true after reviewing the target and impact"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+    }
+  },
+  "required": ["server", "id", "confirm", "reason"]
+}

@@ -235,3 +235,36 @@ test("list_dhcp_leases builds the requested command", async () => {
   expect(issued()).toContain("dynamic=no");
   expect(issued()).toContain("show-ids");
 });
+
+test("update_dhcp_lease builds the requested command", async () => {
+  await run("update_dhcp_lease", { confirm: true, id: "*A", server: "lan", rate_limit: "5M/5M" });
+  expect(issued()).toContain("dynamic=no");
+  expect(issued()).toContain("server=lan");
+  expect(issued()).toContain("rate-limit=5M/5M");
+});
+
+test("update_dhcp_lease refuses unconfirmed writes", async () => {
+  expect(
+    await run("update_dhcp_lease", {
+      id: "*A",
+      server: "lan",
+      rate_limit: "5M/5M",
+      confirm: false,
+    }),
+  ).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+});
+
+test("lease updates unset editable properties without clearing selectors", async () => {
+  const target = { confirm: true, id: "*A", server: "lan" };
+  for (const extra of [
+    { unset: ["server"] },
+    { unset: ["unknown"] },
+    { rate_limit: "5M/5M", unset: ["rate-limit"] },
+  ]) {
+    expect(await run("update_dhcp_lease", { ...target, ...extra })).toContain("Error:");
+  }
+  expect(command).not.toHaveBeenCalled();
+  await run("update_dhcp_lease", { ...target, unset: ["rate_limit"] });
+  expect(issued()).toContain("set numbers=*A !rate-limit");
+});
