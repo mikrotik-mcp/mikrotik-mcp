@@ -92,7 +92,10 @@ test("upload checks device file before presigning and uses a scoped PUT", async 
   });
   const issued = mocks.command.mock.calls.map(([command]) => String(command));
   expect(issued.at(-1)).toContain("http-method=put");
-  expect(issued.at(-1)).toContain("src-path=daily.backup");
+  expect(issued.at(-1)).toContain("http-data=$payload");
+  expect(issued.at(-1)).toContain("[:len $payload] != $size");
+  expect(issued.at(-1)).toContain("$size > 61440");
+  expect(issued.at(-1)).not.toContain("src-path=");
   expect(issued.at(-1)).not.toContain("mode=");
 });
 

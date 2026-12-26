@@ -27043,7 +27043,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Reads global routing daemon settings (`/routing settings print`) on RouterOS v7 — the ECMP/multipath hash policies for IPv4 and IPv6 and the VRF-as-interface flag. Use this to inspect how equal-cost next-hops are hashed and whether VRFs are exposed as interfaces. For individual IPv4 route entries use list_routes; for IPv6 routes use list_ipv6_routes; for policy-routing rules use list_routing_rules; for BGP peers use list_bgp_connections. Returns all fields from /routing settings.",
+      "description": "Reads global routing daemon settings (`/routing settings print`) on RouterOS v7 — use get_ip_settings and get_ipv6_settings for the respective multipath policies. For individual IPv4 route entries use list_routes; for IPv6 routes use list_ipv6_routes; for policy-routing rules use list_routing_rules; for BGP peers use list_bgp_connections. Returns all fields from /routing settings.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -27059,7 +27059,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Sets global routing daemon settings (`/routing settings set`) on RouterOS v7 — controls ECMP/multipath hash policy and VRF-as-interface behavior. `ipv4_multipath_hash_policy` and `ipv6_multipath_hash_policy` choose how equal-cost next-hops are selected: `l3` = src/dst IP only, `l3-inner` = inner packet header for tunnelled traffic, `l4` = include L4 src/dst ports. `ipv4_vrf_as_interface` exposes VRFs as interfaces to the rest of the config. For modifying individual IPv4 route entries use update_route; for policy-based routing rules use update_routing_rule. Returns the full /routing settings after applying changes.",
+      "description": "Sets global routing settings on RouterOS v7 using the relevant IP and routing menus — controls ECMP/multipath hash policy and VRF-as-interface behavior. `ipv4_multipath_hash_policy` and `ipv6_multipath_hash_policy` choose how equal-cost next-hops are selected: `l3` = src/dst IP only, `l3-inner` = inner packet header for tunnelled traffic, `l4` = include L4 src/dst ports. `ipv4_vrf_as_interface` exposes VRFs as interfaces to the rest of the config. For modifying individual IPv4 route entries use update_route; for policy-based routing rules use update_routing_rule. Verifies each requested value. Changes across menus are sequential and may partially apply.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -56170,7 +56170,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Upload a file from the RouterOS device filesystem to the configured S3-compatible bucket (`/tool fetch` with `http-method=put` via a server-side presigned PUT URL). Solves the problem of pushing `.backup` or `.rsc` export files from the router to cloud storage without routing bytes through this MCP process — the device streams directly to S3. First verifies the file exists on the device via `/file print count-only`; fails clearly if S3 is not configured. For downloading a stored object back to the device use download_backup_from_s3; for listing what is already in S3 use list_s3_backups; to check S3 is configured use s3_backup_status.\n\nNotes:\n    filename: the on-device filename, e.g. 'daily.backup'.\n    key: optional S3 object key; defaults to '<prefix>/<device>/<device-datetime>-<filename>' stamped with the DEVICE's local date-time (Jalali calendar in Tehran, Gregorian elsewhere) so repeat uploads version automatically instead of overwriting.\n    expires_in: presigned-URL lifetime in seconds (minimum 60).\nReturns the final S3 key and target endpoint on success.",
+      "description": "Upload a file from the RouterOS device filesystem to the configured S3-compatible bucket (`/tool fetch` with `http-method=put` via a server-side presigned PUT URL). Solves the problem of pushing `.backup` or `.rsc` export files up to 60 KiB directly from RouterOS. Larger files or incomplete reads are rejected before the PUT. First verifies the file exists on the device via `/file print count-only`; fails clearly if S3 is not configured. For downloading a stored object back to the device use download_backup_from_s3; for listing what is already in S3 use list_s3_backups; to check S3 is configured use s3_backup_status.\n\nNotes:\n    filename: the on-device filename, e.g. 'daily.backup'.\n    key: optional S3 object key; defaults to '<prefix>/<device>/<device-datetime>-<filename>' stamped with the DEVICE's local date-time (Jalali calendar in Tehran, Gregorian elsewhere) so repeat uploads version automatically instead of overwriting.\n    expires_in: presigned-URL lifetime in seconds (minimum 60).\nReturns the final S3 key and target endpoint on success.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

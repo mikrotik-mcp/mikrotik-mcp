@@ -24,7 +24,7 @@ No tool-specific parameters.
 
 **Upload Device Backup File to S3** · Risk: **write**
 
-Upload a file from the RouterOS device filesystem to the configured S3-compatible bucket (`/tool fetch` with `http-method=put` via a server-side presigned PUT URL). Solves the problem of pushing `.backup` or `.rsc` export files from the router to cloud storage without routing bytes through this MCP process — the device streams directly to S3. First verifies the file exists on the device via `/file print count-only`; fails clearly if S3 is not configured. For downloading a stored object back to the device use download_backup_from_s3; for listing what is already in S3 use list_s3_backups; to check S3 is configured use s3_backup_status.
+Upload a file from the RouterOS device filesystem to the configured S3-compatible bucket (`/tool fetch` with `http-method=put` via a server-side presigned PUT URL). Solves the problem of pushing `.backup` or `.rsc` export files up to 60 KiB directly from RouterOS. Larger files or incomplete reads are rejected before the PUT. First verifies the file exists on the device via `/file print count-only`; fails clearly if S3 is not configured. For downloading a stored object back to the device use download_backup_from_s3; for listing what is already in S3 use list_s3_backups; to check S3 is configured use s3_backup_status.
 
 Notes:
 filename: the on-device filename, e.g. 'daily.backup'.

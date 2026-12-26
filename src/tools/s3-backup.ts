@@ -3,8 +3,7 @@
  *
  * Moves backup/export files between the device and an S3-compatible bucket.
  * The actual byte transfer is performed by the device's own `/tool fetch`
- * against a short-lived presigned URL (so large/binary backups stream straight
- * from the router to S3 without passing through this process), while the Bun
+ * against a short-lived presigned URL. The Bun
  * native S3 client handles presigning, listing, stat and deletion server-side.
  *
  * Every tool degrades gracefully: if S3 is not configured they return a clear
@@ -13,17 +12,17 @@
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { deviceDateStamp } from "../core/datestamp";
-import { WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { looksLikeError, Cmd, quoteValue } from "../core/routeros";
+import { defineTool, DESTRUCTIVE, READ, WRITE } from "../core/registry";
+import { Cmd, looksLikeError, quoteValue } from "../core/routeros";
 import { resolveDeviceName } from "../core/runtime";
 import {
-  s3Target,
-  s3Key,
-  s3DevicePrefix,
-  presignExpiresIn,
-  isS3Configured,
   getS3Client,
+  isS3Configured,
+  presignExpiresIn,
+  s3DevicePrefix,
+  s3Key,
+  s3Target,
 } from "../core/s3";
 
 const NOT_CONFIGURED =
@@ -65,8 +64,8 @@ export const s3BackupTools: ToolModule = [
       "Upload a file from the RouterOS device filesystem to the configured " +
       "S3-compatible bucket (`/tool fetch` with `http-method=put` via a " +
       "server-side presigned PUT URL). Solves the problem of pushing `.backup` " +
-      "or `.rsc` export files from the router to cloud storage without routing " +
-      "bytes through this MCP process — the device streams directly to S3. " +
+      "or `.rsc` export files up to 60 KiB directly from RouterOS. Larger files " +
+      "or incomplete reads are rejected before the PUT. " +
       "First verifies the file exists on the device via `/file print count-only`; " +
       "fails clearly if S3 is not configured. " +
       "For downloading a stored object back to the device use " +
@@ -112,17 +111,23 @@ export const s3BackupTools: ToolModule = [
         return `Failed to presign S3 upload URL: ${e instanceof Error ? e.message : String(e)}`;
       }
 
-      // The device PUTs the file body directly to the presigned URL. NOTE: do
-      // NOT pass `mode=` here — a full `url=` already implies the scheme, and
-      // adding `mode` flips RouterOS into its legacy address/src-path parsing
-      // where `src-path` is read as a *remote* path, colliding with the URL's
-      // path ("failure: Conflicting remote paths provided in URI and parameter").
-      // With url + http-method=put, `src-path` is correctly the local source file.
-      const cmd = new Cmd("/tool fetch")
+      // HTTP PUT consumes http-data. src-path conflicts with the URL. Keep the
+      // payload on the router and never PUT a truncated /file get contents value.
+      const file = new Cmd("/file find where").set("name", a.filename).build();
+      const put = new Cmd("/tool fetch")
         .set("url", url)
         .set("http-method", "put")
-        .set("src-path", a.filename)
+        .set("http-max-redirect-count", 0)
         .set("output", "none")
+        .raw("http-data=$payload")
+        .build();
+      const cmd = new Cmd(`:local source [${file}];`)
+        .raw(':if ([:len $source] != 1) do={:error "Expected one source file"};')
+        .raw(":local size [/file get $source size];")
+        .raw(':if ($size > 61440) do={:error "Direct S3 upload exceeds 60 KiB"};')
+        .raw(":local payload [/file get $source contents];")
+        .raw(':if ([:len $payload] != $size) do={:error "Incomplete S3 source file"};')
+        .raw(put)
         .build();
       const result = await executeMikrotikCommand(cmd, ctx);
 
