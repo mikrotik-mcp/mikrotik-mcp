@@ -829,6 +829,15 @@ export const queueTools: ToolModule = [
     description:
       "Modifies an existing per-target rate-limiting entry (`/queue simple set [find name=...]`). Accepts `new_name`, `target` (IP/CIDR or interface e.g. '192.168.1.0/24', 'ether1'), `dst`, bandwidth params (`max_limit`, `limit_at`, `burst_limit`, `burst_threshold` as 'UL/DL' or single value e.g. '10M/10M', '5M'; `burst_time` e.g. '8s'), `queue` (qdisc reference), `parent`, `priority` (1 highest – 8 lowest), `packet_marks`, `comment`, and `disabled`. Returns updated detail; if no parameters are provided returns 'No updates specified.' Use `get_simple_queue` to confirm current state first. For hierarchical queue nodes use `update_queue_tree`.",
     inputSchema: {
+      total_max_limit: z.string().trim().min(1).optional(),
+      total_limit_at: z.string().trim().min(1).optional(),
+      total_queue: z.string().trim().min(1).optional(),
+      total_priority: z.number().int().min(1).max(8).optional(),
+      total_burst_limit: z.string().trim().min(1).optional(),
+      total_burst_time: z.string().trim().min(1).optional(),
+      total_burst_threshold: z.string().trim().min(1).optional(),
+      total_bucket_size: z.string().trim().min(1).optional(),
+
       unset: unsetProperties,
       name: z.string(),
       new_name: z.string().optional(),
@@ -887,6 +896,14 @@ export const queueTools: ToolModule = [
         .opt("burst-time", a.burst_time)
         .opt("bucket-size", a.bucket_size)
         .opt("queue", a.queue)
+        .opt("total-max-limit", a.total_max_limit)
+        .opt("total-limit-at", a.total_limit_at)
+        .opt("total-queue", a.total_queue)
+        .opt("total-priority", a.total_priority)
+        .opt("total-burst-limit", a.total_burst_limit)
+        .opt("total-burst-time", a.total_burst_time)
+        .opt("total-burst-threshold", a.total_burst_threshold)
+        .opt("total-bucket-size", a.total_bucket_size)
         .opt("parent", a.parent)
         .opt("priority", a.priority)
         .opt("packet-marks", a.packet_marks)

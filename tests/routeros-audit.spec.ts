@@ -526,3 +526,8 @@ test("create_simple_queue builds the requested command", async () => {
   await run("create_simple_queue", { name: "q", target: "192.0.2.1", total_priority: 4 });
   expect(issued()).toContain("total-priority=4");
 });
+
+test("update_simple_queue builds the requested command", async () => {
+  await run("update_simple_queue", { name: "q", total_max_limit: "5M" });
+  expect(issued()).toContain("total-max-limit=5M");
+});

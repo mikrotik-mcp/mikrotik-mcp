@@ -3,6 +3,39 @@
   "title": "update_simple_queue",
   "type": "object",
   "properties": {
+    "total_max_limit": {
+      "type": "string",
+      "minLength": 1
+    },
+    "total_limit_at": {
+      "type": "string",
+      "minLength": 1
+    },
+    "total_queue": {
+      "type": "string",
+      "minLength": 1
+    },
+    "total_priority": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 8
+    },
+    "total_burst_limit": {
+      "type": "string",
+      "minLength": 1
+    },
+    "total_burst_time": {
+      "type": "string",
+      "minLength": 1
+    },
+    "total_burst_threshold": {
+      "type": "string",
+      "minLength": 1
+    },
+    "total_bucket_size": {
+      "type": "string",
+      "minLength": 1
+    },
     "unset": {
       "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
       "type": "array",
