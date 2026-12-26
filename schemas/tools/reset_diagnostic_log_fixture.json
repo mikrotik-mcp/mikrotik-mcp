@@ -10,7 +10,7 @@
     },
     "confirm_fixture": {
       "type": "string",
-      "const": "mcp-fixture"
+      "enum": ["mcp-fixture", "mcpfixture"]
     },
     "reason": {
       "type": "string",

@@ -66,3 +66,25 @@ test("fixture cleanup refuses other buffers, attached rules and mixed messages",
   expect(command.mock.calls[9]?.[0]).toContain('message="MCP diagnostic test"');
   expect(command.mock.calls[10]?.[0]).toBe("/system logging action clear action=mcp-fixture");
 });
+
+test("alphanumeric fixture requires a frozen buffer and a single literal test filter", async () => {
+  for (const failure of [0, 1, 2, 3, 4, 5]) {
+    command.mockReset();
+    ["1", "1", "2", "2", "1", "", "0"].forEach((value, i) =>
+      command.mockResolvedValueOnce(failure === i && i < 5 ? "9" : value),
+    );
+    const result = await run("reset_diagnostic_log_fixture", {
+      expected_lines: 2,
+      confirm_fixture: "mcpfixture",
+    });
+    expect(command.mock.calls[0]?.[0]).toContain("memory-stop-on-full=yes and memory-lines=2");
+    if (failure < 5) {
+      expect(result).toMatch(/^Error/);
+      expect(command.mock.calls.some(([cmd]) => cmd.includes("action clear"))).toBe(false);
+    } else {
+      expect(result).toContain("empty");
+      expect(command.mock.calls[4]?.[0]).toContain("MCP diagnostic test");
+      expect(command.mock.calls[5]?.[0]).toBe("/system logging action clear action=mcpfixture");
+    }
+  }
+});

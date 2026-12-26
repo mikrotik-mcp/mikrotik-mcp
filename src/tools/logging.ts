@@ -312,36 +312,49 @@ export const systemLoggingTools: ToolModule = [
   defineTool({
     name: "reset_diagnostic_log_fixture",
 
-    title: "Reset a detached synthetic log fixture",
+    title: "Reset a synthetic log fixture",
     annotations: DANGEROUS,
     description:
-      "Clear only the dedicated mcp-fixture memory action after a logging test. Requires comment 'MCP test fixture', no attached rules and only exact 'MCP diagnostic test' messages. Confirm the expected number of synthetic lines. Cannot target production logs, default buffers or arbitrary actions.",
+      "Clear only a dedicated synthetic memory action marked MCP test fixture. For mcp-fixture require no attached rules. For RouterOS requiring alphanumeric names, mcpfixture must be full, stop on full and have exactly one rule restricted to the test message. Verify the count before clearing.",
     inputSchema: {
       expected_lines: z.number().int().min(1).max(100),
-      confirm_fixture: z.literal("mcp-fixture"),
+      confirm_fixture: z.enum(["mcp-fixture", "mcpfixture"]),
     },
     async handler(a, ctx) {
-      const target = "mcp-fixture";
+      const target = a.confirm_fixture;
+      const frozen = target === "mcpfixture";
       const count = new Cmd("/log print count-only where").set("buffer", target).build();
-      const checks = [
-        [
-          new Cmd("/system logging action print count-only where")
-            .set("name", target)
-            .raw("and target=memory and default=no and")
-            .set("comment", "MCP test fixture")
-            .build(),
-          "1",
-        ],
-        [new Cmd("/system logging print count-only where").set("action", target).build(), "0"],
+      const action = new Cmd("/system logging action print count-only where")
+        .set("name", target)
+        .raw("and target=memory and default=no and")
+        .set("comment", "MCP test fixture");
+      // Detaching the final rule on CHR discards its buffer. Only accept a
+      // full, frozen buffer with a literal test filter in this mode.
+      if (frozen)
+        action.raw("and memory-stop-on-full=yes and").set("memory-lines", a.expected_lines);
+      const rules = new Cmd("/system logging print count-only where").set("action", target).build();
+      const checks: [string, string][] = [
+        [action.build(), "1"],
+        [rules, frozen ? "1" : "0"],
         [count, String(a.expected_lines)],
         [
           new Cmd(count).raw("and").set("message", "MCP diagnostic test").build(),
           String(a.expected_lines),
         ],
-      ] as const;
+      ];
+      if (frozen)
+        checks.push([
+          new Cmd(rules)
+            .raw("and disabled=no and")
+            .set("regex", "^MCP diagnostic test$")
+            .raw("and")
+            .set("prefix", "")
+            .build(),
+          "1",
+        ]);
       for (const [query, expected] of checks)
         if ((await executeMikrotikCommand(query, ctx)).trim() !== expected)
-          return "Error: Expected a detached fixture with only the confirmed synthetic messages.";
+          return "Error: Expected a protected fixture with only the confirmed synthetic messages.";
       const raw = await executeMikrotikCommand(
         new Cmd("/system logging action clear").set("action", target).build(),
         ctx,

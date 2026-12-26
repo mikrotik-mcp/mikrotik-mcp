@@ -12,7 +12,7 @@ description: "Logging rules + actions: where each topic is logged (`/system logg
 - [List System Logging Actions](#list_logging_actions)
 - [Remove System Logging Action](#remove_logging_action)
 - [Edit a logging rule](#update_logging_rule)
-- [Reset a detached synthetic log fixture](#reset_diagnostic_log_fixture)
+- [Reset a synthetic log fixture](#reset_diagnostic_log_fixture)
 
 ## add_logging_rule
 
@@ -124,12 +124,12 @@ Edit topics, action, prefix or regex on a single existing logging rule. Check th
 
 ## reset_diagnostic_log_fixture
 
-**Reset a detached synthetic log fixture** · Risk: **dangerous**
+**Reset a synthetic log fixture** · Risk: **dangerous**
 
-Clear only the dedicated mcp-fixture memory action after a logging test. Requires comment 'MCP test fixture', no attached rules and only exact 'MCP diagnostic test' messages. Confirm the expected number of synthetic lines. Cannot target production logs, default buffers or arbitrary actions.
+Clear only a dedicated synthetic memory action marked MCP test fixture. For mcp-fixture require no attached rules. For RouterOS requiring alphanumeric names, mcpfixture must be full, stop on full and have exactly one rule restricted to the test message. Verify the count before clearing.
 
 | Parameter         | Required | Definition                                                                                                                                                                        |
 | ----------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `expected_lines`  | Yes      | `{"type":"integer","minimum":1,"maximum":100}`                                                                                                                                    |
-| `confirm_fixture` | Yes      | `{"type":"string","const":"mcp-fixture"}`                                                                                                                                         |
+| `confirm_fixture` | Yes      | `{"type":"string","enum":["mcp-fixture","mcpfixture"]}`                                                                                                                           |
 | `reason`          | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
