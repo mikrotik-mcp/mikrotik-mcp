@@ -3,7 +3,7 @@ import type { ToolContext } from "../core/context";
 import { z } from "zod";
 import { Cmd, looksLikeError } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
-import { DANGEROUS, defineTool } from "../core/registry";
+import { READ, DANGEROUS, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import type { FieldMap, FieldList } from "../core/routeros-config-fields";
 
@@ -480,6 +480,88 @@ export const routerConfigTools: ToolModule = [
         /* Suppress sensitive arguments from device errors. */
       }
       return "Error: Creation unconfirmed. Verify state before retrying.";
+    },
+  }),
+  defineTool({
+    name: "describe_routeros_fields",
+    title: "Discover permitted RouterOS fields",
+    annotations: READ,
+    description:
+      "Read the property allowlist for a specific menu and operation without write privileges. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+    inputSchema: {
+      menu: menuOf({ ...globalSetFields, ...rowAddFields, ...rowSetFields }),
+      operation: z.enum(["add", "set"]),
+      field: z.string().optional(),
+      live: z.boolean().default(false),
+      reference: z.boolean().default(false),
+    },
+    async handler(a, ctx) {
+      const spec =
+        a.operation === "add"
+          ? rowAddFields[a.menu]
+          : (rowSetFields[a.menu] ?? globalSetFields[a.menu]);
+      if (!spec) return "Error: Unsupported menu and operation.";
+      const { values, switches } = fieldsOf(spec);
+      const path = `${a.menu}/${a.operation}`;
+      const names = [...values, ...switches].filter((k) => a.field === undefined || a.field === k);
+      if (!names.length) return "Error: Field is outside this operation's allowlist.";
+      let available: Set<string> | undefined;
+      if (a.live) {
+        const cmd = new Cmd("/console inspect")
+          .set("request", "child")
+          .set("path", path.slice(1).replaceAll("/", ","))
+          .raw("without-paging");
+        const reply = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 10000 });
+        if (looksLikeError(reply)) return "Error: Could not inspect target fields.";
+        available = new Set(
+          Array.from(reply.matchAll(/^\s*child\s+(\S+)\s+arg\b/gm), (m) => m[1]!),
+        );
+        if (!available.size) return "Error: No argument names recognized on this target.";
+      }
+      const details = new Map<string, { type: string; mandatory: number; since: string | null }>();
+      let warning: string | undefined;
+      if (a.reference) {
+        try {
+          const { withLibrary, libraryPath } = await import("../atlas/library");
+          const dbPath = libraryPath();
+          if (!dbPath) throw new Error("Missing library");
+          await withLibrary((db) => {
+            const rows = db
+              .query(`SELECT f.name,f.raw_type AS type,f.mandatory,
+ (SELECT ros_version FROM command_versions WHERE command_path=?||'/'||f.name AND ros_version NOT GLOB '*[a-z]*' ORDER BY CAST(substr(ros_version,3) AS INTEGER),length(ros_version),ros_version LIMIT 1) AS since
+ FROM cliref_entries e JOIN cliref_pages p ON p.id=e.page_id JOIN cliref_fields f ON f.entry_id=e.id
+ WHERE e.source_path=? AND p.manual_version='7.25' AND f.field_kind='Argument'`)
+              .all(path, a.menu.slice(1)) as {
+              name: string;
+              type: string;
+              mandatory: number;
+              since: string | null;
+            }[];
+            for (const r of rows) details.set(r.name, r);
+          }, dbPath);
+          if (!details.size) warning = "No matching CLI metadata in the installed reference.";
+        } catch {
+          warning = "Local Rosetta reference unavailable. Showing static field names.";
+        }
+      }
+      return JSON.stringify({
+        path,
+        warning,
+        reference: a.reference ? "7.25 (since is earliest observed stable release)" : undefined,
+        fields: names.map((name) => {
+          const r = details.get(name);
+          return {
+            name,
+            type: switches.includes(name) ? "boolean" : "string | number",
+            cli_type: r?.type,
+            enum: r?.type.match(/^enum \(([^)]+)\)/)?.[1]?.split(" | "),
+            since: r?.since,
+            required_if: a.operation === "add" && r?.mandatory ? "creation (manual)" : undefined,
+            advertised: available?.has(name),
+            sensitive: /password|secret|passphrase|private-key|token|key-material/i.test(name),
+          };
+        }),
+      });
     },
   }),
 ];

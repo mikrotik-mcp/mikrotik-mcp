@@ -640,3 +640,26 @@ test("set_ip_service previews SSH access changes before confirmation", async () 
   await run("set_ip_service", { ...change, confirm_ssh_change: true });
   expect(issued()).toContain("available-from=192.0.2.0/24");
 });
+
+test("describe_routeros_fields discovers fields without a write or a device probe", async () => {
+  expect(
+    await run("describe_routeros_fields", {
+      menu: "/ip/dhcp-server/lease",
+      operation: "add",
+      field: "rate-limit",
+    }),
+  ).toContain("rate-limit");
+  expect(issued()).toBe("");
+});
+
+test("describe_routeros_fields intersects the device and local policies", async () => {
+  command.mockResolvedValueOnce("child rate-limit arg\nchild private-key arg");
+  const result = await run("describe_routeros_fields", {
+    menu: "/ip/dhcp-server/lease",
+    operation: "add",
+    live: true,
+  });
+  expect(result).toContain('"advertised":true');
+  expect(result).not.toContain("private-key");
+  expect(issued()).toContain("/console inspect");
+});

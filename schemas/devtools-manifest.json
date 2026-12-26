@@ -333,7 +333,8 @@
         "provision_routeros_credential",
         "configure_routeros_list_source",
         "prepare_routeros_app",
-        "stage_routeros_service"
+        "stage_routeros_service",
+        "describe_routeros_fields"
       ]
     },
     {
@@ -4352,6 +4353,14 @@
     },
     {
       "name": "stage_routeros_service",
+      "module": "routeros-config",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "describe_routeros_fields",
       "module": "routeros-config",
       "group": "System & Ops",
       "noDevice": false,
