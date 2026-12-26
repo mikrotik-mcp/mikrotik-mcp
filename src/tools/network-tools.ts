@@ -249,6 +249,17 @@ export const networkToolTools: ToolModule = [
       "Returns a hop-by-hop list with RTTs, or an error if the command fails. " +
       "For simple reachability checks use `ping`; for throughput measurement use `bandwidth_test`.",
     inputSchema: {
+      src_address: z.union([z.ipv4(), z.ipv6()]).optional(),
+      interface: z.string().trim().min(1).optional(),
+      vrf: z.string().trim().min(1).optional(),
+      protocol: z.enum(["icmp", "udp"]).optional(),
+      port: z.number().int().min(1).max(65535).optional(),
+      max_hops: z.number().int().min(1).max(255).optional(),
+      timeout: z.string().trim().min(1).optional(),
+      size: z.number().int().min(28).max(65535).optional(),
+      dscp: z.number().int().min(0).max(63).optional(),
+      do_not_fragment: z.boolean().optional(),
+
       address: z.string().describe("Target host or IP to trace"),
       count: z
         .number()
@@ -263,6 +274,16 @@ export const networkToolTools: ToolModule = [
       ctx.info(`Tracerouting ${a.address} (count=${a.count})`);
       const cmd = new Cmd(`/tool traceroute ${quoteValue(a.address)}`)
         .set("count", a.count)
+        .opt("src-address", a.src_address)
+        .opt("interface", a.interface)
+        .opt("vrf", a.vrf)
+        .opt("protocol", a.protocol)
+        .opt("port", a.port)
+        .opt("max-hops", a.max_hops)
+        .opt("timeout", a.timeout)
+        .opt("size", a.size)
+        .opt("dscp", a.dscp)
+        .bool("do-not-fragment", a.do_not_fragment)
         .flag("use-dns", a.use_dns)
         .build();
       // traceroute keeps probing per hop and rarely self-terminates over exec —

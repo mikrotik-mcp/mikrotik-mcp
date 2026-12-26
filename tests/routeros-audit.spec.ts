@@ -441,3 +441,10 @@ test("ping builds the requested command", async () => {
   expect(issued()).toContain("dscp=46");
   expect(issued()).toContain("ttl=32");
 });
+
+test("traceroute builds the requested command", async () => {
+  await run("traceroute", { address: "192.0.2.1", vrf: "blue", max_hops: 8, protocol: "udp" });
+  expect(issued()).toContain("vrf=blue");
+  expect(issued()).toContain("max-hops=8");
+  expect(issued()).toContain("protocol=udp");
+});
