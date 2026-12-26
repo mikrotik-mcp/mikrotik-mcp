@@ -1121,3 +1121,12 @@ test("read_routeros_settings projects a public subset on both sides", async () =
   ).toEqual({ "ipv6-hw": true });
   expect(issued()).not.toContain("icmp-reply-on-error");
 });
+
+test("list_lora uses a single supported menu family", async () => {
+  await run("list_lora", { include_traffic: true });
+  expect(issued()).toContain("/iot lora traffic print");
+  command.mockResolvedValueOnce("bad command name iot");
+  await run("list_lora", { include_traffic: true });
+  expect(issued()).toContain("/lora servers print detail");
+  expect(issued()).toContain("/lora traffic print");
+});

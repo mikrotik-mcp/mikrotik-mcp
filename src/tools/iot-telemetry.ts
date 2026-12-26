@@ -11,7 +11,7 @@ import { z } from "zod";
 import { portNumber } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
-import { Cmd, isEmpty, looksLikeError, quoted } from "../core/routeros";
+import { Cmd, commandUnsupported, isEmpty, looksLikeError, quoted } from "../core/routeros";
 
 export const iotTelemetryTools: ToolModule = [
   // ── IoT (MQTT, Bluetooth, GPIO, Modbus) — `/iot` ─────────────────────────
@@ -122,21 +122,27 @@ export const iotTelemetryTools: ToolModule = [
     title: "List LoRaWAN Gateways, Servers & Traffic",
     annotations: READ,
     description:
-      "Inspects LoRaWAN gateway interfaces (`/lora print detail`), network servers (`/lora servers print`), " +
-      "and recent LoRa packets (`/lora traffic print`). Requires the `lora` extra package.",
+      "Inspects LoRaWAN gateway interfaces (`/iot lora print detail`), network servers (`/iot lora servers print`), " +
+      "and recent LoRa packets (`/iot lora traffic print`). Requires the IoT package. Falls back to the legacy /lora menu on unsupported commands.",
     inputSchema: {
       include_traffic: z.boolean().default(false),
     },
     async handler(a, ctx) {
-      ctx.info("Listing /lora gateways and servers");
-      const gateways = await executeMikrotikCommand("/lora print detail", ctx);
-      const servers = await executeMikrotikCommand("/lora servers print detail", ctx);
+      ctx.info("Listing /iot lora gateways and servers");
+      let menu = "/iot lora";
+      let gateways = await executeMikrotikCommand(`${menu} print detail`, ctx);
+      if (commandUnsupported(gateways)) {
+        menu = "/lora";
+        gateways = await executeMikrotikCommand(`${menu} print detail`, ctx);
+      }
+      if (commandUnsupported(gateways)) return gateways;
+      const servers = await executeMikrotikCommand(`${menu} servers print detail`, ctx);
       const parts = [
         `LORA GATEWAYS:\n\n${isEmpty(gateways) ? "(none)" : gateways}`,
         `LORA SERVERS:\n\n${isEmpty(servers) ? "(none)" : servers}`,
       ];
       if (a.include_traffic) {
-        const traffic = await executeMikrotikCommand("/lora traffic print", ctx);
+        const traffic = await executeMikrotikCommand(`${menu} traffic print`, ctx);
         parts.push(`LORA TRAFFIC:\n\n${isEmpty(traffic) ? "(none)" : traffic}`);
       }
       return parts.join("\n\n");

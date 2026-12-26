@@ -73,7 +73,7 @@ No tool-specific parameters.
 
 **List LoRaWAN Gateways, Servers & Traffic** · Risk: **read**
 
-Inspects LoRaWAN gateway interfaces (`/lora print detail`), network servers (`/lora servers print`), and recent LoRa packets (`/lora traffic print`). Requires the `lora` extra package.
+Inspects LoRaWAN gateway interfaces (`/iot lora print detail`), network servers (`/iot lora servers print`), and recent LoRa packets (`/iot lora traffic print`). Requires the IoT package. Falls back to the legacy /lora menu on unsupported commands.
 
 | Parameter         | Required | Definition                           |
 | ----------------- | -------- | ------------------------------------ |
