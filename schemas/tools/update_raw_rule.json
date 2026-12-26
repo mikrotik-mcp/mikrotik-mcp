@@ -3,6 +3,89 @@
   "title": "update_raw_rule",
   "type": "object",
   "properties": {
+    "in_bridge_port": {
+      "type": "string",
+      "minLength": 1
+    },
+    "in_bridge_port_list": {
+      "type": "string",
+      "minLength": 1
+    },
+    "out_bridge_port": {
+      "type": "string",
+      "minLength": 1
+    },
+    "out_bridge_port_list": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tos": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tls_host": {
+      "type": "string",
+      "minLength": 1
+    },
+    "content": {
+      "type": "string",
+      "minLength": 1
+    },
+    "dst_limit": {
+      "type": "string",
+      "minLength": 1
+    },
+    "fragment": {
+      "type": "boolean"
+    },
+    "hotspot": {
+      "type": "string",
+      "minLength": 1
+    },
+    "icmp_options": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ingress_priority": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ipv4_options": {
+      "type": "string",
+      "minLength": 1
+    },
+    "nth": {
+      "type": "string",
+      "minLength": 1
+    },
+    "packet_mark": {
+      "type": "string",
+      "minLength": 1
+    },
+    "per_connection_classifier": {
+      "type": "string",
+      "minLength": 1
+    },
+    "priority": {
+      "type": "string",
+      "minLength": 1
+    },
+    "psd": {
+      "type": "string",
+      "minLength": 1
+    },
+    "random": {
+      "type": "string",
+      "minLength": 1
+    },
+    "time": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ttl": {
+      "type": "string",
+      "minLength": 1
+    },
     "rule_id": {
       "type": "string",
       "description": "Rule ID from list_raw_rules e.g. \"*1\""

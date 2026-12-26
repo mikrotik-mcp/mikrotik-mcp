@@ -46,6 +46,27 @@ async function updateRawRule(
     packet_size?: string;
     dscp?: string;
     ipsec_policy?: string;
+    in_bridge_port?: string;
+    in_bridge_port_list?: string;
+    out_bridge_port?: string;
+    out_bridge_port_list?: string;
+    tos?: string;
+    tls_host?: string;
+    content?: string;
+    dst_limit?: string;
+    fragment?: boolean;
+    hotspot?: string;
+    icmp_options?: string;
+    ingress_priority?: string;
+    ipv4_options?: string;
+    nth?: string;
+    packet_mark?: string;
+    per_connection_classifier?: string;
+    priority?: string;
+    psd?: string;
+    random?: string;
+    time?: string;
+    ttl?: string;
     limit?: string;
     jump_target?: string;
     address_list?: string;
@@ -87,6 +108,27 @@ async function updateRawRule(
   put("packet-size", a.packet_size);
   put("dscp", a.dscp);
   put("ipsec-policy", a.ipsec_policy);
+  put("in-bridge-port", a.in_bridge_port);
+  put("in-bridge-port-list", a.in_bridge_port_list);
+  put("out-bridge-port", a.out_bridge_port);
+  put("out-bridge-port-list", a.out_bridge_port_list);
+  put("tos", a.tos);
+  put("tls-host", a.tls_host);
+  put("content", a.content);
+  put("dst-limit", a.dst_limit);
+  if (a.fragment !== undefined) updates.push(`fragment=${a.fragment ? "yes" : "no"}`);
+  put("hotspot", a.hotspot);
+  put("icmp-options", a.icmp_options);
+  put("ingress-priority", a.ingress_priority);
+  put("ipv4-options", a.ipv4_options);
+  put("nth", a.nth);
+  put("packet-mark", a.packet_mark);
+  put("per-connection-classifier", a.per_connection_classifier);
+  put("priority", a.priority);
+  put("psd", a.psd);
+  put("random", a.random);
+  put("time", a.time);
+  put("ttl", a.ttl);
   put("limit", a.limit);
   put("jump-target", a.jump_target);
   put("address-list", a.address_list);
@@ -324,6 +366,28 @@ export const firewallRawTools: ToolModule = [
       "Modifies an existing IPv4 firewall raw rule (`/ip firewall raw set`). " +
       "Pass `unset` to clear properties. For IPv6 use update_ipv6_raw_rule.",
     inputSchema: {
+      in_bridge_port: z.string().trim().min(1).optional(),
+      in_bridge_port_list: z.string().trim().min(1).optional(),
+      out_bridge_port: z.string().trim().min(1).optional(),
+      out_bridge_port_list: z.string().trim().min(1).optional(),
+      tos: z.string().trim().min(1).optional(),
+      tls_host: z.string().trim().min(1).optional(),
+      content: z.string().trim().min(1).optional(),
+      dst_limit: z.string().trim().min(1).optional(),
+      fragment: z.boolean().optional(),
+      hotspot: z.string().trim().min(1).optional(),
+      icmp_options: z.string().trim().min(1).optional(),
+      ingress_priority: z.string().trim().min(1).optional(),
+      ipv4_options: z.string().trim().min(1).optional(),
+      nth: z.string().trim().min(1).optional(),
+      packet_mark: z.string().trim().min(1).optional(),
+      per_connection_classifier: z.string().trim().min(1).optional(),
+      priority: z.string().trim().min(1).optional(),
+      psd: z.string().trim().min(1).optional(),
+      random: z.string().trim().min(1).optional(),
+      time: z.string().trim().min(1).optional(),
+      ttl: z.string().trim().min(1).optional(),
+
       rule_id: z.string().describe('Rule ID from list_raw_rules e.g. "*1"'),
       unset: unsetProperties,
       chain: z.string().optional(),
