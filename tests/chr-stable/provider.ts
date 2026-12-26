@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { uploadFileToDevice } from "../../src/core/connector";
-import { q, rejected, setup } from "./lab";
+import { poll, q, rejected, setup } from "./lab";
 
 // Empty, status-only KME fixture. It never issues, stores or consumes keys.
 await uploadFileToDevice(
@@ -14,8 +14,23 @@ assert.match(
 );
 await setup("/certificate add name=labca common-name=labca key-usage=key-cert-sign,crl-sign");
 assert.match(await q("/certificate sign labca"), /done/);
+// RouterOS can report "done" before the certificate is selectable as a CA.
+await poll(
+  () =>
+    q(
+      "/certificate print count-only where common-name=labca and private-key=yes and authority=yes",
+    ),
+  /^1$/,
+);
 await setup("/certificate add name=sae common-name=sae key-usage=tls-client");
-assert.match(await q("/certificate sign sae ca=labca"), /done/);
+assert.match(
+  await q("/certificate sign sae ca=[/certificate find where common-name=labca]"),
+  /done/,
+);
+await poll(
+  () => q("/certificate print count-only where common-name=sae and private-key=yes"),
+  /^1$/,
+);
 const requests: string[] = [];
 const server = globalThis.Bun.serve({
   hostname: "127.0.0.1",

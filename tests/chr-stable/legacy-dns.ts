@@ -5,7 +5,7 @@ import { call, poll } from "./lab";
 const dns = new Resolver();
 dns.setServers(["127.0.0.1"]);
 assert.deepEqual(await dns.resolve4("ns.lab.test"), ["127.0.0.1"]);
-await assert.rejects(dns.resolve4("router.lab.test"), { code: "ENOTFOUND" });
+// endpoints.ts already verified NXDOMAIN in a separate process. Avoid caching it here.
 const dns_server = (await globalThis.Bun.dns.lookup("router", { family: 4 }))[0]!.address;
 await call(
   "dns_update",
