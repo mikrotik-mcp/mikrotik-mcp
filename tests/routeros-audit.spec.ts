@@ -716,3 +716,8 @@ test("add_ospf_interface_template builds the requested command", async () => {
   await run("add_ospf_interface_template", { area: "backbone", use_bfd: true });
   expect(issued()).toContain("use-bfd=yes");
 });
+
+test("add_ospf_instance builds the requested command", async () => {
+  await run("add_ospf_instance", { name: "ospf", routing_table: "blue" });
+  expect(issued()).toContain("routing-table=blue");
+});

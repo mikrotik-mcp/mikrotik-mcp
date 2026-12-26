@@ -3,6 +3,14 @@
   "title": "add_ospf_instance",
   "type": "object",
   "properties": {
+    "out_filter_select": {
+      "type": "string",
+      "minLength": 1
+    },
+    "routing_table": {
+      "type": "string",
+      "minLength": 1
+    },
     "name": {
       "type": "string",
       "description": "Unique instance name"

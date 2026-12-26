@@ -25598,6 +25598,14 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "out_filter_select": {
+            "type": "string",
+            "minLength": 1
+          },
+          "routing_table": {
+            "type": "string",
+            "minLength": 1
+          },
           "name": {
             "type": "string",
             "description": "Unique instance name"

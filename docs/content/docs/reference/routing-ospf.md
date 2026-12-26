@@ -37,6 +37,8 @@ Create an OSPF instance (`/routing ospf instance add`) — the top-level OSPF pr
 
 | Parameter           | Required | Definition                                                                                        |
 | ------------------- | -------- | ------------------------------------------------------------------------------------------------- |
+| `out_filter_select` | No       | `{"type":"string","minLength":1}`                                                                 |
+| `routing_table`     | No       | `{"type":"string","minLength":1}`                                                                 |
 | `name`              | Yes      | Unique instance name `{"type":"string"}`                                                          |
 | `version`           | No       | 2 = OSPFv2, 3 = OSPFv3 `{"default":2,"type":"integer","minimum":2,"maximum":3}`                   |
 | `router_id`         | No       | IPv4 address, 'main', or a /routing id name `{"type":"string"}`                                   |

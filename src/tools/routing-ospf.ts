@@ -51,6 +51,9 @@ export const routingOspfTools: ToolModule = [
       "After creating an instance, add areas with add_ospf_area and bind interfaces with add_ospf_interface_template. " +
       "Returns the created instance's full detail.",
     inputSchema: {
+      out_filter_select: z.string().trim().min(1).optional(),
+      routing_table: z.string().trim().min(1).optional(),
+
       name: z.string().describe("Unique instance name"),
       version: z.number().int().min(2).max(3).default(2).describe("2 = OSPFv2, 3 = OSPFv3"),
       router_id: z.string().optional().describe("IPv4 address, 'main', or a /routing id name"),
@@ -82,6 +85,8 @@ export const routingOspfTools: ToolModule = [
       const cmd = new Cmd("/routing ospf instance add")
         .set("name", a.name)
         .opt("version", legacy ? undefined : a.version)
+        .opt("out-filter-select", a.out_filter_select)
+        .opt("routing-table", a.routing_table)
         .opt("router-id", a.router_id)
         .opt("vrf", a.vrf)
         .opt("redistribute", a.redistribute)
