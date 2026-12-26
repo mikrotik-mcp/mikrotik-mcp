@@ -39,6 +39,12 @@ async function updateFilterRule(
     src_address_list?: string;
     dst_address_list?: string;
     hop_limit?: string;
+    in_bridge_port?: string;
+    in_bridge_port_list?: string;
+    out_bridge_port?: string;
+    out_bridge_port_list?: string;
+    tos?: string;
+    connection_nat_state?: string;
     limit?: string;
     tcp_flags?: string;
     port?: string;
@@ -102,6 +108,12 @@ async function updateFilterRule(
   put("src-address-list", a.src_address_list);
   put("dst-address-list", a.dst_address_list);
   put("hop-limit", a.hop_limit);
+  put("in-bridge-port", a.in_bridge_port);
+  put("in-bridge-port-list", a.in_bridge_port_list);
+  put("out-bridge-port", a.out_bridge_port);
+  put("out-bridge-port-list", a.out_bridge_port_list);
+  put("tos", a.tos);
+  put("connection-nat-state", a.connection_nat_state);
   put("limit", a.limit);
   put("tcp-flags", a.tcp_flags);
   put("port", a.port);
@@ -449,6 +461,13 @@ export const ipv6FirewallFilterTools: ToolModule = [
       "For the IPv4 equivalent use update_filter_rule. " +
       'rule_id takes the `.id` from list_ipv6_filter_rules e.g. "*1" or "0".',
     inputSchema: {
+      in_bridge_port: z.string().trim().min(1).optional(),
+      in_bridge_port_list: z.string().trim().min(1).optional(),
+      out_bridge_port: z.string().trim().min(1).optional(),
+      out_bridge_port_list: z.string().trim().min(1).optional(),
+      tos: z.string().trim().min(1).optional(),
+      connection_nat_state: z.string().trim().min(1).optional(),
+
       unset: unsetProperties,
       rule_id: z.string(),
       chain: z.string().optional(),

@@ -19954,6 +19954,30 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "in_bridge_port": {
+            "type": "string",
+            "minLength": 1
+          },
+          "in_bridge_port_list": {
+            "type": "string",
+            "minLength": 1
+          },
+          "out_bridge_port": {
+            "type": "string",
+            "minLength": 1
+          },
+          "out_bridge_port_list": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tos": {
+            "type": "string",
+            "minLength": 1
+          },
+          "connection_nat_state": {
+            "type": "string",
+            "minLength": 1
+          },
           "unset": {
             "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
             "type": "array",

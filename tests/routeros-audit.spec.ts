@@ -383,3 +383,8 @@ test("create_ipv6_filter_rule builds the requested command", async () => {
   });
   expect(issued()).toContain("in-bridge-port=ether3");
 });
+
+test("update_ipv6_filter_rule builds the requested command", async () => {
+  await run("update_ipv6_filter_rule", { rule_id: "*A", in_bridge_port: "ether3" });
+  expect(issued()).toContain("in-bridge-port=ether3");
+});
