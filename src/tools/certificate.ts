@@ -288,7 +288,7 @@ export const certificateTools: ToolModule = [
       ctx.info(`Importing certificate from file: ${a.file_name}`);
       const cmd = new Cmd("/certificate import")
         .set("file-name", a.file_name)
-        .opt("passphrase", a.passphrase)
+        .set("passphrase", a.passphrase ?? "")
         .opt("name", a.name)
         .build();
 
