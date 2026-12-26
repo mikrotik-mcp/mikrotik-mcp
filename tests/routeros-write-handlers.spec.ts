@@ -227,7 +227,7 @@ beforeEach(() => {
   command.mockReset();
   command.mockImplementation(async (text) => {
     if (text.startsWith("/interface print count-only where name=")) return "0";
-    if (text.startsWith("/interface ovpn-server print count-only where dynamic=no"))
+    if (text.startsWith("/interface ovpn-server print count-only where !dynamic and"))
       return command.mock.calls.some(([cmd]) => cmd.startsWith("/interface ovpn-server add "))
         ? "1"
         : "0";

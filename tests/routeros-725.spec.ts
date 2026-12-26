@@ -178,7 +178,7 @@ test("static OpenVPN interfaces are unique and never touch listeners", async () 
   expect(command.mock.calls[4][0]).toBe("/interface ovpn-server add name=in-ops user=ops");
   command.mockResolvedValueOnce("*A name=in-ops");
   await invoke(openvpnTools, "list_ovpn_bindings", { user: "ops" });
-  expect(command.mock.calls.at(-1)?.[0]).toContain("dynamic=no user=ops");
+  expect(command.mock.calls.at(-1)?.[0]).toContain("!dynamic and user=ops");
   for (const [cmd] of command.mock.calls) expect(cmd).not.toContain("ovpn-server server");
 });
 test("key-free peer inventory projects identity without requesting keys", async () => {

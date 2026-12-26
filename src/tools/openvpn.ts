@@ -1,5 +1,5 @@
 /** OpenVPN (OVPN) — `/interface ovpn-server` + `/interface ovpn-client`. RouterOS 7 supports UDP + TCP. */
-import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
+import { routerOSVersion, isRouterOS6, legacyPrint } from "../core/routeros-v6";
 import { z } from "zod";
 import { interfaceName, mtuBytes, portNumber, unsetProperties } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
@@ -40,10 +40,8 @@ export const openvpnTools: ToolModule = [
       "Read static per-user /interface ovpn-server interfaces separately from listeners and dynamic sessions.",
     inputSchema: { user: z.string().min(1).optional() },
     async handler(a, ctx) {
-      const cmd = new Cmd("/interface ovpn-server print detail show-ids where dynamic=no").opt(
-        "user",
-        a.user,
-      );
+      const cmd = new Cmd("/interface ovpn-server print detail show-ids where !dynamic");
+      if (a.user) cmd.raw("and").set("user", a.user);
       const rows = await executeMikrotikCommand(
         (await isRouterOS6(ctx)) ? legacyPrint(cmd.build()) : cmd.build(),
         ctx,
@@ -68,7 +66,7 @@ export const openvpnTools: ToolModule = [
       const scope = "/interface ovpn-server";
       for (const check of [
         new Cmd("/interface print count-only where").set("name", a.name),
-        new Cmd(`${scope} print count-only where dynamic=no`).set("user", a.user),
+        new Cmd(`${scope} print count-only where !dynamic and`).set("user", a.user),
       ]) {
         const count = (await executeMikrotikCommand(check.build(), ctx)).trim();
         if (count !== "0")
@@ -85,7 +83,7 @@ export const openvpnTools: ToolModule = [
         .opt("comment", a.comment);
       const out = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(out)) return { isError: true, text: "OpenVPN binding rejected." };
-      const verify = new Cmd(`${scope} print count-only where dynamic=no`)
+      const verify = new Cmd(`${scope} print count-only where !dynamic and`)
         .set("name", a.name)
         .set("user", a.user);
       if ((await executeMikrotikCommand(verify.build(), ctx)).trim() !== "1")
@@ -101,12 +99,17 @@ export const openvpnTools: ToolModule = [
     title: "Analyze OpenVPN Usage & Session Accounting",
     annotations: READ,
     description:
-      "`analyze_ovpn_usage` — Compute exact OpenVPN historical and live usage, traffic (download, upload, total bytes), session durations, connection counts, client source IPs (`caller_id`), assigned internal tunnel IPs (`address`), and IP geolocation/ISP metadata (`country`, `city`, `asn_organization`, `asn`, `country_code` via local City and ASN databases) across any time window or filter set. " +
+      "`analyze_ovpn_usage` requires RouterOS 7 with :serialize. Compute exact OpenVPN historical and live usage, traffic (download, upload, total bytes), session durations, connection counts, client source IPs (`caller_id`), assigned internal tunnel IPs (`address`), and IP geolocation/ISP metadata (`country`, `city`, `asn_organization`, `asn`, `country_code` via local City and ASN databases) across any time window or filter set. " +
       "Automatically collects RouterOS User Manager accounting (`/user-manager session`), live OpenVPN connections (`/ppp active where service=ovpn` + `<ovpn-*>` interface byte counters), local history, and cached local City and ASN databases GeoIP/ASN lookups in a single workflow, then performs all aggregations deterministically in TypeScript: " +
       "(1) all-users grand totals, daily breakdown, and country/city/ISP distributions, (2) per-user aggregated totals, traffic shares, averages, peak sessions, unique client IPs, assigned tunnel IPs, countries/cities/ISPs, and per-source-IP traffic & duration breakdown, (3) per-user-per-day connection counts, byte/duration totals, IPs, and locations, and (4) paginated per-connection details showing exact download, upload, duration, client source IP, assigned tunnel IP, country, city, and `asn_organization`. " +
       "Supports filtering by `from`/`to` dates or timestamps, `date` (single day), `days` (lookback window, default 7), `all_time`, `user`/`users` (exact or substring), `caller_id` (client public IP), `address` (tunnel IP), `country`, `city`, `asn_organization`/`isp`/`asn`, `status` (`all`/`active`/`closed`), `terminate_cause`, `exclude_zero_traffic`, and minimum bytes/duration.",
     inputSchema: AnalyzeOpenVpnUsageSchema.shape,
     async handler(a, ctx) {
+      if (await isRouterOS6(ctx))
+        return {
+          isError: true,
+          text: "OpenVPN usage analytics requires RouterOS 7 with :serialize.",
+        };
       const { report, text } = await analyzeOpenVpnUsage(a, ctx);
       return { text, structuredContent: report as unknown as Record<string, unknown> };
     },
@@ -159,7 +162,7 @@ export const openvpnTools: ToolModule = [
     title: "Configure OpenVPN Server",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Apply settings to the OpenVPN server singleton (`/interface ovpn-server server set`) —" +
+      "Apply settings to a single OpenVPN server (`/interface ovpn-server server set`). On RouterOS 7.17+ exactly one listener must exist. Use update_ovpn_server to select by name. This tool" +
       " enables or disables the inbound server, sets the TLS certificate, auth algorithms" +
       " (comma-separated, e.g. 'sha256,sha1'), cipher suites (e.g. 'aes256-cbc,aes256-gcm')," +
       " TCP/UDP port, protocol (RouterOS 7 supports both tcp and udp), ip or ethernet mode," +
@@ -184,9 +187,24 @@ export const openvpnTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info("Configuring OpenVPN server");
 
+      const version = await routerOSVersion(ctx.device);
+      const multi = version && (version.major > 7 || (version.major === 7 && version.minor >= 17));
+      let target: string | undefined;
+      if (multi) {
+        const id = (
+          await executeMikrotikCommand(":put [/interface ovpn-server server find]", ctx)
+        ).trim();
+        if (!/^\*[0-9a-f]+$/i.test(id))
+          return {
+            isError: true,
+            text: "Expected exactly one OpenVPN server. Use add_ovpn_server or update_ovpn_server by name.",
+          };
+        target = id;
+      }
       // Keep the requested settings identical across both toggle syntaxes.
       const params = () =>
         new Cmd("/interface ovpn-server server set")
+          .opt("numbers", target)
           .opt("certificate", a.certificate)
           .opt("auth", a.auth)
           .opt("cipher", a.cipher)
@@ -206,14 +224,15 @@ export const openvpnTools: ToolModule = [
       // `enabled=yes` is rejected as a parser error on 7.17+. Send the modern
       // `disabled` form first and fall back to `enabled` only when an older
       // device's parser rejects it.
-      const single = a.enabled !== undefined && (await isRouterOS6(ctx));
+      const single = version && !multi;
       const cmd = single
         ? params().bool("enabled", a.enabled).build()
         : params()
             .bool("disabled", a.enabled === undefined ? undefined : !a.enabled)
             .build();
 
-      if (cmd === "/interface ovpn-server server set") return "No updates specified.";
+      if (cmd === new Cmd("/interface ovpn-server server set").opt("numbers", target).build())
+        return "No updates specified.";
 
       let result = await executeMikrotikCommand(cmd, ctx);
       if (!single && a.enabled !== undefined && containsRawParserError(result)) {
