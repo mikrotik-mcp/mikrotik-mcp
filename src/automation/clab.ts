@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { topology, analyzeFailure } from "./topology";
+import { physicalTopology } from "./topology";
 import type { RecoveryRun } from "../recovery-lab/model";
-export const clabInput = topology.extend({
+export const clabInput = physicalTopology.safeExtend({
   name: z.string().regex(/^[a-z][a-z0-9-]{0,30}$/),
   image: z
     .string()
@@ -10,7 +10,6 @@ export const clabInput = topology.extend({
 });
 export function generateLab(input: z.input<typeof clabInput>) {
   const a = clabInput.parse(input);
-  analyzeFailure(a);
   const ports = new Map<string, number>();
   function endpoint(n: string) {
     const port = (ports.get(n) ?? 1) + 1;

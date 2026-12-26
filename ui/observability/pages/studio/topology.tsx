@@ -114,7 +114,11 @@ export function Topology() {
               Download CHR topology
             </a>
           ) : (
-            <p role="alert">Supply an image name and tag.</p>
+            <p role="alert">
+              {lab.error.issues[0]?.path[0] === "image"
+                ? "Supply an image name and tag."
+                : lab.error.issues[0]?.message}
+            </p>
           )}
         </details>
       )}

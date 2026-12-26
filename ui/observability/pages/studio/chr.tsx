@@ -114,7 +114,7 @@ export function ChrLab({ graph }: { graph: LabGraph | undefined }) {
         )}
       </div>
       {graph && !labGraph.safeParse(graph).success && (
-        <p>Live lab supports 2–6 routers and up to 10 links.</p>
+        <p>Live lab supports 2–6 routers and up to 10 links. List each physical link once.</p>
       )}
       {error && <p role="alert">{error}</p>}
       {report && (

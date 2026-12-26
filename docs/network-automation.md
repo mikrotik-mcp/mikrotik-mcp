@@ -44,9 +44,11 @@ In Atlas Fleet, select targets in the desired order. Choose one to four parallel
 
 ## Failure lab
 
-Use `analyze_failure_impact` with a directed graph of preferred next hops toward one exit. The first available neighbor wins, even if it has no onward route. Toggle failed nodes to compare paths, loops and stranded sources. Use lowercase node names. Each pair represents one physical link with a declared forwarding direction. Results model local next-hop failure only, without reconvergence, NAT or firewall policy.
+Use `analyze_failure_impact` with a directed graph of preferred next hops toward one exit. The first available neighbor wins, even if it has no onward route. Toggle failed nodes to compare paths, loops and stranded sources. Use lowercase node names. You can list both `a → b` and `b → a` to model a forwarding loop. List each direction only once. Results model local next-hop failure only, without reconvergence, NAT or firewall policy.
 
 ## CHR regression lab
+
+For CHR and Containerlab wiring, list each physical link once. If your simulation includes both directions between two nodes, remove one of them before exporting the wiring or starting the lab.
 
 Failure lab exports a JSON-formatted YAML file for [Containerlab CHR](https://containerlab.dev/manual/kinds/vr-ros/). Set the tagged image to a trusted local build. The generated wiring starts at ether2. Configure data addressing separately. The topology describes the full graph, including nodes selected for simulated failure. Downloading it never starts containers.
 

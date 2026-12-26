@@ -16,6 +16,9 @@ it("reserves the management port and never claims absent evidence passed", () =>
     { endpoints: ["a:ether3", "c:ether2"] },
   ]);
   expect(() => generateLab({ ...a, image: "bad\nimage" })).toThrow();
+  expect(() => generateLab({ ...a, links: [...a.links, { from: "b", to: "a" }] })).toThrow(
+    /one link per pair/,
+  );
   const r = { commandSha256: "test" };
   expect(compareRuns(r, r).checks[0].after).toBe("unknown");
 });

@@ -1,18 +1,10 @@
 import { z } from "zod";
-import { topology, analyzeFailure } from "./topology";
+import { physicalTopology } from "./topology";
 
-export const labGraph = topology
-  .extend({ nodes: topology.shape.nodes.max(6), links: topology.shape.links.max(10) })
-  .superRefine((a, ctx) => {
-    try {
-      analyzeFailure(a);
-    } catch {
-      ctx.addIssue({
-        code: "custom",
-        message: "Use unique nodes, known endpoints, one link per pair and a declared exit.",
-      });
-    }
-  });
+export const labGraph = physicalTopology.safeExtend({
+  nodes: physicalTopology.shape.nodes.max(6),
+  links: physicalTopology.shape.links.max(10),
+});
 export type LabGraph = z.output<typeof labGraph>;
 export const labReport = z.object({
   id: z.uuid(),

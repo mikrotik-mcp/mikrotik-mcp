@@ -38,4 +38,7 @@ it("reserves management ports and validates complete directed evidence", () => {
     labGraph.parse({ ...graph, nodes: ["left", "right", "a", "b", "c", "d", "e"] }),
   ).toThrow();
   expect(() => labGraph.parse({ ...graph, failed: ["none"] })).toThrow();
+  expect(() =>
+    labGraph.parse({ ...graph, links: [...graph.links, { from: "right", to: "left" }] }),
+  ).toThrow(/one link per pair/);
 });
