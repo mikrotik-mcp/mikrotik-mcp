@@ -3,6 +3,10 @@
   "title": "add_ipv6_nd",
   "type": "object",
   "properties": {
+    "pref64": {
+      "type": "string",
+      "minLength": 1
+    },
     "interface": {
       "type": "string"
     },

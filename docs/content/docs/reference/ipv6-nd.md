@@ -27,6 +27,7 @@ ra_interval: min-max range, e.g. '3m20s-10m'.
 
 | Parameter                       | Required | Definition                                                                                |
 | ------------------------------- | -------- | ----------------------------------------------------------------------------------------- |
+| `pref64`                        | No       | `{"type":"string","minLength":1}`                                                         |
 | `interface`                     | Yes      | `{"type":"string"}`                                                                       |
 | `ra_interval`                   | No       | RA min-max interval range, e.g. '3m20s-10m' `{"type":"string"}`                           |
 | `ra_delay`                      | No       | `{"type":"string"}`                                                                       |

@@ -319,3 +319,8 @@ test("create_ipv6_dhcp_server builds the requested command", async () => {
   });
   expect(issued()).toContain("prefix-pool=pd");
 });
+
+test("add_ipv6_nd builds the requested command", async () => {
+  await run("add_ipv6_nd", { interface: "bridge", pref64: "64:ff9b::/96" });
+  expect(issued()).toContain("pref64=64:ff9b::/96");
+});

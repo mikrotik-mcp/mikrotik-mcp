@@ -35,6 +35,8 @@ export const ipv6NdTools: ToolModule = [
       "    other_configuration (O flag): tell hosts to use DHCPv6 for other info (e.g. DNS).\n" +
       "    ra_interval: min-max range, e.g. '3m20s-10m'.",
     inputSchema: {
+      pref64: z.string().trim().min(1).optional(),
+
       interface: z.string(),
       ra_interval: z.string().optional().describe("RA min-max interval range, e.g. '3m20s-10m'"),
       ra_delay: z.string().optional(),
@@ -72,6 +74,7 @@ export const ipv6NdTools: ToolModule = [
         .bool("advertise-dns", a.advertise_dns)
         .bool("advertise-mac-address", a.advertise_mac_address)
         .opt("dns", a.dns)
+        .opt("pref64", a.pref64)
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)
         .build();
