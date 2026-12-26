@@ -3,6 +3,11 @@
   "title": "create_wireless_interface",
   "type": "object",
   "properties": {
+    "master_interface": {
+      "type": "string",
+      "pattern": "^\\S+$",
+      "description": "Parent radio for a virtual Wi-Fi interface"
+    },
     "name": {
       "type": "string",
       "pattern": "^\\S+$",
@@ -25,6 +30,7 @@
     "mode": {
       "type": "string",
       "enum": [
+        "ap",
         "ap-bridge",
         "bridge",
         "station",
@@ -41,6 +47,12 @@
     "band": {
       "type": "string",
       "enum": [
+        "2ghz-ax",
+        "5ghz-ax",
+        "6ghz-ax",
+        "2ghz-be",
+        "5ghz-be",
+        "6ghz-be",
         "2ghz-b",
         "2ghz-b/g",
         "2ghz-b/g/n",
@@ -72,7 +84,7 @@
       "enum": ["disabled", "enabled", "proxy-arp", "reply-only", "local-proxy-arp"]
     },
     "hide_ssid": {
-      "description": "Legacy: do not broadcast the SSID in beacons (AP modes)",
+      "description": "do not broadcast the SSID in beacons (AP modes)",
       "type": "boolean"
     },
     "wireless_protocol": {
@@ -89,11 +101,11 @@
       "enum": ["manual-txpower", "regulatory-domain", "superchannel"]
     },
     "country": {
-      "description": "Legacy: regulatory country setting (e.g. 'united states')",
+      "description": "regulatory country setting (e.g. 'united states')",
       "type": "string"
     },
     "antenna_gain": {
-      "description": "Legacy: antenna gain in dBi used for tx-power calculations",
+      "description": "antenna gain in dBi used for tx-power calculations",
       "type": "integer",
       "minimum": 0,
       "maximum": 50
@@ -116,7 +128,7 @@
       "type": "boolean"
     },
     "tx_power": {
-      "description": "Legacy: manual transmit power in dBm",
+      "description": "manual transmit power in dBm",
       "type": "integer",
       "minimum": -30,
       "maximum": 40
@@ -127,7 +139,7 @@
       "enum": ["default", "card-rates", "all-rates-fixed", "manual-table"]
     },
     "distance": {
-      "description": "Legacy: link distance ('dynamic', 'indoors', or a km value)",
+      "description": "link distance ('dynamic', 'indoors', or a km value)",
       "type": "string"
     },
     "disconnect_timeout": {

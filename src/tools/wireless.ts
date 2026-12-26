@@ -77,10 +77,12 @@ export const wirelessTools: ToolModule = [
     description:
       "Creates a wireless interface (`/interface wifi`, `/interface wifiwave2`, `/interface wireless`, or `/interface wlan` — auto-detected per device). " +
       "Use to add a new AP or station interface to the device. " +
-      "On RouterOS v7 accepts name, ssid, disabled, and comment; on v6/legacy also requires radio_name (e.g. `wlan1`) and optionally accepts mode (default `ap-bridge`), frequency, band, channel_width, and security_profile. " +
+      "Modern Wi-Fi maps configuration, security and channel settings. Provide master_interface for a virtual AP. The legacy driver also requires radio_name (e.g. `wlan1`) and optionally accepts mode (default `ap-bridge`), frequency, band, channel_width, and security_profile. " +
       "To modify an existing interface use update_wireless_interface; to see current interfaces use list_wireless_interfaces. " +
       "Returns the created interface's full detail print including its `.id`.",
     inputSchema: {
+      master_interface: interfaceName("Parent radio for a virtual Wi-Fi interface").optional(),
+
       name: interfaceName("Name for the new wireless interface (no spaces)."),
       ssid: z.string().optional(),
       disabled: z.boolean().default(false),
@@ -91,6 +93,7 @@ export const wirelessTools: ToolModule = [
         .describe("Required for legacy wireless systems, e.g. 'wlan1'"),
       mode: z
         .enum([
+          "ap",
           "ap-bridge",
           "bridge",
           "station",
@@ -104,6 +107,12 @@ export const wirelessTools: ToolModule = [
       frequency: z.string().optional(),
       band: z
         .enum([
+          "2ghz-ax",
+          "5ghz-ax",
+          "6ghz-ax",
+          "2ghz-be",
+          "5ghz-be",
+          "6ghz-be",
           "2ghz-b",
           "2ghz-b/g",
           "2ghz-b/g/n",
@@ -125,10 +134,7 @@ export const wirelessTools: ToolModule = [
         .enum(["disabled", "enabled", "proxy-arp", "reply-only", "local-proxy-arp"])
         .optional()
         .describe("ARP mode for the interface"),
-      hide_ssid: z
-        .boolean()
-        .optional()
-        .describe("Legacy: do not broadcast the SSID in beacons (AP modes)"),
+      hide_ssid: z.boolean().optional().describe("do not broadcast the SSID in beacons (AP modes)"),
       wireless_protocol: z
         .string()
         .optional()
@@ -141,17 +147,14 @@ export const wirelessTools: ToolModule = [
         .enum(["manual-txpower", "regulatory-domain", "superchannel"])
         .optional()
         .describe("Legacy: regulatory frequency mode"),
-      country: z
-        .string()
-        .optional()
-        .describe("Legacy: regulatory country setting (e.g. 'united states')"),
+      country: z.string().optional().describe("regulatory country setting (e.g. 'united states')"),
       antenna_gain: z
         .number()
         .int()
         .min(0)
         .max(50)
         .optional()
-        .describe("Legacy: antenna gain in dBi used for tx-power calculations"),
+        .describe("antenna gain in dBi used for tx-power calculations"),
       wds_mode: z
         .enum(["disabled", "dynamic", "dynamic-mesh", "static", "static-mesh"])
         .optional()
@@ -174,7 +177,7 @@ export const wirelessTools: ToolModule = [
         .min(-30)
         .max(40)
         .optional()
-        .describe("Legacy: manual transmit power in dBm"),
+        .describe("manual transmit power in dBm"),
       tx_power_mode: z
         .enum(["default", "card-rates", "all-rates-fixed", "manual-table"])
         .optional()
@@ -182,7 +185,7 @@ export const wirelessTools: ToolModule = [
       distance: z
         .string()
         .optional()
-        .describe("Legacy: link distance ('dynamic', 'indoors', or a km value)"),
+        .describe("link distance ('dynamic', 'indoors', or a km value)"),
       disconnect_timeout: z
         .string()
         .optional()
@@ -196,10 +199,40 @@ export const wirelessTools: ToolModule = [
 
       let cmd: string;
       if (interfaceType === "/interface wifi" || interfaceType === "/interface wifiwave2") {
-        // RouterOS v7.x syntax (wifi / wifiwave2) — simplified.
+        if (
+          [
+            a.radio_name,
+            a.wireless_protocol,
+            a.scan_list,
+            a.frequency_mode,
+            a.wds_mode,
+            a.wds_default_bridge,
+            a.default_authentication,
+            a.default_forwarding,
+            a.tx_power_mode,
+            a.disconnect_timeout,
+          ].some((v) => v !== undefined)
+        )
+          return "Error: Legacy wireless options are unavailable on Wi-Fi.";
+        if (
+          a.mode &&
+          !["ap", "ap-bridge", "station", "station-bridge", "station-pseudobridge"].includes(a.mode)
+        )
+          return "Error: Unsupported Wi-Fi mode.";
         cmd = new Cmd(`${interfaceType} add`)
           .set("name", a.name)
-          .opt("ssid", a.ssid)
+          .opt("master-interface", a.master_interface)
+          .opt("configuration.ssid", a.ssid)
+          .opt("configuration.mode", a.mode === "ap-bridge" ? "ap" : a.mode)
+          .opt("configuration.country", a.country)
+          .opt("configuration.tx-power", a.tx_power)
+          .opt("configuration.antenna-gain", a.antenna_gain)
+          .opt("configuration.distance", a.distance)
+          .bool("configuration.hide-ssid", a.hide_ssid)
+          .opt("channel.band", a.band)
+          .opt("channel.width", a.channel_width)
+          .opt("channel.frequency", a.frequency)
+          .opt("security", a.security_profile)
           .flag("disabled", a.disabled)
           .opt("comment", a.comment)
           .opt("mtu", a.mtu)
@@ -207,6 +240,8 @@ export const wirelessTools: ToolModule = [
           .build();
       } else {
         // Legacy wireless syntax (RouterOS v6.x and older).
+        if (a.master_interface || a.mode === "ap" || a.band?.match(/-(ax|be)$/))
+          return "Error: Modern Wi-Fi options require the Wi-Fi driver.";
         if (!a.radio_name) {
           return "Error: radio_name is required for legacy wireless systems. Please specify the radio interface (e.g., 'wlan1').";
         }
