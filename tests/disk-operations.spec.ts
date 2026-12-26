@@ -1,16 +1,26 @@
-import { beforeEach, expect, test, vi } from "vite-plus/test";
+import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import { Readable, Writable } from "node:stream";
 import { z } from "zod";
 import type { ToolContext } from "../src/core/context";
+import * as runtime from "../src/core/runtime";
 import { moduleCatalog } from "../src/tools";
 
 const command = vi.hoisted(() => vi.fn<(text: string, ctx: ToolContext) => Promise<string>>());
-vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: command }));
+const transfer = vi.hoisted(() => vi.fn());
+vi.mock("../src/core/connector", () => ({
+  executeMikrotikCommand: command,
+  withDeviceSftp: transfer,
+}));
 const ctx: ToolContext = { device: "test", info: vi.fn(), error: vi.fn() };
 const run = async (name: string, input: Record<string, unknown> = {}) => {
   const tool = moduleCatalog.flatMap((m) => m.tools).find((t) => t.name === name)!;
   return tool.handler(z.object(tool.inputSchema ?? {}).parse(input) as never, ctx);
 };
-beforeEach(() => command.mockReset());
+afterEach(() => vi.restoreAllMocks());
+beforeEach(() => {
+  command.mockReset();
+  transfer.mockReset();
+});
 
 test.each([
   ["add-device", { new_slot: "usb1" }, "usb1", "device=usb1"],
@@ -51,10 +61,35 @@ test("storage copy is restricted to two preallocated files with no matching slot
   await expect(
     run("check_router_storage", { ...input, request: { ...input.request, destination: "usb1" } }),
   ).rejects.toThrow();
-  for (const n of ["1", "1", "1", "0", "1", "0", ""]) command.mockResolvedValueOnce(n);
+  for (const n of ["1", "1", "1", "0", "1", "0", "1", "0", "1", "0"])
+    command.mockResolvedValueOnce(n);
   expect(await run("check_router_storage", input)).toMatch(/^Error/);
-  expect(await run("check_router_storage", input)).toContain("requested");
-  expect(command.mock.calls.at(-1)?.[0]).toBe("/disk copy src=a.scratch dst=b.scratch size=512");
+  expect(transfer).not.toHaveBeenCalled();
+  vi.spyOn(runtime, "resolveDeviceName").mockReturnValue("test");
+  const source = Buffer.alloc(512, 7),
+    dest = Buffer.alloc(520, 8);
+  const channel = {
+    createReadStream: (file: string, { end }: { end: number }) =>
+      Readable.from([(file === "a.scratch" ? source : dest).subarray(0, end + 1)]),
+    createWriteStream: (file: string, options: object) => {
+      expect(file).toBe("b.scratch");
+      expect(options).toEqual({ flags: "r+", start: 0 });
+      return new Writable({
+        write(chunk: Buffer, enc, done) {
+          chunk.copy(dest);
+          done();
+        },
+      });
+    },
+  };
+  transfer.mockImplementationOnce((device, mode, work) => work(channel));
+  expect(await run("check_router_storage", input)).toContain("verified");
+  expect(dest.subarray(0, 512)).toEqual(source);
+  expect(dest[512]).toBe(8);
+  transfer.mockImplementationOnce((device, mode, work) =>
+    work({ ...channel, createReadStream: () => Readable.from([]) }),
+  );
+  expect(await run("check_router_storage", input)).toMatch(/^Error/);
 });
 test("NVMe health returns only the response count", async () => {
   const input = {

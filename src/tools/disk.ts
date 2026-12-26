@@ -10,7 +10,10 @@
  * friendly message instead of a raw error.
  */
 import { z } from "zod";
-import { executeMikrotikCommand } from "../core/connector";
+import { executeMikrotikCommand, withDeviceSftp } from "../core/connector";
+import { resolveDeviceName } from "../core/runtime";
+import { once } from "node:events";
+import { buffer } from "node:stream/consumers";
 import {
   WRITE_IDEMPOTENT,
   WRITE,
@@ -413,7 +416,9 @@ export const diskTools: ToolModule = [
         return "Error: Verify backup and repeat the exact target.";
       const check = new Cmd("/disk btrfs filesystem print count-only where")
         .set(".id", a.id)
-        .raw("and balancing=no and replacing=no and scrubbing=no");
+        .raw(
+          'and !balancing and !replacing and !scrubbing and missing-devs=no and replace-status="" and scrub-status=""',
+        );
       const result = await executeMikrotikCommand(check.build(), ctx);
       if (commandUnsupported(result) || result.trim() !== "1")
         return "Error: Expected one idle Btrfs filesystem.";
@@ -442,7 +447,7 @@ export const diskTools: ToolModule = [
     title: "Check a known NVMe controller or copy a small test file range",
     annotations: DANGEROUS,
     description:
-      "Count responses from one authorized NVMe discovery controller on port 4420, or copy a bounded prefix between two prepared local scratch files. The copy overwrites only the selected destination range. No raw device writes, IP ranges or subsystem identifiers returned.",
+      "Count responses from one authorized NVMe discovery controller on port 4420, or copy a bounded prefix between two prepared local scratch files over SSH/SFTP, verifying the copied bytes. The copy overwrites only the selected destination range. No raw device writes, IP ranges or subsystem identifiers returned.",
     inputSchema: {
       request: z.discriminatedUnion("action", [
         z.strictObject({
@@ -496,13 +501,25 @@ export const diskTools: ToolModule = [
         )
           return "Error: Need two preallocated scratch files without device name conflicts.";
       }
-      const cmd = new Cmd("/disk copy")
-        .set("src", r.source)
-        .set("dst", r.destination)
-        .set("size", r.bytes);
-      const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 15000 });
-      if (commandUnsupported(raw) || looksLikeError(raw)) return "Error: Storage copy rejected.";
-      return "Copy requested. Verify destination contents independently.";
+      // RouterOS /disk copy selects block devices. SFTP r+ preserves the
+      // destination suffix and cannot create a missing destination.
+      try {
+        await withDeviceSftp(resolveDeviceName(ctx.device), "write", async (sftp) => {
+          const read = (file: string) =>
+            buffer(sftp.createReadStream(file, { start: 0, end: r.bytes - 1 }));
+          const source = await read(r.source);
+          if (source.length !== r.bytes || (await read(r.destination)).length !== r.bytes)
+            throw new Error("Short scratch file");
+          const stream = sftp.createWriteStream(r.destination, { flags: "r+", start: 0 });
+          const closed = once(stream, "close");
+          stream.end(source);
+          await closed;
+          if (!(await read(r.destination)).equals(source)) throw new Error("Copy mismatch");
+        });
+        return "Scratch file prefix copy verified.";
+      } catch {
+        return "Error: Could not verify the SFTP scratch copy. Inspect the destination before retrying.";
+      }
     },
   }),
 ];
