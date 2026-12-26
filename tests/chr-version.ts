@@ -61,8 +61,19 @@ export function requiresV7(kind: string) {
 // Apply the same coverage gate to both images. Only remove calls that belong
 // to v7-only scenarios, including operations invoked outside lifecycle tests.
 export function requiredCalls(catalog: ReadonlySet<string>) {
-  if (!isV6) return liveToolNames(catalog);
-  const names = liveToolNames(catalog, v7OnlyKinds);
+  const names = liveToolNames(catalog, isV6 ? v7OnlyKinds : undefined);
+  for (const name of `audit_vlan_path audit_vrrp_pair compare_home_paths design_network_segment
+    diagnose_client_access diagnose_dual_stack diagnose_link_degradation diagnose_ospf_adjacency
+    diagnose_vpn_peer explain_bgp_prefix explain_route_selection forecast_dhcp_exhaustion
+    inspect_snmp_configuration map_l2_fabric measure_path_mtu run_failover_drill simulate_packet`.split(
+    /\s+/,
+  ))
+    names.add(name);
+  if (!isV6) {
+    names.add("audit_routeros_coverage");
+    names.add("audit_evpn_vxlan");
+    return names;
+  }
   for (const name of Object.keys(limitations)) names.delete(name);
   for (const name of `
     add_isis_interface_template create_isis_instance remove_isis_instance update_isis_instance

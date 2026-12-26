@@ -64,6 +64,7 @@ jobs:
           path: |
             .cache/chr-test/${{ matrix.version }}/exercised.json
             .cache/chr-test/${{ matrix.version }}/coverage.tsv
+            .cache/chr-test/${{ matrix.version }}/operations.tsv
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 14

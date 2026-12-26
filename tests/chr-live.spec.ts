@@ -1,3 +1,4 @@
+import { checkOperations } from "./chr-operations";
 import { named, indexed, settings } from "./chr-cases";
 import {
   version,
@@ -44,8 +45,8 @@ describe.runIf(process.env.CHR_TEST === "1")("RouterOS CHR over SSH", () => {
   const query = async (command: string) =>
     (await executeMikrotikCommand(command, createContext(undefined, "chr"))).trim();
 
-  beforeAll(async () => {
-    vi.doMock("bun:sqlite", () => import("./_stubs/sqlite"));
+  const image = `localhost/chr-test:${crypto.randomUUID()}`;
+  async function boot() {
     const { GenericContainer, Wait } = await import("testcontainers");
     // CHR starts with a blank admin password. Never publish SSH on the LAN.
     class ChrContainer extends GenericContainer {
@@ -55,9 +56,8 @@ describe.runIf(process.env.CHR_TEST === "1")("RouterOS CHR over SSH", () => {
         this.hostConfig.PortBindings = { "2222/tcp": [{ HostIp: "127.0.0.1", HostPort: "0" }] };
       }
     }
-    const image = `localhost/chr-test:${crypto.randomUUID()}`;
-    await GenericContainer.fromDockerfile("deployments/chr-lab", "Dockerfile.test").build(image);
-    guest = await new ChrContainer(image)
+
+    return new ChrContainer(image)
       .withBindMounts([
         {
           source: realpathSync(process.env.CHR_IMAGE || `.cache/chr-test/chr-${version}.img`),
@@ -72,6 +72,12 @@ describe.runIf(process.env.CHR_TEST === "1")("RouterOS CHR over SSH", () => {
       )
       .withStartupTimeout(120000)
       .start();
+  }
+  beforeAll(async () => {
+    vi.doMock("bun:sqlite", () => import("./_stubs/sqlite"));
+    const { GenericContainer } = await import("testcontainers");
+    await GenericContainer.fromDockerfile("deployments/chr-lab", "Dockerfile.test").build(image);
+    guest = await boot();
     setConfig(
       MikrotikConfigSchema.parse({
         devices: {
@@ -1158,4 +1164,14 @@ describe.runIf(process.env.CHR_TEST === "1")("RouterOS CHR over SSH", () => {
       await expect.poll(() => call("get_system_identity"), { timeout: 20000 }).toContain("kept");
     }
   }, 90000);
+
+  it("checks all 40 network operations against isolated CHR guests", async () => {
+    const peer = await boot();
+    try {
+      const names = await checkOperations(client, query, peer.getMappedPort(2222));
+      for (const name of names) exercised.add(name);
+    } finally {
+      await peer.stop();
+    }
+  }, 300000);
 });
