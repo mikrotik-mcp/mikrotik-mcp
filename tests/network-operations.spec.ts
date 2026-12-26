@@ -627,3 +627,30 @@ test("compare_home_paths handles scoped evidence", async () => {
   await run("compare_home_paths", { tables: ["main"], target: "2001:db8::1", goal: "gaming" });
   expect(command.mock.calls.at(-1)?.[0]).toContain("2001:db8::1");
 });
+
+test("map_l2_fabric correlates advertised peers across authorized devices and bounds reads", async () => {
+  const tool = tools.get("map_l2_fabric")!;
+  const invoke = (devices: string[]) =>
+    tool.handler({ devices, summary_only: true, include_link_quality: true }, ctx);
+  await expect(invoke(["edge", "missing"])).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockImplementation(async (c, d) => {
+    if (c.includes("identity print")) return `name: ${d.device}`;
+    if (c.includes("bridge host"))
+      return " 0 D mac-address=02:00:00:00:00:01 interface=ether1 bridge=br";
+    if (c.includes("neighbor"))
+      return ` 0 mac-address=02:00:00:00:00:01 interface=ether1 identity=${
+        d.device === "edge" ? "core" : "edge"
+      }`;
+    if (c.includes("monitor")) return "status: link-ok";
+    return "";
+  });
+  expect(await invoke(["edge", "core"])).toMatchObject({
+    structuredContent: {
+      devices: [
+        { links: [{ peer: "core", reciprocal: true }], quality: [{ status: "link-ok" }] },
+        { links: [{ peer: "edge" }] },
+      ],
+    },
+  });
+});

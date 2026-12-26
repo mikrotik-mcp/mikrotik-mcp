@@ -11,7 +11,9 @@ import { buildFabricMap, findHost } from "../core/l2-fabric";
 import type { ArpEntry, BridgeHost, DhcpLease, FabricInput, FabricMap } from "../core/l2-fabric";
 import { READ, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { parseRecords } from "../core/routeros-parse";
+import { scope, label } from "./operations/read";
+import { linkSample } from "./operations/link";
+import { parseKeyValues, parseRecords } from "../core/routeros-parse";
 import { isEmpty, looksLikeError } from "../core/routeros";
 
 async function safe(cmd: string, ctx: ToolContext): Promise<string> {
@@ -133,8 +135,18 @@ export const l2FabricTools: ToolModule = [
       "unexpected devices on the fabric, or to spot an unmanaged switch someone added. This is " +
       "different from list_neighbors, which only sees MNDP/CDP/LLDP speakers — the bridge host " +
       "table sees EVERY host that has passed a frame, including printers, IoT and laptops. " +
-      "Read-only.",
+      "For multiple devices, correlate neighbor identities with selected routers. Treat identities as hints. Optionally sample Ethernet quality on up to eight uplinks per device.",
     inputSchema: {
+      devices: z
+        .array(label)
+        .min(1)
+        .max(8)
+        .optional()
+        .describe("Explicit device names to correlate. All must allow this tool."),
+      include_link_quality: z
+        .boolean()
+        .default(false)
+        .describe("Read uplink status, rate, duplex, optics and error counters where available"),
       interface_filter: z
         .string()
         .optional()
@@ -150,17 +162,71 @@ export const l2FabricTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info("Building port-level L2 fabric map");
-      const input = await collectFabric(ctx.device, ctx);
-      const map = buildFabricMap(input);
-
-      let ports = map.ports;
-      if (a.interface_filter) {
-        const q = a.interface_filter.toLowerCase();
-        ports = ports.filter((p) => p.interface.toLowerCase().includes(q));
+      const filter = (input: FabricInput) => {
+        const map = buildFabricMap(input);
+        const ports = map.ports.filter(
+          (p) =>
+            (!a.role || p.role === a.role) &&
+            (!a.interface_filter ||
+              p.interface.toLowerCase().includes(a.interface_filter.toLowerCase())),
+        );
+        return { ...map, ports };
+      };
+      if (a.devices || a.include_link_quality) {
+        const routers = scope(a.devices ?? [ctx.device ?? ""], "map_l2_fabric", ctx);
+        if (new Set(routers.map((r) => r.device)).size !== routers.length)
+          return "Error: duplicate devices.";
+        const observe = async (router: ToolContext) => {
+          const input = await collectFabric(router.device, router);
+          const map = filter(input);
+          const identity = parseKeyValues(await safe("/system identity print", router)).name;
+          const uplinks = map.ports.filter((p) => p.role === "uplink");
+          const quality = [];
+          if (a.include_link_quality)
+            for (const p of uplinks.slice(0, 8))
+              quality.push(await linkSample(router, p.interface));
+          const ports = a.summary_only ? map.ports.map(({ hosts, ...p }) => p) : map.ports;
+          const neighbors = input.neighbors.filter(
+            (n) => n.identity && map.ports.some((p) => p.interface === n.interface),
+          );
+          return {
+            device: router.device,
+            identity,
+            ports,
+            neighbors,
+            quality,
+            truncated: a.include_link_quality && uplinks.length > 8,
+            empty_or_unavailable: !map.ports.length,
+          };
+        };
+        const observations: Awaited<ReturnType<typeof observe>>[] = [];
+        for (const router of routers) observations.push(await observe(router));
+        const devices = observations.map(({ neighbors, ...info }) => ({
+          ...info,
+          links: neighbors.map((n) => {
+            const matches = observations.filter((o) => o.identity === n.identity);
+            const peer =
+              matches.length === 1 && matches[0]!.device !== info.device ? matches[0] : undefined;
+            return {
+              port: n.interface,
+              identity: n.identity,
+              peer: peer?.device ?? null,
+              reciprocal:
+                !!peer &&
+                !!info.identity &&
+                observations.filter((o) => o.identity === info.identity).length === 1 &&
+                peer.neighbors.some((other) => other.identity === info.identity),
+            };
+          }),
+        }));
+        const result = {
+          devices,
+          evidence:
+            "Neighbor advertisements and learned hosts. Missing data or ambiguous identities cannot prove a physical link.",
+        };
+        return { text: JSON.stringify(result), structuredContent: result };
       }
-      if (a.role) ports = ports.filter((p) => p.role === a.role);
-
-      const filtered: FabricMap = { ...map, ports };
+      const filtered = filter(await collectFabric(ctx.device, ctx));
       const text = renderMap(filtered, !a.summary_only);
       return {
         text,

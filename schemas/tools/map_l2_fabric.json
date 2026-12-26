@@ -3,6 +3,22 @@
   "title": "map_l2_fabric",
   "type": "object",
   "properties": {
+    "devices": {
+      "description": "Explicit device names to correlate. All must allow this tool.",
+      "minItems": 1,
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      }
+    },
+    "include_link_quality": {
+      "default": false,
+      "description": "Read uplink status, rate, duplex, optics and error counters where available",
+      "type": "boolean"
+    },
     "interface_filter": {
       "description": "Only show ports whose name contains this substring.",
       "type": "string"
