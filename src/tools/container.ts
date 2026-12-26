@@ -414,9 +414,7 @@ const deviceTools: ToolModule = [
     },
     async handler(a, ctx) {
       // Keep file inside the predicate. A top-level print file= would write to disk.
-      const cmd = new Cmd(":put [/container print count-only where").raw(
-        `(file=${quoted(a.file)})]`,
-      );
+      const cmd = new Cmd("/container print count-only where").raw(`(file=${quoted(a.file)})`);
       const count = (await containerRead(cmd.build(), ctx)).trim();
       if (!/^\d+$/.test(count)) throw new Error("Unknown container reference count.");
       return count;

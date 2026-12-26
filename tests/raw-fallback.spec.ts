@@ -199,7 +199,7 @@ test("reference and key counts never infer zero from an error", async () => {
   const keyCount = { action: "/user/ssh-keys/private/print", count_only: true };
   expect(await run("inspect_routeros_metadata", keyCount)).toBe("3");
   expect(exec.mock.calls.map(([cmd]) => cmd)).toEqual([
-    ':put [/container print count-only where (file="usb1/web.tar")]',
+    '/container print count-only where (file="usb1/web.tar")',
     '/system script print count-only where source~"web"',
     '/system scheduler print count-only where on-event~"web"',
     "/user ssh-keys private print count-only",
