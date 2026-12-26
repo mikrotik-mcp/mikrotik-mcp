@@ -3,9 +3,35 @@
   "title": "create_ipv6_filter_rule",
   "type": "object",
   "properties": {
+    "in_bridge_port": {
+      "type": "string",
+      "minLength": 1
+    },
+    "in_bridge_port_list": {
+      "type": "string",
+      "minLength": 1
+    },
+    "out_bridge_port": {
+      "type": "string",
+      "minLength": 1
+    },
+    "out_bridge_port_list": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tos": {
+      "type": "string",
+      "minLength": 1
+    },
+    "connection_nat_state": {
+      "type": "string",
+      "minLength": 1
+    },
     "chain": {
       "type": "string",
-      "enum": ["input", "forward", "output"]
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Built-in or custom chain name"
     },
     "action": {
       "type": "string",

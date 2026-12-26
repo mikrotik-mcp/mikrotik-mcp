@@ -22,7 +22,13 @@ Creates an IPv6 firewall FILTER rule (`/ipv6 firewall filter`) — the accept/dr
 
 | Parameter                   | Required | Definition                                                                                                                                                                    |
 | --------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `chain`                     | Yes      | `{"type":"string","enum":["input","forward","output"]}`                                                                                                                       |
+| `in_bridge_port`            | No       | `{"type":"string","minLength":1}`                                                                                                                                             |
+| `in_bridge_port_list`       | No       | `{"type":"string","minLength":1}`                                                                                                                                             |
+| `out_bridge_port`           | No       | `{"type":"string","minLength":1}`                                                                                                                                             |
+| `out_bridge_port_list`      | No       | `{"type":"string","minLength":1}`                                                                                                                                             |
+| `tos`                       | No       | `{"type":"string","minLength":1}`                                                                                                                                             |
+| `connection_nat_state`      | No       | `{"type":"string","minLength":1}`                                                                                                                                             |
+| `chain`                     | Yes      | Built-in or custom chain name `{"type":"string","minLength":1,"maxLength":64}`                                                                                                |
 | `action`                    | Yes      | `{"type":"string","enum":["accept","drop","reject","jump","log","passthrough","return","tarpit","fasttrack-connection","add-src-to-address-list","add-dst-to-address-list"]}` |
 | `src_address`               | No       | `{"type":"string"}`                                                                                                                                                           |
 | `dst_address`               | No       | `{"type":"string"}`                                                                                                                                                           |

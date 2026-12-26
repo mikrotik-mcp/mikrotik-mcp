@@ -171,7 +171,14 @@ export const ipv6FirewallFilterTools: ToolModule = [
       'tcp_flags: RouterOS flag expression e.g. "syn,!ack". ' +
       'place_before: rule number or ID (*N) to insert before e.g. "0" or "*3".',
     inputSchema: {
-      chain: z.enum(["input", "forward", "output"]),
+      in_bridge_port: z.string().trim().min(1).optional(),
+      in_bridge_port_list: z.string().trim().min(1).optional(),
+      out_bridge_port: z.string().trim().min(1).optional(),
+      out_bridge_port_list: z.string().trim().min(1).optional(),
+      tos: z.string().trim().min(1).optional(),
+      connection_nat_state: z.string().trim().min(1).optional(),
+
+      chain: z.string().trim().min(1).max(64).describe("Built-in or custom chain name"),
       action: z.enum([
         "accept",
         "drop",
@@ -294,6 +301,12 @@ export const ipv6FirewallFilterTools: ToolModule = [
         .opt("src-address-list", a.src_address_list)
         .opt("dst-address-list", a.dst_address_list)
         .opt("hop-limit", a.hop_limit)
+        .opt("in-bridge-port", a.in_bridge_port)
+        .opt("in-bridge-port-list", a.in_bridge_port_list)
+        .opt("out-bridge-port", a.out_bridge_port)
+        .opt("out-bridge-port-list", a.out_bridge_port_list)
+        .opt("tos", a.tos)
+        .opt("connection-nat-state", a.connection_nat_state)
         .opt("limit", a.limit)
         .opt("tcp-flags", a.tcp_flags)
         .opt("port", a.port)
