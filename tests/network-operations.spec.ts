@@ -577,3 +577,26 @@ test("verify_filter_policy handles scoped evidence", async () => {
   expect(r.status).toBe("proved");
   expect(r.scope).toContain("IPv6");
 });
+
+test("inspect_flow_path handles scoped evidence", async () => {
+  const { inspectFlowPath } = await import("../src/investigations/flow-path-service");
+  const data = {
+    client: "2001:0db8::1",
+    destination: "2001:db8::2",
+    protocol: "tcp",
+    source_port: 6543,
+    destination_port: 443,
+    window_seconds: 90,
+  };
+  const query = vi.fn(() => []);
+  const r = await inspectFlowPath(data, ctx, {
+    store: async () => ({ query, stats: () => ({ evicted: 0 }) }),
+    read: command,
+    stats: () => ({ running: true, exporters: {} }),
+    drain: () => {},
+  } as unknown as Parameters<typeof inspectFlowPath>[2]);
+  expect(r.checkedAt - r.from).toBe(90000);
+  expect(r.tuple.client).toBe("2001:db8::1");
+  expect(query).toHaveBeenCalledTimes(2);
+  await expect(run("inspect_flow_path", { ...data, window_seconds: 90000 })).rejects.toThrow();
+});

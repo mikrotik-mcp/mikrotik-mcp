@@ -15,7 +15,7 @@ export const investigationTools: ToolModule = [
     title: "Inspect Exported Client Flow Path",
     annotations: READ,
     description:
-      "Read the last five minutes of exact IPv4 TCP/UDP five-tuple NetFlow/IPFIX evidence for the selected router. Reports exporter input/output ifIndex and resolves up to eight explicitly named interfaces with read-only OID queries. Requires a unique configured IPv4 host matching the exporter sender. Never enables capture, changes configuration or generates traffic. Unauthenticated UDP exports, current name mappings and no-match results are not proof of VPN encryption, packet loss or application delivery. NAT aliases are not inferred.",
+      "Read one second to one hour (default five minutes) of exact IPv4 or IPv6 TCP/UDP five-tuple NetFlow/IPFIX evidence for the selected router. Reports exporter input/output ifIndex and resolves up to eight explicitly named interfaces with read-only OID queries. Requires a unique configured IPv4 host matching the exporter sender. Never enables capture, changes configuration or generates traffic. Unauthenticated UDP exports, current name mappings and no-match results are not proof of VPN encryption, packet loss or application delivery. NAT aliases are not inferred.",
     inputSchema: flowPathInput.shape,
     async handler(a, ctx) {
       return JSON.stringify(await inspectFlowPath(a, ctx));

@@ -3,8 +3,15 @@ import { z } from "zod";
 import type { FlowRecord } from "../flows/decode";
 
 export const flowPathInput = z.object({
-  client: z.ipv4(),
-  destination: z.ipv4(),
+  client: z.union([z.ipv4(), z.ipv6()]),
+  window_seconds: z
+    .number()
+    .int()
+    .min(1)
+    .max(3600)
+    .optional()
+    .describe("Trailing export window, default 300 seconds"),
+  destination: z.union([z.ipv4(), z.ipv6()]),
   source_port: z.number().int().min(1).max(65535),
   destination_port: z.number().int().min(1).max(65535),
   protocol: z.enum(["tcp", "udp"]),

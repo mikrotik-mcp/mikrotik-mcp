@@ -1,3 +1,5 @@
+import { z } from "zod";
+import ipaddr from "ipaddr.js";
 /** Passive NetFlow/IPFIX inspection. No sniffer, probes, firewall or export changes. */
 import type { ToolContext } from "../core/context";
 import { executeMikrotikCommand } from "../core/connector";
@@ -27,7 +29,7 @@ export class FlowPathError extends Error {}
 /** Strict host binding: never mingle two routers behind one exporter/NAT address. */
 export function flowExporter(device: string): string {
   const host = getDevice(device).host;
-  if (!host || !flowPathInput.shape.client.safeParse(host).success)
+  if (!host || !z.ipv4().safeParse(host).success)
     throw new FlowPathError(
       "Exporter binding needs a unique configured IPv4 router host. DNS, MAC and alternate export source addresses are not guessed.",
     );
@@ -148,6 +150,10 @@ export async function inspectFlowPath(
   deps?: Dependencies,
 ): Promise<FlowPathResult> {
   const tuple = flowPathInput.parse(input);
+  if (tuple.client.includes(":") !== tuple.destination.includes(":"))
+    throw new FlowPathError("Flow addresses must share an IP family");
+  tuple.client = ipaddr.parse(tuple.client).toString();
+  tuple.destination = ipaddr.parse(tuple.destination).toString();
   const device = resolveDeviceName(ctx.device);
   const deviceConfig = getDevice(device);
   const guard = (): void => {
@@ -175,7 +181,7 @@ export async function inspectFlowPath(
     d.drain();
     const stats = d.stats();
     const checkedAt = Date.now(),
-      from = checkedAt - 300_000;
+      from = checkedAt - (tuple.window_seconds ?? 300) * 1000;
     const store = await d.store();
     const protocol = tuple.protocol === "tcp" ? 6 : 17;
     const forward = store.query({
@@ -242,7 +248,7 @@ export async function inspectFlowPath(
       );
     if (!f.branches.length)
       warnings.push(
-        "No matching forward export in the last five minutes. This does not mean blocked traffic. Check the exact client source port and destination IP; exports may be delayed, sampled, FastTrack/offloaded or translated by NAT.",
+        "No matching forward export in the selected window. This does not mean blocked traffic. Check the exact client source port and destination IP; exports may be delayed, sampled, FastTrack/offloaded or translated by NAT.",
       );
     if (f.branches.some((b) => !b.egress))
       warnings.push(
