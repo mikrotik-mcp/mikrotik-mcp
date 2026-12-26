@@ -1,6 +1,6 @@
 {
   "version": "7.19.0",
-  "toolCount": 1433,
+  "toolCount": 1434,
   "moduleCount": 196,
   "dashboardCount": 61,
   "modules": [
@@ -100,7 +100,8 @@
         "audit_vrrp_pair",
         "audit_evpn_vxlan",
         "verify_wan_recovery",
-        "diagnose_vpn_peer"
+        "diagnose_vpn_peer",
+        "trace_subscriber_session"
       ]
     },
     {

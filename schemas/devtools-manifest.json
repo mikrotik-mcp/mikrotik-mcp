@@ -134,7 +134,8 @@
         "audit_vrrp_pair",
         "audit_evpn_vxlan",
         "verify_wan_recovery",
-        "diagnose_vpn_peer"
+        "diagnose_vpn_peer",
+        "trace_subscriber_session"
       ]
     },
     {
@@ -3570,6 +3571,14 @@
       "module": "routeros-operations",
       "group": "System & Ops",
       "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "trace_subscriber_session",
+      "module": "routeros-operations",
+      "group": "System & Ops",
+      "noDevice": true,
       "requires": null,
       "ui": null
     },

@@ -310,3 +310,18 @@ test("diagnose_vpn_peer handles scoped evidence", async () => {
   expect(r.rx_delta).toBe(9);
   expect(r.peer).not.toHaveProperty("private-key");
 });
+
+test("trace_subscriber_session handles scoped evidence", async () => {
+  const x = { session_id: "opaque", access_device: "edge" };
+  const r = await json("trace_subscriber_session", {
+    ...x,
+    from: 0,
+    to: 10,
+    events: [
+      { ...x, stage: "radius", at: 1, outcome: "reject" },
+      { ...x, stage: "queue", at: 11, outcome: "pass" },
+    ],
+  });
+  expect(r.first_problem.stage).toBe("radius");
+  expect(JSON.stringify(r)).not.toContain("opaque");
+});

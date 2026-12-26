@@ -17,6 +17,7 @@ import { auditVrrpPair } from "./audit-vrrp-pair";
 import { auditEvpnVxlan } from "./audit-evpn-vxlan";
 import { verifyWanRecovery } from "./verify-wan-recovery";
 import { diagnoseVpnPeer } from "./diagnose-vpn-peer";
+import { traceSubscriberSession } from "./trace-subscriber-session";
 export const operations: ToolModule = [
   auditRouterosCoverage,
   diffRouterosCapabilities,
@@ -36,4 +37,5 @@ export const operations: ToolModule = [
   auditEvpnVxlan,
   verifyWanRecovery,
   diagnoseVpnPeer,
+  traceSubscriberSession,
 ];

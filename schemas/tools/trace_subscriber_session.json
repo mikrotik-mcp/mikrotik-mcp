@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "trace_subscriber_session",
+  "type": "object",
+  "properties": {
+    "session_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "access_device": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "from": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 8640000000000000,
+      "description": "Unix epoch milliseconds"
+    },
+    "to": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 8640000000000000,
+      "description": "Unix epoch milliseconds"
+    },
+    "events": {
+      "minItems": 1,
+      "maxItems": 4096,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8640000000000000,
+            "description": "Unix epoch milliseconds"
+          },
+          "session_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "access_device": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "stage": {
+            "type": "string",
+            "enum": ["pppoe", "radius", "address", "queue", "disconnect"]
+          },
+          "outcome": {
+            "type": "string",
+            "enum": ["pass", "reject", "timeout", "unknown", "lost-carrier", "closed"]
+          }
+        },
+        "required": ["at", "session_id", "access_device", "stage", "outcome"]
+      }
+    }
+  },
+  "required": ["session_id", "access_device", "from", "to", "events"]
+}
