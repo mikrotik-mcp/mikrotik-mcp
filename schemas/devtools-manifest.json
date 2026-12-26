@@ -125,7 +125,8 @@
         "diagnose_client_access",
         "diagnose_dual_stack",
         "measure_path_mtu",
-        "diagnose_link_degradation"
+        "diagnose_link_degradation",
+        "detect_l2_instability"
       ]
     },
     {
@@ -3489,6 +3490,14 @@
       "module": "routeros-operations",
       "group": "System & Ops",
       "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "detect_l2_instability",
+      "module": "routeros-operations",
+      "group": "System & Ops",
+      "noDevice": true,
       "requires": null,
       "ui": null
     },

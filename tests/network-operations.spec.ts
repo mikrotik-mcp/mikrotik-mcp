@@ -192,3 +192,17 @@ test("diagnose_link_degradation handles scoped evidence", async () => {
     "Error:",
   );
 });
+
+test("detect_l2_instability handles scoped evidence", async () => {
+  const x = { device: "edge", bridge: "br", vlan_id: 10, mac: "AA:BB:CC:DD:EE:FF" };
+  const r = await json("detect_l2_instability", {
+    min_moves: 1,
+    events: [
+      { ...x, at: 1, port: "p" },
+      { ...x, at: 2, port: "q", context: "roaming" },
+      { ...x, at: 3, port: "r" },
+    ],
+  });
+  expect(r.review).toHaveLength(1);
+  expect(r.review[0].from).toBe("q");
+});

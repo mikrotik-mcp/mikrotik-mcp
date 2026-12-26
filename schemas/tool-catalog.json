@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.19.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1424,
+  "toolCount": 1425,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -2394,6 +2394,92 @@
           }
         },
         "required": ["local_port"]
+      }
+    },
+    {
+      "name": "detect_l2_instability",
+      "title": "Detect Layer 2 instability",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Correlate time-stamped bridge observations from logs or the flight recorder. Count MAC moves within each device, bridge and VLAN. Flag repeated moves alongside root or broadcast changes, retaining roaming and bonding explanations. Never disables ports.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "window_ms": {
+            "default": 300000,
+            "description": "Time before the newest supplied sample in milliseconds",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 86400000
+          },
+          "min_moves": {
+            "default": 3,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "events": {
+            "minItems": 2,
+            "maxItems": 2000,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 8640000000000000,
+                  "description": "Unix epoch milliseconds"
+                },
+                "device": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "bridge": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "vlan_id": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 4094
+                },
+                "mac": {
+                  "type": "string",
+                  "format": "mac",
+                  "pattern": "^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+                },
+                "port": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "root": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "broadcast_pps": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "context": {
+                  "type": "string",
+                  "enum": ["roaming", "bonding"]
+                }
+              },
+              "required": ["at", "device", "bridge", "vlan_id", "mac", "port"]
+            }
+          }
+        },
+        "required": ["events"]
       }
     },
     {

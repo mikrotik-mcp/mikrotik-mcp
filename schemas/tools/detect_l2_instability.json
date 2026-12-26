@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "detect_l2_instability",
+  "type": "object",
+  "properties": {
+    "window_ms": {
+      "default": 300000,
+      "description": "Time before the newest supplied sample in milliseconds",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 86400000
+    },
+    "min_moves": {
+      "default": 3,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+    },
+    "events": {
+      "minItems": 2,
+      "maxItems": 2000,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8640000000000000,
+            "description": "Unix epoch milliseconds"
+          },
+          "device": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "bridge": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "vlan_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4094
+          },
+          "mac": {
+            "type": "string",
+            "format": "mac",
+            "pattern": "^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+          },
+          "port": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "root": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "broadcast_pps": {
+            "type": "number",
+            "minimum": 0
+          },
+          "context": {
+            "type": "string",
+            "enum": ["roaming", "bonding"]
+          }
+        },
+        "required": ["at", "device", "bridge", "vlan_id", "mac", "port"]
+      }
+    }
+  },
+  "required": ["events"]
+}

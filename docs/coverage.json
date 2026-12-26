@@ -1,6 +1,6 @@
 {
   "version": "7.19.0",
-  "toolCount": 1424,
+  "toolCount": 1425,
   "moduleCount": 196,
   "dashboardCount": 61,
   "modules": [
@@ -91,7 +91,8 @@
         "diagnose_client_access",
         "diagnose_dual_stack",
         "measure_path_mtu",
-        "diagnose_link_degradation"
+        "diagnose_link_degradation",
+        "detect_l2_instability"
       ]
     },
     {
