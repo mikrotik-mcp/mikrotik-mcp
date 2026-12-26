@@ -33,6 +33,15 @@ import { getDevice, resolveDeviceName } from "../core/runtime";
 import { deviceSlug } from "../core/slug";
 import { isMacTelnetDevice } from "../core/transport";
 
+// CHR may acknowledge a save before /file lists it. Retry only the exact read.
+async function waitForFile(count: () => Promise<string>) {
+  for (let attempt = 0; ; attempt++) {
+    const found = await count();
+    if (found !== "0" || attempt === 10) return found === "1";
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+}
+
 const wgFile = z.string().regex(/^[A-Za-z0-9_-]{1,60}\.conf$/);
 const ovpnFile = z.string().regex(/^[A-Za-z0-9_-]{1,60}\.ovpn$/);
 const localCert = z.string().regex(/^[A-Za-z0-9_-]{1,60}\.(?:crt|pem)$/);
@@ -177,6 +186,13 @@ export const backupTools: ToolModule = [
         }
         return `Failed to create backup: ${result}`;
       }
+
+      const verify = new Cmd("/file print count-only where").set("name", `${name}.backup`).build();
+      if (!(await waitForFile(async () => (await executeMikrotikCommand(verify, ctx)).trim())))
+        return {
+          isError: true,
+          text: "Backup file not confirmed. Check list_backups before retrying.",
+        };
 
       // Backup created on device. If disk is low, download it to the local vault
       // over SFTP and remove from the device to free space. The SSH user needs the
@@ -1035,16 +1051,8 @@ export const backupTools: ToolModule = [
         const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 30000 });
         if (looksLikeError(result))
           return "Error: VPN transfer rejected. Check local files and router support.";
-        if (!importing) {
-          // RouterOS can acknowledge an export before /file lists it. Never repeat the export.
-          let present = await check(r.file);
-          for (let attempt = 0; present === "0" && attempt < 6; attempt++) {
-            await new Promise((resolve) => setTimeout(resolve, 500));
-            present = await check(r.file);
-          }
-          if (present !== "1")
-            return "Error: Export not yet verified. Check files before retrying.";
-        }
+        if (!importing && !(await waitForFile(() => check(r.file))))
+          return "Error: Export not yet verified. Check files before retrying.";
         return importing
           ? "Import submitted. Verify interfaces, peers and routes."
           : "Export file present. Keep the profile private.";

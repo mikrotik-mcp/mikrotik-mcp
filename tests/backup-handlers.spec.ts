@@ -75,6 +75,21 @@ test("backup creation confirms the file and reports a device-side failure", asyn
   ).toContain("Failed to create backup: failure: no disk");
 });
 
+test("waits for the saved file without repeating backup creation", async () => {
+  command.mockResolvedValueOnce("saved").mockResolvedValueOnce("0").mockResolvedValueOnce("1");
+  expect(
+    await tool("create_backup").handler({ name: "fixture", dont_encrypt: true }, ctx),
+  ).toContain("Backup created successfully");
+  const commands = command.mock.calls.map(([text]) => text);
+  expect(commands.filter((text) => text.startsWith("/system backup save"))).toHaveLength(1);
+  expect(
+    commands.filter((text) => text === "/file print count-only where name=fixture.backup"),
+  ).toHaveLength(2);
+  command.mockResolvedValueOnce("saved").mockResolvedValueOnce("failure: denied");
+  expect(
+    await tool("create_backup").handler({ name: "fixture", dont_encrypt: true }, ctx),
+  ).toMatchObject({ isError: true });
+});
 test("low disk backup is downloaded to local vault and removed only after successful transfer", async () => {
   state.low = true;
   const result = await tool("create_backup").handler(
@@ -97,7 +112,11 @@ test("low disk backup is downloaded to local vault and removed only after succes
 test("low disk backup reports the saved vault copy when the router declines cleanup", async () => {
   state.low = true;
   command.mockImplementation(async (text) =>
-    text.startsWith("/file remove") ? "failure: insufficient permissions" : "",
+    text.startsWith("/file remove")
+      ? "failure: insufficient permissions"
+      : text.includes("count-only")
+        ? "1"
+        : "",
   );
   const result = await tool("create_backup").handler({ dont_encrypt: true, name: "fixture" }, ctx);
   expect(result).toContain("local vault as 'saved.backup'");
