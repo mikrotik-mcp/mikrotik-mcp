@@ -2,6 +2,7 @@
  * Container tools: exact, bounded target resolution; no implicit package/network
  * changes. Current CLI fields and explicit legacy aliases, never write-and-retry.
  */
+import { routerOSVersion } from "../core/routeros-v6";
 import { terse, tersePrint } from "./_terse";
 import { z } from "zod";
 import { Cmd, quoted, quoteValue } from "../core/routeros";
@@ -623,10 +624,11 @@ const deviceTools: ToolModule = [
       "List environment .ids, list names and keys WITHOUT retrieving values. Treat every value as potentially secret. Shared lists may have multiple container consumers.",
     inputSchema: { list_filter: z.string().optional().describe("Exact list name") },
     async handler(a, ctx) {
+      const field = await envGroupField(ctx.device);
       const cmd = new Cmd("/container envs print")
         .raw("detail show-ids")
-        .set("proplist", "list,key,disabled");
-      if (a.list_filter !== undefined) cmd.raw("where").set("list", a.list_filter);
+        .set("proplist", field === "name" ? "name,key" : "list,key,disabled");
+      if (a.list_filter !== undefined) cmd.raw("where").set(field, a.list_filter);
       return `CONTAINER ENV METADATA (values omitted):\n\n${redactContainerText(await containerRead(cmd.build(), ctx))}`;
     },
   }),
@@ -638,9 +640,10 @@ const deviceTools: ToolModule = [
       "Add a sensitive value to a named env list. Current CLI groups by list; check target syntax. Review all consumers before changing a shared list. Existing running containers may need an approved stop/start; no implicit restart.",
     inputSchema: { list: textValue, key: textValue, value: z.string() },
     async handler(a, ctx) {
+      const field = await envGroupField(ctx.device);
       const count = await containerRead(
         new Cmd("/container envs print count-only where")
-          .set("list", a.list)
+          .set(field, a.list)
           .set("key", a.key)
           .build(),
         ctx,
@@ -649,7 +652,7 @@ const deviceTools: ToolModule = [
         throw new Error("Env entry exists or uniqueness is unknown; no mutation performed.");
       await containerWrite(
         new Cmd("/container envs add")
-          .set("list", a.list)
+          .set(field, a.list)
           .set("key", a.key)
           .set("value", a.value)
           .build(),
@@ -657,7 +660,7 @@ const deviceTools: ToolModule = [
       );
       const countAfter = await containerReadBack(
         new Cmd("/container envs print count-only where")
-          .set("list", a.list)
+          .set(field, a.list)
           .set("key", a.key)
           .build(),
         ctx,
@@ -686,6 +689,7 @@ const deviceTools: ToolModule = [
       confirm: z.boolean(),
     },
     async handler(a, ctx) {
+      const field = await envGroupField(ctx.device);
       if (!a.confirm) return "Error: Confirm the change to the shared environment.";
       if (a.id ? a.list !== undefined || a.key !== undefined : !a.list || !a.key)
         return "Error: Select one ID or one list and key.";
@@ -703,12 +707,12 @@ const deviceTools: ToolModule = [
         return "Error: No changes requested.";
       const id = await resolveContainerItem(
         "/container envs",
-        a.id ? { ".id": a.id } : { list: a.list, key: a.key },
+        a.id ? { ".id": a.id } : { [field]: a.list, key: a.key },
         ctx,
       );
       if (a.new_list) {
         const conflict = new Cmd("/container envs print count-only where")
-          .set("list", a.new_list)
+          .set(field, a.new_list)
           .raw("and")
           .set("key", a.new_key);
         if ((await containerRead(conflict.build(), ctx)).trim() !== "0")
@@ -716,7 +720,7 @@ const deviceTools: ToolModule = [
       }
       const cmd = new Cmd("/container envs set")
         .set("numbers", id)
-        .opt("list", a.new_list)
+        .opt(field, a.new_list)
         .opt("key", a.new_key)
         .bool("disabled", a.disabled);
       if (a.value !== undefined) cmd.set("value", a.value);
@@ -724,7 +728,7 @@ const deviceTools: ToolModule = [
       cmd.unset(a.unset);
       await containerWrite(cmd.build(), ctx);
       const check = new Cmd("/container envs print count-only where").set(".id", id);
-      if (a.new_list) check.raw("and").set("list", a.new_list).raw("and").set("key", a.new_key);
+      if (a.new_list) check.raw("and").set(field, a.new_list).raw("and").set("key", a.new_key);
       if (a.disabled !== undefined) check.raw("and").bool("disabled", a.disabled);
       return (await containerReadBack(check.build(), ctx)).trim() === "1"
         ? "Entry present after edit. Value omitted. No restart performed."
@@ -739,11 +743,12 @@ const deviceTools: ToolModule = [
       "Remove one env entry by stable id OR exact list+key. Reject duplicates/unreadable selection. Review containers consuming this list first; no implicit restart.",
     inputSchema: { id: IDENTITY.id, list: textValue.optional(), key: textValue.optional() },
     async handler(a, ctx) {
+      const field = await envGroupField(ctx.device);
       if (a.id ? a.list !== undefined || a.key !== undefined : !a.list || !a.key)
         throw new Error("Provide id OR both list and key.");
       const id = await resolveContainerItem(
         "/container envs",
-        a.id ? { ".id": a.id } : { list: a.list, key: a.key },
+        a.id ? { ".id": a.id } : { [field]: a.list, key: a.key },
         ctx,
       );
       await containerWrite(new Cmd("/container envs remove").set("numbers", id).build(), ctx);
@@ -881,3 +886,9 @@ export const containerTools: ToolModule = [
     deviceTools,
   ),
 ];
+
+// RouterOS 7.17 groups environment variables by name and has no disabled flag.
+async function envGroupField(device?: string) {
+  const version = await routerOSVersion(device);
+  return version?.major === 7 && version.minor <= 17 ? "name" : "list";
+}
