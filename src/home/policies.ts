@@ -237,7 +237,9 @@ export async function policyFacts(
     routes: await rows("/ip route", "dst-address,routing-table,active,disabled,gateway", ctx, read),
     addresses: await rows("/ip address", "address,interface", ctx, read),
     ipv6: parseKeyValues(await checkedRead("/ipv6 settings print", ctx, read)),
-    deviceMode: parseKeyValues(await checkedRead("/system device-mode print", ctx, read)),
+    deviceMode: parseKeyValues(
+      await checkedRead("/system device-mode print without-paging", ctx, read),
+    ),
   };
 }
 const busy = new Set<string>();
@@ -460,15 +462,23 @@ async function verifyPolicyObjects(
       throw new Error("Meeting queue priority was not verified.");
   } else {
     const path = plan.input.action === "pause" ? "/ip firewall filter" : "/ip firewall mangle";
-    const current = await rows(
-      path,
-      "comment,disabled,action,chain,src-address-list,dst-address-list,new-routing-mark,src-mac-address,dst-address-type",
-      ctx,
-    );
-    const owned = current.filter((r) => r.comment === tag);
+    // RouterOS can briefly flag a newly enabled rule invalid while its list resolves.
+    const readOwned = async () =>
+      (
+        await rows(
+          path,
+          "comment,disabled,action,chain,src-address-list,dst-address-list,new-routing-mark,src-mac-address,dst-address-type",
+          ctx,
+        )
+      ).filter((r) => r.comment === tag);
+    let owned = await readOwned();
+    for (let i = 0; i < 5 && owned.some((r) => r.flags?.includes("I")); i++) {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      owned = await readOwned();
+    }
     if (
       owned.length !== (plan.input.action === "pause" ? 2 : 1) ||
-      owned.some((r) => enabled(r) === plan.input.startInMinutes > 0)
+      owned.some((r) => r.flags?.includes("I") || enabled(r) === plan.input.startInMinutes > 0)
     )
       throw new Error("Policy rules were not verified in their expected state.");
     if (plan.input.action === "pause") {
