@@ -51657,6 +51657,35 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "remote_protocol": {
+            "type": "string",
+            "enum": ["udp", "tcp", "tls"]
+          },
+          "remote_log_format": {
+            "type": "string",
+            "enum": ["default", "syslog", "cef"]
+          },
+          "check_certificate": {
+            "type": "boolean"
+          },
+          "vrf": {
+            "type": "string",
+            "minLength": 1
+          },
+          "email_cc": {
+            "type": "string",
+            "minLength": 1
+          },
+          "email_start_tls": {
+            "type": "boolean"
+          },
+          "add_topics_string": {
+            "type": "boolean"
+          },
+          "cef_event_delimiter": {
+            "type": "string",
+            "minLength": 1
+          },
           "name": {
             "type": "string",
             "description": "Name for the new logging action"

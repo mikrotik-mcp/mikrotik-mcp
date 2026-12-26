@@ -56,6 +56,14 @@ Creates a system logging action (`/system logging action add`) defining a physic
 
 | Parameter             | Required | Definition                                                                                                  |
 | --------------------- | -------- | ----------------------------------------------------------------------------------------------------------- |
+| `remote_protocol`     | No       | `{"type":"string","enum":["udp","tcp","tls"]}`                                                              |
+| `remote_log_format`   | No       | `{"type":"string","enum":["default","syslog","cef"]}`                                                       |
+| `check_certificate`   | No       | `{"type":"boolean"}`                                                                                        |
+| `vrf`                 | No       | `{"type":"string","minLength":1}`                                                                           |
+| `email_cc`            | No       | `{"type":"string","minLength":1}`                                                                           |
+| `email_start_tls`     | No       | `{"type":"boolean"}`                                                                                        |
+| `add_topics_string`   | No       | `{"type":"boolean"}`                                                                                        |
+| `cef_event_delimiter` | No       | `{"type":"string","minLength":1}`                                                                           |
 | `name`                | Yes      | Name for the new logging action `{"type":"string"}`                                                         |
 | `target`              | Yes      | Where log messages are written `{"type":"string","enum":["memory","disk","echo","remote","email"]}`         |
 | `remote`              | No       | Remote syslog server address (target=remote) `{"type":"string"}`                                            |

@@ -795,3 +795,14 @@ test("set_traffic_flow_settings builds the requested command", async () => {
   expect(issued()).toContain("packet-sampling=yes");
   expect(issued()).toContain("sampling-interval=50");
 });
+
+test("add_logging_action builds the requested command", async () => {
+  await run("add_logging_action", {
+    name: "collector",
+    target: "remote",
+    remote_protocol: "tls",
+    check_certificate: true,
+  });
+  expect(issued()).toContain("remote-protocol=tls");
+  expect(issued()).toContain("check-certificate=yes");
+});

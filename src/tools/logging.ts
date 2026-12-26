@@ -116,6 +116,15 @@ export const systemLoggingTools: ToolModule = [
       " To list existing actions use `list_logging_actions`." +
       " Returns the created action's detail.",
     inputSchema: {
+      remote_protocol: z.enum(["udp", "tcp", "tls"]).optional(),
+      remote_log_format: z.enum(["default", "syslog", "cef"]).optional(),
+      check_certificate: z.boolean().optional(),
+      vrf: z.string().trim().min(1).optional(),
+      email_cc: z.string().trim().min(1).optional(),
+      email_start_tls: z.boolean().optional(),
+      add_topics_string: z.boolean().optional(),
+      cef_event_delimiter: z.string().trim().min(1).optional(),
+
       name: z.string().describe("Name for the new logging action"),
       target: z
         .enum(["memory", "disk", "echo", "remote", "email"])
@@ -162,6 +171,14 @@ export const systemLoggingTools: ToolModule = [
       const cmd = new Cmd("/system logging action add")
         .set("name", a.name)
         .set("target", a.target)
+        .opt("remote-protocol", a.remote_protocol)
+        .opt("remote-log-format", a.remote_log_format)
+        .bool("check-certificate", a.check_certificate)
+        .opt("vrf", a.vrf)
+        .opt("email-cc", a.email_cc)
+        .bool("email-start-tls", a.email_start_tls)
+        .bool("add-topics-string", a.add_topics_string)
+        .opt("cef-event-delimiter", a.cef_event_delimiter)
         .opt("remote", a.remote)
         .opt("remote-port", a.remote_port)
         .opt("src-address", a.src_address)
