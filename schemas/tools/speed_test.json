@@ -11,7 +11,7 @@
       "default": 10,
       "description": "Per-test duration in seconds (maps to RouterOS `test-duration`)",
       "type": "integer",
-      "minimum": 1,
+      "minimum": 5,
       "maximum": 9007199254740991
     },
     "connection_count": {

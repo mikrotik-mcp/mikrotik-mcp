@@ -26,7 +26,7 @@ export const speedTestTools: ToolModule = [
       duration: z
         .number()
         .int()
-        .min(1)
+        .min(5)
         .default(10)
         .describe("Per-test duration in seconds (maps to RouterOS `test-duration`)"),
       connection_count: z
@@ -50,10 +50,9 @@ export const speedTestTools: ToolModule = [
         .opt("user", a.user)
         .opt("password", a.password)
         .build();
-      // speed-test runs a latency phase then a throughput phase; cap the read at
-      // duration + generous slack and flatten the live redraw so it can't hang.
+      // Each of the five phases has its own test duration.
       const result = flattenLiveOutput(
-        await executeMikrotikCommand(cmd, ctx, { maxMs: a.duration * 1000 + 15_000 }),
+        await executeMikrotikCommand(cmd, ctx, { maxMs: a.duration * 5000 + 15_000 }),
       );
       if (looksLikeError(result)) return `Failed to run speed test to ${a.address}: ${result}`;
       return isEmpty(result)

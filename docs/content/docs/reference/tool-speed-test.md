@@ -16,7 +16,7 @@ Runs a bandwidth and latency speed test from the router to a target RouterOS dev
 | Parameter          | Required | Definition                                                                                                                               |
 | ------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | `address`          | Yes      | Target RouterOS device address `{"type":"string"}`                                                                                       |
-| `duration`         | No       | Per-test duration in seconds (maps to RouterOS `test-duration`) `{"default":10,"type":"integer","minimum":1,"maximum":9007199254740991}` |
+| `duration`         | No       | Per-test duration in seconds (maps to RouterOS `test-duration`) `{"default":10,"type":"integer","minimum":5,"maximum":9007199254740991}` |
 | `connection_count` | No       | Parallel connections to use (RouterOS `connection-count`, default 20) `{"type":"integer","minimum":1,"maximum":9007199254740991}`        |
 | `user`             | No       | Username for the target device `{"type":"string"}`                                                                                       |
 | `password`         | No       | Password for the target device `{"type":"string"}`                                                                                       |
