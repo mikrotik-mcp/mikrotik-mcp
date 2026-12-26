@@ -672,7 +672,8 @@
         "remove_switch_rule",
         "enable_switch_rule",
         "disable_switch_rule",
-        "manage_switch_vlan"
+        "manage_switch_vlan",
+        "manage_switch_host"
       ]
     },
     {
@@ -5844,6 +5845,14 @@
     },
     {
       "name": "manage_switch_vlan",
+      "module": "switch-rule",
+      "group": "Switch",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "manage_switch_host",
       "module": "switch-rule",
       "group": "Switch",
       "noDevice": false,

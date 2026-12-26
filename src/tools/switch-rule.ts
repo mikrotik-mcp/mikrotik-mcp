@@ -386,4 +386,23 @@ export const switchRuleTools: ToolModule = [
     },
     required: ["switch", "ports", "vlan_id"],
   }),
+  rowOperation({
+    name: "manage_switch_host",
+    title: "Manage switch host",
+    path: "/interface ethernet switch host",
+    operation: "manage",
+    description:
+      "Manage explicit switch host entries on supported chips. Add requires switch, ports and mac_address.",
+    fields: {
+      switch: z.string().trim().min(1).optional(),
+      ports: z.string().trim().min(1).optional(),
+      vlan_id: z.number().int().min(1).max(4094).optional(),
+      mac_address: z.mac().optional(),
+      drop: z.boolean().optional(),
+      mirror: z.boolean().optional(),
+      copy_to_cpu: z.boolean().optional(),
+      redirect_to_cpu: z.boolean().optional(),
+    },
+    required: ["switch", "ports", "mac_address"],
+  }),
 ];

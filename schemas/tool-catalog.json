@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.19.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1407,
+  "toolCount": 1408,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -15135,6 +15135,70 @@
           },
           "comment": {
             "type": "string"
+          },
+          "action": {
+            "type": "string",
+            "enum": ["add", "set", "remove"]
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "Set true after reviewing the target and impact"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+          }
+        },
+        "required": ["action", "confirm", "reason"]
+      }
+    },
+    {
+      "name": "manage_switch_host",
+      "title": "Manage switch host",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Manage explicit switch host entries on supported chips. Add requires switch, ports and mac_address. (/interface ethernet switch host manage). Confirm the target. Refresh before retrying an unverified write.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "switch": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ports": {
+            "type": "string",
+            "minLength": 1
+          },
+          "vlan_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4094
+          },
+          "mac_address": {
+            "type": "string",
+            "format": "mac",
+            "pattern": "^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+          },
+          "drop": {
+            "type": "boolean"
+          },
+          "mirror": {
+            "type": "boolean"
+          },
+          "copy_to_cpu": {
+            "type": "boolean"
+          },
+          "redirect_to_cpu": {
+            "type": "boolean"
           },
           "action": {
             "type": "string",

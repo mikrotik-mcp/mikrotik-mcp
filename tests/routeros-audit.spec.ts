@@ -897,3 +897,20 @@ test("manage_switch_vlan requires a stable ID for removal", async () => {
   expect(await run("manage_switch_vlan", { action: "remove", confirm: true })).toContain("Error:");
   expect(issued()).toBe("");
 });
+
+test("manage_switch_host builds the requested command", async () => {
+  command.mockResolvedValueOnce("*F");
+  await run("manage_switch_host", {
+    action: "add",
+    confirm: true,
+    switch: "switch1",
+    ports: "ether2",
+    mac_address: "02:11:22:33:44:55",
+  });
+  expect(issued()).toContain("ports=ether2");
+});
+
+test("manage_switch_host requires a stable ID for removal", async () => {
+  expect(await run("manage_switch_host", { action: "remove", confirm: true })).toContain("Error:");
+  expect(issued()).toBe("");
+});
