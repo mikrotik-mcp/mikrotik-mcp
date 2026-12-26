@@ -1,6 +1,6 @@
 {
   "version": "7.19.0",
-  "toolCount": 1432,
+  "toolCount": 1433,
   "moduleCount": 196,
   "dashboardCount": 61,
   "modules": [
@@ -99,7 +99,8 @@
         "diagnose_ospf_adjacency",
         "audit_vrrp_pair",
         "audit_evpn_vxlan",
-        "verify_wan_recovery"
+        "verify_wan_recovery",
+        "diagnose_vpn_peer"
       ]
     },
     {

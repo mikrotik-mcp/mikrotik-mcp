@@ -16,6 +16,7 @@ import { diagnoseOspfAdjacency } from "./diagnose-ospf-adjacency";
 import { auditVrrpPair } from "./audit-vrrp-pair";
 import { auditEvpnVxlan } from "./audit-evpn-vxlan";
 import { verifyWanRecovery } from "./verify-wan-recovery";
+import { diagnoseVpnPeer } from "./diagnose-vpn-peer";
 export const operations: ToolModule = [
   auditRouterosCoverage,
   diffRouterosCapabilities,
@@ -34,4 +35,5 @@ export const operations: ToolModule = [
   auditVrrpPair,
   auditEvpnVxlan,
   verifyWanRecovery,
+  diagnoseVpnPeer,
 ];

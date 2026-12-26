@@ -133,7 +133,8 @@
         "diagnose_ospf_adjacency",
         "audit_vrrp_pair",
         "audit_evpn_vxlan",
-        "verify_wan_recovery"
+        "verify_wan_recovery",
+        "diagnose_vpn_peer"
       ]
     },
     {
@@ -3561,6 +3562,14 @@
       "module": "routeros-operations",
       "group": "System & Ops",
       "noDevice": true,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "diagnose_vpn_peer",
+      "module": "routeros-operations",
+      "group": "System & Ops",
+      "noDevice": false,
       "requires": null,
       "ui": null
     },

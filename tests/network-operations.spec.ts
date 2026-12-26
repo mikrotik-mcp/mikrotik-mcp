@@ -294,3 +294,19 @@ test("verify_wan_recovery handles scoped evidence", async () => {
   expect(r.observed_outage_ms).toBe(5000);
   expect(r.stable_primary_since).toBe(6000);
 });
+
+test("diagnose_vpn_peer handles scoped evidence", async () => {
+  command.mockResolvedValueOnce(
+    '[{"allowed-address":"10.0.0.0/8","rx":99,"private-key":"hidden"}]',
+  );
+  const r = await json("diagnose_vpn_peer", {
+    vpn_type: "wireguard",
+    peer_id: "*A",
+    local_prefix: "192.168.0.0/16",
+    remote_prefix: "10.1.0.0/16",
+    previous_rx: 90,
+  });
+  expect(r.selectors_cover).toBe(true);
+  expect(r.rx_delta).toBe(9);
+  expect(r.peer).not.toHaveProperty("private-key");
+});
