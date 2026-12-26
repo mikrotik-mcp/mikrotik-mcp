@@ -41,7 +41,13 @@ export const diagnosticExtrasTools: ToolModule = [
     inputSchema: {
       address: z.string().describe("Target IPv4/IPv6 address"),
       duration: z.string().default("5s").describe("Test duration, e.g. '5s'"),
-      size: z.number().int().min(28).max(65500).optional().describe("ICMP packet size in bytes"),
+      size: z
+        .number()
+        .int()
+        .min(28)
+        .max(65500)
+        .optional()
+        .describe("First ICMP packet size in bytes"),
       interval: z.string().optional(),
       vrf: z.string().optional(),
     },
@@ -50,7 +56,7 @@ export const diagnosticExtrasTools: ToolModule = [
       const cmd = new Cmd("/tool ping-speed")
         .set("address", a.address)
         .set("duration", a.duration)
-        .opt("size", a.size)
+        .opt("first-ping-size", a.size)
         .opt("interval", a.interval)
         .opt("vrf", a.vrf)
         .build();

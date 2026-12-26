@@ -29,13 +29,13 @@ Scans an Ethernet/bridge interface for active Layer-2 MAC addresses (`/tool mac-
 
 Estimates round-trip throughput to a remote IP using ICMP echo bursts (`/tool ping-speed ... duration=`).
 
-| Parameter  | Required | Definition                                                                  |
-| ---------- | -------- | --------------------------------------------------------------------------- |
-| `address`  | Yes      | Target IPv4/IPv6 address `{"type":"string"}`                                |
-| `duration` | No       | Test duration, e.g. '5s' `{"default":"5s","type":"string"}`                 |
-| `size`     | No       | ICMP packet size in bytes `{"type":"integer","minimum":28,"maximum":65500}` |
-| `interval` | No       | `{"type":"string"}`                                                         |
-| `vrf`      | No       | `{"type":"string"}`                                                         |
+| Parameter  | Required | Definition                                                                        |
+| ---------- | -------- | --------------------------------------------------------------------------------- |
+| `address`  | Yes      | Target IPv4/IPv6 address `{"type":"string"}`                                      |
+| `duration` | No       | Test duration, e.g. '5s' `{"default":"5s","type":"string"}`                       |
+| `size`     | No       | First ICMP packet size in bytes `{"type":"integer","minimum":28,"maximum":65500}` |
+| `interval` | No       | `{"type":"string"}`                                                               |
+| `vrf`      | No       | `{"type":"string"}`                                                               |
 
 ## dns_update
 

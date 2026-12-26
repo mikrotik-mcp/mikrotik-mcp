@@ -50676,7 +50676,7 @@
             "type": "string"
           },
           "size": {
-            "description": "ICMP packet size in bytes",
+            "description": "First ICMP packet size in bytes",
             "type": "integer",
             "minimum": 28,
             "maximum": 65500
