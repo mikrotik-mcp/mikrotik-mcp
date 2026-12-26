@@ -108,4 +108,13 @@ export const routingGmpTools: ToolModule = [
       disabled: z.boolean().optional(),
     },
   }),
+  rowOperation({
+    name: "remove_gmp_entry",
+    title: "Remove gmp entry",
+    path: "/routing gmp",
+    operation: "remove",
+    description:
+      "Remove a configured local multicast receiver. Use comma-separated groups, interfaces and optional source addresses",
+    fields: {},
+  }),
 ];

@@ -211,3 +211,20 @@ test("update_gmp_entry refuses unconfirmed writes", async () => {
   ).toContain("Error:");
   expect(command).not.toHaveBeenCalled();
 });
+
+test("remove_gmp_entry builds the requested command", async () => {
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("0");
+  await run("remove_gmp_entry", { confirm: true, id: "*A" });
+  expect(issued()).toContain("remove");
+  expect(issued()).toContain("numbers=*A");
+});
+
+test("remove_gmp_entry refuses unconfirmed writes", async () => {
+  expect(
+    await run("remove_gmp_entry", {
+      id: "*A",
+      confirm: false,
+    }),
+  ).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+});

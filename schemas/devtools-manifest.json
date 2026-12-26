@@ -1332,7 +1332,8 @@
         "list_gmp_group_memberships",
         "list_gmp_entries",
         "add_gmp_entry",
-        "update_gmp_entry"
+        "update_gmp_entry",
+        "remove_gmp_entry"
       ]
     },
     {
@@ -8657,6 +8658,14 @@
     },
     {
       "name": "update_gmp_entry",
+      "module": "routing-gmp",
+      "group": "Dynamic Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "remove_gmp_entry",
       "module": "routing-gmp",
       "group": "Dynamic Routing",
       "noDevice": false,

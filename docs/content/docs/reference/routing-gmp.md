@@ -10,6 +10,7 @@ description: "Group Management Protocol (IGMP/MLD) interfaces and memberships (`
 - [List configured GMP receivers](#list_gmp_entries)
 - [Add gmp entry](#add_gmp_entry)
 - [Update gmp entry](#update_gmp_entry)
+- [Remove gmp entry](#remove_gmp_entry)
 
 ## list_gmp_interfaces
 
@@ -75,3 +76,15 @@ Update a configured local multicast receiver. Use comma-separated groups, interf
 | `id`         | Yes      | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                                                                                            |
 | `confirm`    | Yes      | Set true after reviewing the target and impact `{"type":"boolean"}`                                                                                                                                                                                          |
 | `reason`     | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}`                                                                            |
+
+## remove_gmp_entry
+
+**Remove gmp entry** · Risk: **dangerous**
+
+Remove a configured local multicast receiver. Use comma-separated groups, interfaces and optional source addresses (/routing gmp remove). Confirm the target. Refresh before retrying an unverified write.
+
+| Parameter | Required | Definition                                                                                                                                                                        |
+| --------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`      | Yes      | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                 |
+| `confirm` | Yes      | Set true after reviewing the target and impact `{"type":"boolean"}`                                                                                                               |
+| `reason`  | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
