@@ -44947,11 +44947,128 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Edit a single existing /tool netwatch probe by exact host. Set timing, source, port, comment or disabled. Enabling a probe may trigger its existing scripts. Refuses ambiguous hosts.",
+      "description": "Edit a single existing /tool netwatch probe by exact host and optional stable id for duplicate hosts. Specify type for type-specific parameters. Set timing, source, port, comment or disabled. Enabling a probe may trigger its existing scripts. Refuses ambiguous hosts.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["simple", "icmp", "tcp-conn", "http-get", "https-get", "dns"]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "dns_server": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "ipv4",
+                "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+              },
+              {
+                "type": "string",
+                "format": "ipv6",
+                "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+              }
+            ]
+          },
+          "record_type": {
+            "type": "string",
+            "enum": ["A", "AAAA", "MX", "NS"]
+          },
+          "http_codes": {
+            "type": "string",
+            "minLength": 1
+          },
+          "check_certificate": {
+            "type": "boolean"
+          },
+          "certificate": {
+            "type": "string",
+            "minLength": 1
+          },
+          "packet_count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "packet_interval": {
+            "type": "string",
+            "minLength": 1
+          },
+          "packet_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "thr_loss_percent": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "thr_loss_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "thr_avg": {
+            "type": "string",
+            "minLength": 1
+          },
+          "thr_jitter": {
+            "type": "string",
+            "minLength": 1
+          },
+          "thr_max": {
+            "type": "string",
+            "minLength": 1
+          },
+          "thr_stdev": {
+            "type": "string",
+            "minLength": 1
+          },
+          "startup_delay": {
+            "type": "string",
+            "minLength": 1
+          },
+          "start_delay": {
+            "type": "string",
+            "minLength": 1
+          },
+          "thr_http_time": {
+            "type": "string",
+            "minLength": 1
+          },
+          "thr_tcp_conn_time": {
+            "type": "string",
+            "minLength": 1
+          },
+          "early_failure_detection": {
+            "type": "boolean"
+          },
+          "early_success_detection": {
+            "type": "boolean"
+          },
+          "ignore_initial_up": {
+            "type": "boolean"
+          },
+          "ignore_initial_down": {
+            "type": "boolean"
+          },
+          "ttl": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 255
+          },
+          "accept_icmp_time_exceeded": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9A-Fa-f]+$"
+          },
           "unset": {
             "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
             "type": "array",

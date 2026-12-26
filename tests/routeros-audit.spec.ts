@@ -421,3 +421,16 @@ test("add_netwatch builds the requested command", async () => {
   expect(issued()).toContain("record-type=AAAA");
   expect(issued()).toContain("dns-server=192.0.2.1");
 });
+
+test("update_netwatch builds the requested command", async () => {
+  await run("update_netwatch", {
+    host: "example.org",
+    id: "*1",
+    type: "https-get",
+    check_certificate: true,
+    http_codes: "200-299",
+  });
+  expect(issued()).toContain(".id=*1");
+  expect(issued()).toContain("type=https-get");
+  expect(issued()).toContain("check-certificate=yes");
+});

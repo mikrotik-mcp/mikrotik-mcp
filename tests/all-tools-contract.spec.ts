@@ -343,6 +343,8 @@ function fixture(name: string) {
       }
     }
   }
+  if (name === "update_netwatch")
+    return tool.handler({ host: "example.org", type: "icmp", packet_count: 5 } as never, ctx);
   if (name === "update_bgp_connection") {
     delete input.router_id;
     delete input.cluster_id;

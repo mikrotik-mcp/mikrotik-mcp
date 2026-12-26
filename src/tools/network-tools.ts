@@ -509,8 +509,14 @@ export const networkToolTools: ToolModule = [
     title: "Update a Netwatch Probe",
     annotations: WRITE,
     description:
-      "Edit a single existing /tool netwatch probe by exact host. Set timing, source, port, comment or disabled. Enabling a probe may trigger its existing scripts. Refuses ambiguous hosts.",
+      "Edit a single existing /tool netwatch probe by exact host and optional stable id for duplicate hosts. Specify type for type-specific parameters. Set timing, source, port, comment or disabled. Enabling a probe may trigger its existing scripts. Refuses ambiguous hosts.",
     inputSchema: {
+      ...probeOptions,
+      id: z
+        .string()
+        .regex(/^\*[0-9A-Fa-f]+$/)
+        .optional(),
+
       unset: unsetProperties,
       host: z.string().trim().min(1),
       port: portNumber().optional(),
@@ -521,9 +527,16 @@ export const networkToolTools: ToolModule = [
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
-      const find = new Cmd("find").set("host", a.host).build();
+      const error = probeError(a);
+      if (error) return error;
+      const selector = new Cmd("where").set("host", a.host);
+      if (a.id) selector.raw("and").set(".id", a.id);
+      const find = a.id
+        ? new Cmd("find").raw(selector.build()).build()
+        : new Cmd("find").set("host", a.host).build();
       const cmd = new Cmd("/tool netwatch set").raw(`[${find}]`);
       const before = cmd.build();
+      applyProbe(cmd, a);
       cmd
         .opt("port", a.port)
         .opt("src-address", a.src_address)
@@ -534,14 +547,21 @@ export const networkToolTools: ToolModule = [
       for (const raw of a.unset ?? []) {
         const key = raw.replaceAll("-", "_");
         if (
-          !["src_address", "port", "interval", "timeout", "comment"].includes(key) ||
+          ![
+            "src_address",
+            "port",
+            "interval",
+            "timeout",
+            "comment",
+            ...Object.keys(probeOptions).filter((k) => k !== "type"),
+          ].includes(key) ||
           a[key as keyof typeof a] !== undefined
         )
           return "Error: Unsupported or conflicting Netwatch unset field.";
       }
       cmd.unset(a.unset);
       if (cmd.build() === before) return "Error: No changes requested.";
-      const check = new Cmd("/tool netwatch print count-only where").set("host", a.host).build();
+      const check = new Cmd("/tool netwatch print count-only").raw(selector.build()).build();
       if ((await executeMikrotikCommand(check, ctx)).trim() !== "1")
         return "Error: Expected one Netwatch entry for this host.";
       const result = await executeMikrotikCommand(cmd.build(), ctx);
