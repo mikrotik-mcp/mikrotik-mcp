@@ -1,6 +1,7 @@
 FROM oven/bun:1.5.0-alpine
 USER root
-RUN apk add --no-cache qemu-system-x86_64 socat
+ARG LAB_SERVICES=""
+RUN apk add --no-cache qemu-system-x86_64 socat $LAB_SERVICES
 USER bun
 # Restricted QEMU networking accepts the SSH forward from loopback only.
 COPY test.sh /test.sh

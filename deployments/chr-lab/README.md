@@ -114,3 +114,17 @@ The exclusions below apply to the pinned 6.49.18 guest. Recheck them when changi
 | IPv6 NAT lifecycle and ordering                                           |     2 | The IPv6 package provides filter, mangle and raw rules. Both creation and ordering require a NAT menu that the v6 guest lacks.                        |
 
 Other scenarios share a test across versions. The v6 job changes the existing OpenVPN listener, uses OSPF areas and ranges without v7 interface templates, and tests LDP interfaces without creating a named LDP instance. SMB read-only permissions are per user on v6. The share fixture stays disabled, and a request for per-share read-only access must fail safely. RouterOS 6 supports only simple accept, reject and discard actions through this routing filter adapter. The file preview adapter limits reads to files of at most 4095 bytes.
+
+## Stable CHR and service tests
+
+Run `bun run test:chr:stable` after `bun install --frozen-lockfile`. Use a Linux or macOS host with Docker Engine 28 or later, Compose v2, curl, unzip and shasum. The CI job is `stable-services`. Budget several minutes for software emulation and multiple reboots.
+
+The setup process downloads checksum-pinned CHR archives, the x86 add-on packages, the Alpine image, the Rosetta library and a firmware package. It also checks the project's City and ASN databases against GitHub metadata. It uses a separate home under `.cache/chr-test/stable`. Keep that cache private. The Compose project runs on an internal network without published ports. Its SSH forward binds only to loopback inside the test container. Never point these scenarios at an existing router.
+
+- Upgrade 7.25.2 to 7.25.3 from the MCP firmware repository. Verify the staged file size and the installed version on a new SSH session.
+- Boot a clean 7.25.3 guest, install Container, IoT, ROSE Storage and User Manager, then power-cycle QEMU to confirm Device Mode. Format only the extra blank 256 MiB virtio disk.
+- Run Alpine from a local archive. Check container lifecycle and mounted access files. The policy checks do not start a public proxy.
+- Compare binary S3 transfers against MinIO. Reject uploads over 60 KiB and verify that no object appeared. Check SMTP delivery in MailHog, MQTT delivery in Mosquitto and NetFlow v5 records from the guest. The HTTPS feed and Modbus register use local test endpoints. BIND confirms that a rejected DNS update left the zone unchanged.
+- Exercise MCP handlers with actual SQLite stores, Git snapshots, webhooks, local client measurements and the documented Network Lab examples. Check history undo, SCEP issuance, package state after reboot and factory reset recovery before destroying the guest.
+
+A successful run writes the sorted list of distinct successful MCP calls to `.cache/chr-test/stable/exercised.txt`. The `chr-stable-services` artifact includes only this file. It includes setup helpers, service calls and host-only tools. Keep it separate from the SSH coverage counts above. Expected rejections log `LIMIT` and do not earn coverage. The shell trap removes the Compose project and temporary image tag on exit.

@@ -1,0 +1,55 @@
+# The only network is internal. The guest can reach lab services but has no uplink.
+networks:
+  default:
+    internal: true
+services:
+  objects:
+    image: nhost/minio:RELEASE.2025-02-28T09-55-16Z
+    entrypoint: ["sh", "-ec", "mkdir -p /tmp/data/chr && exec minio server /tmp/data"]
+    environment:
+      MINIO_ROOT_USER: labstorage
+      MINIO_ROOT_PASSWORD: disposable-storage
+  mail:
+    image: jcalonso/mailhog:v1.0.1
+  router:
+    image: mikrotik-mcp-chr-stable
+    build:
+      context: .
+      dockerfile: Dockerfile.test
+      args:
+        LAB_SERVICES: git mosquitto mosquitto-clients openssl bind bind-tools
+    depends_on: [objects, mail]
+    working_dir: /app
+    environment:
+      HOME: /tmp/chr
+      MIKROTIK_FIRMWARE_DIR: /images/firmware
+      BOOT_VERSION: ${BOOT_VERSION:-7.25.3}
+    volumes:
+      - ../../.cache/chr-test/stable:/images:ro
+      - ../../node_modules:/app/node_modules:ro
+      - ../../src:/app/src:ro
+      - ../../tests/chr-stable:/app/tests/chr-stable:ro
+      - ../../package.json:/app/package.json:ro
+      - ../../prompts:/app/prompts:ro
+    entrypoint:
+      - sh
+      - -ec
+      - |
+        mkdir -p /tmp/chr
+        openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=lab.test -keyout /tmp/key -out /tmp/cert 2>/dev/null
+        cat >/tmp/named.conf <<'END'
+        options { directory "/tmp"; listen-on {127.0.0.1;}; listen-on-v6 {none;}; recursion no; dnssec-validation no; pid-file "/tmp/named.pid"; session-keyfile "/tmp/session.key"; };
+        controls {};
+        zone "lab.test" { type primary; file "lab.zone"; allow-update { 127.0.0.1; }; };
+        END
+        printf '%s\n' '@ 300 IN SOA ns.lab.test. hostmaster.lab.test. ( 1 1h 5m 1d 60 )' '@ 300 IN NS ns.lab.test.' 'ns 300 IN A 127.0.0.1' > /tmp/lab.zone
+        named -g -n 1 -c /tmp/named.conf >/tmp/named.log 2>&1 &
+        mosquitto >/tmp/mosquitto.log 2>&1 &
+        (until mosquitto_sub -h 127.0.0.1 -t chr/live -C 1 > /tmp/received; do sleep 1; done) &
+        test -f /tmp/router.img || cp /images/chr-$$BOOT_VERSION.img /tmp/router.img
+        truncate -s 256M /tmp/scratch.img
+        exec qemu-system-x86_64 -M pc -cpu qemu64 -m 1024 \
+          -drive file=/tmp/router.img,if=virtio,format=raw \
+          -drive file=/tmp/scratch.img,if=virtio,format=raw \
+          -nic user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:2222-:22 \
+          -display none -monitor none -serial file:/tmp/console
