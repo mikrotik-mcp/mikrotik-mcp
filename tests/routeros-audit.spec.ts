@@ -817,3 +817,14 @@ test("create_bonding_interface builds the requested command", async () => {
   expect(issued()).toContain("lacp-mode=active");
   expect(issued()).toContain("min-links=2");
 });
+
+test("update_bonding_interface builds the requested command", async () => {
+  await run("update_bonding_interface", {
+    name: "bond",
+    slaves: "ether1,ether2",
+    lacp_mode: "active",
+    min_links: 2,
+  });
+  expect(issued()).toContain("lacp-mode=active");
+  expect(issued()).toContain("min-links=2");
+});

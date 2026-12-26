@@ -9776,6 +9776,47 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "lacp_mode": {
+            "type": "string",
+            "enum": ["passive", "active"]
+          },
+          "lacp_system_id": {
+            "type": "string",
+            "format": "mac",
+            "pattern": "^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+          },
+          "lacp_system_priority": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 65535
+          },
+          "min_links": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
+          },
+          "mlag_id": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 65535
+          },
+          "up_delay": {
+            "type": "string",
+            "minLength": 1
+          },
+          "down_delay": {
+            "type": "string",
+            "minLength": 1
+          },
+          "arp_interval": {
+            "type": "string",
+            "minLength": 1
+          },
+          "forced_mac_address": {
+            "type": "string",
+            "format": "mac",
+            "pattern": "^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+          },
           "name": {
             "type": "string",
             "description": "Current bonding interface name"
@@ -9802,7 +9843,7 @@
           },
           "transmit_hash_policy": {
             "type": "string",
-            "enum": ["layer-2", "layer-2-and-3", "layer-3-and-4"]
+            "enum": ["layer-2", "layer-2-and-3", "layer-3-and-4", "encap-2-and-3", "encap-3-and-4"]
           },
           "lacp_rate": {
             "type": "string",

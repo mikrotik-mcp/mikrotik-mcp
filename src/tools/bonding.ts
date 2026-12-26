@@ -137,11 +137,23 @@ export const bondingTools: ToolModule = [
     description:
       "Modifies an existing bonding interface (`/interface bonding set [find name=...]`). Supports `unset`.",
     inputSchema: {
+      lacp_mode: z.enum(["passive", "active"]).optional(),
+      lacp_system_id: z.mac().optional(),
+      lacp_system_priority: z.number().int().min(0).max(65535).optional(),
+      min_links: z.number().int().min(0).max(255).optional(),
+      mlag_id: z.number().int().min(0).max(65535).optional(),
+      up_delay: z.string().trim().min(1).optional(),
+      down_delay: z.string().trim().min(1).optional(),
+      arp_interval: z.string().trim().min(1).optional(),
+      forced_mac_address: z.mac().optional(),
+
       name: z.string().describe("Current bonding interface name"),
       new_name: interfaceName("Optional new name").optional(),
       slaves: z.string().optional(),
       mode: BondingMode.optional(),
-      transmit_hash_policy: z.enum(["layer-2", "layer-2-and-3", "layer-3-and-4"]).optional(),
+      transmit_hash_policy: z
+        .enum(["layer-2", "layer-2-and-3", "layer-3-and-4", "encap-2-and-3", "encap-3-and-4"])
+        .optional(),
       lacp_rate: z.enum(["1sec", "30secs"]).optional(),
       link_monitoring: LinkMonitoring.optional(),
       mii_interval: z.string().optional(),
@@ -165,6 +177,15 @@ export const bondingTools: ToolModule = [
         .opt("mii-interval", a.mii_interval)
         .opt("arp-ip-targets", a.arp_ip_targets)
         .opt("primary", a.primary)
+        .opt("lacp-mode", a.lacp_mode)
+        .opt("lacp-system-id", a.lacp_system_id)
+        .opt("lacp-system-priority", a.lacp_system_priority)
+        .opt("min-links", a.min_links)
+        .opt("mlag-id", a.mlag_id)
+        .opt("up-delay", a.up_delay)
+        .opt("down-delay", a.down_delay)
+        .opt("arp-interval", a.arp_interval)
+        .opt("forced-mac-address", a.forced_mac_address)
         .opt("mtu", a.mtu)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled)
