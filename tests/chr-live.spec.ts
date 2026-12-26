@@ -17,6 +17,7 @@ import { readFile } from "node:fs/promises";
 import { executeMikrotikCommand, uploadFileToDevice } from "../src/core/connector";
 import { resetFeedbackStore } from "../src/feedback/accessor";
 import { createContext } from "../src/core/context";
+import { parseItemId } from "../src/core/routeros";
 import { mkdirSync, writeFileSync, realpathSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -53,6 +54,12 @@ describe.runIf(process.env.CHR_TEST === "1")("RouterOS CHR over SSH", () => {
 
   const query = async (command: string) =>
     (await executeMikrotikCommand(command, createContext(undefined, "chr"))).trim();
+
+  async function queryInternalId(command: string) {
+    const id = parseItemId(await query(command));
+    if (!id?.startsWith("*")) throw new Error("Expected one internal RouterOS item ID");
+    return id;
+  }
 
   const image = `localhost/chr-test:${crypto.randomUUID()}`;
   async function boot() {
@@ -237,8 +244,7 @@ describe.runIf(process.env.CHR_TEST === "1")("RouterOS CHR over SSH", () => {
               ? ":put [/ipv6 nd find where interface=ether1]"
               : `:put [${menu} find where comment="fixture"]`;
         await call(create, { ...fields, comment: "fixture" });
-        const id = await query(find);
-        expect(id).toMatch(/^\*[0-9A-F]+$/i);
+        const id = await queryInternalId(find);
         const key = { [idField]: id };
         await exercise(kind, key, menu, `.id=${id}`);
         await call(`remove_${kind}`, key);
@@ -530,8 +536,7 @@ describe.runIf(process.env.CHR_TEST === "1")("RouterOS CHR over SSH", () => {
         public_key,
         allowed_address: "192.0.2.1/32",
       });
-      const peer_id = await query(":put [/interface wireguard peers find]");
-      expect(peer_id).toMatch(/^\*[0-9A-F]+$/i);
+      const peer_id = await queryInternalId(":put [/interface wireguard peers find]");
       await exercise("wireguard_peer", { peer_id }, "/interface wireguard peers", `.id=${peer_id}`);
       await call("remove_wireguard_peer", { peer_id });
       expect(await query(":put [/interface wireguard peers find]")).toBe("");

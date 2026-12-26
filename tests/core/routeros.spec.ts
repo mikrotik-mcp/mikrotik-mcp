@@ -133,6 +133,8 @@ test("item references preserve significant spelling across transports", () => {
   expect(parseItemId("0002")).toBe("0002");
   expect(parseItemId("*")).toBeUndefined();
   expect(parseItemId("other *0aB0")).toBeUndefined();
+  expect(parseItemId("*1;*2")).toBeUndefined();
+  expect(parseItemId("*1]\n:put 1")).toBeUndefined();
   expect(parseItemId("0x01")).toBeUndefined();
 });
 

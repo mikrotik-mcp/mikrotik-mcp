@@ -10,6 +10,14 @@ import { getConfig, setConfig } from "../src/core/runtime";
 import { configureRecorder, shutdownRecorder } from "../src/observability/recorder";
 import { createServer } from "../src/server";
 import { buildEvent } from "../src/observability/event";
+import { cleanSessionText } from "../src/observability/session-text";
+
+test("session text preserves whitespace around long runs of escaped JSON characters", () => {
+  const value = `a "quoted" word ${'\\"'.repeat(10_000)}\\`;
+  const input = JSON.stringify([value, "a b"], null, 2);
+  expect(cleanSessionText(input)).toBe(input);
+  expect(cleanSessionText('{ "name": "hidden", "name": "visible" }')).toBe('{"name":"visible"}');
+});
 
 test("session text preserves JSON formatting without restoring masked or shadowed keys", async () => {
   const store = await openSqliteStore(":memory:");
