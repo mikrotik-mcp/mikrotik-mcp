@@ -71,11 +71,14 @@ export class OperationsStore {
 let pending: Promise<OperationsStore> | undefined;
 export function operationsStore(): Promise<OperationsStore> {
   pending ??= (async () => {
-    const path = join(dirname(DEFAULT_SNAPSHOT_DB), "operations.db");
+    const path =
+      DEFAULT_SNAPSHOT_DB === ":memory:"
+        ? ":memory:"
+        : join(dirname(DEFAULT_SNAPSHOT_DB), "operations.db");
     mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
     const { Database } = await import("bun:sqlite");
     const db = new Database(path, { create: true });
-    chmodSync(path, 0o600);
+    if (path !== ":memory:") chmodSync(path, 0o600);
     db.run("PRAGMA journal_mode = WAL");
     return new OperationsStore(db);
   })().catch((error) => {
