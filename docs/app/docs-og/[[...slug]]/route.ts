@@ -19,3 +19,5 @@ export function generateStaticParams() {
     slug: [...page.slug, "image.png"],
   }));
 }
+
+export const dynamic = "force-static";

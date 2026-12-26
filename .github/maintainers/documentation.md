@@ -29,13 +29,11 @@ The checker covers all dashboard views, tool names, prompt names, configuration 
 
 ## Deploy
 
-Deploy this repository as a Next.js application with **Root Directory = docs**. Install both the root and documentation dependencies when regenerating references; deploy from a revision where generated files are up to date. Set `SITE_URL` to the actual public documentation origin; Vercel's production origin is used when available. Do not point canonical metadata at an unverified domain.
+Every push to `master` builds the site and uploads it to the existing Cloudflare Pages project `mikrotik-mcp`. The [Pages workflow](../workflows/pages.yml) also accepts manual runs on `master`. GitHub Actions uses the standard Linux runner. Only the upload step receives the `CLOUDFLARE_API_TOKEN` secret from the branch-restricted `cloudflare-pages` environment. To rotate it, grant Pages Edit on the hosting account only.
 
-For a self-hosted deployment, use the build/start commands above behind your HTTPS reverse proxy. No production deployment is performed by the local preview command.
+Run `bun run build:pages` inside `docs/` to reproduce the upload directory `out/`. The build exports the search index and Markdown files, then checks the sitemap and AllMCPs verification markup. Keep the homepage verification tag and the linked badge together. The public origin is `https://mikrotik-mcp.usestrict.dev`. Cloudflare redirects the default Pages hostname there, so check the custom domain after deployment.
 
-Vercel Web Analytics is included in the root layout. Enable **Web Analytics** for the documentation project in Vercel, then deploy to start collecting page views. Local builds do not verify production analytics delivery.
-
-Vercel Speed Insights is also included in the root layout. After deployment, open **Speed Insights** for the documentation project in Vercel to verify real-user page performance metrics. Local builds do not verify production metrics delivery.
+For self-hosting, use the regular build and start commands above. Set `SITE_URL` to the public origin for canonical links and the sitemap.
 
 ## Content and screenshots
 

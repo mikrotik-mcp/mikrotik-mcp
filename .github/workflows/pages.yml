@@ -1,0 +1,49 @@
+name: Cloudflare Pages
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-pages-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: cloudflare-pages
+      url: https://mikrotik-mcp.usestrict.dev
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Build and verify static site
+        working-directory: docs
+        run: |
+          bun install --frozen-lockfile
+          bun run build:pages
+      - name: Install Wrangler
+        working-directory: ${{ runner.temp }}
+        run: npm install --no-audit --no-fund --no-save wrangler@4.177.0
+      - name: Deploy production
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          "$RUNNER_TEMP/node_modules/.bin/wrangler" pages deploy docs/out \
+            --project-name mikrotik-mcp --branch master --commit-hash "$GITHUB_SHA"

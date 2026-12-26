@@ -1,6 +1,6 @@
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
-import { RootProvider } from "fumadocs-ui/provider/next";
+import { StaticProvider as RootProvider } from "./static-provider";
 import { Inter, JetBrains_Mono, Manrope } from "next/font/google";
 // Types
 import type { ReactNode } from "react";
@@ -38,8 +38,12 @@ export default function Layout({ children }: { children: ReactNode }) {
         >
           {children}
         </RootProvider>
-        <Analytics />
-        <SpeedInsights />
+        {process.env.VERCEL && process.env.PAGES_BUILD !== "1" && (
+          <>
+            <Analytics />
+            <SpeedInsights />
+          </>
+        )}
       </body>
     </html>
   );

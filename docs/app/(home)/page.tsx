@@ -11,7 +11,7 @@ import {
 import { version } from "../../../package.json";
 import { modules } from "../../../schemas/devtools-manifest.json";
 import { description, origin, siteMetadata } from "@root/lib/metadata";
-import { githubUrl, GitHubLink } from "../layout.config";
+import { GitHubLink, githubUrl } from "../layout.config";
 import { ArchitecturePlate } from "./architecture-plate";
 import { ClientStrip, Install, ManualConfig, Snippet } from "./install";
 import { RouteDemo } from "./route-demo";
@@ -22,7 +22,10 @@ import j from "./journey.module.css";
 import { Journey } from "./journey";
 import { Signal } from "./signal";
 
+const allMcpsId = "e32928c1-0947-4b16-a0a2-b1a8edb2ac1f";
+
 export const metadata = {
+  other: { "allmcps-verification": `allmcps-site-verification=mikrotik-mcp-bun:${allMcpsId}` },
   alternates: {
     canonical: "/",
     types: { "text/markdown": "/index.md", "text/plain": "/llms.txt" },
@@ -244,7 +247,7 @@ tx-bits-per-second: 11.6Mbps`}</Snippet>
           For AI agents
         </Link>
         <GitHubLink />
-        <a href="https://allmcps.com/mcp/mikrotik-mcp-bun?verify=e32928c1-0947-4b16-a0a2-b1a8edb2ac1f">
+        <a href={`https://allmcps.com/mcp/mikrotik-mcp-bun?verify=${allMcpsId}`}>
           <Image
             src="https://allmcps.com/api/badge/mikrotik-mcp-bun?style=directory"
             alt="MikroTik MCP on AllMCPs"
