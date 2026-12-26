@@ -74,7 +74,7 @@ export function requiredCalls(catalog: ReadonlySet<string>) {
     for (const name of `abort_rollout discover_unmanaged_devices enrol_device
       harden_connection_tracking_helpers disconnect_ppp_active manage_ipsec_key_material
       disconnect_all_ipsec_peers disconnect_ovpn_session test_ssh_from_device
-      setup_capsman_ha apply_capsman_fixes bandwidth_test speed_test
+      setup_capsman_ha apply_capsman_fixes bandwidth_test speed_test redeem_hotspot_voucher
       run_lab_regression stop_lab_regression get_lab_regression`.split(/\s+/))
       names.add(name);
     if (isV6) names.add("ping_speed");

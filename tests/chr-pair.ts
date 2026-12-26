@@ -164,6 +164,7 @@ export async function checkPair(q: Query, port: number) {
       { ...target, duration: 5, connection_count: 1 },
       /tcp-download:[\s\S]*udp-upload:/,
     );
+    await hotspot(q, p, call);
     return names;
   } finally {
     await client.close();
@@ -176,6 +177,40 @@ export async function checkPair(q: Query, port: number) {
     vi.unstubAllEnvs();
     rmSync(workspace, { recursive: true, force: true });
   }
+}
+
+async function hotspot(q: Query, p: Query, call: Call) {
+  // A separate VLAN keeps captive-portal rules off the management and tunnel paths.
+  const vlan = "/interface vlan add name=guest interface=ether2 vlan-id=80";
+  await setup(
+    q,
+    vlan,
+    "/ip address add interface=guest address=198.51.100.1/24",
+    "/ip hotspot add name=labguest interface=guest disabled=no",
+  );
+  await setup(p, vlan, "/ip address add interface=guest address=198.51.100.2/24");
+  await p("/ping 198.51.100.1 count=3");
+  const ip = "198.51.100.2";
+  const waiting = new Cmd("/ip hotspot host print count-only where")
+    .set("address", ip)
+    .raw("and")
+    .set("mac-address", mac)
+    .raw("and authorized=no and bypassed=no")
+    .build();
+  await expect.poll(() => q(waiting), wait).toBe("1");
+  const batch = "lab80";
+  const issued = await call(
+    "generate_hotspot_vouchers",
+    { count: 1, batch, apply: true, profile: "default" },
+    /Created 1 hotspot voucher/,
+  );
+  const voucher_password = issued.trim().split("\n").at(-1);
+  await call(
+    "redeem_hotspot_voucher",
+    { ip, mac, batch, voucher_password, confirm_guest: `${ip} ${mac}` },
+    /Confirmed the guest's active HotSpot session/,
+  );
+  expect(await q("/ip hotspot active print count-only where server=labguest")).toBe("1");
 }
 
 async function migrate(q: Query, p: Query, call: Call) {
