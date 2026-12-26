@@ -52,6 +52,7 @@ const inventoryInput = {
   count_only: z.boolean().default(false),
 };
 const settingsInput = {
+  fields: selection,
   menu: z.enum(
     Object.keys(settingsFields) as [
       keyof typeof settingsFields,
@@ -187,9 +188,12 @@ export const inventoryTools: ToolModule = [
       "Read selected properties and status of a supported singleton, including DHCP server defaults, IPsec settings, User Manager database usage, proxy statistics, clock, Wi-Fi, EasyMesh, CMR, PoE power limits, hardware routing, fans, RouterBOARD boot settings and button status. No button event scripts. No table selector. Passwords and credentials are omitted.",
     inputSchema: settingsInput,
     async handler(input, ctx) {
-      const { menu } = z.object(settingsInput).parse(input);
+      const { menu, fields: requested } = z.object(settingsInput).parse(input);
       const path = `/${menu.slice(1).replaceAll("/", " ")}`;
-      const fields = settingsFields[menu].split(",");
+      const available = settingsFields[menu].split(",");
+      const fields = [...new Set(requested ?? available)];
+      if (fields.some((k) => !available.includes(k)))
+        return "Error: Select only public settings of this menu.";
       // Project on the device so unselected settings never cross the transport.
       const names = fields.map((k) => `"${k}"`).join(";");
       const read = new Cmd(`${path} print as-value`).build();

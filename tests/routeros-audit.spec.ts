@@ -1109,3 +1109,15 @@ test("read_routeros_table rejects unavailable fields before SSH", async () => {
   }
   expect(command).not.toHaveBeenCalled();
 });
+
+test("read_routeros_settings projects a public subset on both sides", async () => {
+  const menu = "/interface/ethernet/switch/l3hw-settings";
+  expect(await run("read_routeros_settings", { menu, fields: ["password"] })).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce('{"ipv6-hw":true,"other":2}');
+  expect(
+    JSON.parse(z.string().parse(await run("read_routeros_settings", { menu, fields: ["ipv6-hw"] })))
+      .values,
+  ).toEqual({ "ipv6-hw": true });
+  expect(issued()).not.toContain("icmp-reply-on-error");
+});

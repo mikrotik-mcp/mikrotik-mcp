@@ -3,6 +3,16 @@
   "title": "read_routeros_settings",
   "type": "object",
   "properties": {
+    "fields": {
+      "description": "Subset of the menu's public field names. Omit for all allowed fields.",
+      "minItems": 1,
+      "maxItems": 64,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
     "menu": {
       "type": "string",
       "enum": [
