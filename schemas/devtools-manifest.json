@@ -145,7 +145,8 @@
         "manage_zerotier_membership",
         "manage_switch_tx_queue",
         "inspect_switch_acl",
-        "read_gpio_state"
+        "read_gpio_state",
+        "get_routerboard_usb_mode"
       ]
     },
     {
@@ -3671,6 +3672,18 @@
       "noDevice": false,
       "requires": null,
       "ui": null
+    },
+    {
+      "name": "get_routerboard_usb_mode",
+      "module": "routeros-operations",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
     },
     {
       "name": "analyze_tunnel_performance",

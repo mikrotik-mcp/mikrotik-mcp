@@ -34,6 +34,7 @@ description: "Network troubleshooting, coverage measurement and hardware operati
 - [Manage a switch transmit queue](#manage_switch_tx_queue)
 - [Inspect hardware switch ACLs](#inspect_switch_acl)
 - [Read GPIO state](#read_gpio_state)
+- [Get RouterBOARD USB mode](#get_routerboard_usb_mode)
 
 ## audit_routeros_coverage
 
@@ -478,3 +479,11 @@ Read one analog or digital channel by name. At most ten timestamped samples. Onl
 | `kind`        | Yes      | `{"type":"string","enum":["analog","digital"]}`                 |
 | `samples`     | No       | `{"default":1,"type":"integer","minimum":1,"maximum":10}`       |
 | `interval_ms` | No       | `{"default":250,"type":"integer","minimum":100,"maximum":1000}` |
+
+## get_routerboard_usb_mode
+
+**Get RouterBOARD USB mode** · Risk: **read**
+
+Inspect USB type, role and automatic selection on a supporting RouterBOARD. Unsupported commands give an explicit error. No power reset.
+
+No tool-specific parameters.

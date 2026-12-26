@@ -475,3 +475,12 @@ test("read_gpio_state handles scoped evidence", async () => {
   expect(r.samples[0].state.input).toBe("0");
   expect(r.samples[0].state).not.toHaveProperty("script");
 });
+
+test("get_routerboard_usb_mode handles scoped evidence", async () => {
+  command.mockResolvedValueOnce("type: USB\nusb-mode: host\nother: ignored");
+  expect((await json("get_routerboard_usb_mode", {})).usb).toEqual({
+    type: "USB",
+    "usb-mode": "host",
+  });
+  expect(command.mock.calls[0]?.[0]).toBe("/system routerboard usb print");
+});

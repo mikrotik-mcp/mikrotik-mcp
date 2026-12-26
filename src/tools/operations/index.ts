@@ -28,6 +28,7 @@ import { manageZerotierMembership } from "./manage-zerotier-membership";
 import { manageSwitchTxQueue } from "./manage-switch-tx-queue";
 import { inspectSwitchAcl } from "./inspect-switch-acl";
 import { readGpioState } from "./read-gpio-state";
+import { getRouterboardUsbMode } from "./get-routerboard-usb-mode";
 export const operations: ToolModule = [
   auditRouterosCoverage,
   diffRouterosCapabilities,
@@ -58,4 +59,5 @@ export const operations: ToolModule = [
   manageSwitchTxQueue,
   inspectSwitchAcl,
   readGpioState,
+  getRouterboardUsbMode,
 ];

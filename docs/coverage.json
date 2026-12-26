@@ -1,6 +1,6 @@
 {
   "version": "7.19.0",
-  "toolCount": 1444,
+  "toolCount": 1445,
   "moduleCount": 196,
   "dashboardCount": 61,
   "modules": [
@@ -111,7 +111,8 @@
         "manage_zerotier_membership",
         "manage_switch_tx_queue",
         "inspect_switch_acl",
-        "read_gpio_state"
+        "read_gpio_state",
+        "get_routerboard_usb_mode"
       ]
     },
     {
