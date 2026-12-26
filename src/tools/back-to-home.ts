@@ -1,3 +1,4 @@
+import { rowOperation } from "./_row-operation";
 /** Back to Home VPN — `/ip cloud back-to-home-user` & `/ip cloud`. */
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
@@ -128,6 +129,40 @@ export const backToHomeTools: ToolModule = [
       );
       if (looksLikeError(result)) return `Failed to remove Back to Home user: ${result}`;
       return `Back to Home user '${a.name}' removed successfully.`;
+    },
+  }),
+  rowOperation({
+    name: "manage_back_to_home_file",
+    title: "Manage back to home file",
+    path: "/ip cloud back-to-home-file",
+    operation: "manage",
+    description:
+      "Manage a file share without returning URLs. Add requires a relative path and a finite expiry. Uploads default off. Never share credentials or backups. Confirm only after reviewing the path and access.",
+    fields: {
+      path: z
+        .string()
+        .trim()
+        .min(1)
+        .max(255)
+        .refine(
+          (v) =>
+            !v.startsWith("/") &&
+            !v.split("/").some((part) => !part || part === ".." || part === "."),
+        )
+        .optional(),
+      allow_uploads: z.boolean().optional(),
+      disabled: z.boolean().optional(),
+      comment: z.string().optional(),
+      expires: z
+        .string()
+        .regex(/^[1-9][0-9]{0,4}[smhdw]$/)
+        .optional(),
+    },
+    required: ["path", "expires"],
+    validate: (a, op) => {
+      if (op === "add") a.allow_uploads ??= false;
+      if (op === "set" && (a.disabled === false || a.allow_uploads || a.path) && !a.expires)
+        return "Supply a fresh expiry to change access.";
     },
   }),
 ];

@@ -9,6 +9,7 @@ description: "MikroTik RouterOS v7 Back to Home WireGuard VPN users and status (
 - [Add Back to Home VPN User](#add_back_to_home_user)
 - [Update Back to Home VPN User](#update_back_to_home_user)
 - [Remove Back to Home VPN User](#remove_back_to_home_user)
+- [Manage back to home file](#manage_back_to_home_file)
 
 ## list_back_to_home_users
 
@@ -60,3 +61,21 @@ Revokes and removes a Back to Home VPN user (`/ip cloud back-to-home-user remove
 | Parameter | Required | Definition          |
 | --------- | -------- | ------------------- |
 | `name`    | Yes      | `{"type":"string"}` |
+
+## manage_back_to_home_file
+
+**Manage back to home file** · Risk: **dangerous**
+
+Manage a file share without returning URLs. Add requires a relative path and a finite expiry. Uploads default off. Never share credentials or backups. Confirm only after reviewing the path and access. (/ip cloud back-to-home-file manage). Confirm the target. Refresh before retrying an unverified write.
+
+| Parameter       | Required | Definition                                                                                                                                                                        |
+| --------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `path`          | No       | `{"type":"string","minLength":1,"maxLength":255}`                                                                                                                                 |
+| `allow_uploads` | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `disabled`      | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `comment`       | No       | `{"type":"string"}`                                                                                                                                                               |
+| `expires`       | No       | `{"type":"string","pattern":"^[1-9][0-9]{0,4}[smhdw]$"}`                                                                                                                          |
+| `action`        | Yes      | `{"type":"string","enum":["add","set","remove"]}`                                                                                                                                 |
+| `id`            | No       | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                 |
+| `confirm`       | Yes      | Set true after reviewing the target and impact `{"type":"boolean"}`                                                                                                               |
+| `reason`        | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |

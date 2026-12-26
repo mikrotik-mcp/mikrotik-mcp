@@ -609,7 +609,8 @@
         "list_back_to_home_users",
         "add_back_to_home_user",
         "update_back_to_home_user",
-        "remove_back_to_home_user"
+        "remove_back_to_home_user",
+        "manage_back_to_home_file"
       ]
     },
     {
@@ -5602,6 +5603,14 @@
     },
     {
       "name": "remove_back_to_home_user",
+      "module": "back-to-home",
+      "group": "VPN",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "manage_back_to_home_file",
       "module": "back-to-home",
       "group": "VPN",
       "noDevice": false,

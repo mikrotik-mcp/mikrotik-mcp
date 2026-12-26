@@ -1009,3 +1009,22 @@ test("remove_media_share refuses unconfirmed writes", async () => {
   ).toContain("Error:");
   expect(command).not.toHaveBeenCalled();
 });
+
+test("manage_back_to_home_file builds the requested command", async () => {
+  command.mockResolvedValueOnce("*F");
+  await run("manage_back_to_home_file", {
+    action: "add",
+    confirm: true,
+    path: "disk/public",
+    expires: "1h",
+  });
+  expect(issued()).toContain("allow-uploads=no");
+  expect(issued()).toContain("expires=1h");
+});
+
+test("manage_back_to_home_file requires a stable ID for removal", async () => {
+  expect(await run("manage_back_to_home_file", { action: "remove", confirm: true })).toContain(
+    "Error:",
+  );
+  expect(issued()).toBe("");
+});
