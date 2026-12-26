@@ -144,15 +144,15 @@ Permanently deletes a User Manager RADIUS user (`/user-manager user remove [find
 
 Creates a new User Manager service/billing profile (`/user-manager profile add`) — a named plan template that defines validity period (e.g. '30d'), price, and session override limits (`starts_when`, `override_shared_users`) that can be assigned to users. Profiles are templates only; to link a profile to a specific user use assign_user_manager_profile. For rate/quota constraints attach a limitation (add_user_manager_limitation). Returns the created profile's detail.
 
-| Parameter               | Required | Definition                                           |
-| ----------------------- | -------- | ---------------------------------------------------- |
-| `name`                  | Yes      | Profile name `{"type":"string"}`                     |
-| `name_for_users`        | No       | Display name shown to users `{"type":"string"}`      |
-| `validity`              | No       | Validity period, e.g. '30d' `{"type":"string"}`      |
-| `price`                 | No       | `{"type":"number","minimum":0}`                      |
-| `starts_when`           | No       | `{"type":"string","enum":["assigned","first-auth"]}` |
-| `override_shared_users` | No       | `{"type":"string"}`                                  |
-| `comment`               | No       | `{"type":"string"}`                                  |
+| Parameter               | Required | Definition                                                              |
+| ----------------------- | -------- | ----------------------------------------------------------------------- |
+| `name`                  | Yes      | Profile name `{"type":"string"}`                                        |
+| `name_for_users`        | No       | Display name shown to users `{"type":"string"}`                         |
+| `validity`              | No       | Validity period, e.g. '30d'. Defaults to unlimited. `{"type":"string"}` |
+| `price`                 | No       | `{"type":"number","minimum":0}`                                         |
+| `starts_when`           | No       | `{"type":"string","enum":["assigned","first-auth"]}`                    |
+| `override_shared_users` | No       | `{"type":"string"}`                                                     |
+| `comment`               | No       | `{"type":"string"}`                                                     |
 
 ## list_user_manager_profiles
 

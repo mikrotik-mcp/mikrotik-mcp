@@ -12,7 +12,7 @@
       "type": "string"
     },
     "validity": {
-      "description": "Validity period, e.g. '30d'",
+      "description": "Validity period, e.g. '30d'. Defaults to unlimited.",
       "type": "string"
     },
     "price": {

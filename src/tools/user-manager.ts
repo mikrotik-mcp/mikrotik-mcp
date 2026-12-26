@@ -1,3 +1,4 @@
+import { routerOSVersion } from "../core/routeros-v6";
 import { rowOperation } from "./_row-operation";
 import {
   DANGEROUS,
@@ -328,7 +329,10 @@ const userManagerToolsDefs: ToolModule = [
     inputSchema: {
       name: z.string().describe("Profile name"),
       name_for_users: z.string().optional().describe("Display name shown to users"),
-      validity: z.string().optional().describe("Validity period, e.g. '30d'"),
+      validity: z
+        .string()
+        .optional()
+        .describe("Validity period, e.g. '30d'. Defaults to unlimited."),
       price: z.number().min(0).optional(),
       starts_when: z.enum(["assigned", "first-auth"]).optional(),
       override_shared_users: z.string().optional(),
@@ -339,7 +343,7 @@ const userManagerToolsDefs: ToolModule = [
       const cmd = new Cmd("/user-manager profile add")
         .set("name", a.name)
         .opt("name-for-users", a.name_for_users)
-        .opt("validity", a.validity)
+        .set("validity", a.validity ?? "unlimited")
         .opt("price", a.price)
         .opt("starts-when", a.starts_when)
         .opt("override-shared-users", a.override_shared_users)
@@ -584,8 +588,13 @@ const userManagerToolsDefs: ToolModule = [
       if (a.name) filters.push(`name=${quoted(a.name)}`);
       if (a.address) filters.push(`address=${quoted(a.address)}`);
 
+      const version = await routerOSVersion(ctx.device);
+      const fields =
+        version?.major === 7 && version.minor <= 17
+          ? "name,address,coa-port,disabled,comment"
+          : "name,address,protocol,coa-port,disabled,comment";
       const result = await executeMikrotikCommand(
-        `/user-manager router print proplist=name,address,protocol,coa-port,disabled,comment${whereClause(filters)}`,
+        `/user-manager router print proplist=${fields}${whereClause(filters)}`,
         ctx,
       );
       if (commandUnsupported(result)) return { isError: true, text: NOT_AVAILABLE };
@@ -907,9 +916,15 @@ const userManagerToolsDefs: ToolModule = [
       const cmd = new Cmd("/user-manager database save").set("name", a.name);
       const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 60000 });
       if (looksLikeError(result)) return "Error: User Manager backup failed.";
-      if ((await executeMikrotikCommand(check, ctx)).trim() !== "1")
-        return "Error: Backup file not verified. Check list_files before retrying.";
-      return `Backup file verified: ${filename}. Protect the file as sensitive data.`;
+      // Saving is asynchronous. Retry only the read, never the backup.
+      for (let attempt = 0; attempt < 6; attempt++) {
+        const count = (await executeMikrotikCommand(check, ctx)).trim();
+        if (count === "1")
+          return `Backup file verified: ${filename}. Protect the file as sensitive data.`;
+        if (count !== "0") break;
+        await new Promise((resolve) => setTimeout(resolve, 500));
+      }
+      return "Error: Backup file not verified. Check list_files before retrying.";
     },
   }),
   defineTool({
