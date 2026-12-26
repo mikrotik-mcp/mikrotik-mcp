@@ -305,7 +305,7 @@ export const routingPimsmTools: ToolModule = [
     title: "Add PIM-SM Rendezvous Point",
     annotations: WRITE,
     description:
-      "Register a static Rendezvous Point (RP) for a multicast group range (`/routing pimsm rp`). Tells " +
+      "Register a static Rendezvous Point (RP) for a multicast group range (`/routing pimsm static-rp`). Tells " +
       "PIM-SM routers which IP address is the root of the shared distribution tree for a given multicast " +
       "prefix. The group field accepts a multicast prefix e.g. '239.0.0.0/8'; omit to cover the default " +
       "multicast range. Requires the target instance to exist — use add_pimsm_instance first. " +
@@ -320,7 +320,7 @@ export const routingPimsmTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Adding PIM-SM RP ${a.address}`);
-      const cmd = new Cmd("/routing pimsm rp add")
+      const cmd = new Cmd("/routing pimsm static-rp add")
         .set("instance", a.instance)
         .set("address", a.address)
         .opt("group", a.group)

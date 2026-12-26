@@ -25663,7 +25663,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Register a static Rendezvous Point (RP) for a multicast group range (`/routing pimsm rp`). Tells PIM-SM routers which IP address is the root of the shared distribution tree for a given multicast prefix. The group field accepts a multicast prefix e.g. '239.0.0.0/8'; omit to cover the default multicast range. Requires the target instance to exist — use add_pimsm_instance first. To enable PIM on interfaces (not configure an RP) use add_pimsm_interface_template. Returns a success message; use list_pimsm_rps to retrieve the new entry's `.id`.",
+      "description": "Register a static Rendezvous Point (RP) for a multicast group range (`/routing pimsm static-rp`). Tells PIM-SM routers which IP address is the root of the shared distribution tree for a given multicast prefix. The group field accepts a multicast prefix e.g. '239.0.0.0/8'; omit to cover the default multicast range. Requires the target instance to exist — use add_pimsm_instance first. To enable PIM on interfaces (not configure an RP) use add_pimsm_interface_template. Returns a success message; use list_pimsm_rps to retrieve the new entry's `.id`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

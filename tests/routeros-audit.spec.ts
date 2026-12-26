@@ -124,3 +124,9 @@ test("list_pimsm_rps builds the requested command", async () => {
   expect(issued()).toContain("print");
   expect(issued()).toContain("show-ids");
 });
+
+test("add_pimsm_rp builds the requested command", async () => {
+  await run("add_pimsm_rp", { instance: "one", address: "192.0.2.1" });
+  expect(issued()).toContain("static-rp");
+  expect(issued()).toContain("add");
+});
