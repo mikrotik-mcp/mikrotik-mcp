@@ -395,4 +395,54 @@ export const dhcpTools: ToolModule = [
       return "Edit accepted. Read the row again to confirm effective values.";
     },
   }),
+  defineTool({
+    name: "list_dhcp_leases",
+    title: "List DHCP leases",
+    annotations: READ,
+    description:
+      "Read leases by server, status, static/dynamic state, MAC or address. Returns stable IDs, lease status and addressing without client scripts.",
+    inputSchema: {
+      server: z.string().trim().min(1).optional(),
+      address: z.ipv4().optional(),
+      mac_address: z.mac().optional(),
+      status: z
+        .enum([
+          "waiting",
+          "testing",
+          "declined",
+          "offered",
+          "bound",
+          "authorizing",
+          "conflict",
+          "busy",
+        ])
+        .optional(),
+      dynamic: z.boolean().optional(),
+    },
+    async handler(a, ctx) {
+      const legacy = await isRouterOS6(ctx);
+      const cmd = new Cmd("/ip dhcp-server lease print detail show-ids without-paging");
+      const fields =
+        "address,mac-address,server,host-name,status,dynamic,disabled,expires-after,rate-limit,comment";
+      if (!legacy) cmd.set("proplist", fields);
+      const where = new Cmd("where")
+        .opt("server", a.server)
+        .opt("address", a.address)
+        .opt("mac-address", a.mac_address)
+        .opt("status", a.status)
+        .bool("dynamic", a.dynamic)
+        .build();
+      if (where !== "where") cmd.raw(where);
+      const out = await executeMikrotikCommand(
+        legacy ? legacyPrint(cmd.build(), `.id,${fields}`) : cmd.build(),
+        ctx,
+        { maxMs: 15000 },
+      );
+      return looksLikeError(out)
+        ? "Error: Unable to read leases."
+        : isEmpty(out)
+          ? "No matching leases."
+          : out;
+    },
+  }),
 ];

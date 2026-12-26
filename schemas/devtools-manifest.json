@@ -837,7 +837,8 @@
         "remove_dhcp_server",
         "list_dhcp_networks",
         "add_dhcp_alert",
-        "update_dhcp_alert"
+        "update_dhcp_alert",
+        "list_dhcp_leases"
       ]
     },
     {
@@ -6539,6 +6540,18 @@
       "noDevice": false,
       "requires": null,
       "ui": null
+    },
+    {
+      "name": "list_dhcp_leases",
+      "module": "dhcp",
+      "group": "Addressing & Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
     },
     {
       "name": "list_dhcp_clients",

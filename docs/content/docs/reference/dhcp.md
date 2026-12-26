@@ -14,6 +14,7 @@ description: "DHCP servers, networks and pools (`/ip dhcp-server`)."
 - [List IPv4 DHCP Networks](#list_dhcp_networks)
 - [Create a DHCP server alert](#add_dhcp_alert)
 - [Edit a DHCP alert](#update_dhcp_alert)
+- [List DHCP leases](#list_dhcp_leases)
 
 ## create_dhcp_server
 
@@ -159,3 +160,17 @@ Change the monitored interface, timeout or trusted server MACs without modifying
 | `disabled`      | No       | `{"type":"boolean"}`                                                                                                                                                              |
 | `comment`       | No       | `{"type":"string","maxLength":512}`                                                                                                                                               |
 | `reason`        | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
+
+## list_dhcp_leases
+
+**List DHCP leases** · Risk: **read**
+
+Read leases by server, status, static/dynamic state, MAC or address. Returns stable IDs, lease status and addressing without client scripts.
+
+| Parameter     | Required | Definition                                                                                                                                                                   |
+| ------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `server`      | No       | `{"type":"string","minLength":1}`                                                                                                                                            |
+| `address`     | No       | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}` |
+| `mac_address` | No       | `{"type":"string","format":"mac","pattern":"^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$\|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"}`                                                            |
+| `status`      | No       | `{"type":"string","enum":["waiting","testing","declined","offered","bound","authorizing","conflict","busy"]}`                                                                |
+| `dynamic`     | No       | `{"type":"boolean"}`                                                                                                                                                         |

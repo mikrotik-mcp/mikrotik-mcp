@@ -228,3 +228,10 @@ test("remove_gmp_entry refuses unconfirmed writes", async () => {
   ).toContain("Error:");
   expect(command).not.toHaveBeenCalled();
 });
+
+test("list_dhcp_leases builds the requested command", async () => {
+  await run("list_dhcp_leases", { server: "lan", dynamic: false });
+  expect(issued()).toContain("server=lan");
+  expect(issued()).toContain("dynamic=no");
+  expect(issued()).toContain("show-ids");
+});
