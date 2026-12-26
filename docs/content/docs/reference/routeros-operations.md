@@ -18,6 +18,7 @@ description: "Network troubleshooting, coverage measurement and hardware operati
 - [Forecast DHCP pool exhaustion](#forecast_dhcp_exhaustion)
 - [Audit switch hardware offload](#audit_hardware_offload)
 - [Explain BGP prefix visibility](#explain_bgp_prefix)
+- [Diagnose OSPF adjacency](#diagnose_ospf_adjacency)
 
 ## audit_routeros_coverage
 
@@ -205,3 +206,17 @@ Compare one exact v7 prefix with session state, route selection and outbound adv
 | `pre_filter_received` | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `rpki`                | No       | `{"type":"string","enum":["valid","invalid","unknown"]}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `filter_chain`        | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+
+## diagnose_ospf_adjacency
+
+**Diagnose OSPF adjacency** · Risk: **read**
+
+Compare v7 OSPF link and neighbor state on two authorized devices. Pass the interfaces and optional instance. Compare timers, network type, passive state, MTU and authentication method only. Multiple candidates remain unknown.
+
+| Parameter     | Required | Definition                                        |
+| ------------- | -------- | ------------------------------------------------- |
+| `device_a`    | Yes      | `{"type":"string","minLength":1,"maxLength":128}` |
+| `device_b`    | Yes      | `{"type":"string","minLength":1,"maxLength":128}` |
+| `interface_a` | Yes      | `{"type":"string","minLength":1,"maxLength":128}` |
+| `interface_b` | Yes      | `{"type":"string","minLength":1,"maxLength":128}` |
+| `instance`    | No       | `{"type":"string","minLength":1,"maxLength":128}` |

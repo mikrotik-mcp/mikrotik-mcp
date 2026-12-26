@@ -1,6 +1,6 @@
 {
   "version": "7.19.0",
-  "toolCount": 1428,
+  "toolCount": 1429,
   "moduleCount": 196,
   "dashboardCount": 61,
   "modules": [
@@ -95,7 +95,8 @@
         "detect_l2_instability",
         "forecast_dhcp_exhaustion",
         "audit_hardware_offload",
-        "explain_bgp_prefix"
+        "explain_bgp_prefix",
+        "diagnose_ospf_adjacency"
       ]
     },
     {

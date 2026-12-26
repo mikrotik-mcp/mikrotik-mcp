@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "diagnose_ospf_adjacency",
+  "type": "object",
+  "properties": {
+    "device_a": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "device_b": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "interface_a": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "interface_b": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "instance": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    }
+  },
+  "required": ["device_a", "device_b", "interface_a", "interface_b"]
+}

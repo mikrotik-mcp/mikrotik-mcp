@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.19.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1428,
+  "toolCount": 1429,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -2643,6 +2643,49 @@
           }
         },
         "required": ["peer", "prefix", "direction"]
+      }
+    },
+    {
+      "name": "diagnose_ospf_adjacency",
+      "title": "Diagnose OSPF adjacency",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Compare v7 OSPF link and neighbor state on two authorized devices. Pass the interfaces and optional instance. Compare timers, network type, passive state, MTU and authentication method only. Multiple candidates remain unknown.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "device_a": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "device_b": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "interface_a": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "interface_b": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "instance": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": ["device_a", "device_b", "interface_a", "interface_b"]
       }
     },
     {

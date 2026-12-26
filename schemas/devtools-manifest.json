@@ -129,7 +129,8 @@
         "detect_l2_instability",
         "forecast_dhcp_exhaustion",
         "audit_hardware_offload",
-        "explain_bgp_prefix"
+        "explain_bgp_prefix",
+        "diagnose_ospf_adjacency"
       ]
     },
     {
@@ -3522,6 +3523,14 @@
     },
     {
       "name": "explain_bgp_prefix",
+      "module": "routeros-operations",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "diagnose_ospf_adjacency",
       "module": "routeros-operations",
       "group": "System & Ops",
       "noDevice": false,

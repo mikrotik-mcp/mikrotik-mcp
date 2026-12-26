@@ -12,6 +12,7 @@ import { detectL2Instability } from "./detect-l2-instability";
 import { forecastDhcpExhaustion } from "./forecast-dhcp-exhaustion";
 import { auditHardwareOffload } from "./audit-hardware-offload";
 import { explainBgpPrefix } from "./explain-bgp-prefix";
+import { diagnoseOspfAdjacency } from "./diagnose-ospf-adjacency";
 export const operations: ToolModule = [
   auditRouterosCoverage,
   diffRouterosCapabilities,
@@ -26,4 +27,5 @@ export const operations: ToolModule = [
   forecastDhcpExhaustion,
   auditHardwareOffload,
   explainBgpPrefix,
+  diagnoseOspfAdjacency,
 ];

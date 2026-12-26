@@ -241,3 +241,21 @@ test("explain_bgp_prefix handles scoped evidence", async () => {
   expect(r.next).toContain("import");
   expect(command).toHaveBeenCalledTimes(2);
 });
+
+test("diagnose_ospf_adjacency handles scoped evidence", async () => {
+  command.mockImplementation(async (c, d) =>
+    c.includes("ospf interface")
+      ? JSON.stringify([
+          { "hello-interval": d.device === "edge" ? "1s" : "10s", "auth-key": "secret" },
+        ])
+      : "[]",
+  );
+  const r = await json("diagnose_ospf_adjacency", {
+    device_a: "edge",
+    device_b: "core",
+    interface_a: "a",
+    interface_b: "b",
+  });
+  expect(r.mismatches).toEqual(["hello-interval"]);
+  expect(JSON.stringify(r)).not.toContain("secret");
+});
