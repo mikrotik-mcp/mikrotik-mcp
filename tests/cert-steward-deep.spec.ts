@@ -64,3 +64,44 @@ describe("certificate steward", () => {
     expect(mocks.command).not.toHaveBeenCalled();
   });
 });
+
+test("switches to modern ACME only on explicit migration and does not retry unknown outcomes", async () => {
+  const migration =
+    "progress: [error] ACME certificates have moved to 'certificate' component. Please use /certificate/add-acme command.";
+  const name = "request_letsencrypt_certificate",
+    input = { dns_name: "router.test" };
+  for (const thrown of [false, true]) {
+    mocks.command.mockReset();
+    if (thrown) mocks.command.mockRejectedValueOnce(new Error(migration));
+    else mocks.command.mockResolvedValueOnce(migration);
+    mocks.command.mockResolvedValueOnce("");
+    expect(await run(name, input)).toContain("request submitted");
+    expect(mocks.command.mock.calls[1]?.[0]).toMatch(
+      /^\/certificate add-acme directory-url="?https:\/\/acme-v02\.api\.letsencrypt\.org\/directory"? domain-names=router\.test$/,
+    );
+    expect(mocks.command).toHaveBeenCalledTimes(2);
+  }
+  mocks.command.mockReset().mockRejectedValueOnce(new Error("lost session"));
+  await expect(run(name, input)).rejects.toThrow("lost session");
+  expect(mocks.command).toHaveBeenCalledOnce();
+});
+test("alternate ACME requires a trusted HTTPS URL and never tries the public CA", async () => {
+  const name = "request_letsencrypt_certificate",
+    dns_name = "router.test";
+  for (const directory_url of [
+    "malformed",
+    "http://lab.test/dir",
+    "https://u:p@lab.test/dir",
+    "https://lab.test/dir?token=bad",
+    "https://lab.test/dir#fragment",
+  ]) {
+    await expect(run(name, { dns_name, directory_url })).rejects.toThrow();
+  }
+  expect(mocks.command).not.toHaveBeenCalled();
+  mocks.command.mockResolvedValueOnce("progress: [error] rejected");
+  expect(await run(name, { dns_name, directory_url: "https://lab.test:14000/dir" })).toContain(
+    "Failed to request ACME",
+  );
+  expect(mocks.command).toHaveBeenCalledOnce();
+  expect(mocks.command.mock.calls[0]?.[0]).toContain("lab.test:14000/dir");
+});

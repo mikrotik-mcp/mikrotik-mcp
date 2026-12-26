@@ -75,31 +75,53 @@ export const certStewardTools: ToolModule = [
     title: "Request/Renew Let's Encrypt Certificate",
     annotations: WRITE,
     description:
-      "Obtains (or renews) a free Let's Encrypt TLS certificate for `dns_name` using RouterOS's " +
-      "built-in ACME client (`/certificate enable-ssl-certificate`). The device must be reachable " +
-      "from the internet on TCP 80 and `dns_name` must already resolve to it (ACME http-01 " +
-      "challenge). On success the certificate is installed in the store and bound to the www-ssl " +
-      "service; re-running this for the same name renews it. To check what is installed and when it " +
-      "expires use audit_certificate_expiry. NOTE: this reaches the public ACME service and may take " +
-      "several seconds. Returns the device's output from the request.",
+      "Submit an ACME request for one DNS name. Defaults to Let's Encrypt. RouterOS requires inbound HTTP-01 validation on port 80. Modern releases manage renewal in /certificate. Check the issued certificate and service binding separately. Set directory_url only for a trusted alternate CA on RouterOS with add-acme support.",
     inputSchema: {
-      dns_name: z
-        .string()
-        .describe("Public DNS name that resolves to this router, e.g. 'vpn.example.com'"),
+      dns_name: z.string().describe("DNS name that resolves to this router, e.g. vpn.example.com"),
+      directory_url: z
+        .url({ protocol: /^https$/ })
+        .refine((value) => {
+          if (!URL.canParse(value)) return false;
+          const url = new URL(value);
+          return !url.username && !url.password && !url.hash && !url.search && !/\s/.test(value);
+        })
+        .optional()
+        .describe(
+          "Trusted HTTPS ACME directory URL without credentials, query or fragment. Uses /certificate add-acme.",
+        ),
     },
     async handler(a, ctx) {
-      ctx.info(`Requesting Let's Encrypt certificate for ${a.dns_name}`);
-      const cmd = new Cmd("/certificate enable-ssl-certificate")
-        .set("dns-name", a.dns_name)
-        .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) {
-        return `Failed to request Let's Encrypt certificate for ${a.dns_name}: ${result}`;
+      ctx.info(`Requesting ACME certificate for ${a.dns_name}`);
+      const modern = () =>
+        executeMikrotikCommand(
+          new Cmd("/certificate add-acme")
+            .set(
+              "directory-url",
+              a.directory_url ?? "https://acme-v02.api.letsencrypt.org/directory",
+            )
+            .set("domain-names", a.dns_name)
+            .build(),
+          ctx,
+        );
+      let result: string;
+      if (a.directory_url) result = await modern();
+      else {
+        const migration = /ACME certificates have moved.*use \/certificate\/add-acme/i;
+        try {
+          result = await executeMikrotikCommand(
+            new Cmd("/certificate enable-ssl-certificate").set("dns-name", a.dns_name).build(),
+            ctx,
+          );
+        } catch (error) {
+          if (!migration.test(String(error))) throw error;
+          result = String(error);
+        }
+        // Only retry a legacy command explicitly retired by RouterOS.
+        if (migration.test(result)) result = await modern();
       }
-      const body = result.trim() || "(device returned no output)";
-      const note =
-        "Verify with audit_certificate_expiry once issuance completes (needs public TCP 80 + DNS).";
-      return `Let's Encrypt certificate request submitted for '${a.dns_name}'. ${note}\n\n${body}`;
+      if (looksLikeError(result) || /\[error\]/i.test(result))
+        return `Failed to request ${a.directory_url ? "ACME" : "Let's Encrypt"} certificate for ${a.dns_name}: ${result}`;
+      return `ACME certificate request submitted for '${a.dns_name}'. Verify issuance and service binding before use.\n\n${result.trim() || "(device returned no output)"}`;
     },
   }),
 ];

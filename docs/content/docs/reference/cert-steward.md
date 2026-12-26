@@ -22,8 +22,9 @@ Scans every certificate in the device store (`/certificate print detail`) and re
 
 **Request/Renew Let's Encrypt Certificate** · Risk: **write**
 
-Obtains (or renews) a free Let's Encrypt TLS certificate for `dns_name` using RouterOS's built-in ACME client (`/certificate enable-ssl-certificate`). The device must be reachable from the internet on TCP 80 and `dns_name` must already resolve to it (ACME http-01 challenge). On success the certificate is installed in the store and bound to the www-ssl service; re-running this for the same name renews it. To check what is installed and when it expires use audit_certificate_expiry. NOTE: this reaches the public ACME service and may take several seconds. Returns the device's output from the request.
+Submit an ACME request for one DNS name. Defaults to Let's Encrypt. RouterOS requires inbound HTTP-01 validation on port 80. Modern releases manage renewal in /certificate. Check the issued certificate and service binding separately. Set directory_url only for a trusted alternate CA on RouterOS with add-acme support.
 
-| Parameter  | Required | Definition                                                                               |
-| ---------- | -------- | ---------------------------------------------------------------------------------------- |
-| `dns_name` | Yes      | Public DNS name that resolves to this router, e.g. 'vpn.example.com' `{"type":"string"}` |
+| Parameter       | Required | Definition                                                                                                                              |
+| --------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `dns_name`      | Yes      | DNS name that resolves to this router, e.g. vpn.example.com `{"type":"string"}`                                                         |
+| `directory_url` | No       | Trusted HTTPS ACME directory URL without credentials, query or fragment. Uses /certificate add-acme. `{"type":"string","format":"uri"}` |

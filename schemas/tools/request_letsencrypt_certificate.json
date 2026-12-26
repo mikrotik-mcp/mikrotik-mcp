@@ -5,7 +5,12 @@
   "properties": {
     "dns_name": {
       "type": "string",
-      "description": "Public DNS name that resolves to this router, e.g. 'vpn.example.com'"
+      "description": "DNS name that resolves to this router, e.g. vpn.example.com"
+    },
+    "directory_url": {
+      "description": "Trusted HTTPS ACME directory URL without credentials, query or fragment. Uses /certificate add-acme.",
+      "type": "string",
+      "format": "uri"
     }
   },
   "required": ["dns_name"]
