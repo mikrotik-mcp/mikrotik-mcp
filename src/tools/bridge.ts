@@ -659,6 +659,8 @@ export const bridgeTools: ToolModule = [
       "for listing existing VLAN table entries use `list_bridge_vlans`; " +
       "for setting per-port native VLAN use the `pvid` parameter in `add_bridge_port`.",
     inputSchema: {
+      mvrp_forbidden: z.string().trim().min(1).optional(),
+
       bridge: z.string().describe("Bridge to add the VLAN entry to"),
       vlan_ids: z.string().describe("VLAN ID(s), e.g. '100' or '100,200'"),
       tagged: z.string().optional().describe("Comma-separated tagged interfaces"),
@@ -672,6 +674,7 @@ export const bridgeTools: ToolModule = [
         .set("bridge", a.bridge)
         .set("vlan-ids", a.vlan_ids)
         .opt("tagged", a.tagged)
+        .opt("mvrp-forbidden", a.mvrp_forbidden)
         .opt("untagged", a.untagged)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled)

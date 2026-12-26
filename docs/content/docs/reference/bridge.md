@@ -226,14 +226,15 @@ Lists the learned MAC forwarding table of a bridge (`/interface bridge host prin
 
 Adds a VLAN membership entry to a bridge's 802.1Q VLAN table (`/interface bridge vlan add`). Use to define which ports carry a specific VLAN as tagged (trunk) or untagged (access). Entries can be staged BEFORE enabling filtering; filtering enforces membership and should be enabled LAST after management is protected. For routed VLANs verify tagged bridge/CPU membership. Use one VLAN ID per entry containing access ports and align their PVID/admission; read get_vlan_segmentation_guide first. `vlan_ids` accepts a single ID (e.g. '100') or comma-separated list (e.g. '100,200'); `tagged` and `untagged` accept comma-separated interface names. For standalone 802.1Q VLAN sub-interfaces use `create_vlan_interface`; for listing existing VLAN table entries use `list_bridge_vlans`; for setting per-port native VLAN use the `pvid` parameter in `add_bridge_port`.
 
-| Parameter  | Required | Definition                                              |
-| ---------- | -------- | ------------------------------------------------------- |
-| `bridge`   | Yes      | Bridge to add the VLAN entry to `{"type":"string"}`     |
-| `vlan_ids` | Yes      | VLAN ID(s), e.g. '100' or '100,200' `{"type":"string"}` |
-| `tagged`   | No       | Comma-separated tagged interfaces `{"type":"string"}`   |
-| `untagged` | No       | Comma-separated untagged interfaces `{"type":"string"}` |
-| `comment`  | No       | `{"type":"string"}`                                     |
-| `disabled` | No       | Disable this VLAN table entry `{"type":"boolean"}`      |
+| Parameter        | Required | Definition                                              |
+| ---------------- | -------- | ------------------------------------------------------- |
+| `mvrp_forbidden` | No       | `{"type":"string","minLength":1}`                       |
+| `bridge`         | Yes      | Bridge to add the VLAN entry to `{"type":"string"}`     |
+| `vlan_ids`       | Yes      | VLAN ID(s), e.g. '100' or '100,200' `{"type":"string"}` |
+| `tagged`         | No       | Comma-separated tagged interfaces `{"type":"string"}`   |
+| `untagged`       | No       | Comma-separated untagged interfaces `{"type":"string"}` |
+| `comment`        | No       | `{"type":"string"}`                                     |
+| `disabled`       | No       | Disable this VLAN table entry `{"type":"boolean"}`      |
 
 ## list_bridge_vlans
 

@@ -493,3 +493,8 @@ test("add_bridge_port builds the requested command", async () => {
   expect(issued()).toContain("trusted-ra=no");
   expect(issued()).toContain("trusted-dhcpv6=yes");
 });
+
+test("add_bridge_vlan builds the requested command", async () => {
+  await run("add_bridge_vlan", { bridge: "lan", vlan_ids: "99", mvrp_forbidden: "ether3" });
+  expect(issued()).toContain("mvrp-forbidden=ether3");
+});

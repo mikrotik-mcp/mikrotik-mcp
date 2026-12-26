@@ -11136,6 +11136,10 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "mvrp_forbidden": {
+            "type": "string",
+            "minLength": 1
+          },
           "bridge": {
             "type": "string",
             "description": "Bridge to add the VLAN entry to"

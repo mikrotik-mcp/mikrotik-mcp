@@ -3,6 +3,10 @@
   "title": "add_bridge_vlan",
   "type": "object",
   "properties": {
+    "mvrp_forbidden": {
+      "type": "string",
+      "minLength": 1
+    },
     "bridge": {
       "type": "string",
       "description": "Bridge to add the VLAN entry to"
