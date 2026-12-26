@@ -7,6 +7,7 @@
  * The pure `projectSaturation` is unit-tested; the tool samples + reports.
  */
 import { z } from "zod";
+import { bandwidthRate } from "../bandwidth/model";
 import { executeMikrotikCommand } from "../core/connector";
 import { READ, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -70,13 +71,14 @@ export const bandwidthForecastTools: ToolModule = [
       );
       if (looksLikeError(out)) return `Could not sample ${a.interface}: ${out}`;
       const kv = parseKeyValues(out);
-      const rx = Number(kv["rx-bits-per-second"]?.replace(/\D/g, "") ?? "0");
-      const tx = Number(kv["tx-bits-per-second"]?.replace(/\D/g, "") ?? "0");
-      const currentMbps = Math.max(rx, tx) / 1_000_000;
-      if (!Number.isFinite(currentMbps)) {
+      const bps = (raw?: string) => (raw && /^\d+$/.test(raw) ? Number(raw) : bandwidthRate(raw));
+      const rx = bps(kv["rx-bits-per-second"]),
+        tx = bps(kv["tx-bits-per-second"]);
+      if (rx === null || tx === null || !Number.isFinite(rx) || !Number.isFinite(tx)) {
         return `Could not read throughput from the sample of ${a.interface}. Raw:\n\n${out.trim()}`;
       }
 
+      const currentMbps = Math.max(rx, tx) / 1_000_000;
       const s = projectSaturation(currentMbps, a.capacity_mbps, a.monthly_growth_pct);
       const when =
         s.daysToSaturate == null
