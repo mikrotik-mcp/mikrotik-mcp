@@ -274,7 +274,7 @@ const deviceTools: ToolModule = [
         .raw(id)
         .raw("no-sh")
         .set("cmd", diagnostics[a.diagnostic])
-        .set("timeout", "5s");
+        .set("timeout", 5);
       const result = await containerRead(cmd.build(), ctx);
       if (!result.trim() || result.length > 4096)
         return "Error: Empty or excessive diagnostic output.";

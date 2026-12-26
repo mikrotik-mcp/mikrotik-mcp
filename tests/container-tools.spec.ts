@@ -361,7 +361,7 @@ test("container diagnostic has no arbitrary commands, shell input or implicit st
   expect(calls()).toHaveLength(0);
   exec.mockResolvedValueOnce("1\n*A").mockResolvedValueOnce("1").mockResolvedValueOnce("aarch64");
   expect(await run("exec_container_command", input)).toBe("aarch64");
-  expect(calls()[2]).toBe('/container shell *A no-sh cmd="uname -m" timeout=5s');
+  expect(calls()[2]).toBe('/container shell *A no-sh cmd="uname -m" timeout=5');
   expect(calls()).toHaveLength(3);
 });
 test("container diagnostic stops before execution on a stopped target", async () => {
