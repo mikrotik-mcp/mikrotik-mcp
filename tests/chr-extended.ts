@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { expect, vi } from "vite-plus/test";
+import { checkRemaining } from "./chr-remaining";
 import { Cmd } from "../src/core/routeros";
 import { getConfig, setConfig } from "../src/core/runtime";
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
@@ -15,7 +16,24 @@ import { isV6 as v6, version, reportDir } from "./chr-version";
 
 type Query = (command: string) => Promise<string>;
 
-async function installPackages(q: Query) {
+// SSH can close before the command acknowledgement. Only the subsequent guest
+// state (installed packages or the QEMU process exit) establishes success.
+export async function power(client: Client, name: "reboot_system" | "shutdown_system") {
+  const response = await client.callTool({
+    name,
+    arguments: { confirm: true, reason: "Power cycle isolated CHR guest" },
+  });
+  const text = JSON.stringify(response.content);
+  if (response.isError)
+    expect(text).toMatch(
+      /SSH connection closed before command completion|SSH connection lost|SSH channel closed before command completion/i,
+    );
+  else
+    expect(text).toContain(
+      name === "reboot_system" ? "Reboot command sent" : "Shutdown command sent",
+    );
+}
+async function installPackages(q: Query, client: Client) {
   const packages = [
     "calea",
     "gps",
@@ -26,10 +44,15 @@ async function installPackages(q: Query) {
   ];
   for (const pkg of packages) {
     const name = `${pkg}-${version}.npk`;
-    await uploadFileToDevice("chr", name, await readFile(`.cache/chr-test/${name}`));
+    const bytes = await readFile(`.cache/chr-test/${name}`);
+    // The guest can drop a handshake just after boot. Replacing the same package is idempotent.
+    await vi.waitFor(() => uploadFileToDevice("chr", name, bytes), {
+      timeout: 45000,
+      interval: 1500,
+    });
   }
   if (v6) await q("/system package enable ipv6");
-  await q("/system reboot").catch(() => undefined);
+  await power(client, "reboot_system");
   await vi.waitFor(
     async () => {
       const installed = await q("/system package print");
@@ -42,8 +65,8 @@ async function installPackages(q: Query) {
 }
 
 export async function checkExtended(client: Client, q: Query) {
-  await installPackages(q);
-  const names = new Set<string>();
+  await installPackages(q, client);
+  const names = new Set<string>(["reboot_system"]);
   const local = new Set<string>();
   const original = getConfig();
   const workspace = mkdtempSync(join(tmpdir(), "chr-tools-"));
@@ -547,6 +570,49 @@ export async function checkExtended(client: Client, q: Query) {
       await call(tool, { finding_ids: [finding], confirm: true }, /Applied 1, failed 0/);
     }
 
+    await checkRemaining({ call, offline, q, id, setup });
+    await call(
+      "schedule_routeros_package",
+      { name: "gps", action: "disable", confirm_target: "disable gps" },
+      /scheduled for disable/,
+    );
+    await call(
+      "schedule_routeros_package",
+      { name: "gps", action: "unschedule", confirm_target: "unschedule gps" },
+      /scheduled=""/,
+    );
+    // /password resolves the literal login. Terminal options (+ct) are not part of the account name.
+    const account = { ...getConfig().devices.chr!, username: "chrextra" };
+    setConfig({ ...getConfig(), devices: { chr: account } });
+    const changed = crypto.randomUUID();
+    await call(
+      "change_password",
+      { old_password: password, new_password: changed },
+      /Password changed successfully/,
+    );
+    setConfig({ ...getConfig(), devices: { chr: { ...account, password: changed } } });
+    expect(await q(":put [/system identity get name]")).toBe("chr-roll");
+    // Host keys and the binary backup stay inside the disposable disk overlay.
+    await call("export_ssh_host_key", { key_file_prefix: "chrhost" }, /private key material/);
+    const private_key_file = v6 ? "chrhost_rsa" : "chrhost_rsa.pem";
+    await expect
+      .poll(
+        () => q(new Cmd("/file print count-only where").set("name", private_key_file).build()),
+        { timeout: 15000 },
+      )
+      .toBe("1");
+    await call("regenerate_ssh_host_key", {}, /host key regenerated/);
+    await identity("chr-roll");
+    await call("import_ssh_host_key", { private_key_file }, /host key imported/);
+    await identity("chr-roll");
+    await call("create_backup", { name: "chrrestore", dont_encrypt: true }, /Backup created/);
+    await setup("/system identity set name=before-restore");
+    await identity("before-restore");
+    await call("restore_backup", { filename: "chrrestore.backup" }, /System will reboot/);
+    await vi.waitFor(
+      async () => expect(await q(":put [/system identity get name]")).toBe("chr-roll"),
+      { timeout: 240000, interval: 4000 },
+    );
     mkdirSync(reportDir, { recursive: true });
     writeFileSync(join(reportDir, "workflow-local.json"), JSON.stringify([...local].sort()));
     return names;

@@ -66,6 +66,10 @@ done
 
 Filter `coverage.tsv` by tool name or result. A successful call in the package guest supersedes a stock limitation. The extended suite observes SSH execution and verifies specific state transitions, including a rollback. A `workflow-local` result covers a local step such as reading a saved CHR snapshot. A `limitation` records an expected rejection. Neither contributes to the live count. A `not covered` row has no passing scenario in this matrix and may still be testable.
 
+The final guest also runs `tests/chr-remaining.ts`. It creates isolated bridge, serial, DNS, DHCP and firewall fixtures. It checks router state after configuration import, verifies individual connection IDs and tests a one-device rollout. RouterOS 7 also publishes an address set, applies a wildcard service route on a disconnected exit and computes a checksum over an empty tar file. The route test checks rule installation and counters. It cannot establish Internet reachability.
+
+The guest generates its own SSH host keys and unencrypted backup. Key files stay on the disposable disk. The suite confirms backup restoration by changing the router identity and reading the original identity after reconnecting. For operations that interrupt SSH, it verifies the newly installed packages after reboot and waits for QEMU to exit after shutdown. The workflow uses a temporary directory and isolated databases. Never point it at an existing router.
+
 ### Live coverage in CI
 
 The Linux `routeros` matrix runs CHR 6.49.18 and 7.17.2 independently on pushes and pull requests to master and develop. It verifies the archive checksum before booting CHR. Run just the stock suites locally with `CHR_CHECK_COVERAGE=1 bun run test:chr:6` and `CHR_CHECK_COVERAGE=1 bun run test:chr`. The SSH probe checks the expected version even when using `CHR_IMAGE`. Allow several minutes for software emulation. Narrow a local run with `bun run test:chr -t 'lifecycle ip_pool'` without the coverage flag.

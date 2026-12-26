@@ -1,5 +1,5 @@
 /// <reference types="node" />
-import { checkExtended } from "./chr-extended";
+import { checkExtended, power } from "./chr-extended";
 import { checkOperations } from "./chr-operations";
 import { named, indexed, settings } from "./chr-cases";
 import {
@@ -30,6 +30,7 @@ import { createServer } from "../src/server";
 vi.mock("../src/config", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/config")>()),
   DEFAULT_SNAPSHOT_DB: ":memory:",
+  DEFAULT_DASHBOARD_DB: ":memory:",
 }));
 
 describe.runIf(process.env.CHR_TEST === "1")("RouterOS CHR over SSH", () => {
@@ -96,6 +97,7 @@ describe.runIf(process.env.CHR_TEST === "1")("RouterOS CHR over SSH", () => {
         defaultDevice: "chr",
         disableUpdateCheck: true,
         feedback: { enabled: true, dbPath: ":memory:" },
+        flows: { db: ":memory:" },
         memory: { enabled: false },
         mcp: { toolSurface: "full" },
       }),
@@ -166,7 +168,10 @@ describe.runIf(process.env.CHR_TEST === "1")("RouterOS CHR over SSH", () => {
   it.each(Object.entries(limitations))(
     "%s reports the CHR limitation",
     async (name, message) => {
-      const args = name === "inspect_routeros_command" ? { path: "/ip/address/print" } : {};
+      const args =
+        name === "inspect_routeros_command"
+          ? { path: "/ip/address/print" }
+          : { reason: "Verify isolated CHR limitation" };
       const result = await client.callTool({ name, arguments: args });
       expect(JSON.stringify(result.content)).toContain(message);
     },
@@ -703,6 +708,13 @@ describe.runIf(process.env.CHR_TEST === "1")("RouterOS CHR over SSH", () => {
     });
     await expect.poll(() => call("list_files")).toContain("publiclab.crt");
     await call("remove_certificate", { name });
+    await call("import_certificate", {
+      file_name: "publiclab.crt",
+      name: "chr-public",
+      reason: "Import disposable public certificate",
+    });
+    expect(await query("/certificate print count-only where name=chr-public")).toBe("1");
+    await call("remove_certificate", { name: "chr-public" });
   }, 60000);
   it("projects a populated DHCP option page without its value", async () => {
     await query("/ip dhcp-server option add name=chroption code=224 value=0x112233");
@@ -1205,7 +1217,15 @@ describe.runIf(process.env.CHR_TEST === "1")("RouterOS CHR over SSH", () => {
       );
       const names = await checkExtended(client, query);
       for (const name of names) exercised.add(name);
+      const { getContainerRuntimeClient } = await import("testcontainers");
+      const runtime = await getContainerRuntimeClient();
+      const container = runtime.container.getById(guest!.getId());
+      await power(client, "shutdown_system");
+      await expect
+        .poll(async () => (await container.inspect()).State, { timeout: 60000, interval: 1000 })
+        .toMatchObject({ Status: "exited", ExitCode: 0 });
+      exercised.add("shutdown_system");
     },
-    900000,
+    1200000,
   );
 });

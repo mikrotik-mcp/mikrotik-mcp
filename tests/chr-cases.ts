@@ -386,6 +386,8 @@ export const reads = [
   "list_veth_interfaces",
 ];
 export const unavailable = {
+  clear_logs: "No logs were cleared. Current entries:",
+  flush_route_cache: "No route cache to flush",
   list_poe: "no PoE-OUT hardware",
   list_back_to_home_users: "Cloud services not supported on CHR",
   list_zerotier: "bad command name zerotier",
