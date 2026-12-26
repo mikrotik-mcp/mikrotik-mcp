@@ -468,12 +468,20 @@ export const certificateTools: ToolModule = [
                 : "/certificate card-reinstall",
             ).set("pin", r.pin_secret);
         const check = otp
-          ? new Cmd(`:local challenge [${cmd.build()}]; :put [:len ($challenge->"password")]`)
+          ? // The generator prints the OTP and returns nil. Capture stdout on
+            // the router and only return an issuance acknowledgement over SSH.
+            new Cmd(":local before [:len [/certificate scep-server otp find]];")
+              .raw(":local issued [:execute {")
+              .raw(cmd.build())
+              .raw("} as-string];")
+              .raw(
+                ':put (($issued~"password: +[a-zA-Z0-9]+") && ([:len [/certificate scep-server otp find]]=($before+1)))',
+              )
           : cmd;
         const result = await executeMikrotikCommand(check.build(), ctx, { maxMs: 15000 });
         if (looksLikeError(result)) return "Error: Certificate operation declined. Do not retry.";
         if (otp)
-          return /^[1-9][0-9]{0,2}$/.test(result.trim())
+          return result.trim() === "true"
             ? "Challenge generated. Use the local SCEP OTP table for secure distribution."
             : "Error: Challenge generation unconfirmed. Verify locally before retrying.";
         return "Card request accepted. Verify local card state.";

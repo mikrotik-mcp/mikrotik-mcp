@@ -117,9 +117,9 @@ test.each(["card-verify", "card-reinstall"])(
 );
 test("SCEP challenge returns only a local issuance acknowledgement", async () => {
   const input = { request: { action: "scep-otp", minutes: 5 }, confirm_action: "scep-otp" };
-  command.mockResolvedValueOnce("16").mockResolvedValueOnce("private");
+  command.mockResolvedValueOnce("true").mockResolvedValueOnce("private");
   expect(await run("manage_local_certificate_access", input)).toContain("generated");
   expect(command.mock.calls[0]?.[0]).toContain("otp generate minutes-valid=5");
-  expect(command.mock.calls[0]?.[0]).toContain(":put [:len");
+  expect(command.mock.calls[0]?.[0]).toContain("as-string");
   expect(await run("manage_local_certificate_access", input)).toMatch(/^Error/);
 });
