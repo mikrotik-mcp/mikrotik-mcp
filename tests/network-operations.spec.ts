@@ -219,3 +219,11 @@ test("forecast_dhcp_exhaustion handles scoped evidence", async () => {
   expect(r.free).toBe(5);
   expect(r.hours_to_full).toBeNull();
 });
+
+test("audit_hardware_offload handles scoped evidence", async () => {
+  command.mockResolvedValueOnce('[{"interface":"p","hw":true,"hw-offload":false}]');
+  const r = await json("audit_hardware_offload", { switch: "s", bridge: "br", ports: ["p", "q"] });
+  expect(r.links[0].review).toBe(true);
+  expect(r.missing).toEqual(["q"]);
+  expect(r.resources).toBeNull();
+});

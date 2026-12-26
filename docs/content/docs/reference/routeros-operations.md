@@ -16,6 +16,7 @@ description: "Network troubleshooting, coverage measurement and hardware operati
 - [Diagnose Ethernet link degradation](#diagnose_link_degradation)
 - [Detect Layer 2 instability](#detect_l2_instability)
 - [Forecast DHCP pool exhaustion](#forecast_dhcp_exhaustion)
+- [Audit switch hardware offload](#audit_hardware_offload)
 
 ## audit_routeros_coverage
 
@@ -175,3 +176,15 @@ Read numeric IPv4 ranges and unique pool usage over at most eight linked pools. 
 | `reserve_percent` | No       | `{"default":10,"type":"number","minimum":0,"maximum":100}`                                                                                                                                                                                                                                                                   |
 | `forecast_hours`  | No       | `{"default":24,"type":"number","exclusiveMinimum":0,"maximum":8760}`                                                                                                                                                                                                                                                         |
 | `baseline`        | No       | `{"type":"object","properties":{"at":{"type":"integer","minimum":0,"maximum":8640000000000000,"description":"Unix epoch milliseconds"},"used":{"type":"integer","minimum":0,"maximum":9007199254740991},"capacity":{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}},"required":["at","used","capacity"]}` |
+
+## audit_hardware_offload
+
+**Audit switch hardware offload** · Risk: **read**
+
+Compare configured bridge hardware offload with observed hw-offload flags, switch and per-port L3 settings and the L3 resource monitor. A switch setting alone does not establish a hardware data path. Missing chip telemetry is unknown.
+
+| Parameter | Required | Definition                                                                               |
+| --------- | -------- | ---------------------------------------------------------------------------------------- |
+| `switch`  | Yes      | `{"type":"string","minLength":1,"maxLength":128}`                                        |
+| `bridge`  | Yes      | `{"type":"string","minLength":1,"maxLength":128}`                                        |
+| `ports`   | No       | `{"maxItems":64,"type":"array","items":{"type":"string","minLength":1,"maxLength":128}}` |

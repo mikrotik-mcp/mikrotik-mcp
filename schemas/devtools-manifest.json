@@ -127,7 +127,8 @@
         "measure_path_mtu",
         "diagnose_link_degradation",
         "detect_l2_instability",
-        "forecast_dhcp_exhaustion"
+        "forecast_dhcp_exhaustion",
+        "audit_hardware_offload"
       ]
     },
     {
@@ -3504,6 +3505,14 @@
     },
     {
       "name": "forecast_dhcp_exhaustion",
+      "module": "routeros-operations",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "audit_hardware_offload",
       "module": "routeros-operations",
       "group": "System & Ops",
       "noDevice": false,

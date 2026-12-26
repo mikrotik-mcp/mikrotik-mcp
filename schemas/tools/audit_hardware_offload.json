@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "audit_hardware_offload",
+  "type": "object",
+  "properties": {
+    "switch": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "bridge": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "ports": {
+      "maxItems": 64,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      }
+    }
+  },
+  "required": ["switch", "bridge"]
+}

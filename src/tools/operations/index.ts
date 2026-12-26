@@ -10,6 +10,7 @@ import { measurePathMtu } from "./measure-path-mtu";
 import { diagnoseLinkDegradation } from "./diagnose-link-degradation";
 import { detectL2Instability } from "./detect-l2-instability";
 import { forecastDhcpExhaustion } from "./forecast-dhcp-exhaustion";
+import { auditHardwareOffload } from "./audit-hardware-offload";
 export const operations: ToolModule = [
   auditRouterosCoverage,
   diffRouterosCapabilities,
@@ -22,4 +23,5 @@ export const operations: ToolModule = [
   diagnoseLinkDegradation,
   detectL2Instability,
   forecastDhcpExhaustion,
+  auditHardwareOffload,
 ];
