@@ -3,6 +3,14 @@
   "title": "set_dns_servers",
   "type": "object",
   "properties": {
+    "mdns_repeat_ifaces": {
+      "type": "string",
+      "minLength": 1
+    },
+    "address_list_extra_time": {
+      "type": "string",
+      "minLength": 1
+    },
     "servers": {
       "description": "Upstream DNS server addresses, as a list: [\"1.1.1.1\",\"8.8.8.8\"]. Replaces the whole list. Leave out to keep the servers.",
       "type": "array",

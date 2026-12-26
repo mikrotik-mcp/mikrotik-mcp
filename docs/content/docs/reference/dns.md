@@ -29,6 +29,8 @@ Configures the DNS resolver (`/ip dns set`) — sets upstream server IPs, enable
 
 | Parameter                     | Required | Definition                                                                                                                                                                                     |
 | ----------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mdns_repeat_ifaces`          | No       | `{"type":"string","minLength":1}`                                                                                                                                                              |
+| `address_list_extra_time`     | No       | `{"type":"string","minLength":1}`                                                                                                                                                              |
 | `servers`                     | No       | Upstream DNS server addresses, as a list: ["1.1.1.1","8.8.8.8"]. Replaces the whole list. Leave out to keep the servers. `{"type":"array","items":{"type":"string"}}`                          |
 | `allow_remote_requests`       | No       | Whether the router answers DNS queries from clients. Leave out to keep the current value: turning it off stops DNS for every client that uses the router as its resolver. `{"type":"boolean"}` |
 | `max_udp_packet_size`         | No       | `{"type":"integer","minimum":512,"maximum":65535}`                                                                                                                                             |

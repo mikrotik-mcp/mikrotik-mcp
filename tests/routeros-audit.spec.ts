@@ -324,3 +324,9 @@ test("add_ipv6_nd builds the requested command", async () => {
   await run("add_ipv6_nd", { interface: "bridge", pref64: "64:ff9b::/96" });
   expect(issued()).toContain("pref64=64:ff9b::/96");
 });
+
+test("set_dns_servers builds the requested command", async () => {
+  await run("set_dns_servers", { mdns_repeat_ifaces: "lan,iot", address_list_extra_time: "1m" });
+  expect(issued()).toContain("mdns-repeat-ifaces=lan,iot");
+  expect(issued()).toContain("address-list-extra-time=1m");
+});

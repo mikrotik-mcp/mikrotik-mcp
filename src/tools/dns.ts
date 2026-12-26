@@ -189,6 +189,9 @@ export const dnsTools: ToolModule = [
       "To read current settings without changing them use get_dns_settings. " +
       "Returns the updated `/ip dns print` output after applying changes.",
     inputSchema: {
+      mdns_repeat_ifaces: z.string().trim().min(1).optional(),
+      address_list_extra_time: z.string().trim().min(1).optional(),
+
       servers: z
         .array(z.string())
         .optional()
@@ -265,6 +268,8 @@ export const dnsTools: ToolModule = [
         .opt("max-concurrent-tcp-sessions", a.max_concurrent_tcp_sessions)
         .opt("query-server-timeout", a.query_server_timeout)
         .opt("query-total-timeout", a.query_total_timeout)
+        .opt("mdns-repeat-ifaces", a.mdns_repeat_ifaces)
+        .opt("address-list-extra-time", a.address_list_extra_time)
         .opt("cache-size", a.cache_size)
         .opt("cache-max-ttl", a.cache_max_ttl)
         .opt("vrf", a.vrf);
