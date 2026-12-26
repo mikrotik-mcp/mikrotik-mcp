@@ -646,4 +646,30 @@ export const routeTools: ToolModule = [
       return `ROUTE STATISTICS:\n\n${stats.join("\n")}`;
     },
   }),
+  defineTool({
+    name: "check_ip_route",
+    title: "Check IPv4 forwarding",
+    annotations: READ,
+    description:
+      "Run /ip route check with an optional source address. Defaults to one sample. Set once=false for a bounded duration in seconds.",
+    inputSchema: {
+      dst_ip: z.ipv4(),
+      src_ip: z.ipv4().optional(),
+      once: z.boolean().default(true),
+      duration: z.number().int().min(1).max(15).default(3),
+    },
+    async handler(a, ctx) {
+      const cmd = new Cmd("/ip route check").set("dst-ip", a.dst_ip).opt("src-ip", a.src_ip);
+      if (a.once) cmd.raw("once");
+      else cmd.set("duration", `${String(a.duration)}s`);
+      const out = await executeMikrotikCommand(cmd.build(), ctx, {
+        maxMs: (a.duration + 3) * 1000,
+      });
+      return looksLikeError(out)
+        ? "Error: Route check unavailable."
+        : isEmpty(out)
+          ? "No route result."
+          : out;
+    },
+  }),
 ];

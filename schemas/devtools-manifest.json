@@ -811,7 +811,8 @@
         "flush_route_cache",
         "add_default_route",
         "add_blackhole_route",
-        "get_route_statistics"
+        "get_route_statistics",
+        "check_ip_route"
       ]
     },
     {
@@ -6441,6 +6442,14 @@
         "visibility": ["model", "app"],
         "automatic": true
       }
+    },
+    {
+      "name": "check_ip_route",
+      "module": "routes",
+      "group": "Addressing & Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
     },
     {
       "name": "setup_wan_failover",

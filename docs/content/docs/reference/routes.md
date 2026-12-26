@@ -19,6 +19,7 @@ description: "Static routes, routing table, route checks and cache (`/ip route`)
 - [Add IPv4 Default Route](#add_default_route)
 - [Add IPv4 Blackhole Route](#add_blackhole_route)
 - [Get IPv4 Route Statistics](#get_route_statistics)
+- [Check IPv4 forwarding](#check_ip_route)
 
 ## add_route
 
@@ -198,3 +199,16 @@ Adds an IPv4 null/blackhole route (`/ip route add … blackhole`) — traffic to
 Returns a count summary of the IPv4 routing table (`/ip route print count-only`) broken down by total, active, dynamic, static, and disabled entries — a fast health-check without returning the full route list. For the actual route entries use list_routes; for a named-table view use get_routing_table. Returns a formatted ROUTE STATISTICS block with five counters.
 
 No tool-specific parameters.
+
+## check_ip_route
+
+**Check IPv4 forwarding** · Risk: **read**
+
+Run /ip route check with an optional source address. Defaults to one sample. Set once=false for a bounded duration in seconds.
+
+| Parameter  | Required | Definition                                                                                                                                                                   |
+| ---------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dst_ip`   | Yes      | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}` |
+| `src_ip`   | No       | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}` |
+| `once`     | No       | `{"default":true,"type":"boolean"}`                                                                                                                                          |
+| `duration` | No       | `{"default":3,"type":"integer","minimum":1,"maximum":15}`                                                                                                                    |

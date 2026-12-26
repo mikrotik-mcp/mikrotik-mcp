@@ -453,3 +453,10 @@ test("trace_path accepts supported inputs", async () => {
   const data = parse("trace_path", { target: "192.0.2.1", vrf: "lab", max_hops: 8 });
   expect(data).toMatchObject({ target: "192.0.2.1", vrf: "lab", max_hops: 8 });
 });
+
+test("check_ip_route builds the requested command", async () => {
+  await run("check_ip_route", { dst_ip: "192.0.2.1", src_ip: "192.0.2.2" });
+  expect(issued()).toContain("once");
+  expect(issued()).toContain("dst-ip=192.0.2.1");
+  expect(issued()).toContain("src-ip=192.0.2.2");
+});
