@@ -135,7 +135,8 @@
         "audit_evpn_vxlan",
         "verify_wan_recovery",
         "diagnose_vpn_peer",
-        "trace_subscriber_session"
+        "trace_subscriber_session",
+        "explain_wifi_provisioning"
       ]
     },
     {
@@ -3579,6 +3580,14 @@
       "module": "routeros-operations",
       "group": "System & Ops",
       "noDevice": true,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "explain_wifi_provisioning",
+      "module": "routeros-operations",
+      "group": "System & Ops",
+      "noDevice": false,
       "requires": null,
       "ui": null
     },

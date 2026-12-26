@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.19.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1434,
+  "toolCount": 1435,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -3024,6 +3024,39 @@
           }
         },
         "required": ["session_id", "access_device", "from", "to", "events"]
+      }
+    },
+    {
+      "name": "explain_wifi_provisioning",
+      "title": "Explain WiFi provisioning",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Read ordered v7 WiFi provisioning candidates for a radio on the selected manager. Compare the observed configuration, channel, SSID and datapath to candidate profiles. Additional match conditions remain unresolved. Never requests a passphrase.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "radio_mac": {
+            "type": "string",
+            "format": "mac",
+            "pattern": "^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+          },
+          "cap": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "ssid": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": ["radio_mac"]
       }
     },
     {

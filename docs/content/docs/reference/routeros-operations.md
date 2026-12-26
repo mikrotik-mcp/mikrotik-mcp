@@ -24,6 +24,7 @@ description: "Network troubleshooting, coverage measurement and hardware operati
 - [Verify WAN recovery](#verify_wan_recovery)
 - [Diagnose VPN peer forwarding](#diagnose_vpn_peer)
 - [Trace a subscriber session](#trace_subscriber_session)
+- [Explain WiFi provisioning](#explain_wifi_provisioning)
 
 ## audit_routeros_coverage
 
@@ -296,3 +297,15 @@ Correlate supplied, sanitized PPPoE, RADIUS, IP assignment, shaping and disconne
 | `from`          | Yes      | Unix epoch milliseconds `{"type":"integer","minimum":0,"maximum":8640000000000000}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `to`            | Yes      | Unix epoch milliseconds `{"type":"integer","minimum":0,"maximum":8640000000000000}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `events`        | Yes      | `{"minItems":1,"maxItems":4096,"type":"array","items":{"type":"object","properties":{"at":{"type":"integer","minimum":0,"maximum":8640000000000000,"description":"Unix epoch milliseconds"},"session_id":{"type":"string","minLength":1,"maxLength":128},"access_device":{"type":"string","minLength":1,"maxLength":128},"stage":{"type":"string","enum":["pppoe","radius","address","queue","disconnect"]},"outcome":{"type":"string","enum":["pass","reject","timeout","unknown","lost-carrier","closed"]}},"required":["at","session_id","access_device","stage","outcome"]}}` |
+
+## explain_wifi_provisioning
+
+**Explain WiFi provisioning** · Risk: **read**
+
+Read ordered v7 WiFi provisioning candidates for a radio on the selected manager. Compare the observed configuration, channel, SSID and datapath to candidate profiles. Additional match conditions remain unresolved. Never requests a passphrase.
+
+| Parameter   | Required | Definition                                                                                                        |
+| ----------- | -------- | ----------------------------------------------------------------------------------------------------------------- |
+| `radio_mac` | Yes      | `{"type":"string","format":"mac","pattern":"^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$\|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"}` |
+| `cap`       | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                                 |
+| `ssid`      | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                                 |

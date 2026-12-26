@@ -325,3 +325,14 @@ test("trace_subscriber_session handles scoped evidence", async () => {
   expect(r.first_problem.stage).toBe("radius");
   expect(JSON.stringify(r)).not.toContain("opaque");
 });
+
+test("explain_wifi_provisioning handles scoped evidence", async () => {
+  command
+    .mockResolvedValueOnce('[{"master-configuration":"guest","supported-bands":"5ghz-ax"}]')
+    .mockResolvedValueOnce('[{"configuration":"guest","datapath":"local"}]')
+    .mockResolvedValueOnce('[{"name":"guest","datapath":"central","passphrase":"secret"}]');
+  const r = await json("explain_wifi_provisioning", { radio_mac: "AA:BB:CC:DD:EE:FF" });
+  expect(r.applied[0].overrides).toEqual(["datapath"]);
+  expect(r.candidates[0].unresolved).toContain("supported-bands");
+  expect(JSON.stringify(r)).not.toContain("secret");
+});
