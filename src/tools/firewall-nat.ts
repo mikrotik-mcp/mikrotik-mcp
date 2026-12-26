@@ -221,7 +221,18 @@ export const firewallNatTools: ToolModule = [
       'to_ports: single port or range e.g. "8080" or "8080-8090". ' +
       'place_before: rule number or ID (*N) to insert before e.g. "0" or "*3".',
     inputSchema: {
-      chain: z.enum(["srcnat", "dstnat"]),
+      dst_limit: z.string().trim().min(1).optional(),
+      ingress_priority: z.string().trim().min(1).optional(),
+      ipv4_options: z.string().trim().min(1).optional(),
+      randomise_ports: z.boolean().optional(),
+      same_not_by_dst: z.boolean().optional(),
+      realm: z.string().trim().min(1).optional(),
+      tos: z.string().trim().min(1).optional(),
+      socks5_port: z.number().int().min(1).max(65535).optional(),
+      socks5_server: z.string().trim().min(1).optional(),
+      socksify_service: z.string().trim().min(1).optional(),
+
+      chain: z.string().trim().min(1).max(64).describe("Built-in or custom chain name"),
       action: z.string(),
       src_address: z.string().optional(),
       dst_address: z.string().optional(),
@@ -307,6 +318,13 @@ export const firewallNatTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info(`Creating NAT rule: chain=${a.chain}, action=${a.action}`);
 
+      if (a.same_not_by_dst !== undefined && a.action !== "same")
+        return "Error: same_not_by_dst requires the same action.";
+      if (
+        a.randomise_ports !== undefined &&
+        !["masquerade", "src-nat", "dst-nat", "redirect"].includes(a.action)
+      )
+        return "Error: randomise_ports requires a port translation action.";
       // Validate action based on chain
       const srcnatActions = [
         "accept",
@@ -321,6 +339,7 @@ export const firewallNatTools: ToolModule = [
         "passthrough",
       ];
       const dstnatActions = [
+        "socksify",
         "accept",
         "drop",
         "dst-nat",
@@ -379,6 +398,16 @@ export const firewallNatTools: ToolModule = [
         .opt("tcp-flags", a.tcp_flags)
         .opt("tcp-mss", a.tcp_mss)
         .opt("packet-size", a.packet_size)
+        .opt("dst-limit", a.dst_limit)
+        .opt("ingress-priority", a.ingress_priority)
+        .opt("ipv4-options", a.ipv4_options)
+        .bool("randomise-ports", a.randomise_ports)
+        .bool("same-not-by-dst", a.same_not_by_dst)
+        .opt("realm", a.realm)
+        .opt("tos", a.tos)
+        .opt("socks5-port", a.socks5_port)
+        .opt("socks5-server", a.socks5_server)
+        .opt("socksify-service", a.socksify_service)
         .opt("limit", a.limit)
         .opt("nth", a.nth)
         .opt("psd", a.psd)

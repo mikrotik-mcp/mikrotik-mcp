@@ -285,6 +285,10 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
       args.action = "jump";
       args.jump_target = "guest";
     }
+    if (tool.name === "create_nat_rule") {
+      args.action = "same";
+      delete args.randomise_ports;
+    }
   }
   return args ? [{ name: tool.name, tool, menu, args }] : [];
 });

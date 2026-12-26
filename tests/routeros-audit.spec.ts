@@ -350,3 +350,12 @@ test("update_mangle_rule builds the requested command", async () => {
   await run("update_mangle_rule", { rule_id: "*A", in_bridge_port: "ether3" });
   expect(issued()).toContain("in-bridge-port=ether3");
 });
+
+test("create_nat_rule builds the requested command", async () => {
+  await run("create_nat_rule", {
+    chain: "srcnat",
+    action: "accept",
+    dst_limit: "10/1s,5,dst-address",
+  });
+  expect(issued()).toContain("dst-limit=");
+});

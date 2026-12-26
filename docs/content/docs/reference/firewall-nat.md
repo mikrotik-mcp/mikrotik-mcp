@@ -34,7 +34,17 @@ Creates an IPv4 NAT rule (`/ip firewall nat add`) — the address-translation ta
 
 | Parameter                   | Required | Definition                                                                                 |
 | --------------------------- | -------- | ------------------------------------------------------------------------------------------ |
-| `chain`                     | Yes      | `{"type":"string","enum":["srcnat","dstnat"]}`                                             |
+| `dst_limit`                 | No       | `{"type":"string","minLength":1}`                                                          |
+| `ingress_priority`          | No       | `{"type":"string","minLength":1}`                                                          |
+| `ipv4_options`              | No       | `{"type":"string","minLength":1}`                                                          |
+| `randomise_ports`           | No       | `{"type":"boolean"}`                                                                       |
+| `same_not_by_dst`           | No       | `{"type":"boolean"}`                                                                       |
+| `realm`                     | No       | `{"type":"string","minLength":1}`                                                          |
+| `tos`                       | No       | `{"type":"string","minLength":1}`                                                          |
+| `socks5_port`               | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                           |
+| `socks5_server`             | No       | `{"type":"string","minLength":1}`                                                          |
+| `socksify_service`          | No       | `{"type":"string","minLength":1}`                                                          |
+| `chain`                     | Yes      | Built-in or custom chain name `{"type":"string","minLength":1,"maxLength":64}`             |
 | `action`                    | Yes      | `{"type":"string"}`                                                                        |
 | `src_address`               | No       | `{"type":"string"}`                                                                        |
 | `dst_address`               | No       | `{"type":"string"}`                                                                        |
