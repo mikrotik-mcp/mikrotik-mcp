@@ -86,3 +86,18 @@ test("audit_vlan_path handles scoped evidence", async () => {
     }),
   ).rejects.toThrow();
 });
+
+test("preflight_management_access handles scoped evidence", async () => {
+  const r = await json("preflight_management_access", {
+    plan_id: "p",
+    service: "ssh",
+    management_source: "192.0.2.1",
+    port: 22,
+    ingress: "br",
+    before: {},
+    after: { allowed_prefixes: ["198.51.100.0/24"], port: 2222 },
+  });
+  expect(r.before.status).toBe("unknown");
+  expect(r.new_failures).toEqual(["port", "source"]);
+  expect(command).not.toHaveBeenCalled();
+});

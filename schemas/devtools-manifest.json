@@ -116,7 +116,12 @@
       "group": "System & Ops",
       "description": "Network troubleshooting, coverage measurement and hardware operations with scoped evidence.",
       "alwaysOn": false,
-      "tools": ["audit_routeros_coverage", "diff_routeros_capabilities", "audit_vlan_path"]
+      "tools": [
+        "audit_routeros_coverage",
+        "diff_routeros_capabilities",
+        "audit_vlan_path",
+        "preflight_management_access"
+      ]
     },
     {
       "slug": "network-lab",
@@ -3431,6 +3436,14 @@
       "module": "routeros-operations",
       "group": "System & Ops",
       "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "preflight_management_access",
+      "module": "routeros-operations",
+      "group": "System & Ops",
+      "noDevice": true,
       "requires": null,
       "ui": null
     },
