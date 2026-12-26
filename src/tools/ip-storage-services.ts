@@ -266,4 +266,13 @@ export const ipStorageServicesTools: ToolModule = [
       disabled: z.boolean().optional(),
     },
   }),
+  rowOperation({
+    name: "remove_media_share",
+    title: "Remove media share",
+    path: "/ip media",
+    operation: "remove",
+    description:
+      "Remove one DLNA share. Review the directory, local interface and permitted client before confirming",
+    fields: {},
+  }),
 ];

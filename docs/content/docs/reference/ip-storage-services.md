@@ -16,6 +16,7 @@ description: "SMB file sharing, TFTP provisioning server, and DLNA media server 
 - [Update DLNA Media Server Settings](#update_media_settings)
 - [Add media share](#add_media_share)
 - [Update media share](#update_media_share)
+- [Remove media share](#remove_media_share)
 
 ## get_smb_settings
 
@@ -152,3 +153,15 @@ Update one DLNA share. Review the directory, local interface and permitted clien
 | `id`               | Yes      | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                                                                                            |
 | `confirm`          | Yes      | Set true after reviewing the target and impact `{"type":"boolean"}`                                                                                                                                                                                          |
 | `reason`           | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}`                                                                            |
+
+## remove_media_share
+
+**Remove media share** · Risk: **dangerous**
+
+Remove one DLNA share. Review the directory, local interface and permitted client before confirming (/ip media remove). Confirm the target. Refresh before retrying an unverified write.
+
+| Parameter | Required | Definition                                                                                                                                                                        |
+| --------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`      | Yes      | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                 |
+| `confirm` | Yes      | Set true after reviewing the target and impact `{"type":"boolean"}`                                                                                                               |
+| `reason`  | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
