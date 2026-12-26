@@ -88,6 +88,7 @@
     "prepublish:security": "npm run security:all",
     "test": "vp test run",
     "test:chr": "bun build --target=bun deployments/chr-lab/runner.ts --outdir=.cache/chr-lab && CHR_TEST=1 vp test run tests/chr-live.spec.ts",
+    "test:chr:location": "sh deployments/chr-lab/location.sh",
     "test:chr:channel": "sh deployments/chr-lab/channel.sh",
     "test:chr:special": "bash deployments/chr-lab/special.sh",
     "test:chr:stable": "sh deployments/chr-lab/stable.sh",

@@ -32,7 +32,7 @@ writeFileSync(
         : {}),
       chr: {
         host: "127.0.0.1",
-        port: process.env.CHR_PATHS ? 2240 : 2222,
+        port: process.env.CHR_LEGACY_DNS ? 2249 : process.env.CHR_PATHS ? 2240 : 2222,
         username: "admin",
         password: "",
         mtproxy: process.env.TELEMT_TEST_TOKEN
@@ -160,7 +160,14 @@ export async function upload(name: string) {
 
 await poll(
   () => q(":put [/system resource get version]"),
-  process.env.BOOT_VERSION === "7.25.2" ? /^7\.25\.2\b/ : /^7\.25\.3\b/,
+  process.env.CHR_LEGACY_DNS
+    ? /^6\.49\.18\b/
+    : process.env.BOOT_VERSION === "7.25.2"
+      ? /^7\.25\.2\b/
+      : /^7\.25\.3\b/,
   150,
 );
-assert.match(await q(":put [/system resource get board-name]"), /^CHR QEMU/);
+assert.match(
+  await q(":put [/system resource get board-name]"),
+  process.env.CHR_LEGACY_DNS ? /^CHR$/ : /^CHR QEMU/,
+);

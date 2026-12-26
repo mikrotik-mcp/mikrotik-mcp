@@ -7,6 +7,7 @@ rm -f "$cache/exercised.txt"
 
 . deployments/chr-lab/archives.sh
 
+archive 6.49.18 chr-6.49.18.img.zip 35564cf6316db0dc0ba5313d31bca3359675d32a9058e85655f91524b22f3d53
 archive 7.25.2 chr-7.25.2.img.zip b0df0acb3f2070fb94d9e30bd8a8566bb622034786bb4f759f837cf2aa05bacb
 archive 7.25.3 chr-7.25.3.img.zip ef2a64816834a4b178a7e21e2976377b3dd5c79dff4cba9d2e3deb3b0518b1d5
 archive 7.25.3 all_packages-x86-7.25.3.zip 22dbb100defb05a4abcb34e1f6a9d6192becb17280362cfc5efe1cf362254884 \
@@ -32,9 +33,8 @@ docker pull --platform linux/amd64 "$ref"
 docker tag "$ref" "$tag"
 usage="chr-usage-$$:3.22"
 trap 'lab_compose down -v; docker image rm "$tag" "$usage"' EXIT
-docker build --platform linux/amd64 -t "$usage" -f deployments/chr-lab/Dockerfile.usage deployments
-docker image save --platform linux/amd64 -o "$cache/usage.tar" "$usage"
-chmod a+r "$cache/usage.tar"
+archive_name=usage.tar
+. deployments/chr-lab/usage-image.sh
 docker image save --platform linux/amd64 -o "$cache/alpine.tar" "$tag"
 chmod a+r "$cache/library.db" "$cache/alpine.tar" "$cache"/*.npk "$cache/firmware"/*.npk "$cache"/*.img
 
@@ -52,6 +52,7 @@ lab_compose restart -t 10 router
 for phase in device services endpoints history memory application reset; do
   run_phase "$phase"
 done
+. deployments/chr-lab/legacy-dns.sh
 lab_compose exec -T router cat /tmp/chr/passed >> "$cache/results"
 printf '%s\n' firmware_repo_fetch download_ip_databases lookup_ip_intelligence >> "$cache/results"
 sort -u "$cache/results" > "$cache/exercised.txt"

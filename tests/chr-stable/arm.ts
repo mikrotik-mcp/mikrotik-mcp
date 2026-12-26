@@ -95,6 +95,13 @@ const expiry = (hours: number) => new Date(Date.now() + 3600000 * hours).toISOSt
 const accepted = /Telemt (confirmed|accepted)/;
 await call("issue_mtproxy_user", { username, expiresAt: expiry(1) }, accepted);
 await call("list_mtproxy_users", {}, /testacct,true/);
+// The session-control API must accept the request without revoking the account.
+await call(
+  "disconnect_proxy_user",
+  { protocol: "mtproxy", username },
+  /confirmed the targeted disconnect/,
+);
+await call("list_mtproxy_users", {}, /testacct,true/);
 await call("rotate_mtproxy_user_secret", { username }, accepted);
 const expiresAt = expiry(2);
 await call("update_mtproxy_user_expiry", { username, expiresAt }, accepted);

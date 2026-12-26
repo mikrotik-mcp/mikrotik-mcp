@@ -1,0 +1,7 @@
+networks:
+  external-location:
+services:
+  location:
+    image: mikrotik-mcp-chr-stable
+    networks: [default, external-location]
+    entrypoint: ["sh", "-ec", "exec socat TCP-LISTEN:443,reuseaddr,fork TCP:ipu.revue.ir:443"]

@@ -32,6 +32,7 @@ services:
     networks:
       default:
         aliases: [objects]
+    extra_hosts: ["router.test=127.0.0.1"]
     working_dir: /app
     environment:
       NODE_EXTRA_CA_CERTS: /tmp/root.crt
@@ -50,12 +51,12 @@ services:
       - |
         mkdir -p /tmp/chr
         cd /tmp
-        tar -xzf /images/telemt-$$(uname -m)-linux-musl.tar.gz
         cp /telemt.toml test.toml
         echo "fixture = \"$$(openssl rand -hex 16)\"" >>test.toml
-        ./telemt test.toml >tele.log 2>&1 &
+        telemt test.toml >tele.log 2>&1 &
         openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=lab.test -addext "subjectAltName=IP:10.0.2.2,DNS:lab.test,IP:127.0.0.1" -keyout /tmp/priv -out /tmp/root.crt 2>/dev/null
         echo '{"metadata":{"counts":1},"roas":[{"asn":"AS64496","prefix":"192.0.2.0/24","maxLength":24,"ta":"test"}]}' >/tmp/vrps.json
+        PEBBLE_VA_NOSLEEP=1 PEBBLE_WFE_NONCEREJECT=0 pebble -config /pebble.json >/tmp/pebble.log 2>&1 &
         stayrtr -bind 127.0.0.1:8282 -metrics.addr 127.0.0.1:9847 -checktime=false -cache /tmp/vrps.json >/tmp/rtr.log 2>&1 &
         cp /usr/share/qemu/edk2-arm-vars.fd /tmp/vars.fd
         cp /images/chr-7.25.3-arm64.img /tmp/router.img

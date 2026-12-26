@@ -9,18 +9,7 @@ archive 7.25.3 chr-7.25.3-arm64.img.zip f0919b8123793934fe3975c3fb3945f6f10258a0
 archive 7.25.3 all_packages-arm64-7.25.3.zip 5dd09decf8d20bcbe29d28d517bfed2f526807fe006de2ba50e1634bc2db9a52 \
   zerotier-7.25.3-arm64.npk user-manager-7.25.3-arm64.npk rose-storage-7.25.3-arm64.npk
 echo "26a99c0742a6a0e9d55a9c566ed17be3bca11e1c89920930abfcaa82e86d881a  $cache/chr-7.25.3.img" | shasum -a 256 -c -
-case "$(docker info --format '{{.Architecture}}')" in
-  aarch64|arm64) arch=aarch64; digest=c80b0159b41cf410b2a87cf62676d67a16a537bd7207602b60dd9ce56e14d1f6 ;;
-  amd64|x86_64) arch=x86_64; digest=f1591635849e0aad31f147692b21726da2f49499aae3ece79f8760c92925133a ;;
-  *) exit 1 ;;
-esac
-pkg="telemt-$arch-linux-musl.tar.gz"
-if [ ! -f "$cache/$pkg" ]; then
-  curl -fsSL --retry 3 --proto '=https' -o "$cache/$pkg.part" "https://github.com/telemt/telemt/releases/download/3.5.17/$pkg"
-  mv "$cache/$pkg.part" "$cache/$pkg"
-fi
-echo "$digest  $cache/$pkg" | shasum -a 256 -c -
-chmod a+r "$cache/$pkg" "$cache"/*.img "$cache"/*.npk
+chmod a+r "$cache"/*.img "$cache"/*.npk
 
 lab_compose() {
   docker compose -p "chr-special-$$" -f deployments/chr-lab/special.yaml "$@"
@@ -38,6 +27,8 @@ trap 'lab_compose down -v' EXIT
 lab_compose build router
 lab_compose up -d --no-build
 phase arm
+phase cloud
+phase provider
 # The first boot's SSH connections are complete. Let the real history window elapse.
 start=$(date +%s)
 for port in 2231 2232; do
@@ -65,7 +56,7 @@ phase netbox
 guest env CHR_REHEARSAL=1 bun --no-env-file tests/chr-stable/recovery.ts
 # ARM CHR omits RouterBOARD sections during export. Use x86 for the
 # required full pre-change snapshot before testing a two-VRF rollback.
-lab_compose exec -d router sh -ec 'exec qemu-system-x86_64 -M pc -cpu qemu64 -m 384 -drive file=/images/chr-7.25.3.img,if=virtio,format=raw,snapshot=on -netdev user,id=main,hostfwd=tcp:127.0.0.1:2240-:22 -device virtio-net-pci,netdev=main -netdev user,id=exit -device virtio-net-pci,netdev=exit -display none -monitor none -serial null -serial unix:/tmp/modem.sock,server=on,wait=off'
+lab_compose exec -d router sh -ec 'exec qemu-system-x86_64 -M pc -cpu qemu64 -m 384 -drive file=/images/chr-7.25.3.img,if=virtio,format=raw,snapshot=on -netdev user,id=main,hostfwd=tcp:127.0.0.1:2240-:22,hostfwd=tcp:127.0.0.1:5002-:80 -device virtio-net-pci,netdev=main -netdev user,id=exit -device virtio-net-pci,netdev=exit -display none -monitor none -serial null -serial unix:/tmp/modem.sock,server=on,wait=off'
 guest env CHR_PATHS=1 bun --no-env-file tests/chr-stable/sms.ts
 guest env CHR_PATHS=1 bun --no-env-file tests/chr-stable/paths.ts
 

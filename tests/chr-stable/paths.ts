@@ -46,6 +46,17 @@ assert.match(
   await q('/certificate import file-name=root.crt passphrase=""'),
   /certificates-imported:\s*1/,
 );
+await setup("/ip dns static add name=lab.test address=10.0.2.2");
+await call(
+  "request_letsencrypt_certificate",
+  { dns_name: "router.test", directory_url: "https://lab.test:14000/dir" },
+  /request submitted/,
+);
+await poll(
+  () => q("/certificate print terse proplist=subject-alt-name,acme-status where private-key=yes"),
+  /^(?=[^\r\n]*subject-alt-name=DNS:router\.test\s)(?=[^\r\n]*acme-status=next update)/m,
+  160,
+);
 await call("probe_router_https", { target: "lab" }, /finished/);
 const policy = decode(
   await call(
