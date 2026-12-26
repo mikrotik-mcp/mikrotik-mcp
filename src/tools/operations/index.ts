@@ -13,6 +13,7 @@ import { forecastDhcpExhaustion } from "./forecast-dhcp-exhaustion";
 import { auditHardwareOffload } from "./audit-hardware-offload";
 import { explainBgpPrefix } from "./explain-bgp-prefix";
 import { diagnoseOspfAdjacency } from "./diagnose-ospf-adjacency";
+import { auditVrrpPair } from "./audit-vrrp-pair";
 export const operations: ToolModule = [
   auditRouterosCoverage,
   diffRouterosCapabilities,
@@ -28,4 +29,5 @@ export const operations: ToolModule = [
   auditHardwareOffload,
   explainBgpPrefix,
   diagnoseOspfAdjacency,
+  auditVrrpPair,
 ];

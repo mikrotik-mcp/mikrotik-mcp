@@ -259,3 +259,15 @@ test("diagnose_ospf_adjacency handles scoped evidence", async () => {
   expect(r.mismatches).toEqual(["hello-interval"]);
   expect(JSON.stringify(r)).not.toContain("secret");
 });
+
+test("audit_vrrp_pair handles scoped evidence", async () => {
+  command.mockResolvedValue('[{"master":true}]');
+  const r = await json("audit_vrrp_pair", {
+    members: [
+      { device: "edge", interface: "lan" },
+      { device: "core", interface: "lan" },
+    ],
+    vrid: 5,
+  });
+  expect(r.status).toMatch(/multiple/);
+});

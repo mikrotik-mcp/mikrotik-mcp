@@ -1,6 +1,6 @@
 {
   "version": "7.19.0",
-  "toolCount": 1429,
+  "toolCount": 1430,
   "moduleCount": 196,
   "dashboardCount": 61,
   "modules": [
@@ -96,7 +96,8 @@
         "forecast_dhcp_exhaustion",
         "audit_hardware_offload",
         "explain_bgp_prefix",
-        "diagnose_ospf_adjacency"
+        "diagnose_ospf_adjacency",
+        "audit_vrrp_pair"
       ]
     },
     {

@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "audit_vrrp_pair",
+  "type": "object",
+  "properties": {
+    "members": {
+      "minItems": 2,
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "device": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "interface": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": ["device", "interface"]
+      }
+    },
+    "vrid": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 255
+    },
+    "family": {
+      "default": "ipv4",
+      "type": "string",
+      "enum": ["ipv4", "ipv6"]
+    },
+    "max_skew_seconds": {
+      "default": 5,
+      "type": "number",
+      "minimum": 0,
+      "maximum": 60
+    }
+  },
+  "required": ["members", "vrid"]
+}

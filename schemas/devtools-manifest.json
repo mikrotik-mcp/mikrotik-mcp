@@ -130,7 +130,8 @@
         "forecast_dhcp_exhaustion",
         "audit_hardware_offload",
         "explain_bgp_prefix",
-        "diagnose_ospf_adjacency"
+        "diagnose_ospf_adjacency",
+        "audit_vrrp_pair"
       ]
     },
     {
@@ -3531,6 +3532,14 @@
     },
     {
       "name": "diagnose_ospf_adjacency",
+      "module": "routeros-operations",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "audit_vrrp_pair",
       "module": "routeros-operations",
       "group": "System & Ops",
       "noDevice": false,

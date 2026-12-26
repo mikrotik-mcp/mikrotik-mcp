@@ -19,6 +19,7 @@ description: "Network troubleshooting, coverage measurement and hardware operati
 - [Audit switch hardware offload](#audit_hardware_offload)
 - [Explain BGP prefix visibility](#explain_bgp_prefix)
 - [Diagnose OSPF adjacency](#diagnose_ospf_adjacency)
+- [Audit a VRRP pair](#audit_vrrp_pair)
 
 ## audit_routeros_coverage
 
@@ -220,3 +221,16 @@ Compare v7 OSPF link and neighbor state on two authorized devices. Pass the inte
 | `interface_a` | Yes      | `{"type":"string","minLength":1,"maxLength":128}` |
 | `interface_b` | Yes      | `{"type":"string","minLength":1,"maxLength":128}` |
 | `instance`    | No       | `{"type":"string","minLength":1,"maxLength":128}` |
+
+## audit_vrrp_pair
+
+**Audit a VRRP pair** · Risk: **read**
+
+Compare a VRID and parent interfaces across authorized devices. Require explicit master/backup evidence and bounded timestamp skew before reporting concurrent masters. Compares priority and preemption. No role changes.
+
+| Parameter          | Required | Definition                                                                                                                                                                                                                                   |
+| ------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `members`          | Yes      | `{"minItems":2,"maxItems":8,"type":"array","items":{"type":"object","properties":{"device":{"type":"string","minLength":1,"maxLength":128},"interface":{"type":"string","minLength":1,"maxLength":128}},"required":["device","interface"]}}` |
+| `vrid`             | Yes      | `{"type":"integer","minimum":1,"maximum":255}`                                                                                                                                                                                               |
+| `family`           | No       | `{"default":"ipv4","type":"string","enum":["ipv4","ipv6"]}`                                                                                                                                                                                  |
+| `max_skew_seconds` | No       | `{"default":5,"type":"number","minimum":0,"maximum":60}`                                                                                                                                                                                     |
