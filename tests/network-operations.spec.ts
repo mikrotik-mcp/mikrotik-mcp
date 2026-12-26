@@ -531,3 +531,39 @@ test("simulate_packet handles scoped evidence", async () => {
   expect(v6.trace.status).toBe("blocked");
   expect(command).not.toHaveBeenCalled();
 });
+
+test("trace_round_trip handles scoped evidence", async () => {
+  const { traceRoundTrip, roundTripInput } = await import("../src/paths/round-trip");
+  const { contentSha } = await import("../src/snapshots/format");
+  const body =
+    "/ipv6 address\nadd address=2001:db8:1::1/64 interface=lan\nadd address=2001:db8:2::1/64 interface=wan";
+  const id = "snap_1000_12345678",
+    device = "edge";
+  const input = roundTripInput.parse({
+    snapshots: [{ device, id }],
+    forward: [{ device, ingress: "lan", egress: "wan" }],
+    reverse: [{ device, ingress: "wan", egress: "lan" }],
+    packet: {
+      srcAddress: "2001:db8:1::2",
+      dstAddress: "2001:db8:2::2",
+      protocol: "udp",
+      srcPort: 3000,
+      dstPort: 53,
+    },
+  });
+  const snapshot = {
+    id,
+    device,
+    body,
+    ts: 1000,
+    bytes: body.length,
+    lines: 3,
+    sha: contentSha(body),
+  };
+  expect(traceRoundTrip(input, [snapshot], 1000).status).toBe("modelled");
+  const multi = `${body}\n/ipv6 route\nadd dst-address=::/0 gateway=wan\nadd dst-address=::/0 gateway=lan`;
+  input.packet.dstAddress = "2001:db8:3::2";
+  const r = traceRoundTrip(input, [{ ...snapshot, body: multi, sha: contentSha(multi) }], 1000);
+  expect(r.forward.hops[0]?.candidates).toHaveLength(2);
+  expect(r.status).toBe("unknown");
+});

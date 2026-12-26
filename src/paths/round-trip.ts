@@ -1,3 +1,6 @@
+import { traceV6 } from "../sim/packet-context";
+import { numeric } from "../core/address-interval";
+import { recordsOf, parseExport } from "../policy/parse";
 /** Offline composition of explicit router paths. Never equates a prediction with live delivery. */
 import { z } from "zod";
 import { buildModel } from "../sim/model";
@@ -9,9 +12,16 @@ import { looksLikeError } from "../core/routeros";
 import { contentSha } from "../snapshots/format";
 import type { Snapshot } from "../snapshots/store";
 import type { HopEvidence, PathLeg, RoundTripResult } from "./types";
-import { parseExport } from "../policy/parse";
 
 const hop = z.object({
+  gateway: z
+    .string()
+    .min(1)
+    .max(128)
+    .optional()
+    .describe(
+      "Explicit winning ECMP gateway for a conditional path. Omit to report ambiguous choices.",
+    ),
   device: z.string().min(1).max(128),
   ingress: z.string().min(1).max(128),
   egress: z.string().min(1).max(128),
@@ -24,9 +34,9 @@ export const roundTripInput = z.object({
   forward: z.array(hop).min(1).max(8),
   reverse: z.array(hop).min(1).max(8),
   packet: z.object({
-    srcAddress: z.ipv4(),
-    dstAddress: z.ipv4(),
-    protocol: z.enum(["tcp", "udp", "icmp"]).default("tcp"),
+    srcAddress: z.union([z.ipv4(), z.ipv6()]),
+    dstAddress: z.union([z.ipv4(), z.ipv6()]),
+    protocol: z.enum(["tcp", "udp", "icmp", "icmpv6"]).default("tcp"),
     srcPort: z.number().int().min(1).max(65535).optional(),
     dstPort: z.number().int().min(1).max(65535).optional(),
   }),
@@ -37,6 +47,12 @@ export type RoundTripInput = z.infer<typeof roundTripInput>;
 type Hop = z.infer<typeof hop>;
 /** Validate topology consistency before even looking up snapshot bodies. */
 export function validatePath(input: RoundTripInput): string[] {
+  const v6 = input.packet.srcAddress.includes(":");
+  if (
+    v6 !== input.packet.dstAddress.includes(":") ||
+    input.packet.protocol === (v6 ? "icmp" : "icmpv6")
+  )
+    throw new Error("Mixed address families or ICMP version");
   const devices = [...new Set([...input.forward, ...input.reverse].map((h) => h.device))];
   if (
     new Set(input.snapshots.map((s) => s.device)).size !== input.snapshots.length ||
@@ -86,7 +102,31 @@ function walk(
         "Export is incomplete, has unsupported constructs/dynamic routes, or lacks a declared interface";
       return { status: "unknown", hops: results };
     }
-    const trace = tracePacket({ model, packet: { ...packet, inInterface: h.ingress } });
+    const input = { ...packet, inInterface: h.ingress };
+    let trace = tracePacket({ model, packet: input });
+    if (trace.routing?.outcome === "ecmp") {
+      const winners = trace.routing.candidates;
+      result.candidates = winners.map((r) => r.gateway ?? r.interface ?? r.kind);
+      if (!h.gateway) {
+        result.reason = "ECMP: supply one of the winning gateways to trace a conditional path";
+        return { status: "unknown", hops: results };
+      }
+      const chosen = winners.filter((r) => r.gateway === h.gateway);
+      if (chosen.length !== 1) {
+        result.reason = "Ambiguous or ineligible ECMP gateway";
+        return { status: "unknown", hops: results };
+      }
+      trace = tracePacket({
+        model: {
+          ...model,
+          routes: model.routes.filter((r) => !winners.includes(r) || r === chosen[0]),
+        },
+        packet: input,
+      });
+    } else if (h.gateway && h.gateway !== trace.routing?.gateway) {
+      result.reason = "Declared gateway differs from route";
+      return { status: "unknown", hops: results };
+    }
     const { routing, steps, ...rest } = trace;
     result.trace = {
       ...rest,
@@ -149,6 +189,72 @@ function walk(
   return { status: "modelled", hops: results };
 }
 
+function walk6(
+  hops: Hop[],
+  bodies: Map<string, string>,
+  packet: Omit<SimPacket, "inInterface">,
+): PathLeg {
+  const results: HopEvidence[] = [];
+  for (const [i, h] of hops.entries()) {
+    const text = bodies.get(h.device)!;
+    const result: HopEvidence = {
+      ...h,
+      status: "unknown",
+      reason: "Incomplete IPv6 transit evidence",
+    };
+    results.push(result);
+    const parsed = parseExport(text);
+    const addresses = recordsOf(parsed, "/ipv6/address").filter(
+      (r) => r.fields.disabled !== "yes" && r.fields.disabled !== "true",
+    );
+    if (
+      !addresses.some((r) => r.fields.interface === h.ingress) ||
+      !addresses.some((r) => r.fields.interface === h.egress)
+    )
+      return { status: "unknown", hops: results };
+    const traced = traceV6(text, { ...packet, inInterface: h.ingress }, h.gateway);
+    result.candidates = traced.candidates;
+    result.ipv6_steps = traced.steps;
+    if (traced.path !== "forward") return { status: "unknown", hops: results };
+    if (traced.status !== "modelled") {
+      result.status = traced.status;
+      result.reason = traced.reason;
+      return { status: result.status, hops: results };
+    }
+    if (traced.egress !== h.egress) {
+      result.reason = "IPv6 egress mismatch";
+      return { status: "unknown", hops: results };
+    }
+    const next = hops[i + 1];
+    if (!next && !traced.connected) {
+      result.reason = "Missing final connected network";
+      return { status: "unknown", hops: results };
+    }
+    if (next && traced.gateway !== h.egress) {
+      const gateway = traced.gateway?.split("%")[0];
+      const peer = recordsOf(parseExport(bodies.get(next.device)!), "/ipv6/address");
+      if (
+        !gateway ||
+        !z.ipv6().safeParse(gateway).success ||
+        !peer.some(
+          (r) =>
+            r.fields.interface === next.ingress &&
+            !["yes", "true"].includes(r.fields.disabled ?? "") &&
+            r.fields.address &&
+            z.ipv6().safeParse(r.fields.address.split("/")[0]).success &&
+            numeric(r.fields.address.split("/")[0]!) === numeric(gateway),
+        )
+      ) {
+        result.reason = "IPv6 gateway does not identify next ingress";
+        return { status: "unknown", hops: results };
+      }
+    }
+    result.status = "modelled";
+    result.reason = "IPv6 static path agrees with declared egress";
+  }
+  return { status: "modelled", hops: results };
+}
+
 /** Both directions are conditional predictions; even a complete model is not a connectivity test. */
 export function traceRoundTrip(
   raw: RoundTripInput,
@@ -207,7 +313,11 @@ export function traceRoundTrip(
       return [s.device, model] as const;
     }),
   );
-  const forward = walk(input.forward, models, { ...input.packet, connectionState: "new" });
+  const v6 = input.packet.srcAddress.includes(":");
+  const bodies = new Map(selected.map((s) => [s.device, s.body]));
+  const leg = (path: Hop[], packet: Omit<SimPacket, "inInterface">) =>
+    v6 ? walk6(path, bodies, packet) : walk(path, models, packet);
+  const forward = leg(input.forward, { ...input.packet, connectionState: "new" });
   // Never synthesize a valid return tuple after an unknown/NAT outbound path.
   const asymmetricNewRouter = input.reverse.find(
     (h) => !input.forward.some((f) => f.device === h.device),
@@ -227,7 +337,7 @@ export function traceRoundTrip(
               },
             ],
           }
-        : walk(input.reverse, models, {
+        : leg(input.reverse, {
             srcAddress: input.packet.dstAddress,
             dstAddress: input.packet.srcAddress,
             protocol: input.packet.protocol,
@@ -251,7 +361,7 @@ export function traceRoundTrip(
     assumptions: [
       "Explicit adjacent hops are operator-declared links, not discovered or probed links.",
       "Return leg assumes a replying endpoint and established conntrack on each router; no handshake or conntrack was observed.",
-      "IPv4 static routed transit only. NAT, dynamic routing, unsupported constructs and incomplete paths stop with UNKNOWN.",
+      "Static routed transit only. ECMP gateway selection is conditional on the declared branch. NAT, dynamic routing, unsupported constructs and incomplete paths stop with UNKNOWN.",
       "Snapshot freshness bounds do not prove that configuration or route liveness stayed unchanged.",
     ],
     provenance: selected.map((s) => ({

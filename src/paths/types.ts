@@ -3,6 +3,8 @@ import type { TraceResult } from "../sim/trace";
 
 export type PathStatus = "modelled" | "blocked" | "unknown";
 export interface HopEvidence {
+  candidates?: string[];
+  ipv6_steps?: { line: number; index: number; action: string; chain: string }[];
   device: string;
   ingress: string;
   egress: string;

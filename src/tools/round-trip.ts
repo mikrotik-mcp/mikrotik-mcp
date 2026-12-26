@@ -12,7 +12,7 @@ export const roundTripTools: ToolModule = [
     title: "Model a Multi-Router Round Trip",
     annotations: READ,
     description:
-      "Trace an explicit IPv4 forward and reverse transit path across up to eight routers using exact saved snapshot IDs. Shows per-hop firewall/routing evidence, declared asymmetry and snapshot provenance. All devices are authorized before snapshot lookup. Static no-NAT scope: NAT, dynamic routing, incomplete evidence and unmodelled constructs stop with UNKNOWN. Freshness/skew checks are enforced. No network requests or router writes. MODELLED never means live connectivity; the return leg assumes established conntrack and a replying host.",
+      "Trace an explicit IPv4 or IPv6 forward and reverse transit path across up to eight routers using exact saved snapshot IDs. For ECMP, omit gateway to see alternatives or specify the winning gateway per hop to model that branch. Shows per-hop firewall/routing evidence, declared asymmetry and snapshot provenance. All devices are authorized before snapshot lookup. Static no-NAT scope: NAT, dynamic routing, incomplete evidence and unmodelled constructs stop with UNKNOWN. Freshness/skew checks are enforced. No network requests or router writes. MODELLED never means live connectivity; the return leg assumes established conntrack and a replying host.",
     inputSchema: roundTripInput.shape,
     async handler(a, ctx) {
       const input = roundTripInput.parse(a);
