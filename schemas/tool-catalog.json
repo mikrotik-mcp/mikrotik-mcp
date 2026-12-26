@@ -18419,6 +18419,24 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "mac_address": {
+            "type": "string",
+            "format": "mac",
+            "pattern": "^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+          },
+          "address": {
+            "type": "string",
+            "format": "ipv4",
+            "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+          },
+          "email": {
+            "type": "string",
+            "minLength": 1
+          },
+          "routes": {
+            "type": "string",
+            "minLength": 1
+          },
           "id": {
             "type": "string",
             "pattern": "^\\*[0-9A-Fa-f]+$"

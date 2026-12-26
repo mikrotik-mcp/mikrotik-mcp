@@ -418,6 +418,11 @@ export const hotspotBuilderTools: ToolModule = [
     description:
       "Set a user profile, server, byte quota or uptime limit. A quota of zero removes that byte limit. Does not change credentials. Confirm a fresh stable .id. Only supplied properties change. Clear the comment with unset.",
     inputSchema: {
+      mac_address: z.mac().optional(),
+      address: z.ipv4().optional(),
+      email: z.string().trim().min(1).optional(),
+      routes: z.string().trim().min(1).optional(),
+
       id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
       confirm: z.boolean(),
       unset: z.array(z.literal("comment")).max(1).optional(),
@@ -440,6 +445,11 @@ export const hotspotBuilderTools: ToolModule = [
 
       const cmd = new Cmd("/ip hotspot user set").set("numbers", a.id);
       const before = cmd.build();
+      cmd
+        .opt("mac-address", a.mac_address)
+        .opt("address", a.address)
+        .opt("email", a.email)
+        .opt("routes", a.routes);
       if (a.profile !== undefined) cmd.set("profile", a.profile);
       if (a.server !== undefined) cmd.set("server", a.server);
       if (a.limit_bytes_in !== undefined) cmd.set("limit-bytes-in", a.limit_bytes_in);

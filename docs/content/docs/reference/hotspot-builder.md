@@ -103,6 +103,10 @@ Set a user profile, server, byte quota or uptime limit. A quota of zero removes 
 
 | Parameter           | Required | Definition                                                                                                                                                                        |
 | ------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mac_address`       | No       | `{"type":"string","format":"mac","pattern":"^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$\|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"}`                                                                 |
+| `address`           | No       | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}`      |
+| `email`             | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `routes`            | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
 | `id`                | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                                 |
 | `confirm`           | Yes      | `{"type":"boolean"}`                                                                                                                                                              |
 | `unset`             | No       | `{"maxItems":1,"type":"array","items":{"type":"string","const":"comment"}}`                                                                                                       |

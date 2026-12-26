@@ -706,3 +706,8 @@ test("add_hotspot_user refuses unconfirmed writes", async () => {
   ).toContain("Error:");
   expect(command).not.toHaveBeenCalled();
 });
+
+test("update_hotspot_user builds the requested command", async () => {
+  await run("update_hotspot_user", { id: "*A", confirm: true, address: "192.0.2.1" });
+  expect(issued()).toContain("address=192.0.2.1");
+});
