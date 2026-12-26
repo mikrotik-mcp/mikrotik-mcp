@@ -3,6 +3,14 @@
   "title": "create_ipsec_policy",
   "type": "object",
   "properties": {
+    "ipsec_protocols": {
+      "type": "string",
+      "minLength": 1
+    },
+    "place_before": {
+      "type": "string",
+      "pattern": "^\\*[0-9A-Fa-f]+$"
+    },
     "peer": {
       "description": "Peer name this policy applies to",
       "type": "string"

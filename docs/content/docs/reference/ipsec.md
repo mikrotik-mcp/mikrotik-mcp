@@ -285,25 +285,27 @@ Removes an IPsec phase-2 proposal (`/ip ipsec proposal remove`) by exact name. E
 
 Creates an IPsec policy (`/ip ipsec policy add`) — the traffic selector that decides which source/destination subnet pairs are encrypted, discarded, or passed through, and how (tunnel vs transport mode, which peer and proposal to use). A policy is the glue between traffic and a configured peer+proposal; for the peer endpoint use create_ipsec_peer, for ESP/AH algorithms use create_ipsec_proposal. action accepts 'encrypt' (default), 'discard', or 'none'; tunnel=true enables tunnel mode (site-to-site VPN); set template=true for a policy template used with generate_policy on the identity (road-warrior / dynamic-IP clients). src_address and dst_address are CIDR subnets, e.g. '10.0.0.0/24'. Returns the full policy table detail after creation.
 
-| Parameter        | Required | Definition                                                                           |
-| ---------------- | -------- | ------------------------------------------------------------------------------------ |
-| `peer`           | No       | Peer name this policy applies to `{"type":"string"}`                                 |
-| `src_address`    | No       | Source subnet, e.g. '10.0.0.0/24' `{"type":"string"}`                                |
-| `src_port`       | No       | Source port to match (0 = any) `{"type":"integer","minimum":1,"maximum":65535}`      |
-| `dst_address`    | No       | Destination subnet, e.g. '10.0.1.0/24' `{"type":"string"}`                           |
-| `dst_port`       | No       | Destination port to match (0 = any) `{"type":"integer","minimum":1,"maximum":65535}` |
-| `protocol`       | No       | `{"type":"string"}`                                                                  |
-| `action`         | No       | `{"default":"encrypt","type":"string","enum":["encrypt","discard","none"]}`          |
-| `level`          | No       | `{"type":"string","enum":["require","unique","use"]}`                                |
-| `proposal`       | No       | Phase-2 proposal name `{"type":"string"}`                                            |
-| `tunnel`         | No       | Tunnel mode (vs transport) `{"default":true,"type":"boolean"}`                       |
-| `sa_src_address` | No       | `{"type":"string"}`                                                                  |
-| `sa_dst_address` | No       | `{"type":"string"}`                                                                  |
-| `priority`       | No       | Policy ordering priority `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
-| `template`       | No       | Policy template (for dynamic policies) `{"type":"boolean"}`                          |
-| `group`          | No       | Policy template group (when template=true) `{"type":"string"}`                       |
-| `comment`        | No       | `{"type":"string"}`                                                                  |
-| `disabled`       | No       | `{"default":false,"type":"boolean"}`                                                 |
+| Parameter         | Required | Definition                                                                           |
+| ----------------- | -------- | ------------------------------------------------------------------------------------ |
+| `ipsec_protocols` | No       | `{"type":"string","minLength":1}`                                                    |
+| `place_before`    | No       | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                    |
+| `peer`            | No       | Peer name this policy applies to `{"type":"string"}`                                 |
+| `src_address`     | No       | Source subnet, e.g. '10.0.0.0/24' `{"type":"string"}`                                |
+| `src_port`        | No       | Source port to match (0 = any) `{"type":"integer","minimum":1,"maximum":65535}`      |
+| `dst_address`     | No       | Destination subnet, e.g. '10.0.1.0/24' `{"type":"string"}`                           |
+| `dst_port`        | No       | Destination port to match (0 = any) `{"type":"integer","minimum":1,"maximum":65535}` |
+| `protocol`        | No       | `{"type":"string"}`                                                                  |
+| `action`          | No       | `{"default":"encrypt","type":"string","enum":["encrypt","discard","none"]}`          |
+| `level`           | No       | `{"type":"string","enum":["require","unique","use"]}`                                |
+| `proposal`        | No       | Phase-2 proposal name `{"type":"string"}`                                            |
+| `tunnel`          | No       | Tunnel mode (vs transport) `{"default":true,"type":"boolean"}`                       |
+| `sa_src_address`  | No       | `{"type":"string"}`                                                                  |
+| `sa_dst_address`  | No       | `{"type":"string"}`                                                                  |
+| `priority`        | No       | Policy ordering priority `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
+| `template`        | No       | Policy template (for dynamic policies) `{"type":"boolean"}`                          |
+| `group`           | No       | Policy template group (when template=true) `{"type":"string"}`                       |
+| `comment`         | No       | `{"type":"string"}`                                                                  |
+| `disabled`        | No       | `{"default":false,"type":"boolean"}`                                                 |
 
 ## list_ipsec_policies
 

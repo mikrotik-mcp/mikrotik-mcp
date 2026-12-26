@@ -675,3 +675,9 @@ test("update_ppp_profile builds the requested command", async () => {
   expect(issued()).toContain("interface-list=clients");
   expect(issued()).toContain("use-ipv6=yes");
 });
+
+test("create_ipsec_policy builds the requested command", async () => {
+  await run("create_ipsec_policy", { ipsec_protocols: "esp", place_before: "*1" });
+  expect(issued()).toContain("ipsec-protocols=esp");
+  expect(issued()).toContain("place-before=*1");
+});

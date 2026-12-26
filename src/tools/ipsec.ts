@@ -760,6 +760,12 @@ export const ipsecTools: ToolModule = [
       " src_address and dst_address are CIDR subnets, e.g. '10.0.0.0/24'." +
       " Returns the full policy table detail after creation.",
     inputSchema: {
+      ipsec_protocols: z.string().trim().min(1).optional(),
+      place_before: z
+        .string()
+        .regex(/^\*[0-9A-Fa-f]+$/)
+        .optional(),
+
       peer: z.string().optional().describe("Peer name this policy applies to"),
       src_address: z.string().optional().describe("Source subnet, e.g. '10.0.0.0/24'"),
       src_port: portNumber().optional().describe("Source port to match (0 = any)"),
@@ -796,6 +802,8 @@ export const ipsecTools: ToolModule = [
         .opt("priority", a.priority)
         .bool("template", a.template)
         .opt("group", a.group)
+        .opt("ipsec-protocols", a.ipsec_protocols)
+        .opt("place-before", a.place_before)
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)
         .build();
