@@ -68,3 +68,21 @@ test("diff_routeros_capabilities handles scoped evidence", async () => {
   expect(r.changes[1].status).toBe("unobserved");
   expect(command).not.toHaveBeenCalled();
 });
+
+test("audit_vlan_path handles scoped evidence", async () => {
+  command
+    .mockResolvedValueOnce('[{"vlan-ids":"100-130","untagged":"p"}]')
+    .mockResolvedValueOnce('[{"interface":"p","pvid":1}]');
+  const r = await json("audit_vlan_path", {
+    vlan_id: 120,
+    hops: [{ device: "edge", bridge: "br", port: "p", mode: "untagged" }],
+  });
+  expect(r.hops[0].problems).toEqual(["PVID"]);
+  expect(r.first_mismatch).toBe(0);
+  await expect(
+    run("audit_vlan_path", {
+      vlan_id: 1,
+      hops: [{ device: "absent", bridge: "br", port: "p", mode: "tagged" }],
+    }),
+  ).rejects.toThrow();
+});

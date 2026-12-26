@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "audit_vlan_path",
+  "type": "object",
+  "properties": {
+    "vlan_id": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4094
+    },
+    "management_vlan": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4094
+    },
+    "hops": {
+      "minItems": 1,
+      "maxItems": 24,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "device": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "bridge": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "port": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "mode": {
+            "type": "string",
+            "enum": ["tagged", "untagged"]
+          },
+          "stp_state": {
+            "description": "Observed bridge monitor state",
+            "type": "string",
+            "enum": ["forwarding", "blocking", "discarding"]
+          }
+        },
+        "required": ["device", "bridge", "port", "mode"]
+      }
+    }
+  },
+  "required": ["vlan_id", "hops"]
+}

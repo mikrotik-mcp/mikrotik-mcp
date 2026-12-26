@@ -1,6 +1,6 @@
 {
   "version": "7.19.0",
-  "toolCount": 1417,
+  "toolCount": 1418,
   "moduleCount": 196,
   "dashboardCount": 61,
   "modules": [
@@ -82,7 +82,7 @@
     },
     {
       "slug": "routeros-operations",
-      "tools": ["audit_routeros_coverage", "diff_routeros_capabilities"]
+      "tools": ["audit_routeros_coverage", "diff_routeros_capabilities", "audit_vlan_path"]
     },
     {
       "slug": "network-lab",
