@@ -359,3 +359,8 @@ test("create_nat_rule builds the requested command", async () => {
   });
   expect(issued()).toContain("dst-limit=");
 });
+
+test("update_nat_rule builds the requested command", async () => {
+  await run("update_nat_rule", { rule_id: "*A", dst_limit: "10/1s,5,dst-address" });
+  expect(issued()).toContain("dst-limit=");
+});

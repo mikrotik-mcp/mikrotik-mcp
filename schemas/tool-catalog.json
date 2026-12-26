@@ -28836,6 +28836,45 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "dst_limit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ingress_priority": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ipv4_options": {
+            "type": "string",
+            "minLength": 1
+          },
+          "randomise_ports": {
+            "type": "boolean"
+          },
+          "same_not_by_dst": {
+            "type": "boolean"
+          },
+          "realm": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tos": {
+            "type": "string",
+            "minLength": 1
+          },
+          "socks5_port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "socks5_server": {
+            "type": "string",
+            "minLength": 1
+          },
+          "socksify_service": {
+            "type": "string",
+            "minLength": 1
+          },
           "unset": {
             "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
             "type": "array",

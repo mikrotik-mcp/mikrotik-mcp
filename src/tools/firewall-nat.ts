@@ -64,6 +64,16 @@ async function updateNatRule(
     tcp_flags?: string;
     tcp_mss?: string;
     packet_size?: string;
+    dst_limit?: string;
+    ingress_priority?: string;
+    ipv4_options?: string;
+    randomise_ports?: boolean;
+    same_not_by_dst?: boolean;
+    realm?: string;
+    tos?: string;
+    socks5_port?: number;
+    socks5_server?: string;
+    socksify_service?: string;
     limit?: string;
     nth?: string;
     psd?: string;
@@ -133,6 +143,18 @@ async function updateNatRule(
   put("tcp-flags", a.tcp_flags);
   put("tcp-mss", a.tcp_mss);
   put("packet-size", a.packet_size);
+  put("dst-limit", a.dst_limit);
+  put("ingress-priority", a.ingress_priority);
+  put("ipv4-options", a.ipv4_options);
+  if (a.randomise_ports !== undefined)
+    updates.push(`randomise-ports=${a.randomise_ports ? "yes" : "no"}`);
+  if (a.same_not_by_dst !== undefined)
+    updates.push(`same-not-by-dst=${a.same_not_by_dst ? "yes" : "no"}`);
+  put("realm", a.realm);
+  put("tos", a.tos);
+  if (a.socks5_port !== undefined) updates.push(`socks5-port=${quoteValue(a.socks5_port)}`);
+  put("socks5-server", a.socks5_server);
+  put("socksify-service", a.socksify_service);
   put("limit", a.limit);
   put("nth", a.nth);
   put("psd", a.psd);
@@ -541,6 +563,17 @@ export const firewallNatTools: ToolModule = [
       'to_ports: single port or range e.g. "8080" or "8080-8090". ' +
       'Pass "" to clear an optional field.',
     inputSchema: {
+      dst_limit: z.string().trim().min(1).optional(),
+      ingress_priority: z.string().trim().min(1).optional(),
+      ipv4_options: z.string().trim().min(1).optional(),
+      randomise_ports: z.boolean().optional(),
+      same_not_by_dst: z.boolean().optional(),
+      realm: z.string().trim().min(1).optional(),
+      tos: z.string().trim().min(1).optional(),
+      socks5_port: z.number().int().min(1).max(65535).optional(),
+      socks5_server: z.string().trim().min(1).optional(),
+      socksify_service: z.string().trim().min(1).optional(),
+
       unset: unsetProperties,
       rule_id: z.string(),
       chain: z.string().optional(),
