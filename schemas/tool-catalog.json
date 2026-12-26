@@ -29086,13 +29086,52 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "in_bridge_port": {
+            "type": "string",
+            "minLength": 1
+          },
+          "in_bridge_port_list": {
+            "type": "string",
+            "minLength": 1
+          },
+          "out_bridge_port": {
+            "type": "string",
+            "minLength": 1
+          },
+          "out_bridge_port_list": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tos": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tls_host": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ingress_priority": {
+            "type": "string",
+            "minLength": 1
+          },
+          "realm": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sniff_id": {
+            "type": "string",
+            "minLength": 1
+          },
           "chain": {
             "type": "string",
-            "enum": ["prerouting", "input", "forward", "output", "postrouting"]
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Built-in or custom chain name"
           },
           "action": {
             "type": "string",
             "enum": [
+              "strip-ipv4-options",
               "accept",
               "add-dst-to-address-list",
               "add-src-to-address-list",

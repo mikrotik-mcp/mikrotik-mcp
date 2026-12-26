@@ -207,8 +207,19 @@ export const firewallMangleTools: ToolModule = [
       "place_before accepts a rule number or ID (*N) to control insertion position. " +
       "Returns the created rule's detail including its `.id`.",
     inputSchema: {
-      chain: z.enum(["prerouting", "input", "forward", "output", "postrouting"]),
+      in_bridge_port: z.string().trim().min(1).optional(),
+      in_bridge_port_list: z.string().trim().min(1).optional(),
+      out_bridge_port: z.string().trim().min(1).optional(),
+      out_bridge_port_list: z.string().trim().min(1).optional(),
+      tos: z.string().trim().min(1).optional(),
+      tls_host: z.string().trim().min(1).optional(),
+      ingress_priority: z.string().trim().min(1).optional(),
+      realm: z.string().trim().min(1).optional(),
+      sniff_id: z.string().trim().min(1).optional(),
+
+      chain: z.string().trim().min(1).max(64).describe("Built-in or custom chain name"),
       action: z.enum([
+        "strip-ipv4-options",
         "accept",
         "add-dst-to-address-list",
         "add-src-to-address-list",
@@ -365,6 +376,15 @@ export const firewallMangleTools: ToolModule = [
         .bool("fragment", a.fragment)
         .opt("icmp-options", a.icmp_options)
         .opt("ipv4-options", a.ipv4_options)
+        .opt("in-bridge-port", a.in_bridge_port)
+        .opt("in-bridge-port-list", a.in_bridge_port_list)
+        .opt("out-bridge-port", a.out_bridge_port)
+        .opt("out-bridge-port-list", a.out_bridge_port_list)
+        .opt("tos", a.tos)
+        .opt("tls-host", a.tls_host)
+        .opt("ingress-priority", a.ingress_priority)
+        .opt("realm", a.realm)
+        .opt("sniff-id", a.sniff_id)
         .opt("limit", a.limit)
         .opt("dst-limit", a.dst_limit)
         .opt("content", a.content)
