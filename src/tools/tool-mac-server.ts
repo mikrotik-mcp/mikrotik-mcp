@@ -143,7 +143,7 @@ export const macServerTools: ToolModule = [
     title: "List Active MAC-Telnet Sessions",
     annotations: READ,
     description:
-      "List active MAC-Telnet sessions (`/tool mac-server session`). Shows currently " +
+      "List active MAC-Telnet sessions (`/tool mac-server sessions`). Shows currently " +
       "connected MAC-Telnet clients — useful for auditing who has Layer-2 terminal access " +
       "to the router without an IP. Optionally filter by `interface_filter` (interface name " +
       "string). Distinct from MAC-Winbox connections (managed via `get_mac_winbox`/ " +
@@ -157,7 +157,7 @@ export const macServerTools: ToolModule = [
       if (a.interface_filter) filters.push(`interface=${quoted(a.interface_filter)}`);
 
       const result = await executeMikrotikCommand(
-        `/tool mac-server session print${whereClause(filters)}`,
+        `/tool mac-server sessions print${whereClause(filters)}`,
         ctx,
       );
       return isEmpty(result)

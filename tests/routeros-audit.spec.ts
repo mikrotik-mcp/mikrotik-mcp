@@ -1154,3 +1154,8 @@ test("update_system_lcd probes before writing and keeps PIN responses private", 
   await run("update_system_lcd", { enabled: false });
   expect(issued()).toContain("/system lcd set enabled=no");
 });
+
+test("list_mac_server_sessions uses the full menu and a quoted interface", async () => {
+  await run("list_mac_server_sessions", { interface_filter: "guest port" });
+  expect(issued()).toContain('/tool mac-server sessions print where interface="guest port"');
+});

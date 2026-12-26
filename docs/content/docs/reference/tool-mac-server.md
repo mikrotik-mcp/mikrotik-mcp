@@ -74,7 +74,7 @@ Enable or disable the MAC-ping server (`/tool mac-server ping set`). Toggles whe
 
 **List Active MAC-Telnet Sessions** · Risk: **read**
 
-List active MAC-Telnet sessions (`/tool mac-server session`). Shows currently connected MAC-Telnet clients — useful for auditing who has Layer-2 terminal access to the router without an IP. Optionally filter by `interface_filter` (interface name string). Distinct from MAC-Winbox connections (managed via `get_mac_winbox`/ `update_mac_winbox`). Returns all active session entries or a no-sessions message.
+List active MAC-Telnet sessions (`/tool mac-server sessions`). Shows currently connected MAC-Telnet clients — useful for auditing who has Layer-2 terminal access to the router without an IP. Optionally filter by `interface_filter` (interface name string). Distinct from MAC-Winbox connections (managed via `get_mac_winbox`/ `update_mac_winbox`). Returns all active session entries or a no-sessions message.
 
 | Parameter          | Required | Definition          |
 | ------------------ | -------- | ------------------- |
