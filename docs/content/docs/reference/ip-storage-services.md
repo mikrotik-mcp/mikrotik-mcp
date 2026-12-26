@@ -14,6 +14,7 @@ description: "SMB file sharing, TFTP provisioning server, and DLNA media server 
 - [Remove TFTP Server Rule](#remove_tftp_rule)
 - [Get DLNA Media Server Settings & Shares](#get_media_settings)
 - [Update DLNA Media Server Settings](#update_media_settings)
+- [Add media share](#add_media_share)
 
 ## get_smb_settings
 
@@ -114,3 +115,20 @@ Configures DLNA media server settings (`/ip media settings set`).
 | ----------- | -------- | -------------------- |
 | `enabled`   | No       | `{"type":"boolean"}` |
 | `interface` | No       | `{"type":"string"}`  |
+
+## add_media_share
+
+**Add media share** · Risk: **dangerous**
+
+Add one DLNA share. Review the directory, local interface and permitted client before confirming (/ip media add). Confirm the target. Refresh before retrying an unverified write.
+
+| Parameter          | Required | Definition                                                                                                                                                                        |
+| ------------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `path`             | Yes      | `{"type":"string","minLength":1,"maxLength":255}`                                                                                                                                 |
+| `interface`        | Yes      | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `friendly_name`    | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `allowed_ip`       | No       | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}`      |
+| `allowed_hostname` | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `disabled`         | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `confirm`          | Yes      | Set true after reviewing the target and impact `{"type":"boolean"}`                                                                                                               |
+| `reason`           | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |

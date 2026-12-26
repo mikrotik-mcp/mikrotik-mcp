@@ -1,3 +1,4 @@
+import { rowOperation } from "./_row-operation";
 /** IP Storage & Media Services — `/ip smb`, `/ip tftp`, and `/ip media`. */
 import { isRouterOS6 } from "../core/routeros-v6";
 import { z } from "zod";
@@ -212,6 +213,31 @@ export const ipStorageServicesTools: ToolModule = [
       if (looksLikeError(result)) return `Failed to update media settings: ${result}`;
       const details = await executeMikrotikCommand("/ip media settings print", ctx);
       return `Media settings updated successfully:\n\n${details}`;
+    },
+  }),
+  rowOperation({
+    name: "add_media_share",
+    title: "Add media share",
+    path: "/ip media",
+    operation: "add",
+    description:
+      "Add one DLNA share. Review the directory, local interface and permitted client before confirming",
+    fields: {
+      path: z
+        .string()
+        .trim()
+        .min(1)
+        .max(255)
+        .refine(
+          (v) =>
+            !v.startsWith("/") &&
+            !v.split("/").some((part) => !part || part === ".." || part === "."),
+        ),
+      interface: z.string().trim().min(1),
+      friendly_name: z.string().trim().min(1).optional(),
+      allowed_ip: z.ipv4().optional(),
+      allowed_hostname: z.string().trim().min(1).optional(),
+      disabled: z.boolean().optional(),
     },
   }),
 ];

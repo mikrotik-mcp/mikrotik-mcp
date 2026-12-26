@@ -760,7 +760,8 @@
         "add_tftp_rule",
         "remove_tftp_rule",
         "get_media_settings",
-        "update_media_settings"
+        "update_media_settings",
+        "add_media_share"
       ]
     },
     {
@@ -6215,6 +6216,14 @@
     },
     {
       "name": "update_media_settings",
+      "module": "ip-storage-services",
+      "group": "Services",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "add_media_share",
       "module": "ip-storage-services",
       "group": "Services",
       "noDevice": false,

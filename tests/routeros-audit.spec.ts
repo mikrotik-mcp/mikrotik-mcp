@@ -953,3 +953,20 @@ test("manage_zerotier_peer_hint requires a stable ID for removal", async () => {
   );
   expect(issued()).toBe("");
 });
+
+test("add_media_share builds the requested command", async () => {
+  command.mockResolvedValueOnce("*F");
+  await run("add_media_share", { confirm: true, path: "usb/photos", interface: "bridge" });
+  expect(issued()).toContain("path=usb/photos");
+});
+
+test("add_media_share refuses unconfirmed writes", async () => {
+  expect(
+    await run("add_media_share", {
+      path: "usb/photos",
+      interface: "bridge",
+      confirm: false,
+    }),
+  ).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+});
