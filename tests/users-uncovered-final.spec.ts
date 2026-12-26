@@ -6,7 +6,7 @@ const command = vi.hoisted(() => vi.fn<(text: string) => Promise<string>>());
 vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: command }));
 vi.mock("../src/core/runtime", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/core/runtime")>()),
-  getDevice: () => ({ username: "admin" }),
+  getDevice: () => ({ username: "admin+ct" }),
 }));
 const ctx: ToolContext = { device: "fixture", info: vi.fn(), error: vi.fn() };
 const run = (name: string, args: Record<string, unknown> = {}) => {
@@ -62,10 +62,19 @@ test("active sessions, disconnection and export report router responses", async 
     expect(await run("disconnect_user", args)).toContain("Skipped");
   }
   command.mockResolvedValueOnce("removed");
-  expect(await run("disconnect_user", args)).toContain("disconnected successfully");
+  expect(await run("disconnect_user", args)).toContain("Logout requested");
   const script = command.mock.calls.at(-1)![0];
-  for (const value of [...Object.values(args), "admin", '/user active remove ($row->".id")'])
+  for (const value of [
+    ...Object.values(args),
+    "admin",
+    '/user active request-logout numbers=($row->".id")',
+  ])
     expect(script).toContain(value);
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("0");
+  expect(await run("disconnect_user", args)).toContain("no longer active");
+  expect(command.mock.calls.at(-1)?.[0]).toBe("/user active print count-only where .id=*A");
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(await run("disconnect_user", args)).toMatchObject({ isError: true });
   expect(await run("export_user_config")).toContain("user_config.rsc");
   command.mockResolvedValueOnce("saved");
   expect(await run("export_user_config", { filename: "backup" })).toContain("Export result: saved");

@@ -1,12 +1,12 @@
+/** Users, user groups, active sessions, and SSH keys — `/user`. */
 import {
+  defineTool,
   DANGEROUS,
   WRITE_IDEMPOTENT,
   WRITE,
   READ,
   DESTRUCTIVE,
-  defineTool,
 } from "../core/registry";
-/** Users, user groups, active sessions, and SSH keys — `/user`. */
 import { parseItemId } from "./_resolve-rule-id";
 import { getDevice } from "../core/runtime";
 import { z } from "zod";
@@ -466,7 +466,7 @@ export const userTools: ToolModule = [
     title: "Disconnect Active User Session",
     annotations: DESTRUCTIVE,
     description:
-      "Forcibly terminate an active user session (`/user active remove <user_id>`). " +
+      "Request logout of an active user session (`/user active request-logout`). " +
       "Supply .id, address and when from get_active_users. Skips changed sessions and protects all sessions of the MCP management account. " +
       "Does NOT delete the user account — to delete the account use `remove_user`. To prevent future logins without deleting use `disable_user`.",
     inputSchema: {
@@ -475,7 +475,8 @@ export const userTools: ToolModule = [
       expected_when: z.string().min(1),
     },
     async handler(a, ctx) {
-      const account = getDevice(ctx.device).username;
+      // RouterOS strips terminal options (e.g. +ct) from /user active names.
+      const account = getDevice(ctx.device).username.split("+")[0];
       // Check inside the same command as removal to avoid an SSH round trip between them.
       const cmd = new Cmd(
         ':local outcome "missing"; :foreach row in=[/user active print as-value] do={',
@@ -486,18 +487,25 @@ export const userTools: ToolModule = [
           `:if (([:tostr ($row->"address")] = ${quoted(a.expected_address)}) && ([:tostr ($row->"when")] = ${quoted(a.expected_when)})) do={`,
         )
         .raw(
-          '/user active remove ($row->".id"); :set outcome "removed"} else={:set outcome "changed"}}}}; :put $outcome',
+          '/user active request-logout numbers=($row->".id"); :set outcome "removed"} else={:set outcome "changed"}}}}; :put $outcome',
         )
         .build();
       const result = (await executeMikrotikCommand(`{ ${cmd} }`, ctx)).trim();
       if (["missing", "changed", "protected"].includes(result))
         return `Skipped session ${a.user_id}: ${result}.`;
+      // request-logout can end the RouterOS script before :put. Reconcile
+      // the original session ID without ever retrying the disconnect.
+      if (!result) {
+        const check = new Cmd("/user active print count-only where").set(".id", a.user_id);
+        if ((await executeMikrotikCommand(check.build(), ctx)).trim() === "0")
+          return `User session ${a.user_id} is no longer active.`;
+      }
       if (result !== "removed")
         return {
           isError: true,
           text: "Failed to disconnect session. Check get_active_users before retrying.",
         };
-      return `User session ${a.user_id} disconnected successfully.`;
+      return `Logout requested for user session ${a.user_id}. Verify with get_active_users.`;
     },
   }),
 

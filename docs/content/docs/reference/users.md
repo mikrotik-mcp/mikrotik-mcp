@@ -182,7 +182,7 @@ No tool-specific parameters.
 
 **Disconnect Active User Session** · Risk: **destructive**
 
-Forcibly terminate an active user session (`/user active remove <user_id>`). Supply .id, address and when from get_active_users. Skips changed sessions and protects all sessions of the MCP management account. Does NOT delete the user account — to delete the account use `remove_user`. To prevent future logins without deleting use `disable_user`.
+Request logout of an active user session (`/user active request-logout`). Supply .id, address and when from get_active_users. Skips changed sessions and protects all sessions of the MCP management account. Does NOT delete the user account — to delete the account use `remove_user`. To prevent future logins without deleting use `disable_user`.
 
 | Parameter          | Required | Definition                                     |
 | ------------------ | -------- | ---------------------------------------------- |
