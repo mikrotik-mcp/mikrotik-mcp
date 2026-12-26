@@ -14,6 +14,7 @@ import { createContext } from "../src/core/context";
 import { Cmd } from "../src/core/routeros";
 import { getConfig, setConfig } from "../src/core/runtime";
 import { MikroTikSSHClient } from "../src/ssh/client";
+import { workspaceStore } from "../src/workspaces/store";
 import { beginRollout } from "../src/rollout/model";
 import { createDeviceExecutor, runRollout } from "../src/rollout/runner";
 import { newRolloutId, putRollout } from "../src/rollout/session";
@@ -228,16 +229,22 @@ async function migrate(q: Query, p: Query, call: Call) {
       /labcopy/,
     ),
   );
-  const count = "/interface bridge print count-only where name=labcopy";
-  await call(
-    "apply_router_migration",
-    { id, mode: "stage", confirm: true, acknowledgeManual: true },
-    /status: staged/,
-  );
-  expect(await q(count)).toBe("1");
-  await call("undo_router_migration", { id, confirm: true }, /status: undone/);
-  expect(await q(count)).toBe("0");
-  expect(await p(count)).toBe("1");
+  const store = await workspaceStore();
+  try {
+    const count = "/interface bridge print count-only where name=labcopy";
+    await call(
+      "apply_router_migration",
+      { id, mode: "stage", confirm: true, acknowledgeManual: true },
+      /status: staged/,
+    );
+    expect(await q(count)).toBe("1");
+    await call("undo_router_migration", { id, confirm: true }, /status: undone/);
+    expect(await q(count)).toBe("0");
+    expect(await p(count)).toBe("1");
+  } finally {
+    // Undo retains the plan, but the next single-router fixture has no peer profile.
+    store.delete("migration", id, "chr");
+  }
 }
 
 async function routing(q: Query, p: Query, call: Call) {
