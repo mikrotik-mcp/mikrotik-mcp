@@ -26,6 +26,14 @@ export const ipv6DhcpClientTools: ToolModule = [
       "        e.g. 64.\n" +
       "    prefix_hint: hint the desired delegated prefix, e.g. '::/56'.",
     inputSchema: {
+      default_route_tables: z.string().trim().min(1).optional(),
+      prefix_address_lists: z.string().trim().min(1).optional(),
+      validate_server_duid: z.boolean().optional(),
+      allow_reconfigure: z.boolean().optional(),
+      check_gateway: z.enum(["none", "arp", "ping", "bfd"]).optional(),
+      custom_iana_id: z.string().trim().min(1).optional(),
+      custom_iapd_id: z.string().trim().min(1).optional(),
+
       interface: z.string(),
       request: Request.default("prefix"),
       pool_name: z
@@ -79,6 +87,13 @@ export const ipv6DhcpClientTools: ToolModule = [
         .bool("use-interface-duid", a.use_interface_duid)
         .opt("custom-duid", a.custom_duid)
         .opt("script", a.script)
+        .opt("default-route-tables", a.default_route_tables)
+        .opt("prefix-address-lists", a.prefix_address_lists)
+        .bool("validate-server-duid", a.validate_server_duid)
+        .bool("allow-reconfigure", a.allow_reconfigure)
+        .opt("check-gateway", a.check_gateway)
+        .opt("custom-iana-id", a.custom_iana_id)
+        .opt("custom-iapd-id", a.custom_iapd_id)
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)
         .build();

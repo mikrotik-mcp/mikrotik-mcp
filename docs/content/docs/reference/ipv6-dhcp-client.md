@@ -28,6 +28,13 @@ prefix_hint: hint the desired delegated prefix, e.g. '::/56'.
 
 | Parameter                | Required | Definition                                                                                           |
 | ------------------------ | -------- | ---------------------------------------------------------------------------------------------------- |
+| `default_route_tables`   | No       | `{"type":"string","minLength":1}`                                                                    |
+| `prefix_address_lists`   | No       | `{"type":"string","minLength":1}`                                                                    |
+| `validate_server_duid`   | No       | `{"type":"boolean"}`                                                                                 |
+| `allow_reconfigure`      | No       | `{"type":"boolean"}`                                                                                 |
+| `check_gateway`          | No       | `{"type":"string","enum":["none","arp","ping","bfd"]}`                                               |
+| `custom_iana_id`         | No       | `{"type":"string","minLength":1}`                                                                    |
+| `custom_iapd_id`         | No       | `{"type":"string","minLength":1}`                                                                    |
 | `interface`              | Yes      | `{"type":"string"}`                                                                                  |
 | `request`                | No       | `{"default":"prefix","type":"string","enum":["address","prefix","address,prefix"]}`                  |
 | `pool_name`              | No       | Name of the IPv6 pool to expose the delegated prefix as `{"type":"string"}`                          |

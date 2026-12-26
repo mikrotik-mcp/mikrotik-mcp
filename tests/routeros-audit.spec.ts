@@ -299,3 +299,13 @@ test("set_dhcp_client builds the requested command", async () => {
   expect(issued()).toContain("default-route-tables=main:1");
   expect(issued()).toContain("use-broadcast=both");
 });
+
+test("add_ipv6_dhcp_client builds the requested command", async () => {
+  await run("add_ipv6_dhcp_client", {
+    interface: "wan",
+    prefix_address_lists: "lan",
+    validate_server_duid: true,
+  });
+  expect(issued()).toContain("prefix-address-lists=lan");
+  expect(issued()).toContain("validate-server-duid=yes");
+});

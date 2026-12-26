@@ -3,6 +3,32 @@
   "title": "add_ipv6_dhcp_client",
   "type": "object",
   "properties": {
+    "default_route_tables": {
+      "type": "string",
+      "minLength": 1
+    },
+    "prefix_address_lists": {
+      "type": "string",
+      "minLength": 1
+    },
+    "validate_server_duid": {
+      "type": "boolean"
+    },
+    "allow_reconfigure": {
+      "type": "boolean"
+    },
+    "check_gateway": {
+      "type": "string",
+      "enum": ["none", "arp", "ping", "bfd"]
+    },
+    "custom_iana_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "custom_iapd_id": {
+      "type": "string",
+      "minLength": 1
+    },
     "interface": {
       "type": "string"
     },
