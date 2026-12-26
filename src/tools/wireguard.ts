@@ -55,6 +55,8 @@ export const wireguardTools: ToolModule = [
       " for OpenVPN use create_ovpn_client. Returns the created interface's detail including" +
       " its name and RouterOS-generated public key.",
     inputSchema: {
+      vrf: z.string().trim().min(1).optional(),
+
       name: interfaceName(
         "WireGuard interface name to create, e.g. 'wireguard-internal' (no spaces).",
       ),
@@ -70,6 +72,7 @@ export const wireguardTools: ToolModule = [
         .set("name", a.name)
         .opt("listen-port", a.listen_port)
         .opt("private-key", a.private_key)
+        .opt("vrf", a.vrf)
         .opt("mtu", a.mtu)
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)

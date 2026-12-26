@@ -531,3 +531,8 @@ test("update_simple_queue builds the requested command", async () => {
   await run("update_simple_queue", { name: "q", total_max_limit: "5M" });
   expect(issued()).toContain("total-max-limit=5M");
 });
+
+test("create_wireguard_interface builds the requested command", async () => {
+  await run("create_wireguard_interface", { name: "wg1", vrf: "blue" });
+  expect(issued()).toContain("vrf=blue");
+});

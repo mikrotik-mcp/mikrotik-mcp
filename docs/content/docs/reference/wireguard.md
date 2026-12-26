@@ -30,6 +30,7 @@ Creates a WireGuard tunnel interface (`/interface wireguard`) — the local VPN 
 
 | Parameter     | Required | Definition                                                                                                        |
 | ------------- | -------- | ----------------------------------------------------------------------------------------------------------------- |
+| `vrf`         | No       | `{"type":"string","minLength":1}`                                                                                 |
 | `name`        | Yes      | WireGuard interface name to create, e.g. 'wireguard-internal' (no spaces). `{"type":"string","pattern":"^\\S+$"}` |
 | `listen_port` | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                                  |
 | `private_key` | No       | `{"type":"string"}`                                                                                               |

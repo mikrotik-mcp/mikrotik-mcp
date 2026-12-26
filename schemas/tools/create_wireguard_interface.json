@@ -3,6 +3,10 @@
   "title": "create_wireguard_interface",
   "type": "object",
   "properties": {
+    "vrf": {
+      "type": "string",
+      "minLength": 1
+    },
     "name": {
       "type": "string",
       "pattern": "^\\S+$",
