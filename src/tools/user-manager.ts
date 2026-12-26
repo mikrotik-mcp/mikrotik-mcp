@@ -1027,6 +1027,21 @@ const userManagerToolsDefs: ToolModule = [
       comment: z.string().optional(),
     },
   }),
+  rowOperation({
+    name: "update_user_manager_router",
+    title: "Update user manager router",
+    path: "/user-manager router",
+    operation: "set",
+    description: "Edit one User Manager router without deleting the row or replacing credentials",
+    fields: {
+      name: z.string().trim().min(1).optional(),
+      address: z.string().trim().min(1).optional(),
+      coa_port: z.number().int().min(1).max(65535).optional(),
+      protocol: z.enum(["udp", "radsec"]).optional(),
+      disabled: z.boolean().optional(),
+      comment: z.string().optional(),
+    },
+  }),
 ];
 
 // User Manager ships as a separate, optional package.

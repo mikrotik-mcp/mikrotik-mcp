@@ -609,3 +609,19 @@ test("update_user_manager_limitation refuses unconfirmed writes", async () => {
   ).toContain("Error:");
   expect(command).not.toHaveBeenCalled();
 });
+
+test("update_user_manager_router builds the requested command", async () => {
+  await run("update_user_manager_router", { confirm: true, id: "*A", coa_port: 3799 });
+  expect(issued()).toContain("coa-port=3799");
+});
+
+test("update_user_manager_router refuses unconfirmed writes", async () => {
+  expect(
+    await run("update_user_manager_router", {
+      id: "*A",
+      coa_port: 3799,
+      confirm: false,
+    }),
+  ).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+});

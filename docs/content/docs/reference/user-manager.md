@@ -34,6 +34,7 @@ description: "Built-in RADIUS server: users, profiles, routers (NAS), limitation
 - [Prepare a User Manager report, voucher or disabled accounts](#prepare_user_manager_output)
 - [Update user manager profile](#update_user_manager_profile)
 - [Update user manager limitation](#update_user_manager_limitation)
+- [Update user manager router](#update_user_manager_router)
 
 ## get_user_manager_settings
 
@@ -425,3 +426,22 @@ Edit one User Manager limitation without deleting the row or replacing credentia
 | `id`                            | Yes      | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                                                                                            |
 | `confirm`                       | Yes      | Set true after reviewing the target and impact `{"type":"boolean"}`                                                                                                                                                                                          |
 | `reason`                        | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}`                                                                            |
+
+## update_user_manager_router
+
+**Update user manager router** · Risk: **dangerous**
+
+Edit one User Manager router without deleting the row or replacing credentials (/user-manager router set). Confirm the target. Refresh before retrying an unverified write.
+
+| Parameter  | Required | Definition                                                                                                                                                                                                                                                   |
+| ---------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`     | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `address`  | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `coa_port` | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                                                                                                             |
+| `protocol` | No       | `{"type":"string","enum":["udp","radsec"]}`                                                                                                                                                                                                                  |
+| `disabled` | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `comment`  | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `unset`    | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
+| `id`       | Yes      | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                                                                                            |
+| `confirm`  | Yes      | Set true after reviewing the target and impact `{"type":"boolean"}`                                                                                                                                                                                          |
+| `reason`   | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}`                                                                            |
