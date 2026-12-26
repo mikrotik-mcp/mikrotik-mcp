@@ -142,7 +142,8 @@
         "manage_ptp_clock",
         "manage_ptp_port",
         "manage_switch_qos_map",
-        "manage_zerotier_membership"
+        "manage_zerotier_membership",
+        "manage_switch_tx_queue"
       ]
     },
     {
@@ -3639,6 +3640,14 @@
     },
     {
       "name": "manage_zerotier_membership",
+      "module": "routeros-operations",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "manage_switch_tx_queue",
       "module": "routeros-operations",
       "group": "System & Ops",
       "noDevice": false,

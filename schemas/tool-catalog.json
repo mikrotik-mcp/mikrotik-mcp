@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.19.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1441,
+  "toolCount": 1442,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -3519,6 +3519,69 @@
           }
         },
         "required": ["action", "network", "zt_address", "reason"]
+      }
+    },
+    {
+      "name": "manage_switch_tx_queue",
+      "title": "Manage a switch transmit queue",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Tune an existing hardware TX manager queue by stable ID. Check the manager and traffic class before writing. Review returned effective WRED and ECN, which depend on chip support. queue_buffers is an explicit byte count.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
+          },
+          "tx_manager": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "traffic_class": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 7
+          },
+          "schedule": {
+            "type": "string",
+            "enum": ["strict-priority", "low-priority-group", "high-priority-group"]
+          },
+          "weight": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 65535
+          },
+          "queue_buffers": {
+            "type": "integer",
+            "minimum": 1536,
+            "maximum": 2147483647
+          },
+          "use_shared_buffers": {
+            "type": "boolean"
+          },
+          "ecn": {
+            "type": "boolean"
+          },
+          "wred": {
+            "type": "boolean"
+          },
+          "confirm": {
+            "default": false,
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+          }
+        },
+        "required": ["id", "tx_manager", "traffic_class", "reason"]
       }
     },
     {

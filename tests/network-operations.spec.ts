@@ -451,3 +451,11 @@ test("manage_zerotier_membership handles scoped evidence", async () => {
   expect(r.verified).toBe("presence");
   expect(command.mock.calls[1]?.[0]).toContain("authorized=no");
 });
+
+test("manage_switch_tx_queue handles scoped evidence", async () => {
+  const x = { id: "*1", tx_manager: "tx", traffic_class: 2, ecn: false };
+  expect((await json("manage_switch_tx_queue", x)).applied).toBe(false);
+  command.mockResolvedValueOnce('[{".id":"*1","tx-manager":"other","traffic-class":2}]');
+  expect(await run("manage_switch_tx_queue", { ...x, confirm: true })).toContain("changed");
+  expect(command).toHaveBeenCalledTimes(1);
+});

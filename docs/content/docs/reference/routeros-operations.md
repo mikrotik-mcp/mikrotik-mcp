@@ -31,6 +31,7 @@ description: "Network troubleshooting, coverage measurement and hardware operati
 - [Manage a PTP port](#manage_ptp_port)
 - [Manage switch QoS mapping](#manage_switch_qos_map)
 - [Manage ZeroTier controller membership](#manage_zerotier_membership)
+- [Manage a switch transmit queue](#manage_switch_tx_queue)
 
 ## audit_routeros_coverage
 
@@ -429,3 +430,23 @@ Preview, add or remove a member of the local ZeroTier controller. New members ar
 | `name`       | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `ip_address` | No       | `{"anyOf":[{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"},{"type":"string","format":"ipv6","pattern":"^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}\|([0-9a-fA-F]{1,4}:){1,7}:\|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}\|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}\|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}\|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}\|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}\|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})\|:((:[0-9a-fA-F]{1,4}){1,7}\|:))$"}]}` |
 | `reason`     | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+
+## manage_switch_tx_queue
+
+**Manage a switch transmit queue** · Risk: **dangerous**
+
+Tune an existing hardware TX manager queue by stable ID. Check the manager and traffic class before writing. Review returned effective WRED and ECN, which depend on chip support. queue_buffers is an explicit byte count.
+
+| Parameter            | Required | Definition                                                                                                                                                                        |
+| -------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                 | Yes      | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                 |
+| `tx_manager`         | Yes      | `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                 |
+| `traffic_class`      | Yes      | `{"type":"integer","minimum":0,"maximum":7}`                                                                                                                                      |
+| `schedule`           | No       | `{"type":"string","enum":["strict-priority","low-priority-group","high-priority-group"]}`                                                                                         |
+| `weight`             | No       | `{"type":"integer","exclusiveMinimum":0,"maximum":65535}`                                                                                                                         |
+| `queue_buffers`      | No       | `{"type":"integer","minimum":1536,"maximum":2147483647}`                                                                                                                          |
+| `use_shared_buffers` | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `ecn`                | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `wred`               | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `confirm`            | No       | `{"default":false,"type":"boolean"}`                                                                                                                                              |
+| `reason`             | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
