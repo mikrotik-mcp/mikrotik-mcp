@@ -66,6 +66,8 @@ export const backToHomeTools: ToolModule = [
         `/ip cloud back-to-home-user print detail where name=${quoted(a.name)}`,
         ctx,
       );
+      if (isEmpty(details) || looksLikeError(details))
+        return "Error: Back to Home creation unconfirmed. Verify the user list.";
       return `Back to Home user added successfully:\n\n${details}`;
     },
   }),
@@ -103,8 +105,9 @@ export const backToHomeTools: ToolModule = [
         `/ip cloud back-to-home-user print detail where name=${quoted(a.new_name ?? a.name)}`,
         ctx,
       );
+      if (looksLikeError(details)) return "Error: Could not verify Back to Home user update.";
       return isEmpty(details)
-        ? `Back to Home user '${a.name}' not found.`
+        ? `Error: Back to Home user '${a.name}' not found.`
         : `Back to Home user updated successfully:\n\n${details}`;
     },
   }),
@@ -118,16 +121,19 @@ export const backToHomeTools: ToolModule = [
     inputSchema: { name: z.string() },
     async handler(a, ctx) {
       ctx.info(`Removing Back to Home user: name=${a.name}`);
-      const count = await executeMikrotikCommand(
-        `/ip cloud back-to-home-user print count-only where name=${quoted(a.name)}`,
-        ctx,
-      );
-      if (count.trim() === "0") return `Back to Home user '${a.name}' not found.`;
+      const verify = new Cmd("/ip cloud back-to-home-user print count-only where")
+        .set("name", a.name)
+        .build();
+      const count = await executeMikrotikCommand(verify, ctx);
+      if (count.trim() === "0") return `Error: Back to Home user '${a.name}' not found.`;
+      if (count.trim() !== "1") return "Error: Expected exactly one Back to Home user.";
       const result = await executeMikrotikCommand(
         `/ip cloud back-to-home-user remove [find name=${quoted(a.name)}]`,
         ctx,
       );
       if (looksLikeError(result)) return `Failed to remove Back to Home user: ${result}`;
+      if ((await executeMikrotikCommand(verify, ctx)).trim() !== "0")
+        return "Error: Could not verify Back to Home user removal.";
       return `Back to Home user '${a.name}' removed successfully.`;
     },
   }),

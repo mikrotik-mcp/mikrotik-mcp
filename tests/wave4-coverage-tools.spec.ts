@@ -377,7 +377,7 @@ describe("IP VRF, IPv4 DHCP Relay, Back to Home, E-mail, User AAA, MACVLAN & Det
       ),
     ).toContain("allow-lan=no");
 
-    command.mockResolvedValueOnce("1").mockResolvedValueOnce("");
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("0");
     expect(
       await getTool(backToHomeTools, "remove_back_to_home_user").handler(
         { name: "laptop" } as never,
