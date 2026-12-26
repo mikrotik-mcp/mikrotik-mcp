@@ -402,3 +402,22 @@ test("update_ipv6_mangle_rule builds the requested command", async () => {
   await run("update_ipv6_mangle_rule", { rule_id: "*A", in_bridge_port: "ether3" });
   expect(issued()).toContain("in-bridge-port=ether3");
 });
+
+test("Netwatch rejects mismatched probe options", async () => {
+  expect(
+    await run("add_netwatch", { host: "example.org", type: "icmp", record_type: "A" }),
+  ).toContain("Error:");
+  expect(issued()).toBe("");
+});
+
+test("add_netwatch builds the requested command", async () => {
+  await run("add_netwatch", {
+    host: "example.org",
+    type: "dns",
+    record_type: "AAAA",
+    dns_server: "192.0.2.1",
+  });
+  expect(issued()).toContain("type=dns");
+  expect(issued()).toContain("record-type=AAAA");
+  expect(issued()).toContain("dns-server=192.0.2.1");
+});

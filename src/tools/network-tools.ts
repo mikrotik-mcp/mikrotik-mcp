@@ -27,6 +27,84 @@ import {
  */
 const PING_BUDGET_MS = 40_000;
 
+const probeOptions = {
+  type: z.enum(["simple", "icmp", "tcp-conn", "http-get", "https-get", "dns"]).optional(),
+  name: z.string().trim().min(1).optional(),
+  dns_server: z.union([z.ipv4(), z.ipv6()]).optional(),
+  record_type: z.enum(["A", "AAAA", "MX", "NS"]).optional(),
+  http_codes: z.string().trim().min(1).optional(),
+  check_certificate: z.boolean().optional(),
+  certificate: z.string().trim().min(1).optional(),
+  packet_count: z.number().int().min(1).max(1000).optional(),
+  packet_interval: z.string().trim().min(1).optional(),
+  packet_size: z.number().int().min(1).max(65535).optional(),
+  thr_loss_percent: z.number().int().min(0).max(100).optional(),
+  thr_loss_count: z.number().int().min(0).max(1000).optional(),
+  thr_avg: z.string().trim().min(1).optional(),
+  thr_jitter: z.string().trim().min(1).optional(),
+  thr_max: z.string().trim().min(1).optional(),
+  thr_stdev: z.string().trim().min(1).optional(),
+  startup_delay: z.string().trim().min(1).optional(),
+  start_delay: z.string().trim().min(1).optional(),
+  thr_http_time: z.string().trim().min(1).optional(),
+  thr_tcp_conn_time: z.string().trim().min(1).optional(),
+  early_failure_detection: z.boolean().optional(),
+  early_success_detection: z.boolean().optional(),
+  ignore_initial_up: z.boolean().optional(),
+  ignore_initial_down: z.boolean().optional(),
+  ttl: z.number().int().min(1).max(255).optional(),
+  accept_icmp_time_exceeded: z.boolean().optional(),
+};
+type ProbeOptions = { [K in keyof typeof probeOptions]?: z.infer<(typeof probeOptions)[K]> };
+function probeError(a: ProbeOptions) {
+  if ((a.dns_server || a.record_type) && a.type !== "dns")
+    return "Error: DNS settings require type=dns.";
+  if ((a.http_codes || a.thr_http_time) && a.type !== "http-get" && a.type !== "https-get")
+    return "Error: HTTP settings require an HTTP probe type.";
+  if ((a.certificate || a.check_certificate !== undefined) && a.type !== "https-get")
+    return "Error: Certificate settings require type=https-get.";
+  if (
+    Object.keys(a).some(
+      (k) =>
+        /^(packet_|thr_(loss|avg|jitter|max|stdev)|early_|ttl|accept_icmp)/.test(k) &&
+        a[k as keyof ProbeOptions] !== undefined,
+    ) &&
+    a.type !== "icmp"
+  )
+    return "Error: Packet settings require type=icmp.";
+  if (a.thr_tcp_conn_time && a.type !== "tcp-conn")
+    return "Error: TCP timing requires type=tcp-conn.";
+}
+function applyProbe(cmd: Cmd, a: ProbeOptions) {
+  return cmd
+    .opt("type", a.type)
+    .opt("name", a.name)
+    .opt("dns-server", a.dns_server)
+    .opt("record-type", a.record_type)
+    .opt("http-codes", a.http_codes)
+    .bool("check-certificate", a.check_certificate)
+    .opt("certificate", a.certificate)
+    .opt("packet-count", a.packet_count)
+    .opt("packet-interval", a.packet_interval)
+    .opt("packet-size", a.packet_size)
+    .opt("thr-loss-percent", a.thr_loss_percent)
+    .opt("thr-loss-count", a.thr_loss_count)
+    .opt("thr-avg", a.thr_avg)
+    .opt("thr-jitter", a.thr_jitter)
+    .opt("thr-max", a.thr_max)
+    .opt("thr-stdev", a.thr_stdev)
+    .opt("startup-delay", a.startup_delay)
+    .opt("start-delay", a.start_delay)
+    .opt("thr-http-time", a.thr_http_time)
+    .opt("thr-tcp-conn-time", a.thr_tcp_conn_time)
+    .bool("early-failure-detection", a.early_failure_detection)
+    .bool("early-success-detection", a.early_success_detection)
+    .bool("ignore-initial-up", a.ignore_initial_up)
+    .bool("ignore-initial-down", a.ignore_initial_down)
+    .opt("ttl", a.ttl)
+    .bool("accept-icmp-time-exceeded", a.accept_icmp_time_exceeded);
+}
+
 export const networkToolTools: ToolModule = [
   defineTool({
     name: "torch_interface",
@@ -269,10 +347,7 @@ export const networkToolTools: ToolModule = [
       "To view existing entries use `list_netwatch`; to inspect one entry's detail use `get_netwatch`; to delete use `remove_netwatch`.",
     inputSchema: {
       host: z.string().describe("Host to monitor"),
-      type: z
-        .enum(["simple", "icmp", "tcp-conn", "http-get"])
-        .optional()
-        .describe("Probe type: simple, icmp, tcp-conn, or http-get"),
+      ...probeOptions,
       port: portNumber().optional().describe("Target port (tcp-conn/http-get types)"),
       src_address: z.string().optional().describe("Source address for the probe"),
       interval: z.string().optional().describe("Probe interval, e.g. '00:00:10'"),
@@ -284,9 +359,9 @@ export const networkToolTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Adding netwatch for host ${a.host}`);
-      const cmd = new Cmd("/tool netwatch add")
-        .set("host", a.host)
-        .opt("type", a.type)
+      const error = probeError(a);
+      if (error) return error;
+      const cmd = applyProbe(new Cmd("/tool netwatch add").set("host", a.host), a)
         .opt("port", a.port)
         .opt("src-address", a.src_address)
         .opt("interval", a.interval)
