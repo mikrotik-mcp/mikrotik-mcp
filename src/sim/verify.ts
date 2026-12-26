@@ -1,3 +1,5 @@
+import ipaddr from "ipaddr.js";
+import { addressInterval } from "../core/address-interval";
 import { z } from "zod";
 import { parseExport, recordsOf } from "../policy/parse";
 import { traverseChain } from "./firewall";
@@ -19,6 +21,16 @@ export const verificationSchema = z.object({
   expect: z.enum(["accept", "drop", "reject"]).default("drop"),
 });
 
+export const v6Verification = verificationSchema.extend({
+  protocol: z.enum(["tcp", "udp", "icmpv6"]).default("tcp"),
+  source: z.string().min(2).max(100),
+  destination: z.string().min(2).max(100),
+  icmpv6_type: z.number().int().min(0).max(255).optional(),
+  icmpv6_code: z.number().int().min(0).max(255).optional(),
+});
+export function verifyV6(input: z.input<typeof v6Verification>) {
+  return evaluate(v6Verification.parse(input), undefined, true);
+}
 export const impactSchema = verificationSchema
   .omit({ expect: true })
   .extend({ candidate: verificationSchema.shape.config_text });
@@ -101,41 +113,70 @@ export function compareFilters(input: z.input<typeof impactSchema>) {
   const { candidate, ...a } = impactSchema.parse(input);
   return evaluate({ ...a, expect: "drop" }, candidate);
 }
-function evaluate(a: z.output<typeof verificationSchema>, candidate?: string): VerificationReport {
+function evaluate(
+  a: z.output<typeof v6Verification>,
+  candidate?: string,
+  v6 = false,
+): VerificationReport {
+  const base = v6 ? "/ipv6/firewall" : "/ip/firewall";
+  function span(text: string): [bigint, bigint] {
+    if (!v6) {
+      const [lo, hi] = addressRange(text);
+      return [BigInt(lo), BigInt(hi)];
+    }
+    const range = addressInterval(text, 6);
+    if (!range || text.includes("%")) throw new UnsupportedModel("Invalid IPv6 interval");
+    return [range.low, range.high];
+  }
+  function addresses(scope: [bigint, bigint], bounds: [bigint, bigint][]) {
+    const points = new Set([scope[0]]);
+    for (const [lo, hi] of bounds)
+      for (const p of [lo, hi + 1n]) if (p > scope[0] && p <= scope[1]) points.add(p);
+    return [...points].map((n) =>
+      v6
+        ? ipaddr
+            .fromByteArray(Array.from(Buffer.from(n.toString(16).padStart(32, "0"), "hex")))
+            .toString()
+        : formatIp(Number(n)),
+    );
+  }
+
   const result: VerificationReport = {
     status: "unknown",
-    scope: SCOPE,
+    scope: v6
+      ? "IPv6 filter-chain entry only. Static export with declared state and interfaces."
+      : SCOPE,
     reason: "",
     cells: 0,
     checked: 0,
   };
   try {
-    const source = addressRange(a.source);
-    const destination = addressRange(a.destination);
+    const source = span(a.source);
+    const destination = span(a.destination);
     const sourcePorts = portRange(a.source_ports);
     const destinationPorts = portRange(a.destination_ports);
-    const src: Interval[] = [],
-      dst: Interval[] = [],
+    const src: [bigint, bigint][] = [],
+      dst: [bigint, bigint][] = [],
       sp: Interval[] = [],
       dp: Interval[] = [];
     const models = [a.config_text, ...(candidate ? [candidate] : [])].map((text) => {
       const parsed = parseExport(text);
       if (parsed.unparsed.length) throw new UnsupportedModel("Export contains unparsed lines.");
-      const filter = recordsOf(parsed, "/ip/firewall/filter");
+      const filter = recordsOf(parsed, `${base}/filter`);
       if (!filter.length)
         throw new UnsupportedModel(
           "No filter rules in supplied export; completeness cannot be established.",
         );
       if (filter.length > 256)
         throw new UnsupportedModel("More than 256 filter rules; narrow the supplied model.");
-      const model = buildModel(text);
-      const lists = recordsOf(parsed, "/ip/firewall/address-list");
+      const model = buildModel(text, v6 ? 6 : 4);
+      const lists = recordsOf(parsed, `${base}/address-list`);
       for (const rule of filter) {
         if (rule.op !== "add")
           throw new UnsupportedModel(`Only exported add rules supported (line ${rule.line}).`);
         if (["yes", "true"].includes(rule.fields.disabled)) continue;
         for (const [field, raw] of Object.entries(rule.fields)) {
-          if (!ALLOWED.has(field))
+          if (!ALLOWED.has(field) && !(v6 && field === "icmp-options"))
             throw new UnsupportedModel(`Unsupported ${field} at line ${rule.line}.`);
           const value = raw.replace(/^!/, "");
           if (
@@ -144,7 +185,7 @@ function evaluate(a: z.output<typeof verificationSchema>, candidate?: string): V
           )
             throw new UnsupportedModel(`Unsupported action ${value} at line ${rule.line}.`);
           if (field === "src-address" || field === "dst-address")
-            (field === "src-address" ? src : dst).push(addressRange(value));
+            (field === "src-address" ? src : dst).push(span(value));
           if (field === "src-address-list" || field === "dst-address-list") {
             const members = lists.filter((r) => r.fields.list === value);
             if (!members.length)
@@ -154,9 +195,7 @@ function evaluate(a: z.output<typeof verificationSchema>, candidate?: string): V
             for (const member of members) {
               if (member.op !== "add" || member.fields.timeout || member.fields.dynamic)
                 throw new UnsupportedModel(`List ${value} has non-static membership.`);
-              (field === "src-address-list" ? src : dst).push(
-                addressRange(member.fields.address ?? ""),
-              );
+              (field === "src-address-list" ? src : dst).push(span(member.fields.address ?? ""));
             }
           }
           if (["src-port", "dst-port", "port"].includes(field)) {
@@ -174,11 +213,11 @@ function evaluate(a: z.output<typeof verificationSchema>, candidate?: string): V
       result.changedCells = 0;
     }
     const axes = [
-      representatives(source, src),
-      representatives(destination, dst),
+      addresses(source, src),
+      addresses(destination, dst),
       representatives(sourcePorts, sp),
       representatives(destinationPorts, dp),
-    ];
+    ] as const;
     result.cells = axes.reduce((n, axis) => n * axis.length, 1);
     if (result.cells > MAX_CELLS)
       throw new UnsupportedModel(
@@ -189,10 +228,12 @@ function evaluate(a: z.output<typeof verificationSchema>, candidate?: string): V
         for (const p of axes[2])
           for (const q of axes[3]) {
             const packet: SimPacket = {
-              srcAddress: formatIp(s),
-              dstAddress: formatIp(d),
-              srcPort: p,
-              dstPort: q,
+              srcAddress: s,
+              icmpType: a.icmpv6_type,
+              icmpCode: a.icmpv6_code,
+              dstAddress: d,
+              srcPort: a.protocol === "icmpv6" ? undefined : p,
+              dstPort: a.protocol === "icmpv6" ? undefined : q,
               protocol: a.protocol,
               inInterface: a.in_interface,
               outInterface: a.out_interface,

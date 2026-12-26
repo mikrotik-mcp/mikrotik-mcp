@@ -26,6 +26,7 @@ description: "Network troubleshooting, coverage measurement and hardware operati
 - [Trace a subscriber session](#trace_subscriber_session)
 - [Explain WiFi provisioning](#explain_wifi_provisioning)
 - [Trace WiFi roaming](#trace_wifi_roaming)
+- [Verify IPv6 filter policy](#verify_ipv6_filter_policy)
 
 ## audit_routeros_coverage
 
@@ -324,3 +325,25 @@ Sort retained WiFi association samples for one station and SSID. Correlate AP, s
 | `from`       | Yes      | Unix epoch milliseconds `{"type":"integer","minimum":0,"maximum":8640000000000000}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `to`         | Yes      | Unix epoch milliseconds `{"type":"integer","minimum":0,"maximum":8640000000000000}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `samples`    | Yes      | `{"maxItems":4096,"type":"array","items":{"type":"object","properties":{"at":{"type":"integer","minimum":0,"maximum":8640000000000000,"description":"Unix epoch milliseconds"},"mac":{"type":"string","format":"mac","pattern":"^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$\|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"},"ssid":{"type":"string","minLength":1,"maxLength":128},"ap":{"type":"string","minLength":1,"maxLength":128},"rssi":{"type":"number","minimum":-150,"maximum":0},"vlan_id":{"type":"integer","minimum":1,"maximum":4094},"authentication":{"type":"string","enum":["ok","failed","pending"]}},"required":["at","mac","ssid","ap"]}}` |
+
+## verify_ipv6_filter_policy
+
+**Verify IPv6 filter policy** · Risk: **read**
+
+Exhaustively partition static IPv6 source, destination and TCP/UDP port ranges at rule boundaries. ICMPv6 checks accept a type and code. Use IPv6 addresses, ranges or CIDRs and RouterOS export text. Unsupported matches or over 4096 cells return unknown. No routing or NAT inference.
+
+| Parameter           | Required | Definition                                                                           |
+| ------------------- | -------- | ------------------------------------------------------------------------------------ |
+| `config_text`       | Yes      | `{"type":"string","minLength":1,"maxLength":200000}`                                 |
+| `source`            | Yes      | `{"type":"string","minLength":2,"maxLength":100}`                                    |
+| `destination`       | Yes      | `{"type":"string","minLength":2,"maxLength":100}`                                    |
+| `source_ports`      | No       | `{"default":"0-65535","type":"string","maxLength":64}`                               |
+| `destination_ports` | No       | `{"default":"0-65535","type":"string","maxLength":64}`                               |
+| `protocol`          | No       | `{"default":"tcp","type":"string","enum":["tcp","udp","icmpv6"]}`                    |
+| `chain`             | No       | `{"default":"forward","type":"string","enum":["input","forward","output"]}`          |
+| `in_interface`      | No       | `{"default":"bridge","type":"string","maxLength":128}`                               |
+| `out_interface`     | No       | `{"default":"ether1","type":"string","maxLength":128}`                               |
+| `connection_state`  | No       | `{"default":"new","type":"string","enum":["new","established","related","invalid"]}` |
+| `expect`            | No       | `{"default":"drop","type":"string","enum":["accept","drop","reject"]}`               |
+| `icmpv6_type`       | No       | `{"type":"integer","minimum":0,"maximum":255}`                                       |
+| `icmpv6_code`       | No       | `{"type":"integer","minimum":0,"maximum":255}`                                       |

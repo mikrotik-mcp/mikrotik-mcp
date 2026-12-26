@@ -1,3 +1,4 @@
+import { addressInterval } from "../core/address-interval";
 /**
  * Firewall chain traversal. PURE.
  *
@@ -20,6 +21,8 @@ export interface SimPacket {
   srcAddress: string;
   dstAddress: string;
   protocol: string;
+  icmpType?: number;
+  icmpCode?: number;
   srcPort?: number;
   dstPort?: number;
   inInterface: string;
@@ -71,6 +74,7 @@ const EVALUATED = new Set([
   "src-address-list",
   "dst-address-list",
   "protocol",
+  "icmp-options",
   "src-port",
   "dst-port",
   "port",
@@ -127,6 +131,11 @@ function applyNegation(result: MatchResult, negated: boolean): MatchResult {
 }
 
 function addressMatch(model: SimModel, address: string, matcher: string): MatchResult {
+  if (address.includes(":")) {
+    const point = addressInterval(address, 6),
+      range = addressInterval(matcher, 6);
+    return point && range ? point.low >= range.low && point.low <= range.high : "unknown";
+  }
   const ip = parseIp(address);
   if (ip === null) return "unknown";
   const result = matchAddress(ip, matcher);
@@ -138,13 +147,10 @@ function addressListMatch(model: SimModel, address: string, list: string): Match
   // A list that does not exist matches nothing on the device — but saying so
   // confidently requires that the export really did contain every list, which it
   // does. An empty/absent list is a definite non-match, not an unknown.
-  if (!entries) return false;
-  const ip = parseIp(address);
-  if (ip === null) return "unknown";
+  if (!entries) return address.includes(":") ? "unknown" : false;
   for (const entry of entries) {
-    const hit = matchAddress(ip, entry.matcher);
-    if (hit === null) return "unknown";
-    if (hit) return true;
+    const hit = addressMatch(model, address, entry.matcher);
+    if (hit !== false) return hit;
   }
   return false;
 }
@@ -152,6 +158,8 @@ function addressListMatch(model: SimModel, address: string, list: string): Match
 /** Protocol names RouterOS uses, mapped to the numbers a packet may declare. */
 const PROTOCOL_NUMBERS: Record<string, string> = {
   icmp: "1",
+  icmpv6: "58",
+  "ipv6-icmp": "58",
   tcp: "6",
   udp: "17",
   gre: "47",
@@ -206,6 +214,18 @@ export function ruleMatches(
       case "dst-address-list":
         result = addressListMatch(model, packet.dstAddress, value);
         break;
+      case "icmp-options": {
+        const m = value.match(/^(\d+)(?::(\d+)(?:-(\d+))?)?$/);
+        if (!m || packet.icmpType === undefined)
+          return { result: "unknown", why: "Missing or unsupported ICMP option" };
+        result = packet.icmpType === Number(m[1]);
+        if (result && m[2] !== undefined) {
+          if (packet.icmpCode === undefined)
+            return { result: "unknown", why: "ICMP code required" };
+          result = packet.icmpCode >= Number(m[2]) && packet.icmpCode <= Number(m[3] ?? m[2]);
+        }
+        break;
+      }
       case "protocol":
         result = protocolMatch(packet, value);
         break;

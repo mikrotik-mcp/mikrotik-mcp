@@ -352,3 +352,38 @@ test("trace_wifi_roaming handles scoped evidence", async () => {
   expect(r.transitions[0].vlan_changed).toBe(true);
   expect(r.outage_ms).toBeNull();
 });
+
+test("verify_ipv6_filter_policy handles scoped evidence", async () => {
+  const data = {
+    config_text:
+      "/ipv6 firewall filter\nadd chain=forward src-address=2001:db8::ff action=accept\nadd chain=forward action=drop",
+    source: "2001:db8::/64",
+    destination: "::/0",
+  };
+  const r = await json("verify_ipv6_filter_policy", data);
+  expect(r.status).toBe("violated");
+  expect(r.witness.srcAddress).toBe("2001:db8::ff");
+  expect(
+    (await json("verify_ipv6_filter_policy", { ...data, source: "2001:db8:1::/64" })).status,
+  ).toBe("proved");
+  expect(
+    (
+      await json("verify_ipv6_filter_policy", {
+        ...data,
+        config_text:
+          "/ipv6 firewall filter\nadd chain=forward protocol=icmpv6 icmp-options=128:0 action=drop",
+        protocol: "icmpv6",
+        icmpv6_type: 128,
+        icmpv6_code: 0,
+      })
+    ).status,
+  ).toBe("proved");
+  expect(
+    (
+      await json("verify_ipv6_filter_policy", {
+        ...data,
+        config_text: "/ipv6 firewall filter\nadd chain=forward tls-host=example.org action=drop",
+      })
+    ).status,
+  ).toBe("unknown");
+});

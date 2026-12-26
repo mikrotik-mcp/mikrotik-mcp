@@ -20,6 +20,7 @@ import { diagnoseVpnPeer } from "./diagnose-vpn-peer";
 import { traceSubscriberSession } from "./trace-subscriber-session";
 import { explainWifiProvisioning } from "./explain-wifi-provisioning";
 import { traceWifiRoaming } from "./trace-wifi-roaming";
+import { verifyIpv6FilterPolicy } from "./verify-ipv6-filter-policy";
 export const operations: ToolModule = [
   auditRouterosCoverage,
   diffRouterosCapabilities,
@@ -42,4 +43,5 @@ export const operations: ToolModule = [
   traceSubscriberSession,
   explainWifiProvisioning,
   traceWifiRoaming,
+  verifyIpv6FilterPolicy,
 ];

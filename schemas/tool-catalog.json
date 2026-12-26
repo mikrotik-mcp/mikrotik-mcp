@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.19.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1436,
+  "toolCount": 1437,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -3142,6 +3142,89 @@
           }
         },
         "required": ["client_mac", "ssid", "from", "to", "samples"]
+      }
+    },
+    {
+      "name": "verify_ipv6_filter_policy",
+      "title": "Verify IPv6 filter policy",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Exhaustively partition static IPv6 source, destination and TCP/UDP port ranges at rule boundaries. ICMPv6 checks accept a type and code. Use IPv6 addresses, ranges or CIDRs and RouterOS export text. Unsupported matches or over 4096 cells return unknown. No routing or NAT inference.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "config_text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200000
+          },
+          "source": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 100
+          },
+          "destination": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 100
+          },
+          "source_ports": {
+            "default": "0-65535",
+            "type": "string",
+            "maxLength": 64
+          },
+          "destination_ports": {
+            "default": "0-65535",
+            "type": "string",
+            "maxLength": 64
+          },
+          "protocol": {
+            "default": "tcp",
+            "type": "string",
+            "enum": ["tcp", "udp", "icmpv6"]
+          },
+          "chain": {
+            "default": "forward",
+            "type": "string",
+            "enum": ["input", "forward", "output"]
+          },
+          "in_interface": {
+            "default": "bridge",
+            "type": "string",
+            "maxLength": 128
+          },
+          "out_interface": {
+            "default": "ether1",
+            "type": "string",
+            "maxLength": 128
+          },
+          "connection_state": {
+            "default": "new",
+            "type": "string",
+            "enum": ["new", "established", "related", "invalid"]
+          },
+          "expect": {
+            "default": "drop",
+            "type": "string",
+            "enum": ["accept", "drop", "reject"]
+          },
+          "icmpv6_type": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
+          },
+          "icmpv6_code": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
+          }
+        },
+        "required": ["config_text", "source", "destination"]
       }
     },
     {

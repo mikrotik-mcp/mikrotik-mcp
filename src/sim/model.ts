@@ -206,7 +206,7 @@ function ruleFrom(record: ConfigRecord, index: number, unmodelled: Unmodelled[])
 }
 
 /** Number the rules of each chain from 0, as RouterOS does. */
-function rulesOf(records: ConfigRecord[], unmodelled: Unmodelled[]): FirewallRule[] {
+export function rulesOf(records: ConfigRecord[], unmodelled: Unmodelled[]): FirewallRule[] {
   const perChain = new Map<string, number>();
   return records
     .filter((r) => r.op === "add")
@@ -225,7 +225,8 @@ function rulesOf(records: ConfigRecord[], unmodelled: Unmodelled[]): FirewallRul
  * they are not in the export, and a model without them would route LAN traffic
  * out of the default gateway — the single most obvious way to be wrong.
  */
-export function buildModel(exportText: string): SimModel {
+export function buildModel(exportText: string, firewallFamily: 4 | 6 = 4): SimModel {
+  const firewall = firewallFamily === 6 ? "/ipv6/firewall" : "/ip/firewall";
   const config = parseExport(exportText);
   const unmodelled: Unmodelled[] = [];
 
@@ -341,7 +342,7 @@ export function buildModel(exportText: string): SimModel {
   }
 
   const addressLists = new Map<string, { matcher: string; line: number }[]>();
-  for (const record of recordsOf(config, "/ip/firewall/address-list")) {
+  for (const record of recordsOf(config, `${firewall}/address-list`)) {
     if (record.op !== "add") continue;
     const list = record.fields.list;
     const address = record.fields.address;
@@ -382,13 +383,13 @@ export function buildModel(exportText: string): SimModel {
     }
   }
 
-  const filter = rulesOf(recordsOf(config, "/ip/firewall/filter"), unmodelled);
-  const nat = rulesOf(recordsOf(config, "/ip/firewall/nat"), unmodelled);
-  const mangle = rulesOf(recordsOf(config, "/ip/firewall/mangle"), unmodelled);
+  const filter = rulesOf(recordsOf(config, `${firewall}/filter`), unmodelled);
+  const nat = rulesOf(recordsOf(config, `${firewall}/nat`), unmodelled);
+  const mangle = rulesOf(recordsOf(config, `${firewall}/mangle`), unmodelled);
 
   // The raw table is explicitly out of scope, and it runs BEFORE everything the
   // simulator models — so its presence has to be visible, not merely absent.
-  for (const record of recordsOf(config, "/ip/firewall/raw")) {
+  for (const record of recordsOf(config, `${firewall}/raw`)) {
     if (record.op !== "add") continue;
     unmodelled.push({
       section: record.section,
