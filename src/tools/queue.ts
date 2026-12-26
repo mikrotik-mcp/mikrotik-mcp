@@ -305,8 +305,33 @@ export const queueTools: ToolModule = [
     title: "Update Queue Type Settings",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Modifies an existing queue discipline (`/queue type set [find name=...]`). Supports renaming (`new_name`) and changing CAKE- or PCQ-specific parameters (cake_flowmode, cake_nat, cake_overhead, pcq_rate, pcq_classifier, etc.). Does not change the queue `kind` — to switch algorithm, remove and recreate the type with `remove_queue_type` then `create_queue_type`. Returns updated detail; if no parameters are provided returns 'No updates specified.' Use `get_queue_type` to confirm current values first.",
+      "Modifies an existing queue discipline (`/queue type set [find name=...]`). Supports renaming (`new_name`) and changing CoDel, FQ-CoDel, SFQ, FIFO, RED, CAKE or PCQ parameters (cake_flowmode, cake_nat, cake_overhead, pcq_rate, pcq_classifier, etc.). Does not change the queue `kind` — to switch algorithm, remove and recreate the type with `remove_queue_type` then `create_queue_type`. Returns updated detail; if no parameters are provided returns 'No updates specified.' Use `get_queue_type` to confirm current values first.",
     inputSchema: {
+      cake_rtt_scheme: z.string().trim().min(1).optional(),
+      codel_ce_threshold: z.string().trim().min(1).optional(),
+      codel_ecn: z.boolean().optional(),
+      codel_interval: z.string().trim().min(1).optional(),
+      codel_limit: z.number().int().min(1).max(4294967295).optional(),
+      codel_target: z.string().trim().min(1).optional(),
+      fq_codel_ce_threshold: z.string().trim().min(1).optional(),
+      fq_codel_ecn: z.boolean().optional(),
+      fq_codel_flows: z.number().int().min(1).max(65535).optional(),
+      fq_codel_memlimit: z.string().trim().min(1).optional(),
+      mq_pfifo_limit: z.number().int().min(1).max(4294967295).optional(),
+      fq_codel_limit: z.number().int().min(1).max(4294967295).optional(),
+      fq_codel_quantum: z.number().int().min(64).max(65535).optional(),
+      fq_codel_target: z.string().trim().min(1).optional(),
+      fq_codel_interval: z.string().trim().min(1).optional(),
+      sfq_perturb: z.string().trim().min(1).optional(),
+      sfq_allot: z.string().trim().min(1).optional(),
+      pfifo_limit: z.string().trim().min(1).optional(),
+      bfifo_limit: z.string().trim().min(1).optional(),
+      red_limit: z.string().trim().min(1).optional(),
+      red_min_threshold: z.string().trim().min(1).optional(),
+      red_max_threshold: z.string().trim().min(1).optional(),
+      red_burst: z.string().trim().min(1).optional(),
+      red_avg_packet: z.string().trim().min(1).optional(),
+
       unset: unsetProperties,
       name: z.string(),
       new_name: z.string().optional(),
@@ -339,7 +364,7 @@ export const queueTools: ToolModule = [
       ctx.info(`Updating queue type: name=${a.name}`);
       const cmd = new Cmd(`/queue type set [find name=${quoted(a.name)}]`)
         .opt("name", a.new_name)
-        .opt("cake-flowmode", a.cake_flowmode)
+        .opt("cake-flowmode", canonicalFlow(a.cake_flowmode))
         .bool("cake-nat", a.cake_nat)
         .opt("cake-overhead", a.cake_overhead)
         .opt("cake-mpu", a.cake_mpu)
@@ -352,6 +377,30 @@ export const queueTools: ToolModule = [
         .opt("cake-atm", a.cake_atm)
         .bool("cake-autorate-ingress", a.cake_autorate_ingress)
         .opt("cake-memlimit", a.cake_memlimit)
+        .opt("cake-rtt-scheme", a.cake_rtt_scheme)
+        .opt("codel-ce-threshold", a.codel_ce_threshold)
+        .bool("codel-ecn", a.codel_ecn)
+        .opt("codel-interval", a.codel_interval)
+        .opt("codel-limit", a.codel_limit)
+        .opt("codel-target", a.codel_target)
+        .opt("fq-codel-ce-threshold", a.fq_codel_ce_threshold)
+        .bool("fq-codel-ecn", a.fq_codel_ecn)
+        .opt("fq-codel-flows", a.fq_codel_flows)
+        .opt("fq-codel-memlimit", a.fq_codel_memlimit)
+        .opt("mq-pfifo-limit", a.mq_pfifo_limit)
+        .opt("fq-codel-limit", a.fq_codel_limit)
+        .opt("fq-codel-quantum", a.fq_codel_quantum)
+        .opt("fq-codel-target", a.fq_codel_target)
+        .opt("fq-codel-interval", a.fq_codel_interval)
+        .opt("sfq-perturb", a.sfq_perturb)
+        .opt("sfq-allot", a.sfq_allot)
+        .opt("pfifo-limit", a.pfifo_limit)
+        .opt("bfifo-limit", a.bfifo_limit)
+        .opt("red-limit", a.red_limit)
+        .opt("red-min-threshold", a.red_min_threshold)
+        .opt("red-max-threshold", a.red_max_threshold)
+        .opt("red-burst", a.red_burst)
+        .opt("red-avg-packet", a.red_avg_packet)
         .opt("pcq-rate", a.pcq_rate)
         .opt("pcq-limit", a.pcq_limit)
         .opt("pcq-classifier", a.pcq_classifier)

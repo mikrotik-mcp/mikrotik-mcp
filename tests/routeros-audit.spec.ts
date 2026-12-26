@@ -508,3 +508,9 @@ test("create_queue_type builds the requested command", async () => {
   await run("create_queue_type", { name: "q", kind: "codel", codel_ecn: true });
   expect(issued()).toContain("codel-ecn=yes");
 });
+
+test("update_queue_type builds the requested command", async () => {
+  await run("update_queue_type", { name: "q", fq_codel_flows: 128, fq_codel_ecn: false });
+  expect(issued()).toContain("fq-codel-flows=128");
+  expect(issued()).toContain("fq-codel-ecn=no");
+});
