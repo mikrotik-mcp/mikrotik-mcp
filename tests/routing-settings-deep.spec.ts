@@ -26,7 +26,16 @@ test("read distinguishes unsupported, empty and populated settings", async () =>
 test("no-op update avoids I/O and full update retains false", async () => {
   expect(await run("update_routing_settings")).toBe("No updates specified.");
   expect(command).not.toHaveBeenCalled();
-  command.mockResolvedValueOnce("").mockResolvedValueOnce("updated");
+  command
+    .mockResolvedValueOnce("ipv4-multipath-hash-policy: l3")
+    .mockResolvedValueOnce("multipath-hash-policy: l3")
+    .mockResolvedValueOnce("ipv4-vrf-as-interface: yes")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("ipv4-multipath-hash-policy: l4")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("multipath-hash-policy: l3-inner")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("ipv4-vrf-as-interface: no");
   expect(
     await run("update_routing_settings", {
       ipv4_multipath_hash_policy: "l4",
@@ -34,10 +43,24 @@ test("no-op update avoids I/O and full update retains false", async () => {
       ipv4_vrf_as_interface: false,
     }),
   ).toContain("updated");
-  expect(command.mock.calls.map(([text]) => text)).toEqual([
-    "/routing settings set ipv4-multipath-hash-policy=l4 ipv6-multipath-hash-policy=l3-inner ipv4-vrf-as-interface=no",
-    "/routing settings print",
+  expect(command.mock.calls.map(([text]) => text).filter((t) => t.includes(" set "))).toEqual([
+    "/ip settings set ipv4-multipath-hash-policy=l4",
+    "/ipv6 settings set multipath-hash-policy=l3-inner",
+    "/routing settings set ipv4-vrf-as-interface=no",
   ]);
+});
+
+test("unsupported second menu prevents a partial write", async () => {
+  command
+    .mockResolvedValueOnce("ipv4-multipath-hash-policy: l3")
+    .mockResolvedValueOnce("single-process: no");
+  expect(
+    await run("update_routing_settings", {
+      ipv4_multipath_hash_policy: "l4",
+      ipv4_vrf_as_interface: false,
+    }),
+  ).toContain("No changes");
+  expect(command.mock.calls.every(([text]) => text.endsWith(" print"))).toBe(true);
 });
 
 test("unsupported and generic write errors stop before verification", async () => {
