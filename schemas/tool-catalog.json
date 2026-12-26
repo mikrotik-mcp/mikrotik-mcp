@@ -21049,18 +21049,110 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates an IPv6 raw rule (`/ipv6 firewall raw`) — the pre-connection-tracking table for IPv6 traffic. Use to cheaply drop packets before the state machine runs (action=drop) or to exempt traffic from connection tracking (action=notrack). chain: 'prerouting' (all arriving IPv6 traffic) or 'output' (locally generated IPv6 traffic). For IPv6 accept/drop based on state use create_ipv6_filter_rule; for IPv6 packet marking use create_ipv6_mangle_rule; for IPv6 address translation use create_ipv6_nat_rule. place_before accepts a rule number or ID (*N) to control insertion point. Returns the created rule's details including its .id.",
+      "description": "Creates an IPv6 raw rule (`/ipv6 firewall raw`) — the pre-connection-tracking table for IPv6 traffic. Use to cheaply drop packets before the state machine runs (action=drop) or to exempt traffic from connection tracking (action=notrack). Use prerouting, output or a custom chain. Provide jump_target for jump. For IPv6 accept/drop based on state use create_ipv6_filter_rule; for IPv6 packet marking use create_ipv6_mangle_rule; for IPv6 address translation use create_ipv6_nat_rule. place_before accepts a rule number or ID (*N) to control insertion point. Returns the created rule's details including its .id.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "in_bridge_port": {
+            "type": "string",
+            "minLength": 1
+          },
+          "in_bridge_port_list": {
+            "type": "string",
+            "minLength": 1
+          },
+          "out_bridge_port": {
+            "type": "string",
+            "minLength": 1
+          },
+          "out_bridge_port_list": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tos": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tls_host": {
+            "type": "string",
+            "minLength": 1
+          },
+          "headers": {
+            "type": "string",
+            "minLength": 1
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1
+          },
+          "dst_limit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "icmp_options": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ingress_priority": {
+            "type": "string",
+            "minLength": 1
+          },
+          "nth": {
+            "type": "string",
+            "minLength": 1
+          },
+          "packet_mark": {
+            "type": "string",
+            "minLength": 1
+          },
+          "per_connection_classifier": {
+            "type": "string",
+            "minLength": 1
+          },
+          "priority": {
+            "type": "string",
+            "minLength": 1
+          },
+          "random": {
+            "type": "string",
+            "minLength": 1
+          },
+          "time": {
+            "type": "string",
+            "minLength": 1
+          },
+          "address_list": {
+            "type": "string",
+            "minLength": 1
+          },
+          "address_list_timeout": {
+            "type": "string",
+            "minLength": 1
+          },
+          "jump_target": {
+            "description": "Destination chain, required with action=jump",
+            "type": "string",
+            "minLength": 1
+          },
           "chain": {
             "type": "string",
-            "enum": ["prerouting", "output"]
+            "minLength": 1,
+            "maxLength": 64
           },
           "action": {
             "type": "string",
-            "enum": ["accept", "drop", "notrack", "jump", "log", "passthrough", "return"]
+            "enum": [
+              "add-src-to-address-list",
+              "add-dst-to-address-list",
+              "accept",
+              "drop",
+              "notrack",
+              "jump",
+              "log",
+              "passthrough",
+              "return"
+            ]
           },
           "src_address": {
             "type": "string"

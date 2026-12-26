@@ -36,3 +36,24 @@ test("create_wireless_interface builds the requested command", async () => {
   expect(issued()).toContain("channel.frequency=5180");
   expect(issued()).toContain("configuration.hide-ssid=yes");
 });
+
+test("create_ipv6_raw_rule forwards the jump target", async () => {
+  await run("create_ipv6_raw_rule", { chain: "prerouting", action: "jump", jump_target: "guest" });
+  expect(issued()).toContain("jump-target=guest");
+});
+
+test("jump requires a destination before writing", async () => {
+  expect(await run("create_ipv6_raw_rule", { chain: "output", action: "jump" })).toContain(
+    "Error:",
+  );
+  expect(command).not.toHaveBeenCalled();
+});
+
+test("create_ipv6_raw_rule builds the requested command", async () => {
+  await run("create_ipv6_raw_rule", {
+    chain: "prerouting",
+    action: "accept",
+    in_bridge_port: "ether3",
+  });
+  expect(issued()).toContain("in-bridge-port=ether3");
+});

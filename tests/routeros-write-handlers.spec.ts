@@ -112,6 +112,8 @@ function argsFor(shape: z.ZodRawShape): Record<string, unknown> | null {
   if ("new_name" in shape && Object.keys(input).length === 1) input.new_name = "fixture-renamed";
   if ("action" in shape && "chain" in input && input.chain === "srcnat")
     input.action = "masquerade";
+  if (input.action === "add-src-to-address-list" || input.action === "add-dst-to-address-list")
+    input.address_list = "test";
   const parsed = z.object(shape).safeParse(input);
   return parsed.success ? parsed.data : null;
 }
@@ -277,6 +279,12 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
   const args = tool.inputSchema && argsWithOptionalSettings(tool.inputSchema);
   if (args && (tool.name === "add_dot1x_server" || tool.name === "update_dot1x_server"))
     delete args.reauth_timeout; // RouterOS accepts either legacy timeout or the 7.25 period, not both.
+  if (args) {
+    if (tool.name.endsWith("_ipv6_raw_rule")) {
+      args.action = "jump";
+      args.jump_target = "guest";
+    }
+  }
   return args ? [{ name: tool.name, tool, menu, args }] : [];
 });
 

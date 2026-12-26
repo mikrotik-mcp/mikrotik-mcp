@@ -18,39 +18,59 @@ description: "IPv6 raw rules: pre-conntrack accept/drop/notrack (`/ipv6 firewall
 
 **Create IPv6 Firewall Raw Rule** · Risk: **write**
 
-Creates an IPv6 raw rule (`/ipv6 firewall raw`) — the pre-connection-tracking table for IPv6 traffic. Use to cheaply drop packets before the state machine runs (action=drop) or to exempt traffic from connection tracking (action=notrack). chain: 'prerouting' (all arriving IPv6 traffic) or 'output' (locally generated IPv6 traffic). For IPv6 accept/drop based on state use create_ipv6_filter_rule; for IPv6 packet marking use create_ipv6_mangle_rule; for IPv6 address translation use create_ipv6_nat_rule. place_before accepts a rule number or ID (*N) to control insertion point. Returns the created rule's details including its .id.
+Creates an IPv6 raw rule (`/ipv6 firewall raw`) — the pre-connection-tracking table for IPv6 traffic. Use to cheaply drop packets before the state machine runs (action=drop) or to exempt traffic from connection tracking (action=notrack). Use prerouting, output or a custom chain. Provide jump_target for jump. For IPv6 accept/drop based on state use create_ipv6_filter_rule; for IPv6 packet marking use create_ipv6_mangle_rule; for IPv6 address translation use create_ipv6_nat_rule. place_before accepts a rule number or ID (*N) to control insertion point. Returns the created rule's details including its .id.
 
-| Parameter            | Required | Definition                                                                                 |
-| -------------------- | -------- | ------------------------------------------------------------------------------------------ |
-| `chain`              | Yes      | `{"type":"string","enum":["prerouting","output"]}`                                         |
-| `action`             | Yes      | `{"type":"string","enum":["accept","drop","notrack","jump","log","passthrough","return"]}` |
-| `src_address`        | No       | `{"type":"string"}`                                                                        |
-| `dst_address`        | No       | `{"type":"string"}`                                                                        |
-| `src_port`           | No       | `{"type":"string"}`                                                                        |
-| `dst_port`           | No       | `{"type":"string"}`                                                                        |
-| `port`               | No       | Match src or dst port (any direction) `{"type":"string"}`                                  |
-| `protocol`           | No       | `{"type":"string"}`                                                                        |
-| `in_interface`       | No       | `{"type":"string"}`                                                                        |
-| `out_interface`      | No       | `{"type":"string"}`                                                                        |
-| `in_interface_list`  | No       | Match inbound interface list name `{"type":"string"}`                                      |
-| `out_interface_list` | No       | Match outbound interface list name `{"type":"string"}`                                     |
-| `src_address_list`   | No       | `{"type":"string"}`                                                                        |
-| `dst_address_list`   | No       | `{"type":"string"}`                                                                        |
-| `src_address_type`   | No       | Source address type e.g. "unicast", "local", "multicast" `{"type":"string"}`               |
-| `dst_address_type`   | No       | Destination address type e.g. "unicast", "local", "multicast" `{"type":"string"}`          |
-| `src_mac_address`    | No       | Match source MAC address `{"type":"string"}`                                               |
-| `hop_limit`          | No       | Hop-limit expression e.g. "equal:1" or "less:64" `{"type":"string"}`                       |
-| `tcp_flags`          | No       | TCP flag expression e.g. "syn,!ack" `{"type":"string"}`                                    |
-| `tcp_mss`            | No       | TCP MSS value or range e.g. "1400-1500" `{"type":"string"}`                                |
-| `packet_size`        | No       | Packet size or range in bytes e.g. "0-500" `{"type":"string"}`                             |
-| `dscp`               | No       | DSCP value 0-63 `{"type":"string"}`                                                        |
-| `ipsec_policy`       | No       | IPsec policy match e.g. "in,ipsec" or "out,none" `{"type":"string"}`                       |
-| `limit`              | No       | Rate/burst string e.g. "10,5:packet" `{"type":"string"}`                                   |
-| `comment`            | No       | `{"type":"string"}`                                                                        |
-| `disabled`           | No       | `{"default":false,"type":"boolean"}`                                                       |
-| `log`                | No       | `{"default":false,"type":"boolean"}`                                                       |
-| `log_prefix`         | No       | `{"type":"string"}`                                                                        |
-| `place_before`       | No       | Rule number or ID (*N) to insert before `{"type":"string"}`                                |
+| Parameter                   | Required | Definition                                                                                                                                     |
+| --------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `in_bridge_port`            | No       | `{"type":"string","minLength":1}`                                                                                                              |
+| `in_bridge_port_list`       | No       | `{"type":"string","minLength":1}`                                                                                                              |
+| `out_bridge_port`           | No       | `{"type":"string","minLength":1}`                                                                                                              |
+| `out_bridge_port_list`      | No       | `{"type":"string","minLength":1}`                                                                                                              |
+| `tos`                       | No       | `{"type":"string","minLength":1}`                                                                                                              |
+| `tls_host`                  | No       | `{"type":"string","minLength":1}`                                                                                                              |
+| `headers`                   | No       | `{"type":"string","minLength":1}`                                                                                                              |
+| `content`                   | No       | `{"type":"string","minLength":1}`                                                                                                              |
+| `dst_limit`                 | No       | `{"type":"string","minLength":1}`                                                                                                              |
+| `icmp_options`              | No       | `{"type":"string","minLength":1}`                                                                                                              |
+| `ingress_priority`          | No       | `{"type":"string","minLength":1}`                                                                                                              |
+| `nth`                       | No       | `{"type":"string","minLength":1}`                                                                                                              |
+| `packet_mark`               | No       | `{"type":"string","minLength":1}`                                                                                                              |
+| `per_connection_classifier` | No       | `{"type":"string","minLength":1}`                                                                                                              |
+| `priority`                  | No       | `{"type":"string","minLength":1}`                                                                                                              |
+| `random`                    | No       | `{"type":"string","minLength":1}`                                                                                                              |
+| `time`                      | No       | `{"type":"string","minLength":1}`                                                                                                              |
+| `address_list`              | No       | `{"type":"string","minLength":1}`                                                                                                              |
+| `address_list_timeout`      | No       | `{"type":"string","minLength":1}`                                                                                                              |
+| `jump_target`               | No       | Destination chain, required with action=jump `{"type":"string","minLength":1}`                                                                 |
+| `chain`                     | Yes      | `{"type":"string","minLength":1,"maxLength":64}`                                                                                               |
+| `action`                    | Yes      | `{"type":"string","enum":["add-src-to-address-list","add-dst-to-address-list","accept","drop","notrack","jump","log","passthrough","return"]}` |
+| `src_address`               | No       | `{"type":"string"}`                                                                                                                            |
+| `dst_address`               | No       | `{"type":"string"}`                                                                                                                            |
+| `src_port`                  | No       | `{"type":"string"}`                                                                                                                            |
+| `dst_port`                  | No       | `{"type":"string"}`                                                                                                                            |
+| `port`                      | No       | Match src or dst port (any direction) `{"type":"string"}`                                                                                      |
+| `protocol`                  | No       | `{"type":"string"}`                                                                                                                            |
+| `in_interface`              | No       | `{"type":"string"}`                                                                                                                            |
+| `out_interface`             | No       | `{"type":"string"}`                                                                                                                            |
+| `in_interface_list`         | No       | Match inbound interface list name `{"type":"string"}`                                                                                          |
+| `out_interface_list`        | No       | Match outbound interface list name `{"type":"string"}`                                                                                         |
+| `src_address_list`          | No       | `{"type":"string"}`                                                                                                                            |
+| `dst_address_list`          | No       | `{"type":"string"}`                                                                                                                            |
+| `src_address_type`          | No       | Source address type e.g. "unicast", "local", "multicast" `{"type":"string"}`                                                                   |
+| `dst_address_type`          | No       | Destination address type e.g. "unicast", "local", "multicast" `{"type":"string"}`                                                              |
+| `src_mac_address`           | No       | Match source MAC address `{"type":"string"}`                                                                                                   |
+| `hop_limit`                 | No       | Hop-limit expression e.g. "equal:1" or "less:64" `{"type":"string"}`                                                                           |
+| `tcp_flags`                 | No       | TCP flag expression e.g. "syn,!ack" `{"type":"string"}`                                                                                        |
+| `tcp_mss`                   | No       | TCP MSS value or range e.g. "1400-1500" `{"type":"string"}`                                                                                    |
+| `packet_size`               | No       | Packet size or range in bytes e.g. "0-500" `{"type":"string"}`                                                                                 |
+| `dscp`                      | No       | DSCP value 0-63 `{"type":"string"}`                                                                                                            |
+| `ipsec_policy`              | No       | IPsec policy match e.g. "in,ipsec" or "out,none" `{"type":"string"}`                                                                           |
+| `limit`                     | No       | Rate/burst string e.g. "10,5:packet" `{"type":"string"}`                                                                                       |
+| `comment`                   | No       | `{"type":"string"}`                                                                                                                            |
+| `disabled`                  | No       | `{"default":false,"type":"boolean"}`                                                                                                           |
+| `log`                       | No       | `{"default":false,"type":"boolean"}`                                                                                                           |
+| `log_prefix`                | No       | `{"type":"string"}`                                                                                                                            |
+| `place_before`              | No       | Rule number or ID (*N) to insert before `{"type":"string"}`                                                                                    |
 
 ## list_ipv6_raw_rules
 

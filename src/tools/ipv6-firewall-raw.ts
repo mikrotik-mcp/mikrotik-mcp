@@ -118,14 +118,51 @@ export const ipv6FirewallRawTools: ToolModule = [
       "Creates an IPv6 raw rule (`/ipv6 firewall raw`) — the pre-connection-tracking table " +
       "for IPv6 traffic. Use to cheaply drop packets before the state machine runs (action=drop) " +
       "or to exempt traffic from connection tracking (action=notrack). " +
-      "chain: 'prerouting' (all arriving IPv6 traffic) or 'output' (locally generated IPv6 traffic). " +
+      "Use prerouting, output or a custom chain. Provide jump_target for jump. " +
       "For IPv6 accept/drop based on state use create_ipv6_filter_rule; " +
       "for IPv6 packet marking use create_ipv6_mangle_rule; for IPv6 address translation use create_ipv6_nat_rule. " +
       "place_before accepts a rule number or ID (*N) to control insertion point. " +
       "Returns the created rule's details including its .id.",
     inputSchema: {
-      chain: z.enum(["prerouting", "output"]),
-      action: z.enum(["accept", "drop", "notrack", "jump", "log", "passthrough", "return"]),
+      in_bridge_port: z.string().trim().min(1).optional(),
+      in_bridge_port_list: z.string().trim().min(1).optional(),
+      out_bridge_port: z.string().trim().min(1).optional(),
+      out_bridge_port_list: z.string().trim().min(1).optional(),
+      tos: z.string().trim().min(1).optional(),
+      tls_host: z.string().trim().min(1).optional(),
+      headers: z.string().trim().min(1).optional(),
+      content: z.string().trim().min(1).optional(),
+      dst_limit: z.string().trim().min(1).optional(),
+      icmp_options: z.string().trim().min(1).optional(),
+      ingress_priority: z.string().trim().min(1).optional(),
+      nth: z.string().trim().min(1).optional(),
+      packet_mark: z.string().trim().min(1).optional(),
+      per_connection_classifier: z.string().trim().min(1).optional(),
+      priority: z.string().trim().min(1).optional(),
+      random: z.string().trim().min(1).optional(),
+      time: z.string().trim().min(1).optional(),
+      address_list: z.string().trim().min(1).optional(),
+      address_list_timeout: z.string().trim().min(1).optional(),
+
+      jump_target: z
+        .string()
+        .trim()
+        .min(1)
+        .optional()
+        .describe("Destination chain, required with action=jump"),
+
+      chain: z.string().trim().min(1).max(64),
+      action: z.enum([
+        "add-src-to-address-list",
+        "add-dst-to-address-list",
+        "accept",
+        "drop",
+        "notrack",
+        "jump",
+        "log",
+        "passthrough",
+        "return",
+      ]),
       src_address: z.string().optional(),
       dst_address: z.string().optional(),
       src_port: z.string().optional(),
@@ -166,9 +203,17 @@ export const ipv6FirewallRawTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info(`Creating IPv6 firewall raw rule: chain=${a.chain}, action=${a.action}`);
 
+      if ((a.action === "jump") !== (a.jump_target !== undefined))
+        return "Error: Supply jump_target exactly for action=jump.";
+      if (
+        ["add-src-to-address-list", "add-dst-to-address-list"].includes(a.action) &&
+        !a.address_list
+      )
+        return "Error: Provide address_list.";
       const cmd = new Cmd("/ipv6 firewall raw add")
         .set("chain", a.chain)
         .set("action", a.action)
+        .opt("jump-target", a.jump_target)
         .opt("src-address", a.src_address)
         .opt("dst-address", a.dst_address)
         .opt("src-port", a.src_port)
@@ -190,6 +235,25 @@ export const ipv6FirewallRawTools: ToolModule = [
         .opt("packet-size", a.packet_size)
         .opt("dscp", a.dscp)
         .opt("ipsec-policy", a.ipsec_policy)
+        .opt("in-bridge-port", a.in_bridge_port)
+        .opt("in-bridge-port-list", a.in_bridge_port_list)
+        .opt("out-bridge-port", a.out_bridge_port)
+        .opt("out-bridge-port-list", a.out_bridge_port_list)
+        .opt("tos", a.tos)
+        .opt("tls-host", a.tls_host)
+        .opt("headers", a.headers)
+        .opt("content", a.content)
+        .opt("dst-limit", a.dst_limit)
+        .opt("icmp-options", a.icmp_options)
+        .opt("ingress-priority", a.ingress_priority)
+        .opt("nth", a.nth)
+        .opt("packet-mark", a.packet_mark)
+        .opt("per-connection-classifier", a.per_connection_classifier)
+        .opt("priority", a.priority)
+        .opt("random", a.random)
+        .opt("time", a.time)
+        .opt("address-list", a.address_list)
+        .opt("address-list-timeout", a.address_list_timeout)
         .opt("limit", a.limit)
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)
