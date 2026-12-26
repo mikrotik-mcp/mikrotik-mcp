@@ -1,6 +1,6 @@
 {
   "version": "7.19.0",
-  "toolCount": 1445,
+  "toolCount": 1446,
   "moduleCount": 196,
   "dashboardCount": 61,
   "modules": [
@@ -112,7 +112,8 @@
         "manage_switch_tx_queue",
         "inspect_switch_acl",
         "read_gpio_state",
-        "get_routerboard_usb_mode"
+        "get_routerboard_usb_mode",
+        "inspect_snmp_configuration"
       ]
     },
     {

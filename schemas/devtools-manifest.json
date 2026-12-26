@@ -146,7 +146,8 @@
         "manage_switch_tx_queue",
         "inspect_switch_acl",
         "read_gpio_state",
-        "get_routerboard_usb_mode"
+        "get_routerboard_usb_mode",
+        "inspect_snmp_configuration"
       ]
     },
     {
@@ -3684,6 +3685,14 @@
         "visibility": ["model", "app"],
         "automatic": true
       }
+    },
+    {
+      "name": "inspect_snmp_configuration",
+      "module": "routeros-operations",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
     },
     {
       "name": "analyze_tunnel_performance",

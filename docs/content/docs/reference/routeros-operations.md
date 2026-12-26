@@ -35,6 +35,7 @@ description: "Network troubleshooting, coverage measurement and hardware operati
 - [Inspect hardware switch ACLs](#inspect_switch_acl)
 - [Read GPIO state](#read_gpio_state)
 - [Get RouterBOARD USB mode](#get_routerboard_usb_mode)
+- [Inspect SNMP configuration](#inspect_snmp_configuration)
 
 ## audit_routeros_coverage
 
@@ -487,3 +488,15 @@ Read one analog or digital channel by name. At most ten timestamped samples. Onl
 Inspect USB type, role and automatic selection on a supporting RouterBOARD. Unsupported commands give an explicit error. No power reset.
 
 No tool-specific parameters.
+
+## inspect_snmp_configuration
+
+**Inspect SNMP configuration** · Risk: **read**
+
+Read non-secret SNMP status, optional trap targets and access policies. No community names, authentication strings or keys are returned. Filter by one manager address. Does not send traps.
+
+| Parameter        | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ---------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `include_traps`  | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `include_access` | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `manager_ip`     | No       | `{"anyOf":[{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"},{"type":"string","format":"ipv6","pattern":"^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}\|([0-9a-fA-F]{1,4}:){1,7}:\|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}\|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}\|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}\|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}\|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}\|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})\|:((:[0-9a-fA-F]{1,4}){1,7}\|:))$"}]}` |

@@ -484,3 +484,15 @@ test("get_routerboard_usb_mode handles scoped evidence", async () => {
   });
   expect(command.mock.calls[0]?.[0]).toBe("/system routerboard usb print");
 });
+
+test("inspect_snmp_configuration handles scoped evidence", async () => {
+  command
+    .mockResolvedValueOnce("enabled: yes\ntrap-community: private\ntrap-target: 192.0.2.1")
+    .mockResolvedValueOnce('[{"name":"secret","addresses":"192.0.2.0/24","write-access":false}]');
+  const r = await json("inspect_snmp_configuration", {
+    include_access: true,
+    manager_ip: "192.0.2.1",
+  });
+  expect(r.status).toEqual({ enabled: "yes" });
+  expect(r.access[0]).not.toHaveProperty("name");
+});
