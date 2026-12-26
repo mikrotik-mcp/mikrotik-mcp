@@ -53,14 +53,14 @@ export function buildPolicyCommands(o: PolicyOptions): { label: string; commands
         .build(),
       new Cmd("/system scheduler add")
         .set("name", `${tag}-block`)
-        .set("start-time", o.blockStart)
+        .set("start-time", o.blockStart.replace(/^(\d{1,2}:\d{2})$/, "$1:00"))
         .set("interval", "1d")
         .set("on-event", `/ip firewall filter enable [find comment=${quoted(tag)}]`)
         .set("comment", tag)
         .build(),
       new Cmd("/system scheduler add")
         .set("name", `${tag}-allow`)
-        .set("start-time", o.blockEnd)
+        .set("start-time", o.blockEnd.replace(/^(\d{1,2}:\d{2})$/, "$1:00"))
         .set("interval", "1d")
         .set("on-event", `/ip firewall filter disable [find comment=${quoted(tag)}]`)
         .set("comment", tag)
