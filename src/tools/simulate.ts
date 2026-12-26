@@ -1,3 +1,5 @@
+import { packetContext, traceV6 } from "../sim/packet-context";
+import { table } from "./operations/read";
 /**
  * Simulator — trace a hypothetical packet through firewall and routing WITHOUT
  * touching the device.
@@ -166,9 +168,17 @@ export const simulateTools: ToolModule = [
       "decides?' before Safe Mode is ever opened. " +
       "Returns a step-by-step traversal naming each rule's chain, index and source line, so the " +
       "reasoning can be checked rather than trusted. " +
-      `Reads a stored snapshot (\`snapshot_id\`), supplied text (\`config_text\`), or captures the live config with a read-only \`/export terse\`.${SCOPE_NOTE}`,
+      `Reads a stored snapshot (\`snapshot_id\`), supplied text (\`config_text\`), or captures the live config with a read-only \`/export terse\`. Supports static routed IPv6, RAW prerouting, and simple queue target evidence. Optional live connection lookup only for exact TCP/UDP tuples with live configuration. Queue throughput and dynamic routing are not inferred.`,
     inputSchema: {
       ...packetSchema,
+      src_address: z.string().describe("Source IPv4 or IPv6 address"),
+      dst_address: z.string().describe("Destination in the same family"),
+      icmpv6_type: z.number().int().min(0).max(255).optional(),
+      icmpv6_code: z.number().int().min(0).max(255).optional(),
+      inspect_connection: z
+        .boolean()
+        .default(false)
+        .describe("Read current exact live tuple evidence separately from declared model state"),
       snapshot_id: z.string().optional().describe("Evaluate against a stored snapshot"),
       config_text: z.string().optional().describe("Evaluate against raw `/export` text"),
     },
@@ -179,13 +189,63 @@ export const simulateTools: ToolModule = [
       });
       if ("error" in loaded) return loaded.error;
 
-      const model = buildModel(loaded.text);
-      const result = tracePacket({ model, packet: toPacket(a) });
+      const packet = toPacket(a);
+      packet.icmpType = a.icmpv6_type;
+      packet.icmpCode = a.icmpv6_code;
+      const v6 = packet.dstAddress.includes(":");
+      const address = v6 ? z.ipv6() : z.ipv4();
+      if (
+        !address.safeParse(packet.srcAddress).success ||
+        !address.safeParse(packet.dstAddress).success
+      )
+        return "UNKNOWN: invalid or mixed address families.";
+      let connection;
+      if (a.inspect_connection) {
+        if (
+          a.snapshot_id ||
+          a.config_text !== undefined ||
+          !["tcp", "udp"].includes(packet.protocol) ||
+          packet.srcPort === undefined ||
+          packet.dstPort === undefined
+        )
+          return "Error: Live connection evidence requires live configuration and both TCP or UDP ports.";
+        connection = await table(
+          ctx,
+          v6 ? "/ipv6 firewall connection" : "/ip firewall connection",
+          "protocol,tcp-state,seen-reply,assured,connection-mark,timeout",
+          {
+            "src-address": packet.srcAddress,
+            "dst-address": packet.dstAddress,
+            "src-port": String(packet.srcPort),
+            "dst-port": String(packet.dstPort),
+            protocol: packet.protocol,
+          },
+          4,
+        );
+      }
+      const { model, raw, steps, queues } = packetContext(loaded.text, packet);
+      const evidence = JSON.stringify({
+        raw,
+        steps,
+        queue_target_candidates: queues,
+        live_connection: connection,
+      });
+      if (v6)
+        return JSON.stringify({
+          source: loaded.source,
+          trace: traceV6(loaded.text, packet),
+          queue_target_candidates: queues,
+          live_connection: connection,
+        });
+      if (raw !== "accept")
+        return `${raw.toUpperCase()} — RAW prerouting or incomplete export\n${evidence}`;
+      model.unmodelled = model.unmodelled.filter((r) => r.section !== "/ip/firewall/raw");
+      const result = tracePacket({ model, packet });
       return (
         `SIMULATION — ${loaded.source}\n` +
         `${a.src_address}${a.src_port ? `:${a.src_port}` : ""} → ${a.dst_address}${a.dst_port ? `:${a.dst_port}` : ""} ` +
         `${a.protocol} in=${a.in_interface} state=${a.connection_state}\n\n` +
-        `${renderTrace(result)}${coverage(model)}`
+        `${renderTrace(result)}${coverage(model)}\n${evidence}`
       );
     },
   }),

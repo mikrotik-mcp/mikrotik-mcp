@@ -56,20 +56,23 @@ Exhaustively checks IPv4 source/destination ranges and port ranges using equival
 
 **Simulate a Packet** · Risk: **read**
 
-Traces a hypothetical packet through the router's NAT, routing and firewall — WITHOUT sending anything or changing anything. Answers 'would this get through, and which rule decides?' before Safe Mode is ever opened. Returns a step-by-step traversal naming each rule's chain, index and source line, so the reasoning can be checked rather than trusted. Reads a stored snapshot (`snapshot_id`), supplied text (`config_text`), or captures the live config with a read-only `/export terse`. Models IPv4 filter/NAT/routing only: no raw table, no queues, no layer7, no IPv6, and no live connection tracking (`connection_state` is declared by you, not inferred). Anything on the path that is out of scope downgrades the verdict to UNKNOWN rather than guessing.
+Traces a hypothetical packet through the router's NAT, routing and firewall — WITHOUT sending anything or changing anything. Answers 'would this get through, and which rule decides?' before Safe Mode is ever opened. Returns a step-by-step traversal naming each rule's chain, index and source line, so the reasoning can be checked rather than trusted. Reads a stored snapshot (`snapshot_id`), supplied text (`config_text`), or captures the live config with a read-only `/export terse`. Supports static routed IPv6, RAW prerouting, and simple queue target evidence. Optional live connection lookup only for exact TCP/UDP tuples with live configuration. Queue throughput and dynamic routing are not inferred.
 
-| Parameter          | Required | Definition                                                                                                                                                |
-| ------------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src_address`      | Yes      | Source IPv4 address, e.g. "192.168.88.50" `{"type":"string"}`                                                                                             |
-| `dst_address`      | Yes      | Destination IPv4 address, e.g. "8.8.8.8" `{"type":"string"}`                                                                                              |
-| `protocol`         | No       | "tcp", "udp", "icmp" or a protocol number `{"default":"tcp","type":"string"}`                                                                             |
-| `src_port`         | No       | `{"type":"integer","minimum":0,"maximum":65535}`                                                                                                          |
-| `dst_port`         | No       | `{"type":"integer","minimum":0,"maximum":65535}`                                                                                                          |
-| `in_interface`     | Yes      | Interface the packet arrives on, e.g. `bridge` `{"type":"string"}`                                                                                        |
-| `connection_state` | No       | DECLARED, not inferred — this model has no connection-tracking table `{"default":"new","type":"string","enum":["new","established","related","invalid"]}` |
-| `connection_mark`  | No       | `{"type":"string"}`                                                                                                                                       |
-| `snapshot_id`      | No       | Evaluate against a stored snapshot `{"type":"string"}`                                                                                                    |
-| `config_text`      | No       | Evaluate against raw `/export` text `{"type":"string"}`                                                                                                   |
+| Parameter            | Required | Definition                                                                                                                                                |
+| -------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src_address`        | Yes      | Source IPv4 or IPv6 address `{"type":"string"}`                                                                                                           |
+| `dst_address`        | Yes      | Destination in the same family `{"type":"string"}`                                                                                                        |
+| `protocol`           | No       | "tcp", "udp", "icmp" or a protocol number `{"default":"tcp","type":"string"}`                                                                             |
+| `src_port`           | No       | `{"type":"integer","minimum":0,"maximum":65535}`                                                                                                          |
+| `dst_port`           | No       | `{"type":"integer","minimum":0,"maximum":65535}`                                                                                                          |
+| `in_interface`       | Yes      | Interface the packet arrives on, e.g. `bridge` `{"type":"string"}`                                                                                        |
+| `connection_state`   | No       | DECLARED, not inferred — this model has no connection-tracking table `{"default":"new","type":"string","enum":["new","established","related","invalid"]}` |
+| `connection_mark`    | No       | `{"type":"string"}`                                                                                                                                       |
+| `icmpv6_type`        | No       | `{"type":"integer","minimum":0,"maximum":255}`                                                                                                            |
+| `icmpv6_code`        | No       | `{"type":"integer","minimum":0,"maximum":255}`                                                                                                            |
+| `inspect_connection` | No       | Read current exact live tuple evidence separately from declared model state `{"default":false,"type":"boolean"}`                                          |
+| `snapshot_id`        | No       | Evaluate against a stored snapshot `{"type":"string"}`                                                                                                    |
+| `config_text`        | No       | Evaluate against raw `/export` text `{"type":"string"}`                                                                                                   |
 
 ## simulate_change
 

@@ -508,3 +508,26 @@ test("analyze_lte_handover handles scoped evidence", async () => {
   expect(r.transitions[0].delta.rsrp).toBe(-16);
   expect(r.transitions[0].delta.sinr).toBeNull();
 });
+
+test("simulate_packet handles scoped evidence", async () => {
+  const args = {
+    src_address: "192.0.2.1",
+    dst_address: "203.0.113.1",
+    in_interface: "lan",
+    config_text:
+      "/ip firewall raw\nadd chain=prerouting action=drop\n/queue simple\nadd name=q target=192.0.2.0/24",
+  };
+  const result = await run("simulate_packet", args);
+  expect(result).toContain("DROP");
+  expect(result).toContain('"name":"q"');
+  expect(await run("simulate_packet", { ...args, inspect_connection: true })).toContain("Error:");
+  const v6 = await json("simulate_packet", {
+    ...args,
+    src_address: "2001:db8:1::1",
+    dst_address: "2001:db8:2::1",
+    config_text:
+      "/ipv6 address\nadd address=2001:db8:2::2/64 interface=wan\n/ipv6 firewall filter\nadd chain=forward action=drop",
+  });
+  expect(v6.trace.status).toBe("blocked");
+  expect(command).not.toHaveBeenCalled();
+});

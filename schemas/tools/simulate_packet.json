@@ -5,11 +5,11 @@
   "properties": {
     "src_address": {
       "type": "string",
-      "description": "Source IPv4 address, e.g. \"192.168.88.50\""
+      "description": "Source IPv4 or IPv6 address"
     },
     "dst_address": {
       "type": "string",
-      "description": "Destination IPv4 address, e.g. \"8.8.8.8\""
+      "description": "Destination in the same family"
     },
     "protocol": {
       "default": "tcp",
@@ -38,6 +38,21 @@
     },
     "connection_mark": {
       "type": "string"
+    },
+    "icmpv6_type": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+    },
+    "icmpv6_code": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+    },
+    "inspect_connection": {
+      "default": false,
+      "description": "Read current exact live tuple evidence separately from declared model state",
+      "type": "boolean"
     },
     "snapshot_id": {
       "description": "Evaluate against a stored snapshot",
