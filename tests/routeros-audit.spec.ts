@@ -669,3 +669,9 @@ test("create_ppp_profile builds the requested command", async () => {
   expect(issued()).toContain("interface-list=clients");
   expect(issued()).toContain("use-ipv6=yes");
 });
+
+test("update_ppp_profile builds the requested command", async () => {
+  await run("update_ppp_profile", { name: "branch", interface_list: "clients", use_ipv6: "yes" });
+  expect(issued()).toContain("interface-list=clients");
+  expect(issued()).toContain("use-ipv6=yes");
+});

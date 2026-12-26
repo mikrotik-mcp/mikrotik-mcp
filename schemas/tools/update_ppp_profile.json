@@ -3,6 +3,53 @@
   "title": "update_ppp_profile",
   "type": "object",
   "properties": {
+    "interface_list": {
+      "type": "string",
+      "minLength": 1
+    },
+    "bridge_port_vid": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4094
+    },
+    "bridge_port_trusted": {
+      "type": "boolean"
+    },
+    "remote_ipv6_prefix_pool": {
+      "type": "string",
+      "minLength": 1
+    },
+    "remote_ipv6_prefix_reuse": {
+      "type": "boolean"
+    },
+    "use_ipv6": {
+      "type": "string",
+      "enum": ["default", "no", "yes", "required"]
+    },
+    "parent_queue": {
+      "type": "string",
+      "minLength": 1
+    },
+    "queue_type": {
+      "type": "string",
+      "minLength": 1
+    },
+    "dhcpv6_lease_time": {
+      "type": "string",
+      "minLength": 1
+    },
+    "dhcpv6_use_radius": {
+      "type": "string",
+      "minLength": 1
+    },
+    "insert_queue_before": {
+      "type": "string",
+      "minLength": 1
+    },
+    "bridge_learning": {
+      "type": "string",
+      "minLength": 1
+    },
     "unset": {
       "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
       "type": "array",
