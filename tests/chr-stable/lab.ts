@@ -22,11 +22,22 @@ writeFileSync(
   configPath,
   JSON.stringify({
     devices: {
+      ...(process.env.CHR_REHEARSAL
+        ? Object.fromEntries(
+            [2231, 2232].map((port) => [
+              `lab${port}`,
+              { host: "127.0.0.1", username: "admin", password: "", port },
+            ]),
+          )
+        : {}),
       chr: {
         host: "127.0.0.1",
-        port: 2222,
+        port: process.env.CHR_PATHS ? 2240 : 2222,
         username: "admin",
         password: "",
+        mtproxy: process.env.TELEMT_TEST_TOKEN
+          ? { apiUrl: "http://127.0.0.1:9091", tokenFrom: "env:TELEMT_TEST_TOKEN" }
+          : undefined,
         socks5: {
           publicHost: "192.0.2.1",
           publicPort: 1080,
@@ -41,9 +52,12 @@ writeFileSync(
       },
     },
     defaultDevice: "chr",
+    serviceProbes: {
+      targets: { lab: { kind: "https", host: "10.0.2.2", addresses: ["10.0.2.2"], port: 8445 } },
+    },
     disableUpdateCheck: true,
     mcp: { toolSurface: "full" },
-    gitMirror: { dir: "/tmp/chr/git" },
+    gitMirror: process.env.TELEMT_TEST_TOKEN ? undefined : { dir: "/tmp/chr/git" },
     atlas: { library: "/images/library.db" },
     alerts: { channels: { webhook: { url: "http://127.0.0.1:8899/alert" } } },
     s3: {
@@ -53,6 +67,14 @@ writeFileSync(
       accessKeyId: "labstorage",
       secretAccessKey: "disposable-storage",
     },
+    veyr: process.env.TELEMT_TEST_TOKEN
+      ? {
+          enabled: true,
+          sensors: [{ device: "chr", domain: "guest" }],
+          watermarkMs: 3000,
+          evidenceTtlMs: 60000,
+        }
+      : undefined,
     memory: { enabled: true },
   }),
 );
@@ -105,8 +127,8 @@ export async function rejected(name: string, args: Record<string, unknown>, expe
   process.stdout.write(`LIMIT ${name}\n`);
 }
 
-export async function q(command: string) {
-  return (await executeMikrotikCommand(command, createContext(undefined, "chr"))).trim();
+export async function q(command: string, device = "chr") {
+  return (await executeMikrotikCommand(command, createContext(undefined, device))).trim();
 }
 
 export async function setup(...commands: string[]) {

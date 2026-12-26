@@ -1,0 +1,13 @@
+networks:
+  external-download:
+services:
+  releases:
+    image: mikrotik-mcp-chr-stable
+    networks: [default, external-download]
+    entrypoint:
+      ["sh", "-ec", "exec socat TCP-LISTEN:443,reuseaddr,fork TCP:upgrade.mikrotik.com:443"]
+  packages:
+    image: mikrotik-mcp-chr-stable
+    networks: [default, external-download]
+    entrypoint:
+      ["sh", "-ec", "exec socat TCP-LISTEN:443,reuseaddr,fork TCP:download.mikrotik.com:443"]

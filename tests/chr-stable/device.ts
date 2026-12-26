@@ -1,9 +1,17 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { utils } from "ssh2";
+import { getConfig, setConfig } from "../../src/core/runtime";
 import { Cmd } from "../../src/core/routeros";
 import { call, poll, q, setup, upload } from "./lab";
 
+// Unencrypted MikroTik v1 advertisement with synthetic 25 C and 80% readings.
+const reading = await call(
+  "decode_bluetooth_sensor_sample",
+  { data_hex: "02010615ff4f09010001000000000000000019010000000050" },
+  /temperature=25000/,
+);
+assert.match(reading, /battery=80/);
 assert.match(await q("/system device-mode print"), /container:\s+yes/);
 await setup("/routing bgp instance add name=lab as=65001");
 await call(
@@ -155,6 +163,50 @@ await poll(() => q("/file print count-only where name=saved.tar and size>1048576
 await poll(state, /STOPPED/);
 await call("preview_container_cleanup", { name }, /previewOnly: true/);
 await call("remove_container", { name }, /removal verified/);
+await upload("usage.tar");
+await setup("/file add type=directory name=pcie1/usage");
+await call(
+  "deploy_container_stack",
+  {
+    services: [
+      {
+        name: "stacklab",
+        file: "usage.tar",
+        root_dir: "pcie1/stacklab",
+        mounts: [{ name: "accounting", src: "/pcie1/usage", dst: "/run/whatsapp-usage" }],
+        veth: { name: "stackv", address: "192.0.2.3/24", gateway: "192.0.2.1" },
+        cmd: "sh /usage.sh",
+        start_on_boot: false,
+      },
+    ],
+    apply: true,
+  },
+  /Created 1 container/,
+);
+await poll(() => q("/container print detail where name=stacklab"), /STOPPED/);
+await call("start_container", { name: "stacklab" }, /start accepted/);
+await poll(
+  () => q("/file print count-only where name=pcie1/usage/usage-v1.json and size>0"),
+  /^1$/,
+);
+const previous = getConfig();
+const chr = previous.devices.chr!;
+setConfig({
+  ...previous,
+  devices: {
+    chr: {
+      ...chr,
+      whatsapp: { ...chr.whatsapp!, containerName: "stacklab", usageDirectory: "/pcie1/usage" },
+    },
+  },
+});
+const stats = await call("get_whatsapp_proxy_usage", {}, /chat/);
+assert.match(stats, /chat,[1-9]\d*,[1-9]\d*,2,0/);
+assert.match(stats, /media,[1-9]\d*,[1-9]\d*,1,0/);
+setConfig(previous);
+await call("stop_container", { name: "stacklab" }, /stop accepted/);
+await poll(() => q("/container print detail where name=stacklab"), /STOPPED/);
+await call("remove_container", { name: "stacklab" }, /removal verified/);
 await call(
   "prepare_routeros_app",
   {

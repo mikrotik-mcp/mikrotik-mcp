@@ -1,0 +1,4 @@
+FROM alpine@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+RUN apk add --no-cache haproxy socat
+COPY portal/relays/whatsapp/counters.awk chr-lab/usage.sh /
+CMD ["sh", "/usage.sh"]

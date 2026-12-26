@@ -1,0 +1,20 @@
+[general]
+use_middle_proxy = false
+[general.links]
+show = "*"
+public_host = "lab.test"
+public_port = 2443
+[server]
+port = 2443
+[server.api]
+enabled = true
+listen = "127.0.0.1:9091"
+auth_header = "Bearer ephemeral-test-api"
+whitelist = ["127.0.0.1/32"]
+[[server.listeners]]
+ip = "127.0.0.1"
+[censorship]
+tls_domain = "lab.test"
+mask = false
+tls_emulation = false
+[access.users]

@@ -1,0 +1,70 @@
+networks:
+  default:
+    internal: true
+services:
+  database:
+    image: postgres:16.9-alpine
+    environment:
+      POSTGRES_DB: netbox
+      POSTGRES_USER: netbox
+      POSTGRES_PASSWORD: isolated
+  cache:
+    image: redis:7.4-alpine
+  netbox:
+    image: netboxcommunity/netbox:v4.3.7
+    depends_on: [database, cache]
+    environment:
+      DB_HOST: database
+      DB_NAME: netbox
+      DB_USER: netbox
+      DB_PASSWORD: isolated
+      REDIS_HOST: cache
+      REDIS_CACHE_HOST: cache
+      SECRET_KEY: isolated-netbox-test-configuration-for-unpublished-lab-only
+      SKIP_SUPERUSER: "true"
+      HOUSEKEEPING_INTERVAL: "0"
+      ALLOWED_HOSTS: netbox localhost 127.0.0.1
+      CORS_ORIGIN_ALLOW_ALL: "false"
+  router:
+    build:
+      context: .
+      dockerfile: Dockerfile.special
+    networks:
+      default:
+        aliases: [objects]
+    working_dir: /app
+    environment:
+      NODE_EXTRA_CA_CERTS: /tmp/root.crt
+      TELEMT_TEST_TOKEN: ephemeral-test-api
+      HOME: /tmp/chr
+    volumes:
+      - ../../.cache/chr-test/special:/images:ro
+      - ../../node_modules:/app/node_modules:ro
+      - ../../src:/app/src:ro
+      - ../../tests/chr-stable:/app/tests/chr-stable:ro
+      - ../../package.json:/app/package.json:ro
+      - ../../prompts:/app/prompts:ro
+    entrypoint:
+      - sh
+      - -ec
+      - |
+        mkdir -p /tmp/chr
+        cd /tmp
+        tar -xzf /images/telemt-$$(uname -m)-linux-musl.tar.gz
+        cp /telemt.toml test.toml
+        echo "fixture = \"$$(openssl rand -hex 16)\"" >>test.toml
+        ./telemt test.toml >tele.log 2>&1 &
+        openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=lab.test -addext "subjectAltName=IP:10.0.2.2,DNS:lab.test,IP:127.0.0.1" -keyout /tmp/priv -out /tmp/root.crt 2>/dev/null
+        echo '{"metadata":{"counts":1},"roas":[{"asn":"AS64496","prefix":"192.0.2.0/24","maxLength":24,"ta":"test"}]}' >/tmp/vrps.json
+        stayrtr -bind 127.0.0.1:8282 -metrics.addr 127.0.0.1:9847 -checktime=false -cache /tmp/vrps.json >/tmp/rtr.log 2>&1 &
+        cp /usr/share/qemu/edk2-arm-vars.fd /tmp/vars.fd
+        cp /images/chr-7.25.3-arm64.img /tmp/router.img
+        truncate -s 512M /tmp/scratch.img
+        exec qemu-system-aarch64 -M virt -cpu cortex-a710 -m 1024 \
+          -drive if=pflash,format=raw,readonly=on,unit=0,file=/usr/share/qemu/edk2-aarch64-code.fd \
+          -drive if=pflash,format=raw,unit=1,file=/tmp/vars.fd \
+          -drive file=/tmp/router.img,if=none,id=os,format=raw -device virtio-blk-pci,drive=os \
+          -drive file=/tmp/scratch.img,if=none,id=scratch,format=raw -device virtio-blk-pci,drive=scratch \
+          -netdev user,id=lab,hostfwd=tcp:127.0.0.1:2222-:22 -device virtio-net-pci,netdev=lab \
+          -object filter-dump,id=pcap,netdev=lab,file=/tmp/guest.pcap \
+          -display none -monitor none -serial file:/tmp/console
