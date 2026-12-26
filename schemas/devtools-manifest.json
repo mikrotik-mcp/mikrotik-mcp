@@ -873,7 +873,8 @@
         "protect_hotspot_login",
         "unprotect_hotspot_login",
         "update_hotspot_user",
-        "redeem_hotspot_voucher"
+        "redeem_hotspot_voucher",
+        "add_hotspot_user"
       ]
     },
     {
@@ -6701,6 +6702,14 @@
     },
     {
       "name": "redeem_hotspot_voucher",
+      "module": "hotspot-builder",
+      "group": "Addressing & Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "add_hotspot_user",
       "module": "hotspot-builder",
       "group": "Addressing & Routing",
       "noDevice": false,

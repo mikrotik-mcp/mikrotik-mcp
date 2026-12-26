@@ -681,3 +681,28 @@ test("create_ipsec_policy builds the requested command", async () => {
   expect(issued()).toContain("ipsec-protocols=esp");
   expect(issued()).toContain("place-before=*1");
 });
+
+test("add_hotspot_user builds the requested command", async () => {
+  command.mockResolvedValueOnce("*F");
+  await run("add_hotspot_user", {
+    confirm: true,
+    name: "guest",
+    password: "secret",
+    limit_bytes_total: 1024,
+  });
+  expect(issued()).toContain("name=guest");
+  expect(issued()).toContain("disabled=yes");
+  expect(issued()).toContain("limit-bytes-total=1024");
+});
+
+test("add_hotspot_user refuses unconfirmed writes", async () => {
+  expect(
+    await run("add_hotspot_user", {
+      name: "guest",
+      password: "secret",
+      limit_bytes_total: 1024,
+      confirm: false,
+    }),
+  ).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+});

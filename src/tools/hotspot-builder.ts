@@ -1,3 +1,4 @@
+import { rowOperation } from "./_row-operation";
 /**
  * Captive Portal Builder — stand up a guest Wi-Fi hotspot with a sign-in portal
  * from one intent: the IP gateway, address pool, DHCP, the `/ip hotspot` server +
@@ -510,6 +511,28 @@ export const hotspotBuilderTools: ToolModule = [
       } catch {
         return "Error: Unable to confirm the guest session. Check active sessions before taking further action.";
       }
+    },
+  }),
+  rowOperation({
+    name: "add_hotspot_user",
+    title: "Add hotspot user",
+    path: "/ip hotspot user",
+    operation: "add",
+    description:
+      "Create a named HotSpot user disabled by default with a password, optional profile, MAC binding and quotas",
+    fields: {
+      name: z.string().trim().min(1),
+      profile: z.string().trim().min(1).optional(),
+      server: z.string().trim().min(1).optional(),
+      mac_address: z.mac().optional(),
+      address: z.ipv4().optional(),
+      limit_uptime: z.string().trim().min(1).optional(),
+      limit_bytes_total: z.number().int().min(0).max(9007199254740991).optional(),
+      limit_bytes_in: z.number().int().min(0).max(9007199254740991).optional(),
+      limit_bytes_out: z.number().int().min(0).max(9007199254740991).optional(),
+      comment: z.string().optional(),
+      password: z.string().min(1).max(255).describe("User password, never returned"),
+      disabled: z.boolean().default(true),
     },
   }),
 ];

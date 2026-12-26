@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.19.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1400,
+  "toolCount": 1401,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -18519,6 +18519,85 @@
           }
         },
         "required": ["ip", "mac", "batch", "voucher_password", "confirm_guest", "reason"]
+      }
+    },
+    {
+      "name": "add_hotspot_user",
+      "title": "Add hotspot user",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Create a named HotSpot user disabled by default with a password, optional profile, MAC binding and quotas (/ip hotspot user add). Confirm the target. Refresh before retrying an unverified write.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "profile": {
+            "type": "string",
+            "minLength": 1
+          },
+          "server": {
+            "type": "string",
+            "minLength": 1
+          },
+          "mac_address": {
+            "type": "string",
+            "format": "mac",
+            "pattern": "^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+          },
+          "address": {
+            "type": "string",
+            "format": "ipv4",
+            "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+          },
+          "limit_uptime": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit_bytes_total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "limit_bytes_in": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "limit_bytes_out": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "comment": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "User password, never returned"
+          },
+          "disabled": {
+            "default": true,
+            "type": "boolean"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "Set true after reviewing the target and impact"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+          }
+        },
+        "required": ["name", "password", "confirm", "reason"]
       }
     },
     {

@@ -13,6 +13,7 @@ description: "Stand up a guest hotspot with a captive portal (gateway, DHCP, /ip
 - [Remove the Hotspot Login Rate Limit](#unprotect_hotspot_login)
 - [Edit a HotSpot user quota and profile](#update_hotspot_user)
 - [Sign in one consenting guest with a known HotSpot voucher](#redeem_hotspot_voucher)
+- [Add hotspot user](#add_hotspot_user)
 
 ## build_guest_hotspot
 
@@ -129,3 +130,26 @@ Redeem a single known, locally generated guest voucher on the guest's confirmed 
 | `voucher_password` | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9_-]{0,24}[a-f0-9]{6}$"}`                                                                                                                  |
 | `confirm_guest`    | Yes      | Repeat the consenting guest's IPv4, a space and MAC. `{"type":"string"}`                                                                                                          |
 | `reason`           | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
+
+## add_hotspot_user
+
+**Add hotspot user** · Risk: **dangerous**
+
+Create a named HotSpot user disabled by default with a password, optional profile, MAC binding and quotas (/ip hotspot user add). Confirm the target. Refresh before retrying an unverified write.
+
+| Parameter           | Required | Definition                                                                                                                                                                        |
+| ------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`              | Yes      | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `profile`           | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `server`            | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `mac_address`       | No       | `{"type":"string","format":"mac","pattern":"^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$\|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"}`                                                                 |
+| `address`           | No       | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}`      |
+| `limit_uptime`      | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `limit_bytes_total` | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                                                       |
+| `limit_bytes_in`    | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                                                       |
+| `limit_bytes_out`   | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                                                       |
+| `comment`           | No       | `{"type":"string"}`                                                                                                                                                               |
+| `password`          | Yes      | User password, never returned `{"type":"string","minLength":1,"maxLength":255}`                                                                                                   |
+| `disabled`          | No       | `{"default":true,"type":"boolean"}`                                                                                                                                               |
+| `confirm`           | Yes      | Set true after reviewing the target and impact `{"type":"boolean"}`                                                                                                               |
+| `reason`            | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
