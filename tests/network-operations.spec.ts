@@ -101,3 +101,18 @@ test("preflight_management_access handles scoped evidence", async () => {
   expect(r.new_failures).toEqual(["port", "source"]);
   expect(command).not.toHaveBeenCalled();
 });
+
+test("explain_route_selection handles scoped evidence", async () => {
+  command
+    .mockResolvedValueOnce(
+      '[{"active":"yes","dst-address":"0.0.0.0/0","gateway":"wan"},{"active":"yes","dst-address":"203.0.113.0/24","gateway":"vpn"}]',
+    )
+    .mockResolvedValue("[]");
+  const r = await json("explain_route_selection", {
+    src: "192.0.2.1",
+    dst: "203.0.113.2",
+    ingress: "br",
+  });
+  expect(r.best[0].gateway).toBe("vpn");
+  expect(r.status).toBe("active");
+});

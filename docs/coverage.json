@@ -1,6 +1,6 @@
 {
   "version": "7.19.0",
-  "toolCount": 1419,
+  "toolCount": 1420,
   "moduleCount": 196,
   "dashboardCount": 61,
   "modules": [
@@ -86,7 +86,8 @@
         "audit_routeros_coverage",
         "diff_routeros_capabilities",
         "audit_vlan_path",
-        "preflight_management_access"
+        "preflight_management_access",
+        "explain_route_selection"
       ]
     },
     {
