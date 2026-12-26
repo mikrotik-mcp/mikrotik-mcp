@@ -1,0 +1,49 @@
+import { beforeEach, expect, test, vi } from "vite-plus/test";
+import { z } from "zod";
+import { moduleCatalog } from "../src/tools";
+import { setConfig } from "../src/core/runtime";
+import type { ToolContext } from "../src/core/context";
+const command = vi.hoisted(() => vi.fn<(text: string, ctx: ToolContext) => Promise<string>>());
+vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: command }));
+vi.mock("../src/core/capability-cache", () => ({
+  getCapabilities: async () => ({
+    version: { major: 7, minor: 25, raw: "7.25.3" },
+    board: "CHR",
+    packages: new Set(["routeros"]),
+  }),
+}));
+const ctx: ToolContext = { device: "edge", info: vi.fn(), error: vi.fn() };
+const tools = new Map(moduleCatalog.flatMap((m) => m.tools).map((tool) => [tool.name, tool]));
+const run = async (name: string, data: Record<string, unknown>) => {
+  const tool = tools.get(name)!;
+  return z.string().parse(await tool.handler(z.object(tool.inputSchema ?? {}).parse(data), ctx));
+};
+const json = async (name: string, data: Record<string, unknown>) =>
+  JSON.parse(await run(name, data));
+beforeEach(() => {
+  command.mockReset().mockResolvedValue("");
+  setConfig({
+    devices: { edge: { host: "192.0.2.1", port: 22 }, core: { host: "192.0.2.2", port: 22 } },
+    defaultDevice: "edge",
+    serviceProbes: { targets: {}, timeoutMs: 1000, scheduled: {} },
+  } as unknown as Parameters<typeof setConfig>[0]);
+});
+
+test("audit_routeros_coverage handles scoped evidence", async () => {
+  command
+    .mockResolvedValueOnce("child add cmd")
+    .mockResolvedValueOnce("child name arg\nchild custom arg");
+  const known = await json("audit_routeros_coverage", {
+    snapshot_id: "r1",
+    operations: [{ path: "/interface/bridge/vlan/print" }],
+  });
+  expect(known.snapshot).toMatchObject({ id: "r1", complete: false });
+  expect(known.report[0].tools).toContainEqual({ name: "list_bridge_vlans", source: "dedicated" });
+  const r = await json("audit_routeros_coverage", { menus: ["/interface/wifi/channel"] });
+  expect(r.mapped).toBe(1);
+  expect(r.report[0].unmapped_arguments).toContain("custom");
+  expect(command.mock.calls.every(([c]) => c.startsWith("/console inspect"))).toBe(true);
+  expect((await json("audit_routeros_coverage", { menus: ["/ip/service"] })).unknown).toContain(
+    "/ip/service",
+  );
+});

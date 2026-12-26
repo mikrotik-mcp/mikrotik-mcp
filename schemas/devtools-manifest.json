@@ -111,6 +111,14 @@
       ]
     },
     {
+      "slug": "routeros-operations",
+      "label": "RouterOS Operations",
+      "group": "System & Ops",
+      "description": "Network troubleshooting, coverage measurement and hardware operations with scoped evidence.",
+      "alwaysOn": false,
+      "tools": ["audit_routeros_coverage"]
+    },
+    {
       "slug": "network-lab",
       "label": "Network Lab",
       "group": "System & Ops",
@@ -3397,6 +3405,14 @@
     {
       "name": "arm_service_routing",
       "module": "service-routing",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "audit_routeros_coverage",
+      "module": "routeros-operations",
       "group": "System & Ops",
       "noDevice": false,
       "requires": null,

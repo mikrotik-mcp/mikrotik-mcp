@@ -16,6 +16,7 @@
     "round-trip",
     "service-contracts",
     "service-routing",
+    "routeros-operations",
     "network-lab",
     "flight-recorder",
     "automation-studio",

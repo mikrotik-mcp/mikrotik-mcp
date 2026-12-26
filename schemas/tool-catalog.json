@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.19.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1415,
+  "toolCount": 1416,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -1537,6 +1537,131 @@
           }
         },
         "required": ["id", "minutes"]
+      }
+    },
+    {
+      "name": "audit_routeros_coverage",
+      "title": "Audit RouterOS operation coverage",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Compare supplied command snapshots or bounded live /console inspect results with generic MCP policies, selected dedicated reads and caller bindings. Supply snapshot_id to export a partial inventory for comparison. Provide menus for live discovery or operations for offline analysis. A missing binding is a review candidate. Test references are caller evidence, never assumed device verification. No inspected command is run.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "menus": {
+            "minItems": 1,
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 170,
+              "pattern": "^\\/[a-z0-9][a-z0-9-]*(?:\\/[a-z0-9][a-z0-9-]*)*$"
+            }
+          },
+          "operations": {
+            "minItems": 1,
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "maxLength": 170,
+                  "pattern": "^\\/[a-z0-9][a-z0-9-]*(?:\\/[a-z0-9][a-z0-9-]*)*$"
+                },
+                "package": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "arguments": {
+                  "default": [],
+                  "maxItems": 500,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 100
+                  }
+                },
+                "enums": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "maxItems": 128,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 100
+                    }
+                  }
+                }
+              },
+              "required": ["path"]
+            }
+          },
+          "bindings": {
+            "default": [],
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "tool": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9_]+$"
+                },
+                "path": {
+                  "type": "string",
+                  "maxLength": 170,
+                  "pattern": "^\\/[a-z0-9][a-z0-9-]*(?:\\/[a-z0-9][a-z0-9-]*)*$"
+                },
+                "fields": {
+                  "maxItems": 500,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 100
+                  }
+                },
+                "test": {
+                  "type": "string",
+                  "maxLength": 160
+                }
+              },
+              "required": ["tool", "path", "fields"]
+            }
+          },
+          "reference_version": {
+            "description": "Version label for supplied evidence",
+            "type": "string",
+            "maxLength": 32
+          },
+          "snapshot_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "include_arguments": {
+            "default": true,
+            "type": "boolean"
+          },
+          "include_enums": {
+            "default": false,
+            "type": "boolean"
+          },
+          "include_test_coverage": {
+            "default": true,
+            "type": "boolean"
+          }
+        }
       }
     },
     {

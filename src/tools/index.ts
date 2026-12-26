@@ -17,6 +17,7 @@ import { investigationTools } from "./investigations";
 import { homeInternetTools } from "./home-internet";
 import { serviceContractTools } from "./service-contracts";
 import { serviceRoutingTools } from "./service-routing";
+import { operations } from "./operations";
 import { networkLabTools } from "./network-lab";
 import { automationTools } from "./automation";
 import { flightRecorderTools } from "./flight-recorder";
@@ -276,6 +277,14 @@ export const moduleCatalog: ModuleInfo[] = [
     description:
       "Scoped dual-stack domain policies, router VRF service probes and explicitly authorized failover.",
     tools: serviceRoutingTools,
+  },
+  {
+    label: "RouterOS Operations",
+    slug: "routeros-operations",
+    group: "System & Ops",
+    description:
+      "Network troubleshooting, coverage measurement and hardware operations with scoped evidence.",
+    tools: operations,
   },
   {
     label: "Network Lab",

@@ -1,7 +1,7 @@
 {
   "version": "7.19.0",
-  "toolCount": 1415,
-  "moduleCount": 195,
+  "toolCount": 1416,
+  "moduleCount": 196,
   "dashboardCount": 61,
   "modules": [
     {
@@ -79,6 +79,10 @@
         "rollback_service_routing",
         "arm_service_routing"
       ]
+    },
+    {
+      "slug": "routeros-operations",
+      "tools": ["audit_routeros_coverage"]
     },
     {
       "slug": "network-lab",
