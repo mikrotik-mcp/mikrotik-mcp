@@ -67,16 +67,15 @@ function parseUpdateInfo(raw: string): UpdateInfo | null {
   const kv = parseKeyValues(raw);
   const installed = kv["installed-version"] ?? "";
   const latest = kv["latest-version"] ?? "";
-  if (!installed && !latest) return null;
   const status = (kv.status ?? "").toLowerCase();
+  // A "once" check can return while the channel is still being queried.
+  if (!installed || !latest || /finding out|checking|error|failed|unavailable/.test(status))
+    return null;
   return {
     channel: kv.channel ?? "unknown",
     installedVersion: installed,
     latestVersion: latest,
-    updateAvailable:
-      status.includes("new version") ||
-      status.includes("available") ||
-      (!!latest && !!installed && latest !== installed),
+    updateAvailable: latest !== installed,
   };
 }
 
@@ -264,7 +263,9 @@ export const firmwareLifecycleTools: ToolModule = [
       const updateRaw = await safe("/system package update print", ctx);
       const updateInfo = parseUpdateInfo(updateRaw);
 
-      if (!updateInfo?.updateAvailable) {
+      if (!updateInfo)
+        return "Error: No verified update result. Check the update channel and run firmware_check again.";
+      if (!updateInfo.updateAvailable) {
         return (
           `No update available on '${device}'.\n` +
           `Installed: ${updateInfo?.installedVersion ?? "unknown"}\n` +
@@ -357,7 +358,9 @@ export const firmwareLifecycleTools: ToolModule = [
       const updateRaw = await safe("/system package update print", ctx);
       const updateInfo = parseUpdateInfo(updateRaw);
 
-      if (!updateInfo?.updateAvailable) {
+      if (!updateInfo)
+        return "Error: No verified update result. Check the update channel and run firmware_check again.";
+      if (!updateInfo.updateAvailable) {
         return (
           `No update available on '${device}'. ` +
           `Run \`firmware_check\` or \`firmware_stage\` first.\n` +

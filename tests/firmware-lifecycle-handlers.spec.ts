@@ -177,6 +177,25 @@ test("post-upgrade status compares versions and reports pending RouterBOARD firm
     '/system scheduler print detail where name="mcp-firmware-upgrade"',
   );
 });
+test("incomplete checks never advertise current firmware or install cached results", async () => {
+  for (const raw of [
+    "installed-version: 7.20\nstatus: finding out latest version...",
+    available.replace("New version is available", "ERROR: could not resolve dns name"),
+  ]) {
+    command.mockImplementation(async (text) =>
+      text === "/system package update print" ? raw : "",
+    );
+    expect(await tool("firmware_check").handler({ fleet: true }, ctx)).toContain(
+      "No verified update result",
+    );
+    expect(await tool("firmware_stage").handler({}, ctx)).toContain("No verified update result");
+    expect(await tool("firmware_upgrade").handler({ confirm: true }, ctx)).toContain(
+      "No verified update result",
+    );
+  }
+  expect(command.mock.calls.some(([text]) => /update (download|install)/.test(text))).toBe(false);
+});
+
 test("incomplete or missing firmware inventories do not fabricate versions", async () => {
   for (const value of ["", "0 comment=unknown"]) {
     command.mockResolvedValue(value);

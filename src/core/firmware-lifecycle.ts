@@ -377,7 +377,7 @@ export function renderFleetFirmwareCheck(
   const outdated: { name: string; current: string; available: string; channel: string }[] = [];
 
   for (const d of devices) {
-    if (d.error || !d.state) {
+    if (d.error || !d.state || !d.state.updateInfo) {
       errors++;
       continue;
     }
@@ -410,6 +410,10 @@ export function renderFleetFirmwareCheck(
     }
     if (!d.state) {
       lines.push(`  ${d.name.padEnd(20)} ERROR  No data`);
+      continue;
+    }
+    if (!d.state.updateInfo) {
+      lines.push(`  ${d.name.padEnd(20)} ERROR  No verified update result`);
       continue;
     }
     const ver = d.state.rosVersion;
