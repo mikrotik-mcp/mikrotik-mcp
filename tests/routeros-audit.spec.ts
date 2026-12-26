@@ -1041,3 +1041,15 @@ test("move_routeros_item accepts switch rules and avoids redundant moves", async
   ).toContain("already correct");
   expect(command).toHaveBeenCalledTimes(1);
 });
+
+test("move_switch_rule confirms adjacency by stable id", async () => {
+  const data = { rule_id: "*A", destination: "*B", confirm: true };
+  expect(() => parse("move_switch_rule", { ...data, rule_id: "1" })).toThrow();
+  expect(await run("move_switch_rule", { ...data, confirm: false })).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("*B\n*A").mockResolvedValueOnce("").mockResolvedValueOnce("*A\n*B");
+  expect(await run("move_switch_rule", data)).toContain("verified");
+  expect(issued()).toContain("/interface ethernet switch rule move numbers=*A destination=*B");
+  command.mockResolvedValueOnce("*B\n*A").mockResolvedValueOnce("").mockResolvedValueOnce("*B\n*A");
+  expect(await run("move_switch_rule", data)).toContain("not confirmed");
+});

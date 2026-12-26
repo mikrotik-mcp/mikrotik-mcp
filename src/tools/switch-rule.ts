@@ -1,3 +1,4 @@
+import { stableId, moveBefore } from "./routeros-items";
 import { rowOperation } from "./_row-operation";
 /** Switch chip ACL/redirect rules — `/interface ethernet switch rule`. */
 import { unsetProperties } from "../core/schema";
@@ -404,5 +405,28 @@ export const switchRuleTools: ToolModule = [
       redirect_to_cpu: z.boolean().optional(),
     },
     required: ["switch", "ports", "mac_address"],
+  }),
+  defineTool({
+    name: "move_switch_rule",
+    title: "Move a switch rule",
+    annotations: DESTRUCTIVE,
+    description:
+      "Move one switch ACL rule immediately before another. Supply two stable .id values and confirm. Checks membership and reads the resulting order back.",
+    inputSchema: {
+      rule_id: stableId,
+      destination: stableId.describe("Stable .id to place the rule before"),
+      confirm: z.boolean(),
+    },
+    async handler(a, ctx) {
+      return moveBefore(
+        {
+          menu: "/interface/ethernet/switch/rule",
+          id: a.rule_id,
+          before_id: a.destination,
+          confirm: a.confirm,
+        },
+        ctx,
+      );
+    },
   }),
 ];

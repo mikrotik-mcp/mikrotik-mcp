@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "move_switch_rule",
+  "type": "object",
+  "properties": {
+    "rule_id": {
+      "type": "string",
+      "pattern": "^\\*[0-9A-Fa-f]+$",
+      "description": "Stable .id from a fresh device listing, never a row number"
+    },
+    "destination": {
+      "type": "string",
+      "pattern": "^\\*[0-9A-Fa-f]+$",
+      "description": "Stable .id to place the rule before"
+    },
+    "confirm": {
+      "type": "boolean"
+    }
+  },
+  "required": ["rule_id", "destination", "confirm"]
+}

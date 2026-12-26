@@ -14,6 +14,7 @@ description: "Hardware switch ACL/redirect rules (`/interface ethernet switch ru
 - [Disable Switch Chip ACL Rule](#disable_switch_rule)
 - [Manage switch vlan](#manage_switch_vlan)
 - [Manage switch host](#manage_switch_host)
+- [Move a switch rule](#move_switch_rule)
 
 ## add_switch_rule
 
@@ -187,3 +188,15 @@ Manage explicit switch host entries on supported chips. Add requires switch, por
 | `id`              | No       | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                 |
 | `confirm`         | Yes      | Set true after reviewing the target and impact `{"type":"boolean"}`                                                                                                               |
 | `reason`          | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
+
+## move_switch_rule
+
+**Move a switch rule** · Risk: **destructive**
+
+Move one switch ACL rule immediately before another. Supply two stable .id values and confirm. Checks membership and reads the resulting order back.
+
+| Parameter     | Required | Definition                                                                                                   |
+| ------------- | -------- | ------------------------------------------------------------------------------------------------------------ |
+| `rule_id`     | Yes      | Stable .id from a fresh device listing, never a row number `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}` |
+| `destination` | Yes      | Stable .id to place the rule before `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                        |
+| `confirm`     | Yes      | `{"type":"boolean"}`                                                                                         |
