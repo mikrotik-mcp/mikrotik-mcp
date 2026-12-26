@@ -1,3 +1,10 @@
+/**
+ * IPsec (IKEv1 + IKEv2) — `/ip ipsec`.
+ *
+ * Covers the full IPsec stack: profiles (phase 1), peers (endpoints), identities
+ * (auth), proposals (phase 2), and policies, each with CRUD, plus monitoring
+ * (active-peers, installed-sa, flush, statistics).
+ */
 import {
   DANGEROUS,
   WRITE_IDEMPOTENT,
@@ -6,18 +13,19 @@ import {
   DESTRUCTIVE,
   defineTool,
 } from "../core/registry";
-/**
- * IPsec (IKEv1 + IKEv2) — `/ip ipsec`.
- *
- * Covers the full IPsec stack: profiles (phase 1), peers (endpoints), identities
- * (auth), proposals (phase 2), and policies, each with CRUD, plus monitoring
- * (active-peers, installed-sa, flush, statistics).
- */
 import { portNumber, unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
-import { whereClause, looksLikeError, isEmpty, Cmd, quoted, quoteValue } from "../core/routeros";
+import {
+  whereClause,
+  commandUnsupported,
+  looksLikeError,
+  isEmpty,
+  Cmd,
+  quoted,
+  quoteValue,
+} from "../core/routeros";
 
 const keyLabel = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$/);
 const materialInput = {
@@ -1093,13 +1101,20 @@ export const ipsecTools: ToolModule = [
         [r.action, label, "file" in r ? r.file : undefined].filter(Boolean).join(" ")
       )
         return "Error: Confirm the exact key action and target.";
-      const count = new Cmd(
-        psk ? "/ip ipsec peer print count-only where" : "/ip ipsec key rsa print count-only where",
-      ).set("name", label);
+      let menu = psk ? "/ip ipsec peer" : "/ip ipsec key rsa";
+      const count = () =>
+        executeMikrotikCommand(
+          new Cmd(`${menu} print count-only where`).set("name", label).build(),
+          ctx,
+        );
+      let found = await count();
+      // Older RouterOS exposes RSA operations directly under key. Only probe with reads.
+      if (!psk && commandUnsupported(found)) {
+        menu = "/ip ipsec key";
+        found = await count();
+      }
       const exporting = r.action === "export-public";
-      if (
-        (await executeMikrotikCommand(count.build(), ctx)).trim() !== (psk || exporting ? "1" : "0")
-      )
+      if (found.trim() !== (psk || exporting ? "1" : "0"))
         return "Error: Key name conflict or missing peer or key.";
       if ("file" in r) {
         const fileCount = new Cmd("/file print count-only where").set("name", r.file);
@@ -1112,20 +1127,16 @@ export const ipsecTools: ToolModule = [
         let cmd: Cmd;
         switch (r.action) {
           case "generate":
-            cmd = new Cmd("/ip ipsec key rsa generate-key")
-              .set("name", label)
-              .set("key-size", r.bits);
+            cmd = new Cmd(`${menu} generate-key`).set("name", label).set("key-size", r.bits);
             break;
           case "import":
-            cmd = new Cmd("/ip ipsec key rsa import")
+            cmd = new Cmd(`${menu} import`)
               .set("name", label)
               .set("file-name", r.file)
               .set("passphrase", r.passphrase);
             break;
           case "export-public":
-            cmd = new Cmd("/ip ipsec key rsa export-pub-key")
-              .set("key", label)
-              .set("file-name", r.file);
+            cmd = new Cmd(`${menu} export-pub-key`).set("key", label).set("file-name", r.file);
             break;
           case "generate-psk":
             cmd = new Cmd("/ip ipsec key psk generate").set("peer", label).set("count", 1);
