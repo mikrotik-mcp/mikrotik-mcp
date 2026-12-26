@@ -1130,3 +1130,11 @@ test("list_lora uses a single supported menu family", async () => {
   expect(issued()).toContain("/lora servers print detail");
   expect(issued()).toContain("/lora traffic print");
 });
+
+test("get_system_lcd reads the modern and legacy pages menus", async () => {
+  await run("get_system_lcd", {});
+  expect(issued()).toContain("/lcd interface pages print");
+  command.mockResolvedValueOnce("bad command name lcd");
+  await run("get_system_lcd", {});
+  expect(issued()).toContain("/system lcd page print");
+});

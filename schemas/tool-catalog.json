@@ -46140,7 +46140,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Reads front-panel touchscreen LCD settings and pages (`/system lcd print`, `/system lcd page print`).",
+      "description": "Reads front-panel touchscreen LCD settings and pages (`/lcd print`, `/lcd interface pages print`, legacy /system lcd fallback).",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

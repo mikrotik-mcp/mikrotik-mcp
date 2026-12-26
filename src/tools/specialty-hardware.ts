@@ -3,7 +3,7 @@ import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { Cmd, isEmpty, looksLikeError, quoted } from "../core/routeros";
+import { Cmd, commandUnsupported, isEmpty, looksLikeError, quoted } from "../core/routeros";
 
 export const specialtyHardwareTools: ToolModule = [
   // ── 60 GHz Wireless — `/interface w60g` ──────────────────────────────────
@@ -78,17 +78,23 @@ export const specialtyHardwareTools: ToolModule = [
     },
   }),
 
-  // ── RouterBOARD LCD — `/system lcd` ──────────────────────────────────────
+  // ── RouterBOARD LCD — `/lcd` ──────────────────────────────────────
   defineTool({
     name: "get_system_lcd",
     title: "Get RouterBOARD LCD Settings & Pages",
     annotations: READ,
     description:
-      "Reads front-panel touchscreen LCD settings and pages (`/system lcd print`, `/system lcd page print`).",
+      "Reads front-panel touchscreen LCD settings and pages (`/lcd print`, `/lcd interface pages print`, legacy /system lcd fallback).",
     async handler(_a, ctx) {
       ctx.info("Getting /system lcd");
-      const lcd = await executeMikrotikCommand("/system lcd print", ctx);
-      const pages = await executeMikrotikCommand("/system lcd page print", ctx);
+      let lcd = await executeMikrotikCommand("/lcd print", ctx);
+      const legacy = commandUnsupported(lcd);
+      if (legacy) lcd = await executeMikrotikCommand("/system lcd print", ctx);
+      if (commandUnsupported(lcd)) return lcd;
+      const pages = await executeMikrotikCommand(
+        legacy ? "/system lcd page print" : "/lcd interface pages print",
+        ctx,
+      );
       return `LCD SETTINGS:\n\n${isEmpty(lcd) ? "(not supported)" : lcd}\n\nLCD PAGES:\n\n${isEmpty(pages) ? "(none)" : pages}`;
     },
   }),

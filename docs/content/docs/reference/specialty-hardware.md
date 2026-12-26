@@ -45,7 +45,7 @@ No tool-specific parameters.
 
 **Get RouterBOARD LCD Settings & Pages** · Risk: **read**
 
-Reads front-panel touchscreen LCD settings and pages (`/system lcd print`, `/system lcd page print`).
+Reads front-panel touchscreen LCD settings and pages (`/lcd print`, `/lcd interface pages print`, legacy /system lcd fallback).
 
 No tool-specific parameters.
 
