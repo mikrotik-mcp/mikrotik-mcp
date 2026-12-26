@@ -14,16 +14,14 @@ export const routingGmpTools: ToolModule = [
     title: "List GMP Interfaces",
     annotations: READ,
     description:
-      "Lists GMP interface records (`/routing gmp interface`) — returns per-interface querier role, protocol version, " +
-      "and timer state for RouterOS's Group Management Protocol layer (IGMP for IPv4, MLD for IPv6), which PIM-SM " +
-      "and IGMP-proxy use to discover downstream receiver group memberships. " +
-      "For the actual multicast groups joined on each interface use list_gmp_group_memberships. " +
-      "Read-only; requires RouterOS v7 with the routing/multicast package.",
+      "Read configured GMP multicast receivers from /routing gmp. This is local configuration, not downstream live membership or querier state.",
     async handler(_a, ctx) {
       ctx.info("Listing GMP interfaces");
-      const result = await executeMikrotikCommand("/routing gmp interface print detail", ctx);
+      const result = await executeMikrotikCommand("/routing gmp print detail", ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
-      return isEmpty(result) ? "No GMP interfaces found." : `GMP INTERFACES:\n\n${result}`;
+      return isEmpty(result)
+        ? "No GMP interfaces found."
+        : `CONFIGURED GMP INTERFACES:\n\n${result}`;
     },
   }),
 

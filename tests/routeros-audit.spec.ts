@@ -136,3 +136,10 @@ test("remove_pimsm_rp builds the requested command", async () => {
   expect(issued()).toContain("static-rp");
   expect(issued()).toContain("remove");
 });
+
+test("list_gmp_interfaces builds the requested command", async () => {
+  await run("list_gmp_interfaces", {});
+  expect(issued()).toContain("/routing");
+  expect(issued()).toContain("gmp");
+  expect(issued()).toContain("print");
+});
