@@ -1,3 +1,4 @@
+/// <reference types="node" />
 import { liveToolNames, reads, unavailable } from "./chr-cases";
 
 export const version = process.env.CHR_VERSION || "7.17.2";
@@ -69,6 +70,20 @@ export function requiredCalls(catalog: ReadonlySet<string>) {
     /\s+/,
   ))
     names.add(name);
+  if (process.env.CHR_EXTENDED === "1") {
+    for (const name of `abort_rollout discover_unmanaged_devices enrol_device
+      harden_connection_tracking_helpers disconnect_ppp_active manage_ipsec_key_material
+      disconnect_all_ipsec_peers disconnect_ovpn_session test_ssh_from_device
+      setup_capsman_ha apply_capsman_fixes bandwidth_test speed_test
+      run_lab_regression stop_lab_regression get_lab_regression`.split(/\s+/))
+      names.add(name);
+    if (isV6) names.add("ping_speed");
+    else
+      for (const name of `preview_router_migration apply_router_migration undo_router_migration
+      preview_home_policy apply_home_policy undo_home_policy manage_bgp_session
+      build_wireguard_mesh enable_capsman_ft disconnect_user`.split(/\s+/))
+        names.add(name);
+  }
   if (!isV6) {
     names.add("audit_routeros_coverage");
     names.add("audit_evpn_vxlan");

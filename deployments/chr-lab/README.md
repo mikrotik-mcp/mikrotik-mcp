@@ -45,6 +45,23 @@ Run `CHR_TEST=1 bun run test` to include the live suite in the full Vitest run. 
 
 The MCP client exercises the registry, SSH transport, RouterOS parser and readback after writes. CHR adds boot time and cannot validate physical radios or switch chips. Keep offline failure injection for deterministic timeout and permission checks.
 
+### Linked CHR tests
+
+With the image and packages below in place, run the linked scenarios on each version.
+
+```sh
+CHR_EXTENDED=1 bun run test:chr:6 -t 'linked CHR pair|multi-router CHR runner'
+CHR_EXTENDED=1 bun run test:chr -t 'linked CHR pair|multi-router CHR runner'
+```
+
+The pair uses two independent snapshots of the same version. SSH enters through separate loopback ports on restricted management NICs. The second NICs share a private Ethernet segment over UDP inside one container. The tests use temporary credentials, a temporary configuration file and a private SQLite database. They never require a saved device profile.
+
+- Check neighbor discovery and enrollment, a bound DHCP reservation, a canary rollback, outbound SSH, established IPsec, PPPoE and OpenVPN sessions, CAPsMAN settings and bandwidth measurements. The speed test takes at least five seconds per phase. The CHR license and emulation affect the figures.
+- On v7, verify migration staging and undo, household policy expiry objects and undo, BGP refresh, reachability through a WireGuard mesh, session logout and fast-transition settings. The latter checks configuration only. Physical roaming needs radios and clients.
+- Exercise the bundled lab runner through MCP with one cancelled run and one completed run. Require cleanup and directed ping evidence before and after the simulated outage. These three calls use the runner API. The paired device tests observe SSH commands directly.
+
+Use `bun run test:chr` for extended tests. It builds the standalone Bun runner before Vitest starts. The full CI jobs check both versions and publish per-tool results in `coverage.tsv`.
+
 ### Optional package scenarios
 
 Set `CHR_EXTENDED=1` to boot a fresh guest after the stock checks. The extra guest runs package, DHCP, routing, firewall, Safe Mode, snapshot restore and transaction workflows. Its disk is discarded when the test ends. The tests use isolated template and backup directories. They never target devices in your MCP configuration.

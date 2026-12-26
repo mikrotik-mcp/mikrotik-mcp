@@ -87,7 +87,7 @@
     "security:all": "bun run security:audit && bun run security:licenses",
     "prepublish:security": "npm run security:all",
     "test": "vp test run",
-    "test:chr": "CHR_TEST=1 vp test run tests/chr-live.spec.ts",
+    "test:chr": "bun build --target=bun deployments/chr-lab/runner.ts --outdir=.cache/chr-lab && CHR_TEST=1 vp test run tests/chr-live.spec.ts",
     "test:chr:6": "CHR_VERSION=6.49.18 bun run test:chr",
     "test:bun": "bun test ./tests/*.bun.test.ts ./tests/flows/*.bun.test.ts ./tests/memory/*.bun.test.ts ./tests/observability/*.bun.test.ts ./tests/attack/*.bun.test.ts ./tests/snapshots/*.bun.test.ts ./tests/schedule/*.bun.test.ts ./tests/home/*.bun.test.ts ./tests/txn/*.bun.test.ts ./tests/rollout/*.bun.test.ts ./tests/operations/*.bun.test.ts ./tests/workspaces/*.bun.test.ts",
     "test:bun:coverage": "bun test ./tests/*.bun.test.ts ./tests/flows/*.bun.test.ts ./tests/memory/*.bun.test.ts ./tests/observability/*.bun.test.ts ./tests/attack/*.bun.test.ts ./tests/snapshots/*.bun.test.ts ./tests/schedule/*.bun.test.ts ./tests/home/*.bun.test.ts ./tests/txn/*.bun.test.ts ./tests/rollout/*.bun.test.ts ./tests/operations/*.bun.test.ts ./tests/workspaces/*.bun.test.ts --coverage --coverage-reporter=lcov --coverage-dir=.cache/bun-native-coverage",

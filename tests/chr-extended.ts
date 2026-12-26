@@ -64,14 +64,7 @@ async function installPackages(q: Query, client: Client) {
   invalidateCapabilities();
 }
 
-export async function checkExtended(client: Client, q: Query) {
-  await installPackages(q, client);
-  const names = new Set<string>(["reboot_system"]);
-  const local = new Set<string>();
-  const original = getConfig();
-  const workspace = mkdtempSync(join(tmpdir(), "chr-tools-"));
-  vi.stubEnv("MIKROTIK_BACKUP_DIR", workspace);
-  vi.stubEnv("MIKROTIK_TEMPLATE_DIR", join(workspace, "templates"));
+export function observeCalls(client: Client, names: Set<string>, local: Set<string>) {
   // Observe the real SSH transport. A local validation result cannot establish coverage.
   const ssh = vi.spyOn(MikroTikSSHClient.prototype, "run");
   async function call(
@@ -99,6 +92,18 @@ export async function checkExtended(client: Client, q: Query) {
     (offline ? local : names).add(name);
     return String(output);
   }
+  return { call, ssh };
+}
+
+export async function checkExtended(client: Client, q: Query) {
+  await installPackages(q, client);
+  const names = new Set<string>(["reboot_system"]);
+  const local = new Set<string>();
+  const original = getConfig();
+  const workspace = mkdtempSync(join(tmpdir(), "chr-tools-"));
+  vi.stubEnv("MIKROTIK_BACKUP_DIR", workspace);
+  vi.stubEnv("MIKROTIK_TEMPLATE_DIR", join(workspace, "templates"));
+  const { call, ssh } = observeCalls(client, names, local);
   async function id(find: string) {
     const value = await q(`:put [${find}]`);
     expect(value, find).toMatch(/^\*[0-9a-f]+$/i);

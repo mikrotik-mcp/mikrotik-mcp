@@ -1,5 +1,7 @@
 /// <reference types="node" />
 import { checkExtended, power } from "./chr-extended";
+import { uuid } from "./chr-remaining";
+import { checkPair } from "./chr-pair";
 import { checkOperations } from "./chr-operations";
 import { named, indexed, settings } from "./chr-cases";
 import {
@@ -28,11 +30,23 @@ import { getConfig, setConfig } from "../src/core/runtime";
 import { createServer } from "../src/server";
 
 // Keep the test guest's snapshots, template state and transaction log out of the user's database.
-vi.mock("../src/config", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../src/config")>()),
-  DEFAULT_SNAPSHOT_DB: ":memory:",
-  DEFAULT_DASHBOARD_DB: ":memory:",
-}));
+const lab = vi.hoisted(() => ({ dir: "" }));
+vi.mock("../src/config", async (importOriginal) => {
+  const { mkdtempSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  if (process.env.CHR_TEST === "1") lab.dir = mkdtempSync(join(tmpdir(), "chr-data-"));
+  return {
+    ...(await importOriginal<typeof import("../src/config")>()),
+    getConfigSource: () => {
+      if (!lab.dir) throw new Error("Missing isolated CHR config");
+      return { path: join(lab.dir, "devices.json"), fromFile: false };
+    },
+    // Migration undo reopens the pre-change snapshot through a separate connection.
+    DEFAULT_SNAPSHOT_DB: lab.dir ? join(lab.dir, "snapshots.db") : ":memory:",
+    DEFAULT_DASHBOARD_DB: ":memory:",
+  };
+});
 
 describe.runIf(process.env.CHR_TEST === "1")("RouterOS CHR over SSH", () => {
   const v7Test = it.skipIf(isV6);
@@ -62,25 +76,38 @@ describe.runIf(process.env.CHR_TEST === "1")("RouterOS CHR over SSH", () => {
   }
 
   const image = `localhost/chr-test:${crypto.randomUUID()}`;
-  async function boot() {
+  async function boot(pair = false, runnerToken?: string) {
     const { GenericContainer, Wait } = await import("testcontainers");
     // CHR starts with a blank admin password. Never publish SSH on the LAN.
     class ChrContainer extends GenericContainer {
       constructor(image: string) {
         super(image);
-        this.withExposedPorts(2222);
-        this.hostConfig.PortBindings = { "2222/tcp": [{ HostIp: "127.0.0.1", HostPort: "0" }] };
+        const ports = runnerToken ? [8787] : pair ? [2222, 2223] : [2222];
+        if (pair) this.withEnvironment({ CHR_PAIR: "1" });
+        this.withExposedPorts(...ports);
+        this.hostConfig.PortBindings = Object.fromEntries(
+          ports.map((port) => [`${port}/tcp`, [{ HostIp: "127.0.0.1", HostPort: "0" }]]),
+        );
       }
     }
 
-    return new ChrContainer(image)
-      .withBindMounts([
-        {
-          source: realpathSync(process.env.CHR_IMAGE || `.cache/chr-test/chr-${version}.img`),
-          target: "/chr.img",
-          mode: "ro",
-        },
-      ])
+    const container = new ChrContainer(image).withBindMounts([
+      {
+        source: realpathSync(process.env.CHR_IMAGE || `.cache/chr-test/chr-${version}.img`),
+        target: "/chr.img",
+        mode: "ro",
+      },
+    ]);
+    if (runnerToken)
+      return container
+        .withEnvironment({ MIKROTIK_CHR_RUNNER_TOKEN: runnerToken })
+        .withEntrypoint(["bun", "/runner.js"])
+        .withCopyFilesToContainer([
+          { source: realpathSync(".cache/chr-lab/runner.js"), target: "/runner.js" },
+        ])
+        .withWaitStrategy(Wait.forHttp("/", 8787).forStatusCode(401))
+        .start();
+    return container
       .withWaitStrategy(
         Wait.forSuccessfulCommand(
           "grep -q Login: /tmp/console && (sleep 2 | timeout 3 nc 127.0.0.1 2200 | grep -q ^SSH-)",
@@ -89,8 +116,8 @@ describe.runIf(process.env.CHR_TEST === "1")("RouterOS CHR over SSH", () => {
       .withStartupTimeout(120000)
       .start();
   }
-  async function startGuest() {
-    guest = await boot();
+  async function startGuest(pair = false) {
+    guest = await boot(pair);
     setConfig(
       MikrotikConfigSchema.parse({
         devices: {
@@ -159,6 +186,7 @@ describe.runIf(process.env.CHR_TEST === "1")("RouterOS CHR over SSH", () => {
     } finally {
       resetFeedbackStore();
       await guest?.stop();
+      if (lab.dir) (await import("node:fs")).rmSync(lab.dir, { recursive: true, force: true });
       const names = [...exercised].sort();
       mkdirSync(reportDir, { recursive: true });
       writeFileSync(`${reportDir}/exercised.json`, `${JSON.stringify(names, null, 2)}\n`);
@@ -1209,6 +1237,52 @@ describe.runIf(process.env.CHR_TEST === "1")("RouterOS CHR over SSH", () => {
       await peer.stop();
     }
   }, 300000);
+
+  it.runIf(process.env.CHR_EXTENDED === "1")(
+    "linked CHR pair",
+    async () => {
+      await guest?.stop();
+      await startGuest(true);
+      const names = await checkPair(query, guest!.getMappedPort(2223));
+      for (const name of names) exercised.add(name);
+    },
+    600000,
+  );
+
+  it.runIf(process.env.CHR_EXTENDED === "1")(
+    "multi-router CHR runner verifies outage evidence and cleans up on cancellation",
+    async () => {
+      await guest?.stop();
+      const token = crypto.randomUUID();
+      guest = await boot(false, token);
+      vi.stubEnv("MIKROTIK_CHR_RUNNER_TOKEN", token);
+      vi.stubEnv("MIKROTIK_CHR_RUNNER_URL", `http://127.0.0.1:${guest.getMappedPort(8787)}`);
+      const graph = {
+        nodes: ["edge", "exit"],
+        links: [{ from: "edge", to: "exit" }],
+        exit: "exit",
+        failed: ["exit"],
+      };
+      try {
+        for (const stop of [true, false]) {
+          const id = uuid(await call("run_lab_regression", { graph, confirm: true }));
+          if (stop) await call("stop_lab_regression", { id, confirm: true });
+          await expect
+            .poll(() => call("get_lab_regression", { id }), { timeout: 480000, interval: 3000 })
+            .toContain("cleaned: true");
+          const final = await call("get_lab_regression", { id });
+          expect(final).toContain(stop ? "state: stopped" : "state: passed");
+          if (!stop) {
+            expect(final).toContain("baseline");
+            expect(final).toContain("outage");
+          }
+        }
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    },
+    550000,
+  );
 
   it.runIf(process.env.CHR_EXTENDED === "1")(
     "extended catalog with optional packages",

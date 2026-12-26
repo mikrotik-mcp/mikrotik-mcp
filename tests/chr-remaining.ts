@@ -306,7 +306,7 @@ export async function checkRemaining({ call, offline, id, q, setup }: Lab) {
   );
   await call("create_basic_firewall_setup", {}, /Rule 5 .*Created/);
 }
-function uuid(output: string) {
+export function uuid(output: string) {
   const match = output.match(/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}/i);
   expect(match).toBeTruthy();
   return match![0];
