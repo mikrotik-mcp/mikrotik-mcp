@@ -364,3 +364,8 @@ test("update_nat_rule builds the requested command", async () => {
   await run("update_nat_rule", { rule_id: "*A", dst_limit: "10/1s,5,dst-address" });
   expect(issued()).toContain("dst-limit=");
 });
+
+test("create_raw_rule builds the requested command", async () => {
+  await run("create_raw_rule", { chain: "prerouting", action: "accept", in_bridge_port: "ether3" });
+  expect(issued()).toContain("in-bridge-port=ether3");
+});

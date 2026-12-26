@@ -125,6 +125,28 @@ export const firewallRawTools: ToolModule = [
       "or to exempt flows from connection tracking (`action=notrack`). " +
       "For IPv6 raw rules use create_ipv6_raw_rule. Supports `place_before` with a stable `.id`.",
     inputSchema: {
+      in_bridge_port: z.string().trim().min(1).optional(),
+      in_bridge_port_list: z.string().trim().min(1).optional(),
+      out_bridge_port: z.string().trim().min(1).optional(),
+      out_bridge_port_list: z.string().trim().min(1).optional(),
+      tos: z.string().trim().min(1).optional(),
+      tls_host: z.string().trim().min(1).optional(),
+      content: z.string().trim().min(1).optional(),
+      dst_limit: z.string().trim().min(1).optional(),
+      fragment: z.boolean().optional(),
+      hotspot: z.string().trim().min(1).optional(),
+      icmp_options: z.string().trim().min(1).optional(),
+      ingress_priority: z.string().trim().min(1).optional(),
+      ipv4_options: z.string().trim().min(1).optional(),
+      nth: z.string().trim().min(1).optional(),
+      packet_mark: z.string().trim().min(1).optional(),
+      per_connection_classifier: z.string().trim().min(1).optional(),
+      priority: z.string().trim().min(1).optional(),
+      psd: z.string().trim().min(1).optional(),
+      random: z.string().trim().min(1).optional(),
+      time: z.string().trim().min(1).optional(),
+      ttl: z.string().trim().min(1).optional(),
+
       chain: z.string().describe("Chain: 'prerouting', 'output', or a custom chain"),
       action: z
         .string()
@@ -186,6 +208,27 @@ export const firewallRawTools: ToolModule = [
         .opt("packet-size", a.packet_size)
         .opt("dscp", a.dscp)
         .opt("ipsec-policy", a.ipsec_policy)
+        .opt("in-bridge-port", a.in_bridge_port)
+        .opt("in-bridge-port-list", a.in_bridge_port_list)
+        .opt("out-bridge-port", a.out_bridge_port)
+        .opt("out-bridge-port-list", a.out_bridge_port_list)
+        .opt("tos", a.tos)
+        .opt("tls-host", a.tls_host)
+        .opt("content", a.content)
+        .opt("dst-limit", a.dst_limit)
+        .bool("fragment", a.fragment)
+        .opt("hotspot", a.hotspot)
+        .opt("icmp-options", a.icmp_options)
+        .opt("ingress-priority", a.ingress_priority)
+        .opt("ipv4-options", a.ipv4_options)
+        .opt("nth", a.nth)
+        .opt("packet-mark", a.packet_mark)
+        .opt("per-connection-classifier", a.per_connection_classifier)
+        .opt("priority", a.priority)
+        .opt("psd", a.psd)
+        .opt("random", a.random)
+        .opt("time", a.time)
+        .opt("ttl", a.ttl)
         .opt("limit", a.limit)
         .opt("jump-target", a.jump_target)
         .opt("address-list", a.address_list)
