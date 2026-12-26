@@ -154,6 +154,23 @@ export const ipServiceTools: ToolModule = [
     description:
       "Updates one or more attributes of a router management service (`/ip service set`) — port number, allowed source subnets (`address`, comma-separated CIDRs), TLS certificate name, or enabled/disabled state (`disabled: true/false`). Accepts a service name such as `ssh`, `winbox`, `api`, or `api-ssl`. Note: two services cannot share a port — if the chosen port is already used by another service the device rejects it (list_ip_services shows current ports). To toggle only the enabled state use `enable_ip_service` or `disable_ip_service` instead. Returns updated service detail on success.",
     inputSchema: {
+      max_sessions: z.number().int().min(1).max(65535).optional(),
+      tls_version: z.enum(["any", "only-1.2"]).optional(),
+      available_from: z
+        .string()
+        .trim()
+        .min(1)
+        .optional()
+        .describe(
+          "Allowed source prefixes on devices supporting available-from. For older devices use address.",
+        ),
+      confirm_ssh_change: z
+        .boolean()
+        .optional()
+        .describe(
+          "Review the current SSH service and confirm alternate management access before changing its port, source restrictions, VRF or enabled state.",
+        ),
+
       name: z.string().describe("Service name to update, e.g. 'ssh'"),
       port: portNumber().optional().describe("Listening port"),
       address: z.string().optional().describe("Allowed source subnets, comma-separated"),
@@ -162,8 +179,33 @@ export const ipServiceTools: ToolModule = [
       vrf: z.string().optional().describe("VRF the service is bound to (default 'main')"),
     },
     async handler(a, ctx) {
+      if (a.address !== undefined && a.available_from !== undefined)
+        return "Error: Choose either address or available_from.";
+      if (
+        a.name === "ssh" &&
+        !a.confirm_ssh_change &&
+        (a.port !== undefined ||
+          a.address !== undefined ||
+          a.available_from !== undefined ||
+          a.vrf !== undefined ||
+          a.disabled === true)
+      ) {
+        const current = await executeMikrotikCommand(
+          '/ip service print detail where name="ssh" and !dynamic',
+          ctx,
+        );
+        if (isEmpty(current) || looksLikeError(current))
+          return "Error: Could not inspect the SSH service.";
+        return `SSH access may be interrupted. Verify alternate access and set confirm_ssh_change=true. Current settings:\n${
+          current
+        }`;
+      }
+
       ctx.info(`Updating IP service: name=${a.name}`);
       const cmd = new Cmd(`/ip service set ${staticService(a.name)}`)
+        .opt("max-sessions", a.max_sessions)
+        .opt("tls-version", a.tls_version)
+        .opt("available-from", a.available_from)
         .opt("port", a.port)
         .opt("address", a.address)
         .bool("disabled", a.disabled)

@@ -625,3 +625,18 @@ test("update_user_manager_router refuses unconfirmed writes", async () => {
   ).toContain("Error:");
   expect(command).not.toHaveBeenCalled();
 });
+
+test("set_ip_service builds the requested command", async () => {
+  await run("set_ip_service", { name: "www-ssl", max_sessions: 10, tls_version: "only-1.2" });
+  expect(issued()).toContain("max-sessions=10");
+  expect(issued()).toContain("tls-version=only-1.2");
+});
+
+test("set_ip_service previews SSH access changes before confirmation", async () => {
+  const change = { name: "ssh", available_from: "192.0.2.0/24" };
+  command.mockResolvedValueOnce("name=ssh port=22");
+  expect(await run("set_ip_service", change)).toContain("port=22");
+  expect(issued()).not.toContain("service set");
+  await run("set_ip_service", { ...change, confirm_ssh_change: true });
+  expect(issued()).toContain("available-from=192.0.2.0/24");
+});
