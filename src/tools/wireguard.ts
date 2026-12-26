@@ -194,6 +194,8 @@ export const wireguardTools: ToolModule = [
       " For updating remote peers use update_wireguard_peer." +
       " Returns the updated interface's detail.",
     inputSchema: {
+      vrf: z.string().trim().min(1).optional(),
+
       unset: unsetProperties,
       name: z.string(),
       new_name: interfaceName().optional().describe("Rename the interface to this (no spaces)."),
@@ -210,6 +212,7 @@ export const wireguardTools: ToolModule = [
         .opt("name", a.new_name)
         .opt("listen-port", a.listen_port)
         .opt("private-key", a.private_key)
+        .opt("vrf", a.vrf)
         .opt("mtu", a.mtu)
         .raw(a.comment !== undefined ? `comment=${quoteValue(a.comment)}` : null)
         .bool("disabled", a.disabled)

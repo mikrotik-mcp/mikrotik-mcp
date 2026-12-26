@@ -536,3 +536,8 @@ test("create_wireguard_interface builds the requested command", async () => {
   await run("create_wireguard_interface", { name: "wg1", vrf: "blue" });
   expect(issued()).toContain("vrf=blue");
 });
+
+test("update_wireguard_interface builds the requested command", async () => {
+  await run("update_wireguard_interface", { name: "wg1", vrf: "blue" });
+  expect(issued()).toContain("vrf=blue");
+});
