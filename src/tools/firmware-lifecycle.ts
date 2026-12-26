@@ -8,6 +8,7 @@
  * and verify post-upgrade health — leveraging RouterOS's built-in fallback
  * mechanism for automatic reversion on failure.
  */
+import { checkUpdates } from "./_update-check";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { createContext } from "../core/context";
@@ -173,7 +174,7 @@ export const firmwareLifecycleTools: ToolModule = [
         ctx.info(`Checking firmware updates on '${device}'`);
 
         // Trigger update check
-        await executeMikrotikCommand("/system package update check-for-updates once", ctx);
+        await checkUpdates(ctx);
 
         const state = await fetchFirmwareState(ctx);
         const readiness = assessUpgradeReadiness(state);
@@ -211,7 +212,7 @@ export const firmwareLifecycleTools: ToolModule = [
         const resolved = resolveDeviceName(deviceName);
         const dctx = createContext(undefined, deviceName);
         try {
-          await executeMikrotikCommand("/system package update check-for-updates once", dctx);
+          await checkUpdates(dctx);
           const state = await fetchFirmwareState(dctx);
           results.push({ name: resolved, state });
         } catch (err) {
@@ -257,7 +258,7 @@ export const firmwareLifecycleTools: ToolModule = [
       }
 
       // Check for updates first
-      await executeMikrotikCommand("/system package update check-for-updates once", ctx);
+      await checkUpdates(ctx);
 
       // Read update status
       const updateRaw = await safe("/system package update print", ctx);
@@ -285,6 +286,11 @@ export const firmwareLifecycleTools: ToolModule = [
       // Verify download status
       const postRaw = await safe("/system package update print", ctx);
       const postStatus = parseKeyValues(postRaw);
+      if (
+        !/^downloaded\b/i.test(postStatus.status ?? "") ||
+        postStatus["latest-version"] !== updateInfo.latestVersion
+      )
+        return "Error: Package download was not confirmed. Inspect firmware_status before installing.";
 
       const lines: string[] = [];
       lines.push(`FIRMWARE STAGED — ${device}`);
@@ -456,7 +462,9 @@ export const firmwareLifecycleTools: ToolModule = [
 
       // Execute the upgrade — this triggers a reboot
       ctx.info("Installing firmware update (device will reboot)");
-      await executeMikrotikCommand("/system package update install", ctx);
+      const install = await executeMikrotikCommand("/system package update install", ctx);
+      if (looksLikeError(install) || /status:\s*(error|failed)/i.test(install))
+        return `Error: RouterOS rejected the package installation: ${install}`;
 
       // The version, and possibly the package set, are about to change — drop
       // the cached capability probe so the next call reprobes rather than gating

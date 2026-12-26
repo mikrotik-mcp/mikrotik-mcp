@@ -5,7 +5,7 @@
   "properties": {
     "system_id": {
       "type": "string",
-      "pattern": "^[A-Za-z0-9-]{4,64}$"
+      "pattern": "^[A-Za-z0-9+/-]{4,64}$"
     },
     "request": {
       "oneOf": [

@@ -47058,7 +47058,7 @@
         "properties": {
           "system_id": {
             "type": "string",
-            "pattern": "^[A-Za-z0-9-]{4,64}$"
+            "pattern": "^[A-Za-z0-9+/-]{4,64}$"
           },
           "request": {
             "oneOf": [
@@ -56785,7 +56785,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Count responses from one authorized NVMe discovery controller on port 4420, or copy a bounded prefix between two prepared local scratch files. The copy overwrites only the selected destination range. No raw device writes, IP ranges or subsystem identifiers returned.",
+      "description": "Count responses from one authorized NVMe discovery controller on port 4420, or copy a bounded prefix between two prepared local scratch files over SSH/SFTP, verifying the copied bytes. The copy overwrites only the selected destination range. No raw device writes, IP ranges or subsystem identifiers returned.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -58130,9 +58130,15 @@
                   "description": "Container name; also names its env list and mounts"
                 },
                 "image": {
+                  "description": "Registry image to pull. Supply exactly one of image or file.",
                   "type": "string",
-                  "minLength": 1,
-                  "description": "Image to pull, e.g. 'pihole/pihole:latest'"
+                  "minLength": 1
+                },
+                "file": {
+                  "description": "Local image archive already on the router, instead of image.",
+                  "type": "string",
+                  "maxLength": 240,
+                  "pattern": "^(?:[\\w-][\\w.-]*\\/)*[\\w-][\\w.-]*\\.(?:tar(?:\\.gz|\\.xz|\\.zst)?|tgz)$"
                 },
                 "veth": {
                   "type": "object",
@@ -58209,7 +58215,7 @@
                   "type": "boolean"
                 }
               },
-              "required": ["name", "image", "veth"]
+              "required": ["name", "veth"]
             }
           },
           "apply": {

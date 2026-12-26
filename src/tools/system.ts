@@ -5,6 +5,7 @@
  * high-blast-radius lifecycle tools (reboot / shutdown), which require an
  * explicit `confirm=true` guard before they touch the device.
  */
+import { checkUpdates } from "./_update-check";
 import { terse, tersePrint } from "./_terse";
 import { z } from "zod";
 import { redactSecrets } from "../utils";
@@ -256,10 +257,7 @@ export const systemTools: ToolModule = [
       "To see what is currently installed use `get_installed_packages`.",
     async handler(_a, ctx) {
       ctx.info("Checking for updates");
-      const result = await executeMikrotikCommand(
-        "/system package update check-for-updates once",
-        ctx,
-      );
+      const result = await checkUpdates(ctx);
       return isEmpty(result) ? "No update information returned." : `UPDATE CHECK:\n\n${result}`;
     },
   }),
@@ -556,7 +554,7 @@ export const systemTools: ToolModule = [
     description:
       "Verify the current CHR system ID first. Generate a new ID only for a newly cloned free instance before any trial or paid license. Renewal sends the supplied account credentials to MikroTik from the router. Use only a trusted client and router. Confirm the intended license level and entitlement.",
     inputSchema: {
-      system_id: z.string().regex(/^[A-Za-z0-9-]{4,64}$/),
+      system_id: z.string().regex(/^[A-Za-z0-9+/-]{4,64}$/),
       request: z.discriminatedUnion("action", [
         z.strictObject({
           action: z.literal("generate-new-id"),

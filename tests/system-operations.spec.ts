@@ -127,16 +127,16 @@ test.each([
 test("CHR ID changes require a never-licensed free instance and a matching ID", async () => {
   const input = {
     request: { action: "generate-new-id", never_licensed_clone: true },
-    system_id: "abc123",
-    confirm_target: "generate-new-id abc123",
+    system_id: "a+bC/3d4e5F",
+    confirm_target: "generate-new-id a+bC/3d4e5F",
   };
   for (const level of ["p1", "trial", "unknown"]) {
-    command.mockResolvedValueOnce(JSON.stringify({ "system-id": "abc123", level }));
+    command.mockResolvedValueOnce(JSON.stringify({ "system-id": "a+bC/3d4e5F", level }));
     expect(await run("manage_chr_license", input)).toMatch(/^Error/);
   }
   expect(command).toHaveBeenCalledTimes(3);
   command
-    .mockResolvedValueOnce(JSON.stringify({ "system-id": "abc123", level: "free" }))
+    .mockResolvedValueOnce(JSON.stringify({ "system-id": "a+bC/3d4e5F", level: "free" }))
     .mockResolvedValueOnce("");
   expect(await run("manage_chr_license", input)).toContain("submitted");
   expect(command.mock.calls.at(-1)?.[0]).toBe("/system license generate-new-id");

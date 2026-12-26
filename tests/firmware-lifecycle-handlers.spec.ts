@@ -82,6 +82,17 @@ test("firmware stage does not download when no update is available", async () =>
 });
 
 test("firmware stage sets a channel, downloads, and reports post-download status", async () => {
+  command
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce(available)
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce(
+      available.replace(
+        "New version is available",
+        "Downloaded, please reboot router to upgrade it",
+      ),
+    );
   const result = await tool("firmware_stage").handler({ channel: "stable" }, ctx);
   expect(result).toContain("FIRMWARE STAGED");
   expect(result).toContain("7.21");
@@ -231,4 +242,25 @@ test("the scheduler can reject an upgrade and RouterBOOT warnings remain visible
   expect(await tool("firmware_status").handler({ post_check: true }, ctx)).toContain(
     "POST-UPGRADE HEALTH",
   );
+});
+
+test("a rejected install never reports an initiated reboot", async () => {
+  const respond = command.getMockImplementation()!;
+  command.mockImplementation(async (text, context) =>
+    text === "/system package update install"
+      ? "status: ERROR: missing package"
+      : respond(text, context),
+  );
+  expect(
+    await tool("firmware_upgrade").handler({ confirm: true, capture_health: false }, ctx),
+  ).toContain("rejected the package installation");
+});
+
+test("a progress row is polled without triggering a second channel check", async () => {
+  command.mockResolvedValueOnce("status: finding out latest version...");
+  expect(await tool("firmware_stage").handler({}, ctx)).toContain("download was not confirmed");
+  expect(command.mock.calls.filter(([cmd]) => cmd.endsWith("check-for-updates once"))).toHaveLength(
+    1,
+  );
+  expect(command.mock.calls[1]?.[0]).toBe("/system package update print");
 });
