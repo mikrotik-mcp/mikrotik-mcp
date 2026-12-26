@@ -40,6 +40,12 @@ Adds an IPv4 DHCP client on an interface (`/ip dhcp-client add`) so it obtains a
 
 | Parameter                | Required | Definition                                                                                            |
 | ------------------------ | -------- | ----------------------------------------------------------------------------------------------------- |
+| `default_route_tables`   | No       | `{"type":"string","minLength":1}`                                                                     |
+| `check_gateway`          | No       | `{"type":"string","enum":["none","arp","ping","bfd"]}`                                                |
+| `use_broadcast`          | No       | `{"type":"string","enum":["always","never","both"]}`                                                  |
+| `vlan_priority`          | No       | `{"type":"integer","minimum":0,"maximum":7}`                                                          |
+| `dscp`                   | No       | `{"type":"integer","minimum":0,"maximum":63}`                                                         |
+| `allow_reconfigure`      | No       | `{"type":"boolean"}`                                                                                  |
 | `interface`              | Yes      | Interface to run the DHCP client on, e.g. 'ether1' `{"type":"string"}`                                |
 | `add_default_route`      | No       | Install the received default gateway `{"default":true,"type":"boolean"}`                              |
 | `default_route_distance` | No       | Administrative distance of the installed default route `{"type":"integer","minimum":1,"maximum":255}` |

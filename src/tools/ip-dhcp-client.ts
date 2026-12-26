@@ -62,6 +62,13 @@ export const ipDhcpClientTools: ToolModule = [
       "the received gateway; `use_peer_dns`/`use_peer_ntp` adopt the server's DNS/NTP. Returns the " +
       "created client's detail.",
     inputSchema: {
+      default_route_tables: z.string().trim().min(1).optional(),
+      check_gateway: z.enum(["none", "arp", "ping", "bfd"]).optional(),
+      use_broadcast: z.enum(["always", "never", "both"]).optional(),
+      vlan_priority: z.number().int().min(0).max(7).optional(),
+      dscp: z.number().int().min(0).max(63).optional(),
+      allow_reconfigure: z.boolean().optional(),
+
       interface: z.string().describe("Interface to run the DHCP client on, e.g. 'ether1'"),
       add_default_route: z.boolean().default(true).describe("Install the received default gateway"),
       default_route_distance: routeDistance()
@@ -94,6 +101,12 @@ export const ipDhcpClientTools: ToolModule = [
         .opt("client-id", a.client_id)
         .opt("host-name", a.host_name)
         .opt("script", a.script)
+        .opt("default-route-tables", a.default_route_tables)
+        .opt("check-gateway", a.check_gateway)
+        .opt("use-broadcast", a.use_broadcast)
+        .opt("vlan-priority", a.vlan_priority)
+        .opt("dscp", a.dscp)
+        .bool("allow-reconfigure", a.allow_reconfigure)
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)
         .build();

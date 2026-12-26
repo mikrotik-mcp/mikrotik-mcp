@@ -279,3 +279,13 @@ test("create_dhcp_server builds the requested command", async () => {
   expect(issued()).toContain("add-dns-entries=yes");
   expect(issued()).toContain("authoritative=after-10sec-delay");
 });
+
+test("add_dhcp_client builds the requested command", async () => {
+  await run("add_dhcp_client", {
+    interface: "wan",
+    default_route_tables: "main:1",
+    use_broadcast: "both",
+  });
+  expect(issued()).toContain("default-route-tables=main:1");
+  expect(issued()).toContain("use-broadcast=both");
+});
