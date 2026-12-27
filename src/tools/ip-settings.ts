@@ -1,4 +1,6 @@
 /** Global IPv4 settings — `/ip settings`. */
+import { projectedRows } from "./_projected-rows";
+import { portNumber } from "../core/schema";
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
@@ -82,6 +84,96 @@ async function readConnections(ip: "/ip" | "/ipv6", a: ConnectionQuery, ctx: Too
   return `ACTIVE FIREWALL CONNECTIONS:\n\n${lines.slice(0, a.limit).join("\n")}${suffix}`;
 }
 export const ipSettingsTools: ToolModule = [
+  defineTool({
+    name: "sample_connection_counters",
+    title: "Sample IPv4 or IPv6 flow counters by connection mark",
+    annotations: READ,
+    description:
+      "Compare two bounded snapshots for one client, destination, protocol and destination port. Group original/reply byte and packet deltas by connection mark (a link label only if configured that way). No WAN is inferred for unmarked flows. Look up only the client's ARP or IPv6 neighbor interface. No payloads, MACs or other clients. Requires split address/port fields and RouterOS JSON support.",
+    inputSchema: {
+      client: z.union([z.ipv4(), z.ipv6()]),
+      destination: z.union([z.ipv4(), z.ipv6()]),
+      protocol: z.enum(["tcp", "udp"]),
+      dst_port: portNumber(),
+      src_port: portNumber().optional(),
+      connection_mark: z.string().min(1).optional(),
+      interval_ms: z.number().int().min(250).max(5000).default(1000),
+    },
+    async handler(a, ctx) {
+      const v6 = a.client.includes(":");
+      if (v6 !== a.destination.includes(":")) return "Error: Address families must match.";
+      const family = v6 ? "/ipv6" : "/ip";
+      const fields = ["orig-bytes", "repl-bytes", "orig-packets", "repl-packets"];
+      const where = new Cmd("where")
+        .set("src-address", a.client)
+        .raw("and")
+        .set("dst-address", a.destination)
+        .raw("and")
+        .set("protocol", a.protocol)
+        .raw("and")
+        .set("dst-port", a.dst_port);
+      if (a.src_port) where.raw("and").set("src-port", a.src_port);
+      if (a.connection_mark) where.raw("and").set("connection-mark", a.connection_mark);
+      const sample = () =>
+        projectedRows(
+          new Cmd(`${family} firewall connection print`),
+          [".id", "connection-mark", ...fields],
+          ctx,
+          where,
+        );
+      const first = await sample();
+      if (!first) return "Error: Connection table or requested fields unavailable.";
+      if (!first.length) return "No matching connections.";
+      if (first.length > 100)
+        return "Error: More than 100 flows. Narrow by source port or connection mark.";
+      const start = performance.now();
+      await new Promise((resolve) => setTimeout(resolve, a.interval_ms));
+      const last = await sample();
+      const elapsed_ms = Math.round(performance.now() - start);
+      if (!last || [...first, ...last].some((row) => !row[".id"]))
+        return "Error: Connection counters or stable IDs unavailable.";
+      const neighbors = await projectedRows(
+        new Cmd(v6 ? "/ipv6 neighbor print" : "/ip arp print"),
+        ["interface"],
+        ctx,
+        new Cmd("where").set("address", a.client),
+      );
+      const previous = new Map(first.map((row) => [row[".id"], row]));
+      const links = new Map<string, Record<string, number | string>>();
+      let matched = 0;
+      for (const row of last) {
+        const old = previous.get(row[".id"]);
+        if (!old || row["connection-mark"] !== old["connection-mark"]) continue;
+        matched++;
+        const mark = row["connection-mark"] || "unmarked";
+        const totals = links.get(mark) ?? {};
+        for (const key of fields) {
+          const from = Number(old[key]),
+            to = Number(row[key]);
+          const sum = Number(totals[key] ?? 0) + (to - from);
+          totals[key] =
+            !old[key] ||
+            !row[key] ||
+            !Number.isSafeInteger(from) ||
+            !Number.isSafeInteger(to) ||
+            !Number.isSafeInteger(sum)
+              ? "unavailable"
+              : to < from
+                ? "reset"
+                : sum;
+        }
+        links.set(mark, totals);
+      }
+      return JSON.stringify({
+        elapsed_ms,
+        matched,
+        expired_or_changed: first.length - matched,
+        new_or_changed: last.length - matched,
+        client_interfaces: neighbors?.map((n) => n.interface) ?? "unavailable",
+        by_connection_mark: Object.fromEntries(links),
+      });
+    },
+  }),
   defineTool({
     name: "get_ip_settings",
     title: "Get IPv4 Global Settings",

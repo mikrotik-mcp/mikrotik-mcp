@@ -759,6 +759,7 @@
       "description": "Global IPv4 kernel settings: FastPath/FastTrack status and counters, forwarding, RP filter, TCP timestamps/syncookies (`/ip settings`).",
       "alwaysOn": false,
       "tools": [
+        "sample_connection_counters",
         "get_ip_settings",
         "update_ip_settings",
         "get_connection_tracking_settings",
@@ -6347,6 +6348,14 @@
     {
       "name": "expand_ip_pool",
       "module": "ip-pool",
+      "group": "Addressing & Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "sample_connection_counters",
+      "module": "ip-settings",
       "group": "Addressing & Routing",
       "noDevice": false,
       "requires": null,

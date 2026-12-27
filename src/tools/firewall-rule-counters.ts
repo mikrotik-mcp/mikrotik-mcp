@@ -5,7 +5,7 @@ import { Cmd, quoted, isEmpty, whereClause, hasConsoleError } from "../core/rout
 
 export const firewallRuleCounters = defineTool({
   name: "get_firewall_rule_counters",
-  title: "Get Firewall Rule IDs and Traffic Counters",
+  title: "Get Firewall Rule IDs and Traffic Counters by Comment",
   annotations: READ,
   description:
     "Find stable RouterOS rule IDs (.id), packets, bytes, chain, action and comment in IPv4 or IPv6 " +

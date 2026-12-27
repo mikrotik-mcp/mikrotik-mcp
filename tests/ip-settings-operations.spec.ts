@@ -69,3 +69,52 @@ test("ignores an expired connection ID", async () => {
   ).toContain("expired");
   expect(command).toHaveBeenCalledTimes(1);
 });
+
+const flow = {
+  client: "192.0.2.1",
+  destination: "192.0.2.2",
+  protocol: "udp",
+  dst_port: 5004,
+  interval_ms: 250,
+};
+test.each([false, true])(
+  "isolates matched flow counters and neighbor metadata (v6 %s)",
+  async (v6) => {
+    const input = v6 ? { ...flow, client: "2001:db8::1", destination: "2001:db8::2" } : flow;
+    command
+      .mockResolvedValueOnce(
+        '[{".id":"*1","connection-mark":"wan1","orig-bytes":120,"repl-bytes":30},{".id":"*2"}]',
+      )
+      .mockResolvedValueOnce(
+        '[{".id":"*1","connection-mark":"wan1","orig-bytes":155,"repl-bytes":2},{".id":"*3"}]',
+      )
+      .mockResolvedValueOnce('[{"interface":"bridge","mac-address":"secret"}]');
+    const out = (await run("sample_connection_counters", input)) as string;
+    expect(out).not.toContain("secret");
+    expect(JSON.parse(out)).toMatchObject({
+      matched: 1,
+      expired_or_changed: 1,
+      new_or_changed: 1,
+      client_interfaces: ["bridge"],
+      by_connection_mark: {
+        wan1: { "orig-bytes": 35, "repl-bytes": "reset", "orig-packets": "unavailable" },
+      },
+    });
+    const first = command.mock.calls[0][0];
+    expect(first).toContain(v6 ? "/ipv6 firewall" : "/ip firewall");
+    expect(first).toContain(
+      `where src-address=${input.client} and dst-address=${input.destination} and protocol=udp and dst-port=5004`,
+    );
+    expect(command.mock.calls[1][0]).toBe(first);
+    expect(command.mock.calls[2][0]).toContain(`proplist=interface where address=${input.client}`);
+  },
+);
+test("unsupported flow fields are distinct from an empty match", async () => {
+  command.mockResolvedValueOnce("expected end of command").mockResolvedValueOnce("[]");
+  expect(await run("sample_connection_counters", flow)).toContain("unavailable");
+  expect(await run("sample_connection_counters", flow)).toContain("No matching");
+  expect(await run("sample_connection_counters", { ...flow, client: "::1" })).toContain(
+    "must match",
+  );
+  expect(command).toHaveBeenCalledTimes(2);
+});

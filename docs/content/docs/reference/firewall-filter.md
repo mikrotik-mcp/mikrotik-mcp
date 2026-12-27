@@ -6,7 +6,7 @@ description: "Filter rules and a guided basic setup (`/ip firewall filter`)."
 ## Tools
 
 - [Preview an exact firewall filter selector](#preview_filter_selector)
-- [Get Firewall Rule IDs and Traffic Counters](#get_firewall_rule_counters)
+- [Get Firewall Rule IDs and Traffic Counters by Comment](#get_firewall_rule_counters)
 - [Create Firewall Filter Rule](#create_filter_rule)
 - [List Firewall Filter Rules](#list_filter_rules)
 - [Get Firewall Filter Rule](#get_filter_rule)
@@ -36,7 +36,7 @@ Preview stable IDs selected by /ip firewall filter find. All supplied fields mat
 
 ## get_firewall_rule_counters
 
-**Get Firewall Rule IDs and Traffic Counters** · Risk: **read**
+**Get Firewall Rule IDs and Traffic Counters by Comment** · Risk: **read**
 
 Find stable RouterOS rule IDs (.id), packets, bytes, chain, action and comment in IPv4 or IPv6 filter, NAT, mangle or raw. Filter by chain, action, comment (exact), comment_contains (literal substring), or rule_id (one stable ID). Returns all matches in rule order, including duplicate comments. Use the IDs as place_before anchors or to compare rule stats/counters without resetting them.
 

@@ -1,6 +1,6 @@
 {
   "version": "7.20.0",
-  "toolCount": 1458,
+  "toolCount": 1459,
   "moduleCount": 196,
   "dashboardCount": 61,
   "modules": [
@@ -565,6 +565,7 @@
     {
       "slug": "ip-settings",
       "tools": [
+        "sample_connection_counters",
         "get_ip_settings",
         "update_ip_settings",
         "get_connection_tracking_settings",
