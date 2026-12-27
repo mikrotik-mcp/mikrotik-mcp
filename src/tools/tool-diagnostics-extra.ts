@@ -6,6 +6,15 @@ import { DESTRUCTIVE, READ, WRITE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted } from "../core/routeros";
 
+const pingSize = z.int().min(32).max(64000);
+const pingTime = z
+  .string()
+  .regex(/^\d{1,6}(?:ms|s)$/)
+  .refine((value) => {
+    const ms = Number.parseInt(value, 10) * (value.endsWith("ms") ? 1 : 1000);
+    return ms >= 100 && ms <= 10000;
+  }, "Use 100ms to 10s.");
+
 export const diagnosticExtrasTools: ToolModule = [
   defineTool({
     name: "mac_scan",
@@ -35,21 +44,22 @@ export const diagnosticExtrasTools: ToolModule = [
   defineTool({
     name: "ping_speed",
     title: "ICMP Ping-Speed Throughput Estimator",
-    annotations: READ,
+    annotations: { ...WRITE, openWorldHint: true },
     description:
-      "Estimates round-trip throughput to a remote IP using ICMP echo bursts (`/tool ping-speed ... duration=`).",
+      "Estimate throughput to one authorized IPv4 host with a short ICMP measurement. Generates traffic and requires device-mode support. No VRF selector.",
     inputSchema: {
-      address: z.string().describe("Target IPv4/IPv6 address"),
-      duration: z.string().default("5s").describe("Test duration, e.g. '5s'"),
-      size: z
-        .number()
+      address: z.ipv4().describe("Authorized IPv4 target"),
+      duration: pingTime.default("5s").describe("Run length in ms or s, 100ms to 10s"),
+      size: pingSize.optional().describe("First ICMP packet size in bytes"),
+      second_ping_size: pingSize.optional().describe("Second ICMP packet size in bytes"),
+      time_between_pings_ms: z
         .int()
-        .min(28)
-        .max(65500)
+        .min(0)
+        .max(500000)
         .optional()
-        .describe("First ICMP packet size in bytes"),
-      interval: z.string().optional(),
-      vrf: z.string().optional(),
+        .describe("Time between the two pings in milliseconds"),
+      interval: pingTime.optional().describe("Report interval in ms or s, 100ms to 10s"),
+      vrf: z.literal("").optional().describe("Unsupported by ping-speed. Omit this legacy field."),
     },
     async handler(a, ctx) {
       ctx.info(`Running ping-speed to ${a.address}`);
@@ -58,7 +68,11 @@ export const diagnosticExtrasTools: ToolModule = [
         .set("duration", a.duration)
         .opt("first-ping-size", a.size)
         .opt("interval", a.interval)
-        .opt("vrf", a.vrf)
+        .opt("second-ping-size", a.second_ping_size)
+        .opt(
+          "time-between-pings",
+          a.time_between_pings_ms === undefined ? undefined : `${a.time_between_pings_ms}ms`,
+        )
         .build();
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to run ping-speed: ${result}`;

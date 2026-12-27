@@ -60203,37 +60203,55 @@
     {
       "name": "ping_speed",
       "title": "ICMP Ping-Speed Throughput Estimator",
-      "risk": "read",
+      "risk": "write",
       "annotations": {
-        "readOnlyHint": true,
-        "idempotentHint": true,
-        "openWorldHint": false
+        "destructiveHint": false,
+        "openWorldHint": true
       },
-      "description": "Estimates round-trip throughput to a remote IP using ICMP echo bursts (`/tool ping-speed ... duration=`).",
+      "description": "Estimate throughput to one authorized IPv4 host with a short ICMP measurement. Generates traffic and requires device-mode support. No VRF selector.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "address": {
             "type": "string",
-            "description": "Target IPv4/IPv6 address"
+            "format": "ipv4",
+            "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$",
+            "description": "Authorized IPv4 target"
           },
           "duration": {
             "default": "5s",
-            "description": "Test duration, e.g. '5s'",
-            "type": "string"
+            "description": "Run length in ms or s, 100ms to 10s",
+            "type": "string",
+            "pattern": "^\\d{1,6}(?:ms|s)$"
           },
           "size": {
             "description": "First ICMP packet size in bytes",
             "type": "integer",
-            "minimum": 28,
-            "maximum": 65500
+            "minimum": 32,
+            "maximum": 64000
+          },
+          "second_ping_size": {
+            "description": "Second ICMP packet size in bytes",
+            "type": "integer",
+            "minimum": 32,
+            "maximum": 64000
+          },
+          "time_between_pings_ms": {
+            "description": "Time between the two pings in milliseconds",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500000
           },
           "interval": {
-            "type": "string"
+            "description": "Report interval in ms or s, 100ms to 10s",
+            "type": "string",
+            "pattern": "^\\d{1,6}(?:ms|s)$"
           },
           "vrf": {
-            "type": "string"
+            "description": "Unsupported by ping-speed. Omit this legacy field.",
+            "type": "string",
+            "const": ""
           }
         },
         "required": ["address"]

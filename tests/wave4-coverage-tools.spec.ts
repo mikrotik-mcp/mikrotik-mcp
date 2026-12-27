@@ -5,6 +5,7 @@
  * IPv6 Tunnels, Extra Diagnostics, ZeroTier, IP SMB/TFTP/Media, Flash Partitions & Hardware,
  * IoT/LoRa/GPS/UPS, Enterprise Packages (Dude/TR-069/CALEA), and Specialty Hardware.
  */
+import { z } from "zod";
 import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import type { ToolContext } from "../src/core/context";
 import type { ToolModule } from "../src/core/registry";
@@ -34,6 +35,36 @@ const command = vi.hoisted(() => vi.fn());
 vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: command }));
 
 const ctx: ToolContext = { device: "fixture", info: vi.fn(), error: vi.fn() };
+
+test("ping-speed uses two packet sizes and keeps pair spacing separate from the report interval", async () => {
+  const tool = getTool(diagnosticExtrasTools, "ping_speed");
+  expect(tool.annotations?.readOnlyHint).not.toBe(true);
+  expect(tool.annotations?.openWorldHint).toBe(true);
+  const schema = z.object(tool.inputSchema ?? {});
+  const address = "192.0.2.1";
+  for (const bad of [
+    { vrf: "main" },
+    { address: "::1" },
+    { size: 31 },
+    { second_ping_size: 64001 },
+    { time_between_pings_ms: 500001 },
+    { interval: "0s" },
+    { duration: "11s" },
+  ])
+    expect(schema.safeParse({ address, ...bad }).success).toBe(false);
+  const input = schema.parse({
+    address,
+    size: 64,
+    second_ping_size: 512,
+    time_between_pings_ms: 300,
+    interval: "1s",
+  });
+  command.mockResolvedValueOnce("average: 8Mbps");
+  await tool.handler(input as never, ctx);
+  expect(command.mock.calls[0]?.[0]).toBe(
+    "/tool ping-speed address=192.0.2.1 duration=5s first-ping-size=64 interval=1s second-ping-size=512 time-between-pings=300ms",
+  );
+});
 
 function getTool(mod: ToolModule, name: string) {
   const t = mod.find((item) => item.name === name);

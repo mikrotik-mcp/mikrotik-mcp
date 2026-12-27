@@ -25,17 +25,19 @@ Scans an Ethernet/bridge interface for active Layer-2 MAC addresses (`/tool mac-
 
 ## ping_speed
 
-**ICMP Ping-Speed Throughput Estimator** · Risk: **read**
+**ICMP Ping-Speed Throughput Estimator** · Risk: **write**
 
-Estimates round-trip throughput to a remote IP using ICMP echo bursts (`/tool ping-speed ... duration=`).
+Estimate throughput to one authorized IPv4 host with a short ICMP measurement. Generates traffic and requires device-mode support. No VRF selector.
 
-| Parameter  | Required | Definition                                                                        |
-| ---------- | -------- | --------------------------------------------------------------------------------- |
-| `address`  | Yes      | Target IPv4/IPv6 address `{"type":"string"}`                                      |
-| `duration` | No       | Test duration, e.g. '5s' `{"default":"5s","type":"string"}`                       |
-| `size`     | No       | First ICMP packet size in bytes `{"type":"integer","minimum":28,"maximum":65500}` |
-| `interval` | No       | `{"type":"string"}`                                                               |
-| `vrf`      | No       | `{"type":"string"}`                                                               |
+| Parameter               | Required | Definition                                                                                                                                                                                          |
+| ----------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `address`               | Yes      | Authorized IPv4 target `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}` |
+| `duration`              | No       | Run length in ms or s, 100ms to 10s `{"default":"5s","type":"string","pattern":"^\\d{1,6}(?:ms\|s)$"}`                                                                                              |
+| `size`                  | No       | First ICMP packet size in bytes `{"type":"integer","minimum":32,"maximum":64000}`                                                                                                                   |
+| `second_ping_size`      | No       | Second ICMP packet size in bytes `{"type":"integer","minimum":32,"maximum":64000}`                                                                                                                  |
+| `time_between_pings_ms` | No       | Time between the two pings in milliseconds `{"type":"integer","minimum":0,"maximum":500000}`                                                                                                        |
+| `interval`              | No       | Report interval in ms or s, 100ms to 10s `{"type":"string","pattern":"^\\d{1,6}(?:ms\|s)$"}`                                                                                                        |
+| `vrf`                   | No       | Unsupported by ping-speed. Omit this legacy field. `{"type":"string","const":""}`                                                                                                                   |
 
 ## dns_update
 
