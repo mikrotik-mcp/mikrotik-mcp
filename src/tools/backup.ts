@@ -35,6 +35,23 @@ import { getDevice, resolveDeviceName } from "../core/runtime";
 import { deviceSlug } from "../core/slug";
 import { isMacTelnetDevice } from "../core/transport";
 
+const backupPasswordRef = z.string().regex(/^env:MIKROTIK_BACKUP_PASSWORD(?:_[A-Z0-9_]+)?$/);
+const downloadKeyRef = z.string().regex(/^env:MIKROTIK_BACKUP_DOWNLOAD_KEY(?:_[A-Z0-9_]+)?$/);
+const cloudName = z.string().regex(/^[A-Za-z0-9_-]{1,60}$/);
+const cloudAction = z.enum([
+  "upload",
+  "create-and-upload",
+  "download",
+  "download-and-apply",
+  "remove",
+]);
+
+function backupSecret(ref: string, schema: z.ZodString) {
+  const value = resolveSecret(schema.parse(ref));
+  if (!value.trim() || value.includes("\0")) throw new Error("Invalid backup secret.");
+  return value;
+}
+
 // CHR may acknowledge a save before /file lists it. Retry only the exact read.
 async function waitForFile(count: () => Promise<string>) {
   for (let attempt = 0; ; attempt++) {
@@ -180,9 +197,7 @@ export const backupTools: ToolModule = [
     inputSchema: {
       name: z.string().optional(),
       dont_encrypt: z.boolean().default(false),
-      password_ref: z
-        .string()
-        .regex(/^env:MIKROTIK_BACKUP_PASSWORD(?:_[A-Z0-9_]+)?$/)
+      password_ref: backupPasswordRef
         .optional()
         .describe(
           "Dedicated MCP host environment reference, e.g. env:MIKROTIK_BACKUP_PASSWORD. Never send the value.",
@@ -193,7 +208,6 @@ export const backupTools: ToolModule = [
         .describe(
           "Binary backups include sensitive settings. Use a sanitized export to omit them.",
         ),
-      comment: z.string().optional(),
     },
     async handler(a, ctx) {
       if (a.include_password === false)
@@ -205,21 +219,16 @@ export const backupTools: ToolModule = [
         return { isError: true, text: "Cannot combine dont_encrypt and password_ref." };
       let password: string | undefined;
       if (!a.dont_encrypt) {
-        if (
-          !a.password_ref ||
-          !/^env:MIKROTIK_BACKUP_PASSWORD(?:_[A-Z0-9_]+)?$/.test(a.password_ref)
-        )
+        if (!a.password_ref)
           return {
             isError: true,
             text: "Encryption requires password_ref (env:MIKROTIK_BACKUP_PASSWORD). Nothing saved.",
           };
         try {
-          password = resolveSecret(a.password_ref);
+          password = backupSecret(a.password_ref, backupPasswordRef);
         } catch {
           return { isError: true, text: "Backup password unavailable. Nothing saved." };
         }
-        if (!password.trim() || password.includes("\0"))
-          return { isError: true, text: "Invalid backup password. Nothing saved." };
       }
       // Default name uses the DEVICE's local date-time (Jalali in Tehran, else
       // Gregorian) — not the MCP host clock — so the filename matches the router.
@@ -856,72 +865,133 @@ export const backupTools: ToolModule = [
   defineTool({
     name: "manage_cloud_backup",
 
-    title: "Transfer or remove one encrypted MikroTik cloud backup",
+    title: "Manage an encrypted MikroTik cloud backup",
     annotations: DANGEROUS,
     description:
-      "Upload an existing encrypted root .backup to MikroTik cloud storage under a new name, download one owned cloud backup by ID to a new local file without applying it, or remove one by ID after independent backup verification. Requires explicit approval of transfer or deletion. Never returns download keys. Check storage and permissions first.",
+      "Upload an encrypted .backup or create-and-upload the current configuration. Replacing a named backup changes its download key. Download by owned ID or a dedicated download key reference to a new root .backup. Only download-and-apply restores the configuration and reboots the router. Verify device compatibility and recovery access first. Replacement, removal and restore require backup_verified=true. Never send actual keys or passwords.",
     inputSchema: {
-      action: z.enum(["upload", "download", "remove"]),
+      action: cloudAction,
       id: z
         .string()
         .regex(/^\*[0-9A-Fa-f]+$/)
         .optional(),
-      cloud_name: z
-        .string()
-        .regex(/^[A-Za-z0-9_-]{1,60}$/)
-        .optional(),
+      cloud_name: cloudName.optional().describe("New cloud name for either upload action."),
+      replace: cloudName
+        .optional()
+        .describe("Existing cloud name to overwrite, including when reusing the name."),
       file: z
         .string()
         .regex(/^[A-Za-z0-9_-]{1,60}\.backup$/)
-        .optional(),
+        .optional()
+        .describe("Source for upload or new destination for either download action."),
+      password_ref: backupPasswordRef
+        .optional()
+        .describe(
+          "Dedicated host reference such as env:MIKROTIK_BACKUP_PASSWORD for create-and-upload or download-and-apply.",
+        ),
+      secret_download_key_ref: downloadKeyRef
+        .optional()
+        .describe(
+          "For downloads from another router, supply env:MIKROTIK_BACKUP_DOWNLOAD_KEY or a suffixed reference instead of id.",
+        ),
       confirm_target: z
         .string()
         .describe(
-          "Repeat action, cloud name (upload) or ID, then local file if applicable. Separate with spaces.",
+          "Repeat action, cloud name (uploads) or ID or download key reference, then file if supplied. For replacement append replace and the old name. For restore append reboot. Separate with spaces.",
         ),
       backup_verified: z.boolean().optional(),
     },
     async handler(a, ctx) {
-      const action = z.enum(["upload", "download", "remove"]).parse(a.action);
-      const upload = action === "upload",
+      const action = cloudAction.parse(a.action);
+      const create = action === "create-and-upload",
+        restore = action === "download-and-apply",
         remove = action === "remove";
+      const upload = create || action === "upload";
+      const byKey = a.secret_download_key_ref !== undefined;
       if (
         upload !== (a.cloud_name !== undefined) ||
-        upload === (a.id !== undefined) ||
-        remove === (a.file !== undefined)
+        (!upload && a.replace !== undefined) ||
+        (create || remove) !== (a.file === undefined) ||
+        (create || restore) !== (a.password_ref !== undefined) ||
+        (byKey && (upload || remove)) ||
+        (upload || byKey) !== (a.id === undefined)
       )
-        return "Error: Verify file, cloud name and ID for this action.";
-      if (
-        a.confirm_target !== [action, a.cloud_name ?? a.id, a.file].filter(Boolean).join(" ") ||
-        (remove && !a.backup_verified)
-      )
-        return "Error: Confirm the exact transfer or verified removal.";
-      const remote = new Cmd("/system backup cloud print count-only where").set(
+        return "Error: Verify the source, destination and required references for this cloud action.";
+      const target = [
+        action,
+        a.cloud_name ?? a.id ?? a.secret_download_key_ref,
+        a.file,
+        a.replace && "replace",
+        a.replace,
+        restore && "reboot",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      if (a.confirm_target !== target || ((remove || restore || a.replace) && !a.backup_verified))
+        return "Error: Confirm the exact transfer and verify a recovery backup before removing, replacing or restoring.";
+      const remote = new Cmd("/system backup cloud print count-only where").opt(
         upload ? "name" : ".id",
         a.cloud_name ?? a.id,
       );
       const local = a.file
         ? new Cmd("/file print count-only where").set("name", a.file)
         : undefined;
-      if ((await executeMikrotikCommand(remote.build(), ctx)).trim() !== (upload ? "0" : "1"))
-        return "Error: Remote backup conflict or missing ID.";
-      if (
-        local &&
-        (await executeMikrotikCommand(local.build(), ctx)).trim() !== (upload ? "1" : "0")
-      )
-        return "Error: Local backup conflict or missing file.";
-      const cmd = new Cmd(`/system backup cloud ${action}-file`);
-      if (upload) cmd.set("action", "upload").set("name", a.cloud_name).set("src-file", a.file);
-      else {
-        cmd.set("number", a.id);
-        if (!remove) cmd.set("action", "download").set("dst-file", a.file.slice(0, -7));
+      const count = async (cmd: Cmd) =>
+        (await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 60000 })).trim();
+      try {
+        const password = a.password_ref
+          ? backupSecret(a.password_ref, backupPasswordRef)
+          : undefined;
+        const key = a.secret_download_key_ref
+          ? backupSecret(a.secret_download_key_ref, downloadKeyRef)
+          : undefined;
+        if (!byKey && (await count(remote)) !== (upload && a.replace !== a.cloud_name ? "0" : "1"))
+          return "Error: Remote backup conflict or missing ID.";
+        if (
+          a.replace &&
+          a.replace !== a.cloud_name &&
+          (await count(
+            new Cmd("/system backup cloud print count-only where").set("name", a.replace),
+          )) !== "1"
+        )
+          return "Error: Expected exactly one cloud backup to replace.";
+        if (local && (await count(local)) !== (upload ? "1" : "0"))
+          return "Error: Local backup conflict or missing file.";
+        const cmd = new Cmd(
+          upload
+            ? "/system backup cloud upload-file"
+            : remove
+              ? "/system backup cloud remove-file"
+              : "/system backup cloud download-file",
+        );
+        if (upload)
+          cmd
+            .set("action", action)
+            .set("name", a.cloud_name)
+            .opt("src-file", a.file)
+            .opt("replace", a.replace);
+        else {
+          cmd.opt("number", a.id).opt("secret-download-key", key);
+          if (!remove) cmd.set("action", action).set("dst-file", a.file!.slice(0, -7));
+        }
+        cmd.opt("password", password);
+        const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 60000 });
+        if (looksLikeError(result) || /server error:|interrupted/i.test(result))
+          return "Error: Cloud operation rejected. Inspect backup status.";
+        // A pre-existing name or a dropped SSH connection cannot prove completion.
+        if ((a.replace || restore) && !/\bstatus[:=]\s*"?finished"?\s*$/i.test(result))
+          return "Error: Cloud operation unconfirmed. Verify state before retrying.";
+        if (restore)
+          return "Cloud restore requested. Verify configuration and connectivity after the reboot.";
+        const verified =
+          action === "download"
+            ? await waitForFile(() => count(local!))
+            : (await count(remote)) === (remove ? "0" : "1");
+        if (!verified) return "Error: Cloud operation unconfirmed. Verify state before retrying.";
+        return "Backup entry change verified. File integrity and restore readiness require separate verification.";
+      } catch {
+        return "Error: Cloud operation unconfirmed. Verify secret references and device state before retrying.";
       }
-      const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 60000 });
-      if (looksLikeError(result)) return "Error: Cloud operation rejected. Inspect backup status.";
-      const check = action === "download" ? local! : remote;
-      if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== (remove ? "0" : "1"))
-        return "Error: Cloud operation unconfirmed. Verify state before retrying.";
-      return "Backup entry change verified. File integrity and restore readiness require separate verification.";
     },
   }),
   defineTool({

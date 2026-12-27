@@ -5,23 +5,40 @@
   "properties": {
     "action": {
       "type": "string",
-      "enum": ["upload", "download", "remove"]
+      "enum": ["upload", "create-and-upload", "download", "download-and-apply", "remove"]
     },
     "id": {
       "type": "string",
       "pattern": "^\\*[0-9A-Fa-f]+$"
     },
     "cloud_name": {
+      "description": "New cloud name for either upload action.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,60}$"
+    },
+    "replace": {
+      "description": "Existing cloud name to overwrite, including when reusing the name.",
       "type": "string",
       "pattern": "^[A-Za-z0-9_-]{1,60}$"
     },
     "file": {
+      "description": "Source for upload or new destination for either download action.",
       "type": "string",
       "pattern": "^[A-Za-z0-9_-]{1,60}\\.backup$"
     },
+    "password_ref": {
+      "description": "Dedicated host reference such as env:MIKROTIK_BACKUP_PASSWORD for create-and-upload or download-and-apply.",
+      "type": "string",
+      "pattern": "^env:MIKROTIK_BACKUP_PASSWORD(?:_[A-Z0-9_]+)?$"
+    },
+    "secret_download_key_ref": {
+      "description": "For downloads from another router, supply env:MIKROTIK_BACKUP_DOWNLOAD_KEY or a suffixed reference instead of id.",
+      "type": "string",
+      "pattern": "^env:MIKROTIK_BACKUP_DOWNLOAD_KEY(?:_[A-Z0-9_]+)?$"
+    },
     "confirm_target": {
       "type": "string",
-      "description": "Repeat action, cloud name (upload) or ID, then local file if applicable. Separate with spaces."
+      "description": "Repeat action, cloud name (uploads) or ID or download key reference, then file if supplied. For replacement append replace and the old name. For restore append reboot. Separate with spaces."
     },
     "backup_verified": {
       "type": "boolean"

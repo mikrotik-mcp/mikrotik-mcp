@@ -19,7 +19,7 @@ description: "Binary backups, text exports, file transfer and restore."
 - [Create an empty file or directory](#create_router_file)
 - [Copy or rename a file on the router](#manage_router_file)
 - [Preview public text files or a directory listing](#preview_router_file)
-- [Transfer or remove one encrypted MikroTik cloud backup](#manage_cloud_backup)
+- [Manage an encrypted MikroTik cloud backup](#manage_cloud_backup)
 - [Transfer a local Dude or User Manager database](#transfer_routeros_database)
 - [Import or export a local WireGuard or OpenVPN profile](#transfer_local_vpn_profile)
 - [Save one private Back To Home client profile on the router](#save_back_to_home_profile)
@@ -46,7 +46,6 @@ Creates a binary system backup (`/system backup save`) — a full snapshot of al
 | `dont_encrypt`     | No       | `{"default":false,"type":"boolean"}`                                                                                                                                              |
 | `password_ref`     | No       | Dedicated MCP host environment reference, e.g. env:MIKROTIK_BACKUP_PASSWORD. Never send the value. `{"type":"string","pattern":"^env:MIKROTIK_BACKUP_PASSWORD(?:_[A-Z0-9_]+)?$"}` |
 | `include_password` | No       | Binary backups include sensitive settings. Use a sanitized export to omit them. `{"default":true,"type":"boolean"}`                                                               |
-| `comment`          | No       | `{"type":"string"}`                                                                                                                                                               |
 
 ## list_backups
 
@@ -206,19 +205,22 @@ Read a bounded head, tail or byte range of a known non-sensitive text file in th
 
 ## manage_cloud_backup
 
-**Transfer or remove one encrypted MikroTik cloud backup** · Risk: **dangerous**
+**Manage an encrypted MikroTik cloud backup** · Risk: **dangerous**
 
-Upload an existing encrypted root .backup to MikroTik cloud storage under a new name, download one owned cloud backup by ID to a new local file without applying it, or remove one by ID after independent backup verification. Requires explicit approval of transfer or deletion. Never returns download keys. Check storage and permissions first.
+Upload an encrypted .backup or create-and-upload the current configuration. Replacing a named backup changes its download key. Download by owned ID or a dedicated download key reference to a new root .backup. Only download-and-apply restores the configuration and reboots the router. Verify device compatibility and recovery access first. Replacement, removal and restore require backup_verified=true. Never send actual keys or passwords.
 
-| Parameter         | Required | Definition                                                                                                                                                                        |
-| ----------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `action`          | Yes      | `{"type":"string","enum":["upload","download","remove"]}`                                                                                                                         |
-| `id`              | No       | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                                 |
-| `cloud_name`      | No       | `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}$"}`                                                                                                                             |
-| `file`            | No       | `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.backup$"}`                                                                                                                    |
-| `confirm_target`  | Yes      | Repeat action, cloud name (upload) or ID, then local file if applicable. Separate with spaces. `{"type":"string"}`                                                                |
-| `backup_verified` | No       | `{"type":"boolean"}`                                                                                                                                                              |
-| `reason`          | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
+| Parameter                 | Required | Definition                                                                                                                                                                                                        |
+| ------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `action`                  | Yes      | `{"type":"string","enum":["upload","create-and-upload","download","download-and-apply","remove"]}`                                                                                                                |
+| `id`                      | No       | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                                                                 |
+| `cloud_name`              | No       | New cloud name for either upload action. `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}$"}`                                                                                                                    |
+| `replace`                 | No       | Existing cloud name to overwrite, including when reusing the name. `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}$"}`                                                                                          |
+| `file`                    | No       | Source for upload or new destination for either download action. `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.backup$"}`                                                                                   |
+| `password_ref`            | No       | Dedicated host reference such as env:MIKROTIK_BACKUP_PASSWORD for create-and-upload or download-and-apply. `{"type":"string","pattern":"^env:MIKROTIK_BACKUP_PASSWORD(?:_[A-Z0-9_]+)?$"}`                         |
+| `secret_download_key_ref` | No       | For downloads from another router, supply env:MIKROTIK_BACKUP_DOWNLOAD_KEY or a suffixed reference instead of id. `{"type":"string","pattern":"^env:MIKROTIK_BACKUP_DOWNLOAD_KEY(?:_[A-Z0-9_]+)?$"}`              |
+| `confirm_target`          | Yes      | Repeat action, cloud name (uploads) or ID or download key reference, then file if supplied. For replacement append replace and the old name. For restore append reboot. Separate with spaces. `{"type":"string"}` |
+| `backup_verified`         | No       | `{"type":"boolean"}`                                                                                                                                                                                              |
+| `reason`                  | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}`                                 |
 
 ## transfer_routeros_database
 

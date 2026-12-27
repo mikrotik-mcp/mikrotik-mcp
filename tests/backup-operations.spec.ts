@@ -306,3 +306,127 @@ test("head and tail pass numbered as a switch only for line previews", async () 
   expect(command.mock.calls.at(-1)?.[0]).toContain("chunk-size=32768");
   expect(JSON.parse(result as string).untrusted_text).toHaveLength(4096);
 });
+
+test("cloud replacement checks the named slot and needs actual completion even for the same name", async () => {
+  const name = "manage_cloud_backup";
+  const input = {
+    action: "create-and-upload",
+    cloud_name: "daily",
+    replace: "daily",
+    password_ref: "env:MIKROTIK_BACKUP_PASSWORD_TEST",
+    backup_verified: true,
+    confirm_target: "create-and-upload daily replace daily",
+  };
+  vi.stubEnv("MIKROTIK_BACKUP_PASSWORD_TEST", "privatePass");
+  try {
+    for (const extra of [
+      { password_ref: undefined },
+      { backup_verified: false },
+      { confirm_target: "create-and-upload daily" },
+      { file: "extra.backup" },
+      { id: "*A" },
+    ])
+      expect(await run(name, { ...input, ...extra })).toMatch(/^Error/);
+    await expect(run(name, { ...input, password_ref: "env:PATH" })).rejects.toThrow();
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("status: working...");
+    expect(await run(name, input)).toMatch(/^Error/);
+    expect(command).toHaveBeenCalledTimes(2);
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("status: finished\r\n")
+      .mockResolvedValueOnce("1");
+    expect(await run(name, input)).toContain("verified");
+    expect(command.mock.calls[0]?.[0]).toBe(
+      "/system backup cloud print count-only where name=daily",
+    );
+    expect(command.mock.calls.at(-2)?.[0]).toBe(
+      "/system backup cloud upload-file action=create-and-upload name=daily replace=daily password=privatePass",
+    );
+    const rename = {
+      action: "upload",
+      file: "new.backup",
+      cloud_name: "new",
+      replace: "daily",
+      backup_verified: true,
+      confirm_target: "upload new new.backup replace daily",
+    };
+    command.mockResolvedValueOnce("0").mockResolvedValueOnce("0");
+    expect(await run(name, rename)).toMatch(/^Error/);
+    expect(command.mock.calls.at(-1)?.[0]).toContain("where name=daily");
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+test("cloud downloads by key skip owned ID lookup and never retry writes or echo credentials", async () => {
+  const name = "manage_cloud_backup";
+  const ref = "env:MIKROTIK_BACKUP_DOWNLOAD_KEY_TEST";
+  const input = {
+    action: "download",
+    file: "new.backup",
+    secret_download_key_ref: ref,
+    confirm_target: `download ${ref} new.backup`,
+  };
+  vi.stubEnv("MIKROTIK_BACKUP_DOWNLOAD_KEY_TEST", "privateKey");
+  try {
+    expect(await run(name, { ...input, id: "*A" })).toMatch(/^Error/);
+    expect(await run(name, { ...input, action: "remove" })).toMatch(/^Error/);
+    await expect(run(name, { ...input, secret_download_key_ref: "env:PATH" })).rejects.toThrow();
+    expect(command).not.toHaveBeenCalled();
+    command
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce("status: finished")
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce("1");
+    expect(await run(name, input)).toContain("verified");
+    const cmd = command.mock.calls[1]![0];
+    expect(cmd).toBe(
+      "/system backup cloud download-file secret-download-key=privateKey action=download dst-file=new",
+    );
+    const { redactSecrets } = await import("../src/utils/redact-secrets");
+    expect(redactSecrets(cmd)).not.toContain("privateKey");
+    expect(command.mock.calls[2]?.[0]).toBe(command.mock.calls[3]?.[0]);
+    command.mockResolvedValueOnce("0").mockRejectedValueOnce(new Error("privateKey"));
+    const result = await run(name, input);
+    expect(result).toMatch(/^Error/);
+    expect(result).not.toContain("privateKey");
+    expect(command).toHaveBeenCalledTimes(6);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+test("cloud restore binds reboot to an approved backup and never assumes a disconnect means success", async () => {
+  const name = "manage_cloud_backup";
+  const input = {
+    action: "download-and-apply",
+    file: "new.backup",
+    id: "*A",
+    password_ref: "env:MIKROTIK_BACKUP_PASSWORD_TEST",
+    backup_verified: true,
+    confirm_target: "download-and-apply *A new.backup reboot",
+  };
+  vi.stubEnv("MIKROTIK_BACKUP_PASSWORD_TEST", "privatePass");
+  try {
+    for (const extra of [
+      { confirm_target: "download *A new.backup" },
+      { confirm_target: "download-and-apply *A new.backup" },
+      { password_ref: undefined },
+      { backup_verified: false },
+    ])
+      expect(await run(name, { ...input, ...extra })).toMatch(/^Error/);
+    expect(command).not.toHaveBeenCalled();
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("0")
+      .mockRejectedValueOnce(new Error("reboot"));
+    expect(await run(name, input)).toMatch(/^Error/);
+    expect(command).toHaveBeenCalledTimes(3);
+    expect(command.mock.calls[2]?.[0]).toBe(
+      "/system backup cloud download-file number=*A action=download-and-apply dst-file=new password=privatePass",
+    );
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});

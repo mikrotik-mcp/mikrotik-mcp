@@ -64710,9 +64710,6 @@
             "default": true,
             "description": "Binary backups include sensitive settings. Use a sanitized export to omit them.",
             "type": "boolean"
-          },
-          "comment": {
-            "type": "string"
           }
         }
       }
@@ -65191,36 +65188,53 @@
     },
     {
       "name": "manage_cloud_backup",
-      "title": "Transfer or remove one encrypted MikroTik cloud backup",
+      "title": "Manage an encrypted MikroTik cloud backup",
       "risk": "dangerous",
       "annotations": {
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Upload an existing encrypted root .backup to MikroTik cloud storage under a new name, download one owned cloud backup by ID to a new local file without applying it, or remove one by ID after independent backup verification. Requires explicit approval of transfer or deletion. Never returns download keys. Check storage and permissions first.",
+      "description": "Upload an encrypted .backup or create-and-upload the current configuration. Replacing a named backup changes its download key. Download by owned ID or a dedicated download key reference to a new root .backup. Only download-and-apply restores the configuration and reboots the router. Verify device compatibility and recovery access first. Replacement, removal and restore require backup_verified=true. Never send actual keys or passwords.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "action": {
             "type": "string",
-            "enum": ["upload", "download", "remove"]
+            "enum": ["upload", "create-and-upload", "download", "download-and-apply", "remove"]
           },
           "id": {
             "type": "string",
             "pattern": "^\\*[0-9A-Fa-f]+$"
           },
           "cloud_name": {
+            "description": "New cloud name for either upload action.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,60}$"
+          },
+          "replace": {
+            "description": "Existing cloud name to overwrite, including when reusing the name.",
             "type": "string",
             "pattern": "^[A-Za-z0-9_-]{1,60}$"
           },
           "file": {
+            "description": "Source for upload or new destination for either download action.",
             "type": "string",
             "pattern": "^[A-Za-z0-9_-]{1,60}\\.backup$"
           },
+          "password_ref": {
+            "description": "Dedicated host reference such as env:MIKROTIK_BACKUP_PASSWORD for create-and-upload or download-and-apply.",
+            "type": "string",
+            "pattern": "^env:MIKROTIK_BACKUP_PASSWORD(?:_[A-Z0-9_]+)?$"
+          },
+          "secret_download_key_ref": {
+            "description": "For downloads from another router, supply env:MIKROTIK_BACKUP_DOWNLOAD_KEY or a suffixed reference instead of id.",
+            "type": "string",
+            "pattern": "^env:MIKROTIK_BACKUP_DOWNLOAD_KEY(?:_[A-Z0-9_]+)?$"
+          },
           "confirm_target": {
             "type": "string",
-            "description": "Repeat action, cloud name (upload) or ID, then local file if applicable. Separate with spaces."
+            "description": "Repeat action, cloud name (uploads) or ID or download key reference, then file if supplied. For replacement append replace and the old name. For restore append reboot. Separate with spaces."
           },
           "backup_verified": {
             "type": "boolean"

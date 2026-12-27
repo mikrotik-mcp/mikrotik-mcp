@@ -638,9 +638,6 @@ tableRoutes.set("user-manager database migrate-legacy-db", "transfer_routeros_da
 tableRoutes.set("user-manager database load", "transfer_routeros_database");
 tableRoutes.set("dude import-db", "transfer_routeros_database");
 tableRoutes.set("dude export-db", "transfer_routeros_database");
-tableRoutes.set("system backup cloud remove-file", "manage_cloud_backup");
-tableRoutes.set("system backup cloud download-file", "manage_cloud_backup");
-tableRoutes.set("system backup cloud upload-file", "manage_cloud_backup");
 tableRoutes.set("system routerboard usb power-reset", "cycle_usb_bus_power");
 tableRoutes.set("system resource hardware usb-power-reset", "cycle_usb_bus_power");
 tableRoutes.set("interface wireless snooper flat-snoop", "sample_routeros_radio");
