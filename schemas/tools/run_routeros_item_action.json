@@ -37,6 +37,7 @@
         "/interface/ethernet/reset-mac-address",
         "/interface/wifi/capsman/remote-cap/provision",
         "/interface/wifi/capsman/remote-cap/upgrade",
+        "/interface/wifi/liberate",
         "/interface/wifi/radio/provision",
         "/interface/wifi/reset-mac-address",
         "/interface/wireless/reset-configuration",
@@ -55,7 +56,7 @@
         "/system/package/local-update/download",
         "/user-manager/session/close-session"
       ],
-      "description": "Exact slash-separated RouterOS action path. Each action operates on one selected item."
+      "description": "Exact action path. Select one row. Wi-Fi liberate affects its entire network on this device."
     },
     "id": {
       "type": "string",
@@ -63,7 +64,7 @@
       "description": "Stable .id from a fresh device listing, never a row number"
     },
     "confirm_target": {
-      "description": "Repeat the exact preview target. Routing process cleanup also binds the device and OS PID. Omit for a target preview.",
+      "description": "Repeat the exact preview target. Routing cleanup binds the device and PID. Wi-Fi conversion binds the device, network, SSID and interface. Omit for a target preview.",
       "type": "string"
     },
     "reason": {

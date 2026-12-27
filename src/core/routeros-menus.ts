@@ -1049,6 +1049,7 @@ export const itemActions = [
   "/interface/ethernet/reset-mac-address",
   "/interface/wifi/capsman/remote-cap/provision",
   "/interface/wifi/capsman/remote-cap/upgrade",
+  "/interface/wifi/liberate",
   "/interface/wifi/radio/provision",
   "/interface/wifi/reset-mac-address",
   "/interface/wireless/reset-configuration",

@@ -174,7 +174,7 @@ export const wirelessTools: ToolModule = [
     title: "Create Wireless Interface",
     annotations: WRITE,
     description:
-      "Create a Wi-Fi or legacy wireless interface on the detected driver. Use master_interface for a virtual AP. Legacy wireless requires it and defaults to ap-bridge. radio_name is an optional legacy label. On modern Wi-Fi, ap-bridge maps to ap. Use a named security_profile for credentials. Driver-specific options depend on hardware and RouterOS version.",
+      "Create a Wi-Fi or legacy wireless interface on the detected driver. Use master_interface for a virtual AP. Legacy wireless requires it and defaults to ap-bridge. radio_name is an optional legacy label. For /interface wifi supply exactly one of radio_mac, master_interface or mld_name. On modern Wi-Fi, ap-bridge maps to ap. Use a named security_profile for credentials. Driver-specific options depend on hardware and RouterOS version.",
     inputSchema: {
       driver,
       ...wirelessSettings,
@@ -187,6 +187,11 @@ export const wirelessTools: ToolModule = [
         return "Error: Requested wireless driver unavailable or no wireless support detected.";
 
       const modern = V7_WIFI.includes(interfaceType);
+      if (
+        interfaceType === "/interface wifi" &&
+        [a.radio_mac, a.master_interface, a.mld_name].filter(Boolean).length !== 1
+      )
+        return "Error: Supply exactly one of radio_mac, master_interface or mld_name for /interface wifi.";
       if (!modern && !a.master_interface)
         return "Error: master_interface is required for a legacy virtual AP (for example wlan1).";
       const cmd = new Cmd(`${interfaceType} add`).set("name", a.name);

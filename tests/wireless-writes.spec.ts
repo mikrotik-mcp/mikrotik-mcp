@@ -382,3 +382,23 @@ test("personal security profile uses unprefixed settings without leaking a rejec
     expect(add).toContain(part);
   expect(response).not.toContain("placeholder");
 });
+
+test("modern creation needs exactly one radio, parent or MLD selector", async () => {
+  command.mockResolvedValue("1");
+  const create = (options: Record<string, unknown>) =>
+    run("create_wireless_interface", { name: "guest", driver: "wifi", ...options });
+  const radio_mac = "02:00:00:71:00:01";
+  for (const args of [
+    {},
+    { radio_mac, master_interface: "wifi1" },
+    { mld_name: "mld1", radio_mac },
+  ] as const)
+    expect(await create(args)).toContain("exactly one");
+  expect(command.mock.calls.every(([cmd]) => cmd.endsWith("print count-only"))).toBe(true);
+  await create({ radio_mac });
+  await create({ mld_name: "mld1" });
+  expect(command.mock.calls.some(([cmd]) => cmd.includes("radio-mac=02:00:00:71:00:01"))).toBe(
+    true,
+  );
+  expect(command.mock.calls.some(([cmd]) => cmd.includes("mld-name=mld1"))).toBe(true);
+});

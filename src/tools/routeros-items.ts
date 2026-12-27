@@ -15,6 +15,7 @@ import {
 } from "../core/routeros-menus";
 import { routerOSDurationSeconds } from "../core/routeros-time";
 import { redactSecrets } from "../utils";
+import { projectedRows } from "./_projected-rows";
 import { listItemIds } from "./_resolve-rule-id";
 import { z } from "zod";
 import { Cmd, looksLikeError, quoted } from "../core/routeros";
@@ -130,16 +131,62 @@ const itemActionInput = {
   action: z
     .enum(itemActions)
     .describe(
-      "Exact slash-separated RouterOS action path. Each action operates on one selected item.",
+      "Exact action path. Select one row. Wi-Fi liberate affects its entire network on this device.",
     ),
   id: stableId,
   confirm_target: z
     .string()
     .optional()
     .describe(
-      "Repeat the exact preview target. Routing process cleanup also binds the device and OS PID. Omit for a target preview.",
+      "Repeat the exact preview target. Routing cleanup binds the device and PID. Wi-Fi conversion binds the device, network, SSID and interface. Omit for a target preview.",
     ),
 };
+async function liberateWifiNetwork(id: string, confirmation: string | undefined, ctx: ToolContext) {
+  const match = new Cmd("where").set(".id", id).raw("and dynamic");
+  const rows = await projectedRows(
+    new Cmd("/interface wifi print"),
+    [".id", "name", "configuration.ssid"],
+    ctx,
+    match,
+  );
+  const row = rows?.length === 1 ? rows[0] : undefined;
+  const name = row?.name;
+  const ssid = row?.["configuration.ssid"];
+  if (!name || !ssid || row?.[".id"]?.toUpperCase() !== id.toUpperCase())
+    return "Error: Expected one dynamic Wi-Fi interface with its network SSID. Refresh /interface/wifi.";
+  const network = new Cmd("/interface wifi network find where").set("ssid", ssid);
+  const result = await executeMikrotikCommand(`:put [${network.build()}]`, ctx).catch(() => "");
+  const networkId = stableId.safeParse(result.trim());
+  if (!networkId.success) return "Error: Expected one local Wi-Fi network matching the SSID.";
+  const target = JSON.stringify([
+    ctx.device ?? "default",
+    "/interface/wifi/liberate",
+    id,
+    name,
+    networkId.data,
+    ssid,
+  ]);
+  if (confirmation === undefined)
+    return `No action performed. All interfaces of this network on the device, including the MLD, will become static and stop receiving network changes. Wi-Fi may disconnect. Use wired access. Confirm ${target}`;
+  if (confirmation !== target) return "Error: Wi-Fi conversion target changed. Preview again.";
+
+  // A dynamic interface can disappear or be reassigned after the preview.
+  const identity = new Cmd("and").set("name", name).raw("and").set("configuration.ssid", ssid);
+  const find = new Cmd("/interface wifi find").raw(match.build()).raw(identity.build());
+  network.raw("and").set(".id", networkId.data);
+  const cmd = new Cmd(
+    `:local hits [${find.build()}]; :if (([:len $hits] = 1) && ([:len [${network.build()}]] = 1)) do={ /interface wifi liberate numbers=$hits; :put "accepted" }`,
+  );
+  const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 30000 }).catch(() => "");
+  if (raw.trim() === "accepted") {
+    const read = new Cmd("/interface wifi print count-only where !dynamic").raw(identity.build());
+    const count = await executeMikrotikCommand(read.build(), ctx).catch(() => "");
+    if (count.trim() === "1")
+      return "Selected Wi-Fi interface verified static. Check the other network interfaces and MLD before changing their settings.";
+  }
+  return "Error: Wi-Fi conversion unconfirmed. Check the interfaces and network before retrying.";
+}
+
 async function cleanAbandonedProcess(
   id: string,
   confirmation: string | undefined,
@@ -910,10 +957,12 @@ export const itemTools: ToolModule = [
     title: "Request one named RouterOS maintenance action",
     annotations: DANGEROUS,
     description:
-      "Operate on a single existing row. Supports task termination, power-line pairing and reset, fixed CMR alert and upgrade operations, package, disk, wireless, certificate, access, DHCP, interface and routing actions. For /routing/stats/process/kill, use read_routeros_table first. Only an abandoned non-main process is eligible. Actions may disrupt service, overwrite configuration or revoke access. Omit confirm_target to check the selected action and ID without executing the action. Verify the device and row before confirming. No bulk selectors.",
+      "Select one existing row. For /interface/wifi/liberate, select a dynamic Wi-Fi ID from read_routeros_table. All interfaces of that network on this device become static, including the MLD. Future network updates no longer apply to them. Use a wired management connection. Supports task termination, power-line pairing and reset, fixed CMR alert and upgrade operations, package, disk, wireless, certificate, access, DHCP, interface and routing actions. For /routing/stats/process/kill, use read_routeros_table first. Only an abandoned non-main process is eligible. Actions may disrupt service, overwrite configuration or revoke access. Omit confirm_target to check the selected action and ID without executing the action. Verify the device and row before confirming. No bulk selectors.",
     inputSchema: itemActionInput,
     async handler(input, ctx) {
       const { action, id, confirm_target } = z.object(itemActionInput).parse(input);
+      if (action === "/interface/wifi/liberate")
+        return liberateWifiNetwork(id, confirm_target, ctx);
       if (action === "/routing/stats/process/kill")
         return cleanAbandonedProcess(id, confirm_target, ctx);
       const target = `${action} ${id}`;

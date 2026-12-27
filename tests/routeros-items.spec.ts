@@ -218,7 +218,7 @@ test("every ordered menu is discoverable and rejects cross-row ambiguity", async
 
 test("item actions validate each exact path and restrict the command to the selected ID", async () => {
   for (const action of itemActions) {
-    if (action === "/routing/stats/process/kill") continue; // Device and PID binding checked separately.
+    if (action === "/routing/stats/process/kill" || action === "/interface/wifi/liberate") continue; // Target binding checked separately.
     const input = { action, id: "*2" };
     const path = `/${action.slice(1).replaceAll("/", " ")}`;
     expect(cliToolForQuery(action)).toBe("run_routeros_item_action");
@@ -406,4 +406,57 @@ test("SMB inventory excludes credentials even on malformed replies", async () =>
   expect(output).toContain("(unavailable)");
   expect(output).not.toContain("hidden");
   expect(command.mock.calls[2]?.[0]).not.toContain("password");
+});
+
+test("Wi-Fi conversion previews the whole network, binds both IDs and checks the static result", async () => {
+  const action = "/interface/wifi/liberate";
+  expect(cliToolForQuery("/interface/wifi/liberate wifi1")).toBe("run_routeros_item_action");
+  const input = { action, id: "*A" };
+  const preview = () => run("run_routeros_item_action", input);
+  const execute = (confirm_target: string) =>
+    run("run_routeros_item_action", { ...input, confirm_target });
+  const row = { ".id": "*a", name: "wifi1", "configuration.ssid": "Lab $guest" };
+  const bind = (network = "*4") =>
+    command.mockResolvedValueOnce(JSON.stringify([row])).mockResolvedValueOnce(network);
+  bind();
+  const target = JSON.stringify(["test", action, "*A", "wifi1", "*4", "Lab $guest"]);
+  expect(await preview()).toContain(
+    `MLD, will become static and stop receiving network changes. Wi-Fi may disconnect. Use wired access. Confirm ${target}`,
+  );
+  expect(command.mock.calls[0]?.[0]).toContain("where .id=*A and dynamic");
+  expect(command.mock.calls[1]?.[0]).toContain('ssid="Lab \\$guest"');
+  bind("*5");
+  expect(await execute(target)).toContain("target changed");
+  bind("*4;*5");
+  expect(await execute(target)).toContain("one local");
+  expect(command.mock.calls.some(([cmd]) => cmd.includes("wifi liberate"))).toBe(false);
+  bind().mockResolvedValueOnce("accepted").mockResolvedValueOnce("1");
+  expect(await execute(target)).toContain("verified static");
+  const cmd = command.mock.calls.at(-2)?.[0];
+  expect(cmd).toContain("where .id=*A and dynamic and name=wifi1 and configuration.ssid=");
+  expect(cmd).toContain("and .id=*4");
+  expect(cmd).toContain("/interface wifi liberate numbers=$hits");
+  expect(command.mock.calls.at(-1)?.[0]).toContain("where !dynamic and name=wifi1");
+  bind().mockResolvedValueOnce("accepted").mockResolvedValueOnce("0");
+  expect(await execute(target)).toContain("unconfirmed");
+  bind().mockRejectedValueOnce(new Error("lost transport"));
+  expect(await execute(target)).toContain("unconfirmed");
+});
+test("Wi-Fi conversion rejects absent, static and changed interfaces before any write", async () => {
+  for (const raw of [
+    "[]",
+    "failure: unsupported",
+    JSON.stringify([{ ".id": "*B", name: "wifi1", "configuration.ssid": "guest" }]),
+    JSON.stringify([{ ".id": "*A", name: "wifi1" }]),
+  ]) {
+    command.mockResolvedValueOnce(raw);
+    expect(
+      await run("run_routeros_item_action", {
+        action: "/interface/wifi/liberate",
+        id: "*A",
+        confirm_target: "/interface/wifi/liberate *A",
+      }),
+    ).toContain("Error:");
+  }
+  expect(command.mock.calls.every(([cmd]) => cmd.includes("print as-value"))).toBe(true);
 });
