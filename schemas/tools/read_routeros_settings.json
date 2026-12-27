@@ -16,6 +16,9 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/caps-man/manager",
+        "/interface/bridge/settings",
+        "/interface/wireless/cap",
         "/interface/ethernet/switch/l3hw-settings/advanced",
         "/interface/ethernet/switch/qos/settings",
         "/interface/ethernet/switch/stats",

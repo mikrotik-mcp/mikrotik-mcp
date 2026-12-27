@@ -527,6 +527,13 @@ for (const [path, tool] of dedicatedOperations)
   tableRoutes.set(path.slice(1).replaceAll("/", " "), tool);
 for (const path of Object.keys(snapshotCommands))
   tableRoutes.set(path.slice(1).replaceAll("/", " "), "diagnose_routeros_item");
+for (const driver of ["wifi", "wifiwave2", "wireless", "wlan"]) {
+  for (const mode of ["stats", "detail"])
+    tableRoutes.set(
+      `interface ${driver} registration-table print ${mode}`,
+      "get_wireless_registration_table",
+    );
+}
 tableRoutes.set("certificate builtin print", "list_builtin_certificates");
 tableRoutes.set("certificate settings print", "get_certificate_settings");
 tableRoutes.set("tool traffic-generator quick", "test_local_generator_fixture");

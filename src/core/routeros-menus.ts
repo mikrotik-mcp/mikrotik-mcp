@@ -1,5 +1,30 @@
 /** Static menu allowlists shared by tool schemas and CLI discovery. */
 export const inventoryFields = {
+  "/caps-man/channel":
+    "name,frequency,secondary-frequency,control-channel-width,band,extension-channel,tx-power,save-selected,reselect-interval,skip-dfs-channels",
+  "/caps-man/configuration":
+    "name,mode,ssid,hide-ssid,channel,datapath,security,rates,country,installation,distance,max-sta-count,tx-chains,rx-chains",
+  "/caps-man/datapath":
+    "name,mtu,l2mtu,arp,client-to-client-forwarding,bridge,bridge-cost,bridge-horizon,local-forwarding,vlan-mode,vlan-id,interface-list",
+  "/caps-man/provisioning":
+    "radio-mac,hw-supported-modes,identity-regexp,common-name-regexp,ip-address-ranges,action,master-configuration,slave-configurations,name-format,name-prefix,disabled",
+  "/caps-man/security":
+    "name,authentication-types,encryption,group-encryption,group-key-update,eap-methods,eap-radius-accounting,tls-mode,tls-certificate,disable-pmkid",
+  "/interface/wifi/channel":
+    "name,disabled,frequency,secondary-frequency,band,width,skip-dfs-channels,deprioritize-unii-3-4,reselect-interval,reselect-time,preamble-puncturing,afc",
+  "/interface/wifi":
+    "name,disabled,running,default-name,master-interface,mac-address,radio-mac,configuration,configuration.mode,configuration.ssid,channel,channel.band,channel.width,channel.frequency,datapath,security,mtu,l2mtu",
+  "/interface/wifi/registration-table":
+    "interface,ssid,mac-address,uptime,last-activity,signal,band,auth-type,mfp,tx-rate,rx-rate,bytes,packets,authorized",
+  "/interface/wireless":
+    "name,disabled,running,default-name,master-interface,mac-address,radio-name,mode,ssid,country,installation,antenna-gain,frequency,band,channel-width,wireless-protocol,mtu,l2mtu",
+  "/ip/arp": "address,mac-address,interface,published,status,vrf,disabled,dynamic",
+  "/ip/hotspot/user":
+    "server,name,profile,disabled,limit-uptime,limit-bytes-in,limit-bytes-out,limit-bytes-total,uptime,bytes-in,bytes-out,packets-in,packets-out",
+  "/ip/ipsec/installed-sa":
+    "state,src-address,dst-address,auth-algorithm,enc-algorithm,addtime,expires-in,current-bytes,current-packets,invalid-packets,replay",
+  "/snmp/community":
+    "addresses,security,read-access,write-access,authentication-protocol,encryption-protocol,disabled",
   "/caps-man/access-list":
     "action,allow-signal-out-of-range,ap-tx-limit,client-to-client-forwarding,client-tx-limit,interface,mac-address,mac-address-mask,radius-accounting,signal-range,ssid-regexp,time,vlan-id,vlan-mode",
   "/caps-man/radio": "interface,radio-mac,remote-cap-identity,remote-cap-name",
@@ -851,6 +876,12 @@ export const removableMenus = [
 ] as const;
 
 export const settingsFields = {
+  "/caps-man/manager":
+    "ca-certificate,certificate,enabled,generated-ca-certificate,generated-certificate,package-path,require-peer-certificate,upgrade-policy",
+  "/interface/bridge/settings":
+    "allow-fast-path,bridge-fast-forward-bytes,bridge-fast-forward-packets,bridge-fast-path-active,bridge-fast-path-bytes,bridge-fast-path-packets,use-ip-firewall,use-ip-firewall-for-pppoe,use-ip-firewall-for-vlan",
+  "/interface/wireless/cap":
+    "bridge,caps-man-addresses,caps-man-certificate-common-names,caps-man-names,certificate,discovery-interfaces,enabled,interfaces,lock-to-caps-man,locked-caps-man-common-name,requested-certificate,static-virtual",
   "/interface/ethernet/switch/l3hw-settings/advanced":
     "neigh-discovery-burst-delay,neigh-discovery-burst-limit,neigh-discovery-interval,neigh-dump-retries,neigh-keepalive-interval,partial-offload-chunk,route-index-delay-max,route-index-delay-min,route-queue-limit-high,route-queue-limit-low,shwp-reset-counter",
   "/interface/ethernet/switch/qos/settings":
@@ -1822,6 +1853,7 @@ export const dedicatedOperations = new Map<string, string>([
   ["/tool/mac-server/ping/print", "get_mac_ping"],
   ["/tool/mac-server/ping/set", "update_mac_ping"],
   ["/tool/mac-server/print", "get_mac_server"],
+  ["/tool/mac-server/sessions/print", "list_mac_server_sessions"],
   ["/tool/mac-server/set", "update_mac_server"],
   ["/user-manager/user-profile/add", "assign_user_manager_profile"],
   ["/user-manager/user-profile/remove", "unassign_user_manager_profile"],

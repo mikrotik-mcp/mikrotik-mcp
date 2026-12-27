@@ -1,5 +1,6 @@
 import { expect, test, vi, beforeEach } from "vite-plus/test";
 import { z } from "zod";
+import { cliToolForQuery } from "../src/core/tool-search";
 import { inventoryFields, inventoryTools } from "../src/tools/routeros-inventory";
 import type { ToolContext } from "../src/core/context";
 const command = vi.hoisted(() => vi.fn());
@@ -9,6 +10,16 @@ const schema = z.object(tool.inputSchema!);
 const ctx: ToolContext = { device: "inventory", info: vi.fn(), error: vi.fn() };
 const run = async (input: unknown) => tool.handler(schema.parse(input) as never, ctx);
 beforeEach(() => command.mockReset());
+test("explicit Wi-Fi client stats and detail take priority over generic table reads", () => {
+  expect(cliToolForQuery("/interface/wifi/registration-table/print")).toBe("read_routeros_table");
+  for (const driver of ["wifi", "wifiwave2", "wireless", "wlan"]) {
+    for (const mode of ["stats", "detail"])
+      expect(cliToolForQuery(`/interface ${driver} registration-table print ${mode}`)).toBe(
+        "get_wireless_registration_table",
+      );
+  }
+});
+
 test("all inventory projections use literal menu and field names, without secrets or payloads", async () => {
   for (const [menu, fields] of Object.entries(inventoryFields)) {
     expect(menu).toMatch(/^\/[a-z0-9/-]+$/);
@@ -34,6 +45,17 @@ test("rejects arbitrary paths, command fragments and excessive pages without I/O
     await expect(run({ menu })).rejects.toThrow();
   for (const limit of [0, 101])
     await expect(run({ menu: "/ip/dns/adlist", limit })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
+test.each([
+  ["/ip/ipsec/installed-sa", "enc-key"],
+  ["/ip/ipsec/installed-sa", "auth-key"],
+  ["/snmp/community", "name"],
+  ["/caps-man/security", "passphrase"],
+  ["/ip/hotspot/user", "password"],
+])("cannot use a private %s field as a filter or column", async (menu, field) => {
+  expect(await run({ menu, fields: [field] })).toMatch(/^Error:/);
+  expect(await run({ menu, filters: [{ field, value: "test" }] })).toMatch(/^Error:/);
   expect(command).not.toHaveBeenCalled();
 });
 test("pages on-device and drops unexpected response fields", async () => {
@@ -62,6 +84,13 @@ test("preserves empty pages and fails closed on malformed data or denied command
 test.each([
   ["/user-manager/payment", "price", "user-message"],
   ["/ip/ipsec/key/psk", "peer", "key"],
+  ["/ip/ipsec/installed-sa", "state", "auth-key"],
+  ["/ip/ipsec/installed-sa", "enc-algorithm", "enc-key"],
+  ["/caps-man/security", "name", "passphrase"],
+  ["/interface/wifi", "name", "security.passphrase"],
+  ["/interface/wireless", "name", "nv2-sync-secret"],
+  ["/ip/hotspot/user", "profile", "otp-secret"],
+  ["/snmp/community", "security", "name"],
   ["/system/ntp/key", "key-id", "key-val"],
   ["/certificate/scep-server/otp", "expires", "password"],
   ["/routing/stats/pcap", "protocol", "data"],
