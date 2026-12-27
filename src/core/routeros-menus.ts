@@ -1853,6 +1853,8 @@ export const dedicatedOperations = new Map<string, string>([
   ["/tool/mac-server/ping/print", "get_mac_ping"],
   ["/tool/mac-server/ping/set", "update_mac_ping"],
   ["/tool/mac-server/print", "get_mac_server"],
+  ["/tool/romon/print", "get_romon"],
+  ["/tool/romon/port/print", "list_romon_ports"],
   ["/tool/mac-server/sessions/print", "list_mac_server_sessions"],
   ["/tool/mac-server/set", "update_mac_server"],
   ["/user-manager/user-profile/add", "assign_user_manager_profile"],

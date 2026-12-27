@@ -5,6 +5,7 @@
  * (auth), proposals (phase 2), and policies, each with CRUD, plus monitoring
  * (active-peers, installed-sa, flush, statistics).
  */
+import { projectedText } from "./_projected-rows";
 import { isRouterOS725OrLater } from "../core/routeros-v6";
 import {
   DANGEROUS,
@@ -911,7 +912,22 @@ export const ipsecTools: ToolModule = [
       " Returns the installed-SA table or 'No installed IPsec SAs.' if none are present.",
     async handler(_a, ctx) {
       ctx.info("Getting IPsec installed SAs");
-      const result = await executeMikrotikCommand("/ip ipsec installed-sa print", ctx);
+      const result = await projectedText(
+        new Cmd("/ip ipsec installed-sa print as-value"),
+        [
+          "spi",
+          "state",
+          "src-address",
+          "dst-address",
+          "auth-algorithm",
+          "enc-algorithm",
+          "expires-in",
+          "current-bytes",
+          "current-packets",
+        ],
+        ctx,
+      );
+      if (result === undefined) return "Unable to read installed IPsec SAs.";
       return isEmpty(result) ? "No installed IPsec SAs." : `IPSEC INSTALLED SAs:\n\n${result}`;
     },
   }),

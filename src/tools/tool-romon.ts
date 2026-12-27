@@ -3,7 +3,30 @@ import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
+import { looksLikeError, Cmd, quoted } from "../core/routeros";
+import { projectedText } from "./_projected-rows";
+import type { ToolContext } from "../core/context";
+
+function settings(ctx: ToolContext) {
+  return projectedText(
+    new Cmd("/tool romon print as-value"),
+    ["enabled", "id", "current-id"],
+    ctx,
+    true,
+  );
+}
+function ports(ctx: ToolContext, iface?: string) {
+  const cmd = new Cmd("/tool romon port print as-value");
+  if (iface) cmd.raw("where").set("interface", iface);
+  return projectedText(cmd, [".id", "interface", "cost", "forbid", "disabled", "comment"], ctx);
+}
+async function write(command: string, ctx: ToolContext) {
+  try {
+    return !looksLikeError(await executeMikrotikCommand(command, ctx));
+  } catch {
+    return false;
+  }
+}
 
 export const romonTools: ToolModule = [
   defineTool({
@@ -12,14 +35,12 @@ export const romonTools: ToolModule = [
     annotations: READ,
     description:
       "Read the global RoMON (Router Management Overlay Network) settings (`/tool romon print`). " +
-      "Use to check whether the Layer-2 management overlay is enabled, inspect the RoMON ID, " +
-      "and review configured secrets. " +
-      "Returns the current `enabled`, `id`, and `secrets` fields. " +
+      "Returns enabled, configured id and current-id. Shared secrets are excluded on the device. " +
       "For per-interface port entries use `list_romon_ports`.",
     async handler(_a, ctx) {
       ctx.info("Getting romon settings");
-      const result = await executeMikrotikCommand("/tool romon print", ctx);
-      return isEmpty(result) ? "Unable to read romon settings." : `ROMON:\n\n${result}`;
+      const result = await settings(ctx);
+      return !result ? "Unable to read romon settings." : `ROMON:\n\n${result}`;
     },
   }),
 
@@ -31,7 +52,7 @@ export const romonTools: ToolModule = [
       "Set global RoMON (Router Management Overlay Network) parameters (`/tool romon set`) — " +
       "toggle the Layer-2 management overlay on/off, change the RoMON ID, or update shared secrets. " +
       "For per-interface participation settings use `add_romon_port` or `remove_romon_port`. " +
-      "Returns the full updated settings after applying changes. " +
+      "Returns public settings after applying changes. " +
       "Arguments: `enabled` (bool, turns overlay on/off), `id` (MAC-style RoMON node ID, " +
       "defaults to device MAC), `secrets` (comma-separated shared secret(s) for the overlay).",
     inputSchema: {
@@ -50,9 +71,11 @@ export const romonTools: ToolModule = [
       const built = cmd.build();
       if (built === "/tool romon set") return "No updates specified.";
 
-      const result = await executeMikrotikCommand(built, ctx);
-      if (looksLikeError(result)) return `Failed to update romon: ${result}`;
-      const details = await executeMikrotikCommand("/tool romon print", ctx);
+      if (!(await write(built, ctx)))
+        return "Failed to update romon. Inspect the current state before retrying.";
+      const details = await settings(ctx);
+      if (!details)
+        return "Error: RoMON update unconfirmed. Read the current settings before retrying.";
       return `RoMON updated successfully:\n\n${details}`;
     },
   }),
@@ -88,13 +111,10 @@ export const romonTools: ToolModule = [
         .flag("disabled", a.disabled)
         .opt("comment", a.comment)
         .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to add romon port: ${result}`;
-      const details = await executeMikrotikCommand(
-        `/tool romon port print detail where interface=${quoted(a.interface)}`,
-        ctx,
-      );
-      return details.trim()
+      if (!(await write(cmd, ctx)))
+        return "Failed to add romon port. Inspect the port list before retrying.";
+      const details = await ports(ctx, a.interface);
+      return details
         ? `RoMON port added successfully:\n\n${details}`
         : "RoMON port addition completed but unable to verify.";
     },
@@ -106,7 +126,7 @@ export const romonTools: ToolModule = [
     annotations: READ,
     description:
       "List RoMON port entries (`/tool romon port print`) — shows all interfaces registered " +
-      "in the Layer-2 management overlay with their cost, secrets, forbid, and disabled flags. " +
+      "in the Layer-2 management overlay with their cost, forbid, and disabled flags, excluding secrets. " +
       "Optionally filter by `interface_filter` to narrow results to a single interface name. " +
       "For the global RoMON toggle and ID use `get_romon`; " +
       "to add or delete a port entry use `add_romon_port` or `remove_romon_port`. " +
@@ -116,16 +136,9 @@ export const romonTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info("Listing romon ports");
-      const filters: string[] = [];
-      if (a.interface_filter) filters.push(`interface=${quoted(a.interface_filter)}`);
-
-      const result = await executeMikrotikCommand(
-        `/tool romon port print${whereClause(filters)}`,
-        ctx,
-      );
-      return isEmpty(result)
-        ? "No RoMON ports found matching the criteria."
-        : `ROMON PORTS:\n\n${result}`;
+      const result = await ports(ctx, a.interface_filter);
+      if (result === undefined) return "Error: Unable to read RoMON port settings.";
+      return !result ? "No RoMON ports found matching the criteria." : `ROMON PORTS:\n\n${result}`;
     },
   }),
 
@@ -154,11 +167,9 @@ export const romonTools: ToolModule = [
       );
       if (count.trim() === "0") return `RoMON port '${a.port_id}' not found.`;
 
-      const result = await executeMikrotikCommand(
-        `/tool romon port remove [find ${selector}]`,
-        ctx,
-      );
-      if (looksLikeError(result)) return `Failed to remove romon port: ${result}`;
+      if (count.trim() !== "1") return "Error: Expected exactly one RoMON port. No changes made.";
+      if (!(await write(new Cmd(`/tool romon port remove [find ${selector}]`).build(), ctx)))
+        return "Failed to remove romon port.";
       return `RoMON port '${a.port_id}' removed successfully.`;
     },
   }),

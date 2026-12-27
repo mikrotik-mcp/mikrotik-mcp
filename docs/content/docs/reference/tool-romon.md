@@ -15,7 +15,7 @@ description: "Router Management Overlay Network settings and ports (`/tool romon
 
 **Get RoMON Global Settings** · Risk: **read**
 
-Read the global RoMON (Router Management Overlay Network) settings (`/tool romon print`). Use to check whether the Layer-2 management overlay is enabled, inspect the RoMON ID, and review configured secrets. Returns the current `enabled`, `id`, and `secrets` fields. For per-interface port entries use `list_romon_ports`.
+Read the global RoMON (Router Management Overlay Network) settings (`/tool romon print`). Returns enabled, configured id and current-id. Shared secrets are excluded on the device. For per-interface port entries use `list_romon_ports`.
 
 No tool-specific parameters.
 
@@ -23,7 +23,7 @@ No tool-specific parameters.
 
 **Update RoMON Global Settings** · Risk: **write-idempotent**
 
-Set global RoMON (Router Management Overlay Network) parameters (`/tool romon set`) — toggle the Layer-2 management overlay on/off, change the RoMON ID, or update shared secrets. For per-interface participation settings use `add_romon_port` or `remove_romon_port`. Returns the full updated settings after applying changes. Arguments: `enabled` (bool, turns overlay on/off), `id` (MAC-style RoMON node ID, defaults to device MAC), `secrets` (comma-separated shared secret(s) for the overlay).
+Set global RoMON (Router Management Overlay Network) parameters (`/tool romon set`) — toggle the Layer-2 management overlay on/off, change the RoMON ID, or update shared secrets. For per-interface participation settings use `add_romon_port` or `remove_romon_port`. Returns public settings after applying changes. Arguments: `enabled` (bool, turns overlay on/off), `id` (MAC-style RoMON node ID, defaults to device MAC), `secrets` (comma-separated shared secret(s) for the overlay).
 
 | Parameter | Required | Definition                                           |
 | --------- | -------- | ---------------------------------------------------- |
@@ -50,7 +50,7 @@ Add an interface entry to the RoMON port table (`/tool romon port add`) — cont
 
 **List RoMON Port Entries** · Risk: **read**
 
-List RoMON port entries (`/tool romon port print`) — shows all interfaces registered in the Layer-2 management overlay with their cost, secrets, forbid, and disabled flags. Optionally filter by `interface_filter` to narrow results to a single interface name. For the global RoMON toggle and ID use `get_romon`; to add or delete a port entry use `add_romon_port` or `remove_romon_port`. Returns the `.id` values needed by `remove_romon_port`.
+List RoMON port entries (`/tool romon port print`) — shows all interfaces registered in the Layer-2 management overlay with their cost, forbid, and disabled flags, excluding secrets. Optionally filter by `interface_filter` to narrow results to a single interface name. For the global RoMON toggle and ID use `get_romon`; to add or delete a port entry use `add_romon_port` or `remove_romon_port`. Returns the `.id` values needed by `remove_romon_port`.
 
 | Parameter          | Required | Definition          |
 | ------------------ | -------- | ------------------- |

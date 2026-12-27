@@ -57477,7 +57477,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read the global RoMON (Router Management Overlay Network) settings (`/tool romon print`). Use to check whether the Layer-2 management overlay is enabled, inspect the RoMON ID, and review configured secrets. Returns the current `enabled`, `id`, and `secrets` fields. For per-interface port entries use `list_romon_ports`.",
+      "description": "Read the global RoMON (Router Management Overlay Network) settings (`/tool romon print`). Returns enabled, configured id and current-id. Shared secrets are excluded on the device. For per-interface port entries use `list_romon_ports`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -57493,7 +57493,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Set global RoMON (Router Management Overlay Network) parameters (`/tool romon set`) — toggle the Layer-2 management overlay on/off, change the RoMON ID, or update shared secrets. For per-interface participation settings use `add_romon_port` or `remove_romon_port`. Returns the full updated settings after applying changes. Arguments: `enabled` (bool, turns overlay on/off), `id` (MAC-style RoMON node ID, defaults to device MAC), `secrets` (comma-separated shared secret(s) for the overlay).",
+      "description": "Set global RoMON (Router Management Overlay Network) parameters (`/tool romon set`) — toggle the Layer-2 management overlay on/off, change the RoMON ID, or update shared secrets. For per-interface participation settings use `add_romon_port` or `remove_romon_port`. Returns public settings after applying changes. Arguments: `enabled` (bool, turns overlay on/off), `id` (MAC-style RoMON node ID, defaults to device MAC), `secrets` (comma-separated shared secret(s) for the overlay).",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -57563,7 +57563,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "List RoMON port entries (`/tool romon port print`) — shows all interfaces registered in the Layer-2 management overlay with their cost, secrets, forbid, and disabled flags. Optionally filter by `interface_filter` to narrow results to a single interface name. For the global RoMON toggle and ID use `get_romon`; to add or delete a port entry use `add_romon_port` or `remove_romon_port`. Returns the `.id` values needed by `remove_romon_port`.",
+      "description": "List RoMON port entries (`/tool romon port print`) — shows all interfaces registered in the Layer-2 management overlay with their cost, forbid, and disabled flags, excluding secrets. Optionally filter by `interface_filter` to narrow results to a single interface name. For the global RoMON toggle and ID use `get_romon`; to add or delete a port entry use `add_romon_port` or `remove_romon_port`. Returns the `.id` values needed by `remove_romon_port`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
