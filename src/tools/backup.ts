@@ -532,19 +532,25 @@ export const backupTools: ToolModule = [
     inputSchema: {
       filename: z.string(),
       password: z.string().optional(),
+      force_v6_to_v7_configuration_upgrade: z
+        .boolean()
+        .optional()
+        .describe("Convert configuration from a RouterOS v6 backup when loading on v7"),
     },
     async handler(a, ctx) {
       ctx.info(`Restoring backup: filename=${a.filename}`);
 
       const count = await executeMikrotikCommand(
-        `/file print count-only where name=${quoteValue(a.filename)}`,
+        new Cmd("/file print count-only where").set("name", a.filename).build(),
         ctx,
       );
       if (count.trim() === "0") return `Backup file '${a.filename}' not found.`;
+      if (count.trim() !== "1") return "Error: Could not verify a unique backup file.";
 
       const cmd = new Cmd("/system backup load")
         .set("name", a.filename)
         .set("password", a.password ?? "")
+        .bool("force-v6-to-v7-configuration-upgrade", a.force_v6_to_v7_configuration_upgrade)
         .build();
 
       const result = await executeMikrotikCommand(cmd, ctx);
@@ -557,7 +563,7 @@ export const backupTools: ToolModule = [
       ) {
         return `Backup '${a.filename}' restore requested. System will reboot. Verify the configuration after reconnecting.`;
       }
-      return `Failed to restore backup: ${result}`;
+      return "Error: Backup restore unconfirmed. Verify the router before retrying.";
     },
   }),
 
@@ -566,38 +572,64 @@ export const backupTools: ToolModule = [
     title: "Import RouterOS Configuration Script",
     annotations: DANGEROUS,
     description:
-      "Executes a `.rsc` script file already on the device filesystem (`/import file=<filename>`)." +
-      " Use to apply a configuration exported by `create_export` or `export_section`. DANGEROUS:" +
-      " the script's commands run immediately and can overwrite live configuration; unlike" +
-      " `restore_backup` no reboot is triggered. `run_after_reset=true` defers execution until" +
-      " after the next factory-reset; `verbose=true` logs each command as it runs. Returns the" +
-      " script execution output or a success message.",
+      "Check or execute a trusted .rsc file already on the device (/import file-name=...). Use dry_run=true to check syntax only. Otherwise commands run immediately and earlier lines can remain applied after an error. dry_run and from_line automatically select verbose=yes when omitted. Verbose script lines are withheld.",
     inputSchema: {
-      filename: z.string(),
-      run_after_reset: z.boolean().default(false),
-      verbose: z.boolean().default(false),
+      filename: z.string().min(1),
+      run_after_reset: z
+        .boolean()
+        .optional()
+        .describe("Deprecated. True is rejected because /import cannot defer execution."),
+      verbose: z.union([z.boolean(), z.enum(["yes", "no", "progress"])]).optional(),
+      dry_run: z.boolean().optional().describe("Check syntax without applying changes"),
+      from_line: z
+        .number()
+        .int()
+        .positive()
+        .optional()
+        .describe("First line to process, starting at 1"),
     },
     async handler(a, ctx) {
-      ctx.info(`Importing configuration: filename=${a.filename}`);
+      if (a.run_after_reset)
+        return "Error: /import cannot defer execution. Nothing was run. run_after_reset is a filename option of reset_configuration, which erases the router.";
+      const needsVerbose = a.dry_run || a.from_line !== undefined;
+      const verbose = typeof a.verbose === "boolean" ? (a.verbose ? "yes" : "no") : a.verbose;
+      if (needsVerbose && verbose !== undefined && verbose !== "yes")
+        return "Error: dry_run and from_line require verbose=yes. No import attempted.";
+      ctx.info(`${a.dry_run ? "Checking" : "Importing"} configuration: filename=${a.filename}`);
 
       const count = await executeMikrotikCommand(
-        `/file print count-only where name=${quoteValue(a.filename)}`,
+        new Cmd("/file print count-only where").set("name", a.filename).build(),
         ctx,
       );
       if (count.trim() === "0") return `Configuration file '${a.filename}' not found.`;
+      if (count.trim() !== "1") return "Error: Could not verify a unique configuration file.";
 
       const cmd = new Cmd("/import")
-        .set("file", a.filename)
-        .flag("run-after-reset", a.run_after_reset)
-        .flag("verbose", a.verbose)
+        .set("file-name", a.filename)
+        .opt("verbose", needsVerbose ? "yes" : verbose)
+        .opt("from-line", a.from_line)
+        .switch("dry-run", a.dry_run || undefined)
         .build();
 
-      const result = await executeMikrotikCommand(cmd, ctx);
-
-      if (result.trim() === "" || result.includes("Script file loaded and executed successfully")) {
+      const result = await executeMikrotikCommand(cmd, ctx, { maxMs: 120000 });
+      if (a.dry_run) {
+        // The success message itself contains "syntax error".
+        const status = /(?:^|\n)No syntax errors found(?: in the import file)?\.?$/i.exec(
+          result.trim(),
+        );
+        const preceding = status ? result.trim().slice(0, status.index) : "";
+        return status && !looksLikeError(preceding) && !/script error/i.test(preceding)
+          ? "Syntax check passed. No configuration applied."
+          : "Error: Syntax check failed or unconfirmed. No live import attempted.";
+      }
+      const failed = looksLikeError(result) || /script error/i.test(result);
+      if (
+        !failed &&
+        (result.trim() === "" || result.includes("Script file loaded and executed successfully"))
+      ) {
         return `Configuration '${a.filename}' imported successfully.`;
       }
-      return `Import result:\n${result}`;
+      return "Error: Import failed or unconfirmed. Earlier lines may have been applied. Check the router before retrying.";
     },
   }),
 

@@ -23,6 +23,14 @@
     "retain": {
       "default": false,
       "type": "boolean"
+    },
+    "disconnect_after": {
+      "description": "Disconnect this broker after publishing",
+      "type": "boolean"
+    },
+    "force": {
+      "description": "Connect first if the broker is disconnected",
+      "type": "boolean"
     }
   },
   "required": ["broker", "topic", "message"]

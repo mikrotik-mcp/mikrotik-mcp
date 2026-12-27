@@ -9,6 +9,10 @@
     "password": {
       "type": "string"
     },
+    "force_v6_to_v7_configuration_upgrade": {
+      "description": "Convert configuration from a RouterOS v6 backup when loading on v7",
+      "type": "boolean"
+    },
     "reason": {
       "type": "string",
       "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."

@@ -20,6 +20,58 @@ beforeEach(() => {
   command.mockReset().mockResolvedValue("1");
 });
 
+test("reset distinguishes power-off from reboot and refuses a rejected reset", async () => {
+  const input = {
+    confirm: true,
+    shutdown: true,
+    keep_apps: true,
+    wps_sync_mode: false,
+    force_v6_to_v7_configuration_upgrade: false,
+  };
+  expect(await run("reset_configuration", input)).toContain("Power-off");
+  expect(issued()).toContain(
+    "keep-apps=yes wps-sync-mode=no force-v6-to-v7-configuration-upgrade=no shutdown=yes",
+  );
+  command.mockResolvedValueOnce("failure: no permission");
+  expect(await run("reset_configuration", input)).toMatch(/^Error/);
+});
+
+test("MQTT connection options and SMS delivery flags preserve false", async () => {
+  const session = {
+    broker: "office",
+    topic: "lab",
+    action: "subscribe",
+    confirm_target: "subscribe office lab",
+    force: true,
+  };
+  expect(
+    await run("manage_iot_mqtt_session", {
+      ...session,
+      action: "unsubscribe",
+      confirm_target: "unsubscribe office lab",
+    }),
+  ).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  await run("manage_iot_mqtt_session", session);
+  expect(issued()).toContain("/iot mqtt subscribe broker=office topic=lab force=yes");
+  await run("publish_iot_mqtt", {
+    broker: "office",
+    topic: "lab",
+    message: "test",
+    disconnect_after: true,
+    force: false,
+  });
+  expect(issued()).toContain("retain=no disconnect-after=yes force=no");
+  await run("send_sms", {
+    port: "lte1",
+    phone_number: "+12025550123",
+    message: "test",
+    type: "class-1",
+    status_report_request: false,
+  });
+  expect(issued()).toContain("type=class-1 status-report-request=no");
+});
+
 test("create_wireless_interface builds the requested command", async () => {
   await run("create_wireless_interface", {
     name: "guest",

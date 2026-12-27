@@ -147,7 +147,9 @@ No tool-specific parameters.
 
 Query the configured update channel for available RouterOS updates (`/system package update check-for-updates once`). Returns the latest version available on the channel and whether the device is up to date. To see what is currently installed use `get_installed_packages`.
 
-No tool-specific parameters.
+| Parameter         | Required | Definition           |
+| ----------------- | -------- | -------------------- |
+| `fetch_changelog` | No       | `{"type":"boolean"}` |
 
 ## get_system_history
 
@@ -202,6 +204,7 @@ Apply pending package changes and REBOOT. Read get_installed_packages first. Con
 | ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `packages`       | Yes      | `{"minItems":1,"maxItems":128,"type":"array","items":{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$"}}`                                                            |
 | `confirm_reboot` | Yes      | `{"type":"boolean","const":true}`                                                                                                                                                 |
+| `ignore_missing` | No       | Upgrade the main RouterOS package even when extra packages are missing. Review package compatibility first. `{"type":"boolean"}`                                                  |
 | `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## cycle_usb_bus_power

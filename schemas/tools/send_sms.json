@@ -15,6 +15,15 @@
       "type": "string",
       "description": "Message text"
     },
+    "type": {
+      "description": "Message class or USSD request",
+      "type": "string",
+      "enum": ["class-1", "class-0", "ussd"]
+    },
+    "status_report_request": {
+      "description": "Request a delivery status report",
+      "type": "boolean"
+    },
     "smsc": {
       "description": "SMS service center number",
       "type": "string"

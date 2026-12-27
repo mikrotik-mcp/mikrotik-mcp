@@ -253,7 +253,21 @@ test("global service operations require a matching preview path and never forwar
     expect(command.mock.calls[0]?.[0]).toBe(`/${action.slice(1).replaceAll("/", " ")}${suffix}`);
   }
 });
-test("no arbitrary or reboot commands through service actions", async () => {
+test("local package reboot requires separate acknowledgement in the preview target", async () => {
+  const tool = "run_routeros_service_action";
+  const action = "/system/package/local-update/download-all";
+  const input = { action, download_beta: true, reboot_after_download: true };
+  expect(await run(tool, input)).toContain(`${action} reboot`);
+  expect(await run(tool, { ...input, confirm_action: action })).toMatch(/^Error/);
+  expect(await run(tool, { ...input, action: "/dude/vacuum-db" })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("");
+  expect(await run(tool, { ...input, confirm_action: `${action} reboot` })).toContain("accepted");
+  expect(command.mock.calls[0]?.[0]).toBe(
+    "/system package local-update download-all download-beta=yes reboot-after-download=yes",
+  );
+});
+test("no arbitrary or direct reboot commands through service actions", async () => {
   for (const action of [
     "/system/reboot",
     "/system/package/downgrade",

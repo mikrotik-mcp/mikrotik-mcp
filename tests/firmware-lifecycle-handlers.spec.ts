@@ -176,6 +176,19 @@ test("immediate upgrade initiates install only after readiness check", async () 
   );
 });
 
+test("package selection reaches the download and both install paths", async () => {
+  await tool("firmware_stage").handler({ ignore_missing: false }, ctx);
+  const input = { confirm: true, capture_health: false, ignore_missing: true };
+  await tool("firmware_upgrade").handler({ ...input, schedule_time: "01:30:00" }, ctx);
+  await tool("firmware_upgrade").handler(input, ctx);
+  const issued = command.mock.calls.map(([text]) => text);
+  expect(issued).toContain("/system package update download ignore-missing=no");
+  expect(issued.find((text) => text.startsWith("/system scheduler add"))).toContain(
+    "/system package update install ignore-missing=yes",
+  );
+  expect(issued).toContain("/system package update install ignore-missing=yes");
+});
+
 test("post-upgrade status compares versions and reports pending RouterBOARD firmware", async () => {
   const result = await tool("firmware_status").handler(
     { post_check: true, pre_snapshot_version: "7.19" },

@@ -228,6 +228,67 @@ test("restore, import and remove verify existence before any destructive command
   );
 });
 
+test("import supports partial execution and a bare dry-run without disclosing script contents", async () => {
+  const run = tool("import_configuration");
+  const filename = "lab config.rsc";
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("#line 3 password=secret\r\nNo syntax errors found in the import file");
+  const reply = await run.handler({ filename, dry_run: true, from_line: 3 }, ctx);
+  expect(reply).toContain("Syntax check passed");
+  expect(reply).not.toContain("secret");
+  expect(command.mock.calls[1]?.[0]).toBe(
+    '/import file-name="lab config.rsc" verbose=yes from-line=3 dry-run',
+  );
+  await run.handler({ filename, verbose: "progress" }, ctx);
+  expect(command.mock.calls[3]?.[0]).toBe('/import file-name="lab config.rsc" verbose=progress');
+  await run.handler({ filename, from_line: 2 }, ctx);
+  expect(command.mock.calls[5]?.[0]).toBe(
+    '/import file-name="lab config.rsc" verbose=yes from-line=2',
+  );
+});
+
+test("import rejects unsafe combinations and never falls back to running the whole file", async () => {
+  const run = tool("import_configuration");
+  const filename = "config.rsc";
+  for (const flags of [
+    { run_after_reset: true },
+    { dry_run: true, verbose: false },
+    { from_line: 5, verbose: "progress" },
+  ])
+    expect(await run.handler({ filename, ...flags }, ctx)).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  for (const result of [
+    "",
+    "syntax error (line 1)",
+    "failure: denied\nNo syntax errors found",
+    "Script Error: private",
+  ]) {
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce(result);
+    expect(await run.handler({ filename, dry_run: true }, ctx)).toMatch(/^Error/);
+  }
+  const imports = command.mock.calls
+    .map(([text]) => text)
+    .filter((text) => text.startsWith("/import"));
+  expect(imports).toHaveLength(4);
+  for (const cmd of imports) expect(cmd).toBe("/import file-name=config.rsc verbose=yes dry-run");
+});
+
+test("restore and import stop before ambiguous or failed file checks", async () => {
+  for (const name of ["restore_backup", "import_configuration"]) {
+    for (const response of ["", "failure: denied", "2"]) {
+      command.mockResolvedValueOnce(response);
+      expect(await tool(name).handler({ filename: "fixture" }, ctx)).toMatch(/^Error/);
+    }
+  }
+  expect(command.mock.calls.every(([cmd]) => cmd.startsWith("/file print count-only"))).toBe(true);
+  await tool("restore_backup").handler(
+    { filename: "old.backup", force_v6_to_v7_configuration_upgrade: true },
+    ctx,
+  );
+  expect(command.mock.calls.at(-1)?.[0]).toContain("force-v6-to-v7-configuration-upgrade=yes");
+});
+
 test("backup info distinguishes missing metadata from a real file", async () => {
   command.mockResolvedValueOnce("");
   expect(await tool("backup_info").handler({ filename: "missing.backup" }, ctx)).toContain(

@@ -2,5 +2,9 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "check_for_updates",
   "type": "object",
-  "properties": {}
+  "properties": {
+    "fetch_changelog": {
+      "type": "boolean"
+    }
+  }
 }

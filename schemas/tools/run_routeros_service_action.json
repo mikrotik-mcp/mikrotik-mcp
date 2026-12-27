@@ -3,6 +3,14 @@
   "title": "run_routeros_service_action",
   "type": "object",
   "properties": {
+    "download_beta": {
+      "description": "Local download-all only. Include beta releases.",
+      "type": "boolean"
+    },
+    "reboot_after_download": {
+      "description": "Local download-all only. Reboot after downloading packages.",
+      "type": "boolean"
+    },
     "action": {
       "type": "string",
       "enum": [
@@ -49,7 +57,7 @@
       "description": "Exact RouterOS operation path. Affects the service across the selected router."
     },
     "confirm_action": {
-      "description": "Repeat the exact operation after operator approval. Omit for a local preview.",
+      "description": "Repeat the exact operation after operator approval. Append ' reboot' for reboot_after_download=true. Omit for a local preview.",
       "type": "string"
     },
     "reason": {

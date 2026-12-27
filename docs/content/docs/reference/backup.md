@@ -115,23 +115,26 @@ Transfer a file to the device filesystem over SFTP (the file subsystem RouterOS 
 
 Loads a `.backup` file from the device filesystem and replaces the running configuration (`/system backup load`). DANGEROUS: the device REBOOTS immediately — all current config is replaced with the snapshot. Verifies file existence first (`/file print count-only`). Provide `password` if the backup was created with encryption. For applying a text `.rsc` script without rebooting use `import_configuration`; to create a new backup first use `create_backup`.
 
-| Parameter  | Required | Definition                                                                                                                                                                        |
-| ---------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `filename` | Yes      | `{"type":"string"}`                                                                                                                                                               |
-| `password` | No       | `{"type":"string"}`                                                                                                                                                               |
-| `reason`   | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
+| Parameter                              | Required | Definition                                                                                                                                                                        |
+| -------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `filename`                             | Yes      | `{"type":"string"}`                                                                                                                                                               |
+| `password`                             | No       | `{"type":"string"}`                                                                                                                                                               |
+| `force_v6_to_v7_configuration_upgrade` | No       | Convert configuration from a RouterOS v6 backup when loading on v7 `{"type":"boolean"}`                                                                                           |
+| `reason`                               | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## import_configuration
 
 **Import RouterOS Configuration Script** · Risk: **dangerous**
 
-Executes a `.rsc` script file already on the device filesystem (`/import file=<filename>`). Use to apply a configuration exported by `create_export` or `export_section`. DANGEROUS: the script's commands run immediately and can overwrite live configuration; unlike `restore_backup` no reboot is triggered. `run_after_reset=true` defers execution until after the next factory-reset; `verbose=true` logs each command as it runs. Returns the script execution output or a success message.
+Check or execute a trusted .rsc file already on the device (/import file-name=...). Use dry_run=true to check syntax only. Otherwise commands run immediately and earlier lines can remain applied after an error. dry_run and from_line automatically select verbose=yes when omitted. Verbose script lines are withheld.
 
 | Parameter         | Required | Definition                                                                                                                                                                        |
 | ----------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `filename`        | Yes      | `{"type":"string"}`                                                                                                                                                               |
-| `run_after_reset` | No       | `{"default":false,"type":"boolean"}`                                                                                                                                              |
-| `verbose`         | No       | `{"default":false,"type":"boolean"}`                                                                                                                                              |
+| `filename`        | Yes      | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `run_after_reset` | No       | Deprecated. True is rejected because /import cannot defer execution. `{"type":"boolean"}`                                                                                         |
+| `verbose`         | No       | `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","no","progress"]}]}`                                                                                                 |
+| `dry_run`         | No       | Check syntax without applying changes `{"type":"boolean"}`                                                                                                                        |
+| `from_line`       | No       | First line to process, starting at 1 `{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}`                                                                         |
 | `reason`          | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## remove_file

@@ -5,7 +5,7 @@
  * high-blast-radius lifecycle tools (reboot / shutdown), which require an
  * explicit `confirm=true` guard before they touch the device.
  */
-import { checkUpdates } from "./_update-check";
+import { checkUpdates, ignoreMissingDescription } from "./_update-check";
 import { terse, tersePrint } from "./_terse";
 import { z } from "zod";
 import { redactSecrets } from "../utils";
@@ -350,9 +350,10 @@ export const systemTools: ToolModule = [
       "(`/system package update check-for-updates once`). " +
       "Returns the latest version available on the channel and whether the device is up to date. " +
       "To see what is currently installed use `get_installed_packages`.",
-    async handler(_a, ctx) {
+    inputSchema: { fetch_changelog: z.boolean().optional() },
+    async handler(a, ctx) {
       ctx.info("Checking for updates");
-      const result = await checkUpdates(ctx);
+      const result = await checkUpdates(ctx, a.fetch_changelog);
       return isEmpty(result) ? "No update information returned." : `UPDATE CHECK:\n\n${result}`;
     },
   }),
@@ -457,6 +458,7 @@ export const systemTools: ToolModule = [
         .min(1)
         .max(128),
       confirm_reboot: z.literal(true),
+      ignore_missing: z.boolean().optional().describe(ignoreMissingDescription),
     },
     async handler(a, ctx) {
       if (a.confirm_reboot !== true) return "Error: Confirm the reboot explicitly.";
@@ -478,7 +480,7 @@ export const systemTools: ToolModule = [
       )
         return "Error: Pending package list differs. Review installed packages again.";
       const result = await executeMikrotikCommand(
-        new Cmd("/system package apply-changes").build(),
+        new Cmd("/system package apply-changes").bool("ignore-missing", a.ignore_missing).build(),
         ctx,
       );
       if (looksLikeError(result))

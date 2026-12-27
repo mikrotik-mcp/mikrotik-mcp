@@ -7,6 +7,10 @@
       "type": "boolean",
       "description": "Must be true to execute the upgrade. Device will reboot."
     },
+    "ignore_missing": {
+      "description": "Upgrade the main RouterOS package even when extra packages are missing. Review package compatibility first.",
+      "type": "boolean"
+    },
     "schedule_time": {
       "description": "Schedule the upgrade for a future time instead of immediate execution. Format: HH:MM:SS (e.g. '03:00:00' for 3 AM). The device will reboot at this time.",
       "type": "string"

@@ -3,6 +3,10 @@
   "title": "firmware_stage",
   "type": "object",
   "properties": {
+    "ignore_missing": {
+      "description": "Upgrade the main RouterOS package even when extra packages are missing. Review package compatibility first.",
+      "type": "boolean"
+    },
     "channel": {
       "description": "Set the update channel before downloading (default: keep current).",
       "type": "string",

@@ -9959,11 +9959,19 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Run one fixed global operation for EasyMesh pairing, switch QoS counters, CMR, app certificates, application traffic counters, fan detection, package sources, NTP, tracing, CRLs, MPLS, DNS, routing, proxy, TR-069, Dude database vacuum, User Manager, Netinstall or IoT (including Wiliot). Local package downloads exclude beta and never request a reboot. No filters. Clear, flush and reset can discard all entries or settings. Tracing may collect sensitive diagnostics until stopped. Review service impact and backup first. Omit confirm_action for preview.",
+      "description": "Run one fixed global operation for EasyMesh pairing, switch QoS counters, CMR, app certificates, application traffic counters, fan detection, package sources, NTP, tracing, CRLs, MPLS, DNS, routing, proxy, TR-069, Dude database vacuum, User Manager, Netinstall or IoT (including Wiliot). Local package downloads default to stable releases without a reboot. No filters. Clear, flush and reset can discard all entries or settings. Tracing may collect sensitive diagnostics until stopped. Review service impact and backup first. Omit confirm_action for preview.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "download_beta": {
+            "description": "Local download-all only. Include beta releases.",
+            "type": "boolean"
+          },
+          "reboot_after_download": {
+            "description": "Local download-all only. Reboot after downloading packages.",
+            "type": "boolean"
+          },
           "action": {
             "type": "string",
             "enum": [
@@ -10010,7 +10018,7 @@
             "description": "Exact RouterOS operation path. Affects the service across the selected router."
           },
           "confirm_action": {
-            "description": "Repeat the exact operation after operator approval. Omit for a local preview.",
+            "description": "Repeat the exact operation after operator approval. Append ' reboot' for reboot_after_download=true. Omit for a local preview.",
             "type": "string"
           },
           "reason": {
@@ -53893,7 +53901,11 @@
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
-        "properties": {}
+        "properties": {
+          "fetch_changelog": {
+            "type": "boolean"
+          }
+        }
       }
     },
     {
@@ -54020,6 +54032,10 @@
           "confirm_reboot": {
             "type": "boolean",
             "const": true
+          },
+          "ignore_missing": {
+            "description": "Upgrade the main RouterOS package even when extra packages are missing. Review package compatibility first.",
+            "type": "boolean"
           },
           "reason": {
             "type": "string",
@@ -54828,7 +54844,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Sends a factory-reset command to the device (`/system reset-configuration`). Use ONLY to wipe the entire configuration and reboot into defaults — the SSH connection will drop immediately after and all config will be lost. Requires `confirm=true`; without it the command is blocked. Optional: `keep_users` (preserve user accounts), `no_defaults` (skip loading default config), `skip_backup` (skip automatic pre-reset backup), `caps_mode` (reset into CAPsMAN-managed CAP mode), `run_after_reset` (script to execute post-reboot). This operation is irreversible — there is no undo.",
+      "description": "Sends a factory-reset command to the device (`/system reset-configuration`). Use ONLY to wipe the configuration and reboot or power off — the SSH connection will drop immediately after and all config will be lost. Requires `confirm=true`; without it the command is blocked. Optional: `keep_users` (preserve user accounts), `no_defaults` (skip loading default config), `skip_backup` (skip automatic pre-reset backup), `caps_mode` (reset into CAPsMAN-managed CAP mode), `run_after_reset` (script to execute post-reboot). This operation is irreversible — there is no undo.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -54839,6 +54855,20 @@
           },
           "keep_users": {
             "description": "Keep existing user accounts after reset",
+            "type": "boolean"
+          },
+          "keep_apps": {
+            "type": "boolean"
+          },
+          "wps_sync_mode": {
+            "description": "Only on devices supporting WPS sync",
+            "type": "boolean"
+          },
+          "force_v6_to_v7_configuration_upgrade": {
+            "type": "boolean"
+          },
+          "shutdown": {
+            "description": "Power off after reset. Requires an external power-on.",
             "type": "boolean"
           },
           "no_defaults": {
@@ -55220,6 +55250,14 @@
           "retain": {
             "default": false,
             "type": "boolean"
+          },
+          "disconnect_after": {
+            "description": "Disconnect this broker after publishing",
+            "type": "boolean"
+          },
+          "force": {
+            "description": "Connect first if the broker is disconnected",
+            "type": "boolean"
           }
         },
         "required": ["broker", "topic", "message"]
@@ -55410,7 +55448,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Connect or disconnect one configured broker, or subscribe or unsubscribe a single exact topic. Wildcards and forced subscription are excluded. Review any existing broker event scripts first. No publish or payload inspection.",
+      "description": "Connect or disconnect one configured broker, or subscribe or unsubscribe a single exact topic. With force=true, subscribe connects a disconnected broker first. Review any existing broker event scripts first. No wildcards, publish or payload inspection.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -55433,6 +55471,10 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 2
+          },
+          "force": {
+            "description": "Subscribe only. Connect first if disconnected.",
+            "type": "boolean"
           },
           "confirm_target": {
             "type": "string",
@@ -56262,6 +56304,10 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "ignore_missing": {
+            "description": "Upgrade the main RouterOS package even when extra packages are missing. Review package compatibility first.",
+            "type": "boolean"
+          },
           "channel": {
             "description": "Set the update channel before downloading (default: keep current).",
             "type": "string",
@@ -56286,6 +56332,10 @@
           "confirm": {
             "type": "boolean",
             "description": "Must be true to execute the upgrade. Device will reboot."
+          },
+          "ignore_missing": {
+            "description": "Upgrade the main RouterOS package even when extra packages are missing. Review package compatibility first.",
+            "type": "boolean"
           },
           "schedule_time": {
             "description": "Schedule the upgrade for a future time instead of immediate execution. Format: HH:MM:SS (e.g. '03:00:00' for 3 AM). The device will reboot at this time.",
@@ -59432,6 +59482,15 @@
           "message": {
             "type": "string",
             "description": "Message text"
+          },
+          "type": {
+            "description": "Message class or USSD request",
+            "type": "string",
+            "enum": ["class-1", "class-0", "ussd"]
+          },
+          "status_report_request": {
+            "description": "Request a delivery status report",
+            "type": "boolean"
           },
           "smsc": {
             "description": "SMS service center number",
@@ -63025,6 +63084,10 @@
           "password": {
             "type": "string"
           },
+          "force_v6_to_v7_configuration_upgrade": {
+            "description": "Convert configuration from a RouterOS v6 backup when loading on v7",
+            "type": "boolean"
+          },
           "reason": {
             "type": "string",
             "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
@@ -63041,21 +63104,39 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Executes a `.rsc` script file already on the device filesystem (`/import file=<filename>`). Use to apply a configuration exported by `create_export` or `export_section`. DANGEROUS: the script's commands run immediately and can overwrite live configuration; unlike `restore_backup` no reboot is triggered. `run_after_reset=true` defers execution until after the next factory-reset; `verbose=true` logs each command as it runs. Returns the script execution output or a success message.",
+      "description": "Check or execute a trusted .rsc file already on the device (/import file-name=...). Use dry_run=true to check syntax only. Otherwise commands run immediately and earlier lines can remain applied after an error. dry_run and from_line automatically select verbose=yes when omitted. Verbose script lines are withheld.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "filename": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "run_after_reset": {
-            "default": false,
+            "description": "Deprecated. True is rejected because /import cannot defer execution.",
             "type": "boolean"
           },
           "verbose": {
-            "default": false,
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no", "progress"]
+              }
+            ]
+          },
+          "dry_run": {
+            "description": "Check syntax without applying changes",
             "type": "boolean"
+          },
+          "from_line": {
+            "description": "First line to process, starting at 1",
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
           },
           "reason": {
             "type": "string",

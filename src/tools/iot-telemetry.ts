@@ -101,6 +101,8 @@ export const iotTelemetryTools: ToolModule = [
       message: z.string().describe("Payload string"),
       qos: z.enum(["0", "1", "2"]).default("0"),
       retain: z.boolean().default(false),
+      disconnect_after: z.boolean().optional().describe("Disconnect this broker after publishing"),
+      force: z.boolean().optional().describe("Connect first if the broker is disconnected"),
     },
     async handler(a, ctx) {
       ctx.info(`Publishing MQTT message: broker=${a.broker}, topic=${a.topic}`);
@@ -110,6 +112,8 @@ export const iotTelemetryTools: ToolModule = [
         .set("message", a.message)
         .set("qos", a.qos)
         .bool("retain", a.retain)
+        .bool("disconnect-after", a.disconnect_after)
+        .bool("force", a.force)
         .build();
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to publish MQTT message: ${result}`;
@@ -318,7 +322,7 @@ export const iotTelemetryTools: ToolModule = [
     title: "Manage one configured MQTT broker session",
     annotations: DANGEROUS,
     description:
-      "Connect or disconnect one configured broker, or subscribe or unsubscribe a single exact topic. Wildcards and forced subscription are excluded. Review any existing broker event scripts first. No publish or payload inspection.",
+      "Connect or disconnect one configured broker, or subscribe or unsubscribe a single exact topic. With force=true, subscribe connects a disconnected broker first. Review any existing broker event scripts first. No wildcards, publish or payload inspection.",
     inputSchema: {
       broker: z.string().regex(/^[A-Za-z0-9._-]{1,64}$/),
       action: z.enum(["connect", "disconnect", "subscribe", "unsubscribe"]),
@@ -329,6 +333,7 @@ export const iotTelemetryTools: ToolModule = [
         .regex(/^[A-Za-z0-9_./-]+$/)
         .optional(),
       qos: z.number().int().min(0).max(2).optional(),
+      force: z.boolean().optional().describe("Subscribe only. Connect first if disconnected."),
       confirm_target: z
         .string()
         .describe("Repeat action, broker and applicable topic separated by spaces."),
@@ -338,9 +343,9 @@ export const iotTelemetryTools: ToolModule = [
       const subscription = action === "subscribe" || action === "unsubscribe";
       if (
         subscription !== (a.topic !== undefined) ||
-        (action !== "subscribe" && a.qos !== undefined)
+        (action !== "subscribe" && (a.qos !== undefined || a.force !== undefined))
       )
-        return "Error: Only subscription actions require a topic. QoS applies at subscribe.";
+        return "Error: Only subscription actions require a topic. QoS and force apply only to subscribe.";
       if (a.confirm_target !== [action, a.broker, a.topic].filter(Boolean).join(" "))
         return "Error: Confirm action and broker.";
       const count = new Cmd("/iot mqtt brokers print count-only where").set("name", a.broker);
@@ -349,7 +354,8 @@ export const iotTelemetryTools: ToolModule = [
       const cmd = new Cmd(`/iot mqtt ${action}`)
         .set("broker", a.broker)
         .opt("topic", a.topic)
-        .opt("qos", a.qos);
+        .opt("qos", a.qos)
+        .bool("force", a.force);
       const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 15000 });
       if (looksLikeError(result)) return "Error: MQTT operation rejected.";
       return "Request accepted. Verify connection or subscription status.";

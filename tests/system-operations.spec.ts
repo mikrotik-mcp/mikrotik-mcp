@@ -48,6 +48,18 @@ test("package application requires reboot acknowledgement and the complete pendi
   command.mockResolvedValueOnce("wifi-qcom\r\nextra\r\n").mockResolvedValueOnce("");
   expect(await run(apply, input)).toContain("requested");
   expect(command.mock.calls[2]?.[0]).toBe("/system package apply-changes");
+  command.mockResolvedValueOnce("wifi-qcom\nextra").mockResolvedValueOnce("");
+  await run(apply, { ...input, ignore_missing: true });
+  expect(command.mock.calls[4]?.[0]).toBe("/system package apply-changes ignore-missing=yes");
+});
+
+test("changelog is a bare switch on the initial update check", async () => {
+  command.mockResolvedValueOnce("status: checking").mockResolvedValueOnce("status: ready");
+  await run("check_for_updates", { fetch_changelog: true });
+  expect(command.mock.calls.map(([text]) => text)).toEqual([
+    "/system package update check-for-updates once fetch-changelog",
+    "/system package update print",
+  ]);
 });
 
 test("direct package handler requires confirmation even without registry parsing", async () => {

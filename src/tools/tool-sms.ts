@@ -89,6 +89,11 @@ export const smsTools: ToolModule = [
       port: z.string().describe("LTE/modem port, e.g. 'lte1'"),
       phone_number: z.string().describe("Destination phone number"),
       message: z.string().describe("Message text"),
+      type: z
+        .enum(["class-1", "class-0", "ussd"])
+        .optional()
+        .describe("Message class or USSD request"),
+      status_report_request: z.boolean().optional().describe("Request a delivery status report"),
       smsc: z.string().optional().describe("SMS service center number"),
       channel: z.number().int().min(0).optional(),
     },
@@ -98,6 +103,8 @@ export const smsTools: ToolModule = [
         .set("port", a.port)
         .set("phone-number", a.phone_number)
         .set("message", a.message)
+        .opt("type", a.type)
+        .bool("status-report-request", a.status_report_request)
         .opt("smsc", a.smsc)
         .opt("channel", a.channel)
         .build();

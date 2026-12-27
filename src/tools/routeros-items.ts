@@ -99,13 +99,20 @@ const itemActionInput = {
     .describe("Repeat the exact action path, a space and the item ID. Omit for a target preview."),
 };
 const serviceActionInput = {
+  download_beta: z.boolean().optional().describe("Local download-all only. Include beta releases."),
+  reboot_after_download: z
+    .boolean()
+    .optional()
+    .describe("Local download-all only. Reboot after downloading packages."),
   action: z
     .enum(serviceActions)
     .describe("Exact RouterOS operation path. Affects the service across the selected router."),
   confirm_action: z
     .string()
     .optional()
-    .describe("Repeat the exact operation after operator approval. Omit for a local preview."),
+    .describe(
+      "Repeat the exact operation after operator approval. Append ' reboot' for reboot_after_download=true. Omit for a local preview.",
+    ),
 };
 const snapshotInput = {
   action: z.enum(
@@ -592,16 +599,24 @@ export const itemTools: ToolModule = [
     title: "Request a router-wide service operation",
     annotations: DANGEROUS,
     description:
-      "Run one fixed global operation for EasyMesh pairing, switch QoS counters, CMR, app certificates, application traffic counters, fan detection, package sources, NTP, tracing, CRLs, MPLS, DNS, routing, proxy, TR-069, Dude database vacuum, User Manager, Netinstall or IoT (including Wiliot). Local package downloads exclude beta and never request a reboot. No filters. Clear, flush and reset can discard all entries or settings. Tracing may collect sensitive diagnostics until stopped. Review service impact and backup first. Omit confirm_action for preview.",
+      "Run one fixed global operation for EasyMesh pairing, switch QoS counters, CMR, app certificates, application traffic counters, fan detection, package sources, NTP, tracing, CRLs, MPLS, DNS, routing, proxy, TR-069, Dude database vacuum, User Manager, Netinstall or IoT (including Wiliot). Local package downloads default to stable releases without a reboot. No filters. Clear, flush and reset can discard all entries or settings. Tracing may collect sensitive diagnostics until stopped. Review service impact and backup first. Omit confirm_action for preview.",
     inputSchema: serviceActionInput,
     async handler(input, ctx) {
-      const { action, confirm_action } = z.object(serviceActionInput).parse(input);
+      const { action, confirm_action, download_beta, reboot_after_download } = z
+        .object(serviceActionInput)
+        .parse(input);
+      const download = action === "/system/package/local-update/download-all";
+      if (!download && (download_beta !== undefined || reboot_after_download !== undefined))
+        return "Error: Package download options apply only to local-update/download-all.";
+      const target = reboot_after_download ? `${action} reboot` : action;
       if (confirm_action === undefined)
-        return `Preview only. ${action} applies to the whole service on the selected device. Settings or records may be lost. Verify backups, scope and maintenance window before confirming.`;
-      if (confirm_action !== action) return "Error: Repeat the exact action path.";
+        return `Preview only. ${action} applies to the whole service on the selected device. Settings or records may be lost. Verify backups, scope and maintenance window before confirming.${download ? ` Include beta = ${download_beta ?? false}. Reboot = ${reboot_after_download ?? false}. Set confirm_action to "${target}".` : ""}`;
+      if (confirm_action !== target) return `Error: Repeat the exact target "${target}".`;
       const cmd = new Cmd(cliMenu(action));
-      if (action === "/system/package/local-update/download-all")
-        cmd.bool("download-beta", false).bool("reboot-after-download", false);
+      if (download)
+        cmd
+          .bool("download-beta", download_beta ?? false)
+          .bool("reboot-after-download", reboot_after_download ?? false);
       const raw = await executeMikrotikCommand(cmd.build(), ctx, {
         maxMs: 30000,
       });

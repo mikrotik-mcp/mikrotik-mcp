@@ -60,13 +60,15 @@ Adds an MQTT broker connection (`/iot mqtt brokers add`) for IoT telemetry publi
 
 Publishes a payload to an MQTT topic via a configured broker (`/iot mqtt publish`).
 
-| Parameter | Required | Definition                                             |
-| --------- | -------- | ------------------------------------------------------ |
-| `broker`  | Yes      | Configured broker name `{"type":"string"}`             |
-| `topic`   | Yes      | MQTT topic path `{"type":"string"}`                    |
-| `message` | Yes      | Payload string `{"type":"string"}`                     |
-| `qos`     | No       | `{"default":"0","type":"string","enum":["0","1","2"]}` |
-| `retain`  | No       | `{"default":false,"type":"boolean"}`                   |
+| Parameter          | Required | Definition                                                       |
+| ------------------ | -------- | ---------------------------------------------------------------- |
+| `broker`           | Yes      | Configured broker name `{"type":"string"}`                       |
+| `topic`            | Yes      | MQTT topic path `{"type":"string"}`                              |
+| `message`          | Yes      | Payload string `{"type":"string"}`                               |
+| `qos`              | No       | `{"default":"0","type":"string","enum":["0","1","2"]}`           |
+| `retain`           | No       | `{"default":false,"type":"boolean"}`                             |
+| `disconnect_after` | No       | Disconnect this broker after publishing `{"type":"boolean"}`     |
+| `force`            | No       | Connect first if the broker is disconnected `{"type":"boolean"}` |
 
 ## get_iot_status
 
@@ -149,7 +151,7 @@ Removes a UPS entry (`/system ups remove [find name=...]`).
 
 **Manage one configured MQTT broker session** · Risk: **dangerous**
 
-Connect or disconnect one configured broker, or subscribe or unsubscribe a single exact topic. Wildcards and forced subscription are excluded. Review any existing broker event scripts first. No publish or payload inspection.
+Connect or disconnect one configured broker, or subscribe or unsubscribe a single exact topic. With force=true, subscribe connects a disconnected broker first. Review any existing broker event scripts first. No wildcards, publish or payload inspection.
 
 | Parameter        | Required | Definition                                                                                                                                                                        |
 | ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -157,6 +159,7 @@ Connect or disconnect one configured broker, or subscribe or unsubscribe a singl
 | `action`         | Yes      | `{"type":"string","enum":["connect","disconnect","subscribe","unsubscribe"]}`                                                                                                     |
 | `topic`          | No       | `{"type":"string","minLength":1,"maxLength":200,"pattern":"^[A-Za-z0-9_./-]+$"}`                                                                                                  |
 | `qos`            | No       | `{"type":"integer","minimum":0,"maximum":2}`                                                                                                                                      |
+| `force`          | No       | Subscribe only. Connect first if disconnected. `{"type":"boolean"}`                                                                                                               |
 | `confirm_target` | Yes      | Repeat action, broker and applicable topic separated by spaces. `{"type":"string"}`                                                                                               |
 | `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 

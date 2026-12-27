@@ -11,6 +11,20 @@
       "description": "Keep existing user accounts after reset",
       "type": "boolean"
     },
+    "keep_apps": {
+      "type": "boolean"
+    },
+    "wps_sync_mode": {
+      "description": "Only on devices supporting WPS sync",
+      "type": "boolean"
+    },
+    "force_v6_to_v7_configuration_upgrade": {
+      "type": "boolean"
+    },
+    "shutdown": {
+      "description": "Power off after reset. Requires an external power-on.",
+      "type": "boolean"
+    },
     "no_defaults": {
       "description": "Do not load the default configuration",
       "type": "boolean"

@@ -22,6 +22,10 @@
       "minimum": 0,
       "maximum": 2
     },
+    "force": {
+      "description": "Subscribe only. Connect first if disconnected.",
+      "type": "boolean"
+    },
     "confirm_target": {
       "type": "string",
       "description": "Repeat action, broker and applicable topic separated by spaces."

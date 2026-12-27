@@ -8,7 +8,7 @@
  * and verify post-upgrade health — leveraging RouterOS's built-in fallback
  * mechanism for automatic reversion on failure.
  */
-import { checkUpdates } from "./_update-check";
+import { checkUpdates, ignoreMissingDescription } from "./_update-check";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { createContext } from "../core/context";
@@ -241,6 +241,7 @@ export const firmwareLifecycleTools: ToolModule = [
       "The download runs in the background on the device; re-run `firmware_status` to " +
       "verify the download completed.",
     inputSchema: {
+      ignore_missing: z.boolean().optional().describe(ignoreMissingDescription),
       channel: channelEnum
         .optional()
         .describe("Set the update channel before downloading (default: keep current)."),
@@ -277,7 +278,11 @@ export const firmwareLifecycleTools: ToolModule = [
       }
 
       // Download packages
-      const dlResult = await executeMikrotikCommand("/system package update download", ctx);
+      const download = new Cmd("/system package update download").bool(
+        "ignore-missing",
+        a.ignore_missing,
+      );
+      const dlResult = await executeMikrotikCommand(download.build(), ctx);
 
       if (looksLikeError(dlResult)) {
         return `Failed to download update packages: ${dlResult}`;
@@ -327,6 +332,7 @@ export const firmwareLifecycleTools: ToolModule = [
       "Requires `confirm=true` — the device WILL REBOOT and be offline for 1-3 minutes.",
     inputSchema: {
       confirm: z.boolean().describe("Must be true to execute the upgrade. Device will reboot."),
+      ignore_missing: z.boolean().optional().describe(ignoreMissingDescription),
       schedule_time: z
         .string()
         .optional()
@@ -387,12 +393,15 @@ export const firmwareLifecycleTools: ToolModule = [
       }
 
       // Scheduled upgrade
+      const installCommand = new Cmd("/system package update install")
+        .bool("ignore-missing", a.ignore_missing)
+        .build();
       if (a.schedule_time) {
         ctx.info(`Scheduling upgrade for ${a.schedule_time}`);
         const schedulerName = "mcp-firmware-upgrade";
 
         // Build the upgrade script
-        let script = "/system package update install";
+        let script = installCommand;
         if (a.upgrade_routerboard) {
           script = `:delay 3s; /system routerboard upgrade; :delay 2s; ${script}`;
         }
@@ -462,7 +471,7 @@ export const firmwareLifecycleTools: ToolModule = [
 
       // Execute the upgrade — this triggers a reboot
       ctx.info("Installing firmware update (device will reboot)");
-      const install = await executeMikrotikCommand("/system package update install", ctx);
+      const install = await executeMikrotikCommand(installCommand, ctx);
       if (looksLikeError(install) || /status:\s*(error|failed)/i.test(install))
         return `Error: RouterOS rejected the package installation: ${install}`;
 

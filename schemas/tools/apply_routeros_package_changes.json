@@ -16,6 +16,10 @@
       "type": "boolean",
       "const": true
     },
+    "ignore_missing": {
+      "description": "Upgrade the main RouterOS package even when extra packages are missing. Review package compatibility first.",
+      "type": "boolean"
+    },
     "reason": {
       "type": "string",
       "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."

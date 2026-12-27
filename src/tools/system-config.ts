@@ -416,7 +416,7 @@ export const systemConfigTools: ToolModule = [
     annotations: DANGEROUS,
     description:
       "Sends a factory-reset command to the device (`/system reset-configuration`). " +
-      "Use ONLY to wipe the entire configuration and reboot into defaults — " +
+      "Use ONLY to wipe the configuration and reboot or power off — " +
       "the SSH connection will drop immediately after and all config will be lost. " +
       "Requires `confirm=true`; without it the command is blocked. " +
       "Optional: `keep_users` (preserve user accounts), `no_defaults` (skip loading default config), " +
@@ -426,6 +426,13 @@ export const systemConfigTools: ToolModule = [
     inputSchema: {
       confirm: z.boolean().describe("Must be true to actually ERASE the configuration"),
       keep_users: z.boolean().optional().describe("Keep existing user accounts after reset"),
+      keep_apps: z.boolean().optional(),
+      wps_sync_mode: z.boolean().optional().describe("Only on devices supporting WPS sync"),
+      force_v6_to_v7_configuration_upgrade: z.boolean().optional(),
+      shutdown: z
+        .boolean()
+        .optional()
+        .describe("Power off after reset. Requires an external power-on."),
       no_defaults: z.boolean().optional().describe("Do not load the default configuration"),
       skip_backup: z.boolean().optional().describe("Skip the automatic backup before reset"),
       caps_mode: z
@@ -438,14 +445,21 @@ export const systemConfigTools: ToolModule = [
       if (!a.confirm) return "Reset not confirmed. Pass confirm=true to ERASE the configuration.";
       ctx.info("Resetting device configuration");
       const cmd = new Cmd("/system reset-configuration")
-        .flag("keep-users", a.keep_users)
-        .flag("no-defaults", a.no_defaults)
-        .flag("skip-backup", a.skip_backup)
-        .flag("caps-mode", a.caps_mode)
+        .bool("keep-users", a.keep_users)
+        .bool("keep-apps", a.keep_apps)
+        .bool("no-defaults", a.no_defaults)
+        .bool("skip-backup", a.skip_backup)
+        .bool("caps-mode", a.caps_mode)
+        .bool("wps-sync-mode", a.wps_sync_mode)
+        .bool("force-v6-to-v7-configuration-upgrade", a.force_v6_to_v7_configuration_upgrade)
+        .bool("shutdown", a.shutdown)
         .opt("run-after-reset", a.run_after_reset)
         .build();
-      await executeMikrotikCommand(cmd, ctx);
-      return "Reset command sent — the device will reboot to a default configuration and the connection will drop.";
+      if (looksLikeError(await executeMikrotikCommand(cmd, ctx)))
+        return "Error: RouterOS rejected the reset.";
+      return a.shutdown
+        ? "Reset command sent. Power-off requested after reset."
+        : "Reset command sent. Verify configuration after the router reboots.";
     },
   }),
 

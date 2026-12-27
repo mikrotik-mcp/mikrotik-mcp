@@ -4,15 +4,33 @@
   "type": "object",
   "properties": {
     "filename": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "run_after_reset": {
-      "default": false,
+      "description": "Deprecated. True is rejected because /import cannot defer execution.",
       "type": "boolean"
     },
     "verbose": {
-      "default": false,
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string",
+          "enum": ["yes", "no", "progress"]
+        }
+      ]
+    },
+    "dry_run": {
+      "description": "Check syntax without applying changes",
       "type": "boolean"
+    },
+    "from_line": {
+      "description": "First line to process, starting at 1",
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
     },
     "reason": {
       "type": "string",
