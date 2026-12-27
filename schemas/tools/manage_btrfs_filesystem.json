@@ -20,10 +20,60 @@
       "minimum": 1,
       "maximum": 4294967295
     },
+    "member_slot": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"
+    },
     "data_usage": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 100
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        {
+          "type": "string",
+          "pattern": "^(?:100|[1-9]?\\d)-(?:100|[1-9]?\\d)$"
+        }
+      ]
+    },
+    "metadata_usage": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        {
+          "type": "string",
+          "pattern": "^(?:100|[1-9]?\\d)-(?:100|[1-9]?\\d)$"
+        }
+      ]
+    },
+    "system_usage": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        {
+          "type": "string",
+          "pattern": "^(?:100|[1-9]?\\d)-(?:100|[1-9]?\\d)$"
+        }
+      ]
+    },
+    "data_profile": {
+      "type": "string",
+      "enum": ["single", "dup", "raid0", "raid1", "raid1c3", "raid1c4", "raid10"]
+    },
+    "metadata_profile": {
+      "type": "string",
+      "enum": ["single", "dup", "raid0", "raid1", "raid1c3", "raid1c4", "raid10"]
+    },
+    "system_profile": {
+      "type": "string",
+      "enum": ["single", "dup", "raid0", "raid1", "raid1c3", "raid1c4", "raid10"]
     },
     "confirm_target": {
       "type": "string"

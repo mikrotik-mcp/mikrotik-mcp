@@ -41,6 +41,39 @@ import { redactSecrets } from "../utils";
 
 const NOT_AVAILABLE = "Disk management is not available on this device (no `/disk` support).";
 
+const btrfsAction = z.enum(["add-device", "remove-device", "replace-device", "balance-start"]);
+const btrfsSlot = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$/);
+const profile = z.enum(["single", "dup", "raid0", "raid1", "raid1c3", "raid1c4", "raid10"]);
+const usage = z.union([
+  z.number().int().min(0).max(100),
+  z
+    .string()
+    .regex(/^(?:100|[1-9]?\d)-(?:100|[1-9]?\d)$/)
+    .refine((value) => {
+      const [low, high] = value.split("-").map(Number);
+      return low! <= high!;
+    }, "Expected an ascending percentage range, e.g. 0-25."),
+]);
+const balance = cliOptions({
+  "data-usage": usage,
+  "metadata-usage": usage,
+  "system-usage": usage,
+  "data-profile": profile,
+  "metadata-profile": profile,
+  "system-profile": profile,
+});
+
+// RouterOS omits idle flags and may retain completed status text.
+const idleFilesystem = z.tuple([
+  z.object({
+    ".id": z.string(),
+    "missing-devs": z.boolean(),
+    "dev-ids": z.array(z.number().int().positive()).min(1),
+    devs: z.array(z.string()),
+    "total-devs": z.number().int().positive(),
+  }),
+]);
+
 const diskName = z.string().trim().min(1);
 const bytes = z.union([
   z.number().int().nonnegative(),
@@ -551,60 +584,89 @@ export const diskTools: ToolModule = [
     title: "Manage a selected Btrfs filesystem",
     annotations: DANGEROUS,
     description:
-      "Add an empty disk, remove a member by Btrfs device ID, replace a member with an empty disk, or start a data balance. Requires a verified external backup. Confirm membership, available space, redundancy and physical slot first. Omit confirm_target to check the targets without modifying them. No formatting, automatic retries or RAID conversion.",
+      "Add a blank disk, remove or replace a member by member_id or member_slot, or balance Btrfs using explicit usage percentages (0..100 or low-high) or profiles. Profile changes can reduce redundancy. Keep system and metadata profiles aligned. Verify the backup, capacity, redundancy and physical slots. Omit confirm_target to preview the exact confirmation. An unrecognized disk may still contain data.",
     inputSchema: {
       id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
-      action: z.enum(["add-device", "remove-device", "replace-device", "balance-start"]),
-      new_slot: z
-        .string()
-        .regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$/)
-        .optional(),
+      action: btrfsAction,
+      new_slot: btrfsSlot.optional(),
       member_id: z.number().int().min(1).max(4294967295).optional(),
-      data_usage: z.number().int().min(1).max(100).optional(),
+      member_slot: btrfsSlot.optional(),
+      ...balance.schema,
       confirm_target: z.string().optional(),
       backup_verified: z.boolean().optional(),
     },
     async handler(a, ctx) {
-      const action = z
-        .enum(["add-device", "remove-device", "replace-device", "balance-start"])
-        .parse(a.action);
+      const action = btrfsAction.parse(a.action);
       const add = action === "add-device" || action === "replace-device";
       const remove = action === "remove-device" || action === "replace-device";
       if (
         add !== (a.new_slot !== undefined) ||
-        remove !== (a.member_id !== undefined) ||
-        (action === "balance-start") !== (a.data_usage !== undefined)
+        Number(remove) !==
+          Number(a.member_id !== undefined) + Number(a.member_slot !== undefined) ||
+        (action === "balance-start") !== balance.supplied(a)
       )
-        return "Error: Check new_slot, member_id or data_usage for the requested operation.";
-      const target = [action, a.id, a.member_id, a.new_slot, a.data_usage]
-        .filter((v) => v !== undefined)
-        .join(" ");
+        return "Error: Check new_slot, exactly one member selector for removal or replacement, and balance options for balance-start only.";
+
+      const cmd = new Cmd(`/disk btrfs filesystem ${action}`).set("numbers", a.id);
+      if (add) cmd.set(remove ? "device-to-add" : "device", a.new_slot);
+      if (remove) {
+        const key = add ? "device-to-remove" : "device";
+        cmd.opt(key, a.member_slot).opt(`${key}-id`, a.member_id);
+      }
+      balance.append(cmd, a);
+      // Preserve existing confirmations for single data-usage and numeric device IDs.
+      const target =
+        a.member_slot !== undefined || balance.supplied({ ...a, data_usage: undefined })
+          ? cmd.build()
+          : [action, a.id, a.member_id, a.new_slot, a.data_usage]
+              .filter((v) => v !== undefined)
+              .join(" ");
       if (a.confirm_target !== undefined && (a.confirm_target !== target || !a.backup_verified))
         return "Error: Verify backup and repeat the exact target.";
-      const check = new Cmd("/disk btrfs filesystem print count-only where")
+
+      const check = new Cmd(
+        "/disk btrfs filesystem print as-value proplist=missing-devs,total-devs,dev-ids,devs where",
+      )
         .set(".id", a.id)
-        .raw(
-          'and !balancing and !replacing and !scrubbing and missing-devs=no and replace-status="" and scrub-status=""',
-        );
-      const result = await executeMikrotikCommand(check.build(), ctx);
-      if (commandUnsupported(result) || result.trim() !== "1")
-        return "Error: Expected one idle Btrfs filesystem.";
-      if (add) {
+        .raw("and !balancing and !replacing and !scrubbing");
+      const result = await executeMikrotikCommand(check.jsonResult(true), ctx);
+      let fs: z.infer<typeof idleFilesystem>[0];
+      try {
+        [fs] = idleFilesystem.parse(JSON.parse(result));
+      } catch {
+        return "Error: Expected one idle Btrfs filesystem with membership information.";
+      }
+      if (fs[".id"] !== a.id || (fs["missing-devs"] && a.member_id === undefined))
+        return "Error: Verify the filesystem ID. For degraded arrays use member_id for removal or replacement.";
+      if (
+        (a.member_id !== undefined && !fs["dev-ids"].includes(a.member_id)) ||
+        (a.member_slot !== undefined && !fs.devs.includes(a.member_slot)) ||
+        (action === "remove-device" && fs["total-devs"] <= 1)
+      )
+        return "Error: Select an existing member and retain at least one device.";
+      if (a.new_slot !== undefined) {
         const disk = new Cmd("/disk print count-only where")
           .set("slot", a.new_slot)
-          .raw('and mounted=no and fs=""');
-        if ((await executeMikrotikCommand(disk.build(), ctx)).trim() !== "1")
-          return "Error: Could not verify an unused slot with no recognized filesystem.";
+          .raw(
+            'and mounted=no and disabled=no and fs="-" and raid-master=none and swap=no and nvme-tcp-export=no and iscsi-export=no and block-device=yes and !acquired and !formatting and !raid-member and !encrypted and !guid-partition-table and !self-encrypted-and-locked',
+          );
+        const children = new Cmd("/disk print count-only where").set("parent", a.new_slot);
+        if (
+          fs.devs.includes(a.new_slot) ||
+          (await executeMikrotikCommand(disk.build(), ctx)).trim() !== "1" ||
+          (await executeMikrotikCommand(children.build(), ctx)).trim() !== "0"
+        )
+          return "Error: Could not verify an unused slot with no partitions or recognized filesystem.";
       }
       if (!a.confirm_target)
         return `Preview only. Verify the listed member and disk contents independently, then confirm ${target}.`;
-      const cmd = new Cmd(`/disk btrfs filesystem ${action}`).set("numbers", a.id);
-      if (add) cmd.set(remove ? "device-to-add" : "device", a.new_slot);
-      if (remove) cmd.set(add ? "device-to-remove-id" : "device-id", a.member_id);
-      cmd.opt("data-usage", a.data_usage);
-      const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 60000 });
-      if (looksLikeError(raw))
-        return "Error: Btrfs request rejected. Check filesystem status before retrying.";
+      try {
+        const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 60000 });
+        if (raw.trim())
+          return "Error: Unexpected Btrfs response. Check filesystem status before retrying.";
+      } catch {
+        return "Error: Btrfs operation unconfirmed. Check filesystem status before retrying.";
+      }
       return "Request accepted. Check device membership and balance or replace status before any further operation.";
     },
   }),

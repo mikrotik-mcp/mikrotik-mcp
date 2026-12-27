@@ -22,6 +22,15 @@ beforeEach(() => {
   transfer.mockReset();
 });
 
+const idle = {
+  ".id": "*A",
+  "total-devs": 2,
+  "dev-ids": [1, 2],
+  devs: ["usb2", "usb3"],
+  "missing-devs": false,
+};
+const idleRows = JSON.stringify([idle]);
+
 test.each([
   ["add-device", { new_slot: "usb1" }, "usb1", "device=usb1"],
   ["remove-device", { member_id: 2 }, "2", "device-id=2"],
@@ -38,8 +47,8 @@ test.each([
     const input = { action, id: "*A", ...options, confirm_target: `${action} *A ${confirmation}` };
     expect(await run("manage_btrfs_filesystem", input)).toMatch(/^Error/);
     expect(command).not.toHaveBeenCalled();
-    command.mockResolvedValueOnce("0").mockResolvedValueOnce("1");
-    if ("new_slot" in options) command.mockResolvedValueOnce("1");
+    command.mockResolvedValueOnce("[]").mockResolvedValueOnce(idleRows);
+    if ("new_slot" in options) command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
     command.mockResolvedValueOnce("");
     expect(await run("manage_btrfs_filesystem", { ...input, backup_verified: true })).toMatch(
       /^Error/,
@@ -52,6 +61,75 @@ test.each([
     );
   },
 );
+
+test.each([
+  ["remove-device", { member_slot: "usb2" }, "device=usb2"],
+  [
+    "replace-device",
+    { member_slot: "usb2", new_slot: "usb1" },
+    "device-to-add=usb1 device-to-remove=usb2",
+  ],
+  [
+    "balance-start",
+    {
+      data_usage: "0-5",
+      metadata_usage: 0,
+      system_usage: 1,
+      data_profile: "single",
+      metadata_profile: "dup",
+      system_profile: "dup",
+    },
+    "data-usage=0-5 metadata-usage=0 system-usage=1 data-profile=single metadata-profile=dup system-profile=dup",
+  ],
+] as const)("Btrfs %s confirms every named option", async (action, options, fields) => {
+  const input = { id: "*A", action, ...options };
+  const cmd = `/disk btrfs filesystem ${action} numbers=*A ${fields}`;
+  for (let i = 0; i < 2; i++) {
+    command.mockResolvedValueOnce(idleRows);
+    if (action === "replace-device") command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
+  }
+  expect(await run("manage_btrfs_filesystem", input)).toContain(cmd);
+  expect(command.mock.calls[0]?.[0]).toContain("!balancing and !replacing and !scrubbing");
+  if (action === "replace-device") expect(command.mock.calls[1]?.[0]).toContain('fs="-"');
+  command.mockResolvedValueOnce("");
+  expect(
+    await run("manage_btrfs_filesystem", { ...input, backup_verified: true, confirm_target: cmd }),
+  ).toContain("accepted");
+  expect(command.mock.calls.at(-1)?.[0]).toBe(cmd);
+});
+
+test("Btrfs checks the selectors and the member list before writing", async () => {
+  const name = "manage_btrfs_filesystem";
+  const input = { id: "*A", action: "remove-device", member_id: 2 };
+  for (const extra of [{ member_slot: "usb2" }, { data_usage: 0 }, { system_profile: "dup" }])
+    expect(await run(name, { ...input, ...extra })).toMatch(/^Error/);
+  const balance = { id: "*A", action: "balance-start" };
+  for (const data_usage of [-1, 101, "5-0", "0..5", "1-101"])
+    await expect(run(name, { ...balance, data_usage })).rejects.toThrow();
+  expect(
+    await run(name, {
+      ...balance,
+      data_usage: 5,
+      metadata_profile: "dup",
+      backup_verified: true,
+      confirm_target: "balance-start *A 5",
+    }),
+  ).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  const degraded = JSON.stringify([{ ...idle, "missing-devs": true, devs: ["usb2"] }]);
+  command
+    .mockResolvedValueOnce(idleRows)
+    .mockResolvedValueOnce(degraded)
+    .mockResolvedValueOnce(degraded)
+    .mockResolvedValueOnce(idleRows)
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1");
+  expect(await run(name, { ...input, member_id: 4 })).toMatch(/^Error/);
+  expect(await run(name, { ...balance, data_usage: 0 })).toMatch(/^Error/);
+  expect(await run(name, input)).toContain("Preview");
+  expect(await run(name, { id: "*A", action: "add-device", new_slot: "usb1" })).toMatch(/^Error/);
+  expect(command).toHaveBeenCalledTimes(6);
+});
 
 test("storage copy is restricted to two preallocated files with no matching slot", async () => {
   const input = {

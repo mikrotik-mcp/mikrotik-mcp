@@ -58,6 +58,12 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/user-manager/user/generate-voucher": "numbers voucher-template",
   "/user-manager/generate-report": "columns report-template",
   "/user-manager/database/save": "name overwrite",
+  "/disk/btrfs/filesystem/add-device": "numbers device",
+  "/disk/btrfs/filesystem/remove-device": "numbers device device-id",
+  "/disk/btrfs/filesystem/replace-device":
+    "numbers device-to-add device-to-remove device-to-remove-id",
+  "/disk/btrfs/filesystem/balance-start":
+    "numbers data-profile data-usage metadata-profile metadata-usage system-profile system-usage",
   "/app/check-update": "numbers check-certificate",
   "/beep": "frequency length",
   "/blink": "duration",

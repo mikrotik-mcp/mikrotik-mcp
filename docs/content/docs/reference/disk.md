@@ -220,18 +220,24 @@ Delete a virtual disk entry (`/disk remove [find slot=...]`) — for software RA
 
 **Manage a selected Btrfs filesystem** · Risk: **dangerous**
 
-Add an empty disk, remove a member by Btrfs device ID, replace a member with an empty disk, or start a data balance. Requires a verified external backup. Confirm membership, available space, redundancy and physical slot first. Omit confirm_target to check the targets without modifying them. No formatting, automatic retries or RAID conversion.
+Add a blank disk, remove or replace a member by member_id or member_slot, or balance Btrfs using explicit usage percentages (0..100 or low-high) or profiles. Profile changes can reduce redundancy. Keep system and metadata profiles aligned. Verify the backup, capacity, redundancy and physical slots. Omit confirm_target to preview the exact confirmation. An unrecognized disk may still contain data.
 
-| Parameter         | Required | Definition                                                                                                                                                                        |
-| ----------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`              | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                                 |
-| `action`          | Yes      | `{"type":"string","enum":["add-device","remove-device","replace-device","balance-start"]}`                                                                                        |
-| `new_slot`        | No       | `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"}`                                                                                                                 |
-| `member_id`       | No       | `{"type":"integer","minimum":1,"maximum":4294967295}`                                                                                                                             |
-| `data_usage`      | No       | `{"type":"integer","minimum":1,"maximum":100}`                                                                                                                                    |
-| `confirm_target`  | No       | `{"type":"string"}`                                                                                                                                                               |
-| `backup_verified` | No       | `{"type":"boolean"}`                                                                                                                                                              |
-| `reason`          | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
+| Parameter          | Required | Definition                                                                                                                                                                        |
+| ------------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`               | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                                 |
+| `action`           | Yes      | `{"type":"string","enum":["add-device","remove-device","replace-device","balance-start"]}`                                                                                        |
+| `new_slot`         | No       | `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"}`                                                                                                                 |
+| `member_id`        | No       | `{"type":"integer","minimum":1,"maximum":4294967295}`                                                                                                                             |
+| `member_slot`      | No       | `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"}`                                                                                                                 |
+| `data_usage`       | No       | `{"anyOf":[{"type":"integer","minimum":0,"maximum":100},{"type":"string","pattern":"^(?:100\|[1-9]?\\d)-(?:100\|[1-9]?\\d)$"}]}`                                                  |
+| `metadata_usage`   | No       | `{"anyOf":[{"type":"integer","minimum":0,"maximum":100},{"type":"string","pattern":"^(?:100\|[1-9]?\\d)-(?:100\|[1-9]?\\d)$"}]}`                                                  |
+| `system_usage`     | No       | `{"anyOf":[{"type":"integer","minimum":0,"maximum":100},{"type":"string","pattern":"^(?:100\|[1-9]?\\d)-(?:100\|[1-9]?\\d)$"}]}`                                                  |
+| `data_profile`     | No       | `{"type":"string","enum":["single","dup","raid0","raid1","raid1c3","raid1c4","raid10"]}`                                                                                          |
+| `metadata_profile` | No       | `{"type":"string","enum":["single","dup","raid0","raid1","raid1c3","raid1c4","raid10"]}`                                                                                          |
+| `system_profile`   | No       | `{"type":"string","enum":["single","dup","raid0","raid1","raid1c3","raid1c4","raid10"]}`                                                                                          |
+| `confirm_target`   | No       | `{"type":"string"}`                                                                                                                                                               |
+| `backup_verified`  | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `reason`           | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## check_router_storage
 

@@ -645,10 +645,6 @@ tableRoutes.set("user-manager database migrate-legacy-db", "transfer_routeros_da
 tableRoutes.set("user-manager database load", "transfer_routeros_database");
 tableRoutes.set("dude import-db", "transfer_routeros_database");
 tableRoutes.set("dude export-db", "transfer_routeros_database");
-tableRoutes.set("disk btrfs filesystem balance-start", "manage_btrfs_filesystem");
-tableRoutes.set("disk btrfs filesystem replace-device", "manage_btrfs_filesystem");
-tableRoutes.set("disk btrfs filesystem remove-device", "manage_btrfs_filesystem");
-tableRoutes.set("disk btrfs filesystem add-device", "manage_btrfs_filesystem");
 tableRoutes.set("system backup cloud remove-file", "manage_cloud_backup");
 tableRoutes.set("system backup cloud download-file", "manage_cloud_backup");
 tableRoutes.set("system backup cloud upload-file", "manage_cloud_backup");
