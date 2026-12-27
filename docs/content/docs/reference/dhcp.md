@@ -5,6 +5,7 @@ description: "DHCP servers, networks and pools (`/ip dhcp-server`)."
 
 ## Tools
 
+- [Set up an IPv4 DHCP network, pool and server](#setup_dhcp_server)
 - [Create DHCP Server Instance](#create_dhcp_server)
 - [List DHCP Servers](#list_dhcp_servers)
 - [Get DHCP Server Details](#get_dhcp_server)
@@ -16,6 +17,26 @@ description: "DHCP servers, networks and pools (`/ip dhcp-server`)."
 - [Edit a DHCP alert](#update_dhcp_alert)
 - [List DHCP leases](#list_dhcp_leases)
 - [Update dhcp lease](#update_dhcp_lease)
+
+## setup_dhcp_server
+
+**Set up an IPv4 DHCP network, pool and server** · Risk: **dangerous**
+
+Non-interactive equivalent of /ip dhcp-server setup. Review the dry run and check for overlapping pools or another DHCP server on the segment before applying. Creates a new pool, network and server. Requires an addressed interface for direct clients. Use relay for a remote network. On failure check all three menus before retrying.
+
+| Parameter     | Required | Definition                                                                                                                                                                                                                                                                      |
+| ------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`        | Yes      | New server name. The pool uses this name with -pool appended. `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,56}$"}`                                                                                                                                                 |
+| `interface`   | Yes      | `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                                                                                                               |
+| `network`     | Yes      | Client network, e.g. 192.0.2.0/24 `{"type":"string","format":"cidrv4","pattern":"^((25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\/([0-9]\|[1-2][0-9]\|3[0-2])$"}`                                        |
+| `gateway`     | Yes      | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}`                                                                                                    |
+| `relay`       | No       | DHCP relay address. Omit for directly connected clients. `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}`                                           |
+| `ippool`      | Yes      | Comma-separated IPv4 ranges excluding the gateway and relay, e.g. 192.0.2.10-192.0.2.100 `{"type":"string","minLength":1,"maxLength":1024}`                                                                                                                                     |
+| `send_dns`    | Yes      | Send DNS server addresses to clients. `{"type":"boolean"}`                                                                                                                                                                                                                      |
+| `dns_servers` | No       | When sending DNS, omit or leave empty to inherit the router DNS settings. `{"type":"array","items":{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}}` |
+| `lease_time`  | No       | `{"default":"30m","type":"string","maxLength":48}`                                                                                                                                                                                                                              |
+| `apply`       | No       | Set true only after reviewing the commands and network. `{"default":false,"type":"boolean"}`                                                                                                                                                                                    |
+| `reason`      | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}`                                                                                               |
 
 ## create_dhcp_server
 

@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "setup_dhcp_server",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,56}$",
+      "description": "New server name. The pool uses this name with -pool appended."
+    },
+    "interface": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "network": {
+      "type": "string",
+      "format": "cidrv4",
+      "pattern": "^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\/([0-9]|[1-2][0-9]|3[0-2])$",
+      "description": "Client network, e.g. 192.0.2.0/24"
+    },
+    "gateway": {
+      "type": "string",
+      "format": "ipv4",
+      "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+    },
+    "relay": {
+      "description": "DHCP relay address. Omit for directly connected clients.",
+      "type": "string",
+      "format": "ipv4",
+      "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+    },
+    "ippool": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "description": "Comma-separated IPv4 ranges excluding the gateway and relay, e.g. 192.0.2.10-192.0.2.100"
+    },
+    "send_dns": {
+      "type": "boolean",
+      "description": "Send DNS server addresses to clients."
+    },
+    "dns_servers": {
+      "description": "When sending DNS, omit or leave empty to inherit the router DNS settings.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "ipv4",
+        "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+      }
+    },
+    "lease_time": {
+      "default": "30m",
+      "type": "string",
+      "maxLength": 48
+    },
+    "apply": {
+      "default": false,
+      "description": "Set true only after reviewing the commands and network.",
+      "type": "boolean"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+    }
+  },
+  "required": ["name", "interface", "network", "gateway", "ippool", "send_dns", "reason"]
+}

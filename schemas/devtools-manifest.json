@@ -893,6 +893,7 @@
       "description": "DHCP servers, networks and pools (`/ip dhcp-server`).",
       "alwaysOn": false,
       "tools": [
+        "setup_dhcp_server",
         "create_dhcp_server",
         "list_dhcp_servers",
         "get_dhcp_server",
@@ -7019,6 +7020,14 @@
     {
       "name": "setup_wan_loadbalance",
       "module": "multiwan",
+      "group": "Addressing & Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "setup_dhcp_server",
+      "module": "dhcp",
       "group": "Addressing & Routing",
       "noDevice": false,
       "requires": null,

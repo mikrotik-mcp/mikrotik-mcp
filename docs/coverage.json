@@ -1,6 +1,6 @@
 {
   "version": "7.21.2",
-  "toolCount": 1479,
+  "toolCount": 1480,
   "moduleCount": 197,
   "dashboardCount": 61,
   "modules": [
@@ -667,6 +667,7 @@
     {
       "slug": "dhcp",
       "tools": [
+        "setup_dhcp_server",
         "create_dhcp_server",
         "list_dhcp_servers",
         "get_dhcp_server",

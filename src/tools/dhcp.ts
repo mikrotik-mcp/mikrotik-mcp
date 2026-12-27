@@ -1,4 +1,5 @@
 /** DHCP servers, networks, and address pools — `/ip dhcp-server` and `/ip pool`. */
+import { setupDhcpServer } from "./_dhcp-setup";
 import { rowOperation } from "./_row-operation";
 import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
 import { DANGEROUS, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -10,6 +11,7 @@ import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/route
 const Authoritative = z.enum(["yes", "no", "after-2sec-delay", "after-10sec-delay"]);
 
 export const dhcpTools: ToolModule = [
+  setupDhcpServer,
   defineTool({
     name: "create_dhcp_server",
     title: "Create DHCP Server Instance",

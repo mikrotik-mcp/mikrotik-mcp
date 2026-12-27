@@ -138,6 +138,7 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/interface/wifi/dashboard/show": "interface once",
   "/interface/wifi/dashboard/show-clients": `interface ${wifiFilters}`,
   "/interface/wifi/dashboard/show-logs": `interface ${wifiFilters}`,
+  "/ip/dhcp-server/setup": "interface network gateway relay ippool send-dns dns-servers lease-time",
   "/ip/dhcp-server/lease/remove": "numbers",
   "/ppp/active/remove": "numbers",
   "/tool/romon/set": "enabled id secrets",
