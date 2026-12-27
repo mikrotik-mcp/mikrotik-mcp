@@ -41,7 +41,7 @@ test("SSH add previews a fingerprint locally and binds it to the device and user
   ])
     expect(await run(add, { ...input, confirm_target: wrong })).toMatch(/^Error:/);
   expect(command).not.toHaveBeenCalled();
-  command.mockResolvedValueOnce("*B").mockResolvedValueOnce(row());
+  command.mockResolvedValueOnce("*b").mockResolvedValueOnce(row());
   expect(await run(add, { ...input, confirm_target: target })).toContain("*B verified");
   expect(command.mock.calls[0]?.[0]).toBe(
     `:put [/user ssh-keys add user=guest key="${key} laptop" info=alternate comment="work laptop"]`,

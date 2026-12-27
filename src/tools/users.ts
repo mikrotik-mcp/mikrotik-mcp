@@ -622,7 +622,7 @@ export const userTools: ToolModule = [
         (r) =>
           r.user === a.username &&
           r.fingerprint === parsed.fingerprint &&
-          (!id.success || r[".id"] === id.data),
+          (!id.success || r[".id"]?.toUpperCase() === id.data.toUpperCase()),
       );
       const verified = rowId.safeParse(found?.[0]?.[".id"]);
       if (found?.length !== 1 || !verified.success || (!id.success && result.trim()))

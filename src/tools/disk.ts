@@ -656,7 +656,10 @@ export const diskTools: ToolModule = [
       } catch {
         return "Error: Expected one idle Btrfs filesystem with membership information.";
       }
-      if (fs[".id"] !== a.id || (fs["missing-devs"] && a.member_id === undefined))
+      if (
+        fs[".id"].toUpperCase() !== a.id.toUpperCase() ||
+        (fs["missing-devs"] && a.member_id === undefined)
+      )
         return "Error: Verify the filesystem ID. For degraded arrays use member_id for removal or replacement.";
       if (
         (a.member_id !== undefined && !fs["dev-ids"].includes(a.member_id)) ||

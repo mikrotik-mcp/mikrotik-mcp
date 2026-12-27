@@ -264,14 +264,14 @@ test("preview pairs all named mounts and schedule metadata without starting a he
     if (cmd.includes("[/container find"))
       return '[{".id":"*A","name":"helper","mountlists":"source;dest","interface":"v1"}]';
     if (cmd.includes("[/container mounts find"))
-      return '[{".id":"*1","list":"source","src":"disk1/old","disabled":"false"},{".id":"*2","list":"dest","disabled":"false"}]';
+      return '[{".id":"*1","list":"source","src":"disk1/old","disabled":"false"},{".id":"*B","list":"dest","disabled":"false"}]';
     if (cmd.includes("[/system scheduler find"))
       return '[{".id":"*B","name":"job","disabled":"false","on-event":"secret"}]';
     return "[]";
   });
   const result = await run("preview_container_cleanup", {
     name: "helper",
-    expected_mount_ids: ["*1", "*2"],
+    expected_mount_ids: ["*1", "*b"],
   });
   expect(result).not.toContain("secret");
   expect(JSON.parse(result)).toMatchObject({

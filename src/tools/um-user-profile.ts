@@ -7,7 +7,10 @@ import type { OpResult } from "./aaa-data";
 const assignmentSchema = z
   .array(
     z.object({
-      ".id": z.string().regex(/^\*[0-9a-f]+$/i),
+      ".id": z
+        .string()
+        .regex(/^\*[0-9a-f]+$/i)
+        .toUpperCase(),
       user: z.string(),
       profile: z.string(),
       state: z.enum(["running-active", "running active", "running", "used"]),

@@ -345,6 +345,8 @@ export const containerStackTools: ToolModule = [
         "disabled",
       ]);
       const attached = mounts.filter((row) => lists.includes(row.list));
+      const expected = new Set(a.expected_mount_ids?.map((id: string) => id.toUpperCase()));
+      const actual = new Set(attached.map((row) => row[".id"]?.toUpperCase()));
       const terms = [
         ...new Set(
           [item.name, item.interface, ...lists, ...attached.map((row) => row.src), ...paths].filter(
@@ -402,11 +404,13 @@ export const containerStackTools: ToolModule = [
         attached,
         expectedMountsMatch: a.expected_mount_ids
           ? incomplete.length === 0 &&
-            attached.length === a.expected_mount_ids.length &&
+            expected.size === a.expected_mount_ids.length &&
+            actual.size === attached.length &&
+            actual.size === expected.size &&
             lists.every((list) => attached.some((row) => row.list === list)) &&
             attached.every(
               (row) =>
-                ["false", "no"].includes(row.disabled) && a.expected_mount_ids.includes(row[".id"]),
+                ["false", "no"].includes(row.disabled) && expected.has(row[".id"]?.toUpperCase()),
             )
           : undefined,
         item,

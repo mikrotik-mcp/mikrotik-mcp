@@ -98,6 +98,13 @@ test.each([
   expect(command.mock.calls.at(-1)?.[0]).toBe(cmd);
 });
 
+test("Btrfs compares hexadecimal IDs case-insensitively without accepting a different filesystem", async () => {
+  const input = { id: "*a", action: "balance-start", data_usage: 25 };
+  command.mockResolvedValueOnce(idleRows).mockResolvedValueOnce(idleRows);
+  expect(await run("manage_btrfs_filesystem", input)).toContain("balance-start *a 25");
+  expect(await run("manage_btrfs_filesystem", { ...input, id: "*b" })).toMatch(/^Error/);
+});
+
 test("Btrfs checks the selectors and the member list before writing", async () => {
   const name = "manage_btrfs_filesystem";
   const input = { id: "*A", action: "remove-device", member_id: 2 };

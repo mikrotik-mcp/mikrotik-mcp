@@ -182,3 +182,21 @@ test("an assignment changed during preflight is not silently replaced or duplica
   expect((await edit()).ok).toBe(false);
   expect(writes()).toEqual([]);
 });
+
+test("profile verification tolerates case changes but rejects duplicate hex IDs", async () => {
+  const active = { ...target, state: "running-active", ".id": "*a" };
+  const same = { ...active, ".id": "*A" };
+  run
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce(json(active))
+    .mockResolvedValueOnce(json(same))
+    .mockResolvedValueOnce(json(active));
+  expect((await edit()).ok).toBe(true);
+  run
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce(json(active, { ...same, state: "used" }));
+  expect((await edit()).ok).toBe(false);
+  expect(writes()).toEqual([]);
+});
