@@ -19,37 +19,38 @@ description: "DHCPv6 client: address/prefix delegation requests (`/ipv6 dhcp-cli
 Adds an IPv6 DHCP client (`/ipv6 dhcp-client`) on a named interface so the router can request an IPv6 address and/or delegated prefix from an upstream DHCPv6 server (e.g. an ISP). Use when the router is the DHCP _client_, not the server — for serving IPv6 addresses to downstream hosts use the DHCPv6 server tools. Returns the new client's full detail print including its `.id` (use that `.id` in get_ipv6_dhcp_client, release_ipv6_dhcp_client, renew_ipv6_dhcp_client, or remove_ipv6_dhcp_client).
 
 Notes:
-request: what to ask the server for — 'address', 'prefix', or 'address,prefix' (both).
+request: what to ask the server for — 'address', 'prefix', or 'address,prefix' (both), or 'info' for settings only.
 pool_name: when requesting a prefix, the delegated prefix is exposed
 as this IPv6 pool (used by '/ipv6 address from-pool').
 pool_prefix_length: per-interface prefix length carved from the pool,
 e.g. 64.
 prefix_hint: hint the desired delegated prefix, e.g. '::/56'.
 
-| Parameter                | Required | Definition                                                                                           |
-| ------------------------ | -------- | ---------------------------------------------------------------------------------------------------- |
-| `default_route_tables`   | No       | `{"type":"string","minLength":1}`                                                                    |
-| `prefix_address_lists`   | No       | `{"type":"string","minLength":1}`                                                                    |
-| `validate_server_duid`   | No       | `{"type":"boolean"}`                                                                                 |
-| `allow_reconfigure`      | No       | `{"type":"boolean"}`                                                                                 |
-| `check_gateway`          | No       | `{"type":"string","enum":["none","arp","ping","bfd"]}`                                               |
-| `custom_iana_id`         | No       | `{"type":"string","minLength":1}`                                                                    |
-| `custom_iapd_id`         | No       | `{"type":"string","minLength":1}`                                                                    |
-| `interface`              | Yes      | `{"type":"string"}`                                                                                  |
-| `request`                | No       | `{"default":"prefix","type":"string","enum":["address","prefix","address,prefix"]}`                  |
-| `pool_name`              | No       | Name of the IPv6 pool to expose the delegated prefix as `{"type":"string"}`                          |
-| `pool_prefix_length`     | No       | Prefix length carved from the delegated pool, e.g. 64 `{"type":"integer","minimum":1,"maximum":128}` |
-| `prefix_hint`            | No       | Hint the desired delegated prefix, e.g. '::/56' `{"type":"string"}`                                  |
-| `add_default_route`      | No       | `{"type":"string","enum":["yes","no","special-classless"]}`                                          |
-| `default_route_distance` | No       | `{"type":"integer","minimum":1,"maximum":255}`                                                       |
-| `use_peer_dns`           | No       | `{"type":"boolean"}`                                                                                 |
-| `rapid_commit`           | No       | `{"type":"boolean"}`                                                                                 |
-| `dhcp_options`           | No       | Comma-separated custom DHCP option names `{"type":"string"}`                                         |
-| `use_interface_duid`     | No       | Use the interface MAC address to generate the DUID instead of the system DUID `{"type":"boolean"}`   |
-| `custom_duid`            | No       | Override the DUID with a custom hex value, e.g. '0x00010001...' `{"type":"string"}`                  |
-| `script`                 | No       | RouterOS script run on lease bind/release/renew events `{"type":"string"}`                           |
-| `comment`                | No       | `{"type":"string"}`                                                                                  |
-| `disabled`               | No       | `{"default":false,"type":"boolean"}`                                                                 |
+| Parameter                       | Required | Definition                                                                                                  |
+| ------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------- |
+| `accept_prefix_without_address` | No       | `{"type":"boolean"}`                                                                                        |
+| `default_route_tables`          | No       | `{"type":"string","minLength":1}`                                                                           |
+| `prefix_address_lists`          | No       | `{"type":"string","minLength":1}`                                                                           |
+| `validate_server_duid`          | No       | `{"type":"boolean"}`                                                                                        |
+| `allow_reconfigure`             | No       | `{"type":"boolean"}`                                                                                        |
+| `check_gateway`                 | No       | `{"type":"string","enum":["none","arp","ping","bfd"]}`                                                      |
+| `custom_iana_id`                | No       | `{"type":"string","minLength":1}`                                                                           |
+| `custom_iapd_id`                | No       | `{"type":"string","minLength":1}`                                                                           |
+| `interface`                     | Yes      | `{"type":"string"}`                                                                                         |
+| `request`                       | No       | `{"default":"prefix","type":"string","enum":["address","prefix","address,prefix","prefix,address","info"]}` |
+| `pool_name`                     | No       | Name of the IPv6 pool to expose the delegated prefix as `{"type":"string"}`                                 |
+| `pool_prefix_length`            | No       | Prefix length carved from the delegated pool, e.g. 64 `{"type":"integer","minimum":1,"maximum":128}`        |
+| `prefix_hint`                   | No       | Hint the desired delegated prefix, e.g. '::/56' `{"type":"string"}`                                         |
+| `add_default_route`             | No       | `{"type":"string","enum":["yes","no"]}`                                                                     |
+| `default_route_distance`        | No       | `{"type":"integer","minimum":1,"maximum":255}`                                                              |
+| `use_peer_dns`                  | No       | `{"type":"boolean"}`                                                                                        |
+| `rapid_commit`                  | No       | `{"type":"boolean"}`                                                                                        |
+| `dhcp_options`                  | No       | Comma-separated custom DHCP option names `{"type":"string"}`                                                |
+| `use_interface_duid`            | No       | Use the interface MAC address to generate the DUID instead of the system DUID `{"type":"boolean"}`          |
+| `custom_duid`                   | No       | Override the DUID with a custom hex value, e.g. '0x00010001...' `{"type":"string"}`                         |
+| `script`                        | No       | RouterOS script run on lease bind/release/renew events `{"type":"string"}`                                  |
+| `comment`                       | No       | `{"type":"string"}`                                                                                         |
+| `disabled`                      | No       | `{"default":false,"type":"boolean"}`                                                                        |
 
 ## list_ipv6_dhcp_clients
 

@@ -24,17 +24,19 @@ is set the host part may be omitted and is taken from the pool.
 eui_64: derive the host part from the interface MAC (modified EUI-64).
 advertise: include this prefix in Router Advertisements (ND).
 
-| Parameter       | Required | Definition                                                                                                               |
-| --------------- | -------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `address`       | Yes      | IPv6 address with prefix, e.g. '2001:db8::1/64' `{"type":"string"}`                                                      |
-| `interface`     | Yes      | `{"type":"string"}`                                                                                                      |
-| `advertise`     | No       | Advertise the prefix via Router Advertisements `{"type":"boolean"}`                                                      |
-| `eui_64`        | No       | Derive the host part from the interface MAC (EUI-64) `{"type":"boolean"}`                                                |
-| `from_pool`     | No       | IPv6 pool name to take the prefix from `{"type":"string"}`                                                               |
-| `no_dad`        | No       | Skip Duplicate Address Detection for this address `{"type":"boolean"}`                                                   |
-| `comment`       | No       | `{"type":"string"}`                                                                                                      |
-| `disabled`      | No       | `{"default":false,"type":"boolean"}`                                                                                     |
-| `allow_overlap` | No       | Bypass the duplicate/overlap guard to add a secondary address in an existing prefix `{"default":false,"type":"boolean"}` |
+| Parameter          | Required | Definition                                                                                                               |
+| ------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `auto_link_local`  | No       | `{"type":"boolean"}`                                                                                                     |
+| `from_pool_policy` | No       | `{"type":"string","enum":["recommended","strict","without-acquire"]}`                                                    |
+| `address`          | Yes      | IPv6 address with prefix, e.g. '2001:db8::1/64' `{"type":"string"}`                                                      |
+| `interface`        | Yes      | `{"type":"string"}`                                                                                                      |
+| `advertise`        | No       | Advertise the prefix via Router Advertisements `{"type":"boolean"}`                                                      |
+| `eui_64`           | No       | Derive the host part from the interface MAC (EUI-64) `{"type":"boolean"}`                                                |
+| `from_pool`        | No       | IPv6 pool name to take the prefix from `{"type":"string"}`                                                               |
+| `no_dad`           | No       | Skip Duplicate Address Detection for this address `{"type":"boolean"}`                                                   |
+| `comment`          | No       | `{"type":"string"}`                                                                                                      |
+| `disabled`         | No       | `{"default":false,"type":"boolean"}`                                                                                     |
+| `allow_overlap`    | No       | Bypass the duplicate/overlap guard to add a secondary address in an existing prefix `{"default":false,"type":"boolean"}` |
 
 ## list_ipv6_addresses
 

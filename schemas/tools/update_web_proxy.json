@@ -3,13 +3,81 @@
   "title": "update_web_proxy",
   "type": "object",
   "properties": {
+    "cache_administrator": {
+      "type": "string",
+      "minLength": 1
+    },
+    "cache_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "max_fresh_time": {
+      "type": "string",
+      "minLength": 1
+    },
+    "always_from_cache": {
+      "type": "boolean"
+    },
+    "cache_on_disk": {
+      "type": "boolean"
+    },
+    "serialize_connections": {
+      "type": "boolean"
+    },
+    "parent_proxy": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "ipv4",
+          "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+        },
+        {
+          "type": "string",
+          "format": "ipv6",
+          "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+        }
+      ]
+    },
+    "parent_proxy_port": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 65535
+    },
+    "cache_hit_dscp": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 63
+    },
+    "max_cache_object_size": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "max_client_connections": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "max_server_connections": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
     "enabled": {
       "type": "boolean"
     },
     "port": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 65535
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        {
+          "type": "string",
+          "pattern": "^\\d+(,\\d+)*$"
+        }
+      ]
     },
     "src_address": {
       "type": "string"

@@ -3,6 +3,13 @@
   "title": "add_ipv6_address",
   "type": "object",
   "properties": {
+    "auto_link_local": {
+      "type": "boolean"
+    },
+    "from_pool_policy": {
+      "type": "string",
+      "enum": ["recommended", "strict", "without-acquire"]
+    },
     "address": {
       "type": "string",
       "description": "IPv6 address with prefix, e.g. '2001:db8::1/64'"

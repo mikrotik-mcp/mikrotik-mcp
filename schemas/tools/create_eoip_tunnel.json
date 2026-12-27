@@ -3,6 +3,21 @@
   "title": "create_eoip_tunnel",
   "type": "object",
   "properties": {
+    "arp_accept": {
+      "type": "boolean"
+    },
+    "loop_protect": {
+      "type": "string",
+      "enum": ["default", "off", "on"]
+    },
+    "loop_protect_send_interval": {
+      "type": "string",
+      "minLength": 1
+    },
+    "loop_protect_disable_time": {
+      "type": "string",
+      "minLength": 1
+    },
     "name": {
       "type": "string",
       "pattern": "^\\S+$",
@@ -45,7 +60,17 @@
     },
     "dscp": {
       "description": "DSCP for encapsulated packets: 'inherit' or 0-63",
-      "type": "string"
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 63
+        },
+        {
+          "type": "string",
+          "pattern": "^(inherit|[0-9]|[1-5][0-9]|6[0-3])$"
+        }
+      ]
     },
     "mac_address": {
       "description": "MAC address of the EoIP interface",

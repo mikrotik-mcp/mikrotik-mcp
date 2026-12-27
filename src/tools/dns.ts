@@ -20,7 +20,11 @@ import {
   quoted,
 } from "../core/routeros";
 
+import { rowId } from "./_row-operation";
+
 interface AddDnsStaticArgs {
+  copy_from?: string;
+  place_before?: string;
   name?: string;
   type?: string;
   address?: string;
@@ -71,7 +75,10 @@ async function addDnsStatic(a: AddDnsStaticArgs, ctx: ToolContext): Promise<stri
   if (!selector) return "Error: Provide a DNS name or regexp.";
   ctx.info(`Adding static DNS entry: ${selector}`);
 
-  const cmd = new Cmd("/ip dns static add").opt("name", a.regexp ? undefined : a.name);
+  const cmd = new Cmd("/ip dns static add")
+    .opt("copy-from", a.copy_from)
+    .opt("place-before", a.place_before)
+    .opt("name", a.regexp ? undefined : a.name);
   cmd.opt("type", a.type);
   cmd.opt("address", a.address);
   cmd.opt("cname", a.cname);
@@ -328,7 +335,9 @@ export const dnsTools: ToolModule = [
       "To inspect existing records use list_dns_static. " +
       "Returns the created entry's full detail including its `.id`.",
     inputSchema: {
-      name: z.string(),
+      name: z.string().trim().min(1).optional(),
+      copy_from: rowId.optional(),
+      place_before: rowId.optional(),
       type: z
         .string()
         .optional()
@@ -352,7 +361,7 @@ export const dnsTools: ToolModule = [
       ttl: z.string().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
-      regexp: z.string().optional(),
+      regexp: z.string().trim().min(1).optional(),
     },
     handler: addDnsStatic,
   }),
@@ -605,7 +614,8 @@ export const dnsTools: ToolModule = [
       "use add_dns_static. " +
       "Returns the created entry's full detail including its `.id`.",
     inputSchema: {
-      regexp: z.string(),
+      regexp: z.string().trim().min(1),
+      place_before: rowId.optional(),
       address: z.string(),
       ttl: z.string().default("1d"),
       comment: z.string().optional(),
@@ -616,6 +626,7 @@ export const dnsTools: ToolModule = [
         {
           address: a.address,
           regexp: a.regexp,
+          place_before: a.place_before,
           ttl: a.ttl,
           comment: a.comment,
           disabled: a.disabled,

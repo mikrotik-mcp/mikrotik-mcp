@@ -130,6 +130,30 @@
       "description": "DSCP value 0-63",
       "type": "string"
     },
+    "in_bridge_port": {
+      "type": "string",
+      "minLength": 1
+    },
+    "in_bridge_port_list": {
+      "type": "string",
+      "minLength": 1
+    },
+    "out_bridge_port": {
+      "type": "string",
+      "minLength": 1
+    },
+    "out_bridge_port_list": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ingress_priority": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tos": {
+      "type": "string",
+      "minLength": 1
+    },
     "priority": {
       "description": "Match packet priority (queue/VLAN)",
       "type": "string"

@@ -39,7 +39,7 @@ ra_interval: min-max range, e.g. '3m20s-10m'.
 | `retransmit_interval`           | No       | `{"type":"string"}`                                                                       |
 | `managed_address_configuration` | No       | `{"type":"boolean"}`                                                                      |
 | `other_configuration`           | No       | `{"type":"boolean"}`                                                                      |
-| `advertise_dns`                 | No       | `{"type":"boolean"}`                                                                      |
+| `advertise_dns`                 | No       | `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","no","self"]}]}`             |
 | `advertise_mac_address`         | No       | `{"type":"boolean"}`                                                                      |
 | `dns`                           | No       | Recursive DNS servers advertised via RA (RDNSS), comma-separated IPv6 `{"type":"string"}` |
 | `comment`                       | No       | `{"type":"string"}`                                                                       |
@@ -74,6 +74,8 @@ Modify an existing IPv6 Neighbor Discovery / Router Advertisement configuration 
 
 | Parameter                       | Required | Definition                                                                                                                                                                                                                                                   |
 | ------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `interface`                     | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `pref64`                        | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
 | `unset`                         | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
 | `nd_id`                         | Yes      | Interface name (e.g. 'all', 'ether1') or '.id' `{"type":"string"}`                                                                                                                                                                                           |
 | `ra_interval`                   | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
@@ -86,7 +88,7 @@ Modify an existing IPv6 Neighbor Discovery / Router Advertisement configuration 
 | `retransmit_interval`           | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `managed_address_configuration` | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 | `other_configuration`           | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
-| `advertise_dns`                 | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `advertise_dns`                 | No       | `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","no","self"]}]}`                                                                                                                                                                                |
 | `advertise_mac_address`         | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 | `dns`                           | No       | Recursive DNS servers advertised via RA (RDNSS), comma-separated IPv6 `{"type":"string"}`                                                                                                                                                                    |
 | `comment`                       | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
@@ -112,15 +114,18 @@ Notes:
 autonomous: allow hosts to auto-configure addresses from this prefix (SLAAC, the A flag).
 prefix format: e.g. '2001:db8:1::/64'.
 
-| Parameter            | Required | Definition                                                      |
-| -------------------- | -------- | --------------------------------------------------------------- |
-| `prefix`             | Yes      | Prefix to advertise, e.g. '2001:db8:1::/64' `{"type":"string"}` |
-| `interface`          | No       | `{"type":"string"}`                                             |
-| `valid_lifetime`     | No       | `{"type":"string"}`                                             |
-| `preferred_lifetime` | No       | `{"type":"string"}`                                             |
-| `autonomous`         | No       | `{"type":"boolean"}`                                            |
-| `comment`            | No       | `{"type":"string"}`                                             |
-| `disabled`           | No       | `{"default":false,"type":"boolean"}`                            |
+| Parameter               | Required | Definition                                                      |
+| ----------------------- | -------- | --------------------------------------------------------------- |
+| `six_to_four_interface` | No       | `{"type":"string","minLength":1}`                               |
+| `on_link`               | No       | `{"type":"boolean"}`                                            |
+| `dhcp6_pd_preferred`    | No       | `{"type":"boolean"}`                                            |
+| `prefix`                | Yes      | Prefix to advertise, e.g. '2001:db8:1::/64' `{"type":"string"}` |
+| `interface`             | No       | `{"type":"string"}`                                             |
+| `valid_lifetime`        | No       | `{"type":"string"}`                                             |
+| `preferred_lifetime`    | No       | `{"type":"string"}`                                             |
+| `autonomous`            | No       | `{"type":"boolean"}`                                            |
+| `comment`               | No       | `{"type":"string"}`                                             |
+| `disabled`              | No       | `{"default":false,"type":"boolean"}`                            |
 
 ## list_ipv6_nd_prefixes
 

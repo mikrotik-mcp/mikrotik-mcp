@@ -5,7 +5,9 @@ import { routeDistance } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
+import { yesno, whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
+
+const DefaultRoute = z.union([z.boolean(), z.enum(["yes", "no", "special-classless"])]);
 
 export const ipDhcpClientTools: ToolModule = [
   defineTool({
@@ -63,6 +65,8 @@ export const ipDhcpClientTools: ToolModule = [
       "the received gateway; `use_peer_dns`/`use_peer_ntp` adopt the server's DNS/NTP. Returns the " +
       "created client's detail.",
     inputSchema: {
+      name: z.string().trim().min(1).optional(),
+
       default_route_tables: z.string().trim().min(1).optional(),
       check_gateway: z.enum(["none", "arp", "ping", "bfd"]).optional(),
       use_broadcast: z.enum(["always", "never", "both"]).optional(),
@@ -71,7 +75,9 @@ export const ipDhcpClientTools: ToolModule = [
       allow_reconfigure: z.boolean().optional(),
 
       interface: z.string().describe("Interface to run the DHCP client on, e.g. 'ether1'"),
-      add_default_route: z.boolean().default(true).describe("Install the received default gateway"),
+      add_default_route: DefaultRoute.default(true).describe(
+        "Install the received default gateway",
+      ),
       default_route_distance: routeDistance()
         .optional()
         .describe("Administrative distance of the installed default route"),
@@ -99,7 +105,13 @@ export const ipDhcpClientTools: ToolModule = [
       ctx.info(`Adding DHCP client on ${a.interface}`);
       const cmd = new Cmd("/ip dhcp-client add")
         .set("interface", a.interface)
-        .bool("add-default-route", a.add_default_route)
+        .opt("name", a.name)
+        .opt(
+          "add-default-route",
+          typeof a.add_default_route === "boolean"
+            ? yesno(a.add_default_route)
+            : a.add_default_route,
+        )
         .opt("default-route-distance", a.default_route_distance)
         .bool("use-peer-dns", a.use_peer_dns)
         .bool("use-peer-ntp", a.use_peer_ntp)
@@ -135,6 +147,8 @@ export const ipDhcpClientTools: ToolModule = [
       "`add_default_route`, `use_peer_dns`, `use_peer_ntp`, or `disabled`. No-ops if nothing is " +
       "supplied. Returns the updated detail.",
     inputSchema: {
+      name: z.string().trim().min(1).optional(),
+
       default_route_tables: z.string().trim().min(1).optional(),
       check_gateway: z.enum(["none", "arp", "ping", "bfd"]).optional(),
       use_broadcast: z.enum(["always", "never", "both"]).optional(),
@@ -143,7 +157,7 @@ export const ipDhcpClientTools: ToolModule = [
       allow_reconfigure: z.boolean().optional(),
 
       interface: z.string(),
-      add_default_route: z.boolean().optional(),
+      add_default_route: DefaultRoute.optional(),
       default_route_distance: routeDistance()
         .optional()
         .describe("Administrative distance of the installed default route"),
@@ -171,7 +185,13 @@ export const ipDhcpClientTools: ToolModule = [
       ctx.info(`Updating DHCP client on ${a.interface}`);
       const base = `/ip dhcp-client set [find interface=${quoted(a.interface)}]`;
       const cmd = new Cmd(base)
-        .bool("add-default-route", a.add_default_route)
+        .opt("name", a.name)
+        .opt(
+          "add-default-route",
+          typeof a.add_default_route === "boolean"
+            ? yesno(a.add_default_route)
+            : a.add_default_route,
+        )
         .opt("default-route-distance", a.default_route_distance)
         .bool("use-peer-dns", a.use_peer_dns)
         .bool("use-peer-ntp", a.use_peer_ntp)

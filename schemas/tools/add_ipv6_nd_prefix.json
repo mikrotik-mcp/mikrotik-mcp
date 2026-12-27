@@ -3,6 +3,16 @@
   "title": "add_ipv6_nd_prefix",
   "type": "object",
   "properties": {
+    "six_to_four_interface": {
+      "type": "string",
+      "minLength": 1
+    },
+    "on_link": {
+      "type": "boolean"
+    },
+    "dhcp6_pd_preferred": {
+      "type": "boolean"
+    },
     "prefix": {
       "type": "string",
       "description": "Prefix to advertise, e.g. '2001:db8:1::/64'"

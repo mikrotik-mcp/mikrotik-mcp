@@ -21,11 +21,56 @@
       "description": "Local endpoint address",
       "type": "string"
     },
+    "arp_accept": {
+      "type": "boolean"
+    },
+    "loop_protect": {
+      "type": "string",
+      "enum": ["default", "off", "on"]
+    },
+    "loop_protect_send_interval": {
+      "type": "string",
+      "minLength": 1
+    },
+    "loop_protect_disable_time": {
+      "type": "string",
+      "minLength": 1
+    },
+    "arp": {
+      "type": "string",
+      "enum": ["disabled", "enabled", "local-proxy-arp", "proxy-arp", "reply-only"]
+    },
+    "arp_timeout": {
+      "type": "string",
+      "minLength": 1
+    },
+    "mac_address": {
+      "type": "string",
+      "format": "mac",
+      "pattern": "^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+    },
     "tunnel_id": {
-      "description": "Required for eoipv6 (0-65535)",
       "type": "integer",
       "minimum": 0,
-      "maximum": 65535
+      "maximum": 65535,
+      "description": "Required for eoipv6 (0-65535)"
+    },
+    "dont_fragment": {
+      "type": "string",
+      "enum": ["inherit", "no"]
+    },
+    "dscp": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 63
+        },
+        {
+          "type": "string",
+          "pattern": "^(inherit|[0-9]|[1-5][0-9]|6[0-3])$"
+        }
+      ]
     },
     "keepalive": {
       "type": "string"

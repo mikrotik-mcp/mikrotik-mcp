@@ -16,13 +16,14 @@ export const ipv6PoolTools: ToolModule = [
       "from which smaller per-client prefix delegations are carved, typically used with " +
       "DHCPv6 prefix delegation (PD). " +
       "For IPv4 address pools use `create_ip_pool`. " +
-      "`prefix` is the overall block (e.g. `2001:db8::/48`); " +
+      "Use `prefix` for a static block (e.g. `2001:db8::/48`) or `from_pool` to acquire it dynamically. " +
       "`prefix_length` is the size of each carved delegation (e.g. 64) and must be " +
       "longer than the pool prefix length. " +
       "Returns the created pool's full detail including name and prefix configuration.",
     inputSchema: {
       name: z.string(),
-      prefix: z.string().describe("Overall block, e.g. '2001:db8::/48'"),
+      from_pool: z.string().trim().min(1).optional(),
+      prefix: z.cidrv6().optional().describe("Overall block, e.g. '2001:db8::/48'"),
       address_lists: z.string().trim().min(1).optional(),
       prefix_length: z
         .number()
@@ -33,10 +34,12 @@ export const ipv6PoolTools: ToolModule = [
       comment: z.string().optional(),
     },
     async handler(a, ctx) {
-      ctx.info(`Creating IPv6 pool: name=${a.name}, prefix=${a.prefix}`);
+      if (!a.prefix && !a.from_pool) return "Specify prefix or from_pool to create an IPv6 pool.";
+      ctx.info(`Creating IPv6 pool: name=${a.name}`);
       const cmd = new Cmd("/ipv6 pool add")
         .set("name", a.name)
-        .set("prefix", a.prefix)
+        .opt("prefix", a.prefix)
+        .opt("from-pool", a.from_pool)
         .set("prefix-length", a.prefix_length)
         .opt("address-lists", a.address_lists)
         .opt("comment", a.comment)
@@ -146,7 +149,8 @@ export const ipv6PoolTools: ToolModule = [
       unset: unsetProperties,
       name: z.string(),
       new_name: z.string().optional(),
-      prefix: z.string().optional(),
+      from_pool: z.string().trim().min(1).optional(),
+      prefix: z.cidrv6().optional(),
       address_lists: z.string().trim().min(1).optional(),
       prefix_length: z.number().int().min(1).max(128).optional(),
       comment: z.string().optional(),
@@ -158,6 +162,7 @@ export const ipv6PoolTools: ToolModule = [
       if (a.new_name) cmd.set("name", a.new_name);
       if (a.prefix) cmd.set("prefix", a.prefix);
       if (a.prefix_length !== undefined) cmd.set("prefix-length", a.prefix_length);
+      cmd.opt("from-pool", a.from_pool);
       cmd.opt("address-lists", a.address_lists);
       if (a.comment !== undefined) cmd.raw(`comment=${quoteValue(a.comment)}`);
 

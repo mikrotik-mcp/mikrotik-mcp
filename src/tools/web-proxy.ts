@@ -1,4 +1,5 @@
 /** RouterOS HTTP/HTTPS CONNECT web proxy and its ordered access policy. */
+import { portNumber } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import {
@@ -38,8 +39,33 @@ export const webProxyTools: ToolModule = [
       "configure IPv4/IPv6 input firewall rules and inspect web proxy access rules first. " +
       "The outgoing src_address can select existing source-based policy routing; verify the route and NAT separately.",
     inputSchema: {
+      cache_administrator: z.string().trim().min(1).optional(),
+      cache_path: z.string().trim().min(1).optional(),
+      max_fresh_time: z.string().trim().min(1).optional(),
+      always_from_cache: z.boolean().optional(),
+      cache_on_disk: z.boolean().optional(),
+      serialize_connections: z.boolean().optional(),
+      parent_proxy: z.union([z.ipv4(), z.ipv6()]).optional(),
+      parent_proxy_port: z.number().int().min(0).max(65535).optional(),
+      cache_hit_dscp: z.number().int().min(0).max(63).optional(),
+      max_cache_object_size: z.number().int().min(0).optional(),
+      max_client_connections: z.number().int().min(1).optional(),
+      max_server_connections: z.number().int().min(1).optional(),
+
       enabled: z.boolean().optional(),
-      port: z.number().int().min(1).max(65535).optional(),
+      port: z
+        .union([
+          portNumber(),
+          z
+            .string()
+            .regex(/^\d+(,\d+)*$/)
+            .refine(
+              (value) =>
+                value.split(",").every((port) => portNumber().safeParse(Number(port)).success),
+              "Expected a comma-separated list of ports from 1 to 65535",
+            ),
+        ])
+        .optional(),
       src_address: z.string().optional(),
       anonymous: z.boolean().optional(),
       max_cache_size: z.string().optional(),
@@ -57,6 +83,18 @@ export const webProxyTools: ToolModule = [
         .opt("port", a.port)
         .opt("src-address", a.src_address)
         .bool("anonymous", a.anonymous)
+        .opt("cache-administrator", a.cache_administrator)
+        .opt("cache-path", a.cache_path)
+        .opt("max-fresh-time", a.max_fresh_time)
+        .bool("always-from-cache", a.always_from_cache)
+        .bool("cache-on-disk", a.cache_on_disk)
+        .bool("serialize-connections", a.serialize_connections)
+        .opt("parent-proxy", a.parent_proxy)
+        .opt("parent-proxy-port", a.parent_proxy_port)
+        .opt("cache-hit-dscp", a.cache_hit_dscp)
+        .opt("max-cache-object-size", a.max_cache_object_size)
+        .opt("max-client-connections", a.max_client_connections)
+        .opt("max-server-connections", a.max_server_connections)
         .opt("max-cache-size", a.max_cache_size);
       if (cmd.build() === "/ip proxy set") return "No updates specified.";
       const result = await executeMikrotikCommand(cmd.build(), ctx);

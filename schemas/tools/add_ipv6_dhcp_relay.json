@@ -3,6 +3,18 @@
   "title": "add_ipv6_dhcp_relay",
   "type": "object",
   "properties": {
+    "dhcp_options": {
+      "type": "string",
+      "minLength": 1
+    },
+    "store_relayed_bindings": {
+      "type": "boolean"
+    },
+    "link_address": {
+      "type": "string",
+      "format": "ipv6",
+      "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+    },
     "name": {
       "type": "string"
     },

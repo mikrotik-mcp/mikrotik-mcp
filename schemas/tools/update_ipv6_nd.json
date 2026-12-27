@@ -3,6 +3,14 @@
   "title": "update_ipv6_nd",
   "type": "object",
   "properties": {
+    "interface": {
+      "type": "string",
+      "minLength": 1
+    },
+    "pref64": {
+      "type": "string",
+      "minLength": 1
+    },
     "unset": {
       "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
       "type": "array",
@@ -49,7 +57,15 @@
       "type": "boolean"
     },
     "advertise_dns": {
-      "type": "boolean"
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string",
+          "enum": ["yes", "no", "self"]
+        }
+      ]
     },
     "advertise_mac_address": {
       "type": "boolean"

@@ -65,7 +65,9 @@ Creates a static DNS record in `/ip dns static` — the local override table tha
 
 | Parameter         | Required | Definition                                                                                  |
 | ----------------- | -------- | ------------------------------------------------------------------------------------------- |
-| `name`            | Yes      | `{"type":"string"}`                                                                         |
+| `name`            | No       | `{"type":"string","minLength":1}`                                                           |
+| `copy_from`       | No       | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`           |
+| `place_before`    | No       | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`           |
 | `type`            | No       | Record type, e.g. "A", "AAAA", "CNAME", "NS", "FWD", "MX", "SRV", "TXT" `{"type":"string"}` |
 | `address`         | No       | `{"type":"string"}`                                                                         |
 | `cname`           | No       | `{"type":"string"}`                                                                         |
@@ -83,7 +85,7 @@ Creates a static DNS record in `/ip dns static` — the local override table tha
 | `ttl`             | No       | `{"type":"string"}`                                                                         |
 | `comment`         | No       | `{"type":"string"}`                                                                         |
 | `disabled`        | No       | `{"default":false,"type":"boolean"}`                                                        |
-| `regexp`          | No       | `{"type":"string"}`                                                                         |
+| `regexp`          | No       | `{"type":"string","minLength":1}`                                                           |
 
 ## list_dns_static
 
@@ -199,13 +201,14 @@ No tool-specific parameters.
 
 Creates a regexp-pattern static DNS record (`/ip dns static add`) that matches any hostname satisfying the given regular expression and resolves it to a fixed IP address (IPv4 or IPv6) — useful for wildcard domains, captive portals, or ad-blocking. Simplified interface requiring only `regexp` (RouterOS regex) and `address` (IPv4 or IPv6), plus optional `ttl` (default 1d), `comment`, and `disabled`. For full record-type support (CNAME, MX, SRV, TXT) use add_dns_static. Returns the created entry's full detail including its `.id`.
 
-| Parameter  | Required | Definition                           |
-| ---------- | -------- | ------------------------------------ |
-| `regexp`   | Yes      | `{"type":"string"}`                  |
-| `address`  | Yes      | `{"type":"string"}`                  |
-| `ttl`      | No       | `{"default":"1d","type":"string"}`   |
-| `comment`  | No       | `{"type":"string"}`                  |
-| `disabled` | No       | `{"default":false,"type":"boolean"}` |
+| Parameter      | Required | Definition                                                                        |
+| -------------- | -------- | --------------------------------------------------------------------------------- |
+| `regexp`       | Yes      | `{"type":"string","minLength":1}`                                                 |
+| `place_before` | No       | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `address`      | Yes      | `{"type":"string"}`                                                               |
+| `ttl`          | No       | `{"default":"1d","type":"string"}`                                                |
+| `comment`      | No       | `{"type":"string"}`                                                               |
+| `disabled`     | No       | `{"default":false,"type":"boolean"}`                                              |
 
 ## test_doh_endpoint
 

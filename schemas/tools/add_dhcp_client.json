@@ -3,6 +3,10 @@
   "title": "add_dhcp_client",
   "type": "object",
   "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
     "default_route_tables": {
       "type": "string",
       "minLength": 1
@@ -35,7 +39,15 @@
     "add_default_route": {
       "default": true,
       "description": "Install the received default gateway",
-      "type": "boolean"
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string",
+          "enum": ["yes", "no", "special-classless"]
+        }
+      ]
     },
     "default_route_distance": {
       "description": "Administrative distance of the installed default route",

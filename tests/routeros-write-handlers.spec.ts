@@ -198,6 +198,8 @@ const cases = moduleCatalog.flatMap((module) => {
     const args = argsFor(tool.inputSchema);
     if (!args) return [];
     if (tool.name === "update_igmp_proxy_mfc") args.disabled = true;
+    if (tool.name === "create_ipv6_pool") args.prefix = "2001:db8::/48";
+    if (tool.name === "add_dns_static") args.name = "router.test";
     return [
       {
         name: tool.name,

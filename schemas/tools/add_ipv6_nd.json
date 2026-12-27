@@ -47,7 +47,15 @@
       "type": "boolean"
     },
     "advertise_dns": {
-      "type": "boolean"
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string",
+          "enum": ["yes", "no", "self"]
+        }
+      ]
     },
     "advertise_mac_address": {
       "type": "boolean"

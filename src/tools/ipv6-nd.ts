@@ -14,6 +14,20 @@ import {
   quoted,
 } from "../core/routeros";
 
+const AdvertiseDns = z.union([z.boolean(), z.enum(["yes", "no", "self"])]);
+const Pref64 = z
+  .string()
+  .trim()
+  .min(1)
+  .refine(
+    (value) =>
+      value
+        .split(",")
+        .every(
+          (prefix) => z.cidrv6().safeParse(prefix).success && /\/(32|40|48|56|64|96)$/.test(prefix),
+        ),
+    "Expected comma-separated IPv6 prefixes with length 32, 40, 48, 56, 64 or 96",
+  );
 const RaPreference = z.enum(["low", "medium", "high"]);
 
 export const ipv6NdTools: ToolModule = [
@@ -35,7 +49,7 @@ export const ipv6NdTools: ToolModule = [
       "    other_configuration (O flag): tell hosts to use DHCPv6 for other info (e.g. DNS).\n" +
       "    ra_interval: min-max range, e.g. '3m20s-10m'.",
     inputSchema: {
-      pref64: z.string().trim().min(1).optional(),
+      pref64: Pref64.optional(),
 
       interface: z.string(),
       ra_interval: z.string().optional().describe("RA min-max interval range, e.g. '3m20s-10m'"),
@@ -48,7 +62,7 @@ export const ipv6NdTools: ToolModule = [
       retransmit_interval: z.string().optional(),
       managed_address_configuration: z.boolean().optional(),
       other_configuration: z.boolean().optional(),
-      advertise_dns: z.boolean().optional(),
+      advertise_dns: AdvertiseDns.optional(),
       advertise_mac_address: z.boolean().optional(),
       dns: z
         .string()
@@ -71,7 +85,10 @@ export const ipv6NdTools: ToolModule = [
         .opt("retransmit-interval", a.retransmit_interval)
         .bool("managed-address-configuration", a.managed_address_configuration)
         .bool("other-configuration", a.other_configuration)
-        .bool("advertise-dns", a.advertise_dns)
+        .opt(
+          "advertise-dns",
+          typeof a.advertise_dns === "boolean" ? yesno(a.advertise_dns) : a.advertise_dns,
+        )
         .bool("advertise-mac-address", a.advertise_mac_address)
         .opt("dns", a.dns)
         .opt("pref64", a.pref64)
@@ -164,6 +181,9 @@ export const ipv6NdTools: ToolModule = [
       "For changes to advertised prefixes use add_ipv6_nd_prefix or remove_ipv6_nd_prefix. " +
       "Returns the updated entry's full detail.",
     inputSchema: {
+      interface: z.string().trim().min(1).optional(),
+      pref64: Pref64.optional(),
+
       unset: unsetProperties,
       nd_id: z.string().describe("Interface name (e.g. 'all', 'ether1') or '.id'"),
       ra_interval: z.string().optional(),
@@ -176,7 +196,7 @@ export const ipv6NdTools: ToolModule = [
       retransmit_interval: z.string().optional(),
       managed_address_configuration: z.boolean().optional(),
       other_configuration: z.boolean().optional(),
-      advertise_dns: z.boolean().optional(),
+      advertise_dns: AdvertiseDns.optional(),
       advertise_mac_address: z.boolean().optional(),
       dns: z
         .string()
@@ -192,6 +212,8 @@ export const ipv6NdTools: ToolModule = [
         : `interface=${quoted(a.nd_id)}`;
       const base = `/ipv6 nd set [find ${selector}]`;
       const cmd = new Cmd(base)
+        .opt("interface", a.interface)
+        .opt("pref64", a.pref64)
         .opt("ra-interval", a.ra_interval)
         .opt("ra-delay", a.ra_delay)
         .opt("ra-lifetime", a.ra_lifetime)
@@ -202,7 +224,10 @@ export const ipv6NdTools: ToolModule = [
         .opt("retransmit-interval", a.retransmit_interval)
         .bool("managed-address-configuration", a.managed_address_configuration)
         .bool("other-configuration", a.other_configuration)
-        .bool("advertise-dns", a.advertise_dns)
+        .opt(
+          "advertise-dns",
+          typeof a.advertise_dns === "boolean" ? yesno(a.advertise_dns) : a.advertise_dns,
+        )
         .bool("advertise-mac-address", a.advertise_mac_address)
         .opt("dns", a.dns);
       if (a.comment !== undefined) cmd.raw(`comment=${quoteValue(a.comment)}`);
@@ -213,7 +238,12 @@ export const ipv6NdTools: ToolModule = [
 
       const result = await executeMikrotikCommand(built, ctx);
       if (looksLikeError(result)) return `Failed to update IPv6 ND config: ${result}`;
-      const details = await executeMikrotikCommand(`/ipv6 nd print detail where ${selector}`, ctx);
+      const readSelector =
+        a.interface && !a.nd_id.startsWith("*") ? `interface=${quoted(a.interface)}` : selector;
+      const details = await executeMikrotikCommand(
+        `/ipv6 nd print detail where ${readSelector}`,
+        ctx,
+      );
       return `IPv6 ND config updated successfully:\n\n${details}`;
     },
   }),
@@ -265,6 +295,10 @@ export const ipv6NdTools: ToolModule = [
       "    autonomous: allow hosts to auto-configure addresses from this prefix (SLAAC, the A flag).\n" +
       "    prefix format: e.g. '2001:db8:1::/64'.",
     inputSchema: {
+      six_to_four_interface: z.string().trim().min(1).optional(),
+      on_link: z.boolean().optional(),
+      dhcp6_pd_preferred: z.boolean().optional(),
+
       prefix: z.string().describe("Prefix to advertise, e.g. '2001:db8:1::/64'"),
       interface: z.string().optional(),
       valid_lifetime: z.string().optional(),
@@ -280,6 +314,9 @@ export const ipv6NdTools: ToolModule = [
         .opt("interface", a.interface)
         .opt("valid-lifetime", a.valid_lifetime)
         .opt("preferred-lifetime", a.preferred_lifetime)
+        .opt("6to4-interface", a.six_to_four_interface)
+        .bool("on-link", a.on_link)
+        .bool("dhcp6-pd-preferred", a.dhcp6_pd_preferred)
         .bool("autonomous", a.autonomous)
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)

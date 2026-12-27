@@ -6,6 +6,7 @@
  * lifecycle and follows the canonical tool-module pattern (see `vlan.ts`).
  */
 import { cliOptions } from "./_cli-options";
+import { redactSecrets } from "../utils/redact-secrets";
 import { z } from "zod";
 import { interfaceName, mtuBytes, portNumber, unsetProperties, vlanId } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
@@ -13,8 +14,8 @@ import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/
 import type { ToolModule } from "../core/registry";
 import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
 
-const DontFragment = z.enum(["inherit", "no"]);
-const Arp = z.enum(["disabled", "enabled", "local-proxy-arp", "proxy-arp", "reply-only"]);
+import { Arp, DontFragment, TunnelDscp, bridgePortFields, eoipOptions } from "./_tunnel-options";
+
 const VtepsIpVersion = z.enum(["ipv4", "ipv6"]);
 
 const vxlanOptions = cliOptions({
@@ -27,10 +28,7 @@ const vxlanOptions = cliOptions({
   hw: z.boolean(),
   bridge: z.string().trim().min(1),
   "bridge-pvid": vlanId(),
-  "arp-accept": z.boolean(),
-  "loop-protect": z.enum(["default", "off", "on"]),
-  "loop-protect-send-interval": z.string().trim().min(1),
-  "loop-protect-disable-time": z.string().trim().min(1),
+  ...bridgePortFields,
 });
 
 export const tunnelTools: ToolModule = [
@@ -59,7 +57,7 @@ export const tunnelTools: ToolModule = [
         .string()
         .optional()
         .describe("Pre-shared key to auto-create an IPsec policy securing the tunnel"),
-      dscp: z.string().optional().describe("DSCP for encapsulated packets: 'inherit' or 0-63"),
+      dscp: TunnelDscp.optional().describe("DSCP for encapsulated packets: 'inherit' or 0-63"),
       mtu: mtuBytes().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
@@ -82,14 +80,14 @@ export const tunnelTools: ToolModule = [
         .build();
 
       const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to create GRE tunnel: ${result}`;
+      if (looksLikeError(result)) return `Failed to create GRE tunnel: ${redactSecrets(result)}`;
 
       const details = await executeMikrotikCommand(
         `/interface gre print detail where name=${quoted(a.name)}`,
         ctx,
       );
       return details.trim()
-        ? `GRE tunnel created successfully:\n\n${details}`
+        ? `GRE tunnel created successfully:\n\n${redactSecrets(details)}`
         : "GRE tunnel creation completed but unable to verify.";
     },
   }),
@@ -119,7 +117,7 @@ export const tunnelTools: ToolModule = [
       );
       return isEmpty(result)
         ? "No GRE tunnels found matching the criteria."
-        : `GRE TUNNELS:\n\n${result}`;
+        : `GRE TUNNELS:\n\n${redactSecrets(result)}`;
     },
   }),
 
@@ -142,7 +140,7 @@ export const tunnelTools: ToolModule = [
       );
       return isEmpty(result)
         ? `GRE tunnel '${a.name}' not found.`
-        : `GRE TUNNEL DETAILS:\n\n${result}`;
+        : `GRE TUNNEL DETAILS:\n\n${redactSecrets(result)}`;
     },
   }),
 
@@ -170,7 +168,7 @@ export const tunnelTools: ToolModule = [
         .string()
         .optional()
         .describe("Pre-shared key to auto-create an IPsec policy securing the tunnel"),
-      dscp: z.string().optional().describe("DSCP for encapsulated packets: 'inherit' or 0-63"),
+      dscp: TunnelDscp.optional().describe("DSCP for encapsulated packets: 'inherit' or 0-63"),
       mtu: mtuBytes().optional().describe("Tunnel MTU in bytes, e.g. 1476"),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
@@ -199,7 +197,7 @@ export const tunnelTools: ToolModule = [
       }
 
       const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to update GRE tunnel: ${result}`;
+      if (looksLikeError(result)) return `Failed to update GRE tunnel: ${redactSecrets(result)}`;
 
       const finalName = a.new_name ?? a.name;
       const details = await executeMikrotikCommand(
@@ -208,7 +206,7 @@ export const tunnelTools: ToolModule = [
       );
       return isEmpty(details)
         ? `GRE tunnel '${a.name}' not found.`
-        : `GRE tunnel updated successfully:\n\n${details}`;
+        : `GRE tunnel updated successfully:\n\n${redactSecrets(details)}`;
     },
   }),
 
@@ -234,7 +232,7 @@ export const tunnelTools: ToolModule = [
         `/interface gre remove [find name=${quoted(a.name)}]`,
         ctx,
       );
-      if (looksLikeError(result)) return `Failed to remove GRE tunnel: ${result}`;
+      if (looksLikeError(result)) return `Failed to remove GRE tunnel: ${redactSecrets(result)}`;
       return `GRE tunnel '${a.name}' removed successfully.`;
     },
   }),
@@ -263,7 +261,7 @@ export const tunnelTools: ToolModule = [
         .string()
         .optional()
         .describe("Pre-shared key to auto-create an IPsec policy securing the tunnel"),
-      dscp: z.string().optional().describe("DSCP for encapsulated packets: 'inherit' or 0-63"),
+      dscp: TunnelDscp.optional().describe("DSCP for encapsulated packets: 'inherit' or 0-63"),
       mtu: mtuBytes().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
@@ -286,14 +284,14 @@ export const tunnelTools: ToolModule = [
         .build();
 
       const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to create IPIP tunnel: ${result}`;
+      if (looksLikeError(result)) return `Failed to create IPIP tunnel: ${redactSecrets(result)}`;
 
       const details = await executeMikrotikCommand(
         `/interface ipip print detail where name=${quoted(a.name)}`,
         ctx,
       );
       return details.trim()
-        ? `IPIP tunnel created successfully:\n\n${details}`
+        ? `IPIP tunnel created successfully:\n\n${redactSecrets(details)}`
         : "IPIP tunnel creation completed but unable to verify.";
     },
   }),
@@ -323,7 +321,7 @@ export const tunnelTools: ToolModule = [
       );
       return isEmpty(result)
         ? "No IPIP tunnels found matching the criteria."
-        : `IPIP TUNNELS:\n\n${result}`;
+        : `IPIP TUNNELS:\n\n${redactSecrets(result)}`;
     },
   }),
 
@@ -346,7 +344,7 @@ export const tunnelTools: ToolModule = [
       );
       return isEmpty(result)
         ? `IPIP tunnel '${a.name}' not found.`
-        : `IPIP TUNNEL DETAILS:\n\n${result}`;
+        : `IPIP TUNNEL DETAILS:\n\n${redactSecrets(result)}`;
     },
   }),
 
@@ -368,7 +366,7 @@ export const tunnelTools: ToolModule = [
       clamp_tcp_mss: z.boolean().optional().describe("Clamp TCP MSS to the tunnel MTU"),
       allow_fast_path: z.boolean().optional().describe("Allow FastPath processing for this tunnel"),
       ipsec_secret: z.string().optional().describe("Pre-shared key for IPsec policy"),
-      dscp: z.string().optional().describe("DSCP for encapsulated packets: 'inherit' or 0-63"),
+      dscp: TunnelDscp.optional().describe("DSCP for encapsulated packets: 'inherit' or 0-63"),
       mtu: mtuBytes().optional().describe("Tunnel MTU in bytes"),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
@@ -397,7 +395,7 @@ export const tunnelTools: ToolModule = [
       }
 
       const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to update IPIP tunnel: ${result}`;
+      if (looksLikeError(result)) return `Failed to update IPIP tunnel: ${redactSecrets(result)}`;
 
       const finalName = a.new_name ?? a.name;
       const details = await executeMikrotikCommand(
@@ -406,7 +404,7 @@ export const tunnelTools: ToolModule = [
       );
       return isEmpty(details)
         ? `IPIP tunnel '${a.name}' not found.`
-        : `IPIP tunnel updated successfully:\n\n${details}`;
+        : `IPIP tunnel updated successfully:\n\n${redactSecrets(details)}`;
     },
   }),
 
@@ -432,7 +430,7 @@ export const tunnelTools: ToolModule = [
         `/interface ipip remove [find name=${quoted(a.name)}]`,
         ctx,
       );
-      if (looksLikeError(result)) return `Failed to remove IPIP tunnel: ${result}`;
+      if (looksLikeError(result)) return `Failed to remove IPIP tunnel: ${redactSecrets(result)}`;
       return `IPIP tunnel '${a.name}' removed successfully.`;
     },
   }),
@@ -451,6 +449,7 @@ export const tunnelTools: ToolModule = [
       " Keepalive format: '<interval>,<retries>', e.g. '10s,3'." +
       " Returns the created interface detail including name, remote-address, tunnel-id, and run-time status.",
     inputSchema: {
+      ...eoipOptions.schema,
       name: interfaceName("Name for the new EoIP tunnel interface, e.g. 'eoip-to-hq'"),
       remote_address: z.string().describe("Remote endpoint IP address"),
       tunnel_id: z
@@ -468,7 +467,7 @@ export const tunnelTools: ToolModule = [
         .string()
         .optional()
         .describe("Pre-shared key to auto-create an IPsec policy securing the tunnel"),
-      dscp: z.string().optional().describe("DSCP for encapsulated packets: 'inherit' or 0-63"),
+      dscp: TunnelDscp.optional().describe("DSCP for encapsulated packets: 'inherit' or 0-63"),
       mac_address: z.string().optional().describe("MAC address of the EoIP interface"),
       arp: Arp.optional().describe("Address Resolution Protocol mode for the interface"),
       arp_timeout: z.string().optional().describe("ARP entry timeout, e.g. '30s' or 'auto'"),
@@ -480,7 +479,7 @@ export const tunnelTools: ToolModule = [
       ctx.info(
         `Creating EoIP tunnel: name=${a.name}, remote_address=${a.remote_address}, tunnel_id=${a.tunnel_id}`,
       );
-      const cmd = new Cmd("/interface eoip add")
+      const builder = new Cmd("/interface eoip add")
         .set("name", a.name)
         .set("remote-address", a.remote_address)
         .set("tunnel-id", a.tunnel_id)
@@ -496,18 +495,18 @@ export const tunnelTools: ToolModule = [
         .opt("arp-timeout", a.arp_timeout)
         .opt("mtu", a.mtu)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
+        .flag("disabled", a.disabled);
+      const cmd = eoipOptions.append(builder, a).build();
 
       const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to create EoIP tunnel: ${result}`;
+      if (looksLikeError(result)) return `Failed to create EoIP tunnel: ${redactSecrets(result)}`;
 
       const details = await executeMikrotikCommand(
         `/interface eoip print detail where name=${quoted(a.name)}`,
         ctx,
       );
       return details.trim()
-        ? `EoIP tunnel created successfully:\n\n${details}`
+        ? `EoIP tunnel created successfully:\n\n${redactSecrets(details)}`
         : "EoIP tunnel creation completed but unable to verify.";
     },
   }),
@@ -537,7 +536,7 @@ export const tunnelTools: ToolModule = [
       );
       return isEmpty(result)
         ? "No EoIP tunnels found matching the criteria."
-        : `EOIP TUNNELS:\n\n${result}`;
+        : `EOIP TUNNELS:\n\n${redactSecrets(result)}`;
     },
   }),
 
@@ -560,7 +559,7 @@ export const tunnelTools: ToolModule = [
       );
       return isEmpty(result)
         ? `EoIP tunnel '${a.name}' not found.`
-        : `EOIP TUNNEL DETAILS:\n\n${result}`;
+        : `EOIP TUNNEL DETAILS:\n\n${redactSecrets(result)}`;
     },
   }),
 
@@ -573,6 +572,7 @@ export const tunnelTools: ToolModule = [
       "change MTU, tunnel-id, allow-fast-path, keepalive, local/remote address, clamp-tcp-mss, " +
       "dont-fragment, dscp, ipsec-secret, mac-address, arp, comment, or disabled state.",
     inputSchema: {
+      ...eoipOptions.schema,
       name: z.string().describe("Current name of the EoIP tunnel interface to update"),
       new_name: interfaceName("Optional new name for the EoIP tunnel interface").optional(),
       remote_address: z.string().optional(),
@@ -583,7 +583,7 @@ export const tunnelTools: ToolModule = [
       clamp_tcp_mss: z.boolean().optional(),
       allow_fast_path: z.boolean().optional(),
       ipsec_secret: z.string().optional(),
-      dscp: z.string().optional(),
+      dscp: TunnelDscp.optional(),
       mac_address: z.string().optional(),
       arp: Arp.optional(),
       arp_timeout: z.string().optional(),
@@ -594,7 +594,7 @@ export const tunnelTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Updating EoIP tunnel: name=${a.name}`);
-      const cmd = new Cmd(`/interface eoip set [find name=${quoted(a.name)}]`)
+      const builder = new Cmd(`/interface eoip set [find name=${quoted(a.name)}]`)
         .opt("name", a.new_name)
         .opt("remote-address", a.remote_address)
         .opt("tunnel-id", a.tunnel_id)
@@ -611,15 +611,15 @@ export const tunnelTools: ToolModule = [
         .opt("mtu", a.mtu)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled)
-        .unset(a.unset)
-        .build();
+        .unset(a.unset);
+      const cmd = eoipOptions.append(builder, a).build();
 
       if (cmd === `/interface eoip set [find name=${quoted(a.name)}]`) {
         return "No updates specified.";
       }
 
       const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to update EoIP tunnel: ${result}`;
+      if (looksLikeError(result)) return `Failed to update EoIP tunnel: ${redactSecrets(result)}`;
 
       const finalName = a.new_name ?? a.name;
       const details = await executeMikrotikCommand(
@@ -628,7 +628,7 @@ export const tunnelTools: ToolModule = [
       );
       return isEmpty(details)
         ? `EoIP tunnel '${a.name}' not found.`
-        : `EoIP tunnel updated successfully:\n\n${details}`;
+        : `EoIP tunnel updated successfully:\n\n${redactSecrets(details)}`;
     },
   }),
 
@@ -654,7 +654,7 @@ export const tunnelTools: ToolModule = [
         `/interface eoip remove [find name=${quoted(a.name)}]`,
         ctx,
       );
-      if (looksLikeError(result)) return `Failed to remove EoIP tunnel: ${result}`;
+      if (looksLikeError(result)) return `Failed to remove EoIP tunnel: ${redactSecrets(result)}`;
       return `EoIP tunnel '${a.name}' removed successfully.`;
     },
   }),

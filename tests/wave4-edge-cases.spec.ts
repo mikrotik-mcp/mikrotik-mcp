@@ -402,7 +402,7 @@ describe("Corner-cases: specialized logic, quoting, unset, renames, and short-ci
       } as never,
       ctx,
     );
-    expect(command.mock.calls[0]?.[0]).not.toContain("tunnel-id");
+    expect(command).not.toHaveBeenCalled();
 
     command.mockReset();
     command.mockResolvedValueOnce("").mockResolvedValueOnce('name="e1"');

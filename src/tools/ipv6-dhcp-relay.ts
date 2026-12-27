@@ -20,6 +20,10 @@ export const ipv6DhcpRelayTools: ToolModule = [
       "    dhcp_server: comma-separated IPv6 address(es) of upstream DHCPv6 servers.\n" +
       "    interface: the interface facing the DHCPv6 clients.",
     inputSchema: {
+      dhcp_options: z.string().trim().min(1).optional(),
+      store_relayed_bindings: z.boolean().optional(),
+      link_address: z.ipv6().optional(),
+
       name: z.string(),
       interface: z.string().describe("Interface facing the DHCPv6 clients"),
       dhcp_server: z.string().describe("Comma-separated upstream DHCPv6 server IPv6 address(es)"),
@@ -35,6 +39,9 @@ export const ipv6DhcpRelayTools: ToolModule = [
         .set("name", a.name)
         .set("interface", a.interface)
         .set("dhcp-server", a.dhcp_server)
+        .opt("dhcp-options", a.dhcp_options)
+        .bool("store-relayed-bindings", a.store_relayed_bindings)
+        .opt("link-address", a.link_address)
         .opt("delay-threshold", a.delay_threshold ?? a.delay_time)
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)

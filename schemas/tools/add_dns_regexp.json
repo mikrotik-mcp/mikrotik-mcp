@@ -4,7 +4,13 @@
   "type": "object",
   "properties": {
     "regexp": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
+    },
+    "place_before": {
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$",
+      "description": "Stable .id from a fresh listing"
     },
     "address": {
       "type": "string"

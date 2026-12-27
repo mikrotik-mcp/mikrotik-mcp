@@ -25,6 +25,9 @@ export const ipv6AddressTools: ToolModule = [
       "    eui_64: derive the host part from the interface MAC (modified EUI-64).\n" +
       "    advertise: include this prefix in Router Advertisements (ND).",
     inputSchema: {
+      auto_link_local: z.boolean().optional(),
+      from_pool_policy: z.enum(["recommended", "strict", "without-acquire"]).optional(),
+
       address: z.string().describe("IPv6 address with prefix, e.g. '2001:db8::1/64'"),
       interface: z.string(),
       advertise: z.boolean().optional().describe("Advertise the prefix via Router Advertisements"),
@@ -63,6 +66,8 @@ export const ipv6AddressTools: ToolModule = [
         .bool("advertise", a.advertise)
         .bool("eui-64", a.eui_64)
         .opt("from-pool", a.from_pool)
+        .bool("auto-link-local", a.auto_link_local)
+        .opt("from-pool-policy", a.from_pool_policy)
         .bool("no-dad", a.no_dad)
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)

@@ -3,6 +3,14 @@
   "title": "update_ipv6_settings",
   "type": "object",
   "properties": {
+    "disable_link_local_address": {
+      "type": "boolean"
+    },
+    "stale_neighbor_detect_interval": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
     "disable_ipv6": {
       "type": "boolean"
     },
@@ -40,7 +48,17 @@
     },
     "stale_neighbor_timeout": {
       "description": "Time a stale IPv6 neighbor entry is kept before revalidation (e.g. '60').",
-      "type": "string"
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "string",
+          "pattern": "^\\d+$"
+        }
+      ]
     },
     "multipath_hash_policy": {
       "description": "Hashing fields for ECMP multipath route selection: l3, l4, or l3-inner.",

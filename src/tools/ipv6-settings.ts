@@ -49,6 +49,9 @@ export const ipv6SettingsTools: ToolModule = [
       "    max_neighbor_entries: integer cap on the IPv6 neighbor cache.\n\n" +
       "Returns the updated `/ipv6 settings print` output on success.",
     inputSchema: {
+      disable_link_local_address: z.boolean().optional(),
+      stale_neighbor_detect_interval: z.number().int().min(0).optional(),
+
       disable_ipv6: z.boolean().optional(),
       forward: z.boolean().optional(),
       accept_redirects: AcceptMode.optional(),
@@ -73,7 +76,7 @@ export const ipv6SettingsTools: ToolModule = [
         .optional()
         .describe("Soft ceiling for the IPv6 neighbor cache before aggressive garbage collection."),
       stale_neighbor_timeout: z
-        .string()
+        .union([z.number().int().min(0), z.string().regex(/^\d+$/)])
         .optional()
         .describe("Time a stale IPv6 neighbor entry is kept before revalidation (e.g. '60')."),
       multipath_hash_policy: MultipathHashPolicy.optional().describe(
@@ -84,6 +87,8 @@ export const ipv6SettingsTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info("Updating IPv6 settings");
       const cmd = new Cmd("/ipv6 settings set")
+        .bool("disable-link-local-address", a.disable_link_local_address)
+        .opt("stale-neighbor-detect-interval", a.stale_neighbor_detect_interval)
         .bool("disable-ipv6", a.disable_ipv6)
         .bool("forward", a.forward)
         .opt("accept-redirects", a.accept_redirects)

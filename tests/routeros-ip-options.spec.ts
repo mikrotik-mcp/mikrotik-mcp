@@ -1,0 +1,132 @@
+import { beforeEach, expect, test, vi } from "vite-plus/test";
+import { z } from "zod";
+import { moduleCatalog } from "../src/tools";
+import type { ToolContext } from "../src/core/context";
+
+const command = vi.hoisted(() => vi.fn<(text: string) => Promise<string>>());
+vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: command }));
+vi.mock("../src/core/capability-cache", () => ({
+  getCapabilities: async () => ({ version: { major: 7, minor: 25, patch: 3 } }),
+}));
+const ctx: ToolContext = { device: "offline", info: vi.fn(), error: vi.fn() };
+const tools = new Map(moduleCatalog.flatMap((m) => m.tools).map((tool) => [tool.name, tool]));
+const parse = (name: string, data: Record<string, unknown>) =>
+  z.object(tools.get(name)!.inputSchema ?? {}).parse(data);
+const run = (name: string, data: Record<string, unknown>) =>
+  tools.get(name)!.handler(parse(name, data), ctx);
+const issued = () => command.mock.calls.map(([text]) => text).join("\n");
+beforeEach(() => {
+  command.mockReset().mockResolvedValue("1");
+});
+
+test("DHCP clients distinguish IPv4 classless routes from DHCPv6 information requests", async () => {
+  await run("set_dhcp_client", {
+    interface: "ether1",
+    name: "wan",
+    add_default_route: "special-classless",
+  });
+  expect(issued()).toContain("name=wan add-default-route=special-classless");
+  await run("set_dhcp_client", { interface: "ether1", add_default_route: false });
+  expect(issued()).toContain("add-default-route=no");
+  expect(() =>
+    parse("add_ipv6_dhcp_client", { interface: "ether1", add_default_route: "special-classless" }),
+  ).toThrow();
+  await run("add_ipv6_dhcp_client", {
+    interface: "ether1",
+    request: "info",
+    accept_prefix_without_address: false,
+  });
+  expect(issued()).toContain("request=info");
+  expect(issued()).toContain("accept-prefix-without-address=no");
+});
+
+test("ND reads back a moved interface and validates all advertised NAT64 prefixes", async () => {
+  const options = {
+    nd_id: "ether1",
+    interface: "bridge",
+    advertise_dns: "self",
+    pref64: "64:ff9b::/96,2001:db8::/32",
+  };
+  await run("update_ipv6_nd", options);
+  expect(issued()).toContain('set [find interface="ether1"] interface=bridge');
+  expect(issued()).toContain("advertise-dns=self");
+  expect(issued()).toContain("pref64=64:ff9b::/96,2001:db8::/32");
+  expect(issued()).toContain('print detail where interface="bridge"');
+  expect(() => parse("update_ipv6_nd", { ...options, pref64: "64:ff9b::/96,::/80" })).toThrow();
+  await run("add_ipv6_nd_prefix", {
+    prefix: "2001:db8::/64",
+    six_to_four_interface: "wan",
+    on_link: false,
+    dhcp6_pd_preferred: true,
+  });
+  expect(issued()).toContain("6to4-interface=wan on-link=no dhcp6-pd-preferred=yes");
+});
+
+test("IPv6 pool requires a static prefix or upstream pool", async () => {
+  const pool = { name: "lan", prefix_length: 64 };
+  await run("create_ipv6_pool", pool);
+  expect(command).not.toHaveBeenCalled();
+  await run("create_ipv6_pool", { ...pool, from_pool: "isp" });
+  expect(issued()).toContain("name=lan from-pool=isp prefix-length=64");
+  expect(issued()).not.toContain(" prefix=");
+});
+
+test("IPv6 tunnel checks type-specific inputs before writing and masks secrets", async () => {
+  const base = { name: "t1", type: "eoipv6", remote_address: "2001:db8::1" };
+  await run("create_ipv6_tunnel", base);
+  await run("create_ipv6_tunnel", { name: "g1", type: "gre6" });
+  await run("update_ipv6_tunnel", { name: "g1", type: "gre6", arp_accept: false });
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("").mockResolvedValueOnce('name=t1 ipsec-secret="secret value"');
+  const result = await run("create_ipv6_tunnel", {
+    ...base,
+    tunnel_id: 0,
+    arp_accept: false,
+    loop_protect: "on",
+    dscp: 0,
+    dont_fragment: "inherit",
+  });
+  for (const part of [
+    "tunnel-id=0",
+    "arp-accept=no",
+    "loop-protect=on",
+    "dscp=0",
+    "dont-fragment=inherit",
+  ])
+    expect(issued()).toContain(part);
+  expect(result).toContain('ipsec-secret="***"');
+  expect(result).not.toContain("secret value");
+  expect(() => parse("create_ipv6_tunnel", { ...base, dscp: 64 })).toThrow();
+});
+
+test("proxy accepts multiple listener ports and a disabled parent port while retaining the enable guard", async () => {
+  for (const port of ["0,80", "3128,", "80,65536", "1e3"])
+    expect(() => parse("update_web_proxy", { port })).toThrow();
+  await run("update_web_proxy", { port: "3128,8080", enabled: true });
+  expect(command).not.toHaveBeenCalled();
+  await run("update_web_proxy", {
+    port: "3128,8080",
+    parent_proxy_port: 0,
+    cache_hit_dscp: 0,
+    cache_on_disk: false,
+  });
+  for (const part of [
+    "port=3128,8080",
+    "parent-proxy-port=0",
+    "cache-hit-dscp=0",
+    "cache-on-disk=no",
+  ])
+    expect(issued()).toContain(part);
+});
+
+test("static DNS supports a regexp without a name and placement by stable ID", async () => {
+  await run("add_dns_static", {
+    regexp: "example",
+    address: "192.0.2.1",
+    place_before: "*B",
+    copy_from: "*A",
+  });
+  expect(issued()).toContain("copy-from=*A place-before=*B");
+  expect(issued()).toContain("regexp=example");
+  expect(issued()).not.toContain(" name=");
+});

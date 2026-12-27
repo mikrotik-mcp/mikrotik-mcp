@@ -193,6 +193,8 @@ export const dhcpTools: ToolModule = [
       "dns_servers, wins_servers, and ntp_servers accept arrays of IP address strings; dhcp_option accepts an array of DHCP option names. " +
       "Returns the created network entry's full detail.",
     inputSchema: {
+      ntp_none: z.boolean().optional(),
+
       network: z.string(),
       gateway: z.string(),
       netmask: z.string().optional(),
@@ -235,6 +237,7 @@ export const dhcpTools: ToolModule = [
         .opt("ntp-server", a.ntp_servers?.length ? a.ntp_servers.join(",") : undefined)
         .opt("dhcp-option", a.dhcp_option?.length ? a.dhcp_option.join(",") : undefined)
         .opt("dhcp-option-set", a.dhcp_option_set)
+        .bool("ntp-none", a.ntp_none)
         .bool("dns-none", a.dns_none)
         .bool("cmr-none", a.cmr_none)
         .opt("cmr-server", a.cmr_server)
@@ -486,6 +489,13 @@ export const dhcpTools: ToolModule = [
     description:
       "Change one static lease. Supply its current server and stable ID. Pin a dynamic lease first. Server is a selector only",
     fields: {
+      agent_circuit_id: z.string().trim().min(1).optional(),
+      agent_remote_id: z.string().trim().min(1).optional(),
+      dhcp_option: z.string().trim().min(1).optional(),
+      insert_queue_before: z.string().trim().min(1).optional(),
+      use_src_mac: z.boolean().optional(),
+      allow_dual_stack_queue: z.boolean().optional(),
+
       server: z.string().trim().min(1),
       address: z.ipv4().optional(),
       mac_address: z.mac().optional(),

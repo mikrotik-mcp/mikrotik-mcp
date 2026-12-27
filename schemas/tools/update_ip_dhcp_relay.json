@@ -3,6 +3,13 @@
   "title": "update_ip_dhcp_relay",
   "type": "object",
   "properties": {
+    "dhcp_server_vrf": {
+      "type": "string",
+      "minLength": 1
+    },
+    "local_address_as_src_ip": {
+      "type": "boolean"
+    },
     "name": {
       "type": "string"
     },

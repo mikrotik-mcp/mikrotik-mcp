@@ -38,25 +38,26 @@ Full detail for the DHCP client on an interface (`/ip dhcp-client print detail w
 
 Adds an IPv4 DHCP client on an interface (`/ip dhcp-client add`) so it obtains an address from an upstream DHCP server — the usual way to configure a WAN port. `add_default_route` installs the received gateway; `use_peer_dns`/`use_peer_ntp` adopt the server's DNS/NTP. Returns the created client's detail.
 
-| Parameter                | Required | Definition                                                                                            |
-| ------------------------ | -------- | ----------------------------------------------------------------------------------------------------- |
-| `default_route_tables`   | No       | `{"type":"string","minLength":1}`                                                                     |
-| `check_gateway`          | No       | `{"type":"string","enum":["none","arp","ping","bfd"]}`                                                |
-| `use_broadcast`          | No       | `{"type":"string","enum":["always","never","both"]}`                                                  |
-| `vlan_priority`          | No       | `{"type":"integer","minimum":0,"maximum":7}`                                                          |
-| `dscp`                   | No       | `{"type":"integer","minimum":0,"maximum":63}`                                                         |
-| `allow_reconfigure`      | No       | `{"type":"boolean"}`                                                                                  |
-| `interface`              | Yes      | Interface to run the DHCP client on, e.g. 'ether1' `{"type":"string"}`                                |
-| `add_default_route`      | No       | Install the received default gateway `{"default":true,"type":"boolean"}`                              |
-| `default_route_distance` | No       | Administrative distance of the installed default route `{"type":"integer","minimum":1,"maximum":255}` |
-| `use_peer_dns`           | No       | `{"default":true,"type":"boolean"}`                                                                   |
-| `use_peer_ntp`           | No       | `{"default":true,"type":"boolean"}`                                                                   |
-| `dhcp_options`           | No       | Comma-separated DHCP options to send, e.g. 'hostname,clientid' `{"type":"string"}`                    |
-| `client_id`              | No       | Override the DHCP client identifier sent to the server `{"type":"string"}`                            |
-| `host_name`              | No       | Host name sent to the DHCP server `{"type":"string"}`                                                 |
-| `script`                 | No       | Script run on lease bound/released `{"type":"string"}`                                                |
-| `disabled`               | No       | `{"default":false,"type":"boolean"}`                                                                  |
-| `comment`                | No       | `{"type":"string"}`                                                                                   |
+| Parameter                | Required | Definition                                                                                                                                     |
+| ------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                   | No       | `{"type":"string","minLength":1}`                                                                                                              |
+| `default_route_tables`   | No       | `{"type":"string","minLength":1}`                                                                                                              |
+| `check_gateway`          | No       | `{"type":"string","enum":["none","arp","ping","bfd"]}`                                                                                         |
+| `use_broadcast`          | No       | `{"type":"string","enum":["always","never","both"]}`                                                                                           |
+| `vlan_priority`          | No       | `{"type":"integer","minimum":0,"maximum":7}`                                                                                                   |
+| `dscp`                   | No       | `{"type":"integer","minimum":0,"maximum":63}`                                                                                                  |
+| `allow_reconfigure`      | No       | `{"type":"boolean"}`                                                                                                                           |
+| `interface`              | Yes      | Interface to run the DHCP client on, e.g. 'ether1' `{"type":"string"}`                                                                         |
+| `add_default_route`      | No       | Install the received default gateway `{"default":true,"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","no","special-classless"]}]}` |
+| `default_route_distance` | No       | Administrative distance of the installed default route `{"type":"integer","minimum":1,"maximum":255}`                                          |
+| `use_peer_dns`           | No       | `{"default":true,"type":"boolean"}`                                                                                                            |
+| `use_peer_ntp`           | No       | `{"default":true,"type":"boolean"}`                                                                                                            |
+| `dhcp_options`           | No       | Comma-separated DHCP options to send, e.g. 'hostname,clientid' `{"type":"string"}`                                                             |
+| `client_id`              | No       | Override the DHCP client identifier sent to the server `{"type":"string"}`                                                                     |
+| `host_name`              | No       | Host name sent to the DHCP server `{"type":"string"}`                                                                                          |
+| `script`                 | No       | Script run on lease bound/released `{"type":"string"}`                                                                                         |
+| `disabled`               | No       | `{"default":false,"type":"boolean"}`                                                                                                           |
+| `comment`                | No       | `{"type":"string"}`                                                                                                                            |
 
 ## set_dhcp_client
 
@@ -66,6 +67,7 @@ Updates the DHCP client on an interface (`/ip dhcp-client set [find interface=..
 
 | Parameter                | Required | Definition                                                                                            |
 | ------------------------ | -------- | ----------------------------------------------------------------------------------------------------- |
+| `name`                   | No       | `{"type":"string","minLength":1}`                                                                     |
 | `default_route_tables`   | No       | `{"type":"string","minLength":1}`                                                                     |
 | `check_gateway`          | No       | `{"type":"string","enum":["none","arp","ping","bfd"]}`                                                |
 | `use_broadcast`          | No       | `{"type":"string","enum":["always","never","both"]}`                                                  |
@@ -73,7 +75,7 @@ Updates the DHCP client on an interface (`/ip dhcp-client set [find interface=..
 | `dscp`                   | No       | `{"type":"integer","minimum":0,"maximum":63}`                                                         |
 | `allow_reconfigure`      | No       | `{"type":"boolean"}`                                                                                  |
 | `interface`              | Yes      | `{"type":"string"}`                                                                                   |
-| `add_default_route`      | No       | `{"type":"boolean"}`                                                                                  |
+| `add_default_route`      | No       | `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","no","special-classless"]}]}`            |
 | `default_route_distance` | No       | Administrative distance of the installed default route `{"type":"integer","minimum":1,"maximum":255}` |
 | `use_peer_dns`           | No       | `{"type":"boolean"}`                                                                                  |
 | `use_peer_ntp`           | No       | `{"type":"boolean"}`                                                                                  |

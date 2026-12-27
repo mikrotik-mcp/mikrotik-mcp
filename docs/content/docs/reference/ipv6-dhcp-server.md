@@ -101,18 +101,25 @@ iaid: Identity Association ID.
 server: target DHCPv6 server name, or 'all' to match any server.
 life_time: RouterOS duration string e.g. '1d', '12h'.
 
-| Parameter     | Required | Definition                                                   |
-| ------------- | -------- | ------------------------------------------------------------ |
-| `address`     | No       | Assigned IPv6 address, if any `{"type":"string"}`            |
-| `ia_type`     | No       | `{"type":"string","enum":["na","pd"]}`                       |
-| `prefix_pool` | No       | `{"type":"string","minLength":1}`                            |
-| `prefix`      | No       | Delegated prefix, e.g. '2001:db8:1::/64' `{"type":"string"}` |
-| `duid`        | Yes      | Client DUID the binding matches `{"type":"string"}`          |
-| `iaid`        | No       | Identity Association ID `{"type":"string"}`                  |
-| `server`      | No       | DHCPv6 server name, or 'all' `{"type":"string"}`             |
-| `life_time`   | No       | `{"type":"string"}`                                          |
-| `comment`     | No       | `{"type":"string"}`                                          |
-| `disabled`    | No       | `{"default":false,"type":"boolean"}`                         |
+| Parameter                | Required | Definition                                                   |
+| ------------------------ | -------- | ------------------------------------------------------------ |
+| `address_lists`          | No       | `{"type":"string","minLength":1}`                            |
+| `dhcp_option`            | No       | `{"type":"string","minLength":1}`                            |
+| `insert_queue_before`    | No       | `{"type":"string","minLength":1}`                            |
+| `parent_queue`           | No       | `{"type":"string","minLength":1}`                            |
+| `queue_type`             | No       | `{"type":"string","minLength":1}`                            |
+| `rate_limit`             | No       | `{"type":"string","minLength":1}`                            |
+| `allow_dual_stack_queue` | No       | `{"type":"boolean"}`                                         |
+| `address`                | No       | Assigned IPv6 address, if any `{"type":"string"}`            |
+| `ia_type`                | No       | `{"type":"string","enum":["na","pd"]}`                       |
+| `prefix_pool`            | No       | `{"type":"string","minLength":1}`                            |
+| `prefix`                 | No       | Delegated prefix, e.g. '2001:db8:1::/64' `{"type":"string"}` |
+| `duid`                   | Yes      | Client DUID the binding matches `{"type":"string"}`          |
+| `iaid`                   | No       | Identity Association ID `{"type":"string"}`                  |
+| `server`                 | No       | DHCPv6 server name, or 'all' `{"type":"string"}`             |
+| `life_time`              | No       | `{"type":"string"}`                                          |
+| `comment`                | No       | `{"type":"string"}`                                          |
+| `disabled`               | No       | `{"default":false,"type":"boolean"}`                         |
 
 ## list_ipv6_dhcp_bindings
 

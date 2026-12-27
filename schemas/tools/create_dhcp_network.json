@@ -3,6 +3,9 @@
   "title": "create_dhcp_network",
   "type": "object",
   "properties": {
+    "ntp_none": {
+      "type": "boolean"
+    },
     "network": {
       "type": "string"
     },

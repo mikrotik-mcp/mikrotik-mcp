@@ -13996,11 +13996,56 @@
             "description": "Local endpoint address",
             "type": "string"
           },
+          "arp_accept": {
+            "type": "boolean"
+          },
+          "loop_protect": {
+            "type": "string",
+            "enum": ["default", "off", "on"]
+          },
+          "loop_protect_send_interval": {
+            "type": "string",
+            "minLength": 1
+          },
+          "loop_protect_disable_time": {
+            "type": "string",
+            "minLength": 1
+          },
+          "arp": {
+            "type": "string",
+            "enum": ["disabled", "enabled", "local-proxy-arp", "proxy-arp", "reply-only"]
+          },
+          "arp_timeout": {
+            "type": "string",
+            "minLength": 1
+          },
+          "mac_address": {
+            "type": "string",
+            "format": "mac",
+            "pattern": "^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+          },
           "tunnel_id": {
-            "description": "Required for eoipv6 (0-65535)",
             "type": "integer",
             "minimum": 0,
-            "maximum": 65535
+            "maximum": 65535,
+            "description": "Required for eoipv6 (0-65535)"
+          },
+          "dont_fragment": {
+            "type": "string",
+            "enum": ["inherit", "no"]
+          },
+          "dscp": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 63
+              },
+              {
+                "type": "string",
+                "pattern": "^(inherit|[0-9]|[1-5][0-9]|6[0-3])$"
+              }
+            ]
           },
           "keepalive": {
             "type": "string"
@@ -14084,10 +14129,56 @@
           "local_address": {
             "type": "string"
           },
+          "arp_accept": {
+            "type": "boolean"
+          },
+          "loop_protect": {
+            "type": "string",
+            "enum": ["default", "off", "on"]
+          },
+          "loop_protect_send_interval": {
+            "type": "string",
+            "minLength": 1
+          },
+          "loop_protect_disable_time": {
+            "type": "string",
+            "minLength": 1
+          },
+          "arp": {
+            "type": "string",
+            "enum": ["disabled", "enabled", "local-proxy-arp", "proxy-arp", "reply-only"]
+          },
+          "arp_timeout": {
+            "type": "string",
+            "minLength": 1
+          },
+          "mac_address": {
+            "type": "string",
+            "format": "mac",
+            "pattern": "^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+          },
           "tunnel_id": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 65535
+            "maximum": 65535,
+            "description": "Required for eoipv6 (0-65535)"
+          },
+          "dont_fragment": {
+            "type": "string",
+            "enum": ["inherit", "no"]
+          },
+          "dscp": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 63
+              },
+              {
+                "type": "string",
+                "pattern": "^(inherit|[0-9]|[1-5][0-9]|6[0-3])$"
+              }
+            ]
           },
           "keepalive": {
             "type": "string"
@@ -23164,6 +23255,13 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "dhcp_server_vrf": {
+            "type": "string",
+            "minLength": 1
+          },
+          "local_address_as_src_ip": {
+            "type": "boolean"
+          },
           "name": {
             "type": "string",
             "description": "Relay instance name"
@@ -23236,6 +23334,13 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "dhcp_server_vrf": {
+            "type": "string",
+            "minLength": 1
+          },
+          "local_address_as_src_ip": {
+            "type": "boolean"
+          },
           "name": {
             "type": "string"
           },
@@ -25408,6 +25513,9 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "ntp_none": {
+            "type": "boolean"
+          },
           "network": {
             "type": "string"
           },
@@ -25712,6 +25820,28 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "agent_circuit_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "agent_remote_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "dhcp_option": {
+            "type": "string",
+            "minLength": 1
+          },
+          "insert_queue_before": {
+            "type": "string",
+            "minLength": 1
+          },
+          "use_src_mac": {
+            "type": "boolean"
+          },
+          "allow_dual_stack_queue": {
+            "type": "boolean"
+          },
           "server": {
             "type": "string",
             "minLength": 1
@@ -25851,6 +25981,10 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
           "default_route_tables": {
             "type": "string",
             "minLength": 1
@@ -25883,7 +26017,15 @@
           "add_default_route": {
             "default": true,
             "description": "Install the received default gateway",
-            "type": "boolean"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no", "special-classless"]
+              }
+            ]
           },
           "default_route_distance": {
             "description": "Administrative distance of the installed default route",
@@ -25940,6 +26082,10 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
           "default_route_tables": {
             "type": "string",
             "minLength": 1
@@ -25969,7 +26115,15 @@
             "type": "string"
           },
           "add_default_route": {
-            "type": "boolean"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no", "special-classless"]
+              }
+            ]
           },
           "default_route_distance": {
             "description": "Administrative distance of the installed default route",
@@ -26636,7 +26790,18 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
+          },
+          "copy_from": {
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
+          },
+          "place_before": {
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
           },
           "type": {
             "description": "Record type, e.g. \"A\", \"AAAA\", \"CNAME\", \"NS\", \"FWD\", \"MX\", \"SRV\", \"TXT\"",
@@ -26704,10 +26869,10 @@
             "type": "boolean"
           },
           "regexp": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           }
-        },
-        "required": ["name"]
+        }
       }
     },
     {
@@ -26989,7 +27154,13 @@
         "type": "object",
         "properties": {
           "regexp": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
+          },
+          "place_before": {
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
           },
           "address": {
             "type": "string"
@@ -27207,6 +27378,13 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "auto_link_local": {
+            "type": "boolean"
+          },
+          "from_pool_policy": {
+            "type": "string",
+            "enum": ["recommended", "strict", "without-acquire"]
+          },
           "address": {
             "type": "string",
             "description": "IPv6 address with prefix, e.g. '2001:db8::1/64'"
@@ -27332,11 +27510,14 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Adds an IPv6 DHCP client (`/ipv6 dhcp-client`) on a named interface so the router can request an IPv6 address and/or delegated prefix from an upstream DHCPv6 server (e.g. an ISP). Use when the router is the DHCP *client*, not the server — for serving IPv6 addresses to downstream hosts use the DHCPv6 server tools. Returns the new client's full detail print including its `.id` (use that `.id` in get_ipv6_dhcp_client, release_ipv6_dhcp_client, renew_ipv6_dhcp_client, or remove_ipv6_dhcp_client).\n\nNotes:\n    request: what to ask the server for — 'address', 'prefix', or 'address,prefix' (both).\n    pool_name: when requesting a prefix, the delegated prefix is exposed\n        as this IPv6 pool (used by '/ipv6 address from-pool').\n    pool_prefix_length: per-interface prefix length carved from the pool,\n        e.g. 64.\n    prefix_hint: hint the desired delegated prefix, e.g. '::/56'.",
+      "description": "Adds an IPv6 DHCP client (`/ipv6 dhcp-client`) on a named interface so the router can request an IPv6 address and/or delegated prefix from an upstream DHCPv6 server (e.g. an ISP). Use when the router is the DHCP *client*, not the server — for serving IPv6 addresses to downstream hosts use the DHCPv6 server tools. Returns the new client's full detail print including its `.id` (use that `.id` in get_ipv6_dhcp_client, release_ipv6_dhcp_client, renew_ipv6_dhcp_client, or remove_ipv6_dhcp_client).\n\nNotes:\n    request: what to ask the server for — 'address', 'prefix', or 'address,prefix' (both), or 'info' for settings only.\n    pool_name: when requesting a prefix, the delegated prefix is exposed\n        as this IPv6 pool (used by '/ipv6 address from-pool').\n    pool_prefix_length: per-interface prefix length carved from the pool,\n        e.g. 64.\n    prefix_hint: hint the desired delegated prefix, e.g. '::/56'.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "accept_prefix_without_address": {
+            "type": "boolean"
+          },
           "default_route_tables": {
             "type": "string",
             "minLength": 1
@@ -27369,7 +27550,7 @@
           "request": {
             "default": "prefix",
             "type": "string",
-            "enum": ["address", "prefix", "address,prefix"]
+            "enum": ["address", "prefix", "address,prefix", "prefix,address", "info"]
           },
           "pool_name": {
             "description": "Name of the IPv6 pool to expose the delegated prefix as",
@@ -27387,7 +27568,7 @@
           },
           "add_default_route": {
             "type": "string",
-            "enum": ["yes", "no", "special-classless"]
+            "enum": ["yes", "no"]
           },
           "default_route_distance": {
             "type": "integer",
@@ -27642,6 +27823,18 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "dhcp_options": {
+            "type": "string",
+            "minLength": 1
+          },
+          "store_relayed_bindings": {
+            "type": "boolean"
+          },
+          "link_address": {
+            "type": "string",
+            "format": "ipv6",
+            "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+          },
           "name": {
             "type": "string"
           },
@@ -27973,6 +28166,33 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "address_lists": {
+            "type": "string",
+            "minLength": 1
+          },
+          "dhcp_option": {
+            "type": "string",
+            "minLength": 1
+          },
+          "insert_queue_before": {
+            "type": "string",
+            "minLength": 1
+          },
+          "parent_queue": {
+            "type": "string",
+            "minLength": 1
+          },
+          "queue_type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rate_limit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "allow_dual_stack_queue": {
+            "type": "boolean"
+          },
           "address": {
             "description": "Assigned IPv6 address, if any",
             "type": "string"
@@ -28893,6 +29113,30 @@
             "description": "DSCP value 0-63",
             "type": "string"
           },
+          "in_bridge_port": {
+            "type": "string",
+            "minLength": 1
+          },
+          "in_bridge_port_list": {
+            "type": "string",
+            "minLength": 1
+          },
+          "out_bridge_port": {
+            "type": "string",
+            "minLength": 1
+          },
+          "out_bridge_port_list": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ingress_priority": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tos": {
+            "type": "string",
+            "minLength": 1
+          },
           "priority": {
             "description": "Match packet priority (queue/VLAN)",
             "type": "string"
@@ -29155,6 +29399,30 @@
           },
           "dscp": {
             "type": "string"
+          },
+          "in_bridge_port": {
+            "type": "string",
+            "minLength": 1
+          },
+          "in_bridge_port_list": {
+            "type": "string",
+            "minLength": 1
+          },
+          "out_bridge_port": {
+            "type": "string",
+            "minLength": 1
+          },
+          "out_bridge_port_list": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ingress_priority": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tos": {
+            "type": "string",
+            "minLength": 1
           },
           "priority": {
             "type": "string"
@@ -30781,7 +31049,15 @@
             "type": "boolean"
           },
           "advertise_dns": {
-            "type": "boolean"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no", "self"]
+              }
+            ]
           },
           "advertise_mac_address": {
             "type": "boolean"
@@ -30861,6 +31137,14 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "interface": {
+            "type": "string",
+            "minLength": 1
+          },
+          "pref64": {
+            "type": "string",
+            "minLength": 1
+          },
           "unset": {
             "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
             "type": "array",
@@ -30907,7 +31191,15 @@
             "type": "boolean"
           },
           "advertise_dns": {
-            "type": "boolean"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no", "self"]
+              }
+            ]
           },
           "advertise_mac_address": {
             "type": "boolean"
@@ -30961,6 +31253,16 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "six_to_four_interface": {
+            "type": "string",
+            "minLength": 1
+          },
+          "on_link": {
+            "type": "boolean"
+          },
+          "dhcp6_pd_preferred": {
+            "type": "boolean"
+          },
           "prefix": {
             "type": "string",
             "description": "Prefix to advertise, e.g. '2001:db8:1::/64'"
@@ -31124,7 +31426,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates an IPv6 prefix pool (`/ipv6 pool`) — defines a large address block from which smaller per-client prefix delegations are carved, typically used with DHCPv6 prefix delegation (PD). For IPv4 address pools use `create_ip_pool`. `prefix` is the overall block (e.g. `2001:db8::/48`); `prefix_length` is the size of each carved delegation (e.g. 64) and must be longer than the pool prefix length. Returns the created pool's full detail including name and prefix configuration.",
+      "description": "Creates an IPv6 prefix pool (`/ipv6 pool`) — defines a large address block from which smaller per-client prefix delegations are carved, typically used with DHCPv6 prefix delegation (PD). For IPv4 address pools use `create_ip_pool`. Use `prefix` for a static block (e.g. `2001:db8::/48`) or `from_pool` to acquire it dynamically. `prefix_length` is the size of each carved delegation (e.g. 64) and must be longer than the pool prefix length. Returns the created pool's full detail including name and prefix configuration.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -31132,9 +31434,15 @@
           "name": {
             "type": "string"
           },
-          "prefix": {
+          "from_pool": {
             "type": "string",
-            "description": "Overall block, e.g. '2001:db8::/48'"
+            "minLength": 1
+          },
+          "prefix": {
+            "description": "Overall block, e.g. '2001:db8::/48'",
+            "type": "string",
+            "format": "cidrv6",
+            "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))\\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$"
           },
           "address_lists": {
             "type": "string",
@@ -31150,7 +31458,7 @@
             "type": "string"
           }
         },
-        "required": ["name", "prefix", "prefix_length"]
+        "required": ["name", "prefix_length"]
       }
     },
     {
@@ -31246,8 +31554,14 @@
           "new_name": {
             "type": "string"
           },
+          "from_pool": {
+            "type": "string",
+            "minLength": 1
+          },
           "prefix": {
-            "type": "string"
+            "type": "string",
+            "format": "cidrv6",
+            "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))\\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$"
           },
           "address_lists": {
             "type": "string",
@@ -31636,6 +31950,14 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "disable_link_local_address": {
+            "type": "boolean"
+          },
+          "stale_neighbor_detect_interval": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
           "disable_ipv6": {
             "type": "boolean"
           },
@@ -31673,7 +31995,17 @@
           },
           "stale_neighbor_timeout": {
             "description": "Time a stale IPv6 neighbor entry is kept before revalidation (e.g. '60').",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string",
+                "pattern": "^\\d+$"
+              }
+            ]
           },
           "multipath_hash_policy": {
             "description": "Hashing fields for ECMP multipath route selection: l3, l4, or l3-inner.",
@@ -37668,13 +38000,81 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "cache_administrator": {
+            "type": "string",
+            "minLength": 1
+          },
+          "cache_path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "max_fresh_time": {
+            "type": "string",
+            "minLength": 1
+          },
+          "always_from_cache": {
+            "type": "boolean"
+          },
+          "cache_on_disk": {
+            "type": "boolean"
+          },
+          "serialize_connections": {
+            "type": "boolean"
+          },
+          "parent_proxy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "ipv4",
+                "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+              },
+              {
+                "type": "string",
+                "format": "ipv6",
+                "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+              }
+            ]
+          },
+          "parent_proxy_port": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 65535
+          },
+          "cache_hit_dscp": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 63
+          },
+          "max_cache_object_size": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "max_client_connections": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "max_server_connections": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
           "enabled": {
             "type": "boolean"
           },
           "port": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 65535
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              {
+                "type": "string",
+                "pattern": "^\\d+(,\\d+)*$"
+              }
+            ]
           },
           "src_address": {
             "type": "string"
@@ -48069,7 +48469,17 @@
           },
           "dscp": {
             "description": "DSCP for encapsulated packets: 'inherit' or 0-63",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 63
+              },
+              {
+                "type": "string",
+                "pattern": "^(inherit|[0-9]|[1-5][0-9]|6[0-3])$"
+              }
+            ]
           },
           "mtu": {
             "type": "integer",
@@ -48183,7 +48593,17 @@
           },
           "dscp": {
             "description": "DSCP for encapsulated packets: 'inherit' or 0-63",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 63
+              },
+              {
+                "type": "string",
+                "pattern": "^(inherit|[0-9]|[1-5][0-9]|6[0-3])$"
+              }
+            ]
           },
           "mtu": {
             "description": "Tunnel MTU in bytes, e.g. 1476",
@@ -48279,7 +48699,17 @@
           },
           "dscp": {
             "description": "DSCP for encapsulated packets: 'inherit' or 0-63",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 63
+              },
+              {
+                "type": "string",
+                "pattern": "^(inherit|[0-9]|[1-5][0-9]|6[0-3])$"
+              }
+            ]
           },
           "mtu": {
             "type": "integer",
@@ -48393,7 +48823,17 @@
           },
           "dscp": {
             "description": "DSCP for encapsulated packets: 'inherit' or 0-63",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 63
+              },
+              {
+                "type": "string",
+                "pattern": "^(inherit|[0-9]|[1-5][0-9]|6[0-3])$"
+              }
+            ]
           },
           "mtu": {
             "description": "Tunnel MTU in bytes",
@@ -48453,6 +48893,21 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "arp_accept": {
+            "type": "boolean"
+          },
+          "loop_protect": {
+            "type": "string",
+            "enum": ["default", "off", "on"]
+          },
+          "loop_protect_send_interval": {
+            "type": "string",
+            "minLength": 1
+          },
+          "loop_protect_disable_time": {
+            "type": "string",
+            "minLength": 1
+          },
           "name": {
             "type": "string",
             "pattern": "^\\S+$",
@@ -48495,7 +48950,17 @@
           },
           "dscp": {
             "description": "DSCP for encapsulated packets: 'inherit' or 0-63",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 63
+              },
+              {
+                "type": "string",
+                "pattern": "^(inherit|[0-9]|[1-5][0-9]|6[0-3])$"
+              }
+            ]
           },
           "mac_address": {
             "description": "MAC address of the EoIP interface",
@@ -48582,6 +49047,21 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "arp_accept": {
+            "type": "boolean"
+          },
+          "loop_protect": {
+            "type": "string",
+            "enum": ["default", "off", "on"]
+          },
+          "loop_protect_send_interval": {
+            "type": "string",
+            "minLength": 1
+          },
+          "loop_protect_disable_time": {
+            "type": "string",
+            "minLength": 1
+          },
           "name": {
             "type": "string",
             "description": "Current name of the EoIP tunnel interface to update"
@@ -48619,7 +49099,17 @@
             "type": "string"
           },
           "dscp": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 63
+              },
+              {
+                "type": "string",
+                "pattern": "^(inherit|[0-9]|[1-5][0-9]|6[0-3])$"
+              }
+            ]
           },
           "mac_address": {
             "type": "string"

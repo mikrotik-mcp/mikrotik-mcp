@@ -3,6 +3,9 @@
   "title": "add_ipv6_dhcp_client",
   "type": "object",
   "properties": {
+    "accept_prefix_without_address": {
+      "type": "boolean"
+    },
     "default_route_tables": {
       "type": "string",
       "minLength": 1
@@ -35,7 +38,7 @@
     "request": {
       "default": "prefix",
       "type": "string",
-      "enum": ["address", "prefix", "address,prefix"]
+      "enum": ["address", "prefix", "address,prefix", "prefix,address", "info"]
     },
     "pool_name": {
       "description": "Name of the IPv6 pool to expose the delegated prefix as",
@@ -53,7 +56,7 @@
     },
     "add_default_route": {
       "type": "string",
-      "enum": ["yes", "no", "special-classless"]
+      "enum": ["yes", "no"]
     },
     "default_route_distance": {
       "type": "integer",

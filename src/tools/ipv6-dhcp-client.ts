@@ -6,8 +6,8 @@ import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/
 import type { ToolModule } from "../core/registry";
 import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
 
-const Request = z.enum(["address", "prefix", "address,prefix"]);
-const AddDefaultRoute = z.enum(["yes", "no", "special-classless"]);
+const Request = z.enum(["address", "prefix", "address,prefix", "prefix,address", "info"]);
+const AddDefaultRoute = z.enum(["yes", "no"]);
 
 export const ipv6DhcpClientTools: ToolModule = [
   defineTool({
@@ -19,13 +19,15 @@ export const ipv6DhcpClientTools: ToolModule = [
       "Use when the router is the DHCP *client*, not the server — for serving IPv6 addresses to downstream hosts use the DHCPv6 server tools. " +
       "Returns the new client's full detail print including its `.id` (use that `.id` in get_ipv6_dhcp_client, release_ipv6_dhcp_client, renew_ipv6_dhcp_client, or remove_ipv6_dhcp_client).\n\n" +
       "Notes:\n" +
-      "    request: what to ask the server for — 'address', 'prefix', or 'address,prefix' (both).\n" +
+      "    request: what to ask the server for — 'address', 'prefix', or 'address,prefix' (both), or 'info' for settings only.\n" +
       "    pool_name: when requesting a prefix, the delegated prefix is exposed\n" +
       "        as this IPv6 pool (used by '/ipv6 address from-pool').\n" +
       "    pool_prefix_length: per-interface prefix length carved from the pool,\n" +
       "        e.g. 64.\n" +
       "    prefix_hint: hint the desired delegated prefix, e.g. '::/56'.",
     inputSchema: {
+      accept_prefix_without_address: z.boolean().optional(),
+
       default_route_tables: z.string().trim().min(1).optional(),
       prefix_address_lists: z.string().trim().min(1).optional(),
       validate_server_duid: z.boolean().optional(),
@@ -84,6 +86,7 @@ export const ipv6DhcpClientTools: ToolModule = [
         .bool("use-peer-dns", a.use_peer_dns)
         .bool("rapid-commit", a.rapid_commit)
         .opt("dhcp-options", a.dhcp_options)
+        .bool("accept-prefix-without-address", a.accept_prefix_without_address)
         .bool("use-interface-duid", a.use_interface_duid)
         .opt("custom-duid", a.custom_duid)
         .opt("script", a.script)

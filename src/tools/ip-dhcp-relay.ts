@@ -15,6 +15,9 @@ export const ipDhcpRelayTools: ToolModule = [
       "Creates an IPv4 DHCP relay agent (`/ip dhcp-relay add`) that forwards DHCP requests " +
       "from a local interface to one or more upstream DHCP servers. For IPv6 use add_ipv6_dhcp_relay.",
     inputSchema: {
+      dhcp_server_vrf: z.string().trim().min(1).optional(),
+      local_address_as_src_ip: z.boolean().optional(),
+
       name: z.string().describe("Relay instance name"),
       interface: z.string().describe("Interface facing DHCP clients"),
       dhcp_server: z.string().describe("Comma-separated upstream DHCP server IPv4 address(es)"),
@@ -37,6 +40,8 @@ export const ipDhcpRelayTools: ToolModule = [
         .set("interface", a.interface)
         .set("dhcp-server", a.dhcp_server)
         .opt("local-address", a.local_address)
+        .opt("dhcp-server-vrf", a.dhcp_server_vrf)
+        .bool("local-address-as-src-ip", a.local_address_as_src_ip)
         .opt("delay-threshold", a.delay_threshold)
         .bool("add-relay-info", a.add_relay_info)
         .opt("relay-info-remote-id", a.relay_info_remote_id)
@@ -81,6 +86,9 @@ export const ipDhcpRelayTools: ToolModule = [
     description:
       "Modifies an existing IPv4 DHCP relay (`/ip dhcp-relay set [find name=...]`). Supports `unset`.",
     inputSchema: {
+      dhcp_server_vrf: z.string().trim().min(1).optional(),
+      local_address_as_src_ip: z.boolean().optional(),
+
       name: z.string(),
       new_name: z.string().optional(),
       interface: z.string().optional(),
@@ -100,6 +108,8 @@ export const ipDhcpRelayTools: ToolModule = [
         .opt("interface", a.interface)
         .opt("dhcp-server", a.dhcp_server)
         .opt("local-address", a.local_address)
+        .opt("dhcp-server-vrf", a.dhcp_server_vrf)
+        .bool("local-address-as-src-ip", a.local_address_as_src_ip)
         .opt("delay-threshold", a.delay_threshold)
         .bool("add-relay-info", a.add_relay_info)
         .opt("relay-info-remote-id", a.relay_info_remote_id)

@@ -54,6 +54,12 @@ async function updateNatRule(
     ipsec_policy?: string;
     content?: string;
     dscp?: string;
+    in_bridge_port?: string;
+    in_bridge_port_list?: string;
+    out_bridge_port?: string;
+    out_bridge_port_list?: string;
+    ingress_priority?: string;
+    tos?: string;
     priority?: string;
     tcp_flags?: string;
     tcp_mss?: string;
@@ -115,6 +121,12 @@ async function updateNatRule(
   put("ipsec-policy", a.ipsec_policy);
   put("content", a.content);
   put("dscp", a.dscp);
+  put("in-bridge-port", a.in_bridge_port);
+  put("in-bridge-port-list", a.in_bridge_port_list);
+  put("out-bridge-port", a.out_bridge_port);
+  put("out-bridge-port-list", a.out_bridge_port_list);
+  put("ingress-priority", a.ingress_priority);
+  put("tos", a.tos);
   put("priority", a.priority);
   put("tcp-flags", a.tcp_flags);
   put("tcp-mss", a.tcp_mss);
@@ -221,6 +233,12 @@ export const ipv6FirewallNatTools: ToolModule = [
       ipsec_policy: z.string().optional().describe('e.g. "in,ipsec" / "out,none"'),
       content: z.string().optional().describe("Match a literal string in the packet payload"),
       dscp: z.string().optional().describe("DSCP value 0-63"),
+      in_bridge_port: z.string().trim().min(1).optional(),
+      in_bridge_port_list: z.string().trim().min(1).optional(),
+      out_bridge_port: z.string().trim().min(1).optional(),
+      out_bridge_port_list: z.string().trim().min(1).optional(),
+      ingress_priority: z.string().trim().min(1).optional(),
+      tos: z.string().trim().min(1).optional(),
       priority: z.string().optional().describe("Match packet priority (queue/VLAN)"),
       tcp_flags: z.string().optional().describe('e.g. "syn,!ack"'),
       tcp_mss: z.string().optional().describe('TCP MSS range, e.g. "1440-1500"'),
@@ -289,6 +307,12 @@ export const ipv6FirewallNatTools: ToolModule = [
         .opt("ipsec-policy", a.ipsec_policy)
         .opt("content", a.content)
         .opt("dscp", a.dscp)
+        .opt("in-bridge-port", a.in_bridge_port)
+        .opt("in-bridge-port-list", a.in_bridge_port_list)
+        .opt("out-bridge-port", a.out_bridge_port)
+        .opt("out-bridge-port-list", a.out_bridge_port_list)
+        .opt("ingress-priority", a.ingress_priority)
+        .opt("tos", a.tos)
         .opt("priority", a.priority)
         .opt("tcp-flags", a.tcp_flags)
         .opt("tcp-mss", a.tcp_mss)
@@ -435,6 +459,12 @@ export const ipv6FirewallNatTools: ToolModule = [
       ipsec_policy: z.string().optional(),
       content: z.string().optional(),
       dscp: z.string().optional(),
+      in_bridge_port: z.string().trim().min(1).optional(),
+      in_bridge_port_list: z.string().trim().min(1).optional(),
+      out_bridge_port: z.string().trim().min(1).optional(),
+      out_bridge_port_list: z.string().trim().min(1).optional(),
+      ingress_priority: z.string().trim().min(1).optional(),
+      tos: z.string().trim().min(1).optional(),
       priority: z.string().optional(),
       tcp_flags: z.string().optional(),
       tcp_mss: z.string().optional(),

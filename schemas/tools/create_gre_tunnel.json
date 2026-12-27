@@ -39,7 +39,17 @@
     },
     "dscp": {
       "description": "DSCP for encapsulated packets: 'inherit' or 0-63",
-      "type": "string"
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 63
+        },
+        {
+          "type": "string",
+          "pattern": "^(inherit|[0-9]|[1-5][0-9]|6[0-3])$"
+        }
+      ]
     },
     "mtu": {
       "type": "integer",

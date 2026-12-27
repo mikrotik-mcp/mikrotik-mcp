@@ -343,6 +343,8 @@ function fixture(name: string) {
       }
     }
   }
+  if (name === "update_ipv6_tunnel") input.type = "eoipv6";
+  if (name === "create_ipv6_pool") input.prefix = "2001:db8::/48";
   if (name === "update_wireless_interface")
     return tool.handler({ name: "wifi1", ssid: "lab" } as never, ctx);
   if (name === "set_ip_service") delete input.available_from;

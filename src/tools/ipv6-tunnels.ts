@@ -1,10 +1,22 @@
 /** IPv6 Tunnel Interfaces — `/interface gre6`, `ipipv6`, `eoipv6`, and `6to4`. */
+import { redactSecrets } from "../utils/redact-secrets";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
 import { interfaceName, mtuBytes, unsetProperties } from "../core/schema";
+
+import { cliOptions } from "./_cli-options";
+import { Arp, DontFragment, TunnelDscp, bridgePortFields } from "./_tunnel-options";
+
+const eoipv6Options = cliOptions({
+  ...bridgePortFields,
+  arp: Arp,
+  "arp-timeout": z.string().trim().min(1),
+  "mac-address": z.mac(),
+  "tunnel-id": z.number().int().min(0).max(65535).describe("Required for eoipv6 (0-65535)"),
+});
 
 const TunnelType = z.enum(["gre6", "ipipv6", "eoipv6", "6to4"]);
 
@@ -25,13 +37,9 @@ export const ipv6TunnelTools: ToolModule = [
         .optional()
         .describe("Remote IPv6 (or IPv4 for 6to4) endpoint address"),
       local_address: z.string().optional().describe("Local endpoint address"),
-      tunnel_id: z
-        .number()
-        .int()
-        .min(0)
-        .max(65535)
-        .optional()
-        .describe("Required for eoipv6 (0-65535)"),
+      ...eoipv6Options.schema,
+      dont_fragment: DontFragment.optional(),
+      dscp: TunnelDscp.optional(),
       keepalive: z.string().optional(),
       clamp_tcp_mss: z.boolean().optional(),
       ipsec_secret: z.string().optional(),
@@ -40,26 +48,33 @@ export const ipv6TunnelTools: ToolModule = [
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
+      if (a.type !== "eoipv6" && eoipv6Options.supplied(a))
+        return "Only eoipv6 supports tunnel_id, MAC, ARP and loop protection settings.";
+      if (a.type !== "6to4" && !a.remote_address?.trim())
+        return "Specify remote_address for this tunnel type.";
+      if (a.type === "eoipv6" && a.tunnel_id === undefined) return "Specify tunnel_id for eoipv6.";
       ctx.info(`Creating ${a.type} tunnel: name=${a.name}`);
-      const cmd = new Cmd(`/interface ${a.type} add`)
+      const builder = new Cmd(`/interface ${a.type} add`)
         .set("name", a.name)
         .opt("remote-address", a.remote_address)
         .opt("local-address", a.local_address)
-        .opt("tunnel-id", a.type === "eoipv6" ? a.tunnel_id : undefined)
+        .opt("dont-fragment", a.dont_fragment)
+        .opt("dscp", a.dscp)
         .opt("keepalive", a.keepalive)
         .bool("clamp-tcp-mss", a.clamp_tcp_mss)
         .opt("ipsec-secret", a.ipsec_secret)
         .opt("mtu", a.mtu)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
+        .flag("disabled", a.disabled);
+      const cmd = eoipv6Options.append(builder, a).build();
       const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to create ${a.type} tunnel: ${result}`;
+      if (looksLikeError(result))
+        return `Failed to create ${a.type} tunnel: ${redactSecrets(result)}`;
       const details = await executeMikrotikCommand(
         `/interface ${a.type} print detail where name=${quoted(a.name)}`,
         ctx,
       );
-      return `${a.type.toUpperCase()} tunnel created successfully:\n\n${details}`;
+      return `${a.type.toUpperCase()} tunnel created successfully:\n\n${redactSecrets(details)}`;
     },
   }),
 
@@ -86,7 +101,7 @@ export const ipv6TunnelTools: ToolModule = [
           `/interface ${t} print detail${whereClause(filters)}`,
           ctx,
         );
-        if (!isEmpty(res)) sections.push(`${t.toUpperCase()} TUNNELS:\n\n${res}`);
+        if (!isEmpty(res)) sections.push(`${t.toUpperCase()} TUNNELS:\n\n${redactSecrets(res)}`);
       }
       return sections.length ? sections.join("\n\n") : "No IPv6 tunnel interfaces found.";
     },
@@ -104,7 +119,9 @@ export const ipv6TunnelTools: ToolModule = [
       new_name: interfaceName("Optional new name").optional(),
       remote_address: z.string().optional(),
       local_address: z.string().optional(),
-      tunnel_id: z.number().int().min(0).max(65535).optional(),
+      ...eoipv6Options.schema,
+      dont_fragment: DontFragment.optional(),
+      dscp: TunnelDscp.optional(),
       keepalive: z.string().optional(),
       clamp_tcp_mss: z.boolean().optional(),
       ipsec_secret: z.string().optional(),
@@ -114,31 +131,35 @@ export const ipv6TunnelTools: ToolModule = [
       unset: unsetProperties,
     },
     async handler(a, ctx) {
+      if (a.type !== "eoipv6" && eoipv6Options.supplied(a))
+        return "Only eoipv6 supports tunnel_id, MAC, ARP and loop protection settings.";
       ctx.info(`Updating ${a.type} tunnel: name=${a.name}`);
       const base = `/interface ${a.type} set [find name=${quoted(a.name)}]`;
-      const cmd = new Cmd(base)
+      const builder = new Cmd(base)
         .opt("name", a.new_name)
         .opt("remote-address", a.remote_address)
         .opt("local-address", a.local_address)
-        .opt("tunnel-id", a.type === "eoipv6" ? a.tunnel_id : undefined)
+        .opt("dont-fragment", a.dont_fragment)
+        .opt("dscp", a.dscp)
         .opt("keepalive", a.keepalive)
         .bool("clamp-tcp-mss", a.clamp_tcp_mss)
         .opt("ipsec-secret", a.ipsec_secret)
         .opt("mtu", a.mtu)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled)
-        .unset(a.unset)
-        .build();
+        .unset(a.unset);
+      const cmd = eoipv6Options.append(builder, a).build();
       if (cmd === base) return "No updates specified.";
       const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to update ${a.type} tunnel: ${result}`;
+      if (looksLikeError(result))
+        return `Failed to update ${a.type} tunnel: ${redactSecrets(result)}`;
       const details = await executeMikrotikCommand(
         `/interface ${a.type} print detail where name=${quoted(a.new_name ?? a.name)}`,
         ctx,
       );
       return isEmpty(details)
         ? `${a.type.toUpperCase()} tunnel '${a.name}' not found.`
-        : `${a.type.toUpperCase()} tunnel updated successfully:\n\n${details}`;
+        : `${a.type.toUpperCase()} tunnel updated successfully:\n\n${redactSecrets(details)}`;
     },
   }),
 
@@ -162,7 +183,8 @@ export const ipv6TunnelTools: ToolModule = [
         `/interface ${a.type} remove [find name=${quoted(a.name)}]`,
         ctx,
       );
-      if (looksLikeError(result)) return `Failed to remove ${a.type} tunnel: ${result}`;
+      if (looksLikeError(result))
+        return `Failed to remove ${a.type} tunnel: ${redactSecrets(result)}`;
       return `${a.type.toUpperCase()} tunnel '${a.name}' removed successfully.`;
     },
   }),

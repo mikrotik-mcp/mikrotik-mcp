@@ -199,6 +199,14 @@ export const ipv6DhcpServerTools: ToolModule = [
       "    server: target DHCPv6 server name, or 'all' to match any server.\n" +
       "    life_time: RouterOS duration string e.g. '1d', '12h'.",
     inputSchema: {
+      address_lists: z.string().trim().min(1).optional(),
+      dhcp_option: z.string().trim().min(1).optional(),
+      insert_queue_before: z.string().trim().min(1).optional(),
+      parent_queue: z.string().trim().min(1).optional(),
+      queue_type: z.string().trim().min(1).optional(),
+      rate_limit: z.string().trim().min(1).optional(),
+      allow_dual_stack_queue: z.boolean().optional(),
+
       address: z.string().optional().describe("Assigned IPv6 address, if any"),
       ia_type: z.enum(["na", "pd"]).optional(),
       prefix_pool: z.string().trim().min(1).optional(),
@@ -221,6 +229,13 @@ export const ipv6DhcpServerTools: ToolModule = [
         .set("duid", a.duid)
         .opt("iaid", a.iaid)
         .opt("server", a.server)
+        .opt("address-lists", a.address_lists)
+        .opt("dhcp-option", a.dhcp_option)
+        .opt("insert-queue-before", a.insert_queue_before)
+        .opt("parent-queue", a.parent_queue)
+        .opt("queue-type", a.queue_type)
+        .opt("rate-limit", a.rate_limit)
+        .bool("allow-dual-stack-queue", a.allow_dual_stack_queue)
         .opt("life-time", a.life_time)
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)
