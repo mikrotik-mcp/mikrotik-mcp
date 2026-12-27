@@ -766,19 +766,29 @@ export const backupTools: ToolModule = [
         .string()
         .regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,90}\.(?:txt|csv|log|md)$/i)
         .optional(),
-      lines: z.number().int().min(1).max(50).optional(),
+      lines: z.number().int().min(1).max(1000).optional(),
+      numbered: z
+        .boolean()
+        .optional()
+        .describe("Show line numbers in head or tail. Output remains capped at 4096 characters."),
       offset: z.number().int().min(0).max(2147483647).optional(),
-      bytes: z.number().int().min(1).max(4096).optional(),
+      bytes: z
+        .number()
+        .int()
+        .min(1)
+        .max(32768)
+        .optional()
+        .describe("RouterOS chunk size in bytes. Returned text is capped at 4096 characters."),
     },
     async handler(a, ctx) {
       const tree = a.mode === "tree";
       const chunk = a.mode === "read";
       if (
         tree === (a.filename !== undefined) ||
-        ((tree || chunk) && a.lines !== undefined) ||
+        ((tree || chunk) && (a.lines !== undefined || a.numbered !== undefined)) ||
         (!chunk && (a.bytes !== undefined || a.offset !== undefined))
       )
-        return "Error: Provide a text filename except in tree mode. Use lines for head or tail and bytes or offset for read.";
+        return "Error: Provide a text filename except in tree mode. Use lines and numbered for head or tail and bytes or offset for read.";
       const cmd = new Cmd(
         tree
           ? "/file recursive-print"
@@ -799,7 +809,11 @@ export const backupTools: ToolModule = [
             .set("file", a.filename)
             .set("offset", a.offset ?? 0)
             .set("chunk-size", a.bytes ?? 1024);
-        else cmd.set("number", a.filename).set("n", a.lines ?? 10);
+        else
+          cmd
+            .set("number", a.filename)
+            .set("n", a.lines ?? 10)
+            .switch("numbered", a.numbered);
       }
       const legacy = chunk && (await isRouterOS6(ctx));
       const offset = a.offset ?? 0;

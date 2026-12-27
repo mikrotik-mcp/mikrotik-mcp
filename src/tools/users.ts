@@ -764,6 +764,7 @@ export const userTools: ToolModule = [
         .string()
         .regex(/^[A-Za-z0-9_-]{1,60}\.(?:pem|key)$/)
         .optional(),
+      info: z.string().optional().describe("Label for an imported key."),
       passphrase: z.string().min(1).max(512).optional(),
       confirm_target: z
         .string()
@@ -771,7 +772,11 @@ export const userTools: ToolModule = [
     },
     async handler(a, ctx) {
       const importing = a.action === "import-private-key";
-      if (importing !== (a.file !== undefined) || importing !== (a.passphrase !== undefined))
+      if (
+        (!importing && a.info !== undefined) ||
+        importing !== (a.file !== undefined) ||
+        importing !== (a.passphrase !== undefined)
+      )
         return "Error: Only key import requires an encrypted file and passphrase.";
       if (a.confirm_target !== [a.action, a.id, a.user, a.file].filter(Boolean).join(" "))
         return "Error: Confirm the exact account operation.";
@@ -792,6 +797,7 @@ export const userTools: ToolModule = [
               .set("user", a.user)
               .set("private-key-file", a.file)
               .set("passphrase", a.passphrase)
+              .opt("info", a.info)
           : new Cmd("/user expire-password").set("numbers", a.id);
         const raw = await executeMikrotikCommand(cmd.build(), ctx);
         if (looksLikeError(raw)) return "Error: Account operation rejected.";

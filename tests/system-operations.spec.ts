@@ -266,3 +266,24 @@ test("resource probes keep available counters and discard unexpected fields", as
   });
   expect(command.mock.calls[2][0]).toContain("proplist=pid,private-mem-blocks,shared-mem-blocks");
 });
+
+test("support file width is scoped to sup-output", async () => {
+  const action = "/system/sup-output";
+  const common = {
+    filename: "lab.rif",
+    action,
+    confirm_target: `${action} lab.rif`,
+    output_width: 300,
+  };
+  expect(
+    await run("run_routeros_health_check", {
+      action: "/disk/scan",
+      confirm_target: "/disk/scan",
+      output_width: 300,
+    }),
+  ).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(await run("run_routeros_health_check", common)).toContain("Support file present");
+  expect(command.mock.calls[1]?.[0]).toBe("/system sup-output name=lab.rif output-width=300");
+});

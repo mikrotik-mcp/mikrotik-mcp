@@ -23,6 +23,7 @@ test.each(["expire-password", "import-private-key"])(
       confirm_target: `${action} *A lab${importing ? " lab.pem" : ""}`,
       file: importing ? "lab.pem" : undefined,
       passphrase: importing ? "private" : undefined,
+      info: importing ? "test-key" : undefined,
     };
     expect(await run("maintain_router_user", { ...input, user: "other" })).toMatch(/^Error/);
     expect(command).not.toHaveBeenCalled();
@@ -33,7 +34,7 @@ test.each(["expire-password", "import-private-key"])(
     expect(await run("maintain_router_user", input)).toContain("accepted");
     expect(command.mock.calls.at(-1)?.[0]).toBe(
       importing
-        ? "/user ssh-keys private import user=lab private-key-file=lab.pem passphrase=private"
+        ? "/user ssh-keys private import user=lab private-key-file=lab.pem passphrase=private info=test-key"
         : "/user expire-password numbers=*A",
     );
   },

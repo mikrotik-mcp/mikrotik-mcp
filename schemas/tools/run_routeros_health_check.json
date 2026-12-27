@@ -21,6 +21,12 @@
       "type": "string",
       "description": "Repeat action path and applicable filename separated by a space."
     },
+    "output_width": {
+      "description": "Command output width for sup-output, for example 300.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
     "maintenance_window": {
       "type": "boolean"
     },

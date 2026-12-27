@@ -241,7 +241,7 @@ const deviceTools: ToolModule = [
     title: "Run, signal, update or archive an existing container",
     annotations: DANGEROUS,
     description:
-      "Operate on a trusted container by fresh ID. Run starts a stopped container with existing image settings detached. Kill sends SIGTERM only to a running container. Update uses the configured source. Save writes a new root .tar archive without committing root changes. Images may be sensitive. Verify storage, image trust and recovery. No command, entrypoint, TTY or user overrides.",
+      "Operate on a trusted container by fresh ID. Run starts a stopped container with existing image settings detached. Kill sends SIGTERM only to a running container. Update uses the configured source. Save writes a new root .tar archive without root changes by default. Explicit commit includes root files, settings and potentially sensitive environment values. Keep archives private. Verify storage, image trust and recovery. No command, entrypoint, TTY or user overrides.",
     inputSchema: {
       id: IDENTITY.id.unwrap(),
       action: z.enum(["run", "kill", "update", "save"]),
@@ -249,15 +249,33 @@ const deviceTools: ToolModule = [
         .string()
         .regex(/^[A-Za-z0-9_-]{1,60}\.tar$/)
         .optional(),
+      image_name: textValue
+        .max(255)
+        .regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]*$/)
+        .optional()
+        .describe("Image name for save, optionally including a tag."),
+      commit: z
+        .boolean()
+        .optional()
+        .describe(
+          "For save, include the root filesystem and settings. May expose secrets in the archive.",
+        ),
       confirm_target: z
         .string()
-        .describe("Repeat action and ID, then the archive name for save, separated by spaces."),
+        .describe(
+          "Repeat action and ID, then for save append the archive, optional image name and the word commit if true. Separate with spaces.",
+        ),
     },
     async handler(a, ctx) {
       const action = z.enum(["run", "kill", "update", "save"]).parse(a.action);
+      if (action !== "save" && (a.image_name !== undefined || a.commit !== undefined))
+        return "Error: Only save accepts image_name and commit.";
       if ((action === "save") !== (a.archive !== undefined))
         return "Error: Supply an archive only for save.";
-      if (a.confirm_target !== [action, a.id, a.archive].filter(Boolean).join(" "))
+      if (
+        a.confirm_target !==
+        [action, a.id, a.archive, a.image_name, a.commit && "commit"].filter(Boolean).join(" ")
+      )
         return "Error: Confirm the exact container operation.";
       const id = await target({ id: a.id }, ctx);
       const cmd = new Cmd(`/container ${action}`).set("number", id);
@@ -275,7 +293,7 @@ const deviceTools: ToolModule = [
           const exists = new Cmd("/file print count-only where").set("name", a.archive);
           if ((await containerRead(exists.build(), ctx)).trim() !== "0")
             return "Error: Cannot verify an unused archive name.";
-          cmd.set("file", a.archive);
+          cmd.set("file", a.archive).opt("name", a.image_name).switch("commit", a.commit);
         }
       }
       await containerWrite(cmd.build(), ctx);

@@ -359,13 +359,15 @@ Link an existing profile and limitation in /user-manager profile-limitation with
 
 **Back up the User Manager database** · Risk: **dangerous**
 
-Save the RADIUS User Manager database to a new .umb file on the router. This sensitive backup is separate from the system backup. Provide a base name without the .umb extension. Never overwrites an existing backup or downloads the contents.
+Save the RADIUS User Manager database to a new .umb file on the router. This sensitive backup is separate from the system backup. Provide a base name without the .umb extension. To replace one existing backup, set overwrite and repeat the exact filename with its .umb extension in confirm_overwrite. Keep a separate copy before replacement.
 
-| Parameter | Required | Definition                                                                                                                                                                        |
-| --------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`    | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,100}$"}`                                                                                                                            |
-| `confirm` | Yes      | `{"type":"boolean"}`                                                                                                                                                              |
-| `reason`  | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
+| Parameter           | Required | Definition                                                                                                                                                                        |
+| ------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`              | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,100}$"}`                                                                                                                            |
+| `confirm`           | Yes      | `{"type":"boolean"}`                                                                                                                                                              |
+| `overwrite`         | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `confirm_overwrite` | No       | `{"type":"string"}`                                                                                                                                                               |
+| `reason`            | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## prepare_user_manager_output
 

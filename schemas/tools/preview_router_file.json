@@ -14,7 +14,11 @@
     "lines": {
       "type": "integer",
       "minimum": 1,
-      "maximum": 50
+      "maximum": 1000
+    },
+    "numbered": {
+      "description": "Show line numbers in head or tail. Output remains capped at 4096 characters.",
+      "type": "boolean"
     },
     "offset": {
       "type": "integer",
@@ -22,9 +26,10 @@
       "maximum": 2147483647
     },
     "bytes": {
+      "description": "RouterOS chunk size in bytes. Returned text is capped at 4096 characters.",
       "type": "integer",
       "minimum": 1,
-      "maximum": 4096
+      "maximum": 32768
     }
   },
   "required": ["mode"]

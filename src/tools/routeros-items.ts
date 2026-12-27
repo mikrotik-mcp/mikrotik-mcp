@@ -13,6 +13,7 @@ import {
   moveMenus,
   monitorMenus,
 } from "../core/routeros-menus";
+import { routerOSDurationSeconds } from "../core/routeros-time";
 import { redactSecrets } from "../utils";
 import { listItemIds } from "./_resolve-rule-id";
 import { z } from "zod";
@@ -21,6 +22,8 @@ import { executeMikrotikCommand } from "../core/connector";
 import { READ, WRITE, DANGEROUS, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import type { ToolContext } from "../core/context";
+
+const policyTime = z.templateLiteral([z.iso.date(), " ", z.iso.time({ precision: 0 })]);
 
 export const stableId = z
   .string()
@@ -749,32 +752,62 @@ export const itemTools: ToolModule = [
     title: "Temporarily pause a DNS adlist service or Kid Control entry",
     annotations: DANGEROUS,
     description:
-      "Pause DNS adlist processing globally or pause access for one selected Kid Control entry. Confirm the different effects before use. Limited to 1–60 minutes. Never pauses other rows by a filter.",
+      "Pause DNS adlist processing globally or pause access for one selected Kid Control entry. Confirm the different effects before use. Choose minutes, duration (up to 1h, or 0 to resume DNS blocking), or till (Kid Control only, within the next hour on the router clock). Never pauses other rows by a filter.",
     inputSchema: {
       action: z.enum(["/ip/kid-control/pause", "/ip/dns/adlist/pause"]),
-      minutes: z.number().int().min(1).max(60),
+      minutes: z.number().int().min(1).max(60).optional(),
+      duration: z
+        .string()
+        .max(32)
+        .refine((v) => {
+          if (v === "0") return true;
+          const seconds = routerOSDurationSeconds(v);
+          return !v.includes(".") && seconds !== null && seconds > 0 && seconds <= 3600;
+        }, "Use a whole-second interval through 1h or 0 to resume DNS blocking.")
+        .optional()
+        .describe("For example 30s or 5m. Only DNS accepts 0."),
+      till: policyTime
+        .optional()
+        .describe("Kid Control end time as YYYY-MM-DD HH:MM:SS on the router."),
       id: z
         .string()
         .regex(/^\*[0-9A-Fa-f]+$/)
         .optional(),
       confirm_target: z
         .string()
-        .describe("Repeat action path, ID or global, and minutes separated by spaces."),
+        .describe(
+          "Repeat action path, ID or global, and the exact minutes, duration or till separated by spaces.",
+        ),
     },
     async handler(a, ctx) {
       const kid = a.action === "/ip/kid-control/pause";
       if (
+        [a.minutes, a.duration, a.till].filter((v) => v !== undefined).length !== 1 ||
+        (kid ? a.duration === "0" : a.till !== undefined) ||
         kid !== (a.id !== undefined) ||
-        a.confirm_target !== [a.action, a.id ?? "global", a.minutes].join(" ")
+        a.confirm_target !==
+          [a.action, a.id ?? "global", a.minutes ?? a.duration ?? a.till].join(" ")
       )
         return "Error: Confirm scope and duration.";
       if (kid && (await countById("/ip kid-control", a.id, ctx)) !== 1)
         return "Error: Expected one Kid Control entry.";
+      if (a.till) {
+        const clock = new Cmd(':put ([/system clock get date]." ".[/system clock get time])');
+        const now = policyTime.safeParse((await executeMikrotikCommand(clock.build(), ctx)).trim());
+        if (!now.success) return "Error: Cannot verify router time.";
+        // Compare local wall times without applying the MCP host's time zone.
+        const remaining =
+          Date.parse(`${a.till.replace(" ", "T")}Z`) - Date.parse(`${now.data.replace(" ", "T")}Z`);
+        if (!(remaining > 0 && remaining <= 3600000))
+          return "Error: Choose a time in the next hour on the router clock.";
+      }
       const cmd = new Cmd(kid ? "/ip kid-control pause" : "/ip dns adlist pause")
         .opt("numbers", a.id)
-        .set("duration", `${a.minutes}m`);
+        .opt("duration", a.minutes !== undefined ? `${a.minutes}m` : a.duration)
+        .opt("till", a.till);
       if (looksLikeError(await executeMikrotikCommand(cmd.build(), ctx)))
         return "Error: Pause rejected.";
+      if (a.duration === "0") return "DNS adlist resume accepted. Verify effective blocking.";
       return "Pause accepted. Verify effective status and policy resumption after the interval.";
     },
   }),

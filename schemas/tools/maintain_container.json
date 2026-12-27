@@ -15,9 +15,20 @@
       "type": "string",
       "pattern": "^[A-Za-z0-9_-]{1,60}\\.tar$"
     },
+    "image_name": {
+      "description": "Image name for save, optionally including a tag.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$"
+    },
+    "commit": {
+      "description": "For save, include the root filesystem and settings. May expose secrets in the archive.",
+      "type": "boolean"
+    },
     "confirm_target": {
       "type": "string",
-      "description": "Repeat action and ID, then the archive name for save, separated by spaces."
+      "description": "Repeat action and ID, then for save append the archive, optional image name and the word commit if true. Separate with spaces."
     },
     "reason": {
       "type": "string",

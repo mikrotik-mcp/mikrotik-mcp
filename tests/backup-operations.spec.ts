@@ -284,3 +284,25 @@ test("tree fallback accepts an empty router but never retries denied operations"
   expect(await run("preview_router_file", { mode: "tree" })).toMatch(/^Error/);
   expect(command).toHaveBeenCalledTimes(3);
 });
+
+test("head and tail pass numbered as a switch only for line previews", async () => {
+  const filename = "stats.txt";
+  expect(await run("preview_router_file", { mode: "read", filename, numbered: true })).toMatch(
+    /^Error/,
+  );
+  await expect(
+    run("preview_router_file", { mode: "tail", filename, lines: 1001 }),
+  ).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  for (const mode of ["head", "tail"]) {
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce(" 1: sample");
+    await run("preview_router_file", { mode, filename, lines: 1000, numbered: mode === "head" });
+    expect(command.mock.calls.at(-1)?.[0]).toBe(
+      `/file ${mode} number=stats.txt n=1000 ${mode === "head" ? "numbered" : "!numbered"}`,
+    );
+  }
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("x".repeat(32768));
+  const result = await run("preview_router_file", { mode: "read", filename, bytes: 32768 });
+  expect(command.mock.calls.at(-1)?.[0]).toContain("chunk-size=32768");
+  expect(JSON.parse(result as string).untrusted_text).toHaveLength(4096);
+});

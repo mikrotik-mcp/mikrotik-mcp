@@ -321,3 +321,49 @@ test.each(["romon-count", "romon-ping", "mesh-status", "pppoe-count", "w60g-coun
     expect(await run("check_local_link_health", input)).toMatch(/^Error/);
   },
 );
+
+test("Kid Control till is bounded by the router clock and excludes other duration fields", async () => {
+  const action = "/ip/kid-control/pause";
+  const till = "2026-12-28 00:30:00";
+  const input = { action, id: "*A", till, confirm_target: `${action} *A ${till}` };
+  expect(await run("pause_routeros_policy", { ...input, minutes: 1 })).toMatch(/^Error/);
+  await expect(run("pause_routeros_policy", { ...input, till: "00:30:00" })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  for (const clock of ["invalid", "2026-12-27 23:29:59", till]) {
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce(clock);
+    expect(await run("pause_routeros_policy", input)).toMatch(/^Error/);
+  }
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("2026-12-27 23:45:00")
+    .mockResolvedValueOnce("");
+  expect(await run("pause_routeros_policy", input)).toContain("accepted");
+  expect(command.mock.calls.at(-1)?.[0]).toBe(
+    '/ip kid-control pause numbers=*A till="2026-12-28 00:30:00"',
+  );
+});
+test("only DNS accepts duration zero to resume blocking", async () => {
+  const action = "/ip/dns/adlist/pause";
+  const input = { action, duration: "0", confirm_target: `${action} global 0` };
+  expect(
+    await run("pause_routeros_policy", {
+      action: "/ip/kid-control/pause",
+      id: "*A",
+      duration: "0",
+      confirm_target: "/ip/kid-control/pause *A 0",
+    }),
+  ).toMatch(/^Error/);
+  await expect(run("pause_routeros_policy", { ...input, duration: "1h1s" })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("");
+  expect(await run("pause_routeros_policy", input)).toContain("resume accepted");
+  expect(command.mock.calls[0]?.[0]).toBe("/ip dns adlist pause duration=0");
+  expect(
+    await run("pause_routeros_policy", {
+      ...input,
+      duration: "45s",
+      confirm_target: `${action} global 45s`,
+    }),
+  ).toContain("Pause accepted");
+  expect(command.mock.calls[1]?.[0]).toBe("/ip dns adlist pause duration=45s");
+});

@@ -12,18 +12,28 @@
       "minimum": 1,
       "maximum": 60
     },
+    "duration": {
+      "description": "For example 30s or 5m. Only DNS accepts 0.",
+      "type": "string",
+      "maxLength": 32
+    },
+    "till": {
+      "description": "Kid Control end time as YYYY-MM-DD HH:MM:SS on the router.",
+      "type": "string",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8]))) (?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d$"
+    },
     "id": {
       "type": "string",
       "pattern": "^\\*[0-9A-Fa-f]+$"
     },
     "confirm_target": {
       "type": "string",
-      "description": "Repeat action path, ID or global, and minutes separated by spaces."
+      "description": "Repeat action path, ID or global, and the exact minutes, duration or till separated by spaces."
     },
     "reason": {
       "type": "string",
       "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["action", "minutes", "confirm_target", "reason"]
+  "required": ["action", "confirm_target", "reason"]
 }

@@ -288,6 +288,7 @@ Expire a password for one local account or import a trusted encrypted SSH privat
 | `id`             | Yes      | `{"type":"string","pattern":"^\\*[0-9a-f]+$"}`                                                                                                                                    |
 | `user`           | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9_.@-]{1,64}$"}`                                                                                                                           |
 | `file`           | No       | `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.(?:pem\|key)$"}`                                                                                                              |
+| `info`           | No       | Label for an imported key. `{"type":"string"}`                                                                                                                                    |
 | `passphrase`     | No       | `{"type":"string","minLength":1,"maxLength":512}`                                                                                                                                 |
 | `confirm_target` | Yes      | Repeat action, ID, username and applicable filename separated by spaces. `{"type":"string"}`                                                                                      |
 | `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |

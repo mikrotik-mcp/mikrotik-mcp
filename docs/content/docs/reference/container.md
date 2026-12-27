@@ -61,14 +61,16 @@ Edit only the mode, disabled flag or comment of one mount by ID. Review all cons
 
 **Run, signal, update or archive an existing container** · Risk: **dangerous**
 
-Operate on a trusted container by fresh ID. Run starts a stopped container with existing image settings detached. Kill sends SIGTERM only to a running container. Update uses the configured source. Save writes a new root .tar archive without committing root changes. Images may be sensitive. Verify storage, image trust and recovery. No command, entrypoint, TTY or user overrides.
+Operate on a trusted container by fresh ID. Run starts a stopped container with existing image settings detached. Kill sends SIGTERM only to a running container. Update uses the configured source. Save writes a new root .tar archive without root changes by default. Explicit commit includes root files, settings and potentially sensitive environment values. Keep archives private. Verify storage, image trust and recovery. No command, entrypoint, TTY or user overrides.
 
 | Parameter        | Required | Definition                                                                                                                                                                        |
 | ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id`             | Yes      | `{"type":"string","pattern":"^\\*[\\da-fA-F]+$"}`                                                                                                                                 |
 | `action`         | Yes      | `{"type":"string","enum":["run","kill","update","save"]}`                                                                                                                         |
 | `archive`        | No       | `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.tar$"}`                                                                                                                       |
-| `confirm_target` | Yes      | Repeat action and ID, then the archive name for save, separated by spaces. `{"type":"string"}`                                                                                    |
+| `image_name`     | No       | Image name for save, optionally including a tag. `{"type":"string","minLength":1,"maxLength":255,"pattern":"^[A-Za-z0-9][A-Za-z0-9._:/-]*$"}`                                     |
+| `commit`         | No       | For save, include the root filesystem and settings. May expose secrets in the archive. `{"type":"boolean"}`                                                                       |
+| `confirm_target` | Yes      | Repeat action and ID, then for save append the archive, optional image name and the word commit if true. Separate with spaces. `{"type":"string"}`                                |
 | `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## exec_container_command

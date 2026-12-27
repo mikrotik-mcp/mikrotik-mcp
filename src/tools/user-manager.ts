@@ -920,17 +920,30 @@ const userManagerToolsDefs: ToolModule = [
     title: "Back up the User Manager database",
     annotations: DANGEROUS,
     description:
-      "Save the RADIUS User Manager database to a new .umb file on the router. This sensitive backup is separate from the system backup. Provide a base name without the .umb extension. Never overwrites an existing backup or downloads the contents.",
-    inputSchema: { name: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/), confirm: z.boolean() },
+      "Save the RADIUS User Manager database to a new .umb file on the router. This sensitive backup is separate from the system backup. Provide a base name without the .umb extension. To replace one existing backup, set overwrite and repeat the exact filename with its .umb extension in confirm_overwrite. Keep a separate copy before replacement.",
+    inputSchema: {
+      name: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/),
+      confirm: z.boolean(),
+      overwrite: z.boolean().optional(),
+      confirm_overwrite: z.string().optional(),
+    },
     async handler(a, ctx) {
       if (!a.confirm) return "Error: Confirm creation of the sensitive User Manager backup.";
       const filename = `${a.name}.umb`;
+      if (a.overwrite ? a.confirm_overwrite !== filename : a.confirm_overwrite !== undefined)
+        return "Error: Confirm replacement with the exact .umb filename only when overwrite is true.";
       const check = new Cmd("/file print count-only where").set("name", filename).build();
-      if ((await executeMikrotikCommand(check, ctx)).trim() !== "0")
-        return "Error: File exists or destination could not be checked.";
-      const cmd = new Cmd("/user-manager database save").set("name", a.name);
+      if ((await executeMikrotikCommand(check, ctx)).trim() !== (a.overwrite ? "1" : "0"))
+        return a.overwrite
+          ? "Error: Expected one existing .umb backup."
+          : "Error: File exists or destination could not be checked.";
+      const cmd = new Cmd("/user-manager database save")
+        .set("name", a.name)
+        .bool("overwrite", a.overwrite);
       const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 60000 });
       if (looksLikeError(result)) return "Error: User Manager backup failed.";
+      if (a.overwrite)
+        return "Replacement requested. The old file already existed. Verify completion and contents separately before relying on this backup.";
       // Saving is asynchronous. Retry only the read, never the backup.
       for (let attempt = 0; attempt < 6; attempt++) {
         const count = (await executeMikrotikCommand(check, ctx)).trim();

@@ -42,7 +42,7 @@ test("links exactly one profile limitation and rejects duplicates", async () => 
   );
 });
 
-test("User Manager backups check a unique .umb file and never request overwrite", async () => {
+test("User Manager backups check a unique .umb file and default to no overwrite", async () => {
   const input = { name: "lab-backup", confirm: true };
   await expect(
     run("save_user_manager_database", { ...input, name: "../test.umb" }),
@@ -76,4 +76,17 @@ test.each([
   expect(result).toContain("submitted");
   expect(result).not.toContain("private-value");
   expect(command.mock.calls.at(-1)?.[0]).toContain(expected);
+});
+
+test("replacing one backup requires its exact filename and cannot verify an old file as new", async () => {
+  const input = { name: "lab", confirm: true, overwrite: true, confirm_overwrite: "lab.umb" };
+  expect(
+    await run("save_user_manager_database", { ...input, confirm_overwrite: "other.umb" }),
+  ).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0").mockResolvedValueOnce("1").mockResolvedValueOnce("");
+  expect(await run("save_user_manager_database", input)).toMatch(/^Error/);
+  expect(await run("save_user_manager_database", input)).toContain("Replacement requested");
+  expect(command.mock.calls[2]?.[0]).toBe("/user-manager database save name=lab overwrite=yes");
+  expect(command).toHaveBeenCalledTimes(3);
 });

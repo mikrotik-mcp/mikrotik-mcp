@@ -598,6 +598,13 @@ export const systemTools: ToolModule = [
       confirm_target: z
         .string()
         .describe("Repeat action path and applicable filename separated by a space."),
+      output_width: z
+        .number()
+        .int()
+        .min(1)
+        .max(65535)
+        .optional()
+        .describe("Command output width for sup-output, for example 300."),
       maintenance_window: z.boolean().optional(),
     },
     async handler(a, ctx) {
@@ -612,6 +619,7 @@ export const systemTools: ToolModule = [
         .parse(a.action);
       const support = action === "/system/sup-output";
       if (
+        (!support && a.output_width !== undefined) ||
         support !== (a.filename !== undefined) ||
         a.confirm_target !== [action, a.filename].filter(Boolean).join(" ")
       )
@@ -623,7 +631,9 @@ export const systemTools: ToolModule = [
         : undefined;
       if (file && (await executeMikrotikCommand(file.build(), ctx)).trim() !== "0")
         return "Error: Support filename unavailable.";
-      const cmd = new Cmd(`/${action.slice(1).replaceAll("/", " ")}`).opt("name", a.filename);
+      const cmd = new Cmd(`/${action.slice(1).replaceAll("/", " ")}`)
+        .opt("name", a.filename)
+        .opt("output-width", a.output_width);
       const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 60000 });
       if (looksLikeError(raw))
         return "Error: Diagnostic rejected. Check permissions and package support.";

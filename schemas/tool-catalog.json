@@ -10220,7 +10220,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Pause DNS adlist processing globally or pause access for one selected Kid Control entry. Confirm the different effects before use. Limited to 1–60 minutes. Never pauses other rows by a filter.",
+      "description": "Pause DNS adlist processing globally or pause access for one selected Kid Control entry. Confirm the different effects before use. Choose minutes, duration (up to 1h, or 0 to resume DNS blocking), or till (Kid Control only, within the next hour on the router clock). Never pauses other rows by a filter.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -10234,20 +10234,30 @@
             "minimum": 1,
             "maximum": 60
           },
+          "duration": {
+            "description": "For example 30s or 5m. Only DNS accepts 0.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "till": {
+            "description": "Kid Control end time as YYYY-MM-DD HH:MM:SS on the router.",
+            "type": "string",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8]))) (?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d$"
+          },
           "id": {
             "type": "string",
             "pattern": "^\\*[0-9A-Fa-f]+$"
           },
           "confirm_target": {
             "type": "string",
-            "description": "Repeat action path, ID or global, and minutes separated by spaces."
+            "description": "Repeat action path, ID or global, and the exact minutes, duration or till separated by spaces."
           },
           "reason": {
             "type": "string",
             "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
           }
         },
-        "required": ["action", "minutes", "confirm_target", "reason"]
+        "required": ["action", "confirm_target", "reason"]
       }
     },
     {
@@ -52534,7 +52544,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Save the RADIUS User Manager database to a new .umb file on the router. This sensitive backup is separate from the system backup. Provide a base name without the .umb extension. Never overwrites an existing backup or downloads the contents.",
+      "description": "Save the RADIUS User Manager database to a new .umb file on the router. This sensitive backup is separate from the system backup. Provide a base name without the .umb extension. To replace one existing backup, set overwrite and repeat the exact filename with its .umb extension in confirm_overwrite. Keep a separate copy before replacement.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -52545,6 +52555,12 @@
           },
           "confirm": {
             "type": "boolean"
+          },
+          "overwrite": {
+            "type": "boolean"
+          },
+          "confirm_overwrite": {
+            "type": "string"
           },
           "reason": {
             "type": "string",
@@ -54867,6 +54883,12 @@
           "confirm_target": {
             "type": "string",
             "description": "Repeat action path and applicable filename separated by a space."
+          },
+          "output_width": {
+            "description": "Command output width for sup-output, for example 300.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
           },
           "maintenance_window": {
             "type": "boolean"
@@ -62888,6 +62910,10 @@
             "type": "string",
             "pattern": "^[A-Za-z0-9_-]{1,60}\\.(?:pem|key)$"
           },
+          "info": {
+            "description": "Label for an imported key.",
+            "type": "string"
+          },
           "passphrase": {
             "type": "string",
             "minLength": 1,
@@ -64145,7 +64171,11 @@
           "lines": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 50
+            "maximum": 1000
+          },
+          "numbered": {
+            "description": "Show line numbers in head or tail. Output remains capped at 4096 characters.",
+            "type": "boolean"
           },
           "offset": {
             "type": "integer",
@@ -64153,9 +64183,10 @@
             "maximum": 2147483647
           },
           "bytes": {
+            "description": "RouterOS chunk size in bytes. Returned text is capped at 4096 characters.",
             "type": "integer",
             "minimum": 1,
-            "maximum": 4096
+            "maximum": 32768
           }
         },
         "required": ["mode"]
@@ -66303,7 +66334,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Operate on a trusted container by fresh ID. Run starts a stopped container with existing image settings detached. Kill sends SIGTERM only to a running container. Update uses the configured source. Save writes a new root .tar archive without committing root changes. Images may be sensitive. Verify storage, image trust and recovery. No command, entrypoint, TTY or user overrides.",
+      "description": "Operate on a trusted container by fresh ID. Run starts a stopped container with existing image settings detached. Kill sends SIGTERM only to a running container. Update uses the configured source. Save writes a new root .tar archive without root changes by default. Explicit commit includes root files, settings and potentially sensitive environment values. Keep archives private. Verify storage, image trust and recovery. No command, entrypoint, TTY or user overrides.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -66320,9 +66351,20 @@
             "type": "string",
             "pattern": "^[A-Za-z0-9_-]{1,60}\\.tar$"
           },
+          "image_name": {
+            "description": "Image name for save, optionally including a tag.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$"
+          },
+          "commit": {
+            "description": "For save, include the root filesystem and settings. May expose secrets in the archive.",
+            "type": "boolean"
+          },
           "confirm_target": {
             "type": "string",
-            "description": "Repeat action and ID, then the archive name for save, separated by spaces."
+            "description": "Repeat action and ID, then for save append the archive, optional image name and the word commit if true. Separate with spaces."
           },
           "reason": {
             "type": "string",

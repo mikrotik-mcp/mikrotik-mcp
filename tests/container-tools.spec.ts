@@ -641,3 +641,33 @@ test.each([
   exec.mockResolvedValueOnce("1\n*A").mockResolvedValueOnce("1").mockResolvedValueOnce(reply);
   expect(await run("exec_container_command", peer)).toContain(expected);
 });
+
+test("save binds image name and root changes to explicit confirmation", async () => {
+  const input = {
+    action: "save",
+    id: "*A",
+    archive: "image.tar",
+    image_name: "lab:v1",
+    commit: true,
+    confirm_target: "save *A image.tar lab:v1",
+  };
+  expect(await run("maintain_container", input)).toMatch(/^Error/);
+  expect(
+    await run("maintain_container", {
+      action: "run",
+      id: "*A",
+      commit: true,
+      confirm_target: "run *A",
+    }),
+  ).toMatch(/^Error/);
+  expect(exec).not.toHaveBeenCalled();
+  exec
+    .mockResolvedValueOnce("1\n*A")
+    .mockResolvedValueOnce("confirmed-stopped")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("");
+  expect(
+    await run("maintain_container", { ...input, confirm_target: `${input.confirm_target} commit` }),
+  ).toContain("accepted");
+  expect(calls().at(-1)).toBe("/container save number=*A file=image.tar name=lab:v1 commit");
+});
