@@ -17,6 +17,18 @@ import type { ToolContext } from "../core/context";
 import { moveRuleToPosition, ruleResolver } from "./_resolve-rule-id";
 import { executeRuleCreate, readCreatedRule } from "./_create-rule";
 
+const RawAction = z.enum([
+  "add-src-to-address-list",
+  "add-dst-to-address-list",
+  "accept",
+  "drop",
+  "notrack",
+  "jump",
+  "log",
+  "passthrough",
+  "return",
+]);
+
 const resolveRuleId = ruleResolver("/ipv6 firewall raw");
 
 async function updateRawRule(
@@ -210,17 +222,7 @@ export const ipv6FirewallRawTools: ToolModule = [
         .describe("Destination chain, required with action=jump"),
 
       chain: z.string().trim().min(1).max(64),
-      action: z.enum([
-        "add-src-to-address-list",
-        "add-dst-to-address-list",
-        "accept",
-        "drop",
-        "notrack",
-        "jump",
-        "log",
-        "passthrough",
-        "return",
-      ]),
+      action: RawAction,
       src_address: z.string().optional(),
       dst_address: z.string().optional(),
       src_port: z.string().optional(),
@@ -446,8 +448,8 @@ export const ipv6FirewallRawTools: ToolModule = [
 
       unset: unsetProperties,
       rule_id: z.string(),
-      chain: z.string().optional(),
-      action: z.string().optional(),
+      chain: z.string().trim().min(1).max(64).optional(),
+      action: RawAction.optional(),
       src_address: z.string().optional(),
       dst_address: z.string().optional(),
       src_port: z.string().optional(),

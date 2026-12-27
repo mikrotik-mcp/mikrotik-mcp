@@ -1178,3 +1178,49 @@ test.each([
 ] as const)("%s rejects unsupported %s=%s", (tool, field, value) => {
   expect(z.safeParse(tools.get(tool)!.inputSchema![field]!, value).success).toBe(false);
 });
+
+test.each(["input", "output", "guest-v6"])("IPv6 NAT accepts chain %s", async (chain) => {
+  await run("create_ipv6_nat_rule", { chain, action: "accept", disabled: true });
+  expect(command.mock.calls.some(([line]) => line.includes(`chain=${chain} action=accept`))).toBe(
+    true,
+  );
+});
+
+test.each(["snpt", "dnpt"])(
+  "IPv6 mangle accepts %s with CIDR prefixes for creation and updates",
+  async (action) => {
+    const args = { action, src_prefix: "fd00::/48", dst_prefix: "2001:db8::/48" };
+    for (const op of ["create", "update"]) {
+      command.mockClear();
+      await run(`${op}_ipv6_mangle_rule`, {
+        ...args,
+        ...(op === "create" ? { chain: "prerouting" } : { rule_id: "*A" }),
+      });
+      const sent = command.mock.calls.map(([line]) => line).join("\n");
+      expect(sent).toContain(`action=${action}`);
+      expect(sent).toContain("src-prefix=fd00::/48");
+      expect(sent).toContain("dst-prefix=2001:db8::/48");
+    }
+  },
+);
+
+test.each(["create", "update"])(
+  "IPv6 %s rejects invalid table actions and non-IPv6 prefixes before I/O",
+  async (op) => {
+    const selector = op === "create" ? { chain: "input" } : { rule_id: "*A" };
+    for (const [table, action] of [
+      ["nat", "drop"],
+      ["filter", "tarpit"],
+      ["raw", "reject"],
+      ["mangle", "masquerade"],
+    ]) {
+      await expect(run(`${op}_ipv6_${table}_rule`, { ...selector, action })).rejects.toThrow(
+        z.ZodError,
+      );
+    }
+    await expect(
+      run(`${op}_ipv6_mangle_rule`, { ...selector, action: "dnpt", dst_prefix: "192.0.2.0/24" }),
+    ).rejects.toThrow(z.ZodError);
+    expect(command).not.toHaveBeenCalled();
+  },
+);

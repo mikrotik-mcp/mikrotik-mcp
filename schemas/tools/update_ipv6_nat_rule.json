@@ -15,10 +15,26 @@
       "type": "string"
     },
     "chain": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
     },
     "action": {
-      "type": "string"
+      "type": "string",
+      "enum": [
+        "accept",
+        "masquerade",
+        "src-nat",
+        "dst-nat",
+        "netmap",
+        "redirect",
+        "return",
+        "jump",
+        "passthrough",
+        "log",
+        "add-src-to-address-list",
+        "add-dst-to-address-list"
+      ]
     },
     "src_address": {
       "type": "string"

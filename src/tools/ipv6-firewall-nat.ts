@@ -17,6 +17,21 @@ import type { ToolContext } from "../core/context";
 import { moveRuleToPosition, ruleResolver } from "./_resolve-rule-id";
 import { executeRuleCreate, readCreatedRule } from "./_create-rule";
 
+const NatAction = z.enum([
+  "accept",
+  "masquerade",
+  "src-nat",
+  "dst-nat",
+  "netmap",
+  "redirect",
+  "return",
+  "jump",
+  "passthrough",
+  "log",
+  "add-src-to-address-list",
+  "add-dst-to-address-list",
+]);
+
 const resolveRuleId = ruleResolver("/ipv6 firewall nat");
 
 async function updateNatRule(
@@ -172,29 +187,15 @@ export const ipv6FirewallNatTools: ToolModule = [
     annotations: WRITE,
     description:
       "Creates an IPv6 NAT rule (`/ipv6 firewall nat add`) — the address/port translation table for IPv6 traffic, used to redirect or masquerade connections. " +
-      "chain: 'srcnat' (applied after routing, for outbound traffic) or 'dstnat' (applied before routing, for inbound traffic). " +
-      "action: masquerade/src-nat/dst-nat/netmap/redirect/accept/drop/return/jump/passthrough/log. " +
+      "chain: srcnat, dstnat, input, output or a custom chain. " +
+      "action: masquerade/src-nat/dst-nat/netmap/redirect/accept/return/jump/passthrough/log. " +
       "to_address: rewrite target for src-nat/dst-nat/netmap. " +
       "place_before: rule number or ID (*N) to insert before a specific position. " +
       "For IPv4 NAT use create_nat_rule; for IPv6 packet filtering use create_ipv6_filter_rule; for IPv6 traffic marking use create_ipv6_mangle_rule; for IPv6 pre-connection-tracking drops use create_ipv6_raw_rule. " +
       "Returns the created rule's full detail including its `.id`.",
     inputSchema: {
-      chain: z.enum(["srcnat", "dstnat"]),
-      action: z.enum([
-        "accept",
-        "drop",
-        "masquerade",
-        "src-nat",
-        "dst-nat",
-        "netmap",
-        "redirect",
-        "return",
-        "jump",
-        "passthrough",
-        "log",
-        "add-src-to-address-list",
-        "add-dst-to-address-list",
-      ]),
+      chain: z.string().trim().min(1).max(64).describe("Built-in or custom chain name"),
+      action: NatAction,
       src_address: z.string().optional(),
       dst_address: z.string().optional(),
       src_port: z.string().optional(),
@@ -428,8 +429,8 @@ export const ipv6FirewallNatTools: ToolModule = [
     inputSchema: {
       unset: unsetProperties,
       rule_id: z.string(),
-      chain: z.string().optional(),
-      action: z.string().optional(),
+      chain: z.string().trim().min(1).max(64).optional(),
+      action: NatAction.optional(),
       src_address: z.string().optional(),
       dst_address: z.string().optional(),
       src_port: z.string().optional(),

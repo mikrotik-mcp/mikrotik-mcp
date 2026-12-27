@@ -17,6 +17,19 @@ import type { ToolContext } from "../core/context";
 import { listItemIds, ruleResolver } from "./_resolve-rule-id";
 import { executeRuleCreate, readCreatedRule } from "./_create-rule";
 
+const FilterAction = z.enum([
+  "accept",
+  "drop",
+  "reject",
+  "jump",
+  "log",
+  "passthrough",
+  "return",
+  "fasttrack-connection",
+  "add-src-to-address-list",
+  "add-dst-to-address-list",
+]);
+
 const resolveRuleId = ruleResolver("/ipv6 firewall filter");
 
 /** Shared update routine — used by update/enable/disable. */
@@ -191,19 +204,7 @@ export const ipv6FirewallFilterTools: ToolModule = [
       connection_nat_state: z.string().trim().min(1).optional(),
 
       chain: z.string().trim().min(1).max(64).describe("Built-in or custom chain name"),
-      action: z.enum([
-        "accept",
-        "drop",
-        "reject",
-        "jump",
-        "log",
-        "passthrough",
-        "return",
-        "tarpit",
-        "fasttrack-connection",
-        "add-src-to-address-list",
-        "add-dst-to-address-list",
-      ]),
+      action: FilterAction,
       src_address: z.string().optional(),
       dst_address: z.string().optional(),
       src_port: z.string().optional(),
@@ -470,8 +471,8 @@ export const ipv6FirewallFilterTools: ToolModule = [
 
       unset: unsetProperties,
       rule_id: z.string(),
-      chain: z.string().optional(),
-      action: z.string().optional(),
+      chain: z.string().trim().min(1).max(64).optional(),
+      action: FilterAction.optional(),
       src_address: z.string().optional(),
       dst_address: z.string().optional(),
       src_port: z.string().optional(),

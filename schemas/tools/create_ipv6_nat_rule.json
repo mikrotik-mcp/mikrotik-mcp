@@ -5,13 +5,14 @@
   "properties": {
     "chain": {
       "type": "string",
-      "enum": ["srcnat", "dstnat"]
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Built-in or custom chain name"
     },
     "action": {
       "type": "string",
       "enum": [
         "accept",
-        "drop",
         "masquerade",
         "src-nat",
         "dst-nat",

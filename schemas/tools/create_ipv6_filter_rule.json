@@ -43,7 +43,6 @@
         "log",
         "passthrough",
         "return",
-        "tarpit",
         "fasttrack-connection",
         "add-src-to-address-list",
         "add-dst-to-address-list"

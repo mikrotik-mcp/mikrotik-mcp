@@ -29631,7 +29631,6 @@
               "log",
               "passthrough",
               "return",
-              "tarpit",
               "fasttrack-connection",
               "add-src-to-address-list",
               "add-dst-to-address-list"
@@ -29947,10 +29946,24 @@
             "type": "string"
           },
           "chain": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
           },
           "action": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "accept",
+              "drop",
+              "reject",
+              "jump",
+              "log",
+              "passthrough",
+              "return",
+              "fasttrack-connection",
+              "add-src-to-address-list",
+              "add-dst-to-address-list"
+            ]
           },
           "src_address": {
             "type": "string"
@@ -30201,20 +30214,21 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates an IPv6 NAT rule (`/ipv6 firewall nat add`) — the address/port translation table for IPv6 traffic, used to redirect or masquerade connections. chain: 'srcnat' (applied after routing, for outbound traffic) or 'dstnat' (applied before routing, for inbound traffic). action: masquerade/src-nat/dst-nat/netmap/redirect/accept/drop/return/jump/passthrough/log. to_address: rewrite target for src-nat/dst-nat/netmap. place_before: rule number or ID (*N) to insert before a specific position. For IPv4 NAT use create_nat_rule; for IPv6 packet filtering use create_ipv6_filter_rule; for IPv6 traffic marking use create_ipv6_mangle_rule; for IPv6 pre-connection-tracking drops use create_ipv6_raw_rule. Returns the created rule's full detail including its `.id`.",
+      "description": "Creates an IPv6 NAT rule (`/ipv6 firewall nat add`) — the address/port translation table for IPv6 traffic, used to redirect or masquerade connections. chain: srcnat, dstnat, input, output or a custom chain. action: masquerade/src-nat/dst-nat/netmap/redirect/accept/return/jump/passthrough/log. to_address: rewrite target for src-nat/dst-nat/netmap. place_before: rule number or ID (*N) to insert before a specific position. For IPv4 NAT use create_nat_rule; for IPv6 packet filtering use create_ipv6_filter_rule; for IPv6 traffic marking use create_ipv6_mangle_rule; for IPv6 pre-connection-tracking drops use create_ipv6_raw_rule. Returns the created rule's full detail including its `.id`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "chain": {
             "type": "string",
-            "enum": ["srcnat", "dstnat"]
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Built-in or custom chain name"
           },
           "action": {
             "type": "string",
             "enum": [
               "accept",
-              "drop",
               "masquerade",
               "src-nat",
               "dst-nat",
@@ -30528,10 +30542,26 @@
             "type": "string"
           },
           "chain": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
           },
           "action": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "accept",
+              "masquerade",
+              "src-nat",
+              "dst-nat",
+              "netmap",
+              "redirect",
+              "return",
+              "jump",
+              "passthrough",
+              "log",
+              "add-src-to-address-list",
+              "add-dst-to-address-list"
+            ]
           },
           "src_address": {
             "type": "string"
@@ -30803,7 +30833,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates an IPv6 mangle rule (`/ipv6 firewall mangle add`) — the packet-marking and header-modification table for IPv6 traffic, used to mark connections/packets/routing or change DSCP/hop-limit/MSS. For accept/drop decisions use create_ipv6_filter_rule; for address translation use create_ipv6_nat_rule; for pre-connection-tracking drops use create_ipv6_raw_rule. chain: prerouting/input/forward/output/postrouting. action: mark-connection/mark-packet/mark-routing/change-dscp/change-hop-limit/change-mss/accept/etc. Set the matching new-*-mark field for mark-* actions; keep passthrough=true so later rules can also match the same packet. place_before accepts a rule number or ID (*N) to control insertion position. Returns the created rule's detail including its `.id`.",
+      "description": "Creates an IPv6 mangle rule (`/ipv6 firewall mangle add`) — the packet-marking and header-modification table for IPv6 traffic, used to mark connections/packets/routing or change DSCP/hop-limit/MSS. For accept/drop decisions use create_ipv6_filter_rule; for address translation use create_ipv6_nat_rule; for pre-connection-tracking drops use create_ipv6_raw_rule. chain: prerouting/input/forward/output/postrouting. action: mark-connection/mark-packet/mark-routing/change-dscp/change-hop-limit/change-mss/accept/etc. For IPv6 prefix translation use snpt or dnpt with src_prefix and dst_prefix. Set the matching new-*-mark field for mark-* actions; keep passthrough=true so later rules can also match the same packet. place_before accepts a rule number or ID (*N) to control insertion position. Returns the created rule's detail including its `.id`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -30846,11 +30876,13 @@
           },
           "src_prefix": {
             "type": "string",
-            "minLength": 1
+            "format": "cidrv6",
+            "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))\\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$"
           },
           "dst_prefix": {
             "type": "string",
-            "minLength": 1
+            "format": "cidrv6",
+            "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))\\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$"
           },
           "sniff_id": {
             "type": "string",
@@ -30875,6 +30907,8 @@
               "change-dscp",
               "change-hop-limit",
               "change-mss",
+              "snpt",
+              "dnpt",
               "jump",
               "log",
               "passthrough",
@@ -31209,11 +31243,13 @@
           },
           "src_prefix": {
             "type": "string",
-            "minLength": 1
+            "format": "cidrv6",
+            "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))\\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$"
           },
           "dst_prefix": {
             "type": "string",
-            "minLength": 1
+            "format": "cidrv6",
+            "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))\\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$"
           },
           "sniff_id": {
             "type": "string",
@@ -31231,10 +31267,32 @@
             "type": "string"
           },
           "chain": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
           },
           "action": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "add-src-to-address-list",
+              "add-dst-to-address-list",
+              "accept",
+              "drop",
+              "mark-connection",
+              "mark-packet",
+              "mark-routing",
+              "change-dscp",
+              "change-hop-limit",
+              "change-mss",
+              "snpt",
+              "dnpt",
+              "jump",
+              "log",
+              "passthrough",
+              "return",
+              "set-priority",
+              "sniff-tzsp"
+            ]
           },
           "src_address": {
             "type": "string"
@@ -31881,10 +31939,23 @@
             "type": "string"
           },
           "chain": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
           },
           "action": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "add-src-to-address-list",
+              "add-dst-to-address-list",
+              "accept",
+              "drop",
+              "notrack",
+              "jump",
+              "log",
+              "passthrough",
+              "return"
+            ]
           },
           "src_address": {
             "type": "string"

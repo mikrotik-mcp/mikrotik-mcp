@@ -96,10 +96,23 @@
       "type": "string"
     },
     "chain": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
     },
     "action": {
-      "type": "string"
+      "type": "string",
+      "enum": [
+        "add-src-to-address-list",
+        "add-dst-to-address-list",
+        "accept",
+        "drop",
+        "notrack",
+        "jump",
+        "log",
+        "passthrough",
+        "return"
+      ]
     },
     "src_address": {
       "type": "string"

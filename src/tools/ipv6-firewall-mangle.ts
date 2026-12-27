@@ -17,6 +17,27 @@ import type { ToolContext } from "../core/context";
 import { moveRuleToPosition, ruleResolver } from "./_resolve-rule-id";
 import { executeRuleCreate, readCreatedRule } from "./_create-rule";
 
+const MangleAction = z.enum([
+  "add-src-to-address-list",
+  "add-dst-to-address-list",
+  "accept",
+  "drop",
+  "mark-connection",
+  "mark-packet",
+  "mark-routing",
+  "change-dscp",
+  "change-hop-limit",
+  "change-mss",
+  "snpt",
+  "dnpt",
+  "jump",
+  "log",
+  "passthrough",
+  "return",
+  "set-priority",
+  "sniff-tzsp",
+]);
+
 const resolveRuleId = ruleResolver("/ipv6 firewall mangle");
 
 async function updateMangleRule(
@@ -202,7 +223,7 @@ export const ipv6FirewallMangleTools: ToolModule = [
       "For accept/drop decisions use create_ipv6_filter_rule; for address translation use create_ipv6_nat_rule; " +
       "for pre-connection-tracking drops use create_ipv6_raw_rule. " +
       "chain: prerouting/input/forward/output/postrouting. " +
-      "action: mark-connection/mark-packet/mark-routing/change-dscp/change-hop-limit/change-mss/accept/etc. " +
+      "action: mark-connection/mark-packet/mark-routing/change-dscp/change-hop-limit/change-mss/accept/etc. For IPv6 prefix translation use snpt or dnpt with src_prefix and dst_prefix. " +
       "Set the matching new-*-mark field for mark-* actions; keep passthrough=true so later rules can also match the same packet. " +
       "place_before accepts a rule number or ID (*N) to control insertion position. " +
       "Returns the created rule's detail including its `.id`.",
@@ -216,29 +237,12 @@ export const ipv6FirewallMangleTools: ToolModule = [
       address_list: z.string().trim().min(1).optional(),
       address_list_timeout: z.string().trim().min(1).optional(),
       connection_nat_state: z.string().trim().min(1).optional(),
-      src_prefix: z.string().trim().min(1).optional(),
-      dst_prefix: z.string().trim().min(1).optional(),
+      src_prefix: z.cidrv6().optional(),
+      dst_prefix: z.cidrv6().optional(),
       sniff_id: z.string().trim().min(1).optional(),
 
       chain: z.string().trim().min(1).max(64).describe("Built-in or custom chain name"),
-      action: z.enum([
-        "add-src-to-address-list",
-        "add-dst-to-address-list",
-        "accept",
-        "drop",
-        "mark-connection",
-        "mark-packet",
-        "mark-routing",
-        "change-dscp",
-        "change-hop-limit",
-        "change-mss",
-        "jump",
-        "log",
-        "passthrough",
-        "return",
-        "set-priority",
-        "sniff-tzsp",
-      ]),
+      action: MangleAction,
       src_address: z.string().optional(),
       dst_address: z.string().optional(),
       src_port: z.string().optional(),
@@ -491,14 +495,14 @@ export const ipv6FirewallMangleTools: ToolModule = [
       address_list: z.string().trim().min(1).optional(),
       address_list_timeout: z.string().trim().min(1).optional(),
       connection_nat_state: z.string().trim().min(1).optional(),
-      src_prefix: z.string().trim().min(1).optional(),
-      dst_prefix: z.string().trim().min(1).optional(),
+      src_prefix: z.cidrv6().optional(),
+      dst_prefix: z.cidrv6().optional(),
       sniff_id: z.string().trim().min(1).optional(),
 
       unset: unsetProperties,
       rule_id: z.string(),
-      chain: z.string().optional(),
-      action: z.string().optional(),
+      chain: z.string().trim().min(1).max(64).optional(),
+      action: MangleAction.optional(),
       src_address: z.string().optional(),
       dst_address: z.string().optional(),
       src_port: z.string().optional(),
