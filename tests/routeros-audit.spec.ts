@@ -1815,3 +1815,62 @@ test("Fantasy activation rejects absent count and fails closed on uncertain outc
   expect(await run(tool, { ...data, confirm_target })).toContain("Unconfirmed");
   expect(command).toHaveBeenCalledTimes(3);
 });
+
+test.each([
+  ["/ip route", "192.0.2.0/24"],
+  ["/ipv6 route", "2001:db8:26::/64"],
+])("combined route actions verify one static prefix via %s", async (path, dst_address) => {
+  const tool = "change_static_route";
+  for (const fields of [
+    { action: "enable" },
+    { action: "disable" },
+    { action: "set", comment: "", disabled: false },
+  ]) {
+    command.mockReset();
+    const args = { ...fields, dst_address, route_id: "*8000000B" };
+    const confirm_target = z
+      .string()
+      .parse(await run(tool, args))
+      .split("confirm_target: ")[1];
+    expect(await run(tool, { ...args, confirm_target, route_id: "*8000000C" })).toMatch(/^Error:/);
+    expect(command).not.toHaveBeenCalled();
+    command
+      .mockResolvedValueOnce("skipped")
+      .mockResolvedValueOnce("changed")
+      .mockResolvedValueOnce("1");
+    expect(await run(tool, { ...args, confirm_target })).toContain("Skipped");
+    expect(command).toHaveBeenCalledTimes(1);
+    expect(await run(tool, { ...args, confirm_target })).toContain("verified");
+    const write = command.mock.calls[0]?.[0];
+    expect(write).toContain(
+      `[:len [${path} find where .id=*8000000B and static=yes and dst-address=${dst_address}]]`,
+    );
+    expect(write).toContain(`${path} ${fields.action} numbers=*8000000B`);
+    expect(issued()).not.toContain("/routing route");
+    if (fields.action === "set") expect(write).toContain('disabled=no comment=""');
+    expect(command.mock.calls.at(-1)?.[0]).toContain(
+      fields.action === "disable" ? "and disabled=yes" : "and !disabled",
+    );
+  }
+});
+test("combined routes reject ordinals, mismatched actions and ambiguous replies", async () => {
+  const tool = "change_static_route";
+  const args = { action: "set", route_id: "*1", dst_address: "192.0.2.0/24" };
+  expect(() => parse(tool, { ...args, route_id: "0" })).toThrow();
+  expect(() => parse(tool, { ...args, dst_address: "1;quit" })).toThrow();
+  expect(await run(tool, args)).toMatch(/^Error:/);
+  expect(await run(tool, { ...args, action: "disable", disabled: true })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  const input = { ...args, comment: "lab route" };
+  const confirm_target = z
+    .string()
+    .parse(await run(tool, input))
+    .split("confirm_target: ")[1];
+  command
+    .mockResolvedValueOnce("changed")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("failure: no permission");
+  expect(await run(tool, { ...input, confirm_target })).toMatch(/^Error:/);
+  expect(await run(tool, { ...input, confirm_target })).toMatch(/^Error:/);
+  expect(command).toHaveBeenCalledTimes(3);
+});

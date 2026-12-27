@@ -1,10 +1,18 @@
 /** IP routing table — `/ip route`. */
+import { rowId } from "./_row-operation";
 import { routeDistance, unsetProperties } from "../core/schema";
 import { terse, tersePrint } from "./_terse";
 import { z } from "zod";
 import { isRouterOS6 } from "../core/routeros-v6";
 import { executeMikrotikCommand } from "../core/connector";
-import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
+import {
+  WRITE_IDEMPOTENT,
+  WRITE,
+  READ,
+  DESTRUCTIVE,
+  DANGEROUS,
+  defineTool,
+} from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import {
   yesno,
@@ -139,6 +147,60 @@ async function setRouteDisabled(
 }
 
 export const routeTools: ToolModule = [
+  defineTool({
+    name: "change_static_route",
+    title: "Change One Static Route from the Combined Routing Table",
+    annotations: DANGEROUS,
+    description:
+      "Use a fresh .id and dst-address from read_routeros_table on /routing/route. Changes only static IPv4 and IPv6 routes through /ip route or /ipv6 route. Confirm the routing table and management path before changing reachability. Omit confirm_target to preview locally. Set accepts comment and disabled.",
+    inputSchema: {
+      action: z.enum(["set", "enable", "disable"]),
+      route_id: rowId,
+      dst_address: z
+        .union([z.cidrv4(), z.cidrv6()])
+        .describe("Exact destination prefix from the listing, including prefix length."),
+      comment: z.string().optional(),
+      disabled: z.boolean().optional(),
+      confirm_target: z
+        .string()
+        .optional()
+        .describe("Repeat the exact device, destination and operation from the preview."),
+    },
+    async handler(a, ctx) {
+      const changes = a.disabled !== undefined || a.comment !== undefined;
+      if ((a.action === "set") !== changes)
+        return "Error: Only set accepts and requires comment or disabled.";
+      const path = a.dst_address.includes(":") ? "/ipv6 route" : "/ip route";
+      const cmd = new Cmd(`${path} ${a.action}`)
+        .set("numbers", a.route_id)
+        .bool("disabled", a.disabled)
+        .opt("comment", a.comment);
+      const target = JSON.stringify([ctx.device ?? "default", a.dst_address, cmd.build()]);
+      if (a.confirm_target === undefined) return `Preview only. Supply confirm_target: ${target}`;
+      if (a.confirm_target !== target) return "Error: Confirm the exact route change.";
+      const match = new Cmd(`${path} find where`)
+        .set(".id", a.route_id)
+        .raw("and static=yes and")
+        .set("dst-address", a.dst_address);
+      const write = new Cmd(`:if ([:len [${match.build()}]] = 1) do={`)
+        .raw(cmd.build())
+        .raw('; :put "changed" } else={ :put "skipped" }');
+      const reply = (await executeMikrotikCommand(write.build(), ctx)).trim();
+      if (reply === "skipped") return "Skipped. No static route matches this ID and destination.";
+      if (reply !== "changed") return "Error: Static route change unconfirmed. Refresh the table.";
+      const disabled = a.action === "set" ? a.disabled : a.action === "disable";
+      // CHR omits false route flags. An enabled route may not match disabled=no.
+      if (disabled !== undefined) match.raw(disabled ? "and disabled=yes" : "and !disabled");
+      if (a.comment !== undefined) {
+        if (a.comment === "") match.raw('and (!comment or comment="")');
+        else match.raw("and").set("comment", a.comment);
+      }
+      const result = await executeMikrotikCommand(`:put [:len [${match.build()}]]`, ctx);
+      return result.trim() === "1"
+        ? `Static route ${a.route_id} change verified.`
+        : "Error: Route readback did not match. Refresh before retrying.";
+    },
+  }),
   defineTool({
     name: "add_route",
     title: "Add IPv4 Static Route",

@@ -124,6 +124,14 @@ describe("RouterOS command builder", () => {
     expect(flattenLiveOutput("")).toBe("");
   });
 
+  test("Cmd distinguishes an explicit empty comment from omitted fields", () => {
+    const cmd = new Cmd("/ip route set")
+      .opt("comment", undefined)
+      .opt("comment", null)
+      .opt("gateway", "");
+    expect(cmd.build()).toBe("/ip route set");
+    expect(cmd.opt("comment", "").build()).toBe('/ip route set comment=""');
+  });
   test("Cmd builds add commands with optional/flag/bool fragments", () => {
     const cmd = new Cmd("/interface vlan add")
       .set("name", "vlan100")

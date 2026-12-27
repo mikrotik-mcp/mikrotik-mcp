@@ -860,6 +860,7 @@
       "description": "Static routes, routing table, route checks and cache (`/ip route`).",
       "alwaysOn": false,
       "tools": [
+        "change_static_route",
         "add_route",
         "list_routes",
         "get_route",
@@ -6857,6 +6858,14 @@
         "visibility": ["model", "app"],
         "automatic": true
       }
+    },
+    {
+      "name": "change_static_route",
+      "module": "routes",
+      "group": "Addressing & Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
     },
     {
       "name": "add_route",

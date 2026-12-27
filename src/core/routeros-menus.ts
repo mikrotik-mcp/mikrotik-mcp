@@ -218,7 +218,7 @@ export const inventoryFields = {
   "/ppp/l2tp-secret": "address",
   "/routing/rip/keys": "chain,disabled,valid-from,valid-till",
   "/routing/route":
-    "active,afi,blackhole,check-gateway,disabled,distance,dst-address,filtered,gateway,immediate-gw,routing-table",
+    "active,afi,blackhole,check-gateway,disabled,distance,dst-address,filtered,gateway,immediate-gw,routing-table,static,comment",
   "/routing/stats/memory": "name,procid,reserved,used,free,fragmentation",
   "/routing/stats/pcap": "dst,protocol,src,timestamp",
   "/system/ntp/key": "key-id",
@@ -1338,6 +1338,7 @@ export const dedicatedOperations = new Map<string, string>([
   ["/tool/ping-speed", "ping_speed"],
   ["/tool/profile", "profile_cpu"],
   ["/tool/sms/send", "send_sms"],
+  ["/tool/sniffer/print", "get_sniffer_settings"],
   ["/tool/sniffer/save", "save_sniffer"],
   ["/tool/speed-test", "speed_test"],
   ["/tool/torch", "torch_interface"],
@@ -1876,6 +1877,10 @@ export const dedicatedOperations = new Map<string, string>([
   ["/routing/fantasy/enable", "manage_fantasy_routes"],
   ["/routing/fantasy/disable", "manage_fantasy_routes"],
   ["/routing/fantasy/remove", "manage_fantasy_routes"],
+  // The combined menu is documented as read-only. Write the matching family-specific static route.
+  ["/routing/route/set", "change_static_route"],
+  ["/routing/route/disable", "change_static_route"],
+  ["/routing/route/enable", "change_static_route"],
   ["/routing/filter/rule/print", "list_routing_filter_rules"],
   ["/routing/id/disable", "set_routing_id_enabled"],
   ["/routing/id/enable", "set_routing_id_enabled"],

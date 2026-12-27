@@ -1,6 +1,6 @@
 {
   "version": "7.21.2",
-  "toolCount": 1477,
+  "toolCount": 1478,
   "moduleCount": 197,
   "dashboardCount": 61,
   "modules": [
@@ -642,6 +642,7 @@
     {
       "slug": "routes",
       "tools": [
+        "change_static_route",
         "add_route",
         "list_routes",
         "get_route",

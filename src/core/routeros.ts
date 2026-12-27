@@ -212,9 +212,9 @@ export class Cmd {
     return this;
   }
 
-  /** Append `key=value` only when `value` is neither undefined nor null. */
+  /** Skip absent and empty values, except an explicit empty comment clears the existing label. */
   opt(key: string, value: string | number | null | undefined): this {
-    if (value !== undefined && value !== null && value !== "") {
+    if (value !== undefined && value !== null && (key === "comment" || value !== "")) {
       this.set(key, value);
     }
     return this;
