@@ -94,6 +94,23 @@ describe("read-only root-cause tool handlers", () => {
     expect(command.mock.calls.length).toBeGreaterThan(15);
   });
 
+  test.each([true, false])(
+    "path trace uses the bare DF switch for both probes (%s)",
+    async (do_not_fragment) => {
+      command.mockResolvedValue("");
+      await handler("trace_path", {
+        target: "127.0.0.1",
+        count: 1,
+        use_dns: false,
+        do_not_fragment,
+      });
+      const flag = do_not_fragment ? "do-not-fragment" : "!do-not-fragment";
+      expect(command.mock.calls[0][0]).toBe(
+        `/tool traceroute 127.0.0.1 count=1 use-dns=no ${flag}`,
+      );
+      expect(command.mock.calls[1][0]).toBe(`/ping 127.0.0.1 count=5 ${flag}`);
+    },
+  );
   test("path trace separates a reachable path from no traceroute data", async () => {
     command.mockImplementation(async (text) =>
       text.startsWith("/ping")

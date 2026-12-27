@@ -263,17 +263,17 @@ export const rowSetFields: FieldMap = {
     switches: "clamp-tcp-mss disabled",
   },
   "/interface/gre6": {
-    values: "comment dscp keepalive local-address mtu name remote-address",
-    switches: "clamp-tcp-mss disabled dont-fragment",
+    values: "comment dont-fragment dscp keepalive local-address mtu name remote-address",
+    switches: "clamp-tcp-mss disabled",
   },
   "/interface/eoipv6": {
     values:
-      "arp arp-timeout comment dscp keepalive local-address loop-protect loop-protect-disable-time loop-protect-send-interval mac-address mtu name remote-address tunnel-id",
-    switches: "arp-accept clamp-tcp-mss disabled dont-fragment",
+      "arp arp-timeout comment dont-fragment dscp keepalive local-address loop-protect loop-protect-disable-time loop-protect-send-interval mac-address mtu name remote-address tunnel-id",
+    switches: "arp-accept clamp-tcp-mss disabled",
   },
   "/interface/ipipv6": {
-    values: "comment dscp keepalive local-address mtu name remote-address",
-    switches: "clamp-tcp-mss disabled dont-fragment",
+    values: "comment dont-fragment dscp keepalive local-address mtu name remote-address",
+    switches: "clamp-tcp-mss disabled",
   },
   "/routing/pimsm/static-rp": { values: "address comment group instance", switches: "disabled" },
   "/user-manager/limitation": {

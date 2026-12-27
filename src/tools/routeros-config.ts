@@ -6,7 +6,9 @@ import {
 } from "../core/routeros-config-fields";
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
-import { portNumber } from "../core/schema";
+import { portNumber, tlsVersion } from "../core/schema";
+import { tlsVersionError } from "../core/routeros-v6";
+import { DontFragment, SstpPfs } from "./_interface-options";
 import { Cmd, looksLikeError } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { READ, DANGEROUS, defineTool } from "../core/registry";
@@ -25,6 +27,19 @@ const properties = z
   .describe(
     "RouterOS field names and scalar values. Omit to inspect available fields. Use booleans for switches.",
   );
+// The CLI labels dont-fragment as bool on some tunnels but accepts only no or inherit.
+function editEnum(menu: string, key: string) {
+  if (menu === "/interface/sstp-client") {
+    if (key === "tls-version") return tlsVersion;
+    if (key === "pfs") return SstpPfs;
+  }
+  if (
+    key === "dont-fragment" &&
+    ["/interface/gre6", "/interface/eoipv6", "/interface/ipipv6", "/interface/6to4"].includes(menu)
+  )
+    return DontFragment;
+}
+
 function fieldsOf(spec: FieldList) {
   return {
     values: spec.values?.split(" ") ?? [],
@@ -248,6 +263,18 @@ export const routerConfigTools: ToolModule = [
       if (!id || confirm_target !== `${menu} ${id}`)
         return "Error: Confirm the exact menu and row ID.";
       const path = cli(menu);
+      for (const [key, value] of Object.entries(changes)) {
+        const schema = editEnum(menu, key);
+        if (!schema) continue;
+        // Preserve the former boolean false spelling for tunnel edits.
+        if (schema === DontFragment && value === false) changes[key] = "no";
+        const parsed = schema.safeParse(changes[key]);
+        if (!parsed.success) return `Error: Expected ${schema.options.join(" or ")} for ${key}.`;
+        if (schema === tlsVersion) {
+          const error = await tlsVersionError(ctx, parsed.data, "vpn");
+          if (error) return error;
+        }
+      }
       const cmd = new Cmd(`${path} set`).set("numbers", id);
       const problem = applyFields(cmd, spec, changes);
       if (problem) return problem;
@@ -560,7 +587,7 @@ export const routerConfigTools: ToolModule = [
               .set("mac-address", r.mac)
               .set("ip-range", r.ip)
               .set("version", r.version)
-              .bool("auto-reboot", false)
+              .set("auto-reboot", "none")
               .bool("install-once", true)
               .bool("keep-old-configuration", true);
             break;
@@ -647,11 +674,12 @@ export const routerConfigTools: ToolModule = [
         reference: a.reference ? "7.25 (since is earliest observed stable release)" : undefined,
         fields: names.map((name) => {
           const r = details.get(name);
+          const choice = a.operation === "set" ? editEnum(a.menu, name) : undefined;
           return {
             name,
-            type: switches.includes(name) ? "boolean" : "string | number",
+            type: choice ? "string" : switches.includes(name) ? "boolean" : "string | number",
             cli_type: r?.type,
-            enum: r?.type.match(/^enum \(([^)]+)\)/)?.[1]?.split(" | "),
+            enum: choice?.options ?? r?.type.match(/^enum \(([^)]+)\)/)?.[1]?.split(" | "),
             since: r?.since,
             required_if: a.operation === "add" && r?.mandatory ? "creation (manual)" : undefined,
             required_on_create_7_26:

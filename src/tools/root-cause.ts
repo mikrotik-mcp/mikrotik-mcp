@@ -503,7 +503,7 @@ export const rootCauseTools: ToolModule = [
             .opt("timeout", a.timeout)
             .opt("size", a.size)
             .opt("dscp", a.dscp)
-            .bool("do-not-fragment", a.do_not_fragment)
+            .switch("do-not-fragment", a.do_not_fragment)
             .build(),
           ctx,
         ),
@@ -516,7 +516,7 @@ export const rootCauseTools: ToolModule = [
             .opt("vrf", a.vrf)
             .opt("dscp", a.dscp)
             .opt("size", a.size)
-            .bool("do-not-fragment", a.do_not_fragment)
+            .switch("do-not-fragment", a.do_not_fragment)
             .build(),
           ctx,
         ),

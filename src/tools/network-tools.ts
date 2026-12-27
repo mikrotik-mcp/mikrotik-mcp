@@ -239,7 +239,7 @@ export const networkToolTools: ToolModule = [
         .opt("interface", a.interface)
         .opt("src-address", a.src_address)
         .opt("size", a.size)
-        .raw(a.do_not_fragment ? "do-not-fragment" : undefined)
+        .switch("do-not-fragment", a.do_not_fragment)
         .build();
       // Cap the read so an unreachable host can't hang, and never wait past the host's own limit.
       const result = flattenLiveOutput(
@@ -308,7 +308,7 @@ export const networkToolTools: ToolModule = [
         .opt("timeout", a.timeout)
         .opt("size", a.size)
         .opt("dscp", a.dscp)
-        .bool("do-not-fragment", a.do_not_fragment)
+        .switch("do-not-fragment", a.do_not_fragment)
         .flag("use-dns", a.use_dns)
         .build();
       // traceroute keeps probing per hop and rarely self-terminates over exec —

@@ -5,6 +5,7 @@ export const peerDnsOptions = cliOptions({
   "use-peer-dns": z.union([z.boolean(), z.enum(["yes", "no", "exclusively"])]),
 });
 
+export const SstpPfs = z.enum(["yes", "no", "required"]);
 export const DontFragment = z.enum(["inherit", "no"]);
 export const Arp = z.enum(["disabled", "enabled", "local-proxy-arp", "proxy-arp", "reply-only"]);
 export const TunnelDscp = z.union([

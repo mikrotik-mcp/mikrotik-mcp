@@ -1,5 +1,6 @@
 /** SSTP VPN (TLS) — `/interface sstp-server` + `/interface sstp-client`. */
 import { tlsVersionError, isRouterOS725OrLater } from "../core/routeros-v6";
+import { SstpPfs } from "./_interface-options";
 import { z } from "zod";
 import { interfaceName, mtuBytes, tlsVersion, portNumber, routeDistance } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
@@ -17,7 +18,7 @@ import {
 import { redactSecrets } from "../utils";
 
 const Pfs = z
-  .union([z.boolean(), z.enum(["yes", "no", "required"])])
+  .union([z.boolean(), SstpPfs])
   .optional()
   .describe("Perfect Forward Secrecy. Use required to reject sessions without PFS.");
 

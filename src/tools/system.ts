@@ -817,7 +817,7 @@ export const systemTools: ToolModule = [
         cmd = new Cmd("/tool netinstall devices install")
           .set("numbers", r.id)
           .set("version", a.version)
-          .bool("auto-reboot", false);
+          .set("auto-reboot", "none");
       } else {
         if (!r.backup_verified || !r.physical_recovery || !r.confirm_reboot)
           return "Error: Verify backups, recovery and reboot.";

@@ -228,7 +228,7 @@ test("Netinstall cache does not install and installation never enables auto-rebo
   expect(await run("request_routeros_installation", install)).toMatch(/^Error/);
   expect(await run("request_routeros_installation", install)).toContain("sent");
   expect(command.mock.calls[3]?.[0]).toBe(
-    "/tool netinstall devices install numbers=*A version=7.25.3 auto-reboot=no",
+    "/tool netinstall devices install numbers=*A version=7.25.3 auto-reboot=none",
   );
 });
 

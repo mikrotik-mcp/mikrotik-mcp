@@ -202,7 +202,7 @@ test.each([
       ip: "192.0.2.2",
       version: "7.25.3",
     },
-    "auto-reboot=no install-once=yes keep-old-configuration=yes",
+    "auto-reboot=none install-once=yes keep-old-configuration=yes",
   ],
 ] as const)("staged service %j cannot be created enabled", async (request, expected) => {
   const input = { request, confirm_menu: request.menu };

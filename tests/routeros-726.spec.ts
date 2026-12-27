@@ -1256,3 +1256,70 @@ test.each([
   await run(name, { ...args, name: "wan", tls_version: "min-1.3" });
   expect(command.mock.calls.some(([line]) => line.includes("tls-version=min-1.3"))).toBe(true);
 });
+
+test.each(["gre6", "eoipv6", "ipipv6", "6to4"])(
+  "generic edits use the tunnel DF enum for %s",
+  async (type) => {
+    const menu = `/interface/${type}`;
+    const target = { menu, id: "*A", confirm_target: `${menu} *A` };
+    const info = await run("describe_routeros_fields", {
+      menu,
+      operation: "set",
+      field: "dont-fragment",
+    });
+    expect(JSON.parse(info as string).fields[0]).toMatchObject({
+      type: "string",
+      enum: ["inherit", "no"],
+    });
+    const change = (value: boolean | string) =>
+      run("edit_routeros_item", { ...target, properties: { "dont-fragment": value } });
+    expect(await change(true)).toMatch(/^Error:/);
+    expect(await change("yes")).toMatch(/^Error:/);
+    expect(command).not.toHaveBeenCalled();
+    for (const [input, expected] of [
+      ["inherit", "inherit"],
+      ["no", "no"],
+      [false, "no"],
+    ] as const) {
+      command.mockClear();
+      command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+      expect(await change(input)).toContain("Edit accepted");
+      expect(command.mock.calls[1]?.[0]).toBe(
+        `/interface ${type} set numbers=*A dont-fragment=${expected}`,
+      );
+    }
+  },
+);
+
+test("generic SSTP edits check TLS and PFS before accessing the row", async () => {
+  const menu = "/interface/sstp-client";
+  const edit = (properties: Record<string, string>) =>
+    run("edit_routeros_item", { menu, id: "*A", confirm_target: `${menu} *A`, properties });
+  expect(await edit({ pfs: "on" })).toContain("required");
+  expect(await edit({ "tls-version": "only-1.1" })).toContain("only-1.2");
+  version.minor = 25;
+  expect(await edit({ "tls-version": "min-1.3" })).toContain("requires RouterOS 7.26");
+  expect(command).not.toHaveBeenCalled();
+  version.minor = 26;
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(await edit({ "tls-version": "min-1.3", pfs: "required" })).toContain("Edit accepted");
+  expect(command.mock.calls[1]?.[0]).toContain("tls-version=min-1.3 pfs=required");
+});
+
+test.each([true, false, undefined])(
+  "ping and traceroute encode the DF switch for %s",
+  async (do_not_fragment) => {
+    for (const tool of ["ping", "traceroute"]) {
+      command.mockClear();
+      await run(tool, { address: "127.0.0.1", count: 1, do_not_fragment });
+      const flags = command.mock.calls[0]![0].split(" ").filter((t) =>
+        t.includes("do-not-fragment"),
+      );
+      expect(flags).toEqual(
+        do_not_fragment === undefined
+          ? []
+          : [do_not_fragment ? "do-not-fragment" : "!do-not-fragment"],
+      );
+    }
+  },
+);
