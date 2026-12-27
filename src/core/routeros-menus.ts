@@ -70,6 +70,7 @@ export const inventoryFields = {
   "/interface/ethernet/switch/unicast-fdb":
     "action,age,isolation-profile,mac-address,mirror,port,qos-group,svl,vlan-id",
   "/interface/l2tp-server": "client-address,encoding,mru,mtu,name,uptime",
+  "/interface/lte": "name,master,mtu,apn-profile,apn-profiles,running,inactive,disabled",
   "/interface/pptp-server": "client-address,encoding,mru,mtu,name,uptime",
   "/interface/sstp-server": "client-address,encoding,mtu,name,uptime",
   "/interface/w60g/station":
@@ -93,7 +94,8 @@ export const inventoryFields = {
     "count,dealer-id,dst-address,gateway,instance-id,name,offset,prefix-length,priv-offs,priv-size,scope,seed,target-scope,use-hold,disabled,invalid,comment",
   "/routing/rule":
     "action,chain,dst-address,interface,min-prefix,realm,routing-mark,src-address,table,vrf",
-  "/task": "name,task-id",
+  "/port": "name,device,channels,used-by,inactive,baud-rate",
+  "/task": "name,task-id,terminated,current,autosave,user",
   "/lcd/interface": "interface,timeout,max-speed,disabled,displayed,default-wireless",
   "/lcd/interface/pages": "interfaces",
   "/cmr/alert":
@@ -774,6 +776,7 @@ export const removableMenus = [
   "/interface/l2tp-server",
   "/interface/list",
   "/interface/list/member",
+  "/interface/lte",
   "/interface/macsec",
   "/interface/macsec/profile",
   "/interface/mesh",
@@ -867,6 +870,7 @@ export const removableMenus = [
   "/mpls/traffic-eng/tunnel",
   "/openflow",
   "/openflow/port",
+  "/port",
   "/port/remote-access",
   "/ppp/l2tp-secret",
   "/routing/bgp/evpn",
@@ -891,6 +895,7 @@ export const removableMenus = [
   "/system/ntp/client/servers",
   "/system/ntp/key",
   "/system/package/local-update/update-package-source",
+  "/task",
   "/tool/bandwidth-server/session",
   "/tool/calea",
   "/tool/netinstall",

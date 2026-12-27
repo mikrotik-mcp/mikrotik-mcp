@@ -32,9 +32,9 @@ export const stableId = z
 function cliMenu(menu: string) {
   return `/${menu.slice(1).replaceAll("/", " ")}`;
 }
-async function countById(path: string, id: string, ctx: ToolContext, disabled?: boolean) {
+async function countById(path: string, id: string, ctx: ToolContext, filter?: string) {
   const check = new Cmd(`${path} print count-only where`).set(".id", id);
-  if (disabled !== undefined) check.raw("and").bool("disabled", disabled);
+  if (filter) check.raw("and").raw(filter);
   const result = (await executeMikrotikCommand(check.build(), ctx)).trim();
   return result === "1" ? 1 : result === "0" ? 0 : null;
 }
@@ -64,13 +64,14 @@ async function changeState(
 ) {
   const path = cliMenu(a.menu);
   if ((await countById(path, a.id, ctx)) !== 1) return "Error: Target missing or inaccessible.";
-  const previous = await countById(path, a.id, ctx, !a.enabled);
+  const requested = a.enabled ? "disabled=no" : "disabled=yes";
+  const previous = await countById(path, a.id, ctx, requested);
   if (previous === null) return "Error: Could not determine current state.";
   if (previous === 1) return "Entry already in requested state.";
   const write = new Cmd(path + (a.enabled ? " enable" : " disable")).set("numbers", a.id);
   if (looksLikeError(await executeMikrotikCommand(write.build(), ctx)))
     return "Error: RouterOS rejected the state change.";
-  return (await countById(path, a.id, ctx, !a.enabled)) === 1
+  return (await countById(path, a.id, ctx, requested)) === 1
     ? "Entry state verified."
     : "Error: State change unconfirmed. Refresh before retrying.";
 }
@@ -105,6 +106,12 @@ const counterInput = {
     ),
   id: stableId.optional(),
   confirm: z.boolean(),
+};
+
+const removalFilters: Partial<Record<(typeof removableMenus)[number], string>> = {
+  "/port": 'inactive and used-by=""',
+  "/task": "terminated and !current",
+  "/interface/lte": 'master~"."',
 };
 
 const removalInput = {
@@ -816,15 +823,15 @@ export const itemTools: ToolModule = [
     title: "Remove a single confirmed RouterOS row",
     annotations: DANGEROUS,
     description:
-      "Permanently remove one existing table item, including network configuration, Wi-Fi, routing, service, package-specific and account records. Can destroy data, revoke access, end a session or break connectivity. Check device, menu, backups and ID before confirming. For /dude/ros menus check the managed device too. No row numbers, expressions or bulk deletion.",
+      "Permanently remove one existing table item, including network configuration, Wi-Fi, routing, service, package-specific and account records. Can destroy data, revoke access, end a session or break connectivity. Check device, menu, backups and ID before confirming. For /dude/ros menus check the managed device too. Use read_routeros_table first. Only unused inactive ports, terminated non-current tasks and the last slave APN on an LTE modem can be removed from those menus. No row numbers, expressions or bulk deletion.",
     inputSchema: removalInput,
     async handler(input, ctx) {
       const { menu, id, confirm_target } = z.object(removalInput).parse(input);
       if (confirm_target !== `${menu} ${id}`)
         return "Error: Confirm the exact menu and ID before removal.";
       const path = cliMenu(menu);
-      if ((await countById(path, id, ctx)) !== 1)
-        return "Error: Expected one accessible row. Refresh the table.";
+      if ((await countById(path, id, ctx, removalFilters[menu])) !== 1)
+        return "Error: Expected one accessible, removable row. Refresh the table.";
       const result = await executeMikrotikCommand(
         new Cmd(`${path} remove`).set("numbers", id).build(),
         ctx,

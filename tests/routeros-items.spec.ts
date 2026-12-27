@@ -115,6 +115,24 @@ test("counter reset never widens the target when parameters disagree", async () 
   expect(command).toHaveBeenCalledTimes(1);
 });
 
+const guardedRemovals: Record<string, string> = {
+  "/port": ' and inactive and used-by=""',
+  "/task": " and terminated and !current",
+  "/interface/lte": ' and master~"."',
+};
+test.each(Object.keys(guardedRemovals))(
+  "refuses an ineligible row on %s before removal",
+  async (menu) => {
+    command.mockResolvedValueOnce("0");
+    expect(
+      await run("remove_routeros_item", { menu, id: "*A", confirm_target: `${menu} *A` }),
+    ).toMatch(/^Error/);
+    expect(command.mock.calls.map(([text]) => text)).toEqual([
+      `/${menu.slice(1).replaceAll("/", " ")} print count-only where .id=*A${guardedRemovals[menu]}`,
+    ]);
+  },
+);
+
 test("every supported removal uses a single ID and verifies absence on the same menu", async () => {
   for (const menu of removableMenus) {
     command.mockClear();
@@ -126,7 +144,7 @@ test("every supported removal uses a single ID and verifies absence on the same 
     ).toContain("verified");
     const check = `${path} print count-only where .id=*A`;
     expect(command.mock.calls.map(([text]) => text)).toEqual([
-      check,
+      check + (guardedRemovals[menu] ?? ""),
       `${path} remove numbers=*A`,
       check,
     ]);
