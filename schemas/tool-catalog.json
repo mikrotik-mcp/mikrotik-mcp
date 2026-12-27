@@ -36637,6 +36637,10 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "trusted": {
+            "description": "Set trust during import and verify new certificate IDs. Omit for RouterOS defaults. Unsupported devices refuse before import.",
+            "type": "boolean"
+          },
           "file_name": {
             "type": "string",
             "description": "Name of the certificate/key file to import"

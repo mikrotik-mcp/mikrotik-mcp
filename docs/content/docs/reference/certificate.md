@@ -103,11 +103,12 @@ Permanently deletes a named certificate from the device store (`/certificate rem
 
 Imports a certificate or private key from a file already present on the device filesystem (`/certificate import`). Use when you have uploaded a PEM, DER, or PKCS12 file to the device via FTP/SCP/Winbox and need to register it in the certificate store. Supply `passphrase` if the key is encrypted, and `name` to label the imported entry in the store. To generate a certificate locally on the device instead use `create_certificate` followed by `sign_certificate`.
 
-| Parameter    | Required | Definition                                                         |
-| ------------ | -------- | ------------------------------------------------------------------ |
-| `file_name`  | Yes      | Name of the certificate/key file to import `{"type":"string"}`     |
-| `passphrase` | No       | Passphrase protecting the imported key, if any `{"type":"string"}` |
-| `name`       | No       | Name to assign to the imported certificate `{"type":"string"}`     |
+| Parameter    | Required | Definition                                                                                                                                         |
+| ------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `trusted`    | No       | Set trust during import and verify new certificate IDs. Omit for RouterOS defaults. Unsupported devices refuse before import. `{"type":"boolean"}` |
+| `file_name`  | Yes      | Name of the certificate/key file to import `{"type":"string"}`                                                                                     |
+| `passphrase` | No       | Passphrase protecting the imported key, if any `{"type":"string"}`                                                                                 |
+| `name`       | No       | Name to assign to the imported certificate `{"type":"string"}`                                                                                     |
 
 ## export_certificate
 

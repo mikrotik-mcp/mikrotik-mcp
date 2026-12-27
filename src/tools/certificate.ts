@@ -1,4 +1,5 @@
 /** Certificates — `/certificate`. */
+import { readParseAnswer } from "../core/syntax-check";
 import { projectedRows } from "./_projected-rows";
 import type { ToolContext } from "../core/context";
 import { DANGEROUS, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -346,21 +347,70 @@ export const certificateTools: ToolModule = [
       "Supply `passphrase` if the key is encrypted, and `name` to label the imported entry in the store. " +
       "To generate a certificate locally on the device instead use `create_certificate` followed by `sign_certificate`.",
     inputSchema: {
+      trusted: z
+        .boolean()
+        .optional()
+        .describe(
+          "Set trust during import and verify new certificate IDs. Omit for RouterOS defaults. Unsupported devices refuse before import.",
+        ),
       file_name: z.string().describe("Name of the certificate/key file to import"),
       passphrase: z.string().optional().describe("Passphrase protecting the imported key, if any"),
       name: z.string().optional().describe("Name to assign to the imported certificate"),
     },
     async handler(a, ctx) {
-      ctx.info(`Importing certificate from file: ${a.file_name}`);
+      ctx.info("Importing certificate");
       const cmd = new Cmd("/certificate import")
         .set("file-name", a.file_name)
         .set("passphrase", a.passphrase ?? "")
         .opt("name", a.name)
+        .bool("trusted", a.trusted)
         .build();
-
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to import certificate: ${result}`;
-      return `Certificate import completed:\n\n${result}`;
+      const inventory = () =>
+        projectedRows(new Cmd("/certificate print"), [".id", "name", "trusted"], ctx);
+      let before: Set<string> | undefined;
+      if (a.trusted !== undefined) {
+        const unsupported =
+          "Error: Cannot confirm support for trusted at import time on this RouterOS version. Nothing imported.";
+        const probe = new Cmd("/certificate import")
+          .set("file-name", "probe.crt")
+          .bool("trusted", a.trusted)
+          .build();
+        try {
+          const parsed = await executeMikrotikCommand(`:put [:parse ${quoted(probe)}]`, {
+            ...ctx,
+            risk: "READ",
+          });
+          if (readParseAnswer(parsed, probe) || !parsed.includes(`trusted=${a.trusted}`))
+            return unsupported;
+        } catch {
+          return unsupported;
+        }
+        const rows = await inventory();
+        if (!rows || rows.some((row) => !row[".id"]))
+          return "Error: Cannot read stable certificate IDs. Nothing imported.";
+        before = new Set(rows.map((row) => row[".id"]!));
+      }
+      let result: string;
+      try {
+        result = await executeMikrotikCommand(cmd, ctx);
+      } catch {
+        return "Failed to confirm import. Check the certificate store before retrying.";
+      }
+      const counts = result.match(/^\s*certificates-imported:\s*(\d+)\s*$/m);
+      if (looksLikeError(result) || /^\s*decryption-failures:\s*[1-9]/m.test(result))
+        return "Failed to import certificate. Check the file, passphrase and certificate store.";
+      if (!before)
+        return `Certificate import completed.${counts ? ` Certificates imported: ${counts[1]}.` : ""}`;
+      const added = (await inventory())?.filter((row) => !before.has(row[".id"]!));
+      if (
+        !added?.length ||
+        added.length !== Number(counts?.[1]) ||
+        added.some(
+          (row) => !/^\*[a-f0-9]+$/i.test(row[".id"] ?? "") || row.trusted !== String(a.trusted),
+        )
+      )
+        return "Error: Import ran but could not verify the requested trust on all new certificate IDs. Inspect list_certificates before retrying.";
+      return `Certificate import verified: trusted=${a.trusted ? "yes" : "no"} for ${added.map((row) => row[".id"]).join(", ")}.`;
     },
   }),
   defineTool({

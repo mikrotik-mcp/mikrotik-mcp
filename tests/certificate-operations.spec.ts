@@ -1,3 +1,4 @@
+import { redactSecrets } from "../src/utils/redact-secrets";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { z } from "zod";
 import type { ToolContext } from "../src/core/context";
@@ -159,4 +160,53 @@ test("trust settings and filtered built-ins expose only public fields and distin
   expect(command.mock.calls[1]?.[0]).toContain('where common-name~"site CA"');
   expect(await run("list_builtin_certificates")).toMatch(/^No matching/);
   expect(await run("list_builtin_certificates")).toContain("unsupported");
+});
+const importInput = { file_name: "ca.crt", passphrase: 'not "public" secret' };
+test.each([true, false])("sets trusted=%s on import and verifies by new ID", async (trusted) => {
+  command
+    .mockResolvedValueOnce(`(evl /certificate/importfile-name=probe.crt;trusted=${trusted})`)
+    .mockResolvedValueOnce('[{".id":"*C","name":"old"}]')
+    .mockResolvedValueOnce("certificates-imported: 1\nsecret")
+    .mockResolvedValueOnce(
+      JSON.stringify([
+        { ".id": "*F", trusted },
+        { ".id": "*C", trusted: !trusted },
+      ]),
+    );
+  const result = await run("import_certificate", { ...importInput, trusted });
+  expect(result).toContain("verified");
+  expect(result).toContain("*F");
+  expect(result).not.toContain("secret");
+  expect(command.mock.calls[0]?.[0]).not.toContain("secret");
+  const cmd = command.mock.calls[2]![0];
+  expect(cmd).toContain(`trusted=${trusted ? "yes" : "no"}`);
+  expect(redactSecrets(cmd)).not.toContain("secret");
+  expect(command).toHaveBeenCalledTimes(4);
+});
+test.each(["(evl bad parameter trusted (line 1 column 10))", "", "failure: denied"])(
+  "refuses unsupported or inconclusive import before mutation: %s",
+  async (reply) => {
+    command.mockResolvedValueOnce(reply);
+    expect(await run("import_certificate", { ...importInput, trusted: false })).toContain(
+      "Nothing imported",
+    );
+    expect(command).toHaveBeenCalledTimes(1);
+    expect(command.mock.calls[0]?.[0]).toMatch(/^:put \[:parse/);
+  },
+);
+test("omitted trust preserves default and never echoes import errors", async () => {
+  command.mockResolvedValueOnce("failure: secret");
+  expect(await run("import_certificate", importInput)).not.toContain("secret");
+  expect(command).toHaveBeenCalledTimes(1);
+  expect(command.mock.calls[0]?.[0]).not.toContain("trusted=");
+});
+test("old matching IDs cannot mask new trust mismatch", async () => {
+  command
+    .mockResolvedValueOnce("(evl /certificate/importfile-name=probe.crt;trusted=false)")
+    .mockResolvedValueOnce('[{".id":"*C"}]')
+    .mockResolvedValueOnce("certificates-imported: 1")
+    .mockResolvedValueOnce('[{".id":"*C","trusted":false},{".id":"*D","trusted":true}]');
+  expect(await run("import_certificate", { ...importInput, trusted: false })).toContain(
+    "could not verify",
+  );
 });
