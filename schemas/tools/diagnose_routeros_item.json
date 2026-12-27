@@ -26,7 +26,13 @@
       "type": "string",
       "pattern": "^\\*[0-9A-Fa-f]+$",
       "description": "Stable .id from a fresh device listing, never a row number"
+    },
+    "labels": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "description": "Comma-separated CMR labels. Plain entries use OR, +label requires a match and -label excludes it. Check automatic labels before use."
     }
   },
-  "required": ["action", "id"]
+  "required": ["action"]
 }

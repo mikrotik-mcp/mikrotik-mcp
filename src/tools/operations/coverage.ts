@@ -69,6 +69,8 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/certificate/create-certificate-request": "template key-passphrase challenge-passphrase",
   "/certificate/sign-certificate-request": "ca file-name days-valid digest-algorithm",
   "/cmr/alert/show-devices": "number on-only",
+  "/cmr/client/pair": "username password duration proplist",
+  "/cmr/device/pair": "numbers labels username password duration proplist",
   "/cmr/client/push-button": "interface once",
   "/cmr/device/reboot": "numbers",
   "/cmr/device/upgrade": "numbers channel schedule-time strategy fail-policy packages",
@@ -145,7 +147,10 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
   if (itemActions.some((a) => a === path)) add("run_routeros_item_action", [itemSelector(path)]);
   if (serviceActions.some((a) => a === path)) add("run_routeros_service_action");
   if (Object.hasOwn(snapshotCommands, path))
-    add("diagnose_routeros_item", [snapshotCommands[path as keyof typeof snapshotCommands][0]]);
+    add("diagnose_routeros_item", [
+      snapshotCommands[path as keyof typeof snapshotCommands][0],
+      ...(path === "/cmr/device/dashboard" || path === "/cmr/device/apptraffic" ? ["labels"] : []),
+    ]);
   if (op === "reset-counters" && counterMenus.some((m) => m === menu))
     add("reset_routeros_counters", ["numbers"]);
   if (

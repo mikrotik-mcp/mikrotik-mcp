@@ -10,6 +10,66 @@
           "properties": {
             "action": {
               "type": "string",
+              "const": "/cmr/client/pair"
+            },
+            "controller_address": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[A-Za-z0-9_.:%-]+$",
+              "description": "Exact active controller-address, verified before approval."
+            },
+            "username": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "password": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          "required": ["action", "controller_address"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "/cmr/device/pair"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^\\*[0-9A-Fa-f]+$",
+              "description": "Stable .id from a fresh device listing, never a row number"
+            },
+            "labels": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "description": "Comma-separated CMR labels. Plain entries use OR, +label requires a match and -label excludes it. Check automatic labels before use."
+            },
+            "username": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "password": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          "required": ["action"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
               "enum": ["/cmr/push-button", "/cmr/client/push-button"]
             },
             "interface": {

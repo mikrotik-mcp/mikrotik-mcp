@@ -147,6 +147,16 @@ const serviceActionInput = {
       "Repeat the exact operation after operator approval. Append ' reboot' for reboot_after_download=true. Omit for a local preview.",
     ),
 };
+const cmrLabels = z
+  .string()
+  .min(1)
+  .max(512)
+  .refine((value) =>
+    value.split(",").every((label) => /^[+-]?[A-Za-z0-9_][A-Za-z0-9_.:-]{0,95}$/.test(label)),
+  )
+  .describe(
+    "Comma-separated CMR labels. Plain entries use OR, +label requires a match and -label excludes it. Check automatic labels before use.",
+  );
 const snapshotInput = {
   action: z.enum(
     Object.keys(snapshotCommands) as [
@@ -154,7 +164,8 @@ const snapshotInput = {
       ...(keyof typeof snapshotCommands)[],
     ],
   ),
-  id: stableId,
+  id: stableId.optional(),
+  labels: cmrLabels.optional(),
 };
 const hardwareCommands = {
   "/system/ups/beep": ["number", ""],
@@ -326,8 +337,28 @@ const dashboardInput = {
   ]),
 };
 
+const cmrCredentials = {
+  username: z.string().trim().min(1).max(128).optional(),
+  password: z.string().min(1).max(512).optional(),
+};
 const cmrInput = {
   request: z.discriminatedUnion("action", [
+    z.strictObject({
+      action: z.literal("/cmr/client/pair"),
+      controller_address: z
+        .string()
+        .min(1)
+        .max(255)
+        .regex(/^[A-Za-z0-9_.:%-]+$/)
+        .describe("Exact active controller-address, verified before approval."),
+      ...cmrCredentials,
+    }),
+    z.strictObject({
+      action: z.literal("/cmr/device/pair"),
+      id: stableId.optional(),
+      labels: cmrLabels.optional(),
+      ...cmrCredentials,
+    }),
     z.strictObject({
       action: z.enum(["/cmr/push-button", "/cmr/client/push-button"]),
       interface: z.string().regex(/^[A-Za-z0-9._-]{1,63}$/),
@@ -367,16 +398,79 @@ const cmrInput = {
     .describe("Repeat the exact target from the preview after reviewing the operation."),
 };
 
+type PairRequest = Extract<
+  z.infer<typeof cmrInput.request>,
+  { action: "/cmr/client/pair" | "/cmr/device/pair" }
+>;
+async function pairCmr(r: PairRequest, confirmation: string | undefined, ctx: ToolContext) {
+  const auth = r.password !== undefined;
+  if (auth !== (r.username !== undefined)) return "Error: Supply both credentials or neither.";
+  const cmd = new Cmd(cliMenu(r.action));
+  let target: string;
+  if (r.action === "/cmr/client/pair") {
+    target = r.controller_address;
+  } else if (r.labels !== undefined) {
+    if (r.id !== undefined || auth)
+      return "Error: Pair labels separately without an ID or credentials.";
+    target = `labels=${r.labels}`;
+    cmd.set("labels", r.labels);
+  } else {
+    if (!r.id) return "Error: Specify one CMR device ID or a reviewed label selector.";
+    target = r.id;
+    cmd.set("numbers", r.id);
+  }
+  const expected = [r.action, target, auth ? "authenticated" : "local"].join(" ");
+  if (confirmation !== undefined && confirmation !== expected)
+    return "Error: Confirm the exact CMR peer and approval mode.";
+  if (r.action === "/cmr/client/pair") {
+    const active = await executeMikrotikCommand(
+      new Cmd(":put [/cmr client get controller-address]").build(),
+      ctx,
+    );
+    if (active.trim() !== r.controller_address)
+      return "Error: Active controller address did not match.";
+    if (auth) {
+      const configured = await executeMikrotikCommand(
+        new Cmd(":put [:tostr [/cmr client get controller-addresses]]").build(),
+        ctx,
+      );
+      if (configured.trim() !== r.controller_address)
+        return "Error: Verify a single configured controller before sending credentials.";
+    }
+  } else if (r.id && (await countById("/cmr device", r.id, ctx)) !== 1)
+    return "Error: Expected one CMR device.";
+  if (!confirmation)
+    return `Preview only. This approves pairing locally. Verify the remote peers and confirm ${expected}`;
+  cmd
+    .opt("username", r.username)
+    .opt("password", r.password)
+    .set("duration", "5s")
+    .set("proplist", "status");
+  try {
+    const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 12000 });
+    if (
+      looksLikeError(result.trim()) ||
+      /failed|denied|invalid|rejected|wrong password/i.test(result)
+    )
+      return "Error: CMR pairing rejected. Inspect peer status before retrying.";
+    return "CMR pairing requested. Check pairing status on both peers. Local approval alone does not establish a connection.";
+  } catch {
+    return "Error: CMR pairing unconfirmed. Verify both peers before retrying.";
+  }
+}
+
 export const itemTools: ToolModule = [
   defineTool({
     name: "manage_cmr_operation",
-    title: "Pair through a physical button, edit a layout or maintain a CMR device",
+    title: "Pair CMR peers, edit a layout or maintain a CMR device",
     annotations: DANGEROUS,
     description:
-      "Use the CMR package to open physical pairing on one interface, add or relink one device on a layout, reboot or upgrade one device, or advance an upgrade job. A job may cover multiple devices. Review membership, backups and recovery before confirming. Omit confirm_target to preview. No scripts, passwords or bulk selectors.",
+      "Pairing locally approves the peer. Use credentials only for one trusted peer, never labels. Omit confirm_target to preview. Use the CMR package to approve a trusted active controller or managed device, open physical pairing on one interface, add or relink one device on a layout, reboot or upgrade one device, or advance an upgrade job. A job may cover multiple devices. Review membership, backups and recovery before confirming. Omit confirm_target to preview. No scripts, passwords or bulk selectors.",
     inputSchema: cmrInput,
     async handler(input, ctx) {
       const { request: r, confirm_target } = z.object(cmrInput).parse(input);
+      if (r.action === "/cmr/client/pair" || r.action === "/cmr/device/pair")
+        return pairCmr(r, confirm_target, ctx);
       const cmd = new Cmd(cliMenu(r.action));
       const target = [
         r.action,
@@ -671,19 +765,30 @@ export const itemTools: ToolModule = [
     title: "Read one device diagnostic sample",
     annotations: READ,
     description:
-      "Read one bounded CMR device dashboard or traffic sample, Wi-Fi meshpoint paths, disk traffic or SMART, file sync status, bonding slave status, CAPsMAN hardware or available channels, LTE capabilities or signal levels, wireless alignment quality or PPP modem model. Use a fresh .id from the corresponding menu. No modem commands or scans. May require specific drivers.",
+      "Read one bounded CMR device dashboard or traffic sample, Wi-Fi meshpoint paths, disk traffic or SMART, file sync status, bonding slave status, CAPsMAN hardware or available channels, LTE capabilities or signal levels, wireless alignment quality or PPP modem model. Use a fresh .id from the corresponding menu. For CMR dashboard or apptraffic, labels may replace the ID to select a reviewed group. No modem commands or scans. May require specific drivers.",
     inputSchema: snapshotInput,
     async handler(input, ctx) {
-      const { action, id } = z.object(snapshotInput).parse(input);
-      const menu = cliMenu(
-        action === "/interface/wireless/align/monitor"
-          ? "/interface/wireless"
-          : action.slice(0, action.lastIndexOf("/")),
-      );
-      if ((await countById(menu, id, ctx)) !== 1)
-        return "Error: Expected one diagnostic target. Refresh the table.";
+      const { action, id, labels } = z.object(snapshotInput).parse(input);
       const [selector, flags] = snapshotCommands[action];
-      const cmd = new Cmd(cliMenu(action)).set(selector, id);
+      const cmd = new Cmd(cliMenu(action));
+      if (labels !== undefined) {
+        if (
+          id !== undefined ||
+          (action !== "/cmr/device/dashboard" && action !== "/cmr/device/apptraffic")
+        )
+          return "Error: Only CMR samples accept labels instead of an ID.";
+        cmd.set("labels", labels);
+      } else {
+        if (!id) return "Error: Provide a stable target ID.";
+        const menu = cliMenu(
+          action === "/interface/wireless/align/monitor"
+            ? "/interface/wireless"
+            : action.slice(0, action.lastIndexOf("/")),
+        );
+        if ((await countById(menu, id, ctx)) !== 1)
+          return "Error: Expected one diagnostic target. Refresh the table.";
+        cmd.set(selector, id);
+      }
       if (flags) cmd.raw(flags);
       const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 12000 });
       if (!raw.trim() || looksLikeError(raw))

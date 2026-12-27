@@ -750,3 +750,86 @@ test("invalid roles, BGP limits, VLAN IDs and IP addresses never reach RouterOS"
     await expect(run(name, { name: "lab", ...input })).rejects.toThrow();
   expect(command).not.toHaveBeenCalled();
 });
+
+test("CMR client pairing checks the active address and never previews or returns credentials", async () => {
+  const action = "/cmr/client/pair";
+  const request = {
+    action,
+    controller_address: "192.0.2.1",
+    username: "lab",
+    password: "sample password",
+  };
+  const confirm_target = "/cmr/client/pair 192.0.2.1 authenticated";
+  expect(cliToolForQuery(action)).toBe("manage_cmr_operation");
+  expect(bindings(action, [])[0]?.fields).toContain("username");
+  command.mockResolvedValueOnce("192.0.2.8");
+  expect(await run("manage_cmr_operation", { request, confirm_target })).toMatch(/^Error/);
+  command.mockResolvedValueOnce("192.0.2.1").mockResolvedValueOnce("192.0.2.1;192.0.2.3");
+  expect(await run("manage_cmr_operation", { request, confirm_target })).toMatch(/^Error/);
+  command.mockResolvedValueOnce("192.0.2.1").mockResolvedValueOnce("192.0.2.1");
+  const preview = await run("manage_cmr_operation", { request });
+  expect(preview).toContain(confirm_target);
+  expect(preview).not.toContain("sample password");
+  expect(command.mock.calls.every(([c]) => c.startsWith(":put "))).toBe(true);
+  command
+    .mockResolvedValueOnce("192.0.2.1")
+    .mockResolvedValueOnce("192.0.2.1")
+    .mockRejectedValueOnce(new Error("sample password"));
+  const result = await run("manage_cmr_operation", { request, confirm_target });
+  expect(result).toContain("unconfirmed");
+  expect(result).not.toContain("sample password");
+  expect(command.mock.calls.at(-1)?.[0]).toBe(
+    '/cmr client pair username=lab password="sample password" duration=5s proplist=status',
+  );
+  expect(command).toHaveBeenCalledTimes(8);
+});
+
+test("CMR device pairing binds an ID or labels and never distributes credentials to a group", async () => {
+  const action = "/cmr/device/pair";
+  const id = "*A";
+  const labels = "office,+ap,-core";
+  const credentials = { username: "lab", password: "sample" };
+  const pair = (input: Record<string, unknown>, confirm_target?: string) =>
+    run("manage_cmr_operation", { request: { action, ...input }, confirm_target });
+  for (const invalid of [{}, { id, labels }, { id, username: "lab" }, { labels, ...credentials }]) {
+    expect(await pair(invalid)).toMatch(/^Error/);
+  }
+  expect(await pair({ id, ...credentials }, "/cmr/device/pair *A local")).toMatch(/^Error/);
+  expect(await pair({ labels }, "/cmr/device/pair labels=all local")).toMatch(/^Error/);
+  await expect(pair({ labels: "lab,,other" })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  expect(await pair({ labels }, "/cmr/device/pair labels=office,+ap,-core local")).toContain(
+    "requested",
+  );
+  expect(command.mock.calls[0]?.[0]).toBe(
+    '/cmr device pair labels="office,+ap,-core" duration=5s proplist=status',
+  );
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("status: failed password=sample");
+  const result = await pair({ id, ...credentials }, "/cmr/device/pair *A authenticated");
+  expect(result).toMatch(/^Error/);
+  expect(result).not.toContain("sample");
+  expect(command.mock.calls[1]?.[0]).toBe("/cmr device print count-only where .id=*A");
+  expect(command.mock.calls[2]?.[0]).toBe(
+    "/cmr device pair numbers=*A username=lab password=sample duration=5s proplist=status",
+  );
+  expect(bindings(action, [])[0]?.fields).toContain("labels");
+});
+
+test.each(["/cmr/device/apptraffic", "/cmr/device/dashboard"])(
+  "CMR labels replace numbers for %s only",
+  async (action) => {
+    const labels = "office,lab,-core";
+    expect(await run("diagnose_routeros_item", { action, id: "*A", labels })).toMatch(/^Error/);
+    expect(
+      await run("diagnose_routeros_item", { action: "/disk/monitor-traffic", labels }),
+    ).toMatch(/^Error/);
+    expect(await run("diagnose_routeros_item", { action })).toMatch(/^Error/);
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("result");
+    expect(await run("diagnose_routeros_item", { action, labels })).toBe("result");
+    expect(command.mock.calls[0]?.[0]).toBe(
+      `/${action.slice(1).replaceAll("/", " ")} labels=office,lab,-core once`,
+    );
+    expect(bindings(action, [])[0]?.fields).toContain("labels");
+  },
+);

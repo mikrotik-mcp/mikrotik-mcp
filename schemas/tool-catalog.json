@@ -8796,19 +8796,79 @@
     },
     {
       "name": "manage_cmr_operation",
-      "title": "Pair through a physical button, edit a layout or maintain a CMR device",
+      "title": "Pair CMR peers, edit a layout or maintain a CMR device",
       "risk": "dangerous",
       "annotations": {
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Use the CMR package to open physical pairing on one interface, add or relink one device on a layout, reboot or upgrade one device, or advance an upgrade job. A job may cover multiple devices. Review membership, backups and recovery before confirming. Omit confirm_target to preview. No scripts, passwords or bulk selectors.",
+      "description": "Pairing locally approves the peer. Use credentials only for one trusted peer, never labels. Omit confirm_target to preview. Use the CMR package to approve a trusted active controller or managed device, open physical pairing on one interface, add or relink one device on a layout, reboot or upgrade one device, or advance an upgrade job. A job may cover multiple devices. Review membership, backups and recovery before confirming. Omit confirm_target to preview. No scripts, passwords or bulk selectors.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "request": {
             "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "/cmr/client/pair"
+                  },
+                  "controller_address": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255,
+                    "pattern": "^[A-Za-z0-9_.:%-]+$",
+                    "description": "Exact active controller-address, verified before approval."
+                  },
+                  "username": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  }
+                },
+                "required": ["action", "controller_address"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "/cmr/device/pair"
+                  },
+                  "id": {
+                    "type": "string",
+                    "pattern": "^\\*[0-9A-Fa-f]+$",
+                    "description": "Stable .id from a fresh device listing, never a row number"
+                  },
+                  "labels": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "description": "Comma-separated CMR labels. Plain entries use OR, +label requires a match and -label excludes it. Check automatic labels before use."
+                  },
+                  "username": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  }
+                },
+                "required": ["action"],
+                "additionalProperties": false
+              },
               {
                 "type": "object",
                 "properties": {
@@ -10085,7 +10145,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read one bounded CMR device dashboard or traffic sample, Wi-Fi meshpoint paths, disk traffic or SMART, file sync status, bonding slave status, CAPsMAN hardware or available channels, LTE capabilities or signal levels, wireless alignment quality or PPP modem model. Use a fresh .id from the corresponding menu. No modem commands or scans. May require specific drivers.",
+      "description": "Read one bounded CMR device dashboard or traffic sample, Wi-Fi meshpoint paths, disk traffic or SMART, file sync status, bonding slave status, CAPsMAN hardware or available channels, LTE capabilities or signal levels, wireless alignment quality or PPP modem model. Use a fresh .id from the corresponding menu. For CMR dashboard or apptraffic, labels may replace the ID to select a reviewed group. No modem commands or scans. May require specific drivers.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -10113,9 +10173,15 @@
             "type": "string",
             "pattern": "^\\*[0-9A-Fa-f]+$",
             "description": "Stable .id from a fresh device listing, never a row number"
+          },
+          "labels": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "description": "Comma-separated CMR labels. Plain entries use OR, +label requires a match and -label excludes it. Check automatic labels before use."
           }
         },
-        "required": ["action", "id"]
+        "required": ["action"]
       }
     },
     {

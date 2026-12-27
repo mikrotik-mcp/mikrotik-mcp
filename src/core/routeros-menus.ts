@@ -1206,6 +1206,8 @@ export const dedicatedOperations = new Map<string, string>([
   ["/zerotier/set", "update_zerotier_instance"],
   ["/interface/ethernet/poe/print", "list_poe"],
   ["/system/resource/hardware/power-reset", "cycle_usb_bus_power"],
+  ["/cmr/client/pair", "manage_cmr_operation"],
+  ["/cmr/device/pair", "manage_cmr_operation"],
   ["/cmr/client/push-button", "manage_cmr_operation"],
   ["/cmr/push-button", "manage_cmr_operation"],
   ["/cmr/layout/add-devices", "manage_cmr_operation"],
