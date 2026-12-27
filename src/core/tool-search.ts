@@ -1,18 +1,3 @@
-import { catalogTerms } from "./tool-vocabulary";
-import { rowAddFields, rowSetFields, globalSetFields } from "./routeros-config-fields";
-import {
-  serviceActions,
-  itemActions,
-  removableMenus,
-  counterMenus,
-  allCounterMenus,
-  globalCounterMenus,
-  stateMenus,
-  moveMenus,
-  monitorMenus,
-  inventoryFields,
-  settingsFields,
-} from "./routeros-menus";
 /**
  * Lexical tool search — the retrieval half of the tool gateway.
  *
@@ -30,6 +15,21 @@ import {
  * gateway (`src/tools/tool-gateway.ts`) builds the index from the live catalog
  * and calls {@link searchToolIndex}; this file knows nothing about the catalog.
  */
+import { catalogTerms } from "./tool-vocabulary";
+import { rowAddFields, rowSetFields, globalSetFields } from "./routeros-config-fields";
+import {
+  serviceActions,
+  itemActions,
+  removableMenus,
+  counterMenus,
+  allCounterMenus,
+  globalCounterMenus,
+  stateMenus,
+  moveMenus,
+  monitorMenus,
+  inventoryFields,
+  settingsFields,
+} from "./routeros-menus";
 
 /** The minimal per-tool record the index needs (decoupled from the registry). */
 export interface ToolForIndex {
