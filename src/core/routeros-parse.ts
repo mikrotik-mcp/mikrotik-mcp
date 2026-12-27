@@ -46,6 +46,31 @@ const MONTHS: Record<string, number> = {
   dec: 11,
 };
 
+/** Reject calendar/time rollover rather than treating an invalid date as another day. */
+function checkedUtc(
+  year: number,
+  month: number,
+  day: number,
+  hours: number,
+  minutes: number,
+  seconds: number,
+): number | null {
+  const date = new Date(0);
+  date.setUTCFullYear(year, month, day);
+  date.setUTCHours(hours, minutes, seconds, 0);
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month ||
+    date.getUTCDate() !== day ||
+    date.getUTCHours() !== hours ||
+    date.getUTCMinutes() !== minutes ||
+    date.getUTCSeconds() !== seconds
+  ) {
+    return null;
+  }
+  return date.getTime();
+}
+
 /**
  * Parse a RouterOS date/time string to epoch ms, or `null` if unrecognized.
  * Handles the v7 ISO-ish form (`2026-06-01 12:00:00`) and the v6 form
@@ -57,13 +82,13 @@ export function parseRouterosDate(s: string | undefined): number | null {
   const t = s.trim();
   let m = t.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?$/);
   if (m) {
-    return Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 0), +(m[5] ?? 0), +(m[6] ?? 0));
+    return checkedUtc(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 0), +(m[5] ?? 0), +(m[6] ?? 0));
   }
   m = t.match(/^([A-Za-z]{3})\/(\d{1,2})\/(\d{4})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?$/);
   if (m) {
     const mon = MONTHS[m[1].toLowerCase()];
     if (mon == null) return null;
-    return Date.UTC(+m[3], mon, +m[2], +(m[4] ?? 0), +(m[5] ?? 0), +(m[6] ?? 0));
+    return checkedUtc(+m[3], mon, +m[2], +(m[4] ?? 0), +(m[5] ?? 0), +(m[6] ?? 0));
   }
   return null;
 }
