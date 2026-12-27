@@ -46,12 +46,18 @@ test("property and share updates skip no-ops and verify successful writes", asyn
   expect(await call("set_disk", { slot: "usb1" })).toBe("No updates specified.");
   expect(await call("share_disk", { slot: "usb1" })).toBe("No sharing settings specified.");
   expect(execute).not.toHaveBeenCalled();
-  execute.mockResolvedValueOnce("").mockResolvedValueOnce("slot=usb1 label=backup");
+  execute
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("slot=usb1 label=backup");
   expect(await call("set_disk", { slot: "usb1", label: "backup" })).toContain("updated");
-  expect(execute.mock.calls[0][0]).toContain("label=backup");
-  execute.mockResolvedValueOnce("").mockResolvedValueOnce("slot=usb1 smb-sharing=yes");
+  expect(execute.mock.calls[1][0]).toContain("label=backup");
+  execute
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("slot=usb1 smb-sharing=yes");
   expect(await call("share_disk", { slot: "usb1", smb_sharing: true })).toContain("updated");
-  expect(execute.mock.calls[2][0]).toContain("smb-sharing=yes");
+  expect(execute.mock.calls[4][0]).toContain("smb-sharing=yes");
 });
 
 test("eject and remove verify a slot exists before changing disk state", async () => {
@@ -94,4 +100,127 @@ test("mount changes require one slot and a matching independent read", async () 
   expect(execute.mock.calls.map(([cmd]) => cmd)).not.toContainEqual(
     expect.stringContaining("/disk format"),
   );
+});
+
+test("typed storage options and CLI properties share one validated command", async () => {
+  await call("add_disk", {
+    type: "raid",
+    slot: "pool",
+    raid_type: "raid1",
+    raid_device_count: 2,
+    properties: { "mount-read-only": "no", "raid-chunk-size": "256K" },
+  });
+  const add = execute.mock.calls[0][0];
+  for (const part of [
+    "type=raid",
+    "slot=pool",
+    "raid-type=1",
+    "raid-device-count=2",
+    "mount-read-only=no",
+    "raid-chunk-size=256K",
+  ])
+    expect(add).toContain(part);
+  expect(execute).toHaveBeenCalledTimes(1);
+});
+test("unsupported, duplicate and invalid disk properties never cause a partial write", async () => {
+  for (const properties of [
+    { "odd-field": "x" },
+    { "file-path": "other" },
+    { "file-offset": "-3" },
+    { "mount-filesystem": "sometimes" },
+    { "sshfs-port": "65536" },
+    { type: "raid" },
+    { "smb-sharing": "yes" },
+  ]) {
+    expect(await call("add_disk", { type: "file", file_path: "test", properties })).toContain(
+      "Error:",
+    );
+  }
+  expect(execute).not.toHaveBeenCalled();
+});
+test("RAID role zero and false mount flags are retained on update", async () => {
+  execute
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("slot=usb1 smb-password=hidden");
+  const result = await call("set_disk", {
+    slot: "usb1",
+    raid_role: 0,
+    raid_master: "pool",
+    mount_read_only: false,
+  });
+  expect(result).not.toContain("hidden");
+  for (const part of ["raid-role=0", "raid-master=pool", "mount-read-only=no"])
+    expect(execute.mock.calls[1][0]).toContain(part);
+});
+test("ambiguous disk selection cancels both edits and exports", async () => {
+  for (const name of ["set_disk", "share_disk"]) {
+    execute.mockResolvedValueOnce("2");
+    expect(await call(name, { slot: "pool", iscsi_export: true, comment: "test" })).toBeTruthy();
+  }
+  expect(execute.mock.calls.every(([cmd]) => cmd.includes("print count-only"))).toBe(true);
+});
+test("share settings never use remote client field names", async () => {
+  execute
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("nvme-tcp-server-password=hidden");
+  expect(
+    await call("share_disk", {
+      slot: "pool",
+      nvme_tcp_export: false,
+      nvme_tcp_server_port: 4420,
+      smb_server_encryption: true,
+    }),
+  ).not.toContain("hidden");
+  const set = execute.mock.calls[1][0];
+  expect(set).toContain("nvme-tcp-export=no");
+  expect(set).toContain("nvme-tcp-server-port=4420");
+  expect(set).toContain("smb-server-encryption=yes");
+  expect(set).not.toContain(" nvme-tcp-port=");
+});
+test("format uses a single supported verb and never falls back after a write", async () => {
+  execute.mockResolvedValueOnce("code").mockResolvedValueOnce("failure: unsupported file system");
+  expect(
+    await call("format_disk", {
+      slot: "usb1",
+      confirm: true,
+      file_system: "btrfs",
+      mbr_partition_table: false,
+    }),
+  ).toMatchObject({ isError: true });
+  expect(execute.mock.calls[1][0]).toBe(
+    "/disk format usb1 file-system=btrfs mbr-partition-table=no",
+  );
+  expect(execute).toHaveBeenCalledTimes(2);
+});
+test("discard refuses filesystem options and a non-unique target", async () => {
+  const input = { slot: "usb1", confirm: true, file_system: "discard" };
+  expect(await call("format_disk", { ...input, label: "volume" })).toContain("Error:");
+  expect(execute).not.toHaveBeenCalled();
+  execute.mockResolvedValueOnce("2");
+  expect(await call("format_disk", input)).toContain("Error:");
+  expect(execute).toHaveBeenCalledTimes(1);
+});
+test("disk output redacts server and client credentials and encryption material", async () => {
+  for (const name of ["get_disk", "list_disks"]) {
+    execute.mockResolvedValueOnce(
+      'slot=usb1 encryption-key="first secret" sshfs-password=second nvme-tcp-password=third smb-server-password=fourth self-encryption-password=fifth',
+    );
+    expect(await call(name, { slot: "usb1" })).not.toMatch(/first|second|third|fourth|fifth/);
+  }
+});
+test("protected disk writes never surface raw transport or device responses", async () => {
+  const input = { type: "crypted", crypted_backend: "usb1", encryption_key: "hidden value" };
+  execute
+    .mockResolvedValueOnce("failure: invalid hidden value")
+    .mockRejectedValueOnce(new Error("command included hidden value"))
+    .mockResolvedValueOnce("hidden value");
+  for (const outcome of ["rejected", "interrupted", "added"]) {
+    const result = await call("add_disk", input);
+    expect(result).toContain(outcome);
+    expect(result).not.toContain("hidden");
+  }
+  expect(execute).toHaveBeenCalledTimes(3);
+  expect(execute.mock.calls[0][0]).toContain('encryption-key="hidden value"');
 });

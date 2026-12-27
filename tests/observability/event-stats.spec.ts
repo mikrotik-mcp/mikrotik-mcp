@@ -2,7 +2,13 @@
  * Observability event model + pure analytics (Vitest). No database / I/O.
  */
 import { describe, it, expect } from "vite-plus/test";
-import { buildEvent, redact, riskOf, truncate } from "../../src/observability/event";
+import {
+  buildEvent,
+  redact,
+  redactAuditText,
+  riskOf,
+  truncate,
+} from "../../src/observability/event";
 import type { RawCall, ToolEvent } from "../../src/observability/event";
 import { computeStats, percentile } from "../../src/observability/stats";
 
@@ -18,6 +24,21 @@ describe("riskOf", () => {
 });
 
 describe("redact", () => {
+  it("masks disk keys in nested arguments, device output and truncated event text", () => {
+    const data = {
+      encryption_key: "hidden",
+      "encryption-key": "hidden",
+      sshfs_password: "hidden",
+      nested: { smb_server_password: "hidden" },
+    };
+    expect(JSON.stringify(redact(data))).not.toContain("hidden");
+    for (const text of [
+      '{"encryption_key":"hidden"',
+      'encryption-key="hidden value"',
+      "nvme-tcp-server-password=hidden",
+    ])
+      expect(redactAuditText(text)).not.toContain("hidden");
+  });
   it("masks values under sensitive keys, recursively, keeping the rest", () => {
     const out = redact({
       name: "wg0",

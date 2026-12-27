@@ -3,13 +3,67 @@
   "title": "share_disk",
   "type": "object",
   "properties": {
-    "slot": {
+    "smb_server_password": {
       "type": "string",
-      "description": "Disk slot to share"
+      "minLength": 1,
+      "description": "Use a trusted MCP connection. Never include the value in a comment or reason."
+    },
+    "nvme_tcp_server_password": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Use a trusted MCP connection. Never include the value in a comment or reason."
     },
     "smb_sharing": {
-      "description": "Enable/disable SMB (CIFS) sharing",
       "type": "boolean"
+    },
+    "smb_server_encryption": {
+      "type": "boolean"
+    },
+    "smb_server_user": {
+      "type": "string",
+      "minLength": 1
+    },
+    "nfs_sharing": {
+      "type": "boolean"
+    },
+    "iscsi_export": {
+      "type": "boolean"
+    },
+    "iscsi_server_iqn": {
+      "type": "string",
+      "minLength": 1
+    },
+    "iscsi_server_port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "media_sharing": {
+      "type": "boolean"
+    },
+    "media_interface": {
+      "type": "string",
+      "minLength": 1
+    },
+    "nvme_tcp_export": {
+      "type": "boolean"
+    },
+    "nvme_tcp_server_port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "nvme_tcp_server_nqn": {
+      "type": "string",
+      "minLength": 1
+    },
+    "nvme_tcp_server_allow_host_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "slot": {
+      "type": "string",
+      "minLength": 1
     },
     "smb_share_name": {
       "description": "SMB share name shown to clients",
@@ -18,10 +72,6 @@
     "smb_users": {
       "description": "Comma-separated SMB users allowed to access the share",
       "type": "string"
-    },
-    "nfs_sharing": {
-      "description": "Enable/disable NFS sharing",
-      "type": "boolean"
     }
   },
   "required": ["slot"]

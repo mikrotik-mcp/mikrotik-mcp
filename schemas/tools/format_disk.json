@@ -5,12 +5,28 @@
   "properties": {
     "slot": {
       "type": "string",
-      "description": "Disk slot to format, e.g. 'usb1'"
+      "minLength": 1,
+      "pattern": "^[^,\\r\\n]+$"
     },
     "file_system": {
-      "description": "Filesystem to create (RouterOS can format these)",
+      "description": "Wipe and discard erase data without creating a filesystem",
       "type": "string",
-      "enum": ["ext4", "exfat", "fat32", "ntfs"]
+      "enum": [
+        "fat32",
+        "ext4",
+        "exfat",
+        "btrfs",
+        "xfs",
+        "discard",
+        "discard-secure",
+        "wipe",
+        "wipe-quick",
+        "ntfs"
+      ]
+    },
+    "mbr_partition_table": {
+      "description": "Create an MBR partition table",
+      "type": "boolean"
     },
     "label": {
       "description": "Volume label",

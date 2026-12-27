@@ -3,31 +3,329 @@
   "title": "set_disk",
   "type": "object",
   "properties": {
-    "slot": {
+    "crypted_backend": {
       "type": "string",
-      "description": "Disk slot to modify"
+      "minLength": 1
+    },
+    "encryption_key": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Use a trusted MCP connection. Never include the value in a comment or reason."
+    },
+    "nvme_tcp_password": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Use a trusted MCP connection. Never include the value in a comment or reason."
+    },
+    "sshfs_password": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Use a trusted MCP connection. Never include the value in a comment or reason."
+    },
+    "smb_password": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Use a trusted MCP connection. Never include the value in a comment or reason."
     },
     "mount_filesystem": {
-      "description": "Mount or unmount one exact partition without formatting",
       "type": "boolean"
     },
-    "label": {
-      "description": "Volume / disk label",
-      "type": "string"
+    "mount_read_only": {
+      "type": "boolean"
+    },
+    "mount_point_template": {
+      "type": "string",
+      "minLength": 1
+    },
+    "compress": {
+      "type": "boolean",
+      "description": "Enable compression on Btrfs"
+    },
+    "swap": {
+      "type": "boolean"
+    },
+    "parent": {
+      "type": "string",
+      "minLength": 1
+    },
+    "partition_number": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "partition_offset": {
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "string",
+              "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPE]i?B?)?$"
+            }
+          ]
+        },
+        {
+          "type": "string",
+          "const": "auto"
+        }
+      ]
+    },
+    "partition_size": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "string",
+          "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPE]i?B?)?$"
+        }
+      ]
+    },
+    "file_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "file_size": {
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "string",
+              "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPE]i?B?)?$"
+            }
+          ]
+        },
+        {
+          "type": "string",
+          "const": "auto"
+        }
+      ]
+    },
+    "file_offset": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "string",
+          "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPE]i?B?)?$"
+        }
+      ]
+    },
+    "tmpfs_max_size": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "string",
+          "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPE]i?B?)?$"
+        }
+      ]
+    },
+    "ramdisk_size": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "string",
+          "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPE]i?B?)?$"
+        }
+      ]
+    },
+    "raid_type": {
+      "type": "string",
+      "enum": ["0", "1", "4", "5", "6", "linear", "raid0", "raid1", "raid4", "raid5", "raid6"]
+    },
+    "raid_chunk_size": {
+      "type": "string",
+      "enum": ["64K", "128K", "256K", "512K", "1M", "2M", "4M"]
+    },
+    "raid_device_count": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "raid_master": {
+      "type": "string",
+      "minLength": 1
+    },
+    "raid_max_component_size": {
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "string",
+              "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPE]i?B?)?$"
+            }
+          ]
+        },
+        {
+          "type": "string",
+          "const": "none"
+        }
+      ]
+    },
+    "raid_role": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "string",
+          "const": "spare"
+        }
+      ]
+    },
+    "nfs_address": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "ipv4",
+          "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+        },
+        {
+          "type": "string",
+          "format": "ipv6",
+          "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+        }
+      ]
+    },
+    "nfs_share": {
+      "type": "string",
+      "minLength": 1
+    },
+    "smb_address": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "ipv4",
+          "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+        },
+        {
+          "type": "string",
+          "format": "ipv6",
+          "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+        }
+      ]
+    },
+    "smb_share": {
+      "type": "string",
+      "minLength": 1
+    },
+    "smb_user": {
+      "type": "string",
+      "minLength": 1
+    },
+    "smb_encryption": {
+      "type": "boolean"
+    },
+    "sshfs_address": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sshfs_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sshfs_user": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sshfs_port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "iscsi_address": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "ipv4",
+          "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+        },
+        {
+          "type": "string",
+          "format": "ipv6",
+          "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+        }
+      ]
+    },
+    "iscsi_iqn": {
+      "type": "string",
+      "minLength": 1
+    },
+    "iscsi_port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "nvme_tcp_address": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "ipv4",
+          "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+        },
+        {
+          "type": "string",
+          "format": "ipv6",
+          "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+        }
+      ]
+    },
+    "nvme_tcp_host_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "nvme_tcp_nqn": {
+      "type": "string",
+      "minLength": 1
+    },
+    "nvme_tcp_port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "disabled": {
+      "type": "boolean"
     },
     "comment": {
       "type": "string"
     },
-    "raid_master": {
-      "description": "Slot of the RAID disk to make this a member of",
-      "type": "string"
+    "slot": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Disk slot to modify"
     },
-    "parent": {
-      "description": "Parent disk slot to attach under",
+    "label": {
+      "description": "Legacy label, unavailable in RouterOS 7.25 and later",
       "type": "string"
-    },
-    "disabled": {
-      "type": "boolean"
     }
   },
   "required": ["slot"]

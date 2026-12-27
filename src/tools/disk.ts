@@ -3,7 +3,7 @@
  *
  * Covers every part of the disk surface: physical drives (NVMe/SATA/USB/eMMC),
  * partitions, filesystems and encryption (format), labels and state (set),
- * software RAID / rsync / RAM virtual disks (add/remove), SMB & NFS sharing
+ * software RAID, network and RAM virtual disks (add/remove), SMB & NFS sharing
  * (set on the disk entry), and removable-media eject. Disks are identified by
  * their RouterOS `slot` (e.g. `nvme1`, `usb1`, `sata1-part1`). Every tool guards
  * with `commandUnsupported` so a device without disk support degrades to a
@@ -11,6 +11,8 @@
  */
 import { isRouterOS725OrLater } from "../core/routeros-v6";
 import { z } from "zod";
+import { portNumber } from "../core/schema";
+import { cliOptions } from "./_cli-options";
 import { executeMikrotikCommand, withDeviceSftp } from "../core/connector";
 import { resolveDeviceName } from "../core/runtime";
 import { once } from "node:events";
@@ -23,6 +25,7 @@ import {
   DANGEROUS,
   defineTool,
 } from "../core/registry";
+import type { ToolContext } from "../core/context";
 import type { ToolModule } from "../core/registry";
 import {
   hasConsoleError,
@@ -38,15 +41,93 @@ import { redactSecrets } from "../utils";
 
 const NOT_AVAILABLE = "Disk management is not available on this device (no `/disk` support).";
 
-/** Allowed RouterOS attribute keys for a virtual-disk `add` (defence-in-depth). */
-const ADD_KEYS = new Set([
-  "type",
-  "slot",
-  "raid-type",
-  "raid-master",
-  "parent",
-  "comment",
-  "tmpfs-max-size",
+const diskName = z.string().trim().min(1);
+const bytes = z.union([
+  z.number().int().nonnegative(),
+  z.string().regex(/^\d+(?:\.\d+)?(?:[KMGTPE]i?B?)?$/i),
+]);
+const address = z.union([z.ipv4(), z.ipv6()]);
+const raidType = z.enum([
+  "0",
+  "1",
+  "4",
+  "5",
+  "6",
+  "linear",
+  "raid0",
+  "raid1",
+  "raid4",
+  "raid5",
+  "raid6",
+]);
+const credential = z
+  .string()
+  .min(1)
+  .describe("Use a trusted MCP connection. Never include the value in a comment or reason.");
+const storage = cliOptions({
+  "crypted-backend": diskName,
+  "encryption-key": credential,
+  "nvme-tcp-password": credential,
+  "sshfs-password": credential,
+  "smb-password": credential,
+  "mount-filesystem": z.boolean(),
+  "mount-read-only": z.boolean(),
+  "mount-point-template": diskName,
+  compress: z.boolean().describe("Enable compression on Btrfs"),
+  swap: z.boolean(),
+  parent: diskName,
+  "partition-number": z.number().int().positive(),
+  "partition-offset": z.union([bytes, z.literal("auto")]),
+  "partition-size": bytes,
+  "file-path": diskName,
+  "file-size": z.union([bytes, z.literal("auto")]),
+  "file-offset": bytes,
+  "tmpfs-max-size": bytes,
+  "ramdisk-size": bytes,
+  "raid-type": raidType,
+  "raid-chunk-size": z.enum(["64K", "128K", "256K", "512K", "1M", "2M", "4M"]),
+  "raid-device-count": z.number().int().positive(),
+  "raid-master": diskName,
+  "raid-max-component-size": z.union([bytes, z.literal("none")]),
+  "raid-role": z.union([z.number().int().nonnegative(), z.literal("spare")]),
+  "nfs-address": address,
+  "nfs-share": diskName,
+  "smb-address": address,
+  "smb-share": diskName,
+  "smb-user": diskName,
+  "smb-encryption": z.boolean(),
+  "sshfs-address": diskName,
+  "sshfs-path": diskName,
+  "sshfs-user": diskName,
+  "sshfs-port": portNumber(),
+  "iscsi-address": address,
+  "iscsi-iqn": diskName,
+  "iscsi-port": portNumber(),
+  "nvme-tcp-address": address,
+  "nvme-tcp-host-name": diskName,
+  "nvme-tcp-nqn": diskName,
+  "nvme-tcp-port": portNumber(),
+  disabled: z.boolean(),
+  comment: z.string(),
+});
+const sharing = cliOptions({
+  "smb-server-password": credential,
+  "nvme-tcp-server-password": credential,
+  "smb-sharing": z.boolean(),
+  "smb-server-encryption": z.boolean(),
+  "smb-server-user": diskName,
+  "nfs-sharing": z.boolean(),
+  "iscsi-export": z.boolean(),
+  "iscsi-server-iqn": diskName,
+  "iscsi-server-port": portNumber(),
+  "media-sharing": z.boolean(),
+  "media-interface": diskName,
+  "nvme-tcp-export": z.boolean(),
+  "nvme-tcp-server-port": portNumber(),
+  "nvme-tcp-server-nqn": diskName,
+  "nvme-tcp-server-allow-host-name": diskName,
+});
+const legacyDiskFields = new Set([
   "rsync-target",
   "rsync-export",
   "rsync-username",
@@ -54,6 +135,40 @@ const ADD_KEYS = new Set([
   "nfs-server",
   "nfs-export",
 ]);
+const diskTypes = z.enum([
+  "crypted",
+  "raid",
+  "nvme-tcp",
+  "iscsi",
+  "nfs",
+  "smb",
+  "partition",
+  "tmpfs",
+  "ramdisk",
+  "sshfs",
+  "file",
+  "rsync",
+]);
+const newDisk = { ...storage.schema, type: diskTypes, slot: diskName.optional() };
+const diskSchema = z.object(newDisk);
+
+// SSH errors and device messages may echo an entire command, including unlabelled secrets.
+async function diskWrite(command: string, ctx: ToolContext) {
+  if (!/(?:password|encryption-key)=/.test(command)) return executeMikrotikCommand(command, ctx);
+  try {
+    const result = await executeMikrotikCommand(command, ctx);
+    if (
+      commandUnsupported(result) ||
+      hasConsoleError(result) ||
+      looksLikeError(result) ||
+      /\[y\/n\]/i.test(result)
+    )
+      return "failure: RouterOS rejected the disk operation.";
+    return "";
+  } catch {
+    return "failure: Disk operation interrupted. Check the disk before retrying.";
+  }
+}
 
 export const diskTools: ToolModule = [
   defineTool({
@@ -62,11 +177,11 @@ export const diskTools: ToolModule = [
     annotations: READ,
     description:
       "List all storage devices (`/disk print`) attached to the MikroTik — NVMe, SATA/SSD, USB drives, " +
-      "eMMC/internal flash, their partitions, plus any RAID/rsync/RAM virtual disks. Use this to discover " +
+      "eMMC/internal flash, their partitions, plus any RAID, network and RAM virtual disks. Use this to discover " +
       "storage and obtain each disk's `slot` (the identifier needed by get_disk, format_disk, set_disk, " +
       "share_disk, eject_disk and remove_disk). Returns slot, type, model/serial, interface, size, free " +
       "space, filesystem, label and mount point. Optionally filter by partial `slot_filter`, `type_filter` " +
-      "(e.g. raid, partition, rsync) or `interface_filter` (e.g. nvme, usb, sata). Set `detail=true` for the " +
+      "(e.g. raid, partition, tmpfs) or `interface_filter` (e.g. nvme, usb, sata). Set `detail=true` for the " +
       "full per-disk property block. For one disk use get_disk.",
     inputSchema: {
       show_ids: z.boolean().optional().describe("Show stable IDs for cleanup_migration_resource"),
@@ -93,7 +208,9 @@ export const diskTools: ToolModule = [
         ctx,
       );
       if (commandUnsupported(result)) return NOT_AVAILABLE;
-      return isEmpty(result) ? "No disks found matching the criteria." : `DISKS:\n\n${result}`;
+      return isEmpty(result)
+        ? "No disks found matching the criteria."
+        : `DISKS:\n\n${redactSecrets(result)}`;
     },
   }),
 
@@ -114,7 +231,9 @@ export const diskTools: ToolModule = [
         ctx,
       );
       if (commandUnsupported(result)) return NOT_AVAILABLE;
-      return isEmpty(result) ? `Disk '${a.slot}' not found.` : `DISK DETAILS:\n\n${result}`;
+      return isEmpty(result)
+        ? `Disk '${a.slot}' not found.`
+        : `DISK DETAILS:\n\n${redactSecrets(result)}`;
     },
   }),
 
@@ -123,19 +242,25 @@ export const diskTools: ToolModule = [
     title: "Format Disk (Destructive Erase)",
     annotations: DANGEROUS,
     description:
-      "Erase and (re)format a disk or partition (`/disk format` or legacy `format-drive`) — PERMANENTLY DESTROYS all data on the " +
-      "target slot. Use to prepare new storage, change filesystem, repartition, or enable encryption. " +
-      "Requires confirm=true. `file_system` picks the filesystem (ext4, exfat, fat32, ntfs). `label` sets the " +
-      "volume label. `partition_size` (e.g. '10G') formats only part of the drive (creating a partition) " +
-      "instead of the whole device. `encryption` + `encryption_password` create an encrypted volume " +
-      "(supply the RouterOS encryption value, e.g. 'aes-cbc'). Identify the disk by `slot` from list_disks. " +
-      "For read-only inspection use list_disks / get_disk.",
+      "PERMANENTLY ERASE a disk or partition identified by slot. Requires confirm=true. Select a filesystem or explicitly request a wipe or discard operation. Btrfs and XFS require the storage package. Partition size, NTFS and encryption options are legacy inputs and are rejected on 7.25 and later.",
     inputSchema: {
-      slot: z.string().describe("Disk slot to format, e.g. 'usb1'"),
+      slot: diskName.regex(/^[^,\r\n]+$/, "Select a single disk slot"),
       file_system: z
-        .enum(["ext4", "exfat", "fat32", "ntfs"])
+        .enum([
+          "fat32",
+          "ext4",
+          "exfat",
+          "btrfs",
+          "xfs",
+          "discard",
+          "discard-secure",
+          "wipe",
+          "wipe-quick",
+          "ntfs",
+        ])
         .optional()
-        .describe("Filesystem to create (RouterOS can format these)"),
+        .describe("Wipe and discard erase data without creating a filesystem"),
+      mbr_partition_table: z.boolean().optional().describe("Create an MBR partition table"),
       label: z.string().optional().describe("Volume label"),
       partition_size: z
         .string()
@@ -152,6 +277,32 @@ export const diskTools: ToolModule = [
       ctx.info(`Format disk requested: slot=${a.slot}, confirm=${a.confirm}`);
       if (!a.confirm) return "Format not confirmed. Pass confirm=true to ERASE the disk.";
 
+      if (
+        (a.file_system === "ntfs" ||
+          a.partition_size !== undefined ||
+          a.encryption !== undefined ||
+          a.encryption_password !== undefined) &&
+        (await isRouterOS725OrLater(ctx))
+      )
+        return "Error: Unsupported legacy format option. Nothing was formatted.";
+      if (
+        a.file_system &&
+        ["wipe", "wipe-quick", "discard", "discard-secure"].includes(a.file_system)
+      ) {
+        if (
+          a.label !== undefined ||
+          a.mbr_partition_table !== undefined ||
+          a.partition_size !== undefined ||
+          a.encryption !== undefined ||
+          a.encryption_password !== undefined
+        )
+          return "Error: Do not combine a wipe or discard with filesystem options.";
+        const count = await executeMikrotikCommand(
+          `/disk print count-only where slot=${quoted(a.slot)}`,
+          ctx,
+        );
+        if (count.trim() !== "1") return "Error: Expected one exact disk slot. Nothing was erased.";
+      }
       // Probe syntax without the passphrase. Never retry a destructive command.
       const probe = async (verb: string) =>
         (
@@ -172,15 +323,22 @@ export const diskTools: ToolModule = [
           isError: true,
           text: "Disk format syntax unsupported or unverified. Nothing was formatted.",
         };
+      if (
+        verb === "format-drive" &&
+        (a.mbr_partition_table !== undefined ||
+          (a.file_system && !["ext4", "exfat", "fat32", "ntfs"].includes(a.file_system)))
+      )
+        return "Error: Unsupported legacy format operation. Nothing was formatted.";
       const cmd = new Cmd(`/disk ${verb} ${quoteValue(a.slot)}`)
         .opt("file-system", a.file_system)
+        .bool("mbr-partition-table", a.mbr_partition_table)
         .opt("label", a.label)
         .opt("partition-size", a.partition_size)
         .opt("encryption", a.encryption)
         .opt("encryption-password", a.encryption_password)
         .build();
 
-      const result = await executeMikrotikCommand(cmd, ctx);
+      const result = await diskWrite(cmd, ctx);
       if (hasConsoleError(result) || looksLikeError(result) || /\[y\/n\]/i.test(result))
         return { isError: true, text: `Failed to format disk: ${redactSecrets(result)}` };
       return `Formatting disk '${a.slot}'…\n\n${redactSecrets(result)}`;
@@ -192,46 +350,29 @@ export const diskTools: ToolModule = [
     title: "Set Disk Properties",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Update a disk's non-destructive properties (`/disk set [find slot=...]`) — set its `label` or `comment`, " +
-      "enable/disable it, or assign it to a software RAID array via `raid_master` (the slot of the RAID disk " +
-      "created with add_disk) or attach it under a `parent`. Does NOT erase data (use format_disk for that) " +
-      "and does NOT configure sharing (use share_disk). Identify by `slot` from list_disks.",
+      "Update storage settings on one disk by slot. Verify the device and backups before changing mounts, RAID membership, partition layout or swap. Use share_disk for network exports and format_disk for formatting.",
     inputSchema: {
-      slot: z.string().describe("Disk slot to modify"),
-      mount_filesystem: z
-        .boolean()
-        .optional()
-        .describe("Mount or unmount one exact partition without formatting"),
-      label: z.string().optional().describe("Volume / disk label"),
-      comment: z.string().optional(),
-      raid_master: z.string().optional().describe("Slot of the RAID disk to make this a member of"),
-      parent: z.string().optional().describe("Parent disk slot to attach under"),
-      disabled: z.boolean().optional(),
+      ...storage.schema,
+      slot: diskName.describe("Disk slot to modify"),
+      label: z.string().optional().describe("Legacy label, unavailable in RouterOS 7.25 and later"),
     },
     async handler(a, ctx) {
       if (a.label !== undefined && (await isRouterOS725OrLater(ctx)))
         return "Error: Disk labels cannot be modified with disk set.";
       ctx.info(`Setting disk properties: slot=${a.slot}`);
       const selector = `slot=${quoted(a.slot)}`;
-      if (a.mount_filesystem !== undefined) {
-        const count = await executeMikrotikCommand(`/disk print count-only where ${selector}`, ctx);
-        if (commandUnsupported(count)) return NOT_AVAILABLE;
-        if (count.trim() !== "1")
-          return { isError: true, text: "Expected one exact disk slot. No changes made." };
-      }
-      const cmd = new Cmd(`/disk set [find ${selector}]`)
-        .bool("mount-filesystem", a.mount_filesystem)
-        .opt("label", a.label)
-        .opt("comment", a.comment)
-        .opt("raid-master", a.raid_master)
-        .opt("parent", a.parent)
-        .bool("disabled", a.disabled)
+      const builder = new Cmd(`/disk set [find ${selector}]`).opt("label", a.label);
+      const cmd = storage
+        .append(builder, { ...a, raid_type: a.raid_type?.replace(/^raid/, "") })
         .build();
-      if (cmd.endsWith("]")) return "No updates specified.";
-
-      const result = await executeMikrotikCommand(cmd, ctx);
+      if (cmd === `/disk set [find ${selector}]`) return "No updates specified.";
+      const count = await executeMikrotikCommand(`/disk print count-only where ${selector}`, ctx);
+      if (commandUnsupported(count)) return NOT_AVAILABLE;
+      if (count.trim() !== "1")
+        return { isError: true, text: "Expected one exact disk slot. No changes made." };
+      const result = await diskWrite(cmd, ctx);
       if (commandUnsupported(result)) return NOT_AVAILABLE;
-      if (looksLikeError(result)) return `Failed to update disk: ${result}`;
+      if (looksLikeError(result)) return `Failed to update disk: ${redactSecrets(result)}`;
       const detail = await executeMikrotikCommand(
         `/disk print detail where slot=${quoted(a.slot)}`,
         ctx,
@@ -247,29 +388,24 @@ export const diskTools: ToolModule = [
             text: "Disk update sent but mount-filesystem verification failed. Inspect get_disk before retrying.",
           };
       }
-      return `Disk '${a.slot}' updated.\n\n${detail}`;
+      return `Disk '${a.slot}' updated.\n\n${redactSecrets(detail)}`;
     },
   }),
 
   defineTool({
     name: "share_disk",
-    title: "Share a Disk over SMB / NFS",
+    title: "Configure Disk Sharing",
     annotations: WRITE,
     description:
-      "Expose a disk on the network by setting its sharing properties (`/disk set [find slot=...]`) — toggle " +
-      "`smb_sharing` (Windows/macOS file sharing) with a `smb_share_name` and allowed `smb_users`, and/or " +
-      "`nfs_sharing` for Unix clients. RouterOS serves the share from the disk's mount point. The SMB/NFS " +
-      "server must be enabled on the device. Pass smb_sharing=false / nfs_sharing=false to stop sharing. " +
-      "Identify the disk by `slot` from list_disks.",
+      "Configure SMB, NFS, DLNA, iSCSI or NVMe over TCP exports on one exact disk. Enabling sharing can expose files or entire block devices. Verify access controls first. Configure SMB share names and allowed users via /ip/smb/shares on RouterOS 7.25 and later.",
     inputSchema: {
-      slot: z.string().describe("Disk slot to share"),
-      smb_sharing: z.boolean().optional().describe("Enable/disable SMB (CIFS) sharing"),
+      ...sharing.schema,
+      slot: diskName,
       smb_share_name: z.string().optional().describe("SMB share name shown to clients"),
       smb_users: z
         .string()
         .optional()
         .describe("Comma-separated SMB users allowed to access the share"),
-      nfs_sharing: z.boolean().optional().describe("Enable/disable NFS sharing"),
     },
     async handler(a, ctx) {
       if (
@@ -278,62 +414,80 @@ export const diskTools: ToolModule = [
       )
         return "Error: Use /ip/smb/shares to specify the share name and valid users.";
       ctx.info(`Configuring disk sharing: slot=${a.slot}`);
-      const cmd = new Cmd(`/disk set [find slot=${quoted(a.slot)}]`)
-        .bool("smb-sharing", a.smb_sharing)
+      const selector = `slot=${quoted(a.slot)}`;
+      const stem = `/disk set [find ${selector}]`;
+      const builder = new Cmd(stem)
         .opt("smb-share-name", a.smb_share_name)
-        .opt("smb-users", a.smb_users)
-        .bool("nfs-sharing", a.nfs_sharing)
-        .build();
-      if (cmd.endsWith("]")) return "No sharing settings specified.";
-
-      const result = await executeMikrotikCommand(cmd, ctx);
+        .opt("smb-users", a.smb_users);
+      const cmd = sharing.append(builder, a).build();
+      if (cmd === stem) return "No sharing settings specified.";
+      const count = await executeMikrotikCommand(`/disk print count-only where ${selector}`, ctx);
+      if (commandUnsupported(count)) return NOT_AVAILABLE;
+      if (count.trim() !== "1") return "Error: Expected one exact disk slot. No changes made.";
+      const result = await diskWrite(cmd, ctx);
       if (commandUnsupported(result)) return NOT_AVAILABLE;
-      if (looksLikeError(result)) return `Failed to configure disk sharing: ${result}`;
+      if (looksLikeError(result))
+        return `Failed to configure disk sharing: ${redactSecrets(result)}`;
       const detail = await executeMikrotikCommand(
         `/disk print detail where slot=${quoted(a.slot)}`,
         ctx,
       );
-      return `Sharing for disk '${a.slot}' updated.\n\n${detail}`;
+      return `Sharing for disk '${a.slot}' updated.\n\n${redactSecrets(detail)}`;
     },
   }),
 
   defineTool({
     name: "add_disk",
-    title: "Add a Virtual Disk (RAID / rsync / RAM)",
+    title: "Add a Virtual Disk",
     annotations: WRITE,
     description:
-      "Create a virtual disk (`/disk add`). Use `type` to pick the kind: `raid` (software RAID array — set " +
-      "`raid_type` such as raid0/raid1/raid5/raid6/raid10, then add member drives with set_disk raid_master=" +
-      "<new slot>), `rsync` (a network rsync backup target), or `tmpfs` (a RAM disk — set `tmpfs_max_size`, " +
-      "e.g. '256M'). Optionally name the new disk via `slot`. `properties` passes any additional RouterOS " +
-      "attribute=value pairs for the chosen type (e.g. rsync-target, nfs-server). Requires RouterOS 7.x with " +
-      "disk/RAID support. To delete a virtual disk use remove_disk.",
+      "Create a RouterOS virtual disk. Use tmpfs_max_size for tmpfs (for example 256M), raid_type and raid_device_count for RAID, or the matching client fields for network storage. Use share_disk separately for exports. Partition changes can affect existing data. Verify the parent and available space first.",
     inputSchema: {
-      type: z.string().describe("Virtual disk type: 'raid', 'rsync', 'tmpfs', 'encrypted', …"),
-      slot: z.string().optional().describe("Name/slot for the new virtual disk"),
-      raid_type: z.string().optional().describe("For type=raid, e.g. 'raid1', 'raid5'"),
-      tmpfs_max_size: z.string().optional().describe("For type=tmpfs, e.g. '256M'"),
-      comment: z.string().optional(),
+      ...newDisk,
       properties: z
         .record(z.string(), z.string())
         .optional()
-        .describe("Extra RouterOS attribute=value pairs for this disk type"),
+        .describe(
+          "Additional storage options by CLI name. Prefer typed inputs. Duplicate and unknown keys are rejected.",
+        ),
     },
     async handler(a, ctx) {
-      ctx.info(`Adding virtual disk: type=${a.type}`);
-      const cmd = new Cmd("/disk add")
-        .set("type", a.type)
-        .opt("slot", a.slot)
-        .opt("raid-type", a.raid_type)
-        .opt("tmpfs-max-size", a.tmpfs_max_size)
-        .opt("comment", a.comment);
-      // Only whitelisted attribute keys may be passed through.
+      const input: Record<string, unknown> = { ...a };
+      const legacy: Record<string, string> = {};
       const extra: Record<string, string> = a.properties ?? {};
-      for (const [k, v] of Object.entries(extra)) {
-        if (ADD_KEYS.has(k) && v !== "") cmd.set(k, v);
+      for (const [key, value] of Object.entries(extra)) {
+        if (legacyDiskFields.has(key)) {
+          legacy[key] = value;
+          continue;
+        }
+        const field = key.replaceAll("-", "_");
+        if (
+          /(?:password|encryption-key)$/.test(key) ||
+          key === "type" ||
+          !Object.hasOwn(newDisk, field) ||
+          field.replaceAll("_", "-") !== key
+        )
+          return "Error: Unsupported disk property.";
+        if (input[field] !== undefined) return `Error: Duplicate disk property ${key}.`;
+        const schema = newDisk[field as keyof typeof newDisk];
+        if (schema.safeParse(value).success) input[field] = value;
+        else if (value === "yes" || value === "no") input[field] = value === "yes";
+        else if (/^\d+$/.test(value)) input[field] = Number(value);
+        else return `Error: Invalid disk property ${key}.`;
       }
+      const parsed = diskSchema.safeParse(input);
+      if (!parsed.success) return "Error: Invalid storage options.";
+      const disk = parsed.data;
+      if (
+        (disk.type === "rsync" || Object.keys(legacy).length) &&
+        (await isRouterOS725OrLater(ctx))
+      )
+        return "Error: Legacy disk properties unavailable. For NFS use nfs_address and nfs_share.";
+      const cmd = new Cmd("/disk add").set("type", disk.type).opt("slot", disk.slot);
+      storage.append(cmd, { ...disk, raid_type: disk.raid_type?.replace(/^raid/, "") });
+      for (const [key, value] of Object.entries(legacy)) cmd.opt(key, value);
       const built = cmd.build();
-      const result = await executeMikrotikCommand(built, ctx);
+      const result = await diskWrite(built, ctx);
       if (commandUnsupported(result)) return NOT_AVAILABLE;
       if (looksLikeError(result)) return `Failed to add virtual disk: ${redactSecrets(result)}`;
       return `Virtual disk (type=${a.type}) added.\n\n${redactSecrets(result)}`;
@@ -360,7 +514,7 @@ export const diskTools: ToolModule = [
       if (count.trim() === "0") return `Disk '${a.slot}' not found.`;
       const result = await executeMikrotikCommand(`/disk eject [find slot=${quoted(a.slot)}]`, ctx);
       if (commandUnsupported(result)) return NOT_AVAILABLE;
-      if (looksLikeError(result)) return `Failed to eject disk: ${result}`;
+      if (looksLikeError(result)) return `Failed to eject disk: ${redactSecrets(result)}`;
       return `Disk '${a.slot}' ejected — safe to remove.`;
     },
   }),
@@ -387,7 +541,7 @@ export const diskTools: ToolModule = [
         `/disk remove [find slot=${quoted(a.slot)}]`,
         ctx,
       );
-      if (looksLikeError(result)) return `Failed to remove disk: ${result}`;
+      if (looksLikeError(result)) return `Failed to remove disk: ${redactSecrets(result)}`;
       return `Disk '${a.slot}' removed.`;
     },
   }),
