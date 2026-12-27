@@ -2,6 +2,7 @@
  * Container tools: exact, bounded target resolution; no implicit package/network
  * changes. Current CLI fields and explicit legacy aliases, never write-and-retry.
  */
+import { memoryProbe, memoryReport } from "./_container-memory";
 import { routerOSVersion } from "../core/routeros-v6";
 import { terse, tersePrint } from "./_terse";
 import { z } from "zod";
@@ -165,10 +166,11 @@ const diagnostics = {
   utc: "date -u",
   listeners: "netstat -lnt",
   storage: "df -h /",
+  memory: memoryProbe,
 } as const;
 const diagnosticInput = {
   ...IDENTITY,
-  diagnostic: z.enum(["uptime", "architecture", "utc", "storage", "listeners"]),
+  diagnostic: z.enum(["uptime", "architecture", "utc", "storage", "listeners", "memory"]),
   confirm: z.boolean(),
 };
 
@@ -266,7 +268,7 @@ const deviceTools: ToolModule = [
     title: "Run a fixed diagnostic inside a container",
     annotations: DANGEROUS,
     description:
-      "Run one bounded noninteractive diagnostic (uptime, architecture, UTC clock, TCP listeners or root disk space) in an approved running container with /container shell no-sh. Select one ID, name or tag. No arbitrary commands, arguments, file access or environment dumps. Only use trusted images. The selected program must exist in the image.",
+      "Run one fixed diagnostic inside one confirmed running container by exact ID, name or tag. Use trusted images only. The memory diagnostic requires sh and awk. It reads cgroup usage, limit, anonymous and file bytes plus up to 32 procfs PID/RSS pairs, excluding command lines, environment and raw file contents. Missing counters are unavailable. Other choices use no-sh for uptime, architecture, UTC, TCP listeners or disk space. No caller-supplied commands or arguments.",
     inputSchema: diagnosticInput,
     async handler(input, ctx) {
       const a = z.object(diagnosticInput).strict().parse(input);
@@ -277,13 +279,13 @@ const deviceTools: ToolModule = [
         return "Error: Select one running container.";
       const cmd = new Cmd("/container shell")
         .raw(id)
-        .raw("no-sh")
+        .raw(a.diagnostic === "memory" ? undefined : "no-sh")
         .set("cmd", diagnostics[a.diagnostic])
         .set("timeout", 5);
       const result = await containerRead(cmd.build(), ctx);
       if (!result.trim() || result.length > 4096)
         return "Error: Empty or excessive diagnostic output.";
-      return redactContainerText(result);
+      return a.diagnostic === "memory" ? memoryReport(result) : redactContainerText(result);
     },
   }),
   defineTool({

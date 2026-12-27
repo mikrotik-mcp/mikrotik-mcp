@@ -145,6 +145,13 @@ await call(
   { name, diagnostic: "architecture", confirm: true },
   /^x86_64\s*$/,
 );
+const memory = await call(
+  "exec_container_command",
+  { name, diagnostic: "memory", confirm: true },
+  /current_bytes: \d+/,
+);
+assert.match(memory, /\{pid,rss_bytes\}:\s+1,\d+/);
+assert.doesNotMatch(memory, /cmdline|environ|sleep 300|VmRSS/);
 await call("stop_container", { name }, /stop accepted/);
 await poll(state, /STOPPED/);
 const id = await q(":put [/container find where name=alpine]");

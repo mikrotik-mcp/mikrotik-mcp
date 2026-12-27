@@ -74,14 +74,14 @@ Operate on a trusted container by fresh ID. Run starts a stopped container with 
 
 **Run a fixed diagnostic inside a container** · Risk: **dangerous**
 
-Run one bounded noninteractive diagnostic (uptime, architecture, UTC clock, TCP listeners or root disk space) in an approved running container with /container shell no-sh. Select one ID, name or tag. No arbitrary commands, arguments, file access or environment dumps. Only use trusted images. The selected program must exist in the image.
+Run one fixed diagnostic inside one confirmed running container by exact ID, name or tag. Use trusted images only. The memory diagnostic requires sh and awk. It reads cgroup usage, limit, anonymous and file bytes plus up to 32 procfs PID/RSS pairs, excluding command lines, environment and raw file contents. Missing counters are unavailable. Other choices use no-sh for uptime, architecture, UTC, TCP listeners or disk space. No caller-supplied commands or arguments.
 
 | Parameter    | Required | Definition                                                                                                                                                                        |
 | ------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id`         | No       | Stable .id from fresh discovery; never a row number `{"type":"string","pattern":"^\\*[\\da-fA-F]+$"}`                                                                             |
 | `name`       | No       | Exact unique container name `{"type":"string","minLength":1}`                                                                                                                     |
 | `tag`        | No       | Exact unique image tag, not a regex; prefer id when images are shared `{"type":"string","minLength":1}`                                                                           |
-| `diagnostic` | Yes      | `{"type":"string","enum":["uptime","architecture","utc","storage","listeners"]}`                                                                                                  |
+| `diagnostic` | Yes      | `{"type":"string","enum":["uptime","architecture","utc","storage","listeners","memory"]}`                                                                                         |
 | `confirm`    | Yes      | `{"type":"boolean"}`                                                                                                                                                              |
 | `reason`     | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 

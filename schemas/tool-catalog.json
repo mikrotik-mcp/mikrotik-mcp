@@ -57305,7 +57305,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Run one bounded noninteractive diagnostic (uptime, architecture, UTC clock, TCP listeners or root disk space) in an approved running container with /container shell no-sh. Select one ID, name or tag. No arbitrary commands, arguments, file access or environment dumps. Only use trusted images. The selected program must exist in the image.",
+      "description": "Run one fixed diagnostic inside one confirmed running container by exact ID, name or tag. Use trusted images only. The memory diagnostic requires sh and awk. It reads cgroup usage, limit, anonymous and file bytes plus up to 32 procfs PID/RSS pairs, excluding command lines, environment and raw file contents. Missing counters are unavailable. Other choices use no-sh for uptime, architecture, UTC, TCP listeners or disk space. No caller-supplied commands or arguments.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -57327,7 +57327,7 @@
           },
           "diagnostic": {
             "type": "string",
-            "enum": ["uptime", "architecture", "utc", "storage", "listeners"]
+            "enum": ["uptime", "architecture", "utc", "storage", "listeners", "memory"]
           },
           "confirm": {
             "type": "boolean"

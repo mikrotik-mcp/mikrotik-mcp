@@ -384,6 +384,70 @@ test("container diagnostic has no arbitrary commands, shell input or implicit st
   expect(calls()[2]).toBe('/container shell *A no-sh cmd="uname -m" timeout=5');
   expect(calls()).toHaveLength(3);
 });
+const memoryInput = { name: "app", diagnostic: "memory", confirm: true };
+test("memory checks exactly one running container and only returns numeric fields", async () => {
+  exec
+    .mockResolvedValueOnce("1\n*B")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("memory 4096 8192 0 2048\r\nrss 1 4\r\nrss 2 -\r\nend 0");
+  const out = await run("exec_container_command", memoryInput);
+  expect(JSON.parse(out as string)).toEqual({
+    cgroup: { current_bytes: 4096, limit_bytes: 8192, anonymous_bytes: 0, file_bytes: 2048 },
+    procfs: {
+      processes: [
+        { pid: 1, rss_bytes: 4096 },
+        { pid: 2, rss_bytes: "unavailable" },
+      ],
+      truncated: false,
+    },
+  });
+  expect(calls()[0]).toContain("where name=app");
+  expect(calls()[1]).toContain("/container get *B");
+  expect(calls()[2]).toMatch(/^\/container shell \*B cmd=.* timeout=5$/);
+  expect(calls()[2]).toContain("memory.stat");
+  expect(calls()[2]).not.toMatch(/cmdline|environ/);
+});
+test("memory distinguishes unavailable, zero and unlimited counters", async () => {
+  exec
+    .mockResolvedValueOnce("1\n*B")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("memory 0 max - -\nend 0");
+  const out = await run("exec_container_command", memoryInput);
+  expect(JSON.parse(out as string)).toEqual({
+    cgroup: {
+      current_bytes: 0,
+      limit_bytes: "unlimited",
+      anonymous_bytes: "unavailable",
+      file_bytes: "unavailable",
+    },
+    procfs: "unavailable",
+  });
+});
+test("memory enforces the process bound and suppresses unexpected or partial output", async () => {
+  const prefix = "memory - - - -\n";
+  const rows = Array.from({ length: 32 }, (_, i) => `rss ${i + 1} 12\n`).join("");
+  const probe = async (reply: string) => {
+    exec.mockResolvedValueOnce("1\n*B").mockResolvedValueOnce("1").mockResolvedValueOnce(reply);
+    return run("exec_container_command", memoryInput);
+  };
+  const full = await probe(`${prefix + rows}end 1`);
+  expect(JSON.parse(full as string).procfs.truncated).toBe(true);
+  for (const reply of [
+    `${prefix + rows}rss 33 12\nend 1`,
+    `${prefix}rss 1 8`,
+    `${prefix}TOKEN=secret\nend 0`,
+    "x".repeat(4097),
+  ]) {
+    const result = await probe(reply);
+    expect(result).toMatch(/^Error:/);
+    expect(result).not.toContain("secret");
+  }
+});
+test("memory refuses ambiguous container selectors before shell execution", async () => {
+  exec.mockResolvedValueOnce("2");
+  await expect(run("exec_container_command", memoryInput)).rejects.toThrow("Ambiguous");
+  expect(exec).toHaveBeenCalledOnce();
+});
 test("container diagnostic stops before execution on a stopped target", async () => {
   exec.mockResolvedValueOnce("1\n*A").mockResolvedValueOnce("0");
   expect(

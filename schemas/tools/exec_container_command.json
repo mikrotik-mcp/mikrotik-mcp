@@ -20,7 +20,7 @@
     },
     "diagnostic": {
       "type": "string",
-      "enum": ["uptime", "architecture", "utc", "storage", "listeners"]
+      "enum": ["uptime", "architecture", "utc", "storage", "listeners", "memory"]
     },
     "confirm": {
       "type": "boolean"
