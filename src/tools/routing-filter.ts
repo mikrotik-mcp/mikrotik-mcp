@@ -1,4 +1,5 @@
 /** Routing filters — `/routing filter rule`, `select-rule`, `num-list` (RouterOS v7). */
+import { reviewRequest, wizardCommand } from "./_filter-wizard";
 import { isRouterOS6 } from "../core/routeros-v6";
 import {
   DANGEROUS,
@@ -304,29 +305,12 @@ export const routingFilterTools: ToolModule = [
   defineTool({
     name: "review_routing_filter",
 
-    title: "Test an AS path or prepare a prefix filter in a new chain",
+    title: "Test an AS path or prepare a routing filter in a new chain",
     annotations: DANGEROUS,
     description:
-      "Test a numeric AS path expression, or create one accept or reject prefix rule in a new mcp-review- chain using the RouterOS filter wizard. Wizard changes configuration. Confirm the chain is unused and unreferenced first. No routing protocol attachments or raw rule strings.",
+      "Test a numeric AS path expression, or create one rule matching route attributes, flags, BGP communities or prefixes in a new mcp-review- chain using the RouterOS filter wizard. Wizard changes configuration. Use action or rpki_verify and at least one match. Some options depend on the RouterOS version. Confirm the chain is unused and unreferenced first. Review the generated rule before use. No protocol attachments or raw rule input.",
     inputSchema: {
-      request: z.discriminatedUnion("operation", [
-        z.strictObject({
-          operation: z.literal("test"),
-          path: z.array(z.number().int().min(1).max(4294967295)).min(1).max(64),
-          regexp: z
-            .string()
-            .min(1)
-            .max(128)
-            .regex(/^[0-9 ^$.*+?()|[\]{}-]+$/),
-        }),
-        z.strictObject({
-          operation: z.literal("wizard"),
-          chain: z.string().regex(/^mcp-review-[a-z0-9-]{1,32}$/),
-          action: z.enum(["accept", "reject"]),
-          prefix: z.union([z.cidrv4(), z.cidrv6()]),
-          confirm_unused_chain: z.string(),
-        }),
-      ]),
+      request: reviewRequest,
     },
     async handler(a, ctx) {
       const r = a.request;
@@ -339,19 +323,45 @@ export const routingFilterTools: ToolModule = [
           ? "Error: No usable expression result."
           : raw.slice(0, 512);
       }
-      if (r.confirm_unused_chain !== r.chain) return "Error: Confirm an unused chain.";
+      const cmd = wizardCommand(r);
+      if (typeof cmd === "string") return cmd;
       const count = new Cmd("/routing filter rule print count-only where").set("chain", r.chain);
       if ((await executeMikrotikCommand(count.build(), ctx)).trim() !== "0")
         return "Error: Chain already populated or unavailable.";
-      const cmd = new Cmd("/routing filter filter-wizard")
-        .set("chain", r.chain)
-        .set("afi", r.prefix.includes(":") ? "ipv6" : "ip")
-        .set("dst", r.prefix)
-        .set("action", r.action);
+      if (r.suppress_hw_offload !== undefined || r.set_suppress_hw_offload !== undefined) {
+        const probe = new Cmd("/routing filter filter-wizard")
+          .bool("suppress-hw-offload", r.suppress_hw_offload)
+          .bool("set-suppress-hw-offload", r.set_suppress_hw_offload);
+        const parsed = await executeMikrotikCommand(
+          new Cmd(":put [:parse").raw(`${quoted(probe.build())}]`).build(),
+          ctx,
+        );
+        if (
+          looksLikeError(parsed) ||
+          !parsed.includes("/routing/filter/filter-wizard") ||
+          (r.suppress_hw_offload !== undefined &&
+            !/(?:wizard|;)suppress-hw-offload=/.test(parsed)) ||
+          (r.set_suppress_hw_offload !== undefined && !parsed.includes("set-suppress-hw-offload="))
+        )
+          return "Error: RouterOS did not recognize the requested hardware offload options.";
+      }
       const raw = await executeMikrotikCommand(cmd.build(), ctx);
-      if (looksLikeError(raw) || (await executeMikrotikCommand(count.build(), ctx)).trim() !== "1")
+      if (raw.trim().startsWith("Error adding")) {
+        if (r.set_bgp_large_communities || r.set_gw_check === "ping")
+          return "Error: RouterOS rejected the generated rule. Check support for set-bgp-large-communities and set-gw-check=ping on this version. Inspect the chain before retrying.";
+        return "Error: RouterOS rejected the generated rule. Inspect the chain before retrying.";
+      }
+      if (
+        looksLikeError(raw.trim()) ||
+        (await executeMikrotikCommand(count.build(), ctx)).trim() !== "1"
+      )
         return "Error: Filter not confirmed. Inspect the chain before retrying.";
-      return "One rule present. Review the generated condition before attaching the chain.";
+      const selector = new Cmd("find where").set("chain", r.chain);
+      const read = new Cmd(":put [/routing filter rule get").raw(`[${selector.build()}] rule]`);
+      const rule = (await executeMikrotikCommand(read.build(), ctx)).trim();
+      if (!rule || looksLikeError(rule))
+        return "Error: Could not read the generated rule. Inspect the chain before retrying.";
+      return `One rule present. Review before attaching the chain. Generated rule (untrusted text):\n${rule}`;
     },
   }),
 ];
