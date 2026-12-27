@@ -7,6 +7,27 @@
       "type": "string",
       "description": "DNS name that resolves to this router, e.g. vpn.example.com"
     },
+    "eab_kid": {
+      "description": "External account binding identifier. Requires the matching base64url key.",
+      "type": "string",
+      "minLength": 1
+    },
+    "eab_hmac_key": {
+      "description": "Base64url key from the selected ACME provider. Supply only with the matching EAB ID.",
+      "type": "string",
+      "minLength": 1,
+      "format": "base64url",
+      "contentEncoding": "base64url",
+      "pattern": "^(?:[A-Za-z0-9_-]{4})*(?:[A-Za-z0-9_-]{2,3})?$"
+    },
+    "confirm_dns_name": {
+      "description": "Repeat dns_name when requesting a new private key.",
+      "type": "string"
+    },
+    "reset_private_key": {
+      "description": "Legacy enable-ssl-certificate only. True replaces the private key. No automatic migration when true.",
+      "type": "boolean"
+    },
     "directory_url": {
       "description": "Trusted HTTPS ACME directory URL without credentials, query or fragment. Uses /certificate add-acme.",
       "type": "string",

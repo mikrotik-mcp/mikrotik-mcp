@@ -4,12 +4,89 @@
   "type": "object",
   "properties": {
     "trusted": {
-      "description": "Set trust during import and verify new certificate IDs. Omit for RouterOS defaults. Unsupported devices refuse before import.",
+      "description": "Set trust on import and verify new certificate IDs.",
+      "type": "boolean"
+    },
+    "trust_store": {
+      "description": "One service, a list of services, or all. RouterOS defaults to all.",
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "all"
+        },
+        {
+          "type": "string",
+          "enum": [
+            "ipsec",
+            "wpa-eap",
+            "capsman",
+            "fetch",
+            "sstp",
+            "ovpn",
+            "mqtt",
+            "email",
+            "netwatch",
+            "radius",
+            "container",
+            "userman",
+            "lora",
+            "wiliot",
+            "openflow",
+            "tr069",
+            "dot1x",
+            "dns",
+            "www",
+            "api",
+            "reverse-proxy",
+            "logging"
+          ]
+        },
+        {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "ipsec",
+              "wpa-eap",
+              "capsman",
+              "fetch",
+              "sstp",
+              "ovpn",
+              "mqtt",
+              "email",
+              "netwatch",
+              "radius",
+              "container",
+              "userman",
+              "lora",
+              "wiliot",
+              "openflow",
+              "tr069",
+              "dot1x",
+              "dns",
+              "www",
+              "api",
+              "reverse-proxy",
+              "logging"
+            ]
+          }
+        }
+      ]
+    },
+    "no_key_export": {
+      "description": "Prevent key export on the router. Parser support is checked before import.",
       "type": "boolean"
     },
     "file_name": {
+      "description": "Certificate or key file on the router. Consumed on import.",
       "type": "string",
-      "description": "Name of the certificate/key file to import"
+      "minLength": 1
+    },
+    "pem": {
+      "description": "Inline PEM on supported versions. Do not combine with file_name.",
+      "type": "string",
+      "maxLength": 65536
     },
     "passphrase": {
       "description": "Passphrase protecting the imported key, if any",
@@ -19,6 +96,5 @@
       "description": "Name to assign to the imported certificate",
       "type": "string"
     }
-  },
-  "required": ["file_name"]
+  }
 }

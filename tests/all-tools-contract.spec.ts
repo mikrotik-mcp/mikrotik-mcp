@@ -344,6 +344,7 @@ function fixture(name: string) {
     }
   }
   if (name === "update_ipv6_tunnel") input.type = "eoipv6";
+  if (name === "import_certificate") input.file_name = "lab.crt";
   if (name === "disconnect_ppp_active" || name === "remove_wireless_interface") input.name = "lab";
   if (name === "remove_back_to_home_user" || name === "update_back_to_home_user") {
     input.name = "lab";

@@ -5,7 +5,27 @@
   "properties": {
     "name": {
       "type": "string",
+      "minLength": 1,
       "description": "Name of the certificate template to sign"
+    },
+    "signed_name": {
+      "description": "New name of the signed certificate. Omit to keep the template name.",
+      "type": "string",
+      "minLength": 1
+    },
+    "ca_crl_host": {
+      "description": "Hosts for certificate revocation list URLs.",
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^[A-Za-z0-9.:-]+$"
+      }
+    },
+    "ca_on_smart_card": {
+      "description": "Store the CA private key on a supported smart card.",
+      "type": "boolean"
     },
     "ca": {
       "description": "Name of the CA certificate to sign with (must exist on THIS device; omit to self-sign)",

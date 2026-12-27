@@ -56,6 +56,18 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/app/check-update": "numbers check-certificate",
   "/beep": "frequency length",
   "/blink": "duration",
+  "/certificate/add":
+    "name common-name key-size days-valid key-usage country state locality organization unit subject-alt-name trusted trust-store digest-algorithm",
+  "/certificate/scep-server/requests/grant": "numbers",
+  "/certificate/sign": "number name ca ca-crl-host ca-on-smart-card",
+  "/certificate/import": "file-name name pem passphrase trusted trust-store no-key-export",
+  "/certificate/enable-ssl-certificate":
+    "dns-name directory-url eab-kid eab-hmac-key reset-private-key",
+  "/certificate/add-acme": "name domain-names directory-url eab-kid eab-key-b64",
+  "/certificate/add-scep":
+    "name template scep-url ca-identity challenge-password on-smart-card refresh",
+  "/certificate/create-certificate-request": "template key-passphrase challenge-passphrase",
+  "/certificate/sign-certificate-request": "ca file-name days-valid digest-algorithm",
   "/cmr/alert/show-devices": "number on-only",
   "/cmr/client/push-button": "interface once",
   "/cmr/device/reboot": "numbers",

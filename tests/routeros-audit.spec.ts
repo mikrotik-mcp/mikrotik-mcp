@@ -1874,3 +1874,20 @@ test("combined routes reject ordinals, mismatched actions and ambiguous replies"
   expect(await run(tool, { ...input, confirm_target })).toMatch(/^Error:/);
   expect(command).toHaveBeenCalledTimes(3);
 });
+test("certificate arguments are masked in structured and text audit records", () => {
+  const payload = {
+    pem: "QUJD",
+    request: {
+      eab_kid: "tenant",
+      eab_key_b64: "YWJjZA",
+      eab_hmac_key: "YmFzZQ",
+      challenge_passphrase: "hidden",
+    },
+  };
+  expect(JSON.stringify(redact(payload))).not.toMatch(/QUJD|tenant|YWJjZA|YmFzZQ|hidden/);
+  expect(
+    redactAuditText(
+      "pem=QUJD eab-kid=tenant eab-key-b64=YWJjZA eab-hmac-key=YmFzZQ challenge-passphrase=hidden",
+    ),
+  ).not.toMatch(/QUJD|tenant|YWJjZA|YmFzZQ|hidden/);
+});

@@ -127,3 +127,25 @@ test("alternate ACME requires a trusted HTTPS URL and never tries the public CA"
   expect(mocks.command).toHaveBeenCalledOnce();
   expect(mocks.command.mock.calls[0]?.[0]).toContain("lab.test:14000/dir");
 });
+test("ACME external account binding follows explicit migration and never reflects credentials", async () => {
+  const name = "request_letsencrypt_certificate",
+    dns_name = "vpn.test";
+  const args = { dns_name, eab_kid: "account", eab_hmac_key: "YWJjZA" };
+  const migration = "ACME certificates have moved. Please use /certificate/add-acme";
+  expect(await run(name, { dns_name, eab_kid: "account" })).toContain("Error:");
+  expect(await run(name, { ...args, reset_private_key: true })).toContain("Error:");
+  expect(mocks.command).not.toHaveBeenCalled();
+  mocks.command.mockResolvedValueOnce(migration).mockResolvedValueOnce("failure: YWJjZA");
+  expect(await run(name, { ...args, reset_private_key: false })).not.toContain("YWJjZA");
+  expect(mocks.command.mock.calls[0]?.[0]).toContain(
+    "eab-kid=account eab-hmac-key=YWJjZA reset-private-key=no",
+  );
+  expect(mocks.command.mock.calls[1]?.[0]).toContain("eab-kid=account eab-key-b64=YWJjZA");
+  mocks.command.mockReset().mockResolvedValueOnce(migration);
+  expect(
+    await run(name, { ...args, reset_private_key: true, confirm_dns_name: dns_name }),
+  ).toContain("cannot reset");
+  expect(mocks.command).toHaveBeenCalledTimes(1);
+  mocks.command.mockReset().mockRejectedValueOnce(new Error("failure: YWJjZA"));
+  expect(await run(name, args)).not.toContain("YWJjZA");
+});

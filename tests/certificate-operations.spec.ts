@@ -210,3 +210,148 @@ test("old matching IDs cannot mask new trust mismatch", async () => {
     "could not verify",
   );
 });
+const pem = "-----BEGIN CERTIFICATE-----\nQUJD\n-----END CERTIFICATE-----";
+test("PEM capability checks use a placeholder and reject ambiguous input before import", async () => {
+  const name = "import_certificate";
+  for (const args of [{}, { file_name: "ca.crt", pem }])
+    expect(await run(name, args)).toMatch(/^Error:/);
+  await expect(run(name, { pem: "malformed" })).rejects.toThrow();
+  for (const trust_store of [["fetch", "all"], ["fetch", "fetch"], "unknown"])
+    await expect(run(name, { pem, trust_store })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("(evl bad parameter pem (line 1 column 30) /certificate/import)");
+  expect(await run(name, { pem })).toContain("Nothing imported");
+  expect(command).toHaveBeenCalledTimes(1);
+  expect(command.mock.calls[0]?.[0]).toContain("pem=probe");
+  expect(command.mock.calls[0]?.[0]).not.toContain("QUJD");
+});
+test("inline import verifies scoped trust independent of service order, without echoing PEM or passphrase", async () => {
+  const args = {
+    pem,
+    passphrase: "hidden",
+    trust_store: ["www", "fetch"],
+    trusted: false,
+    no_key_export: true,
+  };
+  for (const services of ["fetch,www", "all"]) {
+    command
+      .mockReset()
+      .mockResolvedValueOnce(
+        "(evl /certificate/importpem=probe;no-key-export=true;trust-store=www;fetch;trusted=false)",
+      )
+      .mockResolvedValueOnce("[]")
+      .mockResolvedValueOnce("certificates-imported: 1")
+      .mockResolvedValueOnce(
+        JSON.stringify([{ ".id": "*A", trusted: false, "trust-store": services }]),
+      );
+    const result = await run("import_certificate", args);
+    expect(result).toContain(services === "all" ? "could not verify" : "verified");
+    expect(command.mock.calls[0]?.[0]).not.toMatch(/hidden|QUJD/);
+    const cmd = command.mock.calls[2]![0];
+    expect(cmd).toContain("trusted=no trust-store=www,fetch no-key-export=yes");
+    expect(cmd).not.toContain("file-name");
+    expect(cmd).toContain("QUJD");
+    expect(redactSecrets(cmd)).not.toMatch(/hidden|QUJD/);
+  }
+});
+test("an unsupported export restriction or empty import never reports success", async () => {
+  command
+    .mockResolvedValueOnce("(evl /certificate/importfile-name=probe.crt)")
+    .mockResolvedValueOnce("certificates-imported: 0\nprivate-keys-imported: 0")
+    .mockResolvedValueOnce("certificates-imported: 1\nkeys-with-no-certificate: 1");
+  expect(await run("import_certificate", { ...importInput, no_key_export: true })).toContain(
+    "Nothing imported",
+  );
+  expect(await run("import_certificate", importInput)).toContain("did not import");
+  expect(await run("import_certificate", importInput)).toContain("Failed to import");
+});
+test("elliptic curve templates and signing use separate template and output names", async () => {
+  const args = {
+    name: "root",
+    common_name: "root.invalid",
+    key_size: "secp256r1",
+    digest_algorithm: "sha384",
+    trust_store: ["fetch", "www"],
+  };
+  await expect(run("create_certificate", { ...args, key_size: 3072 })).rejects.toThrow();
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("root");
+  await run("create_certificate", args);
+  expect(command.mock.calls[0]?.[0]).toContain(
+    "key-size=prime256v1 digest-algorithm=sha384 trust-store=fetch,www",
+  );
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("progress: done");
+  await run("sign_certificate", {
+    name: "root",
+    signed_name: "root-ca",
+    ca_crl_host: ["192.0.2.1", "ca.example.org"],
+    ca_on_smart_card: false,
+  });
+  expect(command.mock.calls.at(-1)?.[0]).toBe(
+    "/certificate sign root name=root-ca ca-crl-host=192.0.2.1,ca.example.org ca-on-smart-card=no",
+  );
+});
+test.each([
+  [
+    {
+      action: "acme",
+      name: "vpn",
+      domain: "site.test,*.lab.test",
+      directory_url: "https://ca.test/dir",
+      eab_kid: "tenant",
+      eab_key_b64: "YWJjZA",
+    },
+    "acme vpn site.test,*.lab.test https://ca.test/dir",
+    ["0"],
+    "eab-kid=tenant eab-key-b64=YWJjZA",
+  ],
+  [
+    {
+      action: "scep",
+      name: "vpn",
+      template: "lab",
+      url: "https://ca.test/scep",
+      ca_identity: "org",
+      on_smart_card: false,
+      refresh: true,
+    },
+    "scep vpn ca.test",
+    ["0", "1"],
+    "ca-identity=org on-smart-card=no refresh=yes",
+  ],
+  [
+    {
+      action: "create",
+      template: "server",
+      key_passphrase: "private-123456",
+      challenge_passphrase: "hidden",
+    },
+    "create server",
+    ["1", "0", "0"],
+    "challenge-passphrase=hidden",
+  ],
+  [
+    {
+      action: "sign",
+      ca: "local",
+      file: "signed.csr",
+      subject_verified: true,
+      days: 10,
+      digest_algorithm: "sha512",
+    },
+    "sign local signed.csr",
+    ["1", "1"],
+    "digest-algorithm=sha512",
+  ],
+] as const)(
+  "enrollment %j carries explicit options without returning credentials",
+  async (request, confirm_target, checks, part) => {
+    for (const reply of checks) command.mockResolvedValueOnce(reply);
+    command.mockResolvedValueOnce("submitted");
+    expect(await run("request_certificate_operation", { request, confirm_target })).toContain(
+      "submitted",
+    );
+    const cmd = command.mock.calls.at(-1)![0];
+    expect(cmd).toContain(part);
+    expect(redactSecrets(cmd)).not.toMatch(/tenant|YWJjZA|private-123456|hidden/);
+  },
+);

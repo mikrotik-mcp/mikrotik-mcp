@@ -18,8 +18,24 @@
             },
             "domain": {
               "type": "string",
-              "maxLength": 253,
-              "pattern": "^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$"
+              "maxLength": 4096
+            },
+            "directory_url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "eab_kid": {
+              "description": "External account binding identifier. Requires the matching base64url key.",
+              "type": "string",
+              "minLength": 1
+            },
+            "eab_key_b64": {
+              "description": "Base64url key from the selected ACME provider. Supply only with the matching EAB ID.",
+              "type": "string",
+              "minLength": 1,
+              "format": "base64url",
+              "contentEncoding": "base64url",
+              "pattern": "^(?:[A-Za-z0-9_-]{4})*(?:[A-Za-z0-9_-]{2,3})?$"
             }
           },
           "required": ["action", "name", "domain"],
@@ -46,12 +62,23 @@
               "format": "uri"
             },
             "challenge_password": {
+              "description": "If omitted, the authority must approve the request.",
               "type": "string",
               "minLength": 1,
               "maxLength": 256
+            },
+            "ca_identity": {
+              "type": "string",
+              "minLength": 1
+            },
+            "on_smart_card": {
+              "type": "boolean"
+            },
+            "refresh": {
+              "type": "boolean"
             }
           },
-          "required": ["action", "name", "template", "url", "challenge_password"],
+          "required": ["action", "name", "template", "url"],
           "additionalProperties": false
         },
         {
@@ -69,6 +96,10 @@
               "type": "string",
               "minLength": 12,
               "maxLength": 256
+            },
+            "challenge_passphrase": {
+              "type": "string",
+              "minLength": 1
             }
           },
           "required": ["action", "template", "key_passphrase"],
@@ -93,6 +124,11 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 397
+            },
+            "digest_algorithm": {
+              "default": "sha256",
+              "type": "string",
+              "enum": ["sha256", "sha384", "sha512"]
             },
             "subject_verified": {
               "type": "boolean",
@@ -125,7 +161,7 @@
     },
     "confirm_target": {
       "type": "string",
-      "description": "Repeat action and target separated by spaces. Targets: ACME name and domain, SCEP name and host, create template, sign CA and file, grant ID and fingerprint."
+      "description": "Repeat action and target separated by spaces. Targets include ACME name, domain list and directory URL if provided, SCEP name and host, create template, sign CA and file, grant ID and fingerprint."
     },
     "reason": {
       "type": "string",

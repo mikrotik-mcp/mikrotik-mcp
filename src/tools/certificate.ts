@@ -1,4 +1,5 @@
 /** Certificates — `/certificate`. */
+import { directoryUrl, eabId, eabKey } from "./cert-steward";
 import { readParseAnswer } from "../core/syntax-check";
 import { projectedRows } from "./_projected-rows";
 import type { ToolContext } from "../core/context";
@@ -9,6 +10,49 @@ import type { ToolModule } from "../core/registry";
 import { looksLikeError, Cmd, quoted, quoteValue } from "../core/routeros";
 
 const certLabel = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$/);
+const digest = z.enum(["sha256", "sha384", "sha512"]);
+const trustService = z.enum([
+  "ipsec",
+  "wpa-eap",
+  "capsman",
+  "fetch",
+  "sstp",
+  "ovpn",
+  "mqtt",
+  "email",
+  "netwatch",
+  "radius",
+  "container",
+  "userman",
+  "lora",
+  "wiliot",
+  "openflow",
+  "tr069",
+  "dot1x",
+  "dns",
+  "www",
+  "api",
+  "reverse-proxy",
+  "logging",
+]);
+const trustStore = z
+  .union([
+    z.literal("all"),
+    trustService,
+    z
+      .array(trustService)
+      .nonempty()
+      .refine((v) => new Set(v).size === v.length, "Duplicate trust service."),
+  ])
+  .optional()
+  .describe("One service, a list of services, or all. RouterOS defaults to all.");
+function storeList(value: z.infer<typeof trustStore>) {
+  return Array.isArray(value) ? value.join(",") : value;
+}
+const acmeDomain = z
+  .string()
+  .max(253)
+  .regex(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i);
 const enrollmentInput = {
   request: z.discriminatedUnion("action", [
     z.strictObject({
@@ -16,26 +60,42 @@ const enrollmentInput = {
       name: certLabel,
       domain: z
         .string()
-        .max(253)
-        .regex(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i),
+        .max(4096)
+        .refine(
+          (v) => v.split(",").every((d) => acmeDomain.safeParse(d.replace(/^\*\./, "")).success),
+          "Expected one domain, a wildcard domain or a comma-separated domain list.",
+        ),
+      directory_url: directoryUrl.optional(),
+      eab_kid: eabId,
+      eab_key_b64: eabKey,
     }),
     z.strictObject({
       action: z.literal("scep"),
       name: certLabel,
       template: certLabel,
       url: z.string().url().max(512),
-      challenge_password: z.string().min(1).max(256),
+      challenge_password: z
+        .string()
+        .min(1)
+        .max(256)
+        .optional()
+        .describe("If omitted, the authority must approve the request."),
+      ca_identity: z.string().trim().min(1).optional(),
+      on_smart_card: z.boolean().optional(),
+      refresh: z.boolean().optional(),
     }),
     z.strictObject({
       action: z.literal("create"),
       template: certLabel,
       key_passphrase: z.string().min(12).max(256),
+      challenge_passphrase: z.string().min(1).optional(),
     }),
     z.strictObject({
       action: z.literal("sign"),
       file: z.string().regex(/^[A-Za-z0-9_-]{1,60}\.(?:csr|pem)$/),
       ca: certLabel,
       days: z.number().int().min(1).max(397),
+      digest_algorithm: digest.default("sha256"),
       subject_verified: z.literal(true),
     }),
     z.strictObject({
@@ -47,7 +107,7 @@ const enrollmentInput = {
   confirm_target: z
     .string()
     .describe(
-      "Repeat action and target separated by spaces. Targets: ACME name and domain, SCEP name and host, create template, sign CA and file, grant ID and fingerprint.",
+      "Repeat action and target separated by spaces. Targets include ACME name, domain list and directory URL if provided, SCEP name and host, create template, sign CA and file, grant ID and fingerprint.",
     ),
 };
 const publicFields = [".id", "common-name", "issuer", "invalid-before", "invalid-after"];
@@ -178,7 +238,15 @@ export const certificateTools: ToolModule = [
     inputSchema: {
       name: z.string().describe("Name for the certificate"),
       common_name: z.string().describe("Common name (CN), e.g. a hostname or domain"),
-      key_size: z.number().int().min(1024).max(8192).default(2048).describe("RSA key size in bits"),
+      key_size: z
+        .union([
+          z.literal([1024, 1536, 2048, 4096, 8192]),
+          z.enum(["prime256v1", "secp256r1", "secp384r1", "secp521r1"]),
+        ])
+        .default(2048)
+        .describe("RSA size or EC curve. secp256r1 uses the compatible prime256v1 spelling."),
+      digest_algorithm: digest.optional(),
+      trust_store: trustStore,
       days_valid: z.number().int().min(1).default(365).describe("Validity period in days"),
       key_usage: z.string().optional().describe("Comma-separated key usages, e.g. 'tls-server'"),
       country: z.string().optional().describe("Country code (C), e.g. 'US'"),
@@ -200,7 +268,9 @@ export const certificateTools: ToolModule = [
       const cmd = new Cmd("/certificate add")
         .set("name", a.name)
         .set("common-name", a.common_name)
-        .opt("key-size", a.key_size)
+        .opt("key-size", a.key_size === "secp256r1" ? "prime256v1" : a.key_size)
+        .opt("digest-algorithm", a.digest_algorithm)
+        .opt("trust-store", storeList(a.trust_store))
         .opt("days-valid", a.days_valid)
         .opt("key-usage", a.key_usage)
         .opt("country", a.country)
@@ -243,7 +313,28 @@ export const certificateTools: ToolModule = [
       "May run for several seconds while the device generates key material. " +
       "Returns the signing operation output from the device.",
     inputSchema: {
-      name: z.string().describe("Name of the certificate template to sign"),
+      name: z.string().min(1).describe("Name of the certificate template to sign"),
+      signed_name: z
+        .string()
+        .trim()
+        .min(1)
+        .optional()
+        .describe("New name of the signed certificate. Omit to keep the template name."),
+      ca_crl_host: z
+        .array(
+          z
+            .string()
+            .trim()
+            .min(1)
+            .regex(/^[A-Za-z0-9.:-]+$/),
+        )
+        .min(1)
+        .optional()
+        .describe("Hosts for certificate revocation list URLs."),
+      ca_on_smart_card: z
+        .boolean()
+        .optional()
+        .describe("Store the CA private key on a supported smart card."),
       ca: z
         .string()
         .optional()
@@ -270,11 +361,13 @@ export const certificateTools: ToolModule = [
           `(use list_certificates / list_mikrotik_devices to confirm).`
         );
       }
+      if (templateCount.trim() !== "1") return "Error: Expected a unique template on this device.";
       if (a.ca) {
         const caCount = await executeMikrotikCommand(
           `/certificate print count-only where name=${quoted(a.ca)}`,
           ctx,
         );
+        if (!["0", "1"].includes(caCount.trim())) return "Error: Expected one signing CA.";
         if (caCount.trim() === "0") {
           return (
             `CA certificate '${a.ca}' was not found on this device. The signing CA must exist on the SAME router as ` +
@@ -283,7 +376,13 @@ export const certificateTools: ToolModule = [
         }
       }
 
-      const cmd = new Cmd("/certificate sign").raw(quoteValue(a.name)).opt("ca", a.ca).build();
+      const cmd = new Cmd("/certificate sign")
+        .raw(quoteValue(a.name))
+        .opt("ca", a.ca)
+        .opt("name", a.signed_name)
+        .opt("ca-crl-host", a.ca_crl_host?.join(","))
+        .bool("ca-on-smart-card", a.ca_on_smart_card)
+        .build();
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) {
         // RouterOS says "CA not found" for a self-sign of a template that may not sign.
@@ -338,58 +437,104 @@ export const certificateTools: ToolModule = [
 
   defineTool({
     name: "import_certificate",
-    title: "Import Certificate from File",
+    title: "Import Certificate from a File or PEM",
     annotations: WRITE,
     description:
-      "Imports a certificate or private key from a file already present on the device filesystem (`/certificate import`). " +
-      "Use when you have uploaded a PEM, DER, or PKCS12 file to the device via FTP/SCP/Winbox and need to " +
-      "register it in the certificate store. " +
-      "Supply `passphrase` if the key is encrypted, and `name` to label the imported entry in the store. " +
-      "To generate a certificate locally on the device instead use `create_certificate` followed by `sign_certificate`.",
+      "Import a TLS certificate or private key using exactly one of file_name or pem. RouterOS deletes the input file after import. A certificate may be trusted by all services by default. Use trusted and trust_store to restrict trust. Set no_key_export to prevent export of an imported private key. Use a staged file for devices without inline PEM support.",
     inputSchema: {
       trusted: z
         .boolean()
         .optional()
-        .describe(
-          "Set trust during import and verify new certificate IDs. Omit for RouterOS defaults. Unsupported devices refuse before import.",
-        ),
-      file_name: z.string().describe("Name of the certificate/key file to import"),
+        .describe("Set trust on import and verify new certificate IDs."),
+      trust_store: trustStore,
+      no_key_export: z
+        .boolean()
+        .optional()
+        .describe("Prevent key export on the router. Parser support is checked before import."),
+      file_name: z
+        .string()
+        .trim()
+        .min(1)
+        .optional()
+        .describe("Certificate or key file on the router. Consumed on import."),
+      pem: z
+        .string()
+        .trim()
+        .max(65536)
+        .refine((v) => {
+          const lines = v.split(/\r?\n/);
+          const label = /^-----BEGIN (CERTIFICATE|(?:ENCRYPTED |RSA |EC )?PRIVATE KEY)-----$/.exec(
+            lines[0]!,
+          )?.[1];
+          return (
+            !!label &&
+            lines.length > 2 &&
+            lines.at(-1) === `-----END ${label}-----` &&
+            lines.slice(1, -1).every((line) => /^[A-Za-z0-9+/]+={0,2}$/.test(line))
+          );
+        }, "Expected a single PEM certificate or key block.")
+        .optional()
+        .describe("Inline PEM on supported versions. Do not combine with file_name."),
       passphrase: z.string().optional().describe("Passphrase protecting the imported key, if any"),
       name: z.string().optional().describe("Name to assign to the imported certificate"),
     },
     async handler(a, ctx) {
-      ctx.info("Importing certificate");
-      const cmd = new Cmd("/certificate import")
-        .set("file-name", a.file_name)
-        .set("passphrase", a.passphrase ?? "")
-        .opt("name", a.name)
-        .bool("trusted", a.trusted)
-        .build();
-      const inventory = () =>
-        projectedRows(new Cmd("/certificate print"), [".id", "name", "trusted"], ctx);
-      let before: Set<string> | undefined;
-      if (a.trusted !== undefined) {
-        const unsupported =
-          "Error: Cannot confirm support for trusted at import time on this RouterOS version. Nothing imported.";
-        const probe = new Cmd("/certificate import")
-          .set("file-name", "probe.crt")
+      if ((a.file_name === undefined) === (a.pem === undefined))
+        return "Error: Specify exactly one of file_name and pem.";
+      const store = storeList(a.trust_store);
+      const build = (probe: boolean) => {
+        const cmd = new Cmd("/certificate import");
+        if (a.pem !== undefined) cmd.set("pem", probe ? "probe" : a.pem);
+        else cmd.set("file-name", probe ? "probe.crt" : a.file_name!);
+        if (!probe) cmd.set("passphrase", a.passphrase ?? "").opt("name", a.name);
+        return cmd
           .bool("trusted", a.trusted)
+          .opt("trust-store", store)
+          .bool("no-key-export", a.no_key_export)
           .build();
+      };
+      if (
+        a.trusted !== undefined ||
+        store !== undefined ||
+        a.no_key_export !== undefined ||
+        a.pem !== undefined
+      ) {
+        const unsupported =
+          "Error: Cannot confirm support for requested import options on this RouterOS version. Nothing imported.";
+        const probe = build(true);
         try {
           const parsed = await executeMikrotikCommand(`:put [:parse ${quoted(probe)}]`, {
             ...ctx,
             risk: "READ",
           });
-          if (readParseAnswer(parsed, probe) || !parsed.includes(`trusted=${a.trusted}`))
+          if (
+            readParseAnswer(parsed, probe) ||
+            !parsed.includes("/certificate/import") ||
+            (a.trusted !== undefined && !parsed.includes(`trusted=${String(a.trusted)}`)) ||
+            (store !== undefined && !parsed.includes("trust-store=")) ||
+            (a.no_key_export !== undefined &&
+              !parsed.includes(`no-key-export=${String(a.no_key_export)}`)) ||
+            (a.pem !== undefined && !parsed.includes("pem=probe"))
+          )
             return unsupported;
         } catch {
           return unsupported;
         }
+      }
+      const inventory = () =>
+        projectedRows(
+          new Cmd("/certificate print"),
+          [".id", "name", "trusted", ...(store === undefined ? [] : ["trust-store"])],
+          ctx,
+        );
+      let before: Set<string> | undefined;
+      if (a.trusted !== undefined || store !== undefined) {
         const rows = await inventory();
         if (!rows || rows.some((row) => !row[".id"]))
           return "Error: Cannot read stable certificate IDs. Nothing imported.";
         before = new Set(rows.map((row) => row[".id"]!));
       }
+      const cmd = build(false);
       let result: string;
       try {
         result = await executeMikrotikCommand(cmd, ctx);
@@ -397,8 +542,15 @@ export const certificateTools: ToolModule = [
         return "Failed to confirm import. Check the certificate store before retrying.";
       }
       const counts = result.match(/^\s*certificates-imported:\s*(\d+)\s*$/m);
-      if (looksLikeError(result) || /^\s*decryption-failures:\s*[1-9]/m.test(result))
+      if (
+        looksLikeError(result) ||
+        /^\s*(?:decryption-failures|keys-with-no-certificate):\s*[1-9]/m.test(result)
+      )
         return "Failed to import certificate. Check the file, passphrase and certificate store.";
+      if (!counts && !/^\s*private-keys-imported:\s*[1-9]/m.test(result))
+        return "Error: Import unconfirmed. Verify the store before retrying.";
+      if (counts?.[1] === "0" && !/^\s*private-keys-imported:\s*[1-9]/m.test(result))
+        return "Error: RouterOS did not import any certificates or keys.";
       if (!before)
         return `Certificate import completed.${counts ? ` Certificates imported: ${counts[1]}.` : ""}`;
       const added = (await inventory())?.filter((row) => !before.has(row[".id"]!));
@@ -406,11 +558,22 @@ export const certificateTools: ToolModule = [
         !added?.length ||
         added.length !== Number(counts?.[1]) ||
         added.some(
-          (row) => !/^\*[a-f0-9]+$/i.test(row[".id"] ?? "") || row.trusted !== String(a.trusted),
+          (row) =>
+            !/^\*[a-f0-9]+$/i.test(row[".id"] ?? "") ||
+            (a.trusted !== undefined && row.trusted !== String(a.trusted)) ||
+            (store !== undefined &&
+              row["trust-store"]?.split(",").sort().join(",") !==
+                store.split(",").sort().join(",")),
         )
       )
         return "Error: Import ran but could not verify the requested trust on all new certificate IDs. Inspect list_certificates before retrying.";
-      return `Certificate import verified: trusted=${a.trusted ? "yes" : "no"} for ${added.map((row) => row[".id"]).join(", ")}.`;
+      const verified = [
+        a.trusted !== undefined && (a.trusted ? "trusted=yes" : "trusted=no"),
+        store && `trust-store=${store}`,
+      ]
+        .filter(Boolean)
+        .join(" ");
+      return `Certificate import verified: ${verified} for ${added.map((row) => row[".id"]).join(", ")}.`;
     },
   }),
   defineTool({
@@ -457,14 +620,14 @@ export const certificateTools: ToolModule = [
     title: "Enroll or approve a certificate request",
     annotations: DANGEROUS,
     description:
-      "Request ACME via the default authority for one owned domain, use a trusted HTTPS SCEP endpoint, create an encrypted CSR, sign a reviewed CSR with SHA-256, or grant a fingerprint-verified SCEP request. Validate subject, SANs, key usage and authority independently before issuance. Results omit key and challenge data. Do not retry an uncertain request.",
+      "Request ACME for owned domains using the default or a trusted HTTPS directory, use a trusted HTTPS SCEP endpoint, create an encrypted CSR, sign a reviewed CSR with SHA-256, SHA-384 or SHA-512, or grant a fingerprint-verified SCEP request. Validate subject, SANs, key usage and authority independently before issuance. Results omit key and challenge data. Do not retry an uncertain request.",
     inputSchema: enrollmentInput,
     async handler(input, ctx) {
       const { request: r, confirm_target } = z.object(enrollmentInput).parse(input);
       const { action } = r;
       const target =
         r.action === "acme"
-          ? [r.name, r.domain]
+          ? [r.name, r.domain, ...(r.directory_url ? [r.directory_url] : [])]
           : r.action === "scep"
             ? [r.name, new URL(r.url).hostname]
             : r.action === "create"
@@ -472,6 +635,8 @@ export const certificateTools: ToolModule = [
               : r.action === "sign"
                 ? [r.ca, r.file]
                 : [r.id, r.fingerprint];
+      if (r.action === "acme" && (r.eab_kid === undefined) !== (r.eab_key_b64 === undefined))
+        return "Error: Supply both external account fields.";
       if (confirm_target !== [action, ...target].join(" "))
         return "Error: Confirm the exact certificate operation.";
       const count = async (cmd: Cmd, n = "1") =>
@@ -488,7 +653,10 @@ export const certificateTools: ToolModule = [
           case "acme":
             cmd = new Cmd("/certificate add-acme")
               .set("name", r.name)
-              .set("domain-names", r.domain);
+              .set("domain-names", r.domain)
+              .opt("directory-url", r.directory_url)
+              .opt("eab-kid", r.eab_kid)
+              .opt("eab-key-b64", r.eab_key_b64);
             break;
           case "scep": {
             const endpoint = new URL(r.url);
@@ -504,7 +672,10 @@ export const certificateTools: ToolModule = [
               .set("name", r.name)
               .set("template", r.template)
               .set("scep-url", endpoint.href)
-              .set("challenge-password", r.challenge_password);
+              .opt("challenge-password", r.challenge_password)
+              .opt("ca-identity", r.ca_identity)
+              .bool("on-smart-card", r.on_smart_card)
+              .bool("refresh", r.refresh);
             break;
           }
           case "create":
@@ -514,7 +685,8 @@ export const certificateTools: ToolModule = [
             }
             cmd = new Cmd("/certificate create-certificate-request")
               .set("template", r.template)
-              .set("key-passphrase", r.key_passphrase);
+              .set("key-passphrase", r.key_passphrase)
+              .opt("challenge-passphrase", r.challenge_passphrase);
             break;
           case "sign":
             if (
@@ -526,7 +698,7 @@ export const certificateTools: ToolModule = [
               .set("ca", r.ca)
               .set("file-name", r.file)
               .set("days-valid", r.days)
-              .set("digest-algorithm", "sha256");
+              .set("digest-algorithm", r.digest_algorithm);
             break;
           case "grant":
             if (

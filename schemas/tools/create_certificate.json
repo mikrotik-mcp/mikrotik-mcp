@@ -13,10 +13,88 @@
     },
     "key_size": {
       "default": 2048,
-      "description": "RSA key size in bits",
-      "type": "integer",
-      "minimum": 1024,
-      "maximum": 8192
+      "description": "RSA size or EC curve. secp256r1 uses the compatible prime256v1 spelling.",
+      "anyOf": [
+        {
+          "type": "number",
+          "enum": [1024, 1536, 2048, 4096, 8192]
+        },
+        {
+          "type": "string",
+          "enum": ["prime256v1", "secp256r1", "secp384r1", "secp521r1"]
+        }
+      ]
+    },
+    "digest_algorithm": {
+      "type": "string",
+      "enum": ["sha256", "sha384", "sha512"]
+    },
+    "trust_store": {
+      "description": "One service, a list of services, or all. RouterOS defaults to all.",
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "all"
+        },
+        {
+          "type": "string",
+          "enum": [
+            "ipsec",
+            "wpa-eap",
+            "capsman",
+            "fetch",
+            "sstp",
+            "ovpn",
+            "mqtt",
+            "email",
+            "netwatch",
+            "radius",
+            "container",
+            "userman",
+            "lora",
+            "wiliot",
+            "openflow",
+            "tr069",
+            "dot1x",
+            "dns",
+            "www",
+            "api",
+            "reverse-proxy",
+            "logging"
+          ]
+        },
+        {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "ipsec",
+              "wpa-eap",
+              "capsman",
+              "fetch",
+              "sstp",
+              "ovpn",
+              "mqtt",
+              "email",
+              "netwatch",
+              "radius",
+              "container",
+              "userman",
+              "lora",
+              "wiliot",
+              "openflow",
+              "tr069",
+              "dot1x",
+              "dns",
+              "www",
+              "api",
+              "reverse-proxy",
+              "logging"
+            ]
+          }
+        }
+      ]
     },
     "days_valid": {
       "default": 365,

@@ -10,6 +10,23 @@ import type { ToolModule } from "../core/registry";
 import { looksLikeError, isEmpty, Cmd } from "../core/routeros";
 import { parseCertExpiry } from "../core/routeros-parse";
 
+export const directoryUrl = z.url({ protocol: /^https$/ }).refine((value) => {
+  if (!URL.canParse(value)) return false;
+  const url = new URL(value);
+  return !url.username && !url.password && !url.hash && !url.search && !/\s/.test(value);
+});
+export const eabId = z
+  .string()
+  .trim()
+  .min(1)
+  .optional()
+  .describe("External account binding identifier. Requires the matching base64url key.");
+export const eabKey = z
+  .base64url()
+  .min(1)
+  .optional()
+  .describe("Base64url key from the selected ACME provider. Supply only with the matching EAB ID.");
+
 function isAcmeMigration(message: string): boolean {
   return message
     .toLowerCase()
@@ -88,20 +105,29 @@ export const certStewardTools: ToolModule = [
       "Submit an ACME request for one DNS name. Defaults to Let's Encrypt. RouterOS requires inbound HTTP-01 validation on port 80. Modern releases manage renewal in /certificate. Check the issued certificate and service binding separately. Set directory_url only for a trusted alternate CA on RouterOS with add-acme support.",
     inputSchema: {
       dns_name: z.string().describe("DNS name that resolves to this router, e.g. vpn.example.com"),
-      directory_url: z
-        .url({ protocol: /^https$/ })
-        .refine((value) => {
-          if (!URL.canParse(value)) return false;
-          const url = new URL(value);
-          return !url.username && !url.password && !url.hash && !url.search && !/\s/.test(value);
-        })
+      eab_kid: eabId,
+      eab_hmac_key: eabKey,
+      confirm_dns_name: z
+        .string()
+        .optional()
+        .describe("Repeat dns_name when requesting a new private key."),
+      reset_private_key: z
+        .boolean()
+        .optional()
+        .describe(
+          "Legacy enable-ssl-certificate only. True replaces the private key. No automatic migration when true.",
+        ),
+      directory_url: directoryUrl
         .optional()
         .describe(
           "Trusted HTTPS ACME directory URL without credentials, query or fragment. Uses /certificate add-acme.",
         ),
     },
     async handler(a, ctx) {
-      ctx.info(`Requesting ACME certificate for ${a.dns_name}`);
+      if (a.reset_private_key && a.confirm_dns_name !== a.dns_name)
+        return "Error: Confirm the DNS name before replacing the private key.";
+      if ((a.eab_kid === undefined) !== (a.eab_hmac_key === undefined))
+        return "Error: Supply both the external account ID and its key.";
       const modern = () =>
         executeMikrotikCommand(
           new Cmd("/certificate add-acme")
@@ -110,27 +136,48 @@ export const certStewardTools: ToolModule = [
               a.directory_url ?? "https://acme-v02.api.letsencrypt.org/directory",
             )
             .set("domain-names", a.dns_name)
+            .opt("eab-kid", a.eab_kid)
+            .opt("eab-key-b64", a.eab_hmac_key)
+            .build(),
+          ctx,
+        );
+      const legacy = () =>
+        executeMikrotikCommand(
+          new Cmd("/certificate enable-ssl-certificate")
+            .set("dns-name", a.dns_name)
+            .opt("directory-url", a.directory_url)
+            .opt("eab-kid", a.eab_kid)
+            .opt("eab-hmac-key", a.eab_hmac_key)
+            .bool("reset-private-key", a.reset_private_key)
             .build(),
           ctx,
         );
       let result: string;
-      if (a.directory_url) result = await modern();
-      else {
-        try {
-          result = await executeMikrotikCommand(
-            new Cmd("/certificate enable-ssl-certificate").set("dns-name", a.dns_name).build(),
-            ctx,
-          );
-        } catch (error) {
-          if (!isAcmeMigration(String(error))) throw error;
-          result = String(error);
+      try {
+        if (a.directory_url && a.reset_private_key === undefined) result = await modern();
+        else {
+          try {
+            result = await legacy();
+          } catch (error) {
+            if (!isAcmeMigration(String(error))) throw error;
+            result = String(error);
+          }
+          if (isAcmeMigration(result)) {
+            if (a.reset_private_key)
+              return "Error: This router requires add-acme, which cannot reset the private key. No replacement request submitted.";
+            result = await modern();
+          }
         }
-        // Only retry a legacy command explicitly retired by RouterOS.
-        if (isAcmeMigration(result)) result = await modern();
+      } catch (error) {
+        if (a.eab_kid)
+          return "Error: ACME outcome unknown. Check the certificate store before retrying.";
+        throw error;
       }
-      if (looksLikeError(result) || /\[error\]/i.test(result))
-        return `Failed to request ${a.directory_url ? "ACME" : "Let's Encrypt"} certificate for ${a.dns_name}: ${result}`;
-      return `ACME certificate request submitted for '${a.dns_name}'. Verify issuance and service binding before use.\n\n${result.trim() || "(device returned no output)"}`;
+      const failed = looksLikeError(result) || /\[error\]/i.test(result);
+      if (failed)
+        return `Failed to request ${a.directory_url ? "ACME" : "Let's Encrypt"} certificate for ${a.dns_name}: ${a.eab_kid ? "Review external account binding and device status." : result}`;
+      const status = a.eab_kid ? "" : `\n\n${result.trim() || "(device returned no output)"}`;
+      return `ACME certificate request submitted for '${a.dns_name}'. Verify issuance and service binding before use.${status}`;
     },
   }),
 ];

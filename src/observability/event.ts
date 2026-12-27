@@ -93,7 +93,7 @@ export function riskOf(a: ToolAnnotations | undefined): Risk {
 
 /** Keys whose values are secrets and must never be stored verbatim. */
 const CREDENTIAL_KEY =
-  /password|passwd|passphrase|secret|tcp[-_]?md5[-_]?key|will[-_]?message|private[-_]?key|encryption[-_]?key|pre[-_]?shared|psk|token|credential|authorization|cookie|api[-_]?key|(?:^|[-_])(?:pass|pwd|pin(?:[-_]number)?)$/i;
+  /password|passwd|passphrase|secret|\bpem\b|eab[-_]?(?:key[-_]?b64|hmac[-_]?key|kid)|tcp[-_]?md5[-_]?key|will[-_]?message|private[-_]?key|encryption[-_]?key|pre[-_]?shared|psk|token|credential|authorization|cookie|api[-_]?key|(?:^|[-_])(?:pass|pwd|pin(?:[-_]number)?)$/i;
 /** The marker {@link redact} substitutes for any secret value. */
 export const REDACTED = "«redacted»";
 
@@ -136,7 +136,7 @@ export function redactAuditText(text: string): string {
       REDACTED,
     )
     .replace(
-      /((?:[\w-]*(?:password|passwd|passphrase|secret|tcp[-_]?md5[-_]?key|will[-_]?message|private[-_]?key|encryption[-_]?key|pre[-_]?shared[-_]?key|psk|token|credential|api[-_]?key)[\w-]*)["']?\s*[:=]\s*)("(?:\\[\s\S]|[^"\\])*(?:"|$)|'[^']*(?:'|$)|[^\s,;}]+)/gi,
+      /((?:[\w-]*(?:password|passwd|passphrase|secret|\bpem\b|eab[-_]?(?:key[-_]?b64|hmac[-_]?key|kid)|tcp[-_]?md5[-_]?key|will[-_]?message|private[-_]?key|encryption[-_]?key|pre[-_]?shared[-_]?key|psk|token|credential|api[-_]?key)[\w-]*)["']?\s*[:=]\s*)("(?:\\[\s\S]|[^"\\])*(?:"|$)|'[^']*(?:'|$)|[^\s,;}]+)/gi,
       `$1${REDACTED}`,
     )
     .replace(/(authorization["']?\s*[:=]\s*["']?(?:bearer|basic)\s+)\S+/gi, `$1${REDACTED}`);
