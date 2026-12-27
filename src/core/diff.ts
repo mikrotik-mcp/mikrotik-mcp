@@ -48,9 +48,8 @@ export interface DiffOptions {
 /**
  * Guard against the O(n·m) LCS table blowing up memory on pathologically large
  * inputs. A normal RouterOS export is well under a few thousand lines, so this
- * ceiling (~2k × 2k) is only ever hit by adversarial input — in which case we
- * fall back to an order-insensitive multiset diff that still reports accurate
- * add/remove/unchanged counts.
+ * ceiling (~2k × 2k) triggers an order-preserving, linear-time fallback.
+ * Its edit counts may be non-minimal, but it never hides reordered rules.
  */
 const MAX_LCS_CELLS = 4_000_000;
 
@@ -97,34 +96,52 @@ function lcsOps(a: string[], b: string[]): DiffOp[] {
   return ops;
 }
 
+/** Greedily match lines in order without allocating an LCS table. */
+function orderedMatches(a: string[], b: string[]): [number, number][] {
+  const positions = new Map<string, { indices: number[]; next: number }>();
+  for (let j = 0; j < b.length; j++) {
+    let entry = positions.get(b[j]);
+    if (!entry) {
+      entry = { indices: [], next: 0 };
+      positions.set(b[j], entry);
+    }
+    entry.indices.push(j);
+  }
+  const matches: [number, number][] = [];
+  let minB = 0;
+  for (let i = 0; i < a.length; i++) {
+    const entry = positions.get(a[i]);
+    if (!entry) continue;
+    while (entry.next < entry.indices.length && entry.indices[entry.next] < minB) entry.next++;
+    if (entry.next === entry.indices.length) continue;
+    const j = entry.indices[entry.next++];
+    matches.push([i, j]);
+    minB = j + 1;
+  }
+  return matches;
+}
+
 /**
- * Order-insensitive fallback for oversized inputs: diff line multisets so the
- * summary counts stay correct even when we skip the (too expensive) LCS table.
+ * Bounded fallback for oversized inputs. Match in both directions and use the
+ * longer ordered subsequence to reduce unnecessary edits when a line moves far.
+ * Both inputs can still be reconstructed from the result, including duplicates.
+ * Unlike the LCS path, the greedy edit script need not be minimal.
  */
-function multisetOps(a: string[], b: string[]): DiffOp[] {
-  const remaining = new Map<string, number>();
-  for (const line of a) remaining.set(line, (remaining.get(line) ?? 0) + 1);
+function orderedFallbackOps(a: string[], b: string[]): DiffOp[] {
+  const forward = orderedMatches(a, b);
+  const reverse = orderedMatches(b, a);
+  const matches =
+    reverse.length > forward.length ? reverse.map(([j, i]) => [i, j] as const) : forward;
   const ops: DiffOp[] = [];
-  let bIdx = 0;
-  for (const line of b) {
-    bIdx++;
-    const have = remaining.get(line) ?? 0;
-    if (have > 0) {
-      remaining.set(line, have - 1);
-      ops.push({ type: "eq", text: line, bLine: bIdx });
-    } else {
-      ops.push({ type: "add", text: line, bLine: bIdx });
-    }
+  let i = 0;
+  let j = 0;
+  for (const [ai, bj] of matches) {
+    while (i < ai) ops.push({ type: "del", text: a[i], aLine: ++i });
+    while (j < bj) ops.push({ type: "add", text: b[j], bLine: ++j });
+    ops.push({ type: "eq", text: a[i], aLine: ++i, bLine: ++j });
   }
-  let aIdx = 0;
-  for (const line of a) {
-    aIdx++;
-    const have = remaining.get(line) ?? 0;
-    if (have > 0) {
-      remaining.set(line, have - 1);
-      ops.push({ type: "del", text: line, aLine: aIdx });
-    }
-  }
+  while (i < a.length) ops.push({ type: "del", text: a[i], aLine: ++i });
+  while (j < b.length) ops.push({ type: "add", text: b[j], bLine: ++j });
   return ops;
 }
 
@@ -183,7 +200,7 @@ export function diffLines(from: string, to: string, opts: DiffOptions = {}): Dif
   const b = splitLines(to);
   const context = Math.max(0, opts.contextLines ?? 3);
 
-  const ops = a.length * b.length > MAX_LCS_CELLS ? multisetOps(a, b) : lcsOps(a, b);
+  const ops = a.length * b.length > MAX_LCS_CELLS ? orderedFallbackOps(a, b) : lcsOps(a, b);
 
   let added = 0;
   let removed = 0;

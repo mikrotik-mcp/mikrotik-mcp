@@ -62,6 +62,38 @@ describe("diffLines", () => {
     expect(d.summary).toEqual({ added: 2, removed: 0, unchanged: 0, changed: true });
   });
 
+  test("reports reordered firewall rules even above the LCS size limit", () => {
+    const rules = Array.from({ length: 2001 }, (_, i) => `add comment=rule-${i}`);
+    rules[1000] = "add chain=forward action=accept";
+    rules[1001] = "add chain=forward action=drop";
+    const reordered = [...rules];
+    [reordered[1000], reordered[1001]] = [reordered[1001], reordered[1000]];
+    const d = diffLines(rules.join("\n"), reordered.join("\n"));
+    expect(d.summary).toEqual({ added: 1, removed: 1, unchanged: 2000, changed: true });
+    expect(d.unified).toContain("action=drop");
+    expect(d.unified).toContain("action=accept");
+  });
+
+  test("large diff operations reconstruct both inputs in order with line numbers", () => {
+    const before = Array.from({ length: 2100 }, (_, i) => `rule-${i % 7}`);
+    const after = [...before.slice(1), "new-rule", before[0]];
+    const d = diffLines(before.join("\n"), after.join("\n"));
+    const oldOps = d.ops.filter((op) => op.type !== "add");
+    const newOps = d.ops.filter((op) => op.type !== "del");
+    expect(oldOps.map((op) => op.text)).toEqual(before);
+    expect(newOps.map((op) => op.text)).toEqual(after);
+    expect(oldOps.map((op) => op.aLine)).toEqual(before.map((_, i) => i + 1));
+    expect(newOps.map((op) => op.bLine)).toEqual(after.map((_, i) => i + 1));
+  });
+
+  test("large identical inputs retain both sets of line numbers", () => {
+    const lines = Array.from({ length: 2001 }, (_, i) => `rule-${i}`);
+    const d = diffLines(lines.join("\n"), lines.join("\n"));
+    expect(d.summary).toEqual({ added: 0, removed: 0, unchanged: lines.length, changed: false });
+    expect(d.ops.every((op, i) => op.aLine === i + 1 && op.bLine === i + 1)).toBe(true);
+    expect(d.unified).toBe("");
+  });
+
   test("trailing newline differences do not register as changes", () => {
     const d = diffLines("a\nb\n", "a\nb");
     expect(d.summary.changed).toBe(false);
