@@ -14,6 +14,34 @@ import { WRITE, READ, defineTool, DANGEROUS } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { looksLikeError, isEmpty, Cmd } from "../core/routeros";
 
+import { projectedRows } from "./_projected-rows";
+
+const resourceCounts = {
+  dns_entries: "/ip dns cache",
+  ipv6_allocations: "/ipv6 pool used",
+  ppp_sessions: "/ppp active",
+  user_sessions: "/user active",
+  scripts: "/system script",
+  environment: "/system script environment",
+};
+const resourceValues = {
+  resources: [
+    "/system resource",
+    "free-memory",
+    "total-memory",
+    "free-hdd-space",
+    "total-hdd-space",
+  ],
+  dns: ["/ip dns", "cache-used", "cache-size"],
+  database: ["/user-manager database", "db-size", "free-disk-space"],
+};
+const resourceSections = z.enum([
+  ...Object.keys(resourceCounts),
+  ...Object.keys(resourceValues),
+  "processes",
+  "proxy",
+]);
+
 export const systemTools: ToolModule = [
   defineTool({
     name: "get_system_identity",
@@ -70,6 +98,67 @@ export const systemTools: ToolModule = [
     },
   }),
 
+  defineTool({
+    name: "diagnose_resource_usage",
+    title: "Inspect memory and storage counters",
+    annotations: READ,
+    description:
+      "Select RouterOS memory, storage, routing process, DNS cache, proxy and User Manager database counters. PPP and user sessions, IPv6 allocations, scripts and environment entries are count-only. Missing counters are unavailable. Use get_system_resources for totals.",
+    inputSchema: {
+      sections: z
+        .array(resourceSections)
+        .min(1)
+        .max(resourceSections.options.length)
+        .describe("Only query the requested sections"),
+    },
+    async handler({ sections }, ctx) {
+      const result: Record<string, unknown> = {};
+      for (const section of new Set<string>(sections)) {
+        const countMenu = resourceCounts[section as keyof typeof resourceCounts];
+        const values = resourceValues[section as keyof typeof resourceValues];
+        if (countMenu) {
+          const raw = (
+            await executeMikrotikCommand(
+              new Cmd(countMenu).raw("print count-only").build(),
+              ctx,
+            ).catch(() => "")
+          ).trim();
+          result[section] = /^\d+$/.test(raw) ? Number(raw) : "unavailable";
+        } else if (values) {
+          const [menu, ...fields] = values;
+          const counters: Record<string, string> = {};
+          for (const key of fields) {
+            const cmd = new Cmd(`:put [${menu} get ${key}]`);
+            const raw = (await executeMikrotikCommand(cmd.build(), ctx).catch(() => "")).trim();
+            counters[key] = /^\d+(?:\.\d+)?(?:[KMGT]i?B|B)?$/i.test(raw) ? raw : "unavailable";
+          }
+          result[section] = counters;
+        } else {
+          const process = section === "processes";
+          const fields = process
+            ? ["pid", "private-mem-blocks", "shared-mem-blocks", "pss", "rss", "vms"]
+            : [
+                "requests",
+                "hits",
+                "cache-used",
+                "total-ram-used",
+                "client-connections",
+                "server-connections",
+              ];
+          const rows = await projectedRows(
+            new Cmd(process ? "/routing stats process print" : "/ip proxy monitor once"),
+            fields,
+            ctx,
+          );
+          result[section] =
+            rows?.map((row) =>
+              Object.fromEntries(fields.map((key) => [key, row[key] || "unavailable"])),
+            ) ?? "unavailable";
+        }
+      }
+      return JSON.stringify(result);
+    },
+  }),
   defineTool({
     name: "get_system_cpu",
     title: "Get Per-Core CPU Load",

@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "diagnose_resource_usage",
+  "type": "object",
+  "properties": {
+    "sections": {
+      "minItems": 1,
+      "maxItems": 11,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "dns_entries",
+          "ipv6_allocations",
+          "ppp_sessions",
+          "user_sessions",
+          "scripts",
+          "environment",
+          "resources",
+          "dns",
+          "database",
+          "processes",
+          "proxy"
+        ]
+      },
+      "description": "Only query the requested sections"
+    }
+  },
+  "required": ["sections"]
+}

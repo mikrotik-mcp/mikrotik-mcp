@@ -2176,6 +2176,7 @@
         "get_system_identity",
         "set_system_identity",
         "get_system_resources",
+        "diagnose_resource_usage",
         "get_system_cpu",
         "get_system_health",
         "get_routerboard",
@@ -12853,6 +12854,14 @@
         "visibility": ["model", "app"],
         "automatic": true
       }
+    },
+    {
+      "name": "diagnose_resource_usage",
+      "module": "system",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
     },
     {
       "name": "get_system_cpu",

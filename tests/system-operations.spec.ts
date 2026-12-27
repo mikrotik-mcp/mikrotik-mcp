@@ -214,3 +214,41 @@ test("Netinstall cache does not install and installation never enables auto-rebo
     "/tool netinstall devices install numbers=*A version=7.25.3 auto-reboot=no",
   );
 });
+
+test("selective diagnostics only count private tables and preserve real zeros", async () => {
+  command
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("1")
+    .mockRejectedValueOnce(new Error("secret"))
+    .mockResolvedValueOnce("value=secret")
+    .mockResolvedValueOnce("2");
+  const result = await run("diagnose_resource_usage", {
+    sections: ["scripts", "user_sessions", "environment", "ppp_sessions", "dns_entries"],
+  });
+  expect(JSON.parse(result as string)).toEqual({
+    scripts: 0,
+    user_sessions: 1,
+    environment: "unavailable",
+    ppp_sessions: "unavailable",
+    dns_entries: 2,
+  });
+  for (const [q] of command.mock.calls) expect(q).toMatch(/ print count-only$/);
+});
+
+test("resource probes keep available counters and discard unexpected fields", async () => {
+  command
+    .mockResolvedValueOnce("42KiB")
+    .mockResolvedValueOnce("failure: no such item")
+    .mockResolvedValueOnce('[{"pid":8,"private-mem-blocks":25,"source":"secret"}]')
+    .mockResolvedValueOnce("bad command name");
+  const out = (await run("diagnose_resource_usage", {
+    sections: ["database", "processes", "proxy"],
+  })) as string;
+  expect(out).not.toContain("secret");
+  expect(JSON.parse(out)).toMatchObject({
+    database: { "db-size": "42KiB", "free-disk-space": "unavailable" },
+    processes: [{ pid: "8", "private-mem-blocks": "25", rss: "unavailable" }],
+    proxy: "unavailable",
+  });
+  expect(command.mock.calls[2][0]).toContain("proplist=pid,private-mem-blocks,shared-mem-blocks");
+});

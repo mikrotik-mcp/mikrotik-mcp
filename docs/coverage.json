@@ -1,6 +1,6 @@
 {
   "version": "7.20.0",
-  "toolCount": 1454,
+  "toolCount": 1455,
   "moduleCount": 196,
   "dashboardCount": 61,
   "modules": [
@@ -1626,6 +1626,7 @@
         "get_system_identity",
         "set_system_identity",
         "get_system_resources",
+        "diagnose_resource_usage",
         "get_system_cpu",
         "get_system_health",
         "get_routerboard",

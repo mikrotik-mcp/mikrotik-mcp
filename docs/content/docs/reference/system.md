@@ -8,6 +8,7 @@ description: "Identity, resources, health, clock/NTP, packages, reboot/shutdown.
 - [Get System Identity](#get_system_identity)
 - [Set System Identity](#set_system_identity)
 - [Get System Resources](#get_system_resources)
+- [Inspect memory and storage counters](#diagnose_resource_usage)
 - [Get Per-Core CPU Load](#get_system_cpu)
 - [Get System Health Sensors](#get_system_health)
 - [Get RouterBOARD Hardware Info](#get_routerboard)
@@ -53,6 +54,16 @@ Set the system hostname (`/system identity set`) — the name shown in neighbor 
 Return system resource counters (`/system resource print`) — CPU load and count, free/total memory, uptime, board name, RouterOS version, and architecture. Use to assess load or confirm firmware version. For hardware sensor readings (voltage, temperature) use `get_system_health`; for hardware model and serial number use `get_routerboard`.
 
 No tool-specific parameters.
+
+## diagnose_resource_usage
+
+**Inspect memory and storage counters** · Risk: **read**
+
+Select RouterOS memory, storage, routing process, DNS cache, proxy and User Manager database counters. PPP and user sessions, IPv6 allocations, scripts and environment entries are count-only. Missing counters are unavailable. Use get_system_resources for totals.
+
+| Parameter  | Required | Definition                                                                                                                                                                                                                                                  |
+| ---------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sections` | Yes      | Only query the requested sections `{"minItems":1,"maxItems":11,"type":"array","items":{"type":"string","enum":["dns_entries","ipv6_allocations","ppp_sessions","user_sessions","scripts","environment","resources","dns","database","processes","proxy"]}}` |
 
 ## get_system_cpu
 

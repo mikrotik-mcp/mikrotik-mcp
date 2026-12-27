@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.20.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1454,
+  "toolCount": 1455,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -46614,6 +46614,46 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {}
+      }
+    },
+    {
+      "name": "diagnose_resource_usage",
+      "title": "Inspect memory and storage counters",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Select RouterOS memory, storage, routing process, DNS cache, proxy and User Manager database counters. PPP and user sessions, IPv6 allocations, scripts and environment entries are count-only. Missing counters are unavailable. Use get_system_resources for totals.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "sections": {
+            "minItems": 1,
+            "maxItems": 11,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "dns_entries",
+                "ipv6_allocations",
+                "ppp_sessions",
+                "user_sessions",
+                "scripts",
+                "environment",
+                "resources",
+                "dns",
+                "database",
+                "processes",
+                "proxy"
+              ]
+            },
+            "description": "Only query the requested sections"
+          }
+        },
+        "required": ["sections"]
       }
     },
     {
