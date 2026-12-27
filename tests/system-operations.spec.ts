@@ -287,3 +287,30 @@ test("support file width is scoped to sup-output", async () => {
   expect(await run("run_routeros_health_check", common)).toContain("Support file present");
   expect(command.mock.calls[1]?.[0]).toBe("/system sup-output name=lab.rif output-width=300");
 });
+
+test("USB slot zero is retained and bound to the hardware menu and approval", async () => {
+  const menu = "/system/resource/hardware/usb-power-reset";
+  const input = {
+    menu,
+    bus: 1,
+    slot: 0,
+    seconds: 2,
+    disks_safe: true,
+    confirm_target: "/system/resource/hardware/usb-power-reset 1 0 2",
+  };
+  const runReset = (overrides: Record<string, unknown>) =>
+    run("cycle_usb_bus_power", { ...input, ...overrides });
+  expect(await runReset({ slot: 2 })).toMatch(/^Error/);
+  expect(
+    await runReset({
+      menu: "/system/routerboard/usb/power-reset",
+      confirm_target: "/system/routerboard/usb/power-reset 1 0 2",
+    }),
+  ).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("");
+  expect(await runReset({})).toContain("requested");
+  expect(command.mock.calls[0]?.[0]).toBe(
+    "/system resource hardware usb-power-reset bus=1 slot=0 duration=2s",
+  );
+});

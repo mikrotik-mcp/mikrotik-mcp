@@ -10479,6 +10479,10 @@
                   "type": {
                     "type": "string",
                     "enum": ["regular", "blocked"]
+                  },
+                  "comment": {
+                    "description": "Comment for the new HotSpot IP binding.",
+                    "type": "string"
                   }
                 },
                 "required": ["action", "mac", "type"],
@@ -54803,6 +54807,12 @@
             "minimum": 0,
             "maximum": 255
           },
+          "slot": {
+            "description": "USB slot on the selected bus, only for hardware/usb-power-reset.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
+          },
           "seconds": {
             "type": "integer",
             "minimum": 1,
@@ -54810,7 +54820,7 @@
           },
           "confirm_target": {
             "type": "string",
-            "description": "Repeat full menu path, bus and seconds separated by spaces."
+            "description": "Repeat full menu path, bus, optional slot and seconds separated by spaces."
           },
           "disks_safe": {
             "type": "boolean",
@@ -58934,6 +58944,22 @@
             "type": "string",
             "enum": ["no", "yes", "yes-without-crl"]
           },
+          "tls_version": {
+            "type": "string",
+            "enum": ["any", "only-1.2", "only-1.3", "min-1.2", "min-1.3"]
+          },
+          "tls": {
+            "type": "string",
+            "enum": ["no", "yes", "starttls"]
+          },
+          "user": {
+            "description": "SMTP username",
+            "type": "string"
+          },
+          "password": {
+            "description": "SMTP password",
+            "type": "string"
+          },
           "server": {
             "description": "SMTP server hostname or IP",
             "type": "string"
@@ -58944,25 +58970,8 @@
             "minimum": 1,
             "maximum": 65535
           },
-          "tls_version": {
-            "type": "string",
-            "enum": ["any", "only-1.2", "only-1.3", "min-1.2", "min-1.3"]
-          },
-          "tls": {
-            "description": "TLS mode: no, yes, starttls",
-            "type": "string",
-            "enum": ["no", "yes", "starttls"]
-          },
           "from": {
             "description": "Default sender address",
-            "type": "string"
-          },
-          "user": {
-            "description": "SMTP username",
-            "type": "string"
-          },
-          "password": {
-            "description": "SMTP password",
             "type": "string"
           },
           "vrf": {
@@ -58980,7 +58989,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Sends an e-mail directly from the MikroTik router (`/tool e-mail send`) using configured or overridden SMTP settings, optionally attaching a file from the router flash (e.g. backup/export).",
+      "description": "Sends an e-mail directly from the MikroTik router (`/tool e-mail send`) using configured or overridden SMTP settings. Attach only reviewed files. Per-message credentials require both user and password with explicit TLS and certificate verification (defaults to yes for credentials).",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -59015,6 +59024,10 @@
             "minimum": 1,
             "maximum": 65535
           },
+          "certificate_verification": {
+            "type": "string",
+            "enum": ["no", "yes", "yes-without-crl"]
+          },
           "tls_version": {
             "type": "string",
             "enum": ["any", "only-1.2", "only-1.3", "min-1.2", "min-1.3"]
@@ -59022,6 +59035,14 @@
           "tls": {
             "type": "string",
             "enum": ["no", "yes", "starttls"]
+          },
+          "user": {
+            "description": "SMTP username",
+            "type": "string"
+          },
+          "password": {
+            "description": "SMTP password",
+            "type": "string"
           }
         },
         "required": ["to", "subject"]

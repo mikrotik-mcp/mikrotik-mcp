@@ -266,6 +266,7 @@ const boundOperationInput = {
       action: z.literal("binding"),
       mac: z.string().regex(/^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$/i),
       type: z.enum(["regular", "blocked"]),
+      comment: z.string().optional().describe("Comment for the new HotSpot IP binding."),
     }),
   ]),
   confirm_target: z
@@ -994,7 +995,10 @@ export const itemTools: ToolModule = [
           field = "mac-address";
           target = r.mac;
           value = r.type;
-          cmd = new Cmd(`${path} make-binding`).set("numbers", id).set("type", value);
+          cmd = new Cmd(`${path} make-binding`)
+            .set("numbers", id)
+            .set("type", value)
+            .opt("comment", r.comment);
           break;
       }
       if (confirm_target !== [r.action, id, target, value].join(" "))

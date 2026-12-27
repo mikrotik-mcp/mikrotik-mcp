@@ -251,6 +251,11 @@ test.each([
     "binding *A 02:11:22:33:44:55 regular",
     "/ip hotspot host make-binding numbers=*A type=regular",
   ],
+  [
+    { action: "binding", mac: "02:11:22:33:44:55", type: "blocked", comment: "test entry" },
+    "binding *A 02:11:22:33:44:55 blocked",
+    '/ip hotspot host make-binding numbers=*A type=blocked comment="test entry"',
+  ],
 ] as const)(
   "row operation %j verifies identity before changes",
   async (request, confirm_target, expected) => {

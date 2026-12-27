@@ -16,6 +16,12 @@
       "minimum": 0,
       "maximum": 255
     },
+    "slot": {
+      "description": "USB slot on the selected bus, only for hardware/usb-power-reset.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+    },
     "seconds": {
       "type": "integer",
       "minimum": 1,
@@ -23,7 +29,7 @@
     },
     "confirm_target": {
       "type": "string",
-      "description": "Repeat full menu path, bus and seconds separated by spaces."
+      "description": "Repeat full menu path, bus, optional slot and seconds separated by spaces."
     },
     "disks_safe": {
       "type": "boolean",

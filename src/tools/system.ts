@@ -498,17 +498,32 @@ export const systemTools: ToolModule = [
     inputSchema: {
       menu: powerResetMenu,
       bus: z.number().int().min(0).max(255),
+      slot: z
+        .number()
+        .int()
+        .min(0)
+        .max(255)
+        .optional()
+        .describe("USB slot on the selected bus, only for hardware/usb-power-reset."),
       seconds: z.number().int().min(1).max(10),
       confirm_target: z
         .string()
-        .describe("Repeat full menu path, bus and seconds separated by spaces."),
+        .describe("Repeat full menu path, bus, optional slot and seconds separated by spaces."),
       disks_safe: z.literal(true),
     },
     async handler(a, ctx) {
-      if (!a.disks_safe || a.confirm_target !== [a.menu, a.bus, a.seconds].join(" "))
-        return "Error: Confirm bus, duration and safe storage state.";
+      if (
+        !a.disks_safe ||
+        (a.slot !== undefined && a.menu !== "/system/resource/hardware/usb-power-reset") ||
+        a.confirm_target !==
+          [a.menu, a.bus, a.slot, a.seconds].filter((v) => v !== undefined).join(" ")
+      )
+        return "Error: Confirm bus, applicable slot, duration and safe storage state.";
       const path = `/${powerResetMenu.parse(a.menu).slice(1).replaceAll("/", " ")}`;
-      const cmd = new Cmd(path).set("bus", a.bus).set("duration", `${a.seconds}s`);
+      const cmd = new Cmd(path)
+        .set("bus", a.bus)
+        .opt("slot", a.slot)
+        .set("duration", `${a.seconds}s`);
       const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 20000 });
       if (looksLikeError(result)) return "Error: Bus power request rejected. Verify board and bus.";
       return "Power cycle requested. Recheck attached devices before retrying.";

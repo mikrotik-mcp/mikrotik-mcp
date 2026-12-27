@@ -546,3 +546,40 @@ describe("Corner-cases: specialized logic, quoting, unset, renames, and short-ci
     expect(command).toHaveBeenCalledTimes(1);
   });
 });
+
+test("one-off SMTP auth requires verified TLS and never returns credentials", async () => {
+  const send = getTool(emailTools, "send_router_email");
+  const args = {
+    to: "ops@example.org",
+    subject: "test",
+    user: "lab",
+    password: "sample-secret",
+    tls: "starttls",
+  };
+  const run = (overrides: Record<string, unknown>) =>
+    send.handler({ ...args, ...overrides } as never, ctx);
+  for (const invalid of [
+    { password: undefined },
+    { user: undefined },
+    { tls: "no" },
+    { certificate_verification: "no" },
+  ]) {
+    expect(await run(invalid)).toMatch(/^Error/);
+  }
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("failure: sample-secret")
+    .mockRejectedValueOnce(new Error("sample-secret"))
+    .mockResolvedValueOnce("sample-secret");
+  expect(await run({})).not.toContain("sample-secret");
+  expect(command.mock.calls[0]?.[0]).toContain(
+    "tls=starttls certificate-verification=yes user=lab password=sample-secret",
+  );
+  expect(await run({})).toContain("unconfirmed");
+  expect(await run({ certificate_verification: "yes-without-crl" })).not.toContain("sample-secret");
+  expect(command.mock.calls[2]?.[0]).toContain("certificate-verification=yes-without-crl");
+  command.mockResolvedValueOnce("server: smtp.example.org\n password: sample-secret");
+  expect(await getTool(emailTools, "get_email_settings").handler({} as never, ctx)).not.toContain(
+    "sample-secret",
+  );
+});

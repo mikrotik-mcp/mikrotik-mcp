@@ -217,8 +217,9 @@ Reset power to one selected bus on supported hardware. All attached storage and 
 | ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `menu`           | Yes      | `{"type":"string","enum":["/system/resource/hardware/usb-power-reset","/system/resource/hardware/power-reset","/system/routerboard/usb/power-reset"]}`                            |
 | `bus`            | Yes      | `{"type":"integer","minimum":0,"maximum":255}`                                                                                                                                    |
+| `slot`           | No       | USB slot on the selected bus, only for hardware/usb-power-reset. `{"type":"integer","minimum":0,"maximum":255}`                                                                   |
 | `seconds`        | Yes      | `{"type":"integer","minimum":1,"maximum":10}`                                                                                                                                     |
-| `confirm_target` | Yes      | Repeat full menu path, bus and seconds separated by spaces. `{"type":"string"}`                                                                                                   |
+| `confirm_target` | Yes      | Repeat full menu path, bus, optional slot and seconds separated by spaces. `{"type":"string"}`                                                                                    |
 | `disks_safe`     | Yes      | `{"type":"boolean","const":true}`                                                                                                                                                 |
 | `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 

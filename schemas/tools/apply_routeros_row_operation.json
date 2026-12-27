@@ -61,6 +61,10 @@
             "type": {
               "type": "string",
               "enum": ["regular", "blocked"]
+            },
+            "comment": {
+              "description": "Comment for the new HotSpot IP binding.",
+              "type": "string"
             }
           },
           "required": ["action", "mac", "type"],

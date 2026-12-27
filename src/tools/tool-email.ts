@@ -1,10 +1,19 @@
 /** E-mail SMTP client — `/tool e-mail`. */
 import { z } from "zod";
+import { redactSecrets } from "../utils/redact-secrets";
 import { portNumber, tlsVersion } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError } from "../core/routeros";
+
+const smtpOptions = {
+  certificate_verification: z.enum(["no", "yes", "yes-without-crl"]).optional(),
+  tls_version: tlsVersion.optional(),
+  tls: z.enum(["no", "yes", "starttls"]).optional(),
+  user: z.string().optional().describe("SMTP username"),
+  password: z.string().optional().describe("SMTP password"),
+};
 
 export const emailTools: ToolModule = [
   defineTool({
@@ -17,7 +26,9 @@ export const emailTools: ToolModule = [
     async handler(_a, ctx) {
       ctx.info("Getting /tool e-mail settings");
       const result = await executeMikrotikCommand("/tool e-mail print", ctx);
-      return isEmpty(result) ? "Unable to read e-mail settings." : `E-MAIL SETTINGS:\n\n${result}`;
+      return isEmpty(result)
+        ? "Unable to read e-mail settings."
+        : `E-MAIL SETTINGS:\n\n${redactSecrets(result)}`;
     },
   }),
 
@@ -28,15 +39,10 @@ export const emailTools: ToolModule = [
     description:
       "Configures global SMTP settings (`/tool e-mail set`) for router alerts, backups, and script notifications.",
     inputSchema: {
-      certificate_verification: z.enum(["no", "yes", "yes-without-crl"]).optional(),
-
+      ...smtpOptions,
       server: z.string().optional().describe("SMTP server hostname or IP"),
       port: z.number().int().min(1).max(65535).optional().describe("SMTP port (e.g. 587, 465, 25)"),
-      tls_version: tlsVersion.optional(),
-      tls: z.enum(["no", "yes", "starttls"]).optional().describe("TLS mode: no, yes, starttls"),
       from: z.string().optional().describe("Default sender address"),
-      user: z.string().optional().describe("SMTP username"),
-      password: z.string().optional().describe("SMTP password"),
       vrf: z.string().optional().describe("Routing VRF name"),
     },
     async handler(a, ctx) {
@@ -53,10 +59,17 @@ export const emailTools: ToolModule = [
         .opt("vrf", a.vrf)
         .build();
       if (cmd === "/tool e-mail set") return "No updates specified.";
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to update e-mail settings: ${result}`;
+      const result = await executeMikrotikCommand(cmd, ctx).catch((err: unknown) => {
+        if (a.password !== undefined)
+          throw new Error("SMTP settings update unconfirmed. Verify settings before retrying.");
+        throw err;
+      });
+      if (a.password !== undefined && looksLikeError(result))
+        return "Failed to update e-mail settings. Verify SMTP configuration.";
+      if (looksLikeError(result))
+        return `Failed to update e-mail settings: ${redactSecrets(result)}`;
       const details = await executeMikrotikCommand("/tool e-mail print", ctx);
-      return `E-mail settings updated successfully:\n\n${details}`;
+      return `E-mail settings updated successfully:\n\n${redactSecrets(details)}`;
     },
   }),
 
@@ -66,7 +79,7 @@ export const emailTools: ToolModule = [
     annotations: WRITE,
     description:
       "Sends an e-mail directly from the MikroTik router (`/tool e-mail send`) using configured " +
-      "or overridden SMTP settings, optionally attaching a file from the router flash (e.g. backup/export).",
+      "or overridden SMTP settings. Attach only reviewed files. Per-message credentials require both user and password with explicit TLS and certificate verification (defaults to yes for credentials).",
     inputSchema: {
       to: z.string().describe("Recipient e-mail address"),
       subject: z.string().describe("E-mail subject"),
@@ -76,11 +89,20 @@ export const emailTools: ToolModule = [
       from: z.string().optional(),
       server: z.string().optional(),
       port: portNumber().optional(),
-      tls_version: tlsVersion.optional(),
-      tls: z.enum(["no", "yes", "starttls"]).optional(),
+      ...smtpOptions,
     },
     async handler(a, ctx) {
-      ctx.info(`Sending router e-mail to=${a.to}`);
+      const auth = a.user !== undefined || a.password !== undefined;
+      if (
+        auth &&
+        (!a.user?.trim() ||
+          !a.password ||
+          !a.tls ||
+          a.tls === "no" ||
+          a.certificate_verification === "no")
+      )
+        return "Error: Provide SMTP user and password together with verified TLS (yes or starttls).";
+      ctx.info("Sending router e-mail");
       const cmd = new Cmd("/tool e-mail send")
         .set("to", a.to)
         .set("subject", a.subject)
@@ -92,10 +114,18 @@ export const emailTools: ToolModule = [
         .opt("port", a.port)
         .opt("tls", a.tls)
         .opt("tls-version", a.tls_version)
+        .opt("certificate-verification", a.certificate_verification ?? (auth ? "yes" : undefined))
+        .opt("user", a.user)
+        .opt("password", a.password)
         .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to send e-mail: ${result}`;
-      return `E-mail queued/sent to '${a.to}'.${result.trim() ? `\n\n${result}` : ""}`;
+      try {
+        const result = await executeMikrotikCommand(cmd, ctx);
+        if (looksLikeError(result))
+          return "Failed to send e-mail. Check SMTP settings and router logs.";
+        return `E-mail queued/sent to '${a.to}'.`;
+      } catch {
+        return "Error: E-mail delivery unconfirmed. Check router logs before retrying.";
+      }
     },
   }),
 ];
