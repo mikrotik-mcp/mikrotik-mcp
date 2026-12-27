@@ -152,6 +152,22 @@ test("removal requires a bound confirmation, rejects selectors and fails closed 
   expect(await run("remove_routeros_item", input)).toContain("unconfirmed");
 });
 
+test("state operations keep read-only routes and account changes outside the generic tool", async () => {
+  for (const menu of [
+    "/routing/route",
+    "/routing/isis/interface",
+    "/ip/socks/connections",
+    "/user",
+  ]) {
+    await expect(
+      run("set_routeros_item_enabled", { menu, id: "*1", enabled: true, confirm: true }),
+    ).rejects.toThrow();
+  }
+  expect(command).not.toHaveBeenCalled();
+  expect(cliToolForQuery("/user/enable")).toBe("enable_user");
+  expect(cliToolForQuery("/routing/bgp/connection/disable")).toBe("set_bgp_connection_enabled");
+  expect(cliToolForQuery("/interface/wireless/enable")).toBe("set_routeros_item_enabled");
+});
 test("every state action checks the ID and resulting disabled flag on its exact menu", async () => {
   for (const menu of stateMenus) {
     for (const enabled of [false, true]) {
