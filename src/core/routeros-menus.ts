@@ -953,9 +953,9 @@ export const settingsFields = {
   "/interface/wifi/easymesh":
     "agent-state,bhaul-configuration,bhaul-ssid,bridge,dpp-onboarding,enabled,fhaul-configurations,role",
   "/system/health/settings":
-    "fan-full-speed-temp,fan-target-temp,fan-min-speed-percent,fan-control-interval,fan-mode",
+    "fan-full-speed-temp,fan-target-temp,fan-min-speed-percent,fan-control-interval,fan-mode,use-fan,use-fan2,fan-switch,fan-on-threshold,active-fan,active-fan2,cpu-overtemp-check,cpu-overtemp-threshold,cpu-overtemp-startup-delay",
   "/system/routerboard/settings":
-    "boot-delay,boot-device,boot-os,boot-protocol,cpu-frequency,silent-boot,protected-routerboot",
+    "boot-delay,boot-device,boot-os,boot-protocol,cpu-frequency,silent-boot,protected-routerboot,auto-upgrade,baud-rate,init-delay,enter-setup-on,preferred-architecture",
   "/system/routerboard/mode-button": "enabled,hold-time",
   "/system/routerboard/reset-button": "enabled,hold-time",
   "/system/routerboard/wps-button": "enabled,hold-time",

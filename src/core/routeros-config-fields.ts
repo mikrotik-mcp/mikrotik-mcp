@@ -112,6 +112,10 @@ export const globalSetFields: FieldMap = {
       "bridge caps-man-addresses caps-man-certificate-common-names caps-man-names certificate discovery-interfaces interfaces",
     switches: "enabled lock-to-caps-man static-virtual",
   },
+  "/iot/modbus": {
+    values: "hardware-port tcp-port timeout rx-switch-offset interframe-gap",
+    switches: "disable-security-rules disabled",
+  },
   "/iot/lora/traffic/options": {
     values: "pckt-limit",
     switches: "crc-errors",
@@ -171,6 +175,14 @@ export const globalSetFields: FieldMap = {
   },
   "/system/health": {
     values: "state-after-reboot",
+  },
+  "/system/health/settings": {
+    values:
+      "fan-min-speed-percent fan-target-temp fan-full-speed-temp fan-control-interval fan-mode use-fan use-fan2 fan-switch",
+  },
+  "/system/routerboard/settings": {
+    values: "baud-rate boot-delay init-delay enter-setup-on",
+    switches: "auto-upgrade silent-boot",
   },
   "/system/package/local-update/mirror": {
     values: "check-interval primary-server secondary-server user",

@@ -6,6 +6,7 @@ import {
 } from "../core/routeros-config-fields";
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
+import { portNumber } from "../core/schema";
 import { Cmd, looksLikeError } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { READ, DANGEROUS, defineTool } from "../core/registry";
@@ -61,6 +62,54 @@ function applyFields(cmd: Cmd, spec: FieldList, changes: NonNullable<z.infer<typ
 function cli(menu: string) {
   return `/${menu.slice(1).replaceAll("/", " ")}`;
 }
+const fanTemp = z.int().min(-273).max(65);
+const fan = z.enum(["main", "auxiliary"]);
+const settingChecks: Readonly<Record<string, z.ZodType>> = {
+  "/system/health/settings": z
+    .object({
+      "fan-min-speed-percent": z.int().min(0).max(100),
+      "fan-target-temp": fanTemp,
+      "fan-full-speed-temp": fanTemp,
+      "fan-control-interval": z.string().regex(/^(?:[5-9]|[12][0-9]|30)s$/, "Use 5s through 30s."),
+      "fan-mode": z.enum(["auto", "manual"]),
+      "fan-switch": z.enum(["auto", "on"]),
+      "use-fan": fan,
+      "use-fan2": fan,
+    })
+    .partial(),
+  "/system/routerboard/settings": z
+    .object({
+      "baud-rate": z
+        .union([z.number(), z.string()])
+        .refine(
+          (v) =>
+            ["115200", "57600", "38400", "19200", "9600", "4800", "2400", "1200"].includes(
+              String(v),
+            ),
+          "Use a supported RouterBOARD serial rate.",
+        ),
+      "boot-delay": z.string().regex(/^[1-9]s$/, "Use 1s through 9s."),
+      "init-delay": z.string().regex(/^[0-9]s$/, "Use 0s through 9s."),
+      "enter-setup-on": z.enum(["any-key", "delete-key"]),
+    })
+    .partial(),
+  "/iot/modbus": z
+    .object({
+      "hardware-port": z.string().trim().min(1),
+      "tcp-port": portNumber(),
+      timeout: z.int().min(10).max(10000),
+      "rx-switch-offset": z.int().nonnegative(),
+      "interframe-gap": z.int().nonnegative(),
+      "disable-security-rules": z.literal(false),
+      disabled: z.boolean(),
+    })
+    .partial()
+    .refine(
+      (v) => v.disabled !== false || v["disable-security-rules"] === false,
+      "Explicitly set disable-security-rules=false when enabling Modbus.",
+    ),
+};
+
 const settingsInput = {
   menu: menuOf(globalSetFields),
   properties,
@@ -163,13 +212,18 @@ export const routerConfigTools: ToolModule = [
     title: "Configure a RouterOS singleton",
     annotations: DANGEROUS,
     description:
-      "Change supported global settings, e.g. /user/settings, DHCP server defaults, SNMP, IPv6 ND, Wi-Fi CAP or bridge settings. First supply only menu to see the allowed properties without device I/O. Confirm the exact menu after operator review. May affect management access. Never put secrets in these fields.",
+      "Change supported global settings, e.g. /user/settings, DHCP server defaults, SNMP, IPv6 ND, Wi-Fi CAP or bridge settings. First supply only menu to see the allowed properties without device I/O. Confirm the exact menu after operator review. Use seconds with s for fan and boot delays. Fan switch supports auto or on. Review Modbus access rules first and set disable-security-rules=false when enabling it. Modbus timeout is in milliseconds. Boot, cooling and service changes can interrupt access. Never put secrets in these fields.",
     inputSchema: settingsInput,
     async handler(input, ctx) {
       const { menu, properties: changes, confirm_menu } = z.object(settingsInput).parse(input);
       const spec = globalSetFields[menu]!;
       if (changes === undefined) return preview(menu, spec);
       if (confirm_menu !== menu) return "Error: Confirm the exact settings menu.";
+      const checked = settingChecks[menu]?.safeParse(changes);
+      if (checked && !checked.success) {
+        const issue = checked.error.issues[0]!;
+        return `Error: ${issue.path.join(".") || menu} — ${issue.message}`;
+      }
       const cmd = new Cmd(`${cli(menu)} set`);
       const problem = applyFields(cmd, spec, changes);
       if (problem) return problem;

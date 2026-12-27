@@ -325,3 +325,93 @@ test("wireless field exceptions are scoped to their menu and exact CLI spelling"
   expect(cliToolForQuery("/interface/wireless/add")).toBe("create_wireless_interface");
   expect(cliToolForQuery("/interface/wireless/set")).toBe("update_wireless_interface");
 });
+
+test.each([
+  [
+    "/iot/modbus",
+    {
+      "tcp-port": 502,
+      timeout: 10,
+      "rx-switch-offset": 0,
+      "interframe-gap": 0,
+      "hardware-port": "modbus",
+      "disable-security-rules": false,
+      disabled: false,
+    },
+    "tcp-port=502 timeout=10 rx-switch-offset=0 interframe-gap=0 hardware-port=modbus disable-security-rules=no disabled=no",
+  ],
+  [
+    "/system/routerboard/settings",
+    {
+      "auto-upgrade": false,
+      "baud-rate": 115200,
+      "boot-delay": "1s",
+      "init-delay": "0s",
+      "enter-setup-on": "delete-key",
+      "silent-boot": true,
+    },
+    "auto-upgrade=no baud-rate=115200 boot-delay=1s init-delay=0s enter-setup-on=delete-key silent-boot=yes",
+  ],
+  [
+    "/system/health/settings",
+    {
+      "fan-target-temp": 58,
+      "fan-full-speed-temp": 65,
+      "fan-control-interval": "30s",
+      "fan-min-speed-percent": 12,
+      "fan-mode": "manual",
+      "use-fan": "main",
+      "use-fan2": "auxiliary",
+      "fan-switch": "auto",
+    },
+    "fan-target-temp=58 fan-full-speed-temp=65 fan-control-interval=30s fan-min-speed-percent=12 fan-mode=manual use-fan=main use-fan2=auxiliary fan-switch=auto",
+  ],
+] as const)("validates hardware and service settings in %s", async (menu, properties, expected) => {
+  command.mockResolvedValueOnce("");
+  expect(
+    await run("configure_routeros_settings", { menu, confirm_menu: menu, properties }),
+  ).toContain("accepted");
+  expect(command.mock.calls[0]?.[0]).toBe(`/${menu.slice(1).replaceAll("/", " ")} set ${expected}`);
+});
+test.each([
+  [
+    "/iot/modbus",
+    [
+      { timeout: 9 },
+      { timeout: 10001 },
+      { "tcp-port": 65536 },
+      { "rx-switch-offset": -1 },
+      { "interframe-gap": 0.5 },
+      { disabled: false },
+      { "disable-security-rules": true },
+    ],
+  ],
+  [
+    "/system/routerboard/settings",
+    [
+      { "boot-delay": "0s" },
+      { "init-delay": "10s" },
+      { "baud-rate": 12345 },
+      { "enter-setup-on": "yes" },
+      { "protected-routerboot": "disabled" },
+    ],
+  ],
+  [
+    "/system/health/settings",
+    [
+      { "fan-control-interval": "4s" },
+      { "fan-control-interval": "31s" },
+      { "fan-min-speed-percent": 101 },
+      { "fan-full-speed-temp": 66 },
+      { "use-fan": "off" },
+      { "fan-switch": "off" },
+      { "cpu-overtemp-check": false },
+    ],
+  ],
+] as const)("rejects invalid values and unsafe overrides before I/O on %s", async (menu, cases) => {
+  for (const properties of cases)
+    expect(
+      await run("configure_routeros_settings", { menu, confirm_menu: menu, properties }),
+    ).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+});
