@@ -98,19 +98,22 @@ export const ipCloudTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info("Configuring IP cloud");
       let mode = a.ddns_enabled;
-      if (mode === false || mode === "no") {
+      if (mode === false || mode === "no" || mode === "auto") {
         const v = await routerOSVersion(ctx.device);
         const modern = v && (v.major > 7 || (v.major === 7 && v.minor >= 17));
         if (modern && mode === "no")
           return "Error: This version accepts auto or yes. Auto keeps DDNS active while Back To Home runs.";
-        mode = modern ? "auto" : "no";
+        if (v && !modern && mode === "auto")
+          return "Error: Automatic DDNS mode requires RouterOS 7.17 or later.";
+        if (mode === false) mode = modern ? "auto" : "no";
       }
-      const cmd = new Cmd("/ip cloud set")
+      const builder = new Cmd("/ip cloud set")
         .opt("ddns-enabled", mode === true ? "yes" : mode)
         .bool("update-time", a.update_time)
-        .opt("ddns-update-interval", a.ddns_update_interval)
-        .opt("vpn-prefer-relay-code", a.vpn_prefer_relay_code)
-        .build();
+        .opt("ddns-update-interval", a.ddns_update_interval);
+      if (a.vpn_prefer_relay_code !== undefined)
+        builder.set("vpn-prefer-relay-code", a.vpn_prefer_relay_code);
+      const cmd = builder.build();
       if (cmd === "/ip cloud set") return "No updates specified.";
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to configure IP cloud: ${result}`;

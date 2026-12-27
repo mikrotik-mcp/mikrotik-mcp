@@ -99,3 +99,22 @@ test("force update and advanced option read status after success", async () => {
     expect.stringContaining("/ip cloud print as-value"),
   ]);
 });
+
+test("clearing the relay preference restores automatic selection independently of DDNS", async () => {
+  version.minor = 26;
+  command.mockResolvedValueOnce("");
+  status({ "ddns-enabled": "yes", "vpn-prefer-relay-code": "", "vpn-private-key": "secret" });
+  expect(await run("set_ip_cloud", { vpn_prefer_relay_code: "" })).toBe(
+    "IP cloud updated:\n\nddns-enabled: yes",
+  );
+  expect(command.mock.calls[0]?.[0]).toBe('/ip cloud set vpn-prefer-relay-code=""');
+});
+test("explicit auto is not silently downgraded to no before RouterOS 7.17", async () => {
+  expect(await run("set_ip_cloud", { ddns_enabled: "auto" })).toContain("requires RouterOS 7.17");
+  expect(command).not.toHaveBeenCalled();
+  version.minor = 17;
+  command.mockResolvedValueOnce("");
+  status({ "ddns-enabled": "auto" });
+  expect(await run("set_ip_cloud", { ddns_enabled: "auto" })).toContain("ddns-enabled: auto");
+  expect(command.mock.calls[0]?.[0]).toBe("/ip cloud set ddns-enabled=auto");
+});
