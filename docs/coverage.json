@@ -1,6 +1,6 @@
 {
   "version": "7.20.0",
-  "toolCount": 1455,
+  "toolCount": 1456,
   "moduleCount": 196,
   "dashboardCount": 61,
   "modules": [
@@ -409,6 +409,7 @@
     {
       "slug": "wireless",
       "tools": [
+        "inspect_wifi_radio",
         "create_wireless_interface",
         "list_wireless_interfaces",
         "get_wireless_interface",

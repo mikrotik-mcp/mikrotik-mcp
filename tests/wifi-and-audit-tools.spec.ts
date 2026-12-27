@@ -379,3 +379,46 @@ describe("tool-search wifi/wireless synonyms & raw-command Wi-Fi hints", () => {
     ).toContain("list_bridge_ports");
   });
 });
+
+test("optional noise telemetry cannot hide a supported channel reading", async () => {
+  run
+    .mockResolvedValueOnce('[{"name":"wifi1"}]')
+    .mockResolvedValueOnce("input does not match any value of proplist")
+    .mockResolvedValueOnce('[{"channel":"5180/ax"}]')
+    .mockResolvedValueOnce("[]");
+  expect(await invokeWireless("inspect_wifi_radio", { interface: "wifi1" })).toContain("5180/ax");
+  expect(run.mock.calls[2][0]).not.toContain("noise-floor");
+});
+
+test("effective radio inspection requests no secrets or station identities", async () => {
+  run
+    .mockResolvedValueOnce(
+      '[{"name":"wifi1","configuration":"home","channel.frequency":[5180,5200],"security.authentication-types":"wpa3-psk","security.passphrase":"secret"}]',
+    )
+    .mockResolvedValueOnce('[{"noise-floor":-93,"channel":"5180/ax"}]')
+    .mockResolvedValueOnce(
+      '[{".id":"*C","mac-address":"AA:BB:CC:DD:EE:FF","signal":-52,"username":"secret"}]',
+    );
+  const out = (await invokeWireless("inspect_wifi_radio", { interface: "wifi1" })) as string;
+  expect(JSON.parse(out)).toMatchObject({
+    effective: { "channel.frequency": "5180,5200", "security.authentication-types": "wpa3-psk" },
+    radio: { "noise-floor": "-93" },
+    registrations: [{ station: 1, signal: "-52" }],
+  });
+  expect(out).not.toMatch(/secret|AA:BB|\.id/);
+  const commands = run.mock.calls.map(([cmd]) => cmd);
+  expect(commands[0]).toContain("wifi print detail as-value");
+  expect(commands[1]).toContain("numbers=wifi1 once");
+  expect(commands[2]).toContain("where interface=wifi1");
+  expect(commands.join(" ")).not.toMatch(/scan|passphrase|mac-address|username|show-sensitive/);
+});
+test("radio inspection distinguishes missing telemetry from zero registrations", async () => {
+  run
+    .mockResolvedValueOnce('[{"name":"wifi1"}]')
+    .mockRejectedValueOnce(new Error("secret"))
+    .mockResolvedValueOnce("bad command name")
+    .mockResolvedValueOnce("[]");
+  expect(await invokeWireless("inspect_wifi_radio", { interface: "wifi1" })).toContain(
+    '"radio":"unavailable","registrations":[]',
+  );
+});

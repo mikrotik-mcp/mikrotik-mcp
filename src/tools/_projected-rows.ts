@@ -4,12 +4,13 @@ import { looksLikeError } from "../core/routeros";
 import type { Cmd } from "../core/routeros";
 
 // RouterOS can add implicit properties (including .id) even with proplist.
-export async function projectedRows(cmd: Cmd, fields: string[], ctx: ToolContext) {
+export async function projectedRows(cmd: Cmd, fields: string[], ctx: ToolContext, where?: Cmd) {
   try {
     const raw = await executeMikrotikCommand(
       cmd
         .raw("as-value")
         .set("proplist", fields.filter((k) => k !== ".id").join(","))
+        .raw(where?.build())
         .jsonResult(true),
       ctx,
       { maxMs: 10000 },

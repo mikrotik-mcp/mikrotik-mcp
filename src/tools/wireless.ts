@@ -1,3 +1,4 @@
+import { projectedRows } from "./_projected-rows";
 /**
  * Wireless — `/interface wifi` · `/interface wifiwave2` · `/interface wireless` · `/interface wlan`.
  *
@@ -70,6 +71,69 @@ async function detectWirelessInterfaceType(ctx: ToolContext): Promise<string | n
 }
 
 export const wirelessTools: ToolModule = [
+  defineTool({
+    name: "inspect_wifi_radio",
+    title: "Inspect effective WiFi settings and passive radio metrics",
+    annotations: READ,
+    description:
+      "RouterOS 7.15+ /interface wifi. Read the effective inherited channel and security settings for one interface, monitor once and report anonymous registration metrics. No scan or changes. For legacy radios use get_wireless_interface_status. Use list_wireless_access_list separately for access policy.",
+    inputSchema: { interface: z.string().trim().min(1) },
+    async handler(a, ctx) {
+      // print detail resolves local overrides and profile inheritance. print config would omit inherited values.
+      const settings = await projectedRows(
+        new Cmd("/interface wifi print detail"),
+        [
+          "name",
+          "configuration",
+          "configuration.mode",
+          "configuration.country",
+          "channel",
+          "channel.band",
+          "channel.frequency",
+          "channel.width",
+          "channel.skip-dfs-channels",
+          "security",
+          "security.authentication-types",
+          "security.encryption",
+          "security.management-protection",
+        ],
+        ctx,
+        new Cmd("where").set("name", a.interface),
+      );
+      if (!settings)
+        return "Error: Effective WiFi configuration unavailable. Requires RouterOS 7.15+ with wifi.";
+      if (settings.length !== 1 || settings[0].name !== a.interface)
+        return "Error: WiFi interface not found or ambiguous.";
+      const monitorFields = [
+        "state",
+        "channel",
+        "tx-power",
+        "registered-peers",
+        "authorized-peers",
+      ];
+      const readMonitor = (fields: string[]) =>
+        projectedRows(
+          new Cmd("/interface wifi monitor").set("numbers", a.interface).raw("once"),
+          fields,
+          ctx,
+        );
+      // Drivers can reject the entire property list when optional telemetry is absent.
+      const monitor =
+        (await readMonitor([...monitorFields, "signal", "noise-floor"])) ??
+        (await readMonitor(monitorFields));
+      const stations = await projectedRows(
+        new Cmd("/interface wifi registration-table print"),
+        ["signal", "rx-rate", "tx-rate", "uptime", "last-activity", "band", "bytes", "packets"],
+        ctx,
+        new Cmd("where").set("interface", a.interface),
+      );
+      return JSON.stringify({
+        effective: settings[0],
+        radio: monitor?.[0] ?? "unavailable",
+        registrations: stations?.map((row, i) => ({ station: i + 1, ...row })) ?? "unavailable",
+      });
+    },
+  }),
   defineTool({
     name: "create_wireless_interface",
     title: "Create Wireless Interface",

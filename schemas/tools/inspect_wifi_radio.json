@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "inspect_wifi_radio",
+  "type": "object",
+  "properties": {
+    "interface": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": ["interface"]
+}

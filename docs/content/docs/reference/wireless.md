@@ -5,6 +5,7 @@ description: "Wi-Fi SSID/security profiles, non-disruptive runtime channel monit
 
 ## Tools
 
+- [Inspect effective WiFi settings and passive radio metrics](#inspect_wifi_radio)
 - [Create Wireless Interface](#create_wireless_interface)
 - [List Wireless Interfaces](#list_wireless_interfaces)
 - [Get Wireless Interface Details](#get_wireless_interface)
@@ -33,6 +34,16 @@ description: "Wi-Fi SSID/security profiles, non-disruptive runtime channel monit
 - [Measure legacy wireless processing counters](#measure_legacy_radio_counters)
 - [Measure load on the current legacy wireless channel](#measure_legacy_channel_load)
 - [Save one local header sample from an isolated test radio](#save_lab_radio_headers)
+
+## inspect_wifi_radio
+
+**Inspect effective WiFi settings and passive radio metrics** · Risk: **read**
+
+RouterOS 7.15+ /interface wifi. Read the effective inherited channel and security settings for one interface, monitor once and report anonymous registration metrics. No scan or changes. For legacy radios use get_wireless_interface_status. Use list_wireless_access_list separately for access policy.
+
+| Parameter   | Required | Definition                        |
+| ----------- | -------- | --------------------------------- |
+| `interface` | Yes      | `{"type":"string","minLength":1}` |
 
 ## create_wireless_interface
 

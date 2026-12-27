@@ -547,6 +547,7 @@
       "description": "Wi-Fi SSID/security profiles, non-disruptive runtime channel monitoring and approved RF surveys (wifi, wifiwave2 and legacy wireless). Manage client access rules by MAC and stable ID.",
       "alwaysOn": false,
       "tools": [
+        "inspect_wifi_radio",
         "create_wireless_interface",
         "list_wireless_interfaces",
         "get_wireless_interface",
@@ -5338,6 +5339,14 @@
         "visibility": ["model", "app"],
         "automatic": true
       }
+    },
+    {
+      "name": "inspect_wifi_radio",
+      "module": "wireless",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
     },
     {
       "name": "create_wireless_interface",
