@@ -32,6 +32,12 @@
       "minLength": 1,
       "maxLength": 512,
       "description": "Comma-separated CMR labels. Plain entries use OR, +label requires a match and -label excludes it. Check automatic labels before use."
+    },
+    "max_age_seconds": {
+      "description": "LTE cell-monitor only. Maximum sample age in seconds.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 86400
     }
   },
   "required": ["action"]

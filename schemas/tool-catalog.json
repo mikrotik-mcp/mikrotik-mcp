@@ -10254,6 +10254,12 @@
             "minLength": 1,
             "maxLength": 512,
             "description": "Comma-separated CMR labels. Plain entries use OR, +label requires a match and -label excludes it. Check automatic labels before use."
+          },
+          "max_age_seconds": {
+            "description": "LTE cell-monitor only. Maximum sample age in seconds.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 86400
           }
         },
         "required": ["action"]
@@ -10325,8 +10331,43 @@
             "type": "string",
             "enum": ["quick", "deep", "abort"]
           },
+          "disk_test": {
+            "description": "Only for /disk/test. Defaults to one sequential reader on the raw device. Select filesystem for mounted storage.",
+            "type": "object",
+            "properties": {
+              "direction": {
+                "type": "string",
+                "const": "read"
+              },
+              "type": {
+                "type": "string",
+                "enum": ["device", "filesystem"]
+              },
+              "block_size": {
+                "description": "Bytes per block. RouterOS defaults to 64 KiB.",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1048576
+              },
+              "thread_count": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8
+              },
+              "pattern": {
+                "type": "string",
+                "enum": ["sequential", "random"]
+              },
+              "entries_to_show": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 128
+              }
+            },
+            "additionalProperties": false
+          },
           "duration_seconds": {
-            "description": "Required only for a USB hardware power-cycle.",
+            "description": "Required for USB power-cycle. Optional for disk test (default 3s) or blink (default 5s).",
             "type": "integer",
             "minimum": 1,
             "maximum": 10
@@ -10336,7 +10377,7 @@
             "type": "boolean"
           },
           "confirm_target": {
-            "description": "Repeat the exact preview target. Include the USB duration, explicit firmware choice or UPS test type when shown.",
+            "description": "Repeat the exact preview target. Include the duration, disk test options, explicit firmware choice or UPS test type when shown.",
             "type": "string"
           },
           "backup_verified": {

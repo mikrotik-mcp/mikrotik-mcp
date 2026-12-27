@@ -83,6 +83,58 @@ test("component maintenance previews and confirms constrained commands", async (
     expect(command.mock.calls[2]?.[0]).toBe(expected);
   }
 });
+test("disk reads bind the complete test options to confirmation and forbid writes", async () => {
+  const name = "run_routeros_hardware_task";
+  const disk_test = {
+    direction: "read",
+    type: "filesystem",
+    block_size: 4096,
+    thread_count: 2,
+    pattern: "random",
+    entries_to_show: 4,
+  };
+  const input = { action: "/disk/test", id: "*A", disk_test, duration_seconds: 1 };
+  const flags =
+    "direction=read type=filesystem thread-count=2 duration=1s block-size=4096 pattern=random entries-to-show=4";
+  const confirm_target = `/disk/test *A ${flags}`;
+  for (const invalid of [
+    { direction: "write" },
+    { type: "unknown" },
+    { block_size: 0 },
+    { thread_count: 9 },
+    { entries_to_show: 129 },
+    { pattern: "random;" },
+  ])
+    await expect(run(name, { ...input, disk_test: invalid })).rejects.toThrow();
+  expect(await run(name, { ...input, action: "/disk/blink" })).toMatch(/^Error/);
+  expect(await run(name, { ...input, duration_seconds: 2, confirm_target })).toMatch(/^Error/);
+  expect(
+    await run(name, { ...input, disk_test: { ...disk_test, thread_count: 1 }, confirm_target }),
+  ).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("1").mockResolvedValueOnce("rate=256");
+  expect(await run(name, input)).toContain(confirm_target);
+  expect(await run(name, { ...input, confirm_target })).toContain("rate=256");
+  expect(command.mock.calls[2]?.[0]).toBe(`/disk test disk=*A ${flags}`);
+});
+test("blink duration and LTE sample age stay on their respective commands", async () => {
+  const name = "diagnose_routeros_item";
+  const args = { id: "*1", max_age_seconds: 0 };
+  expect(await run(name, { ...args, action: "/disk/smart-info" })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("rsrp=-89").mockResolvedValueOnce("1");
+  expect(await run(name, { ...args, action: "/interface/lte/cell-monitor" })).toContain("rsrp");
+  expect(command.mock.calls[1]?.[0]).toBe(
+    "/interface lte cell-monitor number=*1 max-age=0s duration=3s proplist=band,rsrp,rsrq,rssi",
+  );
+  expect(
+    await run("run_routeros_hardware_task", {
+      id: "*1",
+      action: "/disk/blink",
+      duration_seconds: 2,
+    }),
+  ).toContain("/disk blink slots=*1 duration=2s. Confirm /disk/blink *1 2");
+});
 test("repair and modem upgrades require an explicit recovery check", async () => {
   for (const action of [
     "/disk/repair",

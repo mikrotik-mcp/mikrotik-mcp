@@ -173,6 +173,12 @@ const snapshotInput = {
   ),
   id: stableId.optional(),
   labels: cmrLabels.optional(),
+  max_age_seconds: z
+    .int()
+    .min(0)
+    .max(86400)
+    .optional()
+    .describe("LTE cell-monitor only. Maximum sample age in seconds."),
 };
 // Hardware-gated actions vary by driver. Never guess a selector or issue a global command.
 async function deviceSelector(action: string, ctx: ToolContext) {
@@ -211,10 +217,10 @@ const hardwareCommands = {
   "/system/resource/hardware/reset-overcurrent": [null, ""],
   "/interface/lte/run-modem-update": [null, ""],
   "/system/ups/beep": ["number", ""],
-  "/disk/blink": ["slots", "duration=5s"],
+  "/disk/blink": ["slots", ""],
   "/disk/check": ["numbers", ""],
   "/disk/repair": ["numbers", ""],
-  "/disk/test": ["disk", "direction=read type=device thread-count=1 duration=3s"],
+  "/disk/test": ["disk", ""],
   "/system/ups/self-test": ["number", ""],
   "/system/ups/rtc": ["number", ""],
   "/interface/ethernet/cable-test": ["numbers", "once"],
@@ -260,12 +266,32 @@ const hardwareInput = {
     .enum(["quick", "deep", "abort"])
     .optional()
     .describe("UPS self-test only. Defaults to quick."),
+  disk_test: z
+    .strictObject({
+      direction: z.literal("read").optional(),
+      type: z.enum(["device", "filesystem"]).optional(),
+      block_size: z
+        .int()
+        .min(1)
+        .max(1048576)
+        .optional()
+        .describe("Bytes per block. RouterOS defaults to 64 KiB."),
+      thread_count: z.int().min(1).max(8).optional(),
+      pattern: z.enum(["sequential", "random"]).optional(),
+      entries_to_show: z.int().min(1).max(128).optional(),
+    })
+    .optional()
+    .describe(
+      "Only for /disk/test. Defaults to one sequential reader on the raw device. Select filesystem for mounted storage.",
+    ),
   duration_seconds: z
     .int()
     .min(1)
     .max(10)
     .optional()
-    .describe("Required only for a USB hardware power-cycle."),
+    .describe(
+      "Required for USB power-cycle. Optional for disk test (default 3s) or blink (default 5s).",
+    ),
   disks_safe: z
     .boolean()
     .optional()
@@ -276,7 +302,7 @@ const hardwareInput = {
     .string()
     .optional()
     .describe(
-      "Repeat the exact preview target. Include the USB duration, explicit firmware choice or UPS test type when shown.",
+      "Repeat the exact preview target. Include the duration, disk test options, explicit firmware choice or UPS test type when shown.",
     ),
   backup_verified: z
     .boolean()
@@ -905,7 +931,9 @@ export const itemTools: ToolModule = [
       "Read one bounded CMR device dashboard or traffic sample, Wi-Fi meshpoint paths, disk traffic or SMART, file sync status, bonding slave status, CAPsMAN hardware or available channels, LTE capabilities or signal levels, wireless alignment quality or PPP modem model. Use a fresh .id from the corresponding menu. For CMR dashboard or apptraffic, labels may replace the ID to select a reviewed group. No modem commands or scans. May require specific drivers.",
     inputSchema: snapshotInput,
     async handler(input, ctx) {
-      const { action, id, labels } = z.object(snapshotInput).parse(input);
+      const { action, id, labels, max_age_seconds } = z.object(snapshotInput).parse(input);
+      if (max_age_seconds !== undefined && action !== "/interface/lte/cell-monitor")
+        return "Error: Only LTE cell-monitor accepts max_age_seconds.";
       const [selector, flags] = snapshotCommands[action];
       const cmd = new Cmd(cliMenu(action));
       if (labels !== undefined) {
@@ -926,6 +954,7 @@ export const itemTools: ToolModule = [
           return "Error: Expected one diagnostic target. Refresh the table.";
         cmd.set(selector, id);
       }
+      if (max_age_seconds !== undefined) cmd.set("max-age", `${max_age_seconds}s`);
       if (flags) cmd.raw(flags);
       const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 12000 });
       if (!raw.trim() || looksLikeError(raw))
@@ -948,6 +977,7 @@ export const itemTools: ToolModule = [
         confirm_target,
         backup_verified,
         duration_seconds,
+        disk_test,
         disks_safe,
         upgrade,
         update_channel,
@@ -955,8 +985,23 @@ export const itemTools: ToolModule = [
         hid_test_type,
       } = z.object(hardwareInput).parse(input);
       const power = action === "/system/resource/hardware/power-cycle";
-      if (power !== (duration_seconds !== undefined) || (!power && disks_safe !== undefined))
+      const benchmark = action === "/disk/test";
+      const blink = action === "/disk/blink";
+      if ((power && duration_seconds === undefined) || (!power && disks_safe !== undefined))
         return "Error: Only power-cycle requires a duration and accepts disks_safe.";
+      if (duration_seconds !== undefined && !power && !benchmark && !blink)
+        return "Error: Duration applies only to disk test, disk blink or USB power-cycle.";
+      if (disk_test && !benchmark) return "Error: Only /disk/test accepts disk_test options.";
+      const readOptions = benchmark
+        ? new Cmd("direction=read")
+            .set("type", disk_test?.type ?? "device")
+            .set("thread-count", disk_test?.thread_count ?? 1)
+            .set("duration", `${duration_seconds ?? 3}s`)
+            .opt("block-size", disk_test?.block_size)
+            .opt("pattern", disk_test?.pattern)
+            .opt("entries-to-show", disk_test?.entries_to_show)
+            .build()
+        : undefined;
       const modem = action.endsWith("/firmware-upgrade");
       const custom =
         upgrade !== undefined || update_channel !== undefined || firmware_file !== undefined;
@@ -971,7 +1016,7 @@ export const itemTools: ToolModule = [
       const target = [
         action,
         id,
-        duration_seconds,
+        disk_test ? readOptions : duration_seconds,
         hid_test_type,
         custom ? (install ? "upgrade" : "check") : undefined,
         custom ? source : undefined,
@@ -1016,7 +1061,8 @@ export const itemTools: ToolModule = [
           .bool("upgrade", install)
           .set(firmware_file ? "firmware-file" : "update-channel", source);
       }
-      if (duration_seconds !== undefined) cmd.set("duration", `${duration_seconds}s`);
+      if (readOptions) cmd.raw(readOptions);
+      else if (blink || power) cmd.set("duration", `${duration_seconds ?? 5}s`);
       if (!fixed) {
         const syntax = new Cmd(`:put [:typeof [:parse ${quoted(cmd.build())}]]`);
         if ((await executeMikrotikCommand(syntax.build(), ctx)).trim() !== "code")
