@@ -7,6 +7,12 @@ import {
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
 import {
+  bridgePortPriority,
+  mvrpApplicantState,
+  mvrpRegistrarState,
+  nexthopChoice,
+  originateDefault,
+  radiusProtocol,
   keyId,
   mqttKeepAlive,
   mqttQos,
@@ -37,6 +43,16 @@ const properties = z
   );
 // The CLI labels dont-fragment as bool on some tunnels but accepts only no or inherit.
 function editEnum(menu: string, key: string) {
+  if (menu === "/interface/bridge/port") {
+    if (key === "priority") return bridgePortPriority;
+    if (key === "mvrp-applicant-state") return mvrpApplicantState;
+    if (key === "mvrp-registrar-state") return mvrpRegistrarState;
+  }
+  if (menu === "/routing/bgp/template") {
+    if (key === "nexthop-choice") return nexthopChoice;
+    if (key === "output.default-originate") return originateDefault;
+  }
+  if (menu === "/user-manager/router" && key === "protocol") return radiusProtocol;
   if (menu === "/interface/sstp-client") {
     if (key === "tls-version") return tlsVersion;
     if (key === "pfs") return SstpPfs;

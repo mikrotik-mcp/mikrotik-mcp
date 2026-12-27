@@ -9,7 +9,7 @@ import {
   DESTRUCTIVE,
   defineTool,
 } from "../core/registry";
-import { portNumber, unsetProperties } from "../core/schema";
+import { nexthopChoice, originateDefault, portNumber, unsetProperties } from "../core/schema";
 import { cliOptions } from "./_cli-options";
 import { redactSecrets } from "../utils/redact-secrets";
 import { z } from "zod";
@@ -268,7 +268,7 @@ export const routingBgpTools: ToolModule = [
       hold_time: z.string().optional().describe('e.g. "3m" or "180s"'),
       keepalive_time: z.string().optional(),
       multihop: z.boolean().optional().describe("Allow non-directly-connected peers"),
-      nexthop_choice: z.string().optional().describe("default, force-self, or propagate"),
+      nexthop_choice: nexthopChoice.optional().describe("default, force-self, or propagate"),
       use_bfd: z.boolean().optional().describe("Use BFD for fast failure detection (use-bfd)"),
       tcp_md5_key: z.string().optional().describe("TCP MD5 authentication key (tcp-md5-key)"),
       connect: z.boolean().optional().describe("Actively initiate the TCP session (connect)"),
@@ -300,8 +300,7 @@ export const routingBgpTools: ToolModule = [
         .string()
         .optional()
         .describe("Address list of networks to originate/advertise (output.network)"),
-      output_default_originate: z
-        .string()
+      output_default_originate: originateDefault
         .optional()
         .describe(
           "Advertise a default route: never, if-installed, or always (output.default-originate)",
@@ -450,7 +449,7 @@ export const routingBgpTools: ToolModule = [
       hold_time: z.string().optional(),
       keepalive_time: z.string().optional(),
       multihop: z.boolean().optional(),
-      nexthop_choice: z.string().optional(),
+      nexthop_choice: nexthopChoice.optional(),
       use_bfd: z.boolean().optional(),
       tcp_md5_key: z.string().optional(),
       connect: z.boolean().optional(),
@@ -461,7 +460,7 @@ export const routingBgpTools: ToolModule = [
       input_ignore_as_path_len: z.boolean().optional(),
       output_filter: z.string().optional(),
       output_network: z.string().optional(),
-      output_default_originate: z.string().optional(),
+      output_default_originate: originateDefault.optional(),
       output_redistribute: z.string().optional(),
       output_as_override: z.boolean().optional(),
       output_keep_sent_attributes: z.boolean().optional(),
@@ -649,7 +648,7 @@ export const routingBgpTools: ToolModule = [
       hold_time: z.string().optional().describe('e.g. "3m" or "180s"'),
       keepalive_time: z.string().optional(),
       multihop: z.boolean().optional().describe("Allow non-directly-connected peers"),
-      nexthop_choice: z.string().optional().describe("default, force-self, or propagate"),
+      nexthop_choice: nexthopChoice.optional().describe("default, force-self, or propagate"),
       use_bfd: z.boolean().optional().describe("Use BFD for fast failure detection (use-bfd)"),
       input_filter: z.string().optional(),
       output_filter: z.string().optional().describe("Routing filter chain for output.filter-chain"),
@@ -657,8 +656,7 @@ export const routingBgpTools: ToolModule = [
         .string()
         .optional()
         .describe("Address list of networks to originate/advertise (output.network)"),
-      output_default_originate: z
-        .string()
+      output_default_originate: originateDefault
         .optional()
         .describe(
           "Advertise a default route: never, if-installed, or always (output.default-originate)",

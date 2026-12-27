@@ -5,7 +5,17 @@
   "properties": {
     "cake_rtt_scheme": {
       "type": "string",
-      "minLength": 1
+      "enum": [
+        "none",
+        "datacentre",
+        "lan",
+        "metro",
+        "regional",
+        "internet",
+        "oceanic",
+        "satellite",
+        "interplanetary"
+      ]
     },
     "codel_ce_threshold": {
       "type": "string",

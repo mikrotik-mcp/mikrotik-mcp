@@ -22,8 +22,9 @@
       "maximum": 65535
     },
     "protocol": {
-      "description": "RADIUS transport protocol for this client (e.g. radius, radsec)",
-      "type": "string"
+      "description": "RADIUS transport protocol for this client",
+      "type": "string",
+      "enum": ["udp", "radsec"]
     },
     "comment": {
       "type": "string"

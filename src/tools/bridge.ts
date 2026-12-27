@@ -8,7 +8,14 @@
  */
 import { cliOptions } from "./_cli-options";
 import { z } from "zod";
-import { interfaceName, mtuBytes, unsetProperties } from "../core/schema";
+import {
+  bridgePortPriority,
+  interfaceName,
+  mtuBytes,
+  mvrpApplicantState,
+  mvrpRegistrarState,
+  unsetProperties,
+} from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -486,8 +493,8 @@ export const bridgeTools: ToolModule = [
       trusted_dhcpv6: z.boolean().optional(),
       trusted_ipsg: z.boolean().optional(),
       trusted_ra: z.boolean().optional(),
-      mvrp_applicant_state: z.string().trim().min(1).optional(),
-      mvrp_registrar_state: z.string().trim().min(1).optional(),
+      mvrp_applicant_state: mvrpApplicantState.optional(),
+      mvrp_registrar_state: mvrpRegistrarState.optional(),
 
       bridge: z.string().describe("Bridge to add the port to"),
       interface: z.string().describe("Interface to enslave to the bridge"),
@@ -507,7 +514,7 @@ export const bridgeTools: ToolModule = [
         .optional()
         .describe("Drop ingress frames tagged with a VLAN the port isn't a member of"),
       tag_stacking: z.boolean().optional().describe("Force an extra VLAN tag (Q-in-Q) on ingress"),
-      priority: z.string().optional().describe("STP port priority, e.g. '0x80'"),
+      priority: bridgePortPriority.optional().describe("STP port priority, e.g. '0x80'"),
       path_cost: z.number().int().min(1).optional().describe("STP path cost for this port"),
       internal_path_cost: z.number().int().min(1).optional().describe("MSTP internal path cost"),
       horizon: z

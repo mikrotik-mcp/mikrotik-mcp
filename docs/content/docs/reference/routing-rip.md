@@ -31,23 +31,23 @@ No tool-specific parameters.
 
 Create a RIP process instance (`/routing rip instance add`) — the top-level RIPv2 process object that governs route redistribution and filter chains. Required before attaching interfaces with add_rip_interface_template. `redistribute` is a comma-separated list (e.g. "connected,static,ospf,bgp"); `originate_default` accepts never, if-installed, or always; `afi` selects IPv4 or IPv6. Filter chains reference /routing filter. For OSPF use the OSPF tools; for BGP use add_bgp_connection. Returns the created instance's detail including its name. Requires RouterOS v7 with the routing package.
 
-| Parameter           | Required | Definition                                                      |
-| ------------------- | -------- | --------------------------------------------------------------- |
-| `name`              | Yes      | Unique instance name `{"type":"string"}`                        |
-| `afi`               | No       | `{"type":"string","enum":["ip","ipv6"]}`                        |
-| `route_timeout`     | No       | `{"type":"string","minLength":1}`                               |
-| `route_gc_timeout`  | No       | `{"type":"string","minLength":1}`                               |
-| `update_interval`   | No       | `{"type":"string","minLength":1}`                               |
-| `out_filter_select` | No       | `{"type":"string","minLength":1}`                               |
-| `router_id`         | No       | IPv4 address, 'main', or a /routing id name `{"type":"string"}` |
-| `vrf`               | No       | `{"type":"string"}`                                             |
-| `routing_table`     | No       | Routing table to install routes into `{"type":"string"}`        |
-| `redistribute`      | No       | Comma list, e.g. "connected,static" `{"type":"string"}`         |
-| `in_filter_chain`   | No       | `{"type":"string"}`                                             |
-| `out_filter_chain`  | No       | `{"type":"string"}`                                             |
-| `originate_default` | No       | never, if-installed, or always `{"type":"string"}`              |
-| `comment`           | No       | `{"type":"string"}`                                             |
-| `disabled`          | No       | `{"default":false,"type":"boolean"}`                            |
+| Parameter           | Required | Definition                                                                                  |
+| ------------------- | -------- | ------------------------------------------------------------------------------------------- |
+| `name`              | Yes      | Unique instance name `{"type":"string"}`                                                    |
+| `afi`               | No       | `{"type":"string","enum":["ip","ipv6"]}`                                                    |
+| `route_timeout`     | No       | `{"type":"string","minLength":1}`                                                           |
+| `route_gc_timeout`  | No       | `{"type":"string","minLength":1}`                                                           |
+| `update_interval`   | No       | `{"type":"string","minLength":1}`                                                           |
+| `out_filter_select` | No       | `{"type":"string","minLength":1}`                                                           |
+| `router_id`         | No       | IPv4 address, 'main', or a /routing id name `{"type":"string"}`                             |
+| `vrf`               | No       | `{"type":"string"}`                                                                         |
+| `routing_table`     | No       | Routing table to install routes into `{"type":"string"}`                                    |
+| `redistribute`      | No       | Comma list, e.g. "connected,static" `{"type":"string"}`                                     |
+| `in_filter_chain`   | No       | `{"type":"string"}`                                                                         |
+| `out_filter_chain`  | No       | `{"type":"string"}`                                                                         |
+| `originate_default` | No       | never, if-installed, or always `{"type":"string","enum":["never","always","if-installed"]}` |
+| `comment`           | No       | `{"type":"string"}`                                                                         |
+| `disabled`          | No       | `{"default":false,"type":"boolean"}`                                                        |
 
 ## update_rip_instance
 
@@ -70,7 +70,7 @@ Modify an existing RIP process instance (`/routing rip instance set`) identified
 | `redistribute`      | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `in_filter_chain`   | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `out_filter_chain`  | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `originate_default` | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `originate_default` | No       | `{"type":"string","enum":["never","always","if-installed"]}`                                                                                                                                                                                                 |
 | `comment`           | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `disabled`          | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 

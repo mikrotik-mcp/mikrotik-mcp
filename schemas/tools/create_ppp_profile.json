@@ -43,8 +43,15 @@
       "minLength": 1
     },
     "dhcpv6_use_radius": {
-      "type": "string",
-      "minLength": 1
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string",
+          "enum": ["yes", "no"]
+        }
+      ]
     },
     "insert_queue_before": {
       "type": "string",
@@ -52,7 +59,7 @@
     },
     "bridge_learning": {
       "type": "string",
-      "minLength": 1
+      "enum": ["default", "no", "yes"]
     },
     "name": {
       "type": "string",

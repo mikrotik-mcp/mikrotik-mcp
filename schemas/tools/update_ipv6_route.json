@@ -53,7 +53,7 @@
     },
     "check_gateway": {
       "type": "string",
-      "enum": ["arp", "bfd", "none", "ping"]
+      "enum": ["none", "arp", "ping", "bfd"]
     },
     "vrf_interface": {
       "type": "string",

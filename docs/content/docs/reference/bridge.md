@@ -189,40 +189,40 @@ Deletes a bridge interface (`/interface bridge remove`). Verifies existence firs
 
 Enslaves an interface as a member port of a bridge (`/interface bridge port add`). Use to add an Ethernet, VLAN sub-interface, or other interface type to an existing bridge domain. Set `pvid` (1-4094) to assign the port's native/untagged VLAN; set `hw=true` to enable hardware offload. To create the bridge itself first use `create_bridge`; to add a VLAN entry to the bridge VLAN table use `add_bridge_vlan`; for standalone VLAN sub-interfaces use `create_vlan_interface`. Returns the new port entry's detail.
 
-| Parameter                 | Required | Definition                                                                                                                                  |
-| ------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `trusted_dhcpv6`          | No       | `{"type":"boolean"}`                                                                                                                        |
-| `trusted_ipsg`            | No       | `{"type":"boolean"}`                                                                                                                        |
-| `trusted_ra`              | No       | `{"type":"boolean"}`                                                                                                                        |
-| `mvrp_applicant_state`    | No       | `{"type":"string","minLength":1}`                                                                                                           |
-| `mvrp_registrar_state`    | No       | `{"type":"string","minLength":1}`                                                                                                           |
-| `bridge`                  | Yes      | Bridge to add the port to `{"type":"string"}`                                                                                               |
-| `interface`               | Yes      | Interface to enslave to the bridge `{"type":"string"}`                                                                                      |
-| `pvid`                    | No       | Port VLAN ID for untagged ingress `{"type":"integer","minimum":1,"maximum":4094}`                                                           |
-| `comment`                 | No       | `{"type":"string"}`                                                                                                                         |
-| `hw`                      | No       | Use hardware offload for this port `{"type":"boolean"}`                                                                                     |
-| `disabled`                | No       | Disable this bridge port `{"type":"boolean"}`                                                                                               |
-| `frame_types`             | No       | Accepted frame types on ingress `{"type":"string","enum":["admit-all","admit-only-untagged-and-priority-tagged","admit-only-vlan-tagged"]}` |
-| `ingress_filtering`       | No       | Drop ingress frames tagged with a VLAN the port isn't a member of `{"type":"boolean"}`                                                      |
-| `tag_stacking`            | No       | Force an extra VLAN tag (Q-in-Q) on ingress `{"type":"boolean"}`                                                                            |
-| `priority`                | No       | STP port priority, e.g. '0x80' `{"type":"string"}`                                                                                          |
-| `path_cost`               | No       | STP path cost for this port `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                                     |
-| `internal_path_cost`      | No       | MSTP internal path cost `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                                         |
-| `horizon`                 | No       | Split-horizon group number for forwarding isolation `{"type":"integer","minimum":0,"maximum":9007199254740991}`                             |
-| `learn`                   | No       | MAC address learning mode `{"type":"string","enum":["auto","yes","no"]}`                                                                    |
-| `edge`                    | No       | STP edge-port setting `{"type":"string","enum":["auto","no","yes","no-discover","yes-discover"]}`                                           |
-| `point_to_point`          | No       | STP point-to-point link setting `{"type":"string","enum":["auto","yes","no"]}`                                                              |
-| `auto_isolate`            | No       | Keep port in discarding until a BPDU is received `{"type":"boolean"}`                                                                       |
-| `bpdu_guard`              | No       | Disable the port if it receives a BPDU `{"type":"boolean"}`                                                                                 |
-| `restricted_role`         | No       | Exclude port from becoming the root port `{"type":"boolean"}`                                                                               |
-| `restricted_tcn`          | No       | Block topology change notifications from this port `{"type":"boolean"}`                                                                     |
-| `trusted`                 | No       | Trust DHCP server replies on this port (DHCP snooping) `{"type":"boolean"}`                                                                 |
-| `trusted_arp`             | No       | RouterOS 7.25+ exempt this port from ARP inspection `{"type":"boolean"}`                                                                    |
-| `multicast_router`        | No       | IGMP-snooping multicast router state `{"type":"string","enum":["disabled","permanent","temporary-query"]}`                                  |
-| `fast_leave`              | No       | IGMP-snooping fast leave `{"type":"boolean"}`                                                                                               |
-| `unknown_unicast_flood`   | No       | Flood unknown-unicast frames to this port `{"type":"boolean"}`                                                                              |
-| `unknown_multicast_flood` | No       | Flood unknown-multicast frames to this port `{"type":"boolean"}`                                                                            |
-| `broadcast_flood`         | No       | Flood broadcast frames to this port `{"type":"boolean"}`                                                                                    |
+| Parameter                 | Required | Definition                                                                                                                                                                  |
+| ------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `trusted_dhcpv6`          | No       | `{"type":"boolean"}`                                                                                                                                                        |
+| `trusted_ipsg`            | No       | `{"type":"boolean"}`                                                                                                                                                        |
+| `trusted_ra`              | No       | `{"type":"boolean"}`                                                                                                                                                        |
+| `mvrp_applicant_state`    | No       | `{"type":"string","enum":["normal-participant","non-participant"]}`                                                                                                         |
+| `mvrp_registrar_state`    | No       | `{"type":"string","enum":["normal","fixed"]}`                                                                                                                               |
+| `bridge`                  | Yes      | Bridge to add the port to `{"type":"string"}`                                                                                                                               |
+| `interface`               | Yes      | Interface to enslave to the bridge `{"type":"string"}`                                                                                                                      |
+| `pvid`                    | No       | Port VLAN ID for untagged ingress `{"type":"integer","minimum":1,"maximum":4094}`                                                                                           |
+| `comment`                 | No       | `{"type":"string"}`                                                                                                                                                         |
+| `hw`                      | No       | Use hardware offload for this port `{"type":"boolean"}`                                                                                                                     |
+| `disabled`                | No       | Disable this bridge port `{"type":"boolean"}`                                                                                                                               |
+| `frame_types`             | No       | Accepted frame types on ingress `{"type":"string","enum":["admit-all","admit-only-untagged-and-priority-tagged","admit-only-vlan-tagged"]}`                                 |
+| `ingress_filtering`       | No       | Drop ingress frames tagged with a VLAN the port isn't a member of `{"type":"boolean"}`                                                                                      |
+| `tag_stacking`            | No       | Force an extra VLAN tag (Q-in-Q) on ingress `{"type":"boolean"}`                                                                                                            |
+| `priority`                | No       | STP port priority, e.g. '0x80' `{"type":"string","enum":["0x00","0x10","0x20","0x30","0x40","0x50","0x60","0x70","0x80","0x90","0xa0","0xb0","0xc0","0xd0","0xe0","0xf0"]}` |
+| `path_cost`               | No       | STP path cost for this port `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                                                                     |
+| `internal_path_cost`      | No       | MSTP internal path cost `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                                                                         |
+| `horizon`                 | No       | Split-horizon group number for forwarding isolation `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                             |
+| `learn`                   | No       | MAC address learning mode `{"type":"string","enum":["auto","yes","no"]}`                                                                                                    |
+| `edge`                    | No       | STP edge-port setting `{"type":"string","enum":["auto","no","yes","no-discover","yes-discover"]}`                                                                           |
+| `point_to_point`          | No       | STP point-to-point link setting `{"type":"string","enum":["auto","yes","no"]}`                                                                                              |
+| `auto_isolate`            | No       | Keep port in discarding until a BPDU is received `{"type":"boolean"}`                                                                                                       |
+| `bpdu_guard`              | No       | Disable the port if it receives a BPDU `{"type":"boolean"}`                                                                                                                 |
+| `restricted_role`         | No       | Exclude port from becoming the root port `{"type":"boolean"}`                                                                                                               |
+| `restricted_tcn`          | No       | Block topology change notifications from this port `{"type":"boolean"}`                                                                                                     |
+| `trusted`                 | No       | Trust DHCP server replies on this port (DHCP snooping) `{"type":"boolean"}`                                                                                                 |
+| `trusted_arp`             | No       | RouterOS 7.25+ exempt this port from ARP inspection `{"type":"boolean"}`                                                                                                    |
+| `multicast_router`        | No       | IGMP-snooping multicast router state `{"type":"string","enum":["disabled","permanent","temporary-query"]}`                                                                  |
+| `fast_leave`              | No       | IGMP-snooping fast leave `{"type":"boolean"}`                                                                                                                               |
+| `unknown_unicast_flood`   | No       | Flood unknown-unicast frames to this port `{"type":"boolean"}`                                                                                                              |
+| `unknown_multicast_flood` | No       | Flood unknown-multicast frames to this port `{"type":"boolean"}`                                                                                                            |
+| `broadcast_flood`         | No       | Flood broadcast frames to this port `{"type":"boolean"}`                                                                                                                    |
 
 ## list_bridge_ports
 

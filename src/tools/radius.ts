@@ -1,5 +1,5 @@
 /** RADIUS client — `/radius`. The router authenticates against external RADIUS servers. */
-import { portNumber, unsetProperties } from "../core/schema";
+import { portNumber, radiusProtocol, unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -37,8 +37,7 @@ export const radiusTools: ToolModule = [
       realm: z.string().optional(),
       called_id: z.string().optional(),
       domain: z.string().optional(),
-      protocol: z
-        .enum(["udp", "radsec"])
+      protocol: radiusProtocol
         .optional()
         .describe("Transport protocol used to reach the server (default udp)"),
       certificate: z
@@ -166,8 +165,7 @@ export const radiusTools: ToolModule = [
       realm: z.string().optional(),
       called_id: z.string().optional(),
       domain: z.string().optional(),
-      protocol: z
-        .enum(["udp", "radsec"])
+      protocol: radiusProtocol
         .optional()
         .describe("Transport protocol used to reach the server (default udp)"),
       certificate: z

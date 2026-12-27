@@ -56,7 +56,8 @@
       "type": "string"
     },
     "originate_default": {
-      "type": "string"
+      "type": "string",
+      "enum": ["never", "always", "if-installed"]
     },
     "comment": {
       "type": "string"

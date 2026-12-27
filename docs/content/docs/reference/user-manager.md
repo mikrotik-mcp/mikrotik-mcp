@@ -227,15 +227,15 @@ Register a UDP RADIUS client in User Manager and generate a 64-character shared 
 
 Registers a new RADIUS client (router or NAS device) in User Manager (`/user-manager router add`) — the network device that forwards authentication requests to this built-in RADIUS server. Requires a friendly `name`, the client's IP `address`, and a `shared_secret`; optionally set the CoA port. Not related to IP routing; for routing table entries use add_route. Returns the created entry with secrets redacted.
 
-| Parameter       | Required | Definition                                                                          |
-| --------------- | -------- | ----------------------------------------------------------------------------------- |
-| `name`          | Yes      | Friendly name for the RADIUS client `{"type":"string"}`                             |
-| `address`       | Yes      | IP address of the RADIUS client `{"type":"string"}`                                 |
-| `shared_secret` | Yes      | Shared secret for the RADIUS client `{"type":"string"}`                             |
-| `coa_port`      | No       | Change-of-Authorization port `{"type":"integer","minimum":1,"maximum":65535}`       |
-| `protocol`      | No       | RADIUS transport protocol for this client (e.g. radius, radsec) `{"type":"string"}` |
-| `comment`       | No       | `{"type":"string"}`                                                                 |
-| `disabled`      | No       | `{"default":false,"type":"boolean"}`                                                |
+| Parameter       | Required | Definition                                                                            |
+| --------------- | -------- | ------------------------------------------------------------------------------------- |
+| `name`          | Yes      | Friendly name for the RADIUS client `{"type":"string"}`                               |
+| `address`       | Yes      | IP address of the RADIUS client `{"type":"string"}`                                   |
+| `shared_secret` | Yes      | Shared secret for the RADIUS client `{"type":"string"}`                               |
+| `coa_port`      | No       | Change-of-Authorization port `{"type":"integer","minimum":1,"maximum":65535}`         |
+| `protocol`      | No       | RADIUS transport protocol for this client `{"type":"string","enum":["udp","radsec"]}` |
+| `comment`       | No       | `{"type":"string"}`                                                                   |
+| `disabled`      | No       | `{"default":false,"type":"boolean"}`                                                  |
 
 ## list_user_manager_routers
 

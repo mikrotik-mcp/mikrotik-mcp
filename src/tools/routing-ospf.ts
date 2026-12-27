@@ -1,6 +1,6 @@
 /** OSPF — `/routing ospf` (instance, area, area-range, interface-template, neighbor, lsa) — RouterOS v7. */
 import { isRouterOS6, isRouterOS725OrLater } from "../core/routeros-v6";
-import { unsetProperties } from "../core/schema";
+import { originateDefault, unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -64,7 +64,7 @@ export const routingOspfTools: ToolModule = [
         .string()
         .optional()
         .describe("Routing filter chain for redistributed routes"),
-      originate_default: z.string().optional().describe("never, if-installed, or always"),
+      originate_default: originateDefault.optional().describe("never, if-installed, or always"),
       domain_id: z.string().optional().describe("OSPF domain ID (MPLS VPN PE-CE OSPF)"),
       domain_tag: z
         .number()
@@ -133,7 +133,7 @@ export const routingOspfTools: ToolModule = [
       redistribute: z.string().optional(),
       in_filter_chain: z.string().optional(),
       out_filter_chain: z.string().optional(),
-      originate_default: z.string().optional(),
+      originate_default: originateDefault.optional(),
       domain_id: z.string().optional().describe("OSPF domain ID (MPLS VPN PE-CE OSPF)"),
       domain_tag: z
         .number()

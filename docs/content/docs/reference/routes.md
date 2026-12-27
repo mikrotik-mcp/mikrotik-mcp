@@ -57,7 +57,7 @@ Adds an IPv4 static route (`/ip route add`) to the routing table — use this to
 | `disabled`            | No       | `{"default":false,"type":"boolean"}`                                                                                                                            |
 | `vrf_interface`       | No       | `{"type":"string"}`                                                                                                                                             |
 | `pref_src`            | No       | `{"type":"string"}`                                                                                                                                             |
-| `check_gateway`       | No       | "ping" or "arp" `{"type":"string"}`                                                                                                                             |
+| `check_gateway`       | No       | `{"type":"string","enum":["none","arp","ping","bfd"]}`                                                                                                          |
 | `suppress_hw_offload` | No       | Exclude route from hardware (HW) offloading `{"type":"boolean"}`                                                                                                |
 | `type`                | No       | "unicast" (default) or "blackhole" (drop silently). RouterOS v7 has no "unreachable"/"prohibit" route types. `{"type":"string","enum":["unicast","blackhole"]}` |
 
@@ -111,7 +111,7 @@ Modifies an existing IPv4 static route (`/ip route set`) — change its gateway,
 | `disabled`            | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 | `vrf_interface`       | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `pref_src`            | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `check_gateway`       | No       | "ping" or "arp" `{"type":"string"}`                                                                                                                                                                                                                          |
+| `check_gateway`       | No       | `{"type":"string","enum":["none","arp","ping","bfd"]}`                                                                                                                                                                                                       |
 | `suppress_hw_offload` | No       | Exclude route from hardware (HW) offloading `{"type":"boolean"}`                                                                                                                                                                                             |
 | `type`                | No       | "blackhole" makes the route drop traffic; "unicast" turns a blackhole route back into a normal next-hop route. `{"type":"string","enum":["unicast","blackhole"]}`                                                                                            |
 
@@ -190,12 +190,12 @@ No tool-specific parameters.
 
 Adds an IPv4 default route (`/ip route add dst-address=0.0.0.0/0`) with gateway health monitoring — a convenience wrapper around add_route fixed to the 0.0.0.0/0 prefix. `check_gateway` defaults to "ping" (active gateway probing); set `distance` to control failover priority when multiple default routes exist. For any other prefix use add_route; for null/drop routes use add_blackhole_route; for IPv6 use add_ipv6_route. Returns the created route detail including its `.id`.
 
-| Parameter       | Required | Definition                                                 |
-| --------------- | -------- | ---------------------------------------------------------- |
-| `gateway`       | Yes      | `{"type":"string"}`                                        |
-| `distance`      | No       | `{"default":1,"type":"integer","minimum":1,"maximum":255}` |
-| `comment`       | No       | `{"type":"string"}`                                        |
-| `check_gateway` | No       | `{"default":"ping","type":"string"}`                       |
+| Parameter       | Required | Definition                                                              |
+| --------------- | -------- | ----------------------------------------------------------------------- |
+| `gateway`       | Yes      | `{"type":"string"}`                                                     |
+| `distance`      | No       | `{"default":1,"type":"integer","minimum":1,"maximum":255}`              |
+| `comment`       | No       | `{"type":"string"}`                                                     |
+| `check_gateway` | No       | `{"default":"ping","type":"string","enum":["none","arp","ping","bfd"]}` |
 
 ## add_blackhole_route
 

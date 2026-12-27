@@ -1173,6 +1173,21 @@ test.each([
   ["update_switch_rule", "vlan_header", "any"],
   ["create_macvlan_interface", "mode", "vepa"],
   ["create_queue_type", "kind", "pfifo-bpf"],
+  ["create_queue_type", "cake_rtt_scheme", "datacenter"],
+  ["update_queue_type", "cake_diffserv", "diffserv5"],
+  ["update_queue_type", "cake_flowmode", "host-only"],
+  ["update_queue_type", "cake_ack_filter", "yes"],
+  ["update_queue_type", "cake_atm", "auto"],
+  ["create_ppp_profile", "dhcpv6_use_radius", "accounting"],
+  ["update_ppp_profile", "bridge_learning", "auto"],
+  ["add_bridge_port", "priority", "32"],
+  ["add_default_route", "check_gateway", "icmp"],
+  ["add_ipv6_default_route", "check_gateway", "ndp"],
+  ["update_bgp_connection", "nexthop_choice", "self"],
+  ["add_bgp_template", "output_default_originate", "on"],
+  ["add_ospf_instance", "originate_default", "if-needed"],
+  ["update_rip_instance", "originate_default", "on"],
+  ["add_user_manager_router", "protocol", "radius"],
   ["update_system_gps", "coordinate_format", "ddm"],
   ["update_ip_settings", "tcp_timestamps", "raw-ts"],
 ] as const)("%s rejects unsupported %s=%s", (tool, field, value) => {
@@ -1502,3 +1517,55 @@ test.each([
     expect(command.mock.calls.some(([line]) => line.includes(`reject-with=${valid}`))).toBe(true);
   },
 );
+
+test.each([
+  ["create_ppp_profile", false, "no"],
+  ["update_ppp_profile", true, "yes"],
+  ["update_ppp_profile", "no", "no"],
+] as const)("%s sends dhcpv6-use-radius for %s", async (tool, value, expected) => {
+  await run(tool, { name: "lab", bridge_learning: "default", dhcpv6_use_radius: value });
+  expect(
+    command.mock.calls.some(
+      ([cmd]) =>
+        cmd.includes(`dhcpv6-use-radius=${expected}`) && cmd.includes("bridge-learning=default"),
+    ),
+  ).toBe(true);
+});
+
+test.each([
+  ["/interface/bridge/port", "priority", "0xa0", "0x31"],
+  ["/interface/bridge/port", "mvrp-applicant-state", "non-participant", "normal"],
+  ["/interface/bridge/port", "mvrp-registrar-state", "fixed", "enabled"],
+  ["/routing/bgp/template", "output.default-originate", "if-installed", "enabled"],
+  ["/routing/bgp/template", "nexthop-choice", "force-self", "self"],
+  ["/user-manager/router", "protocol", "radsec", "radius"],
+])("%s checks %s before editing", async (menu, key, valid, invalid) => {
+  const edit = (value: string) =>
+    run("edit_routeros_item", {
+      menu,
+      id: "*A",
+      confirm_target: `${menu} *A`,
+      properties: { [key]: value },
+    });
+  expect(await edit(invalid)).toContain("Error: Expected");
+  expect(command).not.toHaveBeenCalled();
+  await edit(valid);
+  expect(command.mock.calls.some(([cmd]) => cmd.includes(`${key}=${valid}`))).toBe(true);
+});
+
+test("User Manager router errors do not echo the shared secret", async () => {
+  const input = {
+    name: "lab",
+    address: "192.0.2.1",
+    protocol: "udp",
+    shared_secret: "test-private-value",
+  };
+  command
+    .mockRejectedValueOnce(new Error(input.shared_secret))
+    .mockResolvedValueOnce(`failure: ${input.shared_secret}`);
+  for (let i = 0; i < 2; i++) {
+    const result = await run("add_user_manager_router", input);
+    expect(result).toContain("Failed to add");
+    expect(result).not.toContain(input.shared_secret);
+  }
+});

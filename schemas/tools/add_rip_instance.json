@@ -50,7 +50,8 @@
     },
     "originate_default": {
       "description": "never, if-installed, or always",
-      "type": "string"
+      "type": "string",
+      "enum": ["never", "always", "if-installed"]
     },
     "comment": {
       "type": "string"

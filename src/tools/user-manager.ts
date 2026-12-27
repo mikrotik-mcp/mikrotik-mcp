@@ -17,7 +17,7 @@ import {
  * `user-manager` package may not be installed; read tools detect that via
  * `commandUnsupported` and return a friendly message instead of a raw error.
  */
-import { portNumber, unsetProperties } from "../core/schema";
+import { portNumber, radiusProtocol, unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
@@ -578,10 +578,7 @@ const userManagerToolsDefs: ToolModule = [
       address: z.string().describe("IP address of the RADIUS client"),
       shared_secret: z.string().describe("Shared secret for the RADIUS client"),
       coa_port: portNumber().optional().describe("Change-of-Authorization port"),
-      protocol: z
-        .string()
-        .optional()
-        .describe("RADIUS transport protocol for this client (e.g. radius, radsec)"),
+      protocol: radiusProtocol.optional().describe("RADIUS transport protocol for this client"),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
     },
@@ -597,9 +594,11 @@ const userManagerToolsDefs: ToolModule = [
         .flag("disabled", a.disabled)
         .build();
 
-      const result = await executeMikrotikCommand(cmd, ctx);
+      const result = await executeMikrotikCommand(cmd, ctx).catch(() => undefined);
+      if (result === undefined)
+        return "Failed to add User Manager router. Check the router before retrying.";
       if (commandUnsupported(result)) return NOT_AVAILABLE;
-      if (looksLikeError(result)) return `Failed to add User Manager router: ${result}`;
+      if (looksLikeError(result)) return "Failed to add User Manager router.";
 
       const details = await executeMikrotikCommand(
         `/user-manager router print detail where name=${quoted(a.name)}`,
@@ -1184,7 +1183,7 @@ const userManagerToolsDefs: ToolModule = [
       name: z.string().trim().min(1).optional(),
       address: z.string().trim().min(1).optional(),
       coa_port: z.number().int().min(1).max(65535).optional(),
-      protocol: z.enum(["udp", "radsec"]).optional(),
+      protocol: radiusProtocol.optional(),
       disabled: z.boolean().optional(),
       comment: z.string().optional(),
     },

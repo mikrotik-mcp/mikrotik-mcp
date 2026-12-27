@@ -5,7 +5,17 @@
   "properties": {
     "cake_rtt_scheme": {
       "type": "string",
-      "minLength": 1
+      "enum": [
+        "none",
+        "datacentre",
+        "lan",
+        "metro",
+        "regional",
+        "internet",
+        "oceanic",
+        "satellite",
+        "interplanetary"
+      ]
     },
     "codel_ce_threshold": {
       "type": "string",
@@ -117,7 +127,20 @@
       "type": "string"
     },
     "cake_flowmode": {
-      "type": "string"
+      "type": "string",
+      "enum": [
+        "hosts",
+        "flows",
+        "flowblind",
+        "srchost",
+        "dsthost",
+        "triple-isolate",
+        "dual-srchost",
+        "dual-dsthost",
+        "host",
+        "flow",
+        "none"
+      ]
     },
     "cake_nat": {
       "type": "boolean"
@@ -133,10 +156,12 @@
       "maximum": 256
     },
     "cake_diffserv": {
-      "type": "string"
+      "type": "string",
+      "enum": ["precedence", "besteffort", "diffserv3", "diffserv4", "diffserv8"]
     },
     "cake_ack_filter": {
-      "type": "string"
+      "type": "string",
+      "enum": ["filter", "aggressive", "none"]
     },
     "cake_rtt": {
       "type": "string"
@@ -151,7 +176,8 @@
       "type": "string"
     },
     "cake_atm": {
-      "type": "string"
+      "type": "string",
+      "enum": ["none", "atm", "ptm"]
     },
     "cake_autorate_ingress": {
       "type": "boolean"

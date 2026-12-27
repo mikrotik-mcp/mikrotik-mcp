@@ -188,7 +188,8 @@
       "type": "boolean"
     },
     "nexthop_choice": {
-      "type": "string"
+      "type": "string",
+      "enum": ["default", "force-self", "propagate"]
     },
     "use_bfd": {
       "type": "boolean"
@@ -223,7 +224,8 @@
       "type": "string"
     },
     "output_default_originate": {
-      "type": "string"
+      "type": "string",
+      "enum": ["never", "always", "if-installed"]
     },
     "output_redistribute": {
       "type": "string"

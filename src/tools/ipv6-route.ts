@@ -1,4 +1,5 @@
 /** IPv6 routing table — `/ipv6 route`. */
+import { checkGateway } from "../core/schema";
 import { isRouterOS725OrLater } from "../core/routeros-v6";
 import {
   DANGEROUS,
@@ -130,7 +131,7 @@ export const ipv6RouteTools: ToolModule = [
       target_scope: z.number().int().min(0).max(255).optional(),
       routing_table: z.string().optional(),
       pref_src: z.string().optional(),
-      check_gateway: z.string().optional().describe("'ping', 'arp', 'bfd' or 'none'"),
+      check_gateway: checkGateway.optional(),
       vrf_interface: z.string().optional(),
       route_tag: z
         .number()
@@ -163,7 +164,7 @@ export const ipv6RouteTools: ToolModule = [
     inputSchema: {
       gateway: z.string().describe("Next-hop IPv6 address or interface"),
       distance: z.number().int().min(1).max(255).optional(),
-      check_gateway: z.string().optional(),
+      check_gateway: checkGateway.optional(),
       routing_table: z.string().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
@@ -318,7 +319,7 @@ export const ipv6RouteTools: ToolModule = [
       distance: z.number().int().min(1).max(255).optional(),
       scope: z.number().int().min(0).max(255).optional(),
       target_scope: z.number().int().min(0).max(255).optional(),
-      check_gateway: z.enum(["arp", "bfd", "none", "ping"]).optional(),
+      check_gateway: checkGateway.optional(),
       vrf_interface: z.string().min(1).optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),

@@ -1,6 +1,6 @@
 /** IP routing table — `/ip route`. */
 import { rowId } from "./_row-operation";
-import { routeDistance, unsetProperties } from "../core/schema";
+import { checkGateway, routeDistance, unsetProperties } from "../core/schema";
 import { terse, tersePrint } from "./_terse";
 import { z } from "zod";
 import { isRouterOS6 } from "../core/routeros-v6";
@@ -232,7 +232,7 @@ export const routeTools: ToolModule = [
       disabled: z.boolean().default(false),
       vrf_interface: z.string().optional(),
       pref_src: z.string().optional(),
-      check_gateway: z.string().optional().describe('"ping" or "arp"'),
+      check_gateway: checkGateway.optional(),
       suppress_hw_offload: z
         .boolean()
         .optional()
@@ -353,7 +353,7 @@ export const routeTools: ToolModule = [
       disabled: z.boolean().optional(),
       vrf_interface: z.string().optional(),
       pref_src: z.string().optional(),
-      check_gateway: z.string().optional().describe('"ping" or "arp"'),
+      check_gateway: checkGateway.optional(),
       suppress_hw_offload: z
         .boolean()
         .optional()
@@ -617,7 +617,7 @@ export const routeTools: ToolModule = [
       gateway: z.string(),
       distance: routeDistance().default(1),
       comment: z.string().optional(),
-      check_gateway: z.string().default("ping"),
+      check_gateway: checkGateway.default("ping"),
     },
     async handler(a, ctx) {
       return addRoute(

@@ -48,8 +48,8 @@
       "type": "string"
     },
     "check_gateway": {
-      "description": "\"ping\" or \"arp\"",
-      "type": "string"
+      "type": "string",
+      "enum": ["none", "arp", "ping", "bfd"]
     },
     "suppress_hw_offload": {
       "description": "Exclude route from hardware (HW) offloading",

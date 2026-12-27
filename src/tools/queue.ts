@@ -68,6 +68,18 @@ function canonicalFlow(value?: string) {
   if (value === "none") return "flowblind";
   return value;
 }
+const CakeRttScheme = z.enum([
+  "none",
+  "datacentre",
+  "lan",
+  "metro",
+  "regional",
+  "internet",
+  "oceanic",
+  "satellite",
+  "interplanetary",
+]);
+const CakeAtm = z.enum(["none", "atm", "ptm"]);
 const CakeFlowmode = z.enum([
   "hosts",
   "flows",
@@ -98,7 +110,7 @@ export const queueTools: ToolModule = [
     description:
       "Creates a named queue discipline (`/queue type`) — the algorithm (cake, codel, fq-codel, sfq, red, pcq, pfifo, bfifo, mq-pfifo, none) that controls how packets within a queue are scheduled and dropped. Queue types are referenced by name in `create_queue_tree` and `create_simple_queue` via their `queue` parameter. `kind` selects the discipline; remaining params are per-discipline options (e.g. cake_flowmode, cake_nat, pcq_rate, pcq_classifier, fq_codel_target). For hierarchical bandwidth shaping use `create_queue_tree`; for flat per-target rate limiting use `create_simple_queue`. Returns details of the created queue type.",
     inputSchema: {
-      cake_rtt_scheme: z.string().trim().min(1).optional(),
+      cake_rtt_scheme: CakeRttScheme.optional(),
       codel_ce_threshold: z.string().trim().min(1).optional(),
       codel_ecn: z.boolean().optional(),
       codel_interval: z.string().trim().min(1).optional(),
@@ -125,10 +137,7 @@ export const queueTools: ToolModule = [
         .string()
         .optional()
         .describe('CAKE shaper bandwidth e.g. "100M", "0" for unlimited'),
-      cake_atm: z
-        .enum(["none", "atm", "ptm"])
-        .optional()
-        .describe("Link-layer ATM/PTM compensation"),
+      cake_atm: CakeAtm.optional().describe("Link-layer ATM/PTM compensation"),
       cake_autorate_ingress: z.boolean().optional().describe("Automatic ingress rate estimation"),
       cake_memlimit: z.string().optional().describe("Override CAKE buffer memory limit"),
       pcq_rate: z.string().optional().describe('Bandwidth per flow e.g. "1M", "512k"'),
@@ -306,7 +315,7 @@ export const queueTools: ToolModule = [
     description:
       "Modifies an existing queue discipline (`/queue type set [find name=...]`). Supports renaming (`new_name`) and changing CoDel, FQ-CoDel, SFQ, FIFO, RED, CAKE or PCQ parameters (cake_flowmode, cake_nat, cake_overhead, pcq_rate, pcq_classifier, etc.). Does not change the queue `kind` — to switch algorithm, remove and recreate the type with `remove_queue_type` then `create_queue_type`. Returns updated detail; if no parameters are provided returns 'No updates specified.' Use `get_queue_type` to confirm current values first.",
     inputSchema: {
-      cake_rtt_scheme: z.string().trim().min(1).optional(),
+      cake_rtt_scheme: CakeRttScheme.optional(),
       codel_ce_threshold: z.string().trim().min(1).optional(),
       codel_ecn: z.boolean().optional(),
       codel_interval: z.string().trim().min(1).optional(),
@@ -334,17 +343,17 @@ export const queueTools: ToolModule = [
       unset: unsetProperties,
       name: z.string(),
       new_name: z.string().optional(),
-      cake_flowmode: z.string().optional(),
+      cake_flowmode: CakeFlowmode.optional(),
       cake_nat: z.boolean().optional(),
       cake_overhead: z.number().int().min(-64).max(256).optional(),
       cake_mpu: z.number().int().min(0).max(256).optional(),
-      cake_diffserv: z.string().optional(),
-      cake_ack_filter: z.string().optional(),
+      cake_diffserv: CakeDiffserv.optional(),
+      cake_ack_filter: CakeAckFilter.optional(),
       cake_rtt: z.string().optional(),
       cake_wash: z.boolean().optional(),
       cake_overhead_scheme: z.string().optional(),
       cake_bandwidth: z.string().optional(),
-      cake_atm: z.string().optional(),
+      cake_atm: CakeAtm.optional(),
       cake_autorate_ingress: z.boolean().optional(),
       cake_memlimit: z.string().optional(),
       pcq_rate: z.string().optional(),

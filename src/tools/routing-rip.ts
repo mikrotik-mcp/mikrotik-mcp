@@ -1,6 +1,6 @@
 /** RIP — `/routing rip` (instance, interface-template, static-neighbor, neighbor) — RouterOS v7. */
 import { isRouterOS6, isRouterOS725OrLater } from "../core/routeros-v6";
-import { unsetProperties } from "../core/schema";
+import { originateDefault, unsetProperties } from "../core/schema";
 import { redactSecrets } from "../utils/redact-secrets";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
@@ -66,7 +66,7 @@ export const routingRipTools: ToolModule = [
       redistribute: z.string().optional().describe('Comma list, e.g. "connected,static"'),
       in_filter_chain: z.string().optional(),
       out_filter_chain: z.string().optional(),
-      originate_default: z.string().optional().describe("never, if-installed, or always"),
+      originate_default: originateDefault.optional().describe("never, if-installed, or always"),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
     },
@@ -131,7 +131,7 @@ export const routingRipTools: ToolModule = [
       redistribute: z.string().optional(),
       in_filter_chain: z.string().optional(),
       out_filter_chain: z.string().optional(),
-      originate_default: z.string().optional(),
+      originate_default: originateDefault.optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },

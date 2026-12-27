@@ -10,6 +10,31 @@ import { z } from "zod";
 
 export const tlsVersion = z.enum(["any", "only-1.2", "only-1.3", "min-1.2", "min-1.3"]);
 
+export const checkGateway = z.enum(["none", "arp", "ping", "bfd"]);
+export const originateDefault = z.enum(["never", "always", "if-installed"]);
+export const nexthopChoice = z.enum(["default", "force-self", "propagate"]);
+export const mvrpApplicantState = z.enum(["normal-participant", "non-participant"]);
+export const mvrpRegistrarState = z.enum(["normal", "fixed"]);
+export const bridgePortPriority = z.enum([
+  "0x00",
+  "0x10",
+  "0x20",
+  "0x30",
+  "0x40",
+  "0x50",
+  "0x60",
+  "0x70",
+  "0x80",
+  "0x90",
+  "0xa0",
+  "0xb0",
+  "0xc0",
+  "0xd0",
+  "0xe0",
+  "0xf0",
+]);
+export const radiusProtocol = z.enum(["udp", "radsec"]);
+
 export const mqttKeepAlive = z.number().int().min(30).max(64800);
 export const mqttQos = z.number().int().min(0).max(2);
 export const mqttScriptLimit = z.union([z.number().int().min(3).max(1000), z.literal("off")]);

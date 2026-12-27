@@ -6,9 +6,11 @@ import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
+import { yesno, whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
 import { redactSecrets } from "../utils";
 
+const Dhcpv6UseRadius = z.union([z.boolean(), z.enum(["yes", "no"])]);
+const BridgeLearning = z.enum(["default", "no", "yes"]);
 const UseEncryption = z.enum(["default", "yes", "no", "required"]);
 const UseMpls = z.enum(["default", "yes", "no", "required"]);
 const UseCompression = z.enum(["default", "yes", "no"]);
@@ -39,9 +41,9 @@ export const pppTools: ToolModule = [
       parent_queue: z.string().trim().min(1).optional(),
       queue_type: z.string().trim().min(1).optional(),
       dhcpv6_lease_time: z.string().trim().min(1).optional(),
-      dhcpv6_use_radius: z.string().trim().min(1).optional(),
+      dhcpv6_use_radius: Dhcpv6UseRadius.optional(),
       insert_queue_before: z.string().trim().min(1).optional(),
-      bridge_learning: z.string().trim().min(1).optional(),
+      bridge_learning: BridgeLearning.optional(),
 
       name: z.string().describe("Name for the new PPP profile"),
       local_address: z.string().optional().describe("Server-side tunnel IP or pool name"),
@@ -103,7 +105,12 @@ export const pppTools: ToolModule = [
         .opt("parent-queue", a.parent_queue)
         .opt("queue-type", a.queue_type)
         .opt("dhcpv6-lease-time", a.dhcpv6_lease_time)
-        .opt("dhcpv6-use-radius", a.dhcpv6_use_radius)
+        .opt(
+          "dhcpv6-use-radius",
+          typeof a.dhcpv6_use_radius === "boolean"
+            ? yesno(a.dhcpv6_use_radius)
+            : a.dhcpv6_use_radius,
+        )
         .opt("insert-queue-before", a.insert_queue_before)
         .opt("bridge-learning", a.bridge_learning)
         .opt("bridge", a.bridge)
@@ -205,9 +212,9 @@ export const pppTools: ToolModule = [
       parent_queue: z.string().trim().min(1).optional(),
       queue_type: z.string().trim().min(1).optional(),
       dhcpv6_lease_time: z.string().trim().min(1).optional(),
-      dhcpv6_use_radius: z.string().trim().min(1).optional(),
+      dhcpv6_use_radius: Dhcpv6UseRadius.optional(),
       insert_queue_before: z.string().trim().min(1).optional(),
-      bridge_learning: z.string().trim().min(1).optional(),
+      bridge_learning: BridgeLearning.optional(),
 
       unset: unsetProperties,
       name: z.string().describe("Current name of the PPP profile to update"),
@@ -271,7 +278,12 @@ export const pppTools: ToolModule = [
         .opt("parent-queue", a.parent_queue)
         .opt("queue-type", a.queue_type)
         .opt("dhcpv6-lease-time", a.dhcpv6_lease_time)
-        .opt("dhcpv6-use-radius", a.dhcpv6_use_radius)
+        .opt(
+          "dhcpv6-use-radius",
+          typeof a.dhcpv6_use_radius === "boolean"
+            ? yesno(a.dhcpv6_use_radius)
+            : a.dhcpv6_use_radius,
+        )
         .opt("insert-queue-before", a.insert_queue_before)
         .opt("bridge-learning", a.bridge_learning)
         .opt("bridge", a.bridge)

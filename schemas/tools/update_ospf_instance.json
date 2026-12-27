@@ -45,7 +45,8 @@
       "type": "string"
     },
     "originate_default": {
-      "type": "string"
+      "type": "string",
+      "enum": ["never", "always", "if-installed"]
     },
     "domain_id": {
       "description": "OSPF domain ID (MPLS VPN PE-CE OSPF)",

@@ -37,8 +37,8 @@
       "type": "string"
     },
     "check_gateway": {
-      "description": "'ping', 'arp', 'bfd' or 'none'",
-      "type": "string"
+      "type": "string",
+      "enum": ["none", "arp", "ping", "bfd"]
     },
     "vrf_interface": {
       "type": "string"

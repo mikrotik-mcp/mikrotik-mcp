@@ -15444,11 +15444,11 @@
           },
           "mvrp_applicant_state": {
             "type": "string",
-            "minLength": 1
+            "enum": ["normal-participant", "non-participant"]
           },
           "mvrp_registrar_state": {
             "type": "string",
-            "minLength": 1
+            "enum": ["normal", "fixed"]
           },
           "bridge": {
             "type": "string",
@@ -15494,7 +15494,25 @@
           },
           "priority": {
             "description": "STP port priority, e.g. '0x80'",
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "0x00",
+              "0x10",
+              "0x20",
+              "0x30",
+              "0x40",
+              "0x50",
+              "0x60",
+              "0x70",
+              "0x80",
+              "0x90",
+              "0xa0",
+              "0xb0",
+              "0xc0",
+              "0xd0",
+              "0xe0",
+              "0xf0"
+            ]
           },
           "path_cost": {
             "description": "STP path cost for this port",
@@ -25854,8 +25872,8 @@
             "type": "string"
           },
           "check_gateway": {
-            "description": "\"ping\" or \"arp\"",
-            "type": "string"
+            "type": "string",
+            "enum": ["none", "arp", "ping", "bfd"]
           },
           "suppress_hw_offload": {
             "description": "Exclude route from hardware (HW) offloading",
@@ -26018,8 +26036,8 @@
             "type": "string"
           },
           "check_gateway": {
-            "description": "\"ping\" or \"arp\"",
-            "type": "string"
+            "type": "string",
+            "enum": ["none", "arp", "ping", "bfd"]
           },
           "suppress_hw_offload": {
             "description": "Exclude route from hardware (HW) offloading",
@@ -26212,7 +26230,8 @@
           },
           "check_gateway": {
             "default": "ping",
-            "type": "string"
+            "type": "string",
+            "enum": ["none", "arp", "ping", "bfd"]
           }
         },
         "required": ["gateway"]
@@ -33005,8 +33024,8 @@
             "type": "string"
           },
           "check_gateway": {
-            "description": "'ping', 'arp', 'bfd' or 'none'",
-            "type": "string"
+            "type": "string",
+            "enum": ["none", "arp", "ping", "bfd"]
           },
           "vrf_interface": {
             "type": "string"
@@ -33055,7 +33074,8 @@
             "maximum": 255
           },
           "check_gateway": {
-            "type": "string"
+            "type": "string",
+            "enum": ["none", "arp", "ping", "bfd"]
           },
           "routing_table": {
             "type": "string"
@@ -33258,7 +33278,7 @@
           },
           "check_gateway": {
             "type": "string",
-            "enum": ["arp", "bfd", "none", "ping"]
+            "enum": ["none", "arp", "ping", "bfd"]
           },
           "vrf_interface": {
             "type": "string",
@@ -35664,7 +35684,8 @@
           },
           "nexthop_choice": {
             "description": "default, force-self, or propagate",
-            "type": "string"
+            "type": "string",
+            "enum": ["default", "force-self", "propagate"]
           },
           "use_bfd": {
             "description": "Use BFD for fast failure detection (use-bfd)",
@@ -35710,7 +35731,8 @@
           },
           "output_default_originate": {
             "description": "Advertise a default route: never, if-installed, or always (output.default-originate)",
-            "type": "string"
+            "type": "string",
+            "enum": ["never", "always", "if-installed"]
           },
           "output_redistribute": {
             "description": "Comma list of route sources to redistribute, e.g. connected,static (output.redistribute)",
@@ -35945,7 +35967,8 @@
             "type": "boolean"
           },
           "nexthop_choice": {
-            "type": "string"
+            "type": "string",
+            "enum": ["default", "force-self", "propagate"]
           },
           "use_bfd": {
             "type": "boolean"
@@ -35980,7 +36003,8 @@
             "type": "string"
           },
           "output_default_originate": {
-            "type": "string"
+            "type": "string",
+            "enum": ["never", "always", "if-installed"]
           },
           "output_redistribute": {
             "type": "string"
@@ -36234,7 +36258,8 @@
           },
           "nexthop_choice": {
             "description": "default, force-self, or propagate",
-            "type": "string"
+            "type": "string",
+            "enum": ["default", "force-self", "propagate"]
           },
           "use_bfd": {
             "description": "Use BFD for fast failure detection (use-bfd)",
@@ -36253,7 +36278,8 @@
           },
           "output_default_originate": {
             "description": "Advertise a default route: never, if-installed, or always (output.default-originate)",
-            "type": "string"
+            "type": "string",
+            "enum": ["never", "always", "if-installed"]
           },
           "output_redistribute": {
             "description": "Comma list of route sources to redistribute, e.g. connected,static (output.redistribute)",
@@ -36458,7 +36484,8 @@
           },
           "originate_default": {
             "description": "never, if-installed, or always",
-            "type": "string"
+            "type": "string",
+            "enum": ["never", "always", "if-installed"]
           },
           "domain_id": {
             "description": "OSPF domain ID (MPLS VPN PE-CE OSPF)",
@@ -36549,7 +36576,8 @@
             "type": "string"
           },
           "originate_default": {
-            "type": "string"
+            "type": "string",
+            "enum": ["never", "always", "if-installed"]
           },
           "domain_id": {
             "description": "OSPF domain ID (MPLS VPN PE-CE OSPF)",
@@ -37045,7 +37073,8 @@
           },
           "originate_default": {
             "description": "never, if-installed, or always",
-            "type": "string"
+            "type": "string",
+            "enum": ["never", "always", "if-installed"]
           },
           "comment": {
             "type": "string"
@@ -37125,7 +37154,8 @@
             "type": "string"
           },
           "originate_default": {
-            "type": "string"
+            "type": "string",
+            "enum": ["never", "always", "if-installed"]
           },
           "comment": {
             "type": "string"
@@ -48804,8 +48834,15 @@
             "minLength": 1
           },
           "dhcpv6_use_radius": {
-            "type": "string",
-            "minLength": 1
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
           },
           "insert_queue_before": {
             "type": "string",
@@ -48813,7 +48850,7 @@
           },
           "bridge_learning": {
             "type": "string",
-            "minLength": 1
+            "enum": ["default", "no", "yes"]
           },
           "name": {
             "type": "string",
@@ -49021,8 +49058,15 @@
             "minLength": 1
           },
           "dhcpv6_use_radius": {
-            "type": "string",
-            "minLength": 1
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no"]
+              }
+            ]
           },
           "insert_queue_before": {
             "type": "string",
@@ -49030,7 +49074,7 @@
           },
           "bridge_learning": {
             "type": "string",
-            "minLength": 1
+            "enum": ["default", "no", "yes"]
           },
           "unset": {
             "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
@@ -53590,8 +53634,9 @@
             "maximum": 65535
           },
           "protocol": {
-            "description": "RADIUS transport protocol for this client (e.g. radius, radsec)",
-            "type": "string"
+            "description": "RADIUS transport protocol for this client",
+            "type": "string",
+            "enum": ["udp", "radsec"]
           },
           "comment": {
             "type": "string"
@@ -54576,7 +54621,17 @@
         "properties": {
           "cake_rtt_scheme": {
             "type": "string",
-            "minLength": 1
+            "enum": [
+              "none",
+              "datacentre",
+              "lan",
+              "metro",
+              "regional",
+              "internet",
+              "oceanic",
+              "satellite",
+              "interplanetary"
+            ]
           },
           "codel_ce_threshold": {
             "type": "string",
@@ -54884,7 +54939,17 @@
         "properties": {
           "cake_rtt_scheme": {
             "type": "string",
-            "minLength": 1
+            "enum": [
+              "none",
+              "datacentre",
+              "lan",
+              "metro",
+              "regional",
+              "internet",
+              "oceanic",
+              "satellite",
+              "interplanetary"
+            ]
           },
           "codel_ce_threshold": {
             "type": "string",
@@ -54996,7 +55061,20 @@
             "type": "string"
           },
           "cake_flowmode": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "hosts",
+              "flows",
+              "flowblind",
+              "srchost",
+              "dsthost",
+              "triple-isolate",
+              "dual-srchost",
+              "dual-dsthost",
+              "host",
+              "flow",
+              "none"
+            ]
           },
           "cake_nat": {
             "type": "boolean"
@@ -55012,10 +55090,12 @@
             "maximum": 256
           },
           "cake_diffserv": {
-            "type": "string"
+            "type": "string",
+            "enum": ["precedence", "besteffort", "diffserv3", "diffserv4", "diffserv8"]
           },
           "cake_ack_filter": {
-            "type": "string"
+            "type": "string",
+            "enum": ["filter", "aggressive", "none"]
           },
           "cake_rtt": {
             "type": "string"
@@ -55030,7 +55110,8 @@
             "type": "string"
           },
           "cake_atm": {
-            "type": "string"
+            "type": "string",
+            "enum": ["none", "atm", "ptm"]
           },
           "cake_autorate_ingress": {
             "type": "boolean"
