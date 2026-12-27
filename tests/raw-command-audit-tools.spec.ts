@@ -1,3 +1,4 @@
+import { ipServiceTools } from "../src/tools/ip-service";
 import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { z } from "zod";
 import type { ToolContext } from "../src/core/context";
@@ -158,6 +159,7 @@ describe("enhanced filters & parity fixes from raw-command audit", () => {
 
   test("create_bridge_filter_rule forwards in_interface_list and place_before and returns exact :put .id", async () => {
     run
+      .mockResolvedValueOnce("1")
       .mockResolvedValueOnce("*A\r\n")
       .mockResolvedValueOnce("0 chain=input action=mark-packet in-interface-list=FIBER_WIFI");
     const res = await invokeFrom(bridgeFirewallTools, "create_bridge_filter_rule", {
@@ -170,12 +172,12 @@ describe("enhanced filters & parity fixes from raw-command audit", () => {
       place_before: "*2",
     });
     expect(run).toHaveBeenNthCalledWith(
-      1,
+      2,
       expect.stringContaining("in-interface-list=FIBER_WIFI"),
       ctx,
     );
-    expect(run).toHaveBeenNthCalledWith(1, expect.stringContaining("place-before=*2"), ctx);
-    expect(res).toContain("ID: *A");
+    expect(run).toHaveBeenNthCalledWith(2, expect.stringContaining("place-before=*2"), ctx);
+    expect(res).toContain("id *A");
   });
 
   test("dedicatedToolHintForCommand maps every audited raw command to real existing tools", () => {
@@ -196,4 +198,62 @@ describe("enhanced filters & parity fixes from raw-command audit", () => {
     expect(dedicatedToolHintForCommand("/tool/profile duration=2")).toContain("profile_cpu");
     expect(dedicatedToolHintForCommand("/system/routerboard/print")).toContain("get_routerboard");
   });
+});
+
+test("management inspection scopes the port and service reads to static selections", async () => {
+  run
+    .mockResolvedValueOnce('[{"name":"br1","vlan-filtering":true}]')
+    .mockResolvedValueOnce("use-ip-firewall: yes")
+    .mockResolvedValueOnce('[{"interface":"ether1","pvid":100}]')
+    .mockResolvedValueOnce('[{"name":"ssh","address":"192.0.2.0/24"}]');
+  const out = await invokeFrom(ipServiceTools, "inspect_management_access", {
+    bridge: "br1",
+    service: "ssh",
+  });
+  expect(JSON.parse(out as string)).toMatchObject({
+    settings: { "use-ip-firewall": "yes" },
+    ports: [{ interface: "ether1" }],
+    allowed_sources: "192.0.2.0/24",
+  });
+  expect(run.mock.calls[2][0]).toContain("where bridge=br1");
+  expect(run.mock.calls[3][0]).toContain("where name=ssh and !dynamic");
+});
+
+test("clearing service restrictions is explicit and preview never writes", async () => {
+  const input = { name: "ssh", clear_address: true };
+  expect(await invokeFrom(ipServiceTools, "set_ip_service", { ...input, preview: true })).toContain(
+    'address=""',
+  );
+  expect(
+    await invokeFrom(ipServiceTools, "set_ip_service", { ...input, address: "192.0.2.0/24" }),
+  ).toContain("Cannot");
+  expect(run).not.toHaveBeenCalled();
+  run.mockResolvedValueOnce("0 name=ssh");
+  expect(await invokeFrom(ipServiceTools, "set_ip_service", input)).toContain("alternate access");
+  expect(run).toHaveBeenCalledOnce();
+});
+
+test("bridge creation never guesses a missing ID", async () => {
+  run.mockResolvedValueOnce("");
+  expect(
+    await invokeFrom(bridgeFirewallTools, "create_bridge_filter_rule", {
+      chain: "mgmt",
+      action: "drop",
+    }),
+  ).toContain("Do not retry");
+  expect(run).toHaveBeenCalledOnce();
+});
+
+test("service inspection also resolves available-from when address is omitted", async () => {
+  run
+    .mockResolvedValueOnce('[{"name":"br1"}]')
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("[]")
+    .mockResolvedValueOnce('[{"name":"ssh"}]')
+    .mockResolvedValueOnce('[{"name":"ssh","available-from":"192.0.2.0/24"}]');
+  const out = await invokeFrom(ipServiceTools, "inspect_management_access", {
+    bridge: "br1",
+    service: "ssh",
+  });
+  expect(JSON.parse(out as string).allowed_sources).toBe("192.0.2.0/24");
 });

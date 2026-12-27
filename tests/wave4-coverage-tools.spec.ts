@@ -211,7 +211,10 @@ describe("Bonding & VRRP tools", () => {
 
 describe("Bridge L2 Filter, NAT, and MDB tools", () => {
   test("bridge filter CRUD", async () => {
-    command.mockResolvedValueOnce("*1").mockResolvedValueOnce("chain=forward action=drop");
+    command
+      .mockResolvedValueOnce("*1")
+      .mockResolvedValueOnce("0 chain=forward action=drop")
+      .mockResolvedValueOnce("*1");
     expect(
       await getTool(bridgeFirewallTools, "create_bridge_filter_rule").handler(
         { chain: "forward", action: "drop", disabled: false } as never,

@@ -26,7 +26,7 @@ import {
 import { filterDetailBlocks } from "../core/routeros-parse";
 import type { ToolContext } from "../core/context";
 import { listItemIds, ruleResolver } from "./_resolve-rule-id";
-import { executeRuleCreate, readCreatedRule } from "./_create-rule";
+import { rulePreview, executeRuleCreate, readCreatedRule } from "./_create-rule";
 import { firewallRuleCounters } from "./firewall-rule-counters";
 
 /** Resolve a filter rule identifier (`*1F` or positional row index) to its `.id`. */
@@ -63,6 +63,7 @@ function interfaceFieldMisuse(
 async function updateFilterRule(
   a: {
     rule_id: string;
+    preview?: boolean;
     unset?: string[];
     chain?: string;
     action?: string;
@@ -216,7 +217,8 @@ async function updateFilterRule(
 
   const id = await resolveFilterRuleId(a.rule_id, ctx);
   if (!id) return `Firewall filter rule '${a.rule_id}' not found.`;
-  const cmd = `/ip firewall filter set ${id} ${updates.join(" ")}`;
+  const cmd = new Cmd("/ip firewall filter set").raw(id).raw(updates.join(" ")).build();
+  if (a.preview) return `Preview: ${cmd}`;
   const result = await executeMikrotikCommand(cmd, ctx);
   if (looksLikeError(result)) {
     const hint = interfaceValueError(result, [
@@ -437,6 +439,7 @@ export const firewallFilterTools: ToolModule = [
       disabled: z.boolean().default(false),
       log: z.boolean().default(false),
       log_prefix: z.string().optional(),
+      preview: rulePreview,
       place_before: z
         .string()
         .optional()
@@ -520,7 +523,13 @@ export const firewallFilterTools: ToolModule = [
         .flag("log", a.log)
         .opt("log-prefix", a.log || a.action === "log" ? a.log_prefix : undefined);
 
-      const result = await executeRuleCreate("/ip firewall filter", cmd, ctx, a.place_before);
+      const result = await executeRuleCreate(
+        "/ip firewall filter",
+        cmd,
+        ctx,
+        a.place_before,
+        a.preview,
+      );
 
       const trimmed = result.trim();
 
@@ -535,6 +544,7 @@ export const firewallFilterTools: ToolModule = [
         return `Failed to create firewall filter rule: ${hint ?? trimmed}`;
       }
 
+      if (a.preview) return result;
       return readCreatedRule(
         "/ip firewall filter",
         trimmed,
@@ -698,6 +708,10 @@ export const firewallFilterTools: ToolModule = [
       realm: z.string().trim().min(1).optional(),
       p2p: z.string().trim().min(1).optional(),
 
+      preview: z
+        .boolean()
+        .optional()
+        .describe("Resolve the rule ID and show the patch without applying it"),
       unset: unsetProperties,
       rule_id: z.string(),
       chain: z.string().optional(),

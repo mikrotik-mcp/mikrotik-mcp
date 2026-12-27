@@ -128,7 +128,7 @@ function argsWithOptionalSettings(shape: z.ZodRawShape): Record<string, unknown>
   const result = { ...required };
   let added = 0;
   for (const [key, property] of Object.entries(schema.properties ?? {})) {
-    if (key in result || key === "device") continue;
+    if (key in result || key === "device" || key === "preview") continue;
     const candidate = property.enum?.length
       ? property.enum[0]
       : property.type === "boolean"

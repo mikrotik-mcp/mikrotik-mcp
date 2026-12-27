@@ -1,3 +1,5 @@
+import { projectedRows } from "./_projected-rows";
+import { fetchKv } from "../utils/safe-exec";
 /**
  * IP management services — `/ip service`.
  *
@@ -50,6 +52,45 @@ const reverseProxyPage = z.object({
 });
 
 export const ipServiceTools: ToolModule = [
+  defineTool({
+    name: "inspect_management_access",
+    title: "Inspect bridge ports and management service restrictions",
+    annotations: READ,
+    description:
+      "Read one bridge, its ports, global bridge firewall settings and one static IP service. Use preflight_management_access to evaluate proposed reachability. Preview create_bridge_filter_rule, create_filter_rule, create_nat_rule, create_mangle_rule or set_ip_service with preview=true. Keep each returned stable ID for removal in the same table.",
+    inputSchema: { bridge: z.string().trim().min(1), service: z.string().trim().min(1) },
+    async handler(a, ctx) {
+      const bridge = await projectedRows(
+        new Cmd("/interface bridge print"),
+        [".id", "name", "vlan-filtering", "pvid", "protocol-mode", "disabled"],
+        ctx,
+        new Cmd("where").set("name", a.bridge),
+      );
+      if (bridge?.length !== 1) return "Error: Bridge missing or unavailable.";
+      const settings = await fetchKv("/interface bridge settings print", ctx);
+      const ports = await projectedRows(
+        new Cmd("/interface bridge port print"),
+        [".id", "interface", "pvid", "frame-types", "ingress-filtering", "disabled"],
+        ctx,
+        new Cmd("where").set("bridge", a.bridge),
+      );
+      const serviceWhere = new Cmd("where").set("name", a.service).raw("and !dynamic");
+      const fields = [".id", "name", "port", "disabled", "vrf"];
+      const read = (key: string) =>
+        projectedRows(new Cmd("/ip service print"), [...fields, key], ctx, serviceWhere);
+      const current = await read("address");
+      const services =
+        current?.[0]?.address === undefined ? ((await read("available-from")) ?? current) : current;
+      const service = services?.length === 1 ? services[0] : undefined;
+      return JSON.stringify({
+        bridge: bridge[0],
+        settings: Object.keys(settings).length ? settings : "unavailable",
+        ports: ports ?? "unavailable",
+        service: service ?? "unavailable",
+        allowed_sources: service?.address ?? service?.["available-from"] ?? "unavailable",
+      });
+    },
+  }),
   defineTool({
     name: "list_reverse_proxy_records",
     title: "List HTTPS Reverse Proxy SNI Records",
@@ -154,6 +195,13 @@ export const ipServiceTools: ToolModule = [
     description:
       "Updates one or more attributes of a router management service (`/ip service set`) — port number, allowed source subnets (`address`, comma-separated CIDRs), TLS certificate name, or enabled/disabled state (`disabled: true/false`). Accepts a service name such as `ssh`, `winbox`, `api`, or `api-ssl`. Note: two services cannot share a port — if the chosen port is already used by another service the device rejects it (list_ip_services shows current ports). To toggle only the enabled state use `enable_ip_service` or `disable_ip_service` instead. Returns updated service detail on success.",
     inputSchema: {
+      preview: z.boolean().optional().describe("Show the exact service edit without applying it"),
+      clear_address: z
+        .boolean()
+        .optional()
+        .describe(
+          "Explicitly clear address restrictions. This allows all sources permitted by the firewall.",
+        ),
       max_sessions: z.number().int().min(1).max(65535).optional(),
       tls_version: z.enum(["any", "only-1.2"]).optional(),
       available_from: z
@@ -179,12 +227,16 @@ export const ipServiceTools: ToolModule = [
       vrf: z.string().optional().describe("VRF the service is bound to (default 'main')"),
     },
     async handler(a, ctx) {
+      if (a.clear_address && (a.address !== undefined || a.available_from !== undefined))
+        return "Error: Cannot set and clear service restrictions together.";
       if (a.address !== undefined && a.available_from !== undefined)
         return "Error: Choose either address or available_from.";
       if (
         a.name === "ssh" &&
+        !a.preview &&
         !a.confirm_ssh_change &&
         (a.port !== undefined ||
+          a.clear_address ||
           a.address !== undefined ||
           a.available_from !== undefined ||
           a.vrf !== undefined ||
@@ -207,6 +259,7 @@ export const ipServiceTools: ToolModule = [
         .opt("tls-version", a.tls_version)
         .opt("available-from", a.available_from)
         .opt("port", a.port)
+        .raw(a.clear_address ? 'address=""' : undefined)
         .opt("address", a.address)
         .bool("disabled", a.disabled)
         .opt("certificate", a.certificate)
@@ -215,6 +268,7 @@ export const ipServiceTools: ToolModule = [
 
       if (!cmd.includes("=", cmd.indexOf("]"))) return "No updates specified.";
 
+      if (a.preview) return `Preview: ${cmd}`;
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) {
         const hint = portConflictError(result, a.port);

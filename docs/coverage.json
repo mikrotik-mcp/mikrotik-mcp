@@ -1,6 +1,6 @@
 {
   "version": "7.20.0",
-  "toolCount": 1459,
+  "toolCount": 1460,
   "moduleCount": 196,
   "dashboardCount": 61,
   "modules": [
@@ -1309,6 +1309,7 @@
     {
       "slug": "ip-service",
       "tools": [
+        "inspect_management_access",
         "list_reverse_proxy_records",
         "list_ip_services",
         "get_ip_service",

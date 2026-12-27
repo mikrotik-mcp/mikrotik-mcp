@@ -1,3 +1,4 @@
+import { rulePreview, executeRuleCreate, readCreatedRule } from "./_create-rule";
 /** Bridge L2 Filter, NAT, and Multicast Database — `/interface bridge filter|nat|mdb`. */
 import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
 import { z } from "zod";
@@ -57,6 +58,7 @@ export const bridgeFirewallTools: ToolModule = [
       disabled: z.boolean().default(false),
       log: z.boolean().default(false),
       log_prefix: z.string().optional(),
+      preview: rulePreview,
       place_before: z.string().optional().describe("Rule ID (*N) or position to insert before"),
     },
     async handler(a, ctx) {
@@ -85,24 +87,12 @@ export const bridgeFirewallTools: ToolModule = [
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)
         .flag("log", a.log)
-        .opt("log-prefix", a.log ? a.log_prefix : undefined)
-        .opt("place-before", a.place_before)
-        .build();
-      const result = await executeMikrotikCommand(`:put [${cmd}]`, ctx);
+        .opt("log-prefix", a.log ? a.log_prefix : undefined);
+      const scope = "/interface bridge filter";
+      const result = await executeRuleCreate(scope, cmd, ctx, a.place_before, a.preview);
       if (looksLikeError(result)) return `Failed to create bridge filter rule: ${result}`;
-      const newId = parseItemId(result.trim());
-      if (newId) {
-        const detail = await executeMikrotikCommand(
-          `/interface bridge filter print detail where .id=${newId}`,
-          ctx,
-        );
-        return `Bridge filter rule created successfully (ID: ${newId}):\n\n${detail}`;
-      }
-      const list = await executeMikrotikCommand(
-        "/interface bridge filter print detail show-ids",
-        ctx,
-      );
-      return `Bridge filter rule created successfully:\n\n${list}`;
+      if (a.preview) return result;
+      return readCreatedRule(scope, result, "Bridge filter rule", ctx, a.place_before);
     },
   }),
 

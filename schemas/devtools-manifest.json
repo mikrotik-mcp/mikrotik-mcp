@@ -1771,6 +1771,7 @@
       "description": "Management service ports — ssh/www/api/telnet (`/ip service`).",
       "alwaysOn": false,
       "tools": [
+        "inspect_management_access",
         "list_reverse_proxy_records",
         "list_ip_services",
         "get_ip_service",
@@ -10704,6 +10705,14 @@
         "visibility": ["model", "app"],
         "automatic": true
       }
+    },
+    {
+      "name": "inspect_management_access",
+      "module": "ip-service",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
     },
     {
       "name": "list_reverse_proxy_records",

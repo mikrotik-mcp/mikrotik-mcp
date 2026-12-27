@@ -16,7 +16,7 @@ import {
 } from "../core/routeros";
 import type { ToolContext } from "../core/context";
 import { moveRuleToPosition, ruleResolver } from "./_resolve-rule-id";
-import { executeRuleCreate, readCreatedRule } from "./_create-rule";
+import { rulePreview, executeRuleCreate, readCreatedRule } from "./_create-rule";
 
 const resolveNatRuleId = ruleResolver("/ip firewall nat");
 
@@ -332,6 +332,7 @@ export const firewallNatTools: ToolModule = [
       disabled: z.boolean().default(false),
       log: z.boolean().default(false),
       log_prefix: z.string().optional(),
+      preview: rulePreview,
       place_before: z
         .string()
         .optional()
@@ -449,7 +450,13 @@ export const firewallNatTools: ToolModule = [
         .flag("log", a.log)
         .opt("log-prefix", a.log ? a.log_prefix : undefined);
 
-      const result = await executeRuleCreate("/ip firewall nat", cmd, ctx, a.place_before);
+      const result = await executeRuleCreate(
+        "/ip firewall nat",
+        cmd,
+        ctx,
+        a.place_before,
+        a.preview,
+      );
 
       const trimmed = result.trim();
 
@@ -459,6 +466,7 @@ export const firewallNatTools: ToolModule = [
         return `Failed to create NAT rule: ${hint ?? trimmed}`;
       }
 
+      if (a.preview) return result;
       return readCreatedRule("/ip firewall nat", trimmed, "NAT rule", ctx, a.place_before);
     },
   }),

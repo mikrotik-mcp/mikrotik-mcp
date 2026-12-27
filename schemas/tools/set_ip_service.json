@@ -3,6 +3,14 @@
   "title": "set_ip_service",
   "type": "object",
   "properties": {
+    "preview": {
+      "description": "Show the exact service edit without applying it",
+      "type": "boolean"
+    },
+    "clear_address": {
+      "description": "Explicitly clear address restrictions. This allows all sources permitted by the firewall.",
+      "type": "boolean"
+    },
     "max_sessions": {
       "type": "integer",
       "minimum": 1,

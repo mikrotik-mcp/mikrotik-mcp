@@ -17,7 +17,7 @@ import {
 } from "../core/routeros";
 import type { ToolContext } from "../core/context";
 import { moveRuleToPosition, ruleResolver } from "./_resolve-rule-id";
-import { executeRuleCreate, readCreatedRule } from "./_create-rule";
+import { rulePreview, executeRuleCreate, readCreatedRule } from "./_create-rule";
 
 const resolveMangleRuleId = ruleResolver("/ip firewall mangle");
 
@@ -352,6 +352,7 @@ export const firewallMangleTools: ToolModule = [
       disabled: z.boolean().default(false),
       log: z.boolean().default(false),
       log_prefix: z.string().optional(),
+      preview: rulePreview,
       place_before: z.string().optional().describe("Rule number or ID (*N) to insert before"),
     },
     async handler(a, ctx) {
@@ -434,7 +435,13 @@ export const firewallMangleTools: ToolModule = [
         .flag("log", a.log)
         .opt("log-prefix", a.log ? a.log_prefix : undefined);
 
-      const result = await executeRuleCreate("/ip firewall mangle", cmd, ctx, a.place_before);
+      const result = await executeRuleCreate(
+        "/ip firewall mangle",
+        cmd,
+        ctx,
+        a.place_before,
+        a.preview,
+      );
 
       const trimmed = result.trim();
 
@@ -444,6 +451,7 @@ export const firewallMangleTools: ToolModule = [
         return `Failed to create mangle rule: ${hint ?? trimmed}`;
       }
 
+      if (a.preview) return result;
       return readCreatedRule("/ip firewall mangle", trimmed, "Mangle rule", ctx, a.place_before);
     },
   }),

@@ -257,6 +257,10 @@
     "log_prefix": {
       "type": "string"
     },
+    "preview": {
+      "description": "Resolve place_before and show the exact command without adding a rule. On apply, save the returned stable ID for targeted removal.",
+      "type": "boolean"
+    },
     "place_before": {
       "description": "Insert before this position. Either a bare ordinal/row number (e.g. \"0\", \"13\") OR a CURRENT internal .id (\"*N\") from list_filter_rules. Note: a \"*N\" .id is hexadecimal and reassigned over time — it is NOT the row number, so \"*13\" ≠ the 13th rule.",
       "type": "string"

@@ -21,33 +21,34 @@ description: "Layer-2 bridge filter rules, bridge NAT rules, and IGMP/MLD multic
 
 Creates a Layer-2 bridge firewall filter rule (`/interface bridge filter add`) — filter Ethernet frames by MAC address, MAC protocol, VLAN ID, in/out bridge or port, or IP protocol.
 
-| Parameter            | Required | Definition                                                                                                |
-| -------------------- | -------- | --------------------------------------------------------------------------------------------------------- |
-| `chain`              | Yes      | Bridge filter chain `{"anyOf":[{"type":"string","enum":["input","forward","output"]},{"type":"string"}]}` |
-| `action`             | Yes      | Action: 'accept', 'drop', 'jump', 'log', 'mark-packet', 'passthrough', 'return' `{"type":"string"}`       |
-| `in_bridge`          | No       | `{"type":"string"}`                                                                                       |
-| `out_bridge`         | No       | `{"type":"string"}`                                                                                       |
-| `in_interface`       | No       | `{"type":"string"}`                                                                                       |
-| `out_interface`      | No       | `{"type":"string"}`                                                                                       |
-| `in_interface_list`  | No       | `{"type":"string"}`                                                                                       |
-| `out_interface_list` | No       | `{"type":"string"}`                                                                                       |
-| `src_mac_address`    | No       | `{"type":"string"}`                                                                                       |
-| `dst_mac_address`    | No       | `{"type":"string"}`                                                                                       |
-| `mac_protocol`       | No       | e.g. 'ip', 'ipv6', 'arp', 'vlan', '802.2' `{"type":"string"}`                                             |
-| `ip_protocol`        | No       | `{"type":"string"}`                                                                                       |
-| `src_address`        | No       | `{"type":"string"}`                                                                                       |
-| `dst_address`        | No       | `{"type":"string"}`                                                                                       |
-| `src_port`           | No       | `{"type":"string"}`                                                                                       |
-| `dst_port`           | No       | `{"type":"string"}`                                                                                       |
-| `vlan_id`            | No       | IEEE 802.1Q VLAN ID (1–4094) `{"type":"integer","minimum":1,"maximum":4094}`                              |
-| `packet_mark`        | No       | `{"type":"string"}`                                                                                       |
-| `new_packet_mark`    | No       | `{"type":"string"}`                                                                                       |
-| `jump_target`        | No       | `{"type":"string"}`                                                                                       |
-| `comment`            | No       | `{"type":"string"}`                                                                                       |
-| `disabled`           | No       | `{"default":false,"type":"boolean"}`                                                                      |
-| `log`                | No       | `{"default":false,"type":"boolean"}`                                                                      |
-| `log_prefix`         | No       | `{"type":"string"}`                                                                                       |
-| `place_before`       | No       | Rule ID (*N) or position to insert before `{"type":"string"}`                                             |
+| Parameter            | Required | Definition                                                                                                                                              |
+| -------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `chain`              | Yes      | Bridge filter chain `{"anyOf":[{"type":"string","enum":["input","forward","output"]},{"type":"string"}]}`                                               |
+| `action`             | Yes      | Action: 'accept', 'drop', 'jump', 'log', 'mark-packet', 'passthrough', 'return' `{"type":"string"}`                                                     |
+| `in_bridge`          | No       | `{"type":"string"}`                                                                                                                                     |
+| `out_bridge`         | No       | `{"type":"string"}`                                                                                                                                     |
+| `in_interface`       | No       | `{"type":"string"}`                                                                                                                                     |
+| `out_interface`      | No       | `{"type":"string"}`                                                                                                                                     |
+| `in_interface_list`  | No       | `{"type":"string"}`                                                                                                                                     |
+| `out_interface_list` | No       | `{"type":"string"}`                                                                                                                                     |
+| `src_mac_address`    | No       | `{"type":"string"}`                                                                                                                                     |
+| `dst_mac_address`    | No       | `{"type":"string"}`                                                                                                                                     |
+| `mac_protocol`       | No       | e.g. 'ip', 'ipv6', 'arp', 'vlan', '802.2' `{"type":"string"}`                                                                                           |
+| `ip_protocol`        | No       | `{"type":"string"}`                                                                                                                                     |
+| `src_address`        | No       | `{"type":"string"}`                                                                                                                                     |
+| `dst_address`        | No       | `{"type":"string"}`                                                                                                                                     |
+| `src_port`           | No       | `{"type":"string"}`                                                                                                                                     |
+| `dst_port`           | No       | `{"type":"string"}`                                                                                                                                     |
+| `vlan_id`            | No       | IEEE 802.1Q VLAN ID (1–4094) `{"type":"integer","minimum":1,"maximum":4094}`                                                                            |
+| `packet_mark`        | No       | `{"type":"string"}`                                                                                                                                     |
+| `new_packet_mark`    | No       | `{"type":"string"}`                                                                                                                                     |
+| `jump_target`        | No       | `{"type":"string"}`                                                                                                                                     |
+| `comment`            | No       | `{"type":"string"}`                                                                                                                                     |
+| `disabled`           | No       | `{"default":false,"type":"boolean"}`                                                                                                                    |
+| `log`                | No       | `{"default":false,"type":"boolean"}`                                                                                                                    |
+| `log_prefix`         | No       | `{"type":"string"}`                                                                                                                                     |
+| `preview`            | No       | Resolve place_before and show the exact command without adding a rule. On apply, save the returned stable ID for targeted removal. `{"type":"boolean"}` |
+| `place_before`       | No       | Rule ID (*N) or position to insert before `{"type":"string"}`                                                                                           |
 
 ## list_bridge_filter_rules
 

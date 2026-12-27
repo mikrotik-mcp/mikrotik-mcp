@@ -5,12 +5,24 @@ description: "Management service ports — ssh/www/api/telnet (`/ip service`)."
 
 ## Tools
 
+- [Inspect bridge ports and management service restrictions](#inspect_management_access)
 - [List HTTPS Reverse Proxy SNI Records](#list_reverse_proxy_records)
 - [List IP Management Services](#list_ip_services)
 - [Get IP Management Service Details](#get_ip_service)
 - [Configure IP Management Service](#set_ip_service)
 - [Enable IP Management Service](#enable_ip_service)
 - [Disable IP Management Service](#disable_ip_service)
+
+## inspect_management_access
+
+**Inspect bridge ports and management service restrictions** · Risk: **read**
+
+Read one bridge, its ports, global bridge firewall settings and one static IP service. Use preflight_management_access to evaluate proposed reachability. Preview create_bridge_filter_rule, create_filter_rule, create_nat_rule, create_mangle_rule or set_ip_service with preview=true. Keep each returned stable ID for removal in the same table.
+
+| Parameter | Required | Definition                        |
+| --------- | -------- | --------------------------------- |
+| `bridge`  | Yes      | `{"type":"string","minLength":1}` |
+| `service` | Yes      | `{"type":"string","minLength":1}` |
 
 ## list_reverse_proxy_records
 
@@ -50,6 +62,8 @@ Updates one or more attributes of a router management service (`/ip service set`
 
 | Parameter            | Required | Definition                                                                                                                                                       |
 | -------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `preview`            | No       | Show the exact service edit without applying it `{"type":"boolean"}`                                                                                             |
+| `clear_address`      | No       | Explicitly clear address restrictions. This allows all sources permitted by the firewall. `{"type":"boolean"}`                                                   |
 | `max_sessions`       | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                 |
 | `tls_version`        | No       | `{"type":"string","enum":["any","only-1.2"]}`                                                                                                                    |
 | `available_from`     | No       | Allowed source prefixes on devices supporting available-from. For older devices use address. `{"type":"string","minLength":1}`                                   |

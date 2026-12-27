@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.20.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1459,
+  "toolCount": 1460,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -14148,6 +14148,10 @@
           },
           "log_prefix": {
             "type": "string"
+          },
+          "preview": {
+            "description": "Resolve place_before and show the exact command without adding a rule. On apply, save the returned stable ID for targeted removal.",
+            "type": "boolean"
           },
           "place_before": {
             "description": "Rule ID (*N) or position to insert before",
@@ -31264,6 +31268,10 @@
           "log_prefix": {
             "type": "string"
           },
+          "preview": {
+            "description": "Resolve place_before and show the exact command without adding a rule. On apply, save the returned stable ID for targeted removal.",
+            "type": "boolean"
+          },
           "place_before": {
             "description": "Insert before this position. Either a bare ordinal/row number (e.g. \"0\", \"13\") OR a CURRENT internal .id (\"*N\") from list_filter_rules. Note: a \"*N\" .id is hexadecimal and reassigned over time — it is NOT the row number, so \"*13\" ≠ the 13th rule.",
             "type": "string"
@@ -31426,6 +31434,10 @@
           "p2p": {
             "type": "string",
             "minLength": 1
+          },
+          "preview": {
+            "description": "Resolve the rule ID and show the patch without applying it",
+            "type": "boolean"
           },
           "unset": {
             "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
@@ -33075,6 +33087,10 @@
           "log_prefix": {
             "type": "string"
           },
+          "preview": {
+            "description": "Resolve place_before and show the exact command without adding a rule. On apply, save the returned stable ID for targeted removal.",
+            "type": "boolean"
+          },
           "place_before": {
             "description": "Rule number or ID (*N) to insert before e.g. \"0\" or \"*3\"",
             "type": "string"
@@ -33811,6 +33827,10 @@
           },
           "log_prefix": {
             "type": "string"
+          },
+          "preview": {
+            "description": "Resolve place_before and show the exact command without adding a rule. On apply, save the returned stable ID for targeted removal.",
+            "type": "boolean"
           },
           "place_before": {
             "description": "Rule number or ID (*N) to insert before",
@@ -37620,6 +37640,32 @@
       }
     },
     {
+      "name": "inspect_management_access",
+      "title": "Inspect bridge ports and management service restrictions",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Read one bridge, its ports, global bridge firewall settings and one static IP service. Use preflight_management_access to evaluate proposed reachability. Preview create_bridge_filter_rule, create_filter_rule, create_nat_rule, create_mangle_rule or set_ip_service with preview=true. Keep each returned stable ID for removal in the same table.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "bridge": {
+            "type": "string",
+            "minLength": 1
+          },
+          "service": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["bridge", "service"]
+      }
+    },
+    {
       "name": "list_reverse_proxy_records",
       "title": "List HTTPS Reverse Proxy SNI Records",
       "risk": "read",
@@ -37702,6 +37748,14 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "preview": {
+            "description": "Show the exact service edit without applying it",
+            "type": "boolean"
+          },
+          "clear_address": {
+            "description": "Explicitly clear address restrictions. This allows all sources permitted by the firewall.",
+            "type": "boolean"
+          },
           "max_sessions": {
             "type": "integer",
             "minimum": 1,

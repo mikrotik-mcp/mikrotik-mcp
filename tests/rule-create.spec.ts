@@ -1,3 +1,4 @@
+import { bridgeFirewallTools } from "../src/tools/bridge-firewall";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { MikrotikConfigSchema } from "../src/config";
@@ -13,6 +14,11 @@ import { switchRuleTools } from "../src/tools/switch-rule";
 
 const cases = [
   { name: "create_filter_rule", scope: "/ip firewall filter", tools: firewallFilterTools },
+  {
+    name: "create_bridge_filter_rule",
+    scope: "/interface bridge filter",
+    tools: bridgeFirewallTools,
+  },
   { name: "create_nat_rule", scope: "/ip firewall nat", tools: firewallNatTools },
   { name: "create_mangle_rule", scope: "/ip firewall mangle", tools: firewallMangleTools },
   {
@@ -277,4 +283,29 @@ test("wrapping add in an expression preserves comment escaping and list negation
   expect(command.mock.calls[0][0]).toBe(
     String.raw`:put [/ip firewall filter add chain=input action=drop src-address-list=!MGMT-SSH comment="literal \"]; :put \$secret"]`,
   );
+});
+
+test.each(cases.slice(0, 4))(
+  "$name preview resolves order in a custom chain without writing",
+  async (item) => {
+    command.mockResolvedValueOnce("*B\n*C");
+    const result = await invoke(
+      { preview: true, chain: "mgmt", action: "accept", place_before: "1" },
+      item,
+    );
+    const out = JSON.stringify(result.content);
+    expect(out).toContain("chain=mgmt");
+    expect(out).toContain("place-before=*C");
+    expect(command).toHaveBeenCalledOnce();
+    expect(command.mock.calls[0][0]).toContain(" find]");
+  },
+);
+test("preview clearing just one optional filter field", async () => {
+  command.mockResolvedValueOnce("1");
+  const out = await invoke(
+    { rule_id: "*A", unset: ["src-address"], preview: true },
+    { ...cases[0], name: "update_filter_rule" },
+  );
+  expect(JSON.stringify(out.content)).toContain("filter set *A !src-address");
+  expect(command).toHaveBeenCalledOnce();
 });

@@ -309,6 +309,10 @@
     "log_prefix": {
       "type": "string"
     },
+    "preview": {
+      "description": "Resolve place_before and show the exact command without adding a rule. On apply, save the returned stable ID for targeted removal.",
+      "type": "boolean"
+    },
     "place_before": {
       "description": "Rule number or ID (*N) to insert before",
       "type": "string"

@@ -1,8 +1,16 @@
+import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolContext } from "../core/context";
 import { Cmd, extractCreatedId, readBackUnavailable } from "../core/routeros";
 import { parseRecords } from "../core/routeros-parse";
 import { listItemIds, ruleResolver } from "./_resolve-rule-id";
+
+export const rulePreview = z
+  .boolean()
+  .optional()
+  .describe(
+    "Resolve place_before and show the exact command without adding a rule. On apply, save the returned stable ID for targeted removal.",
+  );
 
 /** Create once and print the assigned ID, resolving insertion positions before writing. */
 export async function executeRuleCreate(
@@ -10,6 +18,7 @@ export async function executeRuleCreate(
   command: Cmd,
   ctx: ToolContext,
   placeBefore?: string,
+  preview = false,
 ): Promise<string> {
   if (placeBefore !== undefined && placeBefore !== "") {
     const id = await ruleResolver(scope)(placeBefore, ctx);
@@ -18,6 +27,7 @@ export async function executeRuleCreate(
     }
     command.set("place-before", id);
   }
+  if (preview) return `Preview: ${command.build()}`;
   return executeMikrotikCommand(`:put [${command.build()}]`, ctx);
 }
 

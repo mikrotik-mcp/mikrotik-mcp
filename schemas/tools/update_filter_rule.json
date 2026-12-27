@@ -55,6 +55,10 @@
       "type": "string",
       "minLength": 1
     },
+    "preview": {
+      "description": "Resolve the rule ID and show the patch without applying it",
+      "type": "boolean"
+    },
     "unset": {
       "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
       "type": "array",
