@@ -1,5 +1,6 @@
 /** 802.1X supplicant — `/interface dot1x client`. */
 import { unsetProperties } from "../core/schema";
+import { redactSecrets } from "../utils/redact-secrets";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -58,13 +59,13 @@ export const dot1xClientTools: ToolModule = [
         .build();
 
       const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to add dot1x client: ${result}`;
+      if (looksLikeError(result)) return `Failed to add dot1x client: ${redactSecrets(result)}`;
       const details = await executeMikrotikCommand(
         `/interface dot1x client print detail where interface=${quoted(a.interface)}`,
         ctx,
       );
       return details.trim()
-        ? `Dot1x client added successfully:\n\n${details}`
+        ? `Dot1x client added successfully:\n\n${redactSecrets(details)}`
         : "Dot1x client addition completed but unable to verify.";
     },
   }),
@@ -100,7 +101,7 @@ export const dot1xClientTools: ToolModule = [
       );
       return isEmpty(result)
         ? "No dot1x clients found matching the criteria."
-        : `DOT1X CLIENTS:\n\n${result}`;
+        : `DOT1X CLIENTS:\n\n${redactSecrets(result)}`;
     },
   }),
 
@@ -131,7 +132,7 @@ export const dot1xClientTools: ToolModule = [
       }
       return isEmpty(result)
         ? `Dot1x client '${a.client_id}' not found.`
-        : `DOT1X CLIENT DETAILS:\n\n${result}`;
+        : `DOT1X CLIENT DETAILS:\n\n${redactSecrets(result)}`;
     },
   }),
 
@@ -147,6 +148,8 @@ export const dot1xClientTools: ToolModule = [
       "Returns the updated entry's full detail after the change. To add a new supplicant entry use add_dot1x_client; " +
       "to delete one use remove_dot1x_client.",
     inputSchema: {
+      interface: z.string().trim().min(1).optional(),
+
       unset: unsetProperties,
       client_id: z.string().describe("Interface name or RouterOS '.id'"),
       eap_methods: z.string().optional(),
@@ -165,6 +168,7 @@ export const dot1xClientTools: ToolModule = [
         : `interface=${quoted(a.client_id)}`;
       const base = `/interface dot1x client set [find ${selector}]`;
       const cmd = new Cmd(base)
+        .opt("interface", a.interface)
         .opt("eap-methods", a.eap_methods)
         .opt("identity", a.identity)
         .opt("anon-identity", a.anonymous_identity)
@@ -178,12 +182,14 @@ export const dot1xClientTools: ToolModule = [
       if (built === base) return "No updates specified.";
 
       const result = await executeMikrotikCommand(built, ctx);
-      if (looksLikeError(result)) return `Failed to update dot1x client: ${result}`;
+      if (looksLikeError(result)) return `Failed to update dot1x client: ${redactSecrets(result)}`;
+      const readSelector =
+        a.interface && !a.client_id.startsWith("*") ? `interface=${quoted(a.interface)}` : selector;
       const details = await executeMikrotikCommand(
-        `/interface dot1x client print detail where ${selector}`,
+        `/interface dot1x client print detail where ${readSelector}`,
         ctx,
       );
-      return `Dot1x client updated successfully:\n\n${details}`;
+      return `Dot1x client updated successfully:\n\n${redactSecrets(details)}`;
     },
   }),
 

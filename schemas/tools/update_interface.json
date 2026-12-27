@@ -31,6 +31,11 @@
       "type": "integer",
       "minimum": 68,
       "maximum": 65535
+    },
+    "l2mtu": {
+      "type": "integer",
+      "minimum": 68,
+      "maximum": 65535
     }
   },
   "required": ["name", "confirm"]

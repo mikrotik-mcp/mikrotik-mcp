@@ -3,6 +3,39 @@
   "title": "create_lte_apn_profile",
   "type": "object",
   "properties": {
+    "ipv6_interface": {
+      "type": "string",
+      "minLength": 1
+    },
+    "use_network_apn": {
+      "type": "boolean"
+    },
+    "passthrough_mac": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "mac",
+          "pattern": "^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+        },
+        {
+          "type": "string",
+          "enum": ["static", "auto"]
+        }
+      ]
+    },
+    "passthrough_subnet_size": {
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "auto"
+        },
+        {
+          "type": "integer",
+          "minimum": 16,
+          "maximum": 32
+        }
+      ]
+    },
     "name": {
       "type": "string",
       "description": "Profile name"
@@ -23,7 +56,7 @@
     },
     "ip_type": {
       "type": "string",
-      "enum": ["auto", "ipv4", "ipv6", "ipv4-ipv6"]
+      "enum": ["auto", "ipv4", "ipv6"]
     },
     "add_default_route": {
       "default": true,

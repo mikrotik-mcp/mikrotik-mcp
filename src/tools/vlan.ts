@@ -28,6 +28,8 @@ export const vlanTools: ToolModule = [
       " Returns the created interface's full detail including its name, which is the identifier accepted by `get_vlan_interface`, `update_vlan_interface`, and `remove_vlan_interface`." +
       " ARP modes include enabled (default), disabled, proxy-arp, local-proxy-arp and reply-only.",
     inputSchema: {
+      arp_accept: z.boolean().optional(),
+
       mvrp: z.boolean().optional(),
 
       name: interfaceName("Name for the new VLAN interface, e.g. 'vlan100'"),
@@ -68,6 +70,7 @@ export const vlanTools: ToolModule = [
         .opt("forced-mac-address", a.forced_mac_address)
         .flag("use-service-tag", a.use_service_tag)
         .raw(a.arp !== "enabled" ? `arp=${a.arp}` : null)
+        .bool("arp-accept", a.arp_accept)
         .opt("arp-timeout", a.arp_timeout)
         .opt("loop-protect", a.loop_protect)
         .opt("loop-protect-disable-time", a.loop_protect_disable_time)
@@ -153,6 +156,8 @@ export const vlanTools: ToolModule = [
       " Returns the updated interface's full detail after applying the change." +
       " ARP modes include enabled, disabled, proxy-arp, local-proxy-arp and reply-only.",
     inputSchema: {
+      arp_accept: z.boolean().optional(),
+
       mvrp: z.boolean().optional(),
       unset: unsetProperties,
       name: z.string().describe("Current name of the VLAN interface to update"),
@@ -192,6 +197,7 @@ export const vlanTools: ToolModule = [
         .opt("forced-mac-address", a.forced_mac_address)
         .bool("use-service-tag", a.use_service_tag)
         .opt("arp", a.arp)
+        .bool("arp-accept", a.arp_accept)
         .opt("arp-timeout", a.arp_timeout)
         .opt("loop-protect", a.loop_protect)
         .opt("loop-protect-disable-time", a.loop_protect_disable_time)

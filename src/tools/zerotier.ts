@@ -87,6 +87,9 @@ export const zerotierTools: ToolModule = [
     description:
       "Joins a ZeroTier 16-hex-digit network (`/zerotier interface add`) on an existing ZeroTier instance.",
     inputSchema: {
+      arp_timeout: z.string().trim().min(1).optional(),
+      disable_running_check: z.boolean().optional(),
+
       name: interfaceName("Interface name, e.g. 'zerotier1'"),
       instance: z.string().default("zt1").describe("ZeroTier instance name"),
       network: z.string().describe("16-character hex ZeroTier network ID"),
@@ -102,6 +105,8 @@ export const zerotierTools: ToolModule = [
         .set("name", a.name)
         .set("instance", a.instance)
         .set("network", a.network)
+        .opt("arp-timeout", a.arp_timeout)
+        .bool("disable-running-check", a.disable_running_check)
         .bool("allow-default", a.allow_default)
         .bool("allow-global", a.allow_global)
         .bool("allow-managed", a.allow_managed)
@@ -125,6 +130,15 @@ export const zerotierTools: ToolModule = [
     description:
       "Updates a ZeroTier network interface (`/zerotier interface set [find name=...]`). Supports `unset`.",
     inputSchema: {
+      instance: z.string().trim().min(1).optional(),
+      network: z
+        .string()
+        .regex(/^[a-fA-F0-9]{16}$/)
+        .optional(),
+
+      arp_timeout: z.string().trim().min(1).optional(),
+      disable_running_check: z.boolean().optional(),
+
       name: z.string(),
       new_name: interfaceName("Optional new name").optional(),
       allow_default: z.boolean().optional(),
@@ -139,6 +153,10 @@ export const zerotierTools: ToolModule = [
       const base = `/zerotier interface set [find name=${quoted(a.name)}]`;
       const cmd = new Cmd(base)
         .opt("name", a.new_name)
+        .opt("arp-timeout", a.arp_timeout)
+        .bool("disable-running-check", a.disable_running_check)
+        .opt("instance", a.instance)
+        .opt("network", a.network)
         .bool("allow-default", a.allow_default)
         .bool("allow-global", a.allow_global)
         .bool("allow-managed", a.allow_managed)

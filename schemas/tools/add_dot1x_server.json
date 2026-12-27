@@ -3,6 +3,25 @@
   "title": "add_dot1x_server",
   "type": "object",
   "properties": {
+    "auth_timeout": {
+      "type": "string",
+      "minLength": 1
+    },
+    "retrans_timeout": {
+      "type": "string",
+      "minLength": 1
+    },
+    "radius_mac_format": {
+      "type": "string",
+      "enum": [
+        "XX-XX-XX-XX-XX-XX",
+        "XX:XX:XX:XX:XX:XX",
+        "XXXXXXXXXXXX",
+        "xx-xx-xx-xx-xx-xx",
+        "xx:xx:xx:xx:xx:xx",
+        "xxxxxxxxxxxx"
+      ]
+    },
     "interface": {
       "type": "string"
     },

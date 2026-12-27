@@ -127,6 +127,12 @@ export const neighborTools: ToolModule = [
       "get_neighbor_discovery_settings; to view the resulting neighbor cache use list_neighbors. " +
       "Returns the updated settings block.",
     inputSchema: {
+      add_dns_entries_suffix: z.string().trim().min(1).optional(),
+      discover_interval: z.string().trim().min(1).optional(),
+      add_dns_entries: z.boolean().optional(),
+      dying_gasp: z.boolean().optional(),
+      lldp_med: z.boolean().optional(),
+
       discover_interface_list: z
         .string()
         .optional()
@@ -157,6 +163,11 @@ export const neighborTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info("Updating neighbor discovery settings");
       const cmd = new Cmd("/ip neighbor discovery-settings set")
+        .opt("add-dns-entries-suffix", a.add_dns_entries_suffix)
+        .opt("discover-interval", a.discover_interval)
+        .bool("add-dns-entries", a.add_dns_entries)
+        .bool("dying-gasp", a.dying_gasp)
+        .bool("lldp-med", a.lldp_med)
         .opt("discover-interface-list", a.discover_interface_list)
         .opt("mode", a.mode)
         .opt("protocol", a.protocol)

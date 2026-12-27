@@ -3,6 +3,14 @@
   "title": "update_pppoe_client",
   "type": "object",
   "properties": {
+    "allow": {
+      "type": "string",
+      "pattern": "^(pap|chap|mschap1|mschap2)(,(pap|chap|mschap1|mschap2))*$"
+    },
+    "host_uniq": {
+      "type": "string",
+      "pattern": "^(?:0x)?(?:[0-9a-f]{2})+$"
+    },
     "name": {
       "type": "string",
       "description": "Current PPPoE client name"

@@ -339,6 +339,10 @@ const deviceTools: ToolModule = [
     description:
       "Create a standalone virtual Ethernet interface (/interface veth add) with optional static container-side IP addresses and optional default gateways. Use add_bridge_port to attach it to an existing bridge.",
     inputSchema: {
+      dhcp: z.boolean().optional(),
+      mac_address: z.mac().optional(),
+      container_mac_address: z.mac().optional(),
+
       name: interfaceName("VETH interface name (no whitespace, e.g. 'veth1')"),
       address: z
         .union([vethAddress, z.array(vethAddress).min(1)])
@@ -359,6 +363,9 @@ const deviceTools: ToolModule = [
         throw new Error("Interface name already exists or uniqueness could not be verified.");
       const cmd = new Cmd("/interface veth add")
         .set("name", a.name)
+        .bool("dhcp", a.dhcp)
+        .opt("mac-address", a.mac_address)
+        .opt("container-mac-address", a.container_mac_address)
         .opt("address", Array.isArray(a.address) ? a.address.join(",") : a.address)
         .opt("gateway", a.gateway)
         .opt("gateway6", a.gateway6)

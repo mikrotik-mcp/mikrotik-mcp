@@ -7,6 +7,7 @@ import {
   WRITE,
   WRITE_IDEMPOTENT,
 } from "../core/registry";
+import { redactSecrets } from "../utils/redact-secrets";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
@@ -31,7 +32,9 @@ export const lteTools: ToolModule = [
         `/interface lte print detail${whereClause(filters)}`,
         ctx,
       );
-      return isEmpty(result) ? "No LTE interfaces found." : `LTE INTERFACES:\n\n${result}`;
+      return isEmpty(result)
+        ? "No LTE interfaces found."
+        : `LTE INTERFACES:\n\n${redactSecrets(result)}`;
     },
   }),
 
@@ -53,7 +56,7 @@ export const lteTools: ToolModule = [
       );
       return isEmpty(result)
         ? `LTE interface '${a.name}' not found.`
-        : `LTE MONITOR (${a.name}):\n\n${result}`;
+        : `LTE MONITOR (${a.name}):\n\n${redactSecrets(result)}`;
     },
   }),
 
@@ -65,6 +68,15 @@ export const lteTools: ToolModule = [
       "Updates an LTE/5G interface (`/interface lte set [find name=...]`) — APN profile, network-mode " +
       "(3g/lte/5g), band lock, PIN, allow-roaming, MTU, or disabled state. Supports `unset`.",
     inputSchema: {
+      nr_band: z.string().trim().min(1).optional(),
+      sms_read: z.boolean().optional(),
+      operator: z
+        .string()
+        .regex(/^\d{5,6}$/)
+        .describe("Operator MCC and MNC, preserving leading zeros")
+        .optional(),
+      sms_protocol: z.enum(["mbim", "at", "qmi", "auto"]).optional(),
+
       name: z.string(),
       master: z.string().trim().min(1).optional(),
       apn_profile: z.string().trim().min(1).optional(),
@@ -86,6 +98,10 @@ export const lteTools: ToolModule = [
         .opt("master", a.master)
         .opt("apn-profile", a.apn_profile)
         .opt("network-mode", a.network_mode)
+        .opt("nr-band", a.nr_band)
+        .bool("sms-read", a.sms_read)
+        .opt("operator", a.operator)
+        .opt("sms-protocol", a.sms_protocol)
         .opt("band", a.band)
         .opt("pin", a.pin)
         .bool("allow-roaming", a.allow_roaming)
@@ -96,12 +112,12 @@ export const lteTools: ToolModule = [
         .build();
       if (cmd === base) return "No updates specified.";
       const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to update LTE interface: ${result}`;
+      if (looksLikeError(result)) return `Failed to update LTE interface: ${redactSecrets(result)}`;
       const details = await executeMikrotikCommand(
         `/interface lte print detail where name=${quoted(a.name)}`,
         ctx,
       );
-      return `LTE interface updated successfully:\n\n${details}`;
+      return `LTE interface updated successfully:\n\n${redactSecrets(details)}`;
     },
   }),
 
@@ -113,7 +129,9 @@ export const lteTools: ToolModule = [
     async handler(_a, ctx) {
       ctx.info("Listing LTE APN profiles");
       const result = await executeMikrotikCommand("/interface lte apn print detail", ctx);
-      return isEmpty(result) ? "No LTE APN profiles found." : `LTE APN PROFILES:\n\n${result}`;
+      return isEmpty(result)
+        ? "No LTE APN profiles found."
+        : `LTE APN PROFILES:\n\n${redactSecrets(result)}`;
     },
   }),
 
@@ -125,12 +143,19 @@ export const lteTools: ToolModule = [
       "Creates an LTE APN profile (`/interface lte apn add`) with APN name, authentication, " +
       "IP type (ipv4/ipv6/ipv4-ipv6), default route, and passthrough options.",
     inputSchema: {
+      ipv6_interface: z.string().trim().min(1).optional(),
+      use_network_apn: z.boolean().optional(),
+      passthrough_mac: z.union([z.mac(), z.enum(["static", "auto"])]).optional(),
+      passthrough_subnet_size: z
+        .union([z.literal("auto"), z.number().int().min(16).max(32)])
+        .optional(),
+
       name: z.string().describe("Profile name"),
       apn: z.string().describe("Carrier APN string, e.g. 'internet'"),
       authentication: z.enum(["none", "pap", "chap"]).optional(),
       user: z.string().optional(),
       password: z.string().optional(),
-      ip_type: z.enum(["auto", "ipv4", "ipv6", "ipv4-ipv6"]).optional(),
+      ip_type: z.enum(["auto", "ipv4", "ipv6"]).optional(),
       add_default_route: z.boolean().default(true),
       default_route_distance: routeDistance().optional(),
       use_peer_dns: z.boolean().default(true),
@@ -149,16 +174,21 @@ export const lteTools: ToolModule = [
         .bool("add-default-route", a.add_default_route)
         .opt("default-route-distance", a.default_route_distance)
         .bool("use-peer-dns", a.use_peer_dns)
+        .opt("ipv6-interface", a.ipv6_interface)
+        .bool("use-network-apn", a.use_network_apn)
+        .opt("passthrough-mac", a.passthrough_mac)
+        .opt("passthrough-subnet-size", a.passthrough_subnet_size)
         .opt("passthrough-interface", a.passthrough_interface)
         .opt("comment", a.comment)
         .build();
       const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to create LTE APN profile: ${result}`;
+      if (looksLikeError(result))
+        return `Failed to create LTE APN profile: ${redactSecrets(result)}`;
       const details = await executeMikrotikCommand(
         `/interface lte apn print detail where name=${quoted(a.name)}`,
         ctx,
       );
-      return `LTE APN profile created successfully:\n\n${details}`;
+      return `LTE APN profile created successfully:\n\n${redactSecrets(details)}`;
     },
   }),
 

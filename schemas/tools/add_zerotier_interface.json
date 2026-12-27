@@ -3,6 +3,13 @@
   "title": "add_zerotier_interface",
   "type": "object",
   "properties": {
+    "arp_timeout": {
+      "type": "string",
+      "minLength": 1
+    },
+    "disable_running_check": {
+      "type": "boolean"
+    },
     "name": {
       "type": "string",
       "pattern": "^\\S+$",

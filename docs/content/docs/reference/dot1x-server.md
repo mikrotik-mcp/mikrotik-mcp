@@ -25,20 +25,23 @@ when there is no supplicant, on auth failure, or when RADIUS is
 unreachable (number, or 'none').
 interim_update: RADIUS interim-accounting update interval, e.g. '5m' or '0s'.
 
-| Parameter             | Required | Definition                                                                    |
-| --------------------- | -------- | ----------------------------------------------------------------------------- |
-| `interface`           | Yes      | `{"type":"string"}`                                                           |
-| `auth_types`          | No       | `{"type":"string","enum":["dot1x","mac-auth","dot1x,mac-auth"]}`              |
-| `accounting`          | No       | `{"type":"boolean"}`                                                          |
-| `interim_update`      | No       | e.g. '5m' or '0s' `{"type":"string"}`                                         |
-| `mac_auth_mode`       | No       | `{"type":"string","enum":["mac-as-username","mac-as-username-and-password"]}` |
-| `guest_vlan_id`       | No       | VLAN id or 'none' `{"type":"string"}`                                         |
-| `reject_vlan_id`      | No       | VLAN id or 'none' `{"type":"string"}`                                         |
-| `server_fail_vlan_id` | No       | VLAN id or 'none' `{"type":"string"}`                                         |
-| `reauth_timeout`      | No       | Re-auth period or 'none' `{"type":"string"}`                                  |
-| `reauth_period`       | No       | RouterOS 7.25+ re-authentication period `{"type":"string"}`                   |
-| `comment`             | No       | `{"type":"string"}`                                                           |
-| `disabled`            | No       | `{"default":false,"type":"boolean"}`                                          |
+| Parameter             | Required | Definition                                                                                                                                 |
+| --------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `auth_timeout`        | No       | `{"type":"string","minLength":1}`                                                                                                          |
+| `retrans_timeout`     | No       | `{"type":"string","minLength":1}`                                                                                                          |
+| `radius_mac_format`   | No       | `{"type":"string","enum":["XX-XX-XX-XX-XX-XX","XX:XX:XX:XX:XX:XX","XXXXXXXXXXXX","xx-xx-xx-xx-xx-xx","xx:xx:xx:xx:xx:xx","xxxxxxxxxxxx"]}` |
+| `interface`           | Yes      | `{"type":"string"}`                                                                                                                        |
+| `auth_types`          | No       | `{"type":"string","enum":["dot1x","mac-auth","dot1x,mac-auth"]}`                                                                           |
+| `accounting`          | No       | `{"type":"boolean"}`                                                                                                                       |
+| `interim_update`      | No       | e.g. '5m' or '0s' `{"type":"string"}`                                                                                                      |
+| `mac_auth_mode`       | No       | `{"type":"string","enum":["mac-as-username","mac-as-username-and-password"]}`                                                              |
+| `guest_vlan_id`       | No       | VLAN id or 'none' `{"type":"string"}`                                                                                                      |
+| `reject_vlan_id`      | No       | VLAN id or 'none' `{"type":"string"}`                                                                                                      |
+| `server_fail_vlan_id` | No       | VLAN id or 'none' `{"type":"string"}`                                                                                                      |
+| `reauth_timeout`      | No       | Re-auth period or 'none' `{"type":"string"}`                                                                                               |
+| `reauth_period`       | No       | RouterOS 7.25+ re-authentication period `{"type":"string"}`                                                                                |
+| `comment`             | No       | `{"type":"string"}`                                                                                                                        |
+| `disabled`            | No       | `{"default":false,"type":"boolean"}`                                                                                                       |
 
 ## list_dot1x_servers
 
@@ -69,6 +72,10 @@ Modifies an existing 802.1X authenticator entry (`/interface dot1x server set`) 
 
 | Parameter             | Required | Definition                                                                                                                                                                                                                                                   |
 | --------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `interface`           | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `auth_timeout`        | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `retrans_timeout`     | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `radius_mac_format`   | No       | `{"type":"string","enum":["XX-XX-XX-XX-XX-XX","XX:XX:XX:XX:XX:XX","XXXXXXXXXXXX","xx-xx-xx-xx-xx-xx","xx:xx:xx:xx:xx:xx","xxxxxxxxxxxx"]}`                                                                                                                   |
 | `unset`               | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
 | `server_id`           | Yes      | Interface name or RouterOS '.id' `{"type":"string"}`                                                                                                                                                                                                         |
 | `auth_types`          | No       | `{"type":"string","enum":["dot1x","mac-auth","dot1x,mac-auth"]}`                                                                                                                                                                                             |

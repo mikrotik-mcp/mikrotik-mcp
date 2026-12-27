@@ -1,4 +1,5 @@
 /** PPPoE client and server — `/interface pppoe-client` & `/interface pppoe-server`. */
+import { redactSecrets } from "../utils/redact-secrets";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
@@ -6,6 +7,19 @@ import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
 import { interfaceName, mtuBytes, routeDistance, unsetProperties } from "../core/schema";
 
+const AllowedMethods = z
+  .string()
+  .regex(/^(pap|chap|mschap1|mschap2)(,(pap|chap|mschap1|mschap2))*$/);
+const HostUniq = z.string().regex(/^(?:0x)?(?:[0-9a-f]{2})+$/i);
+const VlanRanges = z.string().refine(
+  (value) =>
+    value.split(",").every((item) => {
+      if (!/^\d{1,4}(-\d{1,4})?$/.test(item)) return false;
+      const [start, end = start] = item.split("-").map(Number);
+      return start >= 1 && start <= end && end <= 4094;
+    }),
+  "Expected VLAN IDs or ascending ranges in 1..4094, e.g. 100-115,120",
+);
 export const pppoeTools: ToolModule = [
   // ── PPPoE Client — `/interface pppoe-client` ─────────────────────────────
   defineTool({
@@ -17,6 +31,9 @@ export const pppoeTools: ToolModule = [
       "(ADSL/VDSL/FTTH). Supports username/password, service-name, default route, peer DNS, " +
       "MTU/MRU, dial-on-demand, keepalive-timeout, and profile.",
     inputSchema: {
+      allow: AllowedMethods.optional(),
+      host_uniq: HostUniq.optional(),
+
       name: interfaceName("PPPoE client interface name, e.g. 'pppoe-out1'"),
       interface: z.string().describe("Underlying Ethernet/VLAN interface facing the ISP"),
       user: z.string().describe("PPPoE account username"),
@@ -44,6 +61,8 @@ export const pppoeTools: ToolModule = [
         .opt("password", a.password)
         .opt("service-name", a.service_name)
         .opt("ac-name", a.ac_name)
+        .opt("allow", a.allow)
+        .opt("host-uniq", a.host_uniq)
         .opt("profile", a.profile)
         .bool("add-default-route", a.add_default_route)
         .opt("default-route-distance", a.default_route_distance)
@@ -57,12 +76,12 @@ export const pppoeTools: ToolModule = [
         .flag("disabled", a.disabled)
         .build();
       const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to create PPPoE client: ${result}`;
+      if (looksLikeError(result)) return `Failed to create PPPoE client: ${redactSecrets(result)}`;
       const details = await executeMikrotikCommand(
         `/interface pppoe-client print detail where name=${quoted(a.name)}`,
         ctx,
       );
-      return `PPPoE client created successfully:\n\n${details}`;
+      return `PPPoE client created successfully:\n\n${redactSecrets(details)}`;
     },
   }),
 
@@ -86,7 +105,9 @@ export const pppoeTools: ToolModule = [
         `/interface pppoe-client print detail${whereClause(filters)}`,
         ctx,
       );
-      return isEmpty(result) ? "No PPPoE clients found." : `PPPOE CLIENTS:\n\n${result}`;
+      return isEmpty(result)
+        ? "No PPPoE clients found."
+        : `PPPOE CLIENTS:\n\n${redactSecrets(result)}`;
     },
   }),
 
@@ -108,7 +129,7 @@ export const pppoeTools: ToolModule = [
       );
       return isEmpty(result)
         ? `PPPoE client '${a.name}' not found or no status returned.`
-        : `PPPOE CLIENT STATUS (${a.name}):\n\n${result}`;
+        : `PPPOE CLIENT STATUS (${a.name}):\n\n${redactSecrets(result)}`;
     },
   }),
 
@@ -120,6 +141,9 @@ export const pppoeTools: ToolModule = [
       "Updates an existing PPPoE client (`/interface pppoe-client set [find name=...]`). " +
       "Supports `unset` to clear optional fields.",
     inputSchema: {
+      allow: AllowedMethods.optional(),
+      host_uniq: HostUniq.optional(),
+
       name: z.string().describe("Current PPPoE client name"),
       new_name: interfaceName("Optional new name").optional(),
       interface: z.string().optional(),
@@ -150,6 +174,8 @@ export const pppoeTools: ToolModule = [
         .opt("password", a.password)
         .opt("service-name", a.service_name)
         .opt("ac-name", a.ac_name)
+        .opt("allow", a.allow)
+        .opt("host-uniq", a.host_uniq)
         .opt("profile", a.profile)
         .bool("add-default-route", a.add_default_route)
         .opt("default-route-distance", a.default_route_distance)
@@ -165,14 +191,14 @@ export const pppoeTools: ToolModule = [
         .build();
       if (cmd === base) return "No updates specified.";
       const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to update PPPoE client: ${result}`;
+      if (looksLikeError(result)) return `Failed to update PPPoE client: ${redactSecrets(result)}`;
       const details = await executeMikrotikCommand(
         `/interface pppoe-client print detail where name=${quoted(a.new_name ?? a.name)}`,
         ctx,
       );
       return isEmpty(details)
         ? `PPPoE client '${a.name}' not found.`
-        : `PPPoE client updated successfully:\n\n${details}`;
+        : `PPPoE client updated successfully:\n\n${redactSecrets(details)}`;
     },
   }),
 
@@ -193,7 +219,7 @@ export const pppoeTools: ToolModule = [
         `/interface pppoe-client remove [find name=${quoted(a.name)}]`,
         ctx,
       );
-      if (looksLikeError(result)) return `Failed to remove PPPoE client: ${result}`;
+      if (looksLikeError(result)) return `Failed to remove PPPoE client: ${redactSecrets(result)}`;
       return `PPPoE client '${a.name}' removed successfully.`;
     },
   }),
@@ -207,6 +233,11 @@ export const pppoeTools: ToolModule = [
       "Creates a PPPoE server listener on an interface (`/interface pppoe-server server add`) " +
       "to accept PPPoE subscriber connections (ISP / access concentrator).",
     inputSchema: {
+      accept_empty_service: z.boolean().optional(),
+      accept_untagged: z.boolean().optional(),
+      pado_delay: z.number().int().min(0).optional(),
+      pppoe_over_vlan_range: VlanRanges.optional(),
+
       service_name: z.string().describe("PPPoE service name"),
       interface: z.string().describe("Interface on which to listen for PPPoE discovery"),
       default_profile: z.string().optional().describe("PPP profile for incoming sessions"),
@@ -232,6 +263,10 @@ export const pppoeTools: ToolModule = [
         .opt("max-mru", a.max_mru)
         .opt("mrru", a.mrru)
         .opt("keepalive-timeout", a.keepalive_timeout)
+        .bool("accept-empty-service", a.accept_empty_service)
+        .bool("accept-untagged", a.accept_untagged)
+        .opt("pado-delay", a.pado_delay)
+        .opt("pppoe-over-vlan-range", a.pppoe_over_vlan_range)
         .opt("max-sessions", a.max_sessions)
         .bool("one-session-per-host", a.one_session_per_host)
         .opt("authentication", a.authentication)
@@ -281,6 +316,11 @@ export const pppoeTools: ToolModule = [
     description:
       "Updates a PPPoE server instance (`/interface pppoe-server server set [find service-name=...]`).",
     inputSchema: {
+      accept_empty_service: z.boolean().optional(),
+      accept_untagged: z.boolean().optional(),
+      pado_delay: z.number().int().min(0).optional(),
+      pppoe_over_vlan_range: VlanRanges.optional(),
+
       service_name: z.string().describe("Current service-name"),
       new_service_name: z.string().optional(),
       interface: z.string().optional(),
@@ -306,6 +346,10 @@ export const pppoeTools: ToolModule = [
         .opt("max-mru", a.max_mru)
         .opt("mrru", a.mrru)
         .opt("keepalive-timeout", a.keepalive_timeout)
+        .bool("accept-empty-service", a.accept_empty_service)
+        .bool("accept-untagged", a.accept_untagged)
+        .opt("pado-delay", a.pado_delay)
+        .opt("pppoe-over-vlan-range", a.pppoe_over_vlan_range)
         .opt("max-sessions", a.max_sessions)
         .bool("one-session-per-host", a.one_session_per_host)
         .opt("authentication", a.authentication)

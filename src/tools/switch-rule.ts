@@ -36,6 +36,7 @@ interface SwitchRuleArgs {
   vlan_id?: string;
   vlan_priority?: string;
   dscp?: string;
+  traffic_class?: number;
   flow_label?: string;
   new_dst_ports?: string;
   new_vlan_id?: string;
@@ -79,6 +80,7 @@ async function updateSwitchRule(
   put("vlan-id", a.vlan_id);
   put("vlan-priority", a.vlan_priority);
   put("dscp", a.dscp);
+  put("traffic-class", a.traffic_class?.toString());
   put("flow-label", a.flow_label);
   put("new-dst-ports", a.new_dst_ports);
   put("new-vlan-id", a.new_vlan_id);
@@ -145,6 +147,7 @@ export const switchRuleTools: ToolModule = [
       vlan_id: z.string().optional(),
       vlan_priority: z.string().optional(),
       dscp: z.string().optional(),
+      traffic_class: z.number().int().min(0).max(255).optional(),
       flow_label: z.string().optional().describe("IPv6 flow label"),
       new_dst_ports: z
         .string()
@@ -178,6 +181,7 @@ export const switchRuleTools: ToolModule = [
         .opt("vlan-id", a.vlan_id)
         .opt("vlan-priority", a.vlan_priority)
         .opt("dscp", a.dscp)
+        .opt("traffic-class", a.traffic_class)
         .opt("flow-label", a.flow_label)
         .opt("new-dst-ports", a.new_dst_ports)
         .opt("new-vlan-id", a.new_vlan_id)
@@ -292,6 +296,7 @@ export const switchRuleTools: ToolModule = [
       vlan_id: z.string().optional(),
       vlan_priority: z.string().optional(),
       dscp: z.string().optional(),
+      traffic_class: z.number().int().min(0).max(255).optional(),
       flow_label: z.string().optional(),
       new_dst_ports: z.string().optional(),
       new_vlan_id: z.string().optional(),

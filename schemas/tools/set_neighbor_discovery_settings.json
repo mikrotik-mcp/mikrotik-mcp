@@ -3,6 +3,23 @@
   "title": "set_neighbor_discovery_settings",
   "type": "object",
   "properties": {
+    "add_dns_entries_suffix": {
+      "type": "string",
+      "minLength": 1
+    },
+    "discover_interval": {
+      "type": "string",
+      "minLength": 1
+    },
+    "add_dns_entries": {
+      "type": "boolean"
+    },
+    "dying_gasp": {
+      "type": "boolean"
+    },
+    "lldp_med": {
+      "type": "boolean"
+    },
     "discover_interface_list": {
       "description": "Interface-list to run discovery on, e.g. \"all\", \"LAN\", \"none\".",
       "type": "string"

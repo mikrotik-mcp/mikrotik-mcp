@@ -3,6 +3,29 @@
   "title": "update_dot1x_server",
   "type": "object",
   "properties": {
+    "interface": {
+      "type": "string",
+      "minLength": 1
+    },
+    "auth_timeout": {
+      "type": "string",
+      "minLength": 1
+    },
+    "retrans_timeout": {
+      "type": "string",
+      "minLength": 1
+    },
+    "radius_mac_format": {
+      "type": "string",
+      "enum": [
+        "XX-XX-XX-XX-XX-XX",
+        "XX:XX:XX:XX:XX:XX",
+        "XXXXXXXXXXXX",
+        "xx-xx-xx-xx-xx-xx",
+        "xx:xx:xx:xx:xx:xx",
+        "xxxxxxxxxxxx"
+      ]
+    },
     "unset": {
       "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
       "type": "array",

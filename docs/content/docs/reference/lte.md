@@ -43,6 +43,10 @@ Updates an LTE/5G interface (`/interface lte set [find name=...]`) — APN profi
 
 | Parameter       | Required | Definition                                                                                                                                                                                                                                                   |
 | --------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `nr_band`       | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `sms_read`      | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `operator`      | No       | Operator MCC and MNC, preserving leading zeros `{"type":"string","pattern":"^\\d{5,6}$"}`                                                                                                                                                                    |
+| `sms_protocol`  | No       | `{"type":"string","enum":["mbim","at","qmi","auto"]}`                                                                                                                                                                                                        |
 | `name`          | Yes      | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `master`        | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
 | `apn_profile`   | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
@@ -70,19 +74,23 @@ No tool-specific parameters.
 
 Creates an LTE APN profile (`/interface lte apn add`) with APN name, authentication, IP type (ipv4/ipv6/ipv4-ipv6), default route, and passthrough options.
 
-| Parameter                | Required | Definition                                                    |
-| ------------------------ | -------- | ------------------------------------------------------------- |
-| `name`                   | Yes      | Profile name `{"type":"string"}`                              |
-| `apn`                    | Yes      | Carrier APN string, e.g. 'internet' `{"type":"string"}`       |
-| `authentication`         | No       | `{"type":"string","enum":["none","pap","chap"]}`              |
-| `user`                   | No       | `{"type":"string"}`                                           |
-| `password`               | No       | `{"type":"string"}`                                           |
-| `ip_type`                | No       | `{"type":"string","enum":["auto","ipv4","ipv6","ipv4-ipv6"]}` |
-| `add_default_route`      | No       | `{"default":true,"type":"boolean"}`                           |
-| `default_route_distance` | No       | `{"type":"integer","minimum":1,"maximum":255}`                |
-| `use_peer_dns`           | No       | `{"default":true,"type":"boolean"}`                           |
-| `passthrough_interface`  | No       | `{"type":"string"}`                                           |
-| `comment`                | No       | `{"type":"string"}`                                           |
+| Parameter                 | Required | Definition                                                                                                                                                               |
+| ------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ipv6_interface`          | No       | `{"type":"string","minLength":1}`                                                                                                                                        |
+| `use_network_apn`         | No       | `{"type":"boolean"}`                                                                                                                                                     |
+| `passthrough_mac`         | No       | `{"anyOf":[{"type":"string","format":"mac","pattern":"^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$\|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"},{"type":"string","enum":["static","auto"]}]}` |
+| `passthrough_subnet_size` | No       | `{"anyOf":[{"type":"string","const":"auto"},{"type":"integer","minimum":16,"maximum":32}]}`                                                                              |
+| `name`                    | Yes      | Profile name `{"type":"string"}`                                                                                                                                         |
+| `apn`                     | Yes      | Carrier APN string, e.g. 'internet' `{"type":"string"}`                                                                                                                  |
+| `authentication`          | No       | `{"type":"string","enum":["none","pap","chap"]}`                                                                                                                         |
+| `user`                    | No       | `{"type":"string"}`                                                                                                                                                      |
+| `password`                | No       | `{"type":"string"}`                                                                                                                                                      |
+| `ip_type`                 | No       | `{"type":"string","enum":["auto","ipv4","ipv6"]}`                                                                                                                        |
+| `add_default_route`       | No       | `{"default":true,"type":"boolean"}`                                                                                                                                      |
+| `default_route_distance`  | No       | `{"type":"integer","minimum":1,"maximum":255}`                                                                                                                           |
+| `use_peer_dns`            | No       | `{"default":true,"type":"boolean"}`                                                                                                                                      |
+| `passthrough_interface`   | No       | `{"type":"string"}`                                                                                                                                                      |
+| `comment`                 | No       | `{"type":"string"}`                                                                                                                                                      |
 
 ## remove_lte_apn_profile
 

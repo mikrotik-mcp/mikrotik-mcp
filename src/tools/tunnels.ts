@@ -14,7 +14,7 @@ import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/
 import type { ToolModule } from "../core/registry";
 import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
 
-import { Arp, DontFragment, TunnelDscp, bridgePortFields, eoipOptions } from "./_tunnel-options";
+import { Arp, DontFragment, TunnelDscp, bridgePortFields, eoipOptions } from "./_interface-options";
 
 const VtepsIpVersion = z.enum(["ipv4", "ipv6"]);
 

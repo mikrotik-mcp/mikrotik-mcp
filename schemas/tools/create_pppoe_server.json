@@ -3,6 +3,20 @@
   "title": "create_pppoe_server",
   "type": "object",
   "properties": {
+    "accept_empty_service": {
+      "type": "boolean"
+    },
+    "accept_untagged": {
+      "type": "boolean"
+    },
+    "pado_delay": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "pppoe_over_vlan_range": {
+      "type": "string"
+    },
     "service_name": {
       "type": "string",
       "description": "PPPoE service name"

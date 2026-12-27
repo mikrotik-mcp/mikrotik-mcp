@@ -3,6 +3,9 @@
   "title": "create_vlan_interface",
   "type": "object",
   "properties": {
+    "arp_accept": {
+      "type": "boolean"
+    },
     "mvrp": {
       "type": "boolean"
     },

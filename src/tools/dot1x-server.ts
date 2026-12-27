@@ -17,6 +17,15 @@ import {
 const AuthTypes = z.enum(["dot1x", "mac-auth", "dot1x,mac-auth"]);
 const MacAuthMode = z.enum(["mac-as-username", "mac-as-username-and-password"]);
 
+const RadiusMacFormat = z.enum([
+  "XX-XX-XX-XX-XX-XX",
+  "XX:XX:XX:XX:XX:XX",
+  "XXXXXXXXXXXX",
+  "xx-xx-xx-xx-xx-xx",
+  "xx:xx:xx:xx:xx:xx",
+  "xxxxxxxxxxxx",
+]);
+
 export const dot1xServerTools: ToolModule = [
   defineTool({
     name: "add_dot1x_server",
@@ -38,6 +47,10 @@ export const dot1xServerTools: ToolModule = [
       "        unreachable (number, or 'none').\n" +
       "    interim_update: RADIUS interim-accounting update interval, e.g. '5m' or '0s'.",
     inputSchema: {
+      auth_timeout: z.string().trim().min(1).optional(),
+      retrans_timeout: z.string().trim().min(1).optional(),
+      radius_mac_format: RadiusMacFormat.optional(),
+
       interface: z.string(),
       auth_types: AuthTypes.optional(),
       accounting: z.boolean().optional(),
@@ -60,6 +73,9 @@ export const dot1xServerTools: ToolModule = [
         .opt("auth-types", a.auth_types)
         .bool("accounting", a.accounting)
         .opt("interim-update", a.interim_update)
+        .opt("auth-timeout", a.auth_timeout)
+        .opt("retrans-timeout", a.retrans_timeout)
+        .opt("radius-mac-format", a.radius_mac_format)
         .opt("mac-auth-mode", a.mac_auth_mode)
         .opt("guest-vlan-id", a.guest_vlan_id)
         .opt("reject-vlan-id", a.reject_vlan_id)
@@ -153,6 +169,12 @@ export const dot1xServerTools: ToolModule = [
       "For creating a new entry use `add_dot1x_server`; for deletion use `remove_dot1x_server`. " +
       "Returns the updated entry's full detail after the change.",
     inputSchema: {
+      interface: z.string().trim().min(1).optional(),
+
+      auth_timeout: z.string().trim().min(1).optional(),
+      retrans_timeout: z.string().trim().min(1).optional(),
+      radius_mac_format: RadiusMacFormat.optional(),
+
       unset: unsetProperties,
       server_id: z.string().describe("Interface name or RouterOS '.id'"),
       auth_types: AuthTypes.optional(),
@@ -176,9 +198,13 @@ export const dot1xServerTools: ToolModule = [
         : `interface=${quoted(a.server_id)}`;
       const base = `/interface dot1x server set [find ${selector}]`;
       const cmd = new Cmd(base)
+        .opt("interface", a.interface)
         .opt("auth-types", a.auth_types)
         .bool("accounting", a.accounting)
         .opt("interim-update", a.interim_update)
+        .opt("auth-timeout", a.auth_timeout)
+        .opt("retrans-timeout", a.retrans_timeout)
+        .opt("radius-mac-format", a.radius_mac_format)
         .opt("mac-auth-mode", a.mac_auth_mode)
         .opt("guest-vlan-id", a.guest_vlan_id)
         .opt("reject-vlan-id", a.reject_vlan_id)
@@ -193,8 +219,10 @@ export const dot1xServerTools: ToolModule = [
 
       const result = await executeMikrotikCommand(built, ctx);
       if (looksLikeError(result)) return `Failed to update dot1x server: ${result}`;
+      const readSelector =
+        a.interface && !a.server_id.startsWith("*") ? `interface=${quoted(a.interface)}` : selector;
       const details = await executeMikrotikCommand(
-        `/interface dot1x server print detail where ${selector}`,
+        `/interface dot1x server print detail where ${readSelector}`,
         ctx,
       );
       return `Dot1x server updated successfully:\n\n${details}`;

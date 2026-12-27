@@ -65,6 +65,11 @@
     "dscp": {
       "type": "string"
     },
+    "traffic_class": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+    },
     "flow_label": {
       "description": "IPv6 flow label",
       "type": "string"

@@ -1,4 +1,6 @@
 /** MACVLAN interfaces and Detect Internet — `/interface macvlan` & `/interface detect-internet`. */
+import { Arp, bridgePortFields } from "./_interface-options";
+import { cliOptions } from "./_cli-options";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
@@ -7,6 +9,12 @@ import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/route
 import { interfaceName, mtuBytes, unsetProperties } from "../core/schema";
 
 const MacvlanMode = z.enum(["bridge", "private", "vepa"]);
+
+const macvlanOptions = cliOptions({
+  ...bridgePortFields,
+  arp: Arp,
+  "arp-timeout": z.string().trim().min(1),
+});
 
 export const macvlanTools: ToolModule = [
   // ── MACVLAN — `/interface macvlan` ───────────────────────────────────────
@@ -19,6 +27,7 @@ export const macvlanTools: ToolModule = [
       "a parent Ethernet/bridge interface an additional independent MAC address (useful for " +
       "multi-WAN DHCP clients on a single physical port or container isolation).",
     inputSchema: {
+      ...macvlanOptions.schema,
       name: interfaceName("MACVLAN interface name, e.g. 'macvlan1'"),
       interface: z.string().describe("Parent physical or bridge interface"),
       mode: MacvlanMode.default("private").describe("MACVLAN mode: private, vepa, or bridge"),
@@ -32,15 +41,15 @@ export const macvlanTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Creating MACVLAN interface: name=${a.name}, parent=${a.interface}`);
-      const cmd = new Cmd("/interface macvlan add")
+      const builder = new Cmd("/interface macvlan add")
         .set("name", a.name)
         .set("interface", a.interface)
         .set("mode", a.mode)
         .opt("mac-address", a.mac_address)
         .opt("mtu", a.mtu)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
+        .flag("disabled", a.disabled);
+      const cmd = macvlanOptions.append(builder, a).build();
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to create MACVLAN interface: ${result}`;
       const details = await executeMikrotikCommand(
@@ -77,6 +86,7 @@ export const macvlanTools: ToolModule = [
     description:
       "Updates a MACVLAN interface (`/interface macvlan set [find name=...]`). Supports `unset`.",
     inputSchema: {
+      ...macvlanOptions.schema,
       name: z.string(),
       new_name: interfaceName("Optional new name").optional(),
       interface: z.string().optional(),
@@ -90,7 +100,7 @@ export const macvlanTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info(`Updating MACVLAN interface: name=${a.name}`);
       const base = `/interface macvlan set [find name=${quoted(a.name)}]`;
-      const cmd = new Cmd(base)
+      const builder = new Cmd(base)
         .opt("name", a.new_name)
         .opt("interface", a.interface)
         .opt("mode", a.mode)
@@ -98,8 +108,8 @@ export const macvlanTools: ToolModule = [
         .opt("mtu", a.mtu)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled)
-        .unset(a.unset)
-        .build();
+        .unset(a.unset);
+      const cmd = macvlanOptions.append(builder, a).build();
       if (cmd === base) return "No updates specified.";
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to update MACVLAN interface: ${result}`;
@@ -159,6 +169,8 @@ export const macvlanTools: ToolModule = [
       "Configures `/interface detect-internet set` — set `detect_interface_list`, `lan_interface_list`, " +
       "`wan_interface_list`, or `internet_interface_list` (pass 'none' to disable).",
     inputSchema: {
+      request_interval: z.string().trim().min(1).optional(),
+
       detect_interface_list: z.string().optional().describe("Interface list to probe, or 'none'"),
       lan_interface_list: z.string().optional(),
       wan_interface_list: z.string().optional(),
@@ -167,6 +179,7 @@ export const macvlanTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info("Updating /interface detect-internet settings");
       const cmd = new Cmd("/interface detect-internet set")
+        .opt("request-interval", a.request_interval)
         .opt("detect-interface-list", a.detect_interface_list)
         .opt("lan-interface-list", a.lan_interface_list)
         .opt("wan-interface-list", a.wan_interface_list)

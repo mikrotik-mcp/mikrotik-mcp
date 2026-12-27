@@ -47,16 +47,18 @@ Enables/disables or tunes a ZeroTier instance (`/zerotier set [find name=...]`) 
 
 Joins a ZeroTier 16-hex-digit network (`/zerotier interface add`) on an existing ZeroTier instance.
 
-| Parameter       | Required | Definition                                                              |
-| --------------- | -------- | ----------------------------------------------------------------------- |
-| `name`          | Yes      | Interface name, e.g. 'zerotier1' `{"type":"string","pattern":"^\\S+$"}` |
-| `instance`      | No       | ZeroTier instance name `{"default":"zt1","type":"string"}`              |
-| `network`       | Yes      | 16-character hex ZeroTier network ID `{"type":"string"}`                |
-| `allow_default` | No       | Accept default route from ZeroTier `{"type":"boolean"}`                 |
-| `allow_global`  | No       | Accept global IP routes `{"type":"boolean"}`                            |
-| `allow_managed` | No       | Accept managed IPs and routes `{"default":true,"type":"boolean"}`       |
-| `comment`       | No       | `{"type":"string"}`                                                     |
-| `disabled`      | No       | `{"default":false,"type":"boolean"}`                                    |
+| Parameter               | Required | Definition                                                              |
+| ----------------------- | -------- | ----------------------------------------------------------------------- |
+| `arp_timeout`           | No       | `{"type":"string","minLength":1}`                                       |
+| `disable_running_check` | No       | `{"type":"boolean"}`                                                    |
+| `name`                  | Yes      | Interface name, e.g. 'zerotier1' `{"type":"string","pattern":"^\\S+$"}` |
+| `instance`              | No       | ZeroTier instance name `{"default":"zt1","type":"string"}`              |
+| `network`               | Yes      | 16-character hex ZeroTier network ID `{"type":"string"}`                |
+| `allow_default`         | No       | Accept default route from ZeroTier `{"type":"boolean"}`                 |
+| `allow_global`          | No       | Accept global IP routes `{"type":"boolean"}`                            |
+| `allow_managed`         | No       | Accept managed IPs and routes `{"default":true,"type":"boolean"}`       |
+| `comment`               | No       | `{"type":"string"}`                                                     |
+| `disabled`              | No       | `{"default":false,"type":"boolean"}`                                    |
 
 ## update_zerotier_interface
 
@@ -64,16 +66,20 @@ Joins a ZeroTier 16-hex-digit network (`/zerotier interface add`) on an existing
 
 Updates a ZeroTier network interface (`/zerotier interface set [find name=...]`). Supports `unset`.
 
-| Parameter       | Required | Definition                                                                                                                                                                                                                                                   |
-| --------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `name`          | Yes      | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `new_name`      | No       | Optional new name `{"type":"string","pattern":"^\\S+$"}`                                                                                                                                                                                                     |
-| `allow_default` | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
-| `allow_global`  | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
-| `allow_managed` | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
-| `comment`       | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `disabled`      | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
-| `unset`         | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
+| Parameter               | Required | Definition                                                                                                                                                                                                                                                   |
+| ----------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `instance`              | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `network`               | No       | `{"type":"string","pattern":"^[a-fA-F0-9]{16}$"}`                                                                                                                                                                                                            |
+| `arp_timeout`           | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `disable_running_check` | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `name`                  | Yes      | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `new_name`              | No       | Optional new name `{"type":"string","pattern":"^\\S+$"}`                                                                                                                                                                                                     |
+| `allow_default`         | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `allow_global`          | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `allow_managed`         | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `comment`               | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `disabled`              | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `unset`                 | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
 
 ## remove_zerotier_interface
 

@@ -8,7 +8,7 @@ import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/route
 import { interfaceName, mtuBytes, unsetProperties } from "../core/schema";
 
 import { cliOptions } from "./_cli-options";
-import { Arp, DontFragment, TunnelDscp, bridgePortFields } from "./_tunnel-options";
+import { Arp, DontFragment, TunnelDscp, bridgePortFields } from "./_interface-options";
 
 const eoipv6Options = cliOptions({
   ...bridgePortFields,

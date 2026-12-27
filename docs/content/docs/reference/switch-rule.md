@@ -49,6 +49,7 @@ mac_protocol: e.g. 'ip', 'arp', 'vlan', or an EtherType number.
 | `vlan_id`           | No       | `{"type":"string"}`                                                                   |
 | `vlan_priority`     | No       | `{"type":"string"}`                                                                   |
 | `dscp`              | No       | `{"type":"string"}`                                                                   |
+| `traffic_class`     | No       | `{"type":"integer","minimum":0,"maximum":255}`                                        |
 | `flow_label`        | No       | IPv6 flow label `{"type":"string"}`                                                   |
 | `new_dst_ports`     | No       | Redirect target ports; empty string drops the traffic `{"type":"string"}`             |
 | `new_vlan_id`       | No       | `{"type":"string"}`                                                                   |
@@ -108,6 +109,7 @@ Modifies an existing hardware switch ACL/redirect rule (`/interface ethernet swi
 | `vlan_id`           | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `vlan_priority`     | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `dscp`              | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `traffic_class`     | No       | `{"type":"integer","minimum":0,"maximum":255}`                                                                                                                                                                                                               |
 | `flow_label`        | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `new_dst_ports`     | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `new_vlan_id`       | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |

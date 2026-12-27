@@ -1268,3 +1268,66 @@ test("RIP accepts the passive alias and rejects conflicting or unavailable setti
   expect(issued()).not.toContain("passive=yes");
   expect(issued()).toContain("use-bfd=no");
 });
+
+test("PPPoE accepts mixed VLAN ranges, preserving zero delay and rejecting malformed ranges", async () => {
+  const base = { service_name: "lab", interface: "ether1" };
+  for (const range of ["0", "4095", "120-110", "1,", "100-102-103", "2,,3"])
+    expect(() => parse("create_pppoe_server", { ...base, pppoe_over_vlan_range: range })).toThrow();
+  await run("create_pppoe_server", {
+    ...base,
+    pppoe_over_vlan_range: "100-115,120,4094",
+    accept_untagged: false,
+    pado_delay: 0,
+  });
+  expect(issued()).toContain("pppoe-over-vlan-range=100-115,120,4094");
+  expect(issued()).toContain("accept-untagged=no");
+  expect(issued()).toContain("pado-delay=0");
+  expect(() => parse("update_pppoe_client", { name: "wan", host_uniq: "not-hex" })).toThrow();
+  await run("update_pppoe_client", { name: "wan", host_uniq: "00ff", allow: "chap,mschap2" });
+  expect(issued()).toContain("allow=chap,mschap2 host-uniq=00ff");
+});
+
+test("802.1X updates keep stable IDs and read back moved interfaces", async () => {
+  await run("update_dot1x_server", {
+    server_id: "ether1",
+    interface: "ether2",
+    auth_timeout: "1m",
+    retrans_timeout: "10s",
+    radius_mac_format: "xx-xx-xx-xx-xx-xx",
+  });
+  expect(issued()).toContain('set [find interface="ether1"] interface=ether2');
+  expect(issued()).toContain('print detail where interface="ether2"');
+  expect(issued()).toContain("radius-mac-format=xx-xx-xx-xx-xx-xx");
+  await run("update_dot1x_client", { client_id: "*A", interface: "ether3" });
+  expect(issued()).toContain('print detail where .id="*A"');
+});
+
+test("LACP user key uses the upper ten bits and requires 802.3ad", async () => {
+  const base = { name: "bond0", slaves: "ether1,ether2" };
+  expect(() => parse("create_bonding_interface", { ...base, lacp_user_key: 1024 })).toThrow();
+  await run("create_bonding_interface", { ...base, mode: "active-backup", lacp_user_key: 0 });
+  expect(command).not.toHaveBeenCalled();
+  await run("create_bonding_interface", { ...base, lacp_user_key: 0 });
+  expect(issued()).toContain("lacp-user-key=0");
+});
+
+test("LTE validates passthrough sizes and preserves leading zeroes of operator codes", async () => {
+  const base = { name: "apn1", apn: "example" };
+  expect(() => parse("create_lte_apn_profile", { ...base, passthrough_subnet_size: 15 })).toThrow();
+  expect(() => parse("create_lte_apn_profile", { ...base, ip_type: "ipv4-ipv6" })).toThrow();
+  await run("create_lte_apn_profile", {
+    ...base,
+    passthrough_subnet_size: 32,
+    use_network_apn: false,
+  });
+  expect(issued()).toContain("passthrough-subnet-size=32");
+  command.mockResolvedValueOnce("").mockResolvedValueOnce('name=lte1 pin="4321"');
+  const result = await run("update_lte_interface", {
+    name: "lte1",
+    operator: "00101",
+    sms_read: false,
+  });
+  expect(issued()).toContain("operator=00101");
+  expect(issued()).toContain("sms-read=no");
+  expect(result).not.toContain("4321");
+});

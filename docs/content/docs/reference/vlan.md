@@ -19,6 +19,7 @@ Creates an 802.1Q VLAN sub-interface (`/interface vlan`) on a specified parent p
 
 | Parameter                    | Required | Definition                                                                                                       |
 | ---------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------- |
+| `arp_accept`                 | No       | `{"type":"boolean"}`                                                                                             |
 | `mvrp`                       | No       | `{"type":"boolean"}`                                                                                             |
 | `name`                       | Yes      | Name for the new VLAN interface, e.g. 'vlan100' `{"type":"string","pattern":"^\\S+$"}`                           |
 | `vlan_id`                    | Yes      | 802.1Q VLAN ID (1-4094) `{"type":"integer","minimum":1,"maximum":4094}`                                          |
@@ -65,6 +66,7 @@ Modifies properties of an existing VLAN sub-interface (`/interface vlan set [fin
 
 | Parameter                    | Required | Definition                                                                                                                                                                                                                                                   |
 | ---------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `arp_accept`                 | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 | `mvrp`                       | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 | `unset`                      | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
 | `name`                       | Yes      | Current name of the VLAN interface to update `{"type":"string"}`                                                                                                                                                                                             |

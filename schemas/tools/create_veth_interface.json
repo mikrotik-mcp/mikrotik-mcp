@@ -3,6 +3,19 @@
   "title": "create_veth_interface",
   "type": "object",
   "properties": {
+    "dhcp": {
+      "type": "boolean"
+    },
+    "mac_address": {
+      "type": "string",
+      "format": "mac",
+      "pattern": "^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+    },
+    "container_mac_address": {
+      "type": "string",
+      "format": "mac",
+      "pattern": "^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+    },
     "name": {
       "type": "string",
       "pattern": "^\\S+$",

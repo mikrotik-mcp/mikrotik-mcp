@@ -374,6 +374,7 @@ export const interfaceTools: ToolModule = [
       comment: z.string().optional(),
       new_name: interfaceName("New unique interface name").optional(),
       mtu: mtuBytes().optional(),
+      l2mtu: mtuBytes().optional(),
     },
     async handler(a, ctx) {
       if (!a.confirm) return "Error: Confirm this change first.";
@@ -385,6 +386,7 @@ export const interfaceTools: ToolModule = [
       if (a.comment !== undefined) cmd.set("comment", a.comment);
       if (a.new_name !== undefined) cmd.set("name", a.new_name);
       if (a.mtu !== undefined) cmd.set("mtu", a.mtu);
+      cmd.opt("l2mtu", a.l2mtu);
       cmd.unset(a.unset);
       if (cmd.build() === before) return "Error: No changes requested.";
       const count = new Cmd("/interface print count-only where").set("name", a.name).build();

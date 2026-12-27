@@ -3,6 +3,29 @@
   "title": "update_macvlan_interface",
   "type": "object",
   "properties": {
+    "arp_accept": {
+      "type": "boolean"
+    },
+    "loop_protect": {
+      "type": "string",
+      "enum": ["default", "off", "on"]
+    },
+    "loop_protect_send_interval": {
+      "type": "string",
+      "minLength": 1
+    },
+    "loop_protect_disable_time": {
+      "type": "string",
+      "minLength": 1
+    },
+    "arp": {
+      "type": "string",
+      "enum": ["disabled", "enabled", "local-proxy-arp", "proxy-arp", "reply-only"]
+    },
+    "arp_timeout": {
+      "type": "string",
+      "minLength": 1
+    },
     "name": {
       "type": "string"
     },

@@ -1,4 +1,5 @@
 /** Link Aggregation / Bonding — `/interface bonding`. */
+import { Arp } from "./_interface-options";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
@@ -17,6 +18,7 @@ const BondingMode = z.enum([
 ]);
 
 const lacpOptions = {
+  lacp_user_key: z.number().int().min(0).max(1023).optional(),
   esi: z
     .string()
     .regex(/^(?:[0-9a-f]{2}:){9}[0-9a-f]{2}$/i)
@@ -39,6 +41,9 @@ export const bondingTools: ToolModule = [
       "Creates an Ethernet link-aggregation / bonding interface (`/interface bonding add`) — " +
       "supports 802.3ad (LACP), active-backup, balance-rr, balance-xor, broadcast, balance-tlb, and balance-alb.",
     inputSchema: {
+      arp_timeout: z.string().trim().min(1).optional(),
+      arp: Arp.optional(),
+
       ...lacpOptions,
       lacp_mode: z.enum(["passive", "active"]).optional(),
       lacp_system_id: z.mac().optional(),
@@ -67,14 +72,21 @@ export const bondingTools: ToolModule = [
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
-      if (a.mode && a.mode !== "802.3ad" && (a.esi || a.lacp_strict !== undefined))
-        return "Error: ESI and lacp_strict require 802.3ad.";
+      if (
+        a.mode &&
+        a.mode !== "802.3ad" &&
+        (a.esi || a.lacp_strict !== undefined || a.lacp_user_key !== undefined)
+      )
+        return "Error: ESI, lacp_strict and lacp_user_key require 802.3ad.";
       ctx.info(`Creating bonding interface: name=${a.name}, slaves=${a.slaves}, mode=${a.mode}`);
       const cmd = new Cmd("/interface bonding add")
         .set("name", a.name)
         .set("slaves", a.slaves)
         .set("mode", a.mode)
         .opt("transmit-hash-policy", a.transmit_hash_policy)
+        .opt("arp-timeout", a.arp_timeout)
+        .opt("arp", a.arp)
+        .opt("lacp-user-key", a.lacp_user_key)
         .opt("lacp-rate", a.lacp_rate)
         .opt("link-monitoring", a.link_monitoring)
         .opt("mii-interval", a.mii_interval)
@@ -154,6 +166,9 @@ export const bondingTools: ToolModule = [
     description:
       "Modifies an existing bonding interface (`/interface bonding set [find name=...]`). Supports `unset`.",
     inputSchema: {
+      arp_timeout: z.string().trim().min(1).optional(),
+      arp: Arp.optional(),
+
       ...lacpOptions,
       lacp_mode: z.enum(["passive", "active"]).optional(),
       lacp_system_id: z.mac().optional(),
@@ -183,8 +198,12 @@ export const bondingTools: ToolModule = [
       unset: unsetProperties,
     },
     async handler(a, ctx) {
-      if (a.mode && a.mode !== "802.3ad" && (a.esi || a.lacp_strict !== undefined))
-        return "Error: ESI and lacp_strict require 802.3ad.";
+      if (
+        a.mode &&
+        a.mode !== "802.3ad" &&
+        (a.esi || a.lacp_strict !== undefined || a.lacp_user_key !== undefined)
+      )
+        return "Error: ESI, lacp_strict and lacp_user_key require 802.3ad.";
       ctx.info(`Updating bonding interface: name=${a.name}`);
       const base = `/interface bonding set [find name=${quoted(a.name)}]`;
       const cmd = new Cmd(base)
@@ -192,6 +211,9 @@ export const bondingTools: ToolModule = [
         .opt("slaves", a.slaves)
         .opt("mode", a.mode)
         .opt("transmit-hash-policy", a.transmit_hash_policy)
+        .opt("arp-timeout", a.arp_timeout)
+        .opt("arp", a.arp)
+        .opt("lacp-user-key", a.lacp_user_key)
         .opt("lacp-rate", a.lacp_rate)
         .opt("link-monitoring", a.link_monitoring)
         .opt("mii-interval", a.mii_interval)

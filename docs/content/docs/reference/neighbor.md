@@ -40,6 +40,11 @@ Updates the global neighbor-discovery configuration (`/ip neighbor discovery-set
 
 | Parameter                  | Required | Definition                                                                                                                  |
 | -------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `add_dns_entries_suffix`   | No       | `{"type":"string","minLength":1}`                                                                                           |
+| `discover_interval`        | No       | `{"type":"string","minLength":1}`                                                                                           |
+| `add_dns_entries`          | No       | `{"type":"boolean"}`                                                                                                        |
+| `dying_gasp`               | No       | `{"type":"boolean"}`                                                                                                        |
+| `lldp_med`                 | No       | `{"type":"boolean"}`                                                                                                        |
 | `discover_interface_list`  | No       | Interface-list to run discovery on, e.g. "all", "LAN", "none". `{"type":"string"}`                                          |
 | `mode`                     | No       | Whether the router transmits and/or receives discovery frames. `{"type":"string","enum":["tx-only","rx-only","tx-and-rx"]}` |
 | `cdp_version`              | No       | `{"type":"string","enum":["1","2","auto"]}`                                                                                 |

@@ -3,6 +3,21 @@
   "title": "update_zerotier_interface",
   "type": "object",
   "properties": {
+    "instance": {
+      "type": "string",
+      "minLength": 1
+    },
+    "network": {
+      "type": "string",
+      "pattern": "^[a-fA-F0-9]{16}$"
+    },
+    "arp_timeout": {
+      "type": "string",
+      "minLength": 1
+    },
+    "disable_running_check": {
+      "type": "boolean"
+    },
     "name": {
       "type": "string"
     },

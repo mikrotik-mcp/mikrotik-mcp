@@ -3,6 +3,22 @@
   "title": "update_lte_interface",
   "type": "object",
   "properties": {
+    "nr_band": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sms_read": {
+      "type": "boolean"
+    },
+    "operator": {
+      "type": "string",
+      "pattern": "^\\d{5,6}$",
+      "description": "Operator MCC and MNC, preserving leading zeros"
+    },
+    "sms_protocol": {
+      "type": "string",
+      "enum": ["mbim", "at", "qmi", "auto"]
+    },
     "name": {
       "type": "string"
     },

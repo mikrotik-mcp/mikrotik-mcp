@@ -3,6 +3,10 @@
   "title": "update_detect_internet",
   "type": "object",
   "properties": {
+    "request_interval": {
+      "type": "string",
+      "minLength": 1
+    },
     "detect_interface_list": {
       "description": "Interface list to probe, or 'none'",
       "type": "string"
