@@ -84,18 +84,26 @@ export const systemLoggingTools: ToolModule = [
       " `rule_id` is the `.id` value returned by `list_logging_rules` (e.g. `'*1'`)." +
       " To remove a logging action (physical destination) instead use `remove_logging_action`.",
     inputSchema: {
-      rule_id: z.string().describe("Internal .id of the logging rule, e.g. '*1'"),
+      expected_action: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Require the rule to still route to this exact action"),
+      rule_id: z
+        .string()
+        .regex(/^\*[0-9A-Fa-f]+$/)
+        .describe("Internal .id of the logging rule, e.g. '*1'"),
     },
     async handler(a, ctx) {
       ctx.info(`Removing logging rule: rule_id=${a.rule_id}`);
-      const count = await executeMikrotikCommand(
-        `/system logging print count-only where .id=${quoted(a.rule_id)}`,
-        ctx,
-      );
-      if (count.trim() === "0") return `Logging rule '${a.rule_id}' not found.`;
-
+      const match = new Cmd("where").set(".id", a.rule_id);
+      if (a.expected_action) match.raw("and").set("action", a.expected_action);
+      const check = new Cmd("/system logging print count-only").raw(match.build()).build();
+      const count = (await executeMikrotikCommand(check, ctx)).trim();
+      if (count === "0") return "Error: Logging rule not found or action changed.";
+      if (count !== "1") return "Error: Could not verify the selected rule.";
       const result = await executeMikrotikCommand(
-        `/system logging remove [find .id=${quoted(a.rule_id)}]`,
+        new Cmd("/system logging remove").raw(`[find ${match.build()}]`).build(),
         ctx,
       );
       if (looksLikeError(result)) return `Failed to remove logging rule: ${result}`;
@@ -215,28 +223,89 @@ export const systemLoggingTools: ToolModule = [
     title: "List System Logging Actions",
     annotations: READ,
     description:
-      "Lists system logging actions (`/system logging action print`), optionally filtered by partial name match." +
+      "Lists system logging actions (`/system logging action print`), with stable .id values. Use name for exact lookup or name_filter for a partial match." +
       " Returns the named destinations available for use in logging rules — each entry shows target type (memory, disk, echo, remote, email) and its configuration." +
       " To see the topic-routing rules that reference these actions use `list_logging_rules`." +
       " Returns matching actions or a 'no actions found' message.",
     inputSchema: {
+      name: z.string().min(1).optional().describe("Exact action name, e.g. memory"),
       name_filter: z.string().optional().describe("Partial name match"),
     },
     async handler(a, ctx) {
       ctx.info("Listing logging actions");
-      const filters: string[] = [];
-      if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
-
+      if (a.name && a.name_filter) return "Error: Choose name or name_filter.";
+      const query = new Cmd("/system logging action print as-value");
+      if (a.name) query.raw("where").set("name", a.name);
+      if (a.name_filter) query.raw(`where name~${quoted(a.name_filter)}`);
+      const fields = [
+        ".id",
+        "name",
+        "target",
+        "memory-lines",
+        "memory-stop-on-full",
+        "disk-file-name",
+        "disk-file-count",
+        "disk-lines-per-file",
+        "disk-stop-on-full",
+        "remote",
+        "remote-port",
+        "src-address",
+        "bsd-syslog",
+        "syslog-facility",
+        "syslog-severity",
+        "syslog-time-format",
+        "email-to",
+        "remote-protocol",
+        "remote-log-format",
+        "vrf",
+      ];
+      const row = fields.map((key) => `"${key}=" . ($r->"${key}")`).join(' . " " . ');
       const result = await executeMikrotikCommand(
-        `/system logging action print${whereClause(filters)}`,
+        `:foreach r in=[${query.build()}] do={:put (${row})}`,
         ctx,
       );
+      if (looksLikeError(result)) return "Error: Cannot list logging actions.";
       return isEmpty(result)
         ? "No logging actions found matching the criteria."
         : `LOGGING ACTIONS:\n\n${result}`;
     },
   }),
 
+  defineTool({
+    name: "set_logging_memory_lines",
+    title: "Change memory log retention",
+    annotations: DANGEROUS,
+    description:
+      "Set memory-lines for one confirmed memory action from list_logging_actions. Reducing retention can discard old log entries. Verifies the name, stable ID, target and resulting capacity.",
+    inputSchema: {
+      id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
+      name: z.string().min(1),
+      memory_lines: z.number().int().min(1).max(65535),
+      confirm: z.boolean(),
+    },
+    async handler(a, ctx) {
+      if (!a.confirm) return "Error: Explicit confirmation required.";
+      const match = new Cmd("where target=memory and")
+        .set(".id", a.id)
+        .raw("and")
+        .set("name", a.name);
+      const check = new Cmd("/system logging action print count-only").raw(match.build());
+      if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+        return "Error: Memory action missing or changed.";
+      const edit = new Cmd("/system logging action set")
+        .raw(`[find ${match.build()}]`)
+        .set("memory-lines", a.memory_lines);
+      if (looksLikeError(await executeMikrotikCommand(edit.build(), ctx)))
+        return "Error: RouterOS rejected the retention change.";
+      const read = new Cmd(
+        `:foreach r in=[/system logging action print as-value ${match.build()}] do={:put ($r->"memory-lines")}`,
+      );
+      const lines = (await executeMikrotikCommand(read.build(), ctx)).trim();
+      if (lines !== String(a.memory_lines))
+        return "Error: Retention change unconfirmed. Refresh list_logging_actions.";
+      return `.id=${a.id} name=${a.name} target=memory memory-lines=${lines}`;
+    },
+  }),
   defineTool({
     name: "remove_logging_action",
     title: "Remove System Logging Action",

@@ -3,6 +3,11 @@
   "title": "list_logging_actions",
   "type": "object",
   "properties": {
+    "name": {
+      "description": "Exact action name, e.g. memory",
+      "type": "string",
+      "minLength": 1
+    },
     "name_filter": {
       "description": "Partial name match",
       "type": "string"

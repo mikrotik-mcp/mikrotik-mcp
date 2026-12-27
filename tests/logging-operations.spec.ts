@@ -88,3 +88,42 @@ test("alphanumeric fixture requires a frozen buffer and a single literal test fi
     }
   }
 });
+
+test("logging actions expose stable IDs and exact matches without proplist", async () => {
+  command.mockResolvedValueOnce(".id=*A name=memory");
+  expect(await run("list_logging_actions", { name: "memory" })).toContain(".id=*A");
+  const query = command.mock.calls[0][0];
+  expect(query).toContain("as-value where name=memory]");
+  expect(query).toContain('$r->".id"');
+  expect(query).not.toContain("proplist");
+  command.mockResolvedValueOnce("");
+  await run("list_logging_actions", { name_filter: "mem" });
+  expect(command.mock.calls[1][0]).toContain('name~"mem"');
+});
+
+test("memory retention checks the selected action and reads back the new value", async () => {
+  const name = "set_logging_memory_lines";
+  const input = { id: "*A", name: "memory", memory_lines: 2000, confirm: true };
+  command
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("2000");
+  expect(await run(name, input)).toMatch(/^Error/);
+  expect(command).toHaveBeenCalledOnce();
+  expect(await run(name, input)).toContain("memory-lines=2000");
+  for (const [q] of command.mock.calls)
+    expect(q).toContain("target=memory and .id=*A and name=memory");
+  expect(command.mock.calls[2][0]).toContain("memory-lines=2000");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("1000");
+  expect(await run(name, input)).toContain("unconfirmed");
+});
+
+test("removal fails closed when the rule cannot be verified", async () => {
+  command.mockResolvedValueOnce("failure: denied");
+  expect(await run("remove_logging_rule", { rule_id: "*A", expected_action: "memory" })).toMatch(
+    /^Error/,
+  );
+  expect(command).toHaveBeenCalledOnce();
+  expect(command.mock.calls[0][0]).toContain("where .id=*A and action=memory");
+});

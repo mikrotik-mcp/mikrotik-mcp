@@ -2738,6 +2738,7 @@
         "remove_logging_rule",
         "add_logging_action",
         "list_logging_actions",
+        "set_logging_memory_lines",
         "remove_logging_action",
         "update_logging_rule",
         "reset_diagnostic_log_fixture"
@@ -15308,6 +15309,14 @@
         "visibility": ["model", "app"],
         "automatic": true
       }
+    },
+    {
+      "name": "set_logging_memory_lines",
+      "module": "logging",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
     },
     {
       "name": "remove_logging_action",

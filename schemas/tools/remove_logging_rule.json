@@ -3,8 +3,14 @@
   "title": "remove_logging_rule",
   "type": "object",
   "properties": {
+    "expected_action": {
+      "description": "Require the rule to still route to this exact action",
+      "type": "string",
+      "minLength": 1
+    },
     "rule_id": {
       "type": "string",
+      "pattern": "^\\*[0-9A-Fa-f]+$",
       "description": "Internal .id of the logging rule, e.g. '*1'"
     }
   },

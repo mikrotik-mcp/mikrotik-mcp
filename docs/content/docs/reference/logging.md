@@ -10,6 +10,7 @@ description: "Logging rules + actions: where each topic is logged (`/system logg
 - [Remove System Logging Rule](#remove_logging_rule)
 - [Add System Logging Action](#add_logging_action)
 - [List System Logging Actions](#list_logging_actions)
+- [Change memory log retention](#set_logging_memory_lines)
 - [Remove System Logging Action](#remove_logging_action)
 - [Edit a logging rule](#update_logging_rule)
 - [Reset a synthetic log fixture](#reset_diagnostic_log_fixture)
@@ -44,9 +45,10 @@ Lists system logging rules with stable .id values (`/system logging print as-val
 
 Permanently removes a system logging rule (`/system logging remove`) by its `.id` — stops the matched topics from being routed to that action. Confirms the rule exists before deleting. `rule_id` is the `.id` value returned by `list_logging_rules` (e.g. `'*1'`). To remove a logging action (physical destination) instead use `remove_logging_action`.
 
-| Parameter | Required | Definition                                                      |
-| --------- | -------- | --------------------------------------------------------------- |
-| `rule_id` | Yes      | Internal .id of the logging rule, e.g. '*1' `{"type":"string"}` |
+| Parameter         | Required | Definition                                                                                    |
+| ----------------- | -------- | --------------------------------------------------------------------------------------------- |
+| `expected_action` | No       | Require the rule to still route to this exact action `{"type":"string","minLength":1}`        |
+| `rule_id`         | Yes      | Internal .id of the logging rule, e.g. '*1' `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}` |
 
 ## add_logging_action
 
@@ -87,11 +89,26 @@ Creates a system logging action (`/system logging action add`) defining a physic
 
 **List System Logging Actions** · Risk: **read**
 
-Lists system logging actions (`/system logging action print`), optionally filtered by partial name match. Returns the named destinations available for use in logging rules — each entry shows target type (memory, disk, echo, remote, email) and its configuration. To see the topic-routing rules that reference these actions use `list_logging_rules`. Returns matching actions or a 'no actions found' message.
+Lists system logging actions (`/system logging action print`), with stable .id values. Use name for exact lookup or name_filter for a partial match. Returns the named destinations available for use in logging rules — each entry shows target type (memory, disk, echo, remote, email) and its configuration. To see the topic-routing rules that reference these actions use `list_logging_rules`. Returns matching actions or a 'no actions found' message.
 
-| Parameter     | Required | Definition                             |
-| ------------- | -------- | -------------------------------------- |
-| `name_filter` | No       | Partial name match `{"type":"string"}` |
+| Parameter     | Required | Definition                                                       |
+| ------------- | -------- | ---------------------------------------------------------------- |
+| `name`        | No       | Exact action name, e.g. memory `{"type":"string","minLength":1}` |
+| `name_filter` | No       | Partial name match `{"type":"string"}`                           |
+
+## set_logging_memory_lines
+
+**Change memory log retention** · Risk: **dangerous**
+
+Set memory-lines for one confirmed memory action from list_logging_actions. Reducing retention can discard old log entries. Verifies the name, stable ID, target and resulting capacity.
+
+| Parameter      | Required | Definition                                                                                                                                                                        |
+| -------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`           | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                                 |
+| `name`         | Yes      | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `memory_lines` | Yes      | `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                                  |
+| `confirm`      | Yes      | `{"type":"boolean"}`                                                                                                                                                              |
+| `reason`       | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## remove_logging_action
 

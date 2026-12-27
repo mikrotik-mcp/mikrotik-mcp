@@ -790,6 +790,9 @@ for (const path of itemActions)
   tableRoutes.set(path.slice(1).replaceAll("/", " "), "run_routeros_item_action");
 for (const path of serviceActions)
   tableRoutes.set(path.slice(1).replaceAll("/", " "), "run_routeros_service_action");
+tableRoutes.set("system logging action print", "list_logging_actions");
+tableRoutes.set("system logging action find", "list_logging_actions");
+
 export function cliToolForQuery(query: string): string | undefined {
   const q = query.trim().toLowerCase();
   if (!q.startsWith("/") || /[;\r\n]/.test(q)) return undefined;

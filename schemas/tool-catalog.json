@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.20.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1453,
+  "toolCount": 1454,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -54846,8 +54846,14 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "expected_action": {
+            "description": "Require the rule to still route to this exact action",
+            "type": "string",
+            "minLength": 1
+          },
           "rule_id": {
             "type": "string",
+            "pattern": "^\\*[0-9A-Fa-f]+$",
             "description": "Internal .id of the logging rule, e.g. '*1'"
           }
         },
@@ -54987,16 +54993,58 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Lists system logging actions (`/system logging action print`), optionally filtered by partial name match. Returns the named destinations available for use in logging rules — each entry shows target type (memory, disk, echo, remote, email) and its configuration. To see the topic-routing rules that reference these actions use `list_logging_rules`. Returns matching actions or a 'no actions found' message.",
+      "description": "Lists system logging actions (`/system logging action print`), with stable .id values. Use name for exact lookup or name_filter for a partial match. Returns the named destinations available for use in logging rules — each entry shows target type (memory, disk, echo, remote, email) and its configuration. To see the topic-routing rules that reference these actions use `list_logging_rules`. Returns matching actions or a 'no actions found' message.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "name": {
+            "description": "Exact action name, e.g. memory",
+            "type": "string",
+            "minLength": 1
+          },
           "name_filter": {
             "description": "Partial name match",
             "type": "string"
           }
         }
+      }
+    },
+    {
+      "name": "set_logging_memory_lines",
+      "title": "Change memory log retention",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Set memory-lines for one confirmed memory action from list_logging_actions. Reducing retention can discard old log entries. Verifies the name, stable ID, target and resulting capacity.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9A-Fa-f]+$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "memory_lines": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "confirm": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+          }
+        },
+        "required": ["id", "name", "memory_lines", "confirm", "reason"]
       }
     },
     {

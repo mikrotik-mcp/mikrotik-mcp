@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "set_logging_memory_lines",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^\\*[0-9A-Fa-f]+$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "memory_lines": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "confirm": {
+      "type": "boolean"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+    }
+  },
+  "required": ["id", "name", "memory_lines", "confirm", "reason"]
+}

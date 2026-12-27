@@ -1,6 +1,6 @@
 {
   "version": "7.20.0",
-  "toolCount": 1453,
+  "toolCount": 1454,
   "moduleCount": 196,
   "dashboardCount": 61,
   "modules": [
@@ -2028,6 +2028,7 @@
         "remove_logging_rule",
         "add_logging_action",
         "list_logging_actions",
+        "set_logging_memory_lines",
         "remove_logging_action",
         "update_logging_rule",
         "reset_diagnostic_log_fixture"
