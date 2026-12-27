@@ -601,6 +601,7 @@ tableRoutes.set("app setup", "prepare_routeros_app");
 tableRoutes.set("app add", "prepare_routeros_app");
 tableRoutes.set("interface lte esim esim-id", "inspect_lte_modem");
 tableRoutes.set("interface lte at-chat", "inspect_lte_modem");
+tableRoutes.set("interface ppp-client at-chat", "inspect_lte_modem");
 tableRoutes.set("redo", "apply_routeros_history_step");
 tableRoutes.set("undo", "apply_routeros_history_step");
 tableRoutes.set("system keymat-provider qkd-get-key-with-ids", "check_qkd_provider");

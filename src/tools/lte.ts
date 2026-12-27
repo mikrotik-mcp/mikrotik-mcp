@@ -283,32 +283,46 @@ export const lteTools: ToolModule = [
   defineTool({
     name: "inspect_lte_modem",
 
-    title: "Check modem signal, firmware or masked eSIM ID",
+    title: "Check LTE or serial PPP modem signal, firmware or masked LTE eSIM ID",
     annotations: READ,
     description:
-      "Read signal quality or firmware revision using one fixed modem query, or inspect only the last four digits of the EID for one LTE interface. No custom AT commands. Results vary by modem.",
+      "Select a stable interface ID. For /interface ppp-client at-chat use interface_type=ppp-client and an ID from list_serial_ppp. LTE is the default. Choose a metric or the fixed input AT+CSQ (signal) or AT+CGMR (firmware). Only LTE supports eid_suffix, which returns the last four EID digits. Results depend on modem support.",
     inputSchema: {
       id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
-      metric: z.enum(["signal", "firmware", "eid_suffix"]),
+      interface_type: z.enum(["lte", "ppp-client"]).default("lte"),
+      metric: z.enum(["signal", "firmware", "eid_suffix"]).optional(),
+      input: z.enum(["AT+CSQ", "AT+CGMR"]).optional(),
     },
     async handler(a, ctx) {
-      const check = new Cmd("/interface lte print count-only where").set(".id", a.id);
-      if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
-        return "Error: LTE interface unavailable.";
+      if ((a.input === undefined) === (a.metric === undefined))
+        return "Error: Supply exactly one of metric or input.";
+      const ppp = a.interface_type === "ppp-client";
       const eid = a.metric === "eid_suffix";
+      if (ppp && eid) return "Error: EID is only available on an LTE interface.";
+      const menu = ppp ? "/interface ppp-client" : "/interface lte";
+      const check = new Cmd(`${menu} print count-only where`).set(".id", a.id);
+      if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+        return "Error: Modem interface unavailable. Refresh the selected table.";
       const cmd = eid
         ? new Cmd("/interface lte esim esim-id").set("interface", a.id)
-        : new Cmd("/interface lte at-chat")
+        : new Cmd(`${menu} at-chat`)
             .set("number", a.id)
-            .set("input", a.metric === "signal" ? "AT+CSQ" : "AT+CGMR")
-            .bool("wait", true);
-      const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 10000 });
-      if (looksLikeError(raw) || !raw.trim()) return "Error: Modem diagnostic unavailable.";
+            .set("input", a.input === "AT+CSQ" || a.metric === "signal" ? "AT+CSQ" : "AT+CGMR")
+            .bool("wait", ppp ? undefined : true);
+      const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 10000 }).catch(() => "");
+      if (
+        looksLikeError(raw) ||
+        !raw.trim() ||
+        /^(?:output:\s*)?(?:ERROR|\+CM[ES] ERROR:.*)$/im.test(raw.trim())
+      )
+        return "Error: Modem diagnostic unavailable.";
       if (eid) {
         const digits = raw.match(/\b\d{32}\b/);
         return digits ? `EID ending in ${digits[0].slice(-4)}` : "Error: No recognizable EID.";
       }
-      return raw.replace(/\d{12,}/g, "[redacted]").slice(0, 512);
+      return redactSecrets(raw)
+        .replace(/\d{12,}/g, "[redacted]")
+        .slice(0, 512);
     },
   }),
   defineTool({

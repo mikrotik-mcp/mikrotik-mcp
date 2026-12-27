@@ -12,7 +12,7 @@ description: "Cellular LTE/5G modems, live signal monitoring, and APN profiles (
 - [Create LTE APN Profile](#create_lte_apn_profile)
 - [Remove LTE APN Profile](#remove_lte_apn_profile)
 - [Manage an existing LTE eSIM profile or modem](#manage_lte_esim)
-- [Check modem signal, firmware or masked eSIM ID](#inspect_lte_modem)
+- [Check LTE or serial PPP modem signal, firmware or masked LTE eSIM ID](#inspect_lte_modem)
 - [Provision an eSIM profile on one LTE modem](#provision_lte_profile)
 
 ## list_lte_interfaces
@@ -120,14 +120,16 @@ Activate, deactivate, rename or delete one existing profile. Refresh profiles or
 
 ## inspect_lte_modem
 
-**Check modem signal, firmware or masked eSIM ID** · Risk: **read**
+**Check LTE or serial PPP modem signal, firmware or masked LTE eSIM ID** · Risk: **read**
 
-Read signal quality or firmware revision using one fixed modem query, or inspect only the last four digits of the EID for one LTE interface. No custom AT commands. Results vary by modem.
+Select a stable interface ID. For /interface ppp-client at-chat use interface_type=ppp-client and an ID from list_serial_ppp. LTE is the default. Choose a metric or the fixed input AT+CSQ (signal) or AT+CGMR (firmware). Only LTE supports eid_suffix, which returns the last four EID digits. Results depend on modem support.
 
-| Parameter | Required | Definition                                                    |
-| --------- | -------- | ------------------------------------------------------------- |
-| `id`      | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`             |
-| `metric`  | Yes      | `{"type":"string","enum":["signal","firmware","eid_suffix"]}` |
+| Parameter        | Required | Definition                                                      |
+| ---------------- | -------- | --------------------------------------------------------------- |
+| `id`             | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`               |
+| `interface_type` | No       | `{"default":"lte","type":"string","enum":["lte","ppp-client"]}` |
+| `metric`         | No       | `{"type":"string","enum":["signal","firmware","eid_suffix"]}`   |
+| `input`          | No       | `{"type":"string","enum":["AT+CSQ","AT+CGMR"]}`                 |
 
 ## provision_lte_profile
 

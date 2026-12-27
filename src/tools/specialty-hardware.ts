@@ -1,5 +1,7 @@
 /** Specialty Interfaces & System Menus — w60g, mesh, ppp-client/server, lcd, serial-terminal, special-login, ip packing. */
 import { z } from "zod";
+import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
+import { redactSecrets } from "../utils/redact-secrets";
 import { executeMikrotikCommand } from "../core/connector";
 import {
   DANGEROUS,
@@ -361,16 +363,26 @@ export const specialtyHardwareTools: ToolModule = [
     title: "List Serial/Modem PPP Clients & Servers",
     annotations: READ,
     description:
-      "Lists dial-up / USB-modem PPP client and server interfaces (`/interface ppp-client print detail`, " +
-      "`/interface ppp-server print detail`).",
+      "List serial PPP clients and servers with stable IDs, interface state, ports, channels and public settings. Use a client ID with inspect_lte_modem and interface_type=ppp-client for signal or firmware queries.",
     async handler(_a, ctx) {
       ctx.info("Listing /interface ppp-client and /interface ppp-server");
-      const clients = await executeMikrotikCommand("/interface ppp-client print detail", ctx);
-      const servers = await executeMikrotikCommand("/interface ppp-server print detail", ctx);
-      return [
-        `PPP CLIENTS:\n\n${isEmpty(clients) ? "(none)" : clients}`,
-        `PPP SERVERS:\n\n${isEmpty(servers) ? "(none)" : servers}`,
-      ].join("\n\n");
+      const legacy = await isRouterOS6(ctx);
+      const read = async (menu: string, fields: string) => {
+        const cmd = new Cmd(`${menu} print detail show-ids`);
+        const query = legacy
+          ? legacyPrint(cmd.build(), `.id,${fields}`)
+          : cmd.set("proplist", fields).build();
+        const result = await executeMikrotikCommand(query, ctx);
+        return isEmpty(result) ? "(none)" : redactSecrets(result);
+      };
+      const common =
+        "name,disabled,running,port,profile,data-channel,max-mru,max-mtu,mrru,null-modem";
+      const clients = await read(
+        "/interface ppp-client",
+        `${common},info-channel,network-mode,apn,remote-address,add-default-route,default-route-distance,use-peer-dns,allow,dial-on-demand,keepalive-timeout`,
+      );
+      const servers = await read("/interface ppp-server", `${common},authentication,ring-count`);
+      return `PPP CLIENTS:\n\n${clients}\n\nPPP SERVERS:\n\n${servers}`;
     },
   }),
 

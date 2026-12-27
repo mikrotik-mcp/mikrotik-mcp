@@ -7,10 +7,19 @@
       "type": "string",
       "pattern": "^\\*[0-9A-Fa-f]+$"
     },
+    "interface_type": {
+      "default": "lte",
+      "type": "string",
+      "enum": ["lte", "ppp-client"]
+    },
     "metric": {
       "type": "string",
       "enum": ["signal", "firmware", "eid_suffix"]
+    },
+    "input": {
+      "type": "string",
+      "enum": ["AT+CSQ", "AT+CGMR"]
     }
   },
-  "required": ["id", "metric"]
+  "required": ["id"]
 }

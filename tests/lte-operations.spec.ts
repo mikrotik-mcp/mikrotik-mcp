@@ -1,16 +1,24 @@
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { z } from "zod";
 import type { ToolContext } from "../src/core/context";
+import { cliToolForQuery } from "../src/core/tool-search";
 import { moduleCatalog } from "../src/tools";
 
 const command = vi.hoisted(() => vi.fn<(text: string, ctx: ToolContext) => Promise<string>>());
 vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: command }));
+const router = vi.hoisted(() => ({ major: 7 }));
+vi.mock("../src/core/capability-cache", () => ({
+  getCapabilities: async () => ({ version: router }),
+}));
 const ctx: ToolContext = { device: "test", info: vi.fn(), error: vi.fn() };
 const run = async (name: string, input: Record<string, unknown> = {}) => {
   const tool = moduleCatalog.flatMap((m) => m.tools).find((t) => t.name === name)!;
   return tool.handler(z.object(tool.inputSchema ?? {}).parse(input) as never, ctx);
 };
-beforeEach(() => command.mockReset());
+beforeEach(() => {
+  command.mockReset();
+  router.major = 7;
+});
 
 test.each([
   "activate",
@@ -152,3 +160,56 @@ test("eSIM provisioning binds carrier server, confirmation and activation choice
   expect(await run(name, input)).toMatch(/^Error: Provisioning rejected/);
   expect(command).toHaveBeenCalledTimes(4);
 });
+
+test.each([
+  [{ metric: "signal" }, "AT+CSQ"],
+  [{ input: "AT+CGMR" }, "AT+CGMR"],
+] as const)("PPP modem %j binds one stable client without LTE wait", async (options, at) => {
+  expect(cliToolForQuery("/interface/ppp-client/at-chat number=*B input=AT+CSQ")).toBe(
+    "inspect_lte_modem",
+  );
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("output: OK 123456789012345");
+  const result = await run("inspect_lte_modem", {
+    id: "*B",
+    interface_type: "ppp-client",
+    ...options,
+  });
+  expect(result).toContain("[redacted]");
+  expect(command.mock.calls[0]?.[0]).toBe("/interface ppp-client print count-only where .id=*B");
+  expect(command.mock.calls[1]?.[0]).toBe(`/interface ppp-client at-chat number=*B input="${at}"`);
+  expect(command).toHaveBeenLastCalledWith(expect.anything(), ctx, { maxMs: 10000 });
+});
+
+test("modem diagnostics refuse custom commands, ambiguous inputs and unavailable devices", async () => {
+  const ppp = { id: "*B", interface_type: "ppp-client" };
+  const inspect = (args: Record<string, string>) => run("inspect_lte_modem", { ...ppp, ...args });
+  await expect(inspect({ input: "AT+OTHER" })).rejects.toThrow();
+  for (const fields of [{}, { metric: "eid_suffix" }, { input: "AT+CSQ", metric: "firmware" }])
+    expect(await run("inspect_lte_modem", { ...ppp, ...fields })).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await inspect({ metric: "signal" })).toContain("unavailable");
+  expect(command).toHaveBeenCalledTimes(1);
+  command.mockResolvedValueOnce("1").mockRejectedValueOnce(new Error("private diagnostic"));
+  expect(await inspect({ input: "AT+CSQ" })).toBe("Error: Modem diagnostic unavailable.");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("output: +CME ERROR: 10");
+  expect(await inspect({ input: "AT+CGMR" })).toBe("Error: Modem diagnostic unavailable.");
+});
+
+test.each([6, 7])(
+  "PPP inventory on v%s requests stable IDs and excludes modem secrets",
+  async (major) => {
+    router.major = major;
+    command
+      .mockResolvedValueOnce('*B name=serial1 password="private" pin=9999')
+      .mockResolvedValueOnce("");
+    const result = await run("list_serial_ppp");
+    expect(result).toContain("*B");
+    expect(result).not.toMatch(/private|9999/);
+    for (const [cmd] of command.mock.calls) {
+      expect(cmd).toContain(major === 6 ? "print as-value" : "print detail show-ids proplist=");
+      expect(cmd).toContain("data-channel");
+      expect(cmd).not.toMatch(/password|modem-init|dial-command|pin|phone/);
+    }
+  },
+);

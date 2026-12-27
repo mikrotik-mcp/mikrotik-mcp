@@ -14435,14 +14435,14 @@
     },
     {
       "name": "inspect_lte_modem",
-      "title": "Check modem signal, firmware or masked eSIM ID",
+      "title": "Check LTE or serial PPP modem signal, firmware or masked LTE eSIM ID",
       "risk": "read",
       "annotations": {
         "readOnlyHint": true,
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read signal quality or firmware revision using one fixed modem query, or inspect only the last four digits of the EID for one LTE interface. No custom AT commands. Results vary by modem.",
+      "description": "Select a stable interface ID. For /interface ppp-client at-chat use interface_type=ppp-client and an ID from list_serial_ppp. LTE is the default. Choose a metric or the fixed input AT+CSQ (signal) or AT+CGMR (firmware). Only LTE supports eid_suffix, which returns the last four EID digits. Results depend on modem support.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -14451,12 +14451,21 @@
             "type": "string",
             "pattern": "^\\*[0-9A-Fa-f]+$"
           },
+          "interface_type": {
+            "default": "lte",
+            "type": "string",
+            "enum": ["lte", "ppp-client"]
+          },
           "metric": {
             "type": "string",
             "enum": ["signal", "firmware", "eid_suffix"]
+          },
+          "input": {
+            "type": "string",
+            "enum": ["AT+CSQ", "AT+CGMR"]
           }
         },
-        "required": ["id", "metric"]
+        "required": ["id"]
       }
     },
     {
@@ -58626,7 +58635,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Lists dial-up / USB-modem PPP client and server interfaces (`/interface ppp-client print detail`, `/interface ppp-server print detail`).",
+      "description": "List serial PPP clients and servers with stable IDs, interface state, ports, channels and public settings. Use a client ID with inspect_lte_modem and interface_type=ppp-client for signal or firmware queries.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

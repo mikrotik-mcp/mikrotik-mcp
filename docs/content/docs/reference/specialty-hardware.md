@@ -95,7 +95,7 @@ No tool-specific parameters.
 
 **List Serial/Modem PPP Clients & Servers** · Risk: **read**
 
-Lists dial-up / USB-modem PPP client and server interfaces (`/interface ppp-client print detail`, `/interface ppp-server print detail`).
+List serial PPP clients and servers with stable IDs, interface state, ports, channels and public settings. Use a client ID with inspect_lte_modem and interface_type=ppp-client for signal or firmware queries.
 
 No tool-specific parameters.
 
