@@ -23841,6 +23841,17 @@
             "default": true,
             "type": "boolean"
           },
+          "allow_overwrite": {
+            "description": "Allow uploads to replace existing files on a writable rule",
+            "type": "boolean"
+          },
+          "allow_rollover": {
+            "type": "boolean"
+          },
+          "reading_window_size": {
+            "type": "string",
+            "enum": ["none", "pipelining"]
+          },
           "comment": {
             "type": "string"
           },
@@ -26919,6 +26930,14 @@
             "type": "string",
             "format": "ipv4",
             "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+          },
+          "email": {
+            "type": "string",
+            "minLength": 1
+          },
+          "routes": {
+            "type": "string",
+            "minLength": 1
           },
           "limit_uptime": {
             "type": "string",

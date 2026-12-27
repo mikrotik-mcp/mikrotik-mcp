@@ -701,15 +701,36 @@ test("create_ipsec_policy builds the requested command", async () => {
   expect(issued()).toContain("place-before=*1");
 });
 
+test("TFTP rules preserve read-only defaults and encode transfer options", async () => {
+  const rule = { req_filename: "boot", real_filename: "boot.bin" };
+  await run("add_tftp_rule", rule);
+  expect(issued()).toContain("read-only=yes");
+  expect(issued()).not.toMatch(/allow-overwrite|allow-rollover|reading-window-size/);
+  await run("add_tftp_rule", {
+    ...rule,
+    allow_overwrite: false,
+    allow_rollover: true,
+    reading_window_size: "pipelining",
+  });
+  expect(issued()).toContain(
+    "allow-overwrite=no allow-rollover=yes reading-window-size=pipelining",
+  );
+  expect(() => parse("add_tftp_rule", { ...rule, reading_window_size: 4 })).toThrow();
+});
+
 test("add_hotspot_user builds the requested command", async () => {
   command.mockResolvedValueOnce("*F");
   await run("add_hotspot_user", {
     confirm: true,
     name: "guest",
     password: "secret",
+    email: "guest@example.test",
+    routes: "192.0.2.0/24 198.51.100.1 1",
     limit_bytes_total: 1024,
   });
   expect(issued()).toContain("name=guest");
+  expect(issued()).toContain("email=guest@example.test");
+  expect(issued()).toContain('routes="192.0.2.0/24 198.51.100.1 1"');
   expect(issued()).toContain("disabled=yes");
   expect(issued()).toContain("limit-bytes-total=1024");
 });

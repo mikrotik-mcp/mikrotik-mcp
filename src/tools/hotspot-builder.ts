@@ -536,6 +536,8 @@ export const hotspotBuilderTools: ToolModule = [
       server: z.string().trim().min(1).optional(),
       mac_address: z.mac().optional(),
       address: z.ipv4().optional(),
+      email: z.string().trim().min(1).optional(),
+      routes: z.string().trim().min(1).optional(),
       limit_uptime: z.string().trim().min(1).optional(),
       limit_bytes_total: z.number().int().min(0).max(9007199254740991).optional(),
       limit_bytes_in: z.number().int().min(0).max(9007199254740991).optional(),

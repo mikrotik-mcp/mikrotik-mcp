@@ -149,6 +149,12 @@ export const ipStorageServicesTools: ToolModule = [
       ip_addresses: z.string().optional().describe("Allowed client IP/CIDR"),
       allow: z.boolean().default(true),
       read_only: z.boolean().default(true),
+      allow_overwrite: z
+        .boolean()
+        .optional()
+        .describe("Allow uploads to replace existing files on a writable rule"),
+      allow_rollover: z.boolean().optional(),
+      reading_window_size: z.enum(["none", "pipelining"]).optional(),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
     },
@@ -160,6 +166,9 @@ export const ipStorageServicesTools: ToolModule = [
         .opt("ip-addresses", a.ip_addresses)
         .bool("allow", a.allow)
         .bool("read-only", a.read_only)
+        .bool("allow-overwrite", a.allow_overwrite)
+        .bool("allow-rollover", a.allow_rollover)
+        .opt("reading-window-size", a.reading_window_size)
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)
         .build();

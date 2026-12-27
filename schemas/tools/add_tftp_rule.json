@@ -23,6 +23,17 @@
       "default": true,
       "type": "boolean"
     },
+    "allow_overwrite": {
+      "description": "Allow uploads to replace existing files on a writable rule",
+      "type": "boolean"
+    },
+    "allow_rollover": {
+      "type": "boolean"
+    },
+    "reading_window_size": {
+      "type": "string",
+      "enum": ["none", "pipelining"]
+    },
     "comment": {
       "type": "string"
     },
