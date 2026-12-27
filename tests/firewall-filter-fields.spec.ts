@@ -61,7 +61,7 @@ const fields = [
   ["icmp_options", "icmp-options", "8:0"],
   ["priority", "priority", "1"],
   ["jump_target", "jump-target", "custom-chain"],
-  ["reject_with", "reject-with", "icmp-net-unreachable"],
+  ["reject_with", "reject-with", "icmp-network-unreachable"],
   ["address_list", "address-list", "suspects"],
   ["address_list_timeout", "address-list-timeout", "1h"],
 ] as const;

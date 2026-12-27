@@ -199,6 +199,24 @@ async function updateNatRule(
   return `NAT rule updated successfully:\n\n${details}`;
 }
 
+const NatAction = z.enum([
+  "accept",
+  "add-dst-to-address-list",
+  "add-src-to-address-list",
+  "dst-nat",
+  "endpoint-independent-nat",
+  "jump",
+  "log",
+  "masquerade",
+  "netmap",
+  "passthrough",
+  "redirect",
+  "return",
+  "same",
+  "socksify",
+  "src-nat",
+]);
+
 export const firewallNatTools: ToolModule = [
   defineTool({
     name: "count_established_tcp_connections",
@@ -263,7 +281,7 @@ export const firewallNatTools: ToolModule = [
       socksify_service: z.string().trim().min(1).optional(),
 
       chain: z.string().trim().min(1).max(64).describe("Built-in or custom chain name"),
-      action: z.string(),
+      action: NatAction,
       src_address: z.string().optional(),
       dst_address: z.string().optional(),
       src_port: z.string().optional(),
@@ -600,7 +618,7 @@ export const firewallNatTools: ToolModule = [
       unset: unsetProperties,
       rule_id: z.string(),
       chain: z.string().optional(),
-      action: z.string().optional(),
+      action: NatAction.optional(),
       src_address: z.string().optional(),
       dst_address: z.string().optional(),
       src_port: z.string().optional(),

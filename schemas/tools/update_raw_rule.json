@@ -102,7 +102,18 @@
       "type": "string"
     },
     "action": {
-      "type": "string"
+      "type": "string",
+      "enum": [
+        "accept",
+        "add-dst-to-address-list",
+        "add-src-to-address-list",
+        "drop",
+        "jump",
+        "log",
+        "notrack",
+        "passthrough",
+        "return"
+      ]
     },
     "src_address": {
       "type": "string"

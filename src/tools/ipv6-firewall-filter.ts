@@ -17,6 +17,17 @@ import type { ToolContext } from "../core/context";
 import { listItemIds, ruleResolver } from "./_resolve-rule-id";
 import { executeRuleCreate, readCreatedRule } from "./_create-rule";
 
+const RejectWith = z.enum([
+  "icmp-address-unreachable",
+  "icmp-admin-prohibited",
+  "icmp-err-src-routing-header",
+  "icmp-headers-too-long",
+  "icmp-no-route",
+  "icmp-not-neighbour",
+  "icmp-port-unreachable",
+  "tcp-reset",
+]);
+
 const FilterAction = z.enum([
   "accept",
   "drop",
@@ -100,6 +111,8 @@ async function updateFilterRule(
   ctx.info(`Updating IPv6 firewall filter rule: rule_id=${a.rule_id}`);
 
   const updates: string[] = unsetFragments(a.unset);
+  if (a.reject_with === "" || updates.includes("!reject-with"))
+    return "Error: RouterOS cannot unset reject-with. Specify a replacement response.";
   // Clearable string fields: undefined -> skip, "" -> `!field`, else `field=value`.
   const put = (key: string, val: string | undefined): void => {
     if (val === undefined) return;
@@ -274,10 +287,9 @@ export const ipv6FirewallFilterTools: ToolModule = [
         .optional()
         .describe('Hash connections into buckets e.g. "both-addresses:2/0"'),
       jump_target: z.string().optional().describe("Target chain name when action=jump"),
-      reject_with: z
-        .string()
-        .optional()
-        .describe('ICMPv6 reject response when action=reject e.g. "icmp-admin-prohibited"'),
+      reject_with: RejectWith.optional().describe(
+        'ICMPv6 reject response when action=reject e.g. "icmp-admin-prohibited"',
+      ),
       address_list: z
         .string()
         .optional()
@@ -515,7 +527,9 @@ export const ipv6FirewallFilterTools: ToolModule = [
       ipsec_policy: z.string().optional(),
       per_connection_classifier: z.string().optional(),
       jump_target: z.string().optional(),
-      reject_with: z.string().optional(),
+      reject_with: RejectWith.optional().describe(
+        "Select a replacement response. RouterOS does not support clearing reject-with.",
+      ),
       address_list: z.string().optional(),
       address_list_timeout: z.string().optional(),
       comment: z.string().optional(),

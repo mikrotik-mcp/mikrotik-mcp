@@ -10,7 +10,21 @@
       "type": "string"
     },
     "action": {
-      "type": "string"
+      "type": "string",
+      "enum": [
+        "accept",
+        "arp-reply",
+        "drop",
+        "dst-nat",
+        "jump",
+        "log",
+        "mark-packet",
+        "passthrough",
+        "redirect",
+        "return",
+        "set-priority",
+        "src-nat"
+      ]
     },
     "in_bridge": {
       "type": "string",

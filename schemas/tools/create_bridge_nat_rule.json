@@ -16,7 +16,20 @@
     },
     "action": {
       "type": "string",
-      "description": "Action: 'src-nat', 'dst-nat', 'redirect', 'accept', 'drop', 'arp-reply', 'mark-packet'"
+      "enum": [
+        "accept",
+        "arp-reply",
+        "drop",
+        "dst-nat",
+        "jump",
+        "log",
+        "mark-packet",
+        "passthrough",
+        "redirect",
+        "return",
+        "set-priority",
+        "src-nat"
+      ]
     },
     "in_bridge": {
       "type": "string",

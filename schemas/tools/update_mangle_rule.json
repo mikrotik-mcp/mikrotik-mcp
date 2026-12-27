@@ -54,7 +54,30 @@
       "type": "string"
     },
     "action": {
-      "type": "string"
+      "type": "string",
+      "enum": [
+        "strip-ipv4-options",
+        "accept",
+        "add-dst-to-address-list",
+        "add-src-to-address-list",
+        "change-dscp",
+        "change-mss",
+        "change-ttl",
+        "clear-df",
+        "drop",
+        "fasttrack-connection",
+        "jump",
+        "log",
+        "mark-connection",
+        "mark-packet",
+        "mark-routing",
+        "passthrough",
+        "return",
+        "route",
+        "set-priority",
+        "sniff-pc",
+        "sniff-tzsp"
+      ]
     },
     "src_address": {
       "type": "string"

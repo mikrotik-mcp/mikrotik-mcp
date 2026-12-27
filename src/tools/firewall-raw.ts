@@ -156,6 +156,18 @@ async function updateRawRule(
   return `IPv4 firewall raw rule updated successfully:\n\n${details}`;
 }
 
+const RawAction = z.enum([
+  "accept",
+  "add-dst-to-address-list",
+  "add-src-to-address-list",
+  "drop",
+  "jump",
+  "log",
+  "notrack",
+  "passthrough",
+  "return",
+]);
+
 export const firewallRawTools: ToolModule = [
   defineTool({
     name: "create_raw_rule",
@@ -190,11 +202,7 @@ export const firewallRawTools: ToolModule = [
       ttl: z.string().trim().min(1).optional(),
 
       chain: z.string().describe("Chain: 'prerouting', 'output', or a custom chain"),
-      action: z
-        .string()
-        .describe(
-          "Action: 'drop', 'notrack', 'accept', 'jump', 'return', 'log', 'add-src-to-address-list', etc.",
-        ),
+      action: RawAction,
       src_address: z.string().optional(),
       dst_address: z.string().optional(),
       src_port: z.string().optional(),
@@ -391,7 +399,7 @@ export const firewallRawTools: ToolModule = [
       rule_id: z.string().describe('Rule ID from list_raw_rules e.g. "*1"'),
       unset: unsetProperties,
       chain: z.string().optional(),
-      action: z.string().optional(),
+      action: RawAction.optional(),
       src_address: z.string().optional(),
       dst_address: z.string().optional(),
       src_port: z.string().optional(),

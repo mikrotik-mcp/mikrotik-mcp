@@ -83,6 +83,32 @@ const bridgeMatches = cliOptions({
   "tls-host": match,
 });
 
+const BridgeFilterAction = z.enum([
+  "accept",
+  "drop",
+  "jump",
+  "log",
+  "mark-packet",
+  "passthrough",
+  "return",
+  "set-priority",
+]);
+
+const BridgeNatAction = z.enum([
+  "accept",
+  "arp-reply",
+  "drop",
+  "dst-nat",
+  "jump",
+  "log",
+  "mark-packet",
+  "passthrough",
+  "redirect",
+  "return",
+  "set-priority",
+  "src-nat",
+]);
+
 export const bridgeFirewallTools: ToolModule = [
   // ── Bridge Filter — `/interface bridge filter` ───────────────────────────
   defineTool({
@@ -94,11 +120,7 @@ export const bridgeFirewallTools: ToolModule = [
       "Ethernet frames by MAC address, MAC protocol, VLAN ID, in/out bridge or port, or IP protocol.",
     inputSchema: {
       chain: z.enum(["input", "forward", "output"]).or(z.string()).describe("Bridge filter chain"),
-      action: z
-        .string()
-        .describe(
-          "Action: 'accept', 'drop', 'jump', 'log', 'mark-packet', 'passthrough', 'return'",
-        ),
+      action: BridgeFilterAction,
       ...bridgeMatches.schema,
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
@@ -166,7 +188,7 @@ export const bridgeFirewallTools: ToolModule = [
     inputSchema: {
       rule_id: z.string().describe("Rule ID from list_bridge_filter_rules, e.g. '*1'"),
       chain: z.string().optional(),
-      action: z.string().optional(),
+      action: BridgeFilterAction.optional(),
       ...bridgeMatches.schema,
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
@@ -225,11 +247,7 @@ export const bridgeFirewallTools: ToolModule = [
       "ARP reply-only, redirect to bridge CPU, or mark-packet.",
     inputSchema: {
       chain: z.enum(["srcnat", "dstnat"]).or(z.string()),
-      action: z
-        .string()
-        .describe(
-          "Action: 'src-nat', 'dst-nat', 'redirect', 'accept', 'drop', 'arp-reply', 'mark-packet'",
-        ),
+      action: BridgeNatAction,
       ...bridgeMatches.schema,
       to_src_mac_address: z.string().optional(),
       to_dst_mac_address: z.string().optional(),
@@ -297,7 +315,7 @@ export const bridgeFirewallTools: ToolModule = [
     inputSchema: {
       rule_id: z.string(),
       chain: z.string().optional(),
-      action: z.string().optional(),
+      action: BridgeNatAction.optional(),
       ...bridgeMatches.schema,
       to_src_mac_address: z.string().optional(),
       to_dst_mac_address: z.string().optional(),

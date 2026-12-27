@@ -74,7 +74,20 @@
       "type": "string"
     },
     "action": {
-      "type": "string"
+      "type": "string",
+      "enum": [
+        "accept",
+        "drop",
+        "reject",
+        "jump",
+        "log",
+        "passthrough",
+        "return",
+        "tarpit",
+        "fasttrack-connection",
+        "add-src-to-address-list",
+        "add-dst-to-address-list"
+      ]
     },
     "src_address": {
       "type": "string"
@@ -202,7 +215,18 @@
       "type": "string"
     },
     "reject_with": {
-      "type": "string"
+      "description": "Select a replacement response. RouterOS does not support clearing reject-with.",
+      "type": "string",
+      "enum": [
+        "icmp-admin-prohibited",
+        "icmp-host-prohibited",
+        "icmp-host-unreachable",
+        "icmp-net-prohibited",
+        "icmp-network-unreachable",
+        "icmp-port-unreachable",
+        "icmp-protocol-unreachable",
+        "tcp-reset"
+      ]
     },
     "address_list": {
       "type": "string"

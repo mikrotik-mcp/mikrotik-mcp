@@ -233,7 +233,17 @@
     },
     "reject_with": {
       "description": "ICMP/TCP reject response when action=reject",
-      "type": "string"
+      "type": "string",
+      "enum": [
+        "icmp-admin-prohibited",
+        "icmp-host-prohibited",
+        "icmp-host-unreachable",
+        "icmp-net-prohibited",
+        "icmp-network-unreachable",
+        "icmp-port-unreachable",
+        "icmp-protocol-unreachable",
+        "tcp-reset"
+      ]
     },
     "address_list": {
       "description": "List name for add-src-to-address-list / add-dst-to-address-list actions",

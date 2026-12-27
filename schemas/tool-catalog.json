@@ -15738,7 +15738,16 @@
           },
           "action": {
             "type": "string",
-            "description": "Action: 'accept', 'drop', 'jump', 'log', 'mark-packet', 'passthrough', 'return'"
+            "enum": [
+              "accept",
+              "drop",
+              "jump",
+              "log",
+              "mark-packet",
+              "passthrough",
+              "return",
+              "set-priority"
+            ]
           },
           "in_bridge": {
             "type": "string",
@@ -16162,7 +16171,17 @@
             "type": "string"
           },
           "action": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "accept",
+              "drop",
+              "jump",
+              "log",
+              "mark-packet",
+              "passthrough",
+              "return",
+              "set-priority"
+            ]
           },
           "in_bridge": {
             "type": "string",
@@ -16579,7 +16598,20 @@
           },
           "action": {
             "type": "string",
-            "description": "Action: 'src-nat', 'dst-nat', 'redirect', 'accept', 'drop', 'arp-reply', 'mark-packet'"
+            "enum": [
+              "accept",
+              "arp-reply",
+              "drop",
+              "dst-nat",
+              "jump",
+              "log",
+              "mark-packet",
+              "passthrough",
+              "redirect",
+              "return",
+              "set-priority",
+              "src-nat"
+            ]
           },
           "in_bridge": {
             "type": "string",
@@ -17007,7 +17039,21 @@
             "type": "string"
           },
           "action": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "accept",
+              "arp-reply",
+              "drop",
+              "dst-nat",
+              "jump",
+              "log",
+              "mark-packet",
+              "passthrough",
+              "redirect",
+              "return",
+              "set-priority",
+              "src-nat"
+            ]
           },
           "in_bridge": {
             "type": "string",
@@ -29795,7 +29841,17 @@
           },
           "reject_with": {
             "description": "ICMPv6 reject response when action=reject e.g. \"icmp-admin-prohibited\"",
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "icmp-address-unreachable",
+              "icmp-admin-prohibited",
+              "icmp-err-src-routing-header",
+              "icmp-headers-too-long",
+              "icmp-no-route",
+              "icmp-not-neighbour",
+              "icmp-port-unreachable",
+              "tcp-reset"
+            ]
           },
           "address_list": {
             "description": "Address-list name when action=add-src/dst-to-address-list",
@@ -30092,7 +30148,18 @@
             "type": "string"
           },
           "reject_with": {
-            "type": "string"
+            "description": "Select a replacement response. RouterOS does not support clearing reject-with.",
+            "type": "string",
+            "enum": [
+              "icmp-address-unreachable",
+              "icmp-admin-prohibited",
+              "icmp-err-src-routing-header",
+              "icmp-headers-too-long",
+              "icmp-no-route",
+              "icmp-not-neighbour",
+              "icmp-port-unreachable",
+              "tcp-reset"
+            ]
           },
           "address_list": {
             "type": "string"
@@ -38822,7 +38889,17 @@
           },
           "reject_with": {
             "description": "ICMP/TCP reject response when action=reject",
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "icmp-admin-prohibited",
+              "icmp-host-prohibited",
+              "icmp-host-unreachable",
+              "icmp-net-prohibited",
+              "icmp-network-unreachable",
+              "icmp-port-unreachable",
+              "icmp-protocol-unreachable",
+              "tcp-reset"
+            ]
           },
           "address_list": {
             "description": "List name for add-src-to-address-list / add-dst-to-address-list actions",
@@ -39032,7 +39109,20 @@
             "type": "string"
           },
           "action": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "accept",
+              "drop",
+              "reject",
+              "jump",
+              "log",
+              "passthrough",
+              "return",
+              "tarpit",
+              "fasttrack-connection",
+              "add-src-to-address-list",
+              "add-dst-to-address-list"
+            ]
           },
           "src_address": {
             "type": "string"
@@ -39160,7 +39250,18 @@
             "type": "string"
           },
           "reject_with": {
-            "type": "string"
+            "description": "Select a replacement response. RouterOS does not support clearing reject-with.",
+            "type": "string",
+            "enum": [
+              "icmp-admin-prohibited",
+              "icmp-host-prohibited",
+              "icmp-host-unreachable",
+              "icmp-net-prohibited",
+              "icmp-network-unreachable",
+              "icmp-port-unreachable",
+              "icmp-protocol-unreachable",
+              "tcp-reset"
+            ]
           },
           "address_list": {
             "type": "string"
@@ -39433,7 +39534,17 @@
           },
           "action": {
             "type": "string",
-            "description": "Action: 'drop', 'notrack', 'accept', 'jump', 'return', 'log', 'add-src-to-address-list', etc."
+            "enum": [
+              "accept",
+              "add-dst-to-address-list",
+              "add-src-to-address-list",
+              "drop",
+              "jump",
+              "log",
+              "notrack",
+              "passthrough",
+              "return"
+            ]
           },
           "src_address": {
             "type": "string"
@@ -39702,7 +39813,18 @@
             "type": "string"
           },
           "action": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "accept",
+              "add-dst-to-address-list",
+              "add-src-to-address-list",
+              "drop",
+              "jump",
+              "log",
+              "notrack",
+              "passthrough",
+              "return"
+            ]
           },
           "src_address": {
             "type": "string"
@@ -40521,7 +40643,24 @@
             "description": "Built-in or custom chain name"
           },
           "action": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "accept",
+              "add-dst-to-address-list",
+              "add-src-to-address-list",
+              "dst-nat",
+              "endpoint-independent-nat",
+              "jump",
+              "log",
+              "masquerade",
+              "netmap",
+              "passthrough",
+              "redirect",
+              "return",
+              "same",
+              "socksify",
+              "src-nat"
+            ]
           },
           "src_address": {
             "type": "string"
@@ -40892,7 +41031,24 @@
             "type": "string"
           },
           "action": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "accept",
+              "add-dst-to-address-list",
+              "add-src-to-address-list",
+              "dst-nat",
+              "endpoint-independent-nat",
+              "jump",
+              "log",
+              "masquerade",
+              "netmap",
+              "passthrough",
+              "redirect",
+              "return",
+              "same",
+              "socksify",
+              "src-nat"
+            ]
           },
           "src_address": {
             "type": "string"
@@ -41658,7 +41814,30 @@
             "type": "string"
           },
           "action": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "strip-ipv4-options",
+              "accept",
+              "add-dst-to-address-list",
+              "add-src-to-address-list",
+              "change-dscp",
+              "change-mss",
+              "change-ttl",
+              "clear-df",
+              "drop",
+              "fasttrack-connection",
+              "jump",
+              "log",
+              "mark-connection",
+              "mark-packet",
+              "mark-routing",
+              "passthrough",
+              "return",
+              "route",
+              "set-priority",
+              "sniff-pc",
+              "sniff-tzsp"
+            ]
           },
           "src_address": {
             "type": "string"

@@ -1466,3 +1466,39 @@ test("MQTT and Wiliot reject values that RouterOS truncates or rejects", async (
     "/iot wiliot options set pckt-limit=10 token-refresh-handicap=0",
   );
 });
+
+test.each([
+  ["filter", "reject", "notrack"],
+  ["mangle", "mark-packet", "reject"],
+  ["nat", "masquerade", "drop"],
+  ["raw", "notrack", "masquerade"],
+  ["bridge_filter", "set-priority", "reject"],
+  ["bridge_nat", "drop", "masquerade"],
+] as const)("%s uses the same table actions for adds and edits", (table, valid, invalid) => {
+  for (const verb of ["create", "update"]) {
+    const action = tools.get(`${verb}_${table}_rule`)!.inputSchema!.action!;
+    expect(z.safeParse(action, valid).success).toBe(true);
+    expect(z.safeParse(action, invalid).success).toBe(false);
+  }
+});
+test.each([
+  ["filter", "icmp-network-unreachable", "icmp-no-route"],
+  ["ipv6_filter", "icmp-no-route", "icmp-network-unreachable"],
+])(
+  "%s rejects wrong address-family responses and impossible unsets",
+  async (table, valid, invalid) => {
+    const update = `update_${table}_rule`;
+    const args = { rule_id: "*A", action: "reject" };
+    for (const reject_with of [invalid, "icmp-net-unreachable", ""]) {
+      await expect(run(update, { ...args, reject_with })).rejects.toThrow(z.ZodError);
+    }
+    for (const property of ["reject_with", "reject-with"]) {
+      expect(await run(update, { ...args, unset: [property] })).toContain(
+        "cannot unset reject-with",
+      );
+    }
+    expect(command).not.toHaveBeenCalled();
+    await run(update, { ...args, reject_with: valid });
+    expect(command.mock.calls.some(([line]) => line.includes(`reject-with=${valid}`))).toBe(true);
+  },
+);

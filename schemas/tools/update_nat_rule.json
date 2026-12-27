@@ -57,7 +57,24 @@
       "type": "string"
     },
     "action": {
-      "type": "string"
+      "type": "string",
+      "enum": [
+        "accept",
+        "add-dst-to-address-list",
+        "add-src-to-address-list",
+        "dst-nat",
+        "endpoint-independent-nat",
+        "jump",
+        "log",
+        "masquerade",
+        "netmap",
+        "passthrough",
+        "redirect",
+        "return",
+        "same",
+        "socksify",
+        "src-nat"
+      ]
     },
     "src_address": {
       "type": "string"

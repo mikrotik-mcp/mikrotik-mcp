@@ -24,7 +24,7 @@ Creates a Layer-2 bridge firewall filter rule (`/interface bridge filter add`) �
 | Parameter             | Required | Definition                                                                                                                                              |
 | --------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `chain`               | Yes      | Bridge filter chain `{"anyOf":[{"type":"string","enum":["input","forward","output"]},{"type":"string"}]}`                                               |
-| `action`              | Yes      | Action: 'accept', 'drop', 'jump', 'log', 'mark-packet', 'passthrough', 'return' `{"type":"string"}`                                                     |
+| `action`              | Yes      | `{"type":"string","enum":["accept","drop","jump","log","mark-packet","passthrough","return","set-priority"]}`                                           |
 | `in_bridge`           | No       | `{"type":"string","minLength":1}`                                                                                                                       |
 | `out_bridge`          | No       | `{"type":"string","minLength":1}`                                                                                                                       |
 | `in_interface`        | No       | `{"type":"string","minLength":1}`                                                                                                                       |
@@ -107,7 +107,7 @@ Modifies an existing bridge filter rule (`/interface bridge filter set`). Suppor
 | --------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `rule_id`             | Yes      | Rule ID from list_bridge_filter_rules, e.g. '*1' `{"type":"string"}`                                                                                                                                                                                         |
 | `chain`               | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `action`              | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `action`              | No       | `{"type":"string","enum":["accept","drop","jump","log","mark-packet","passthrough","return","set-priority"]}`                                                                                                                                                |
 | `in_bridge`           | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
 | `out_bridge`          | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
 | `in_interface`        | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
@@ -182,71 +182,71 @@ Deletes a bridge filter rule (`/interface bridge filter remove`).
 
 Creates a Layer-2 bridge NAT rule (`/interface bridge nat add`) — MAC src-nat/dst-nat, ARP reply-only, redirect to bridge CPU, or mark-packet.
 
-| Parameter                  | Required | Definition                                                                                                                                              |
-| -------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `chain`                    | Yes      | `{"anyOf":[{"type":"string","enum":["srcnat","dstnat"]},{"type":"string"}]}`                                                                            |
-| `action`                   | Yes      | Action: 'src-nat', 'dst-nat', 'redirect', 'accept', 'drop', 'arp-reply', 'mark-packet' `{"type":"string"}`                                              |
-| `in_bridge`                | No       | `{"type":"string","minLength":1}`                                                                                                                       |
-| `out_bridge`               | No       | `{"type":"string","minLength":1}`                                                                                                                       |
-| `in_interface`             | No       | `{"type":"string","minLength":1}`                                                                                                                       |
-| `out_interface`            | No       | `{"type":"string","minLength":1}`                                                                                                                       |
-| `in_interface_list`        | No       | `{"type":"string","minLength":1}`                                                                                                                       |
-| `out_interface_list`       | No       | `{"type":"string","minLength":1}`                                                                                                                       |
-| `in_bridge_list`           | No       | `{"type":"string","minLength":1}`                                                                                                                       |
-| `out_bridge_list`          | No       | `{"type":"string","minLength":1}`                                                                                                                       |
-| `src_mac_address`          | No       | `{"type":"string","minLength":1}`                                                                                                                       |
-| `dst_mac_address`          | No       | `{"type":"string","minLength":1}`                                                                                                                       |
-| `mac_protocol`             | No       | For example ip, ipv6, arp, vlan or 802.2 `{"type":"string","minLength":1}`                                                                              |
-| `ip_protocol`              | No       | `{"type":"string","minLength":1}`                                                                                                                       |
-| `src_address`              | No       | `{"type":"string","minLength":1}`                                                                                                                       |
-| `dst_address`              | No       | `{"type":"string","minLength":1}`                                                                                                                       |
-| `src_address6`             | No       | `{"type":"string","minLength":1}`                                                                                                                       |
-| `dst_address6`             | No       | `{"type":"string","minLength":1}`                                                                                                                       |
-| `src_port`                 | No       | `{"type":"string","minLength":1}`                                                                                                                       |
-| `dst_port`                 | No       | `{"type":"string","minLength":1}`                                                                                                                       |
-| `vlan_id`                  | No       | IEEE 802.1Q VLAN ID (1–4094) `{"type":"integer","minimum":1,"maximum":4094}`                                                                            |
-| `vlan_priority`            | No       | `{"anyOf":[{"type":"integer","minimum":0,"maximum":7},{"type":"string","pattern":"^!?[0-7]$"}]}`                                                        |
-| `vlan_encap`               | No       | `{"type":"string","minLength":1}`                                                                                                                       |
-| `packet_mark`              | No       | `{"type":"string","minLength":1}`                                                                                                                       |
-| `new_packet_mark`          | No       | `{"type":"string","minLength":1}`                                                                                                                       |
-| `jump_target`              | No       | `{"type":"string","minLength":1}`                                                                                                                       |
-| `new_priority`             | No       | `{"anyOf":[{"type":"integer","minimum":0,"maximum":7},{"type":"string","const":"from-ingress"}]}`                                                       |
-| `ingress_priority`         | No       | `{"anyOf":[{"type":"integer","minimum":0,"maximum":63},{"type":"string","pattern":"^!?(?:[0-9]\|[1-5][0-9]\|6[0-3])$"}]}`                               |
-| `packet_type`              | No       | `{"type":"string","pattern":"^!?(?:host\|broadcast\|multicast\|other-host)$"}`                                                                          |
-| `limit`                    | No       | `{"type":"string","minLength":1}`                                                                                                                       |
-| `passthrough`              | No       | `{"type":"boolean"}`                                                                                                                                    |
-| `802_3_sap`                | No       | `{"anyOf":[{"type":"integer","minimum":0,"maximum":255},{"type":"string","minLength":1}]}`                                                              |
-| `802_3_type`               | No       | `{"anyOf":[{"type":"integer","minimum":0,"maximum":65535},{"type":"string","minLength":1}]}`                                                            |
-| `arp_opcode`               | No       | `{"type":"string","minLength":1}`                                                                                                                       |
-| `arp_hardware_type`        | No       | `{"anyOf":[{"type":"integer","minimum":0,"maximum":65535},{"type":"string","minLength":1}]}`                                                            |
-| `arp_packet_type`          | No       | `{"anyOf":[{"type":"integer","minimum":0,"maximum":65535},{"type":"string","minLength":1}]}`                                                            |
-| `arp_src_address`          | No       | `{"type":"string","minLength":1}`                                                                                                                       |
-| `arp_dst_address`          | No       | `{"type":"string","minLength":1}`                                                                                                                       |
-| `arp_src_mac_address`      | No       | `{"type":"string","minLength":1}`                                                                                                                       |
-| `arp_dst_mac_address`      | No       | `{"type":"string","minLength":1}`                                                                                                                       |
-| `arp_gratuitous`           | No       | `{"type":"boolean"}`                                                                                                                                    |
-| `stp_type`                 | No       | `{"type":"string","minLength":1}`                                                                                                                       |
-| `stp_flags`                | No       | `{"type":"string","minLength":1}`                                                                                                                       |
-| `stp_root_priority`        | No       | `{"anyOf":[{"type":"integer","minimum":0,"maximum":65535},{"type":"string","pattern":"^!?\\d{1,5}(?:-\\d{1,5})?$"}]}`                                   |
-| `stp_root_address`         | No       | `{"type":"string","minLength":1}`                                                                                                                       |
-| `stp_root_cost`            | No       | `{"anyOf":[{"type":"integer","minimum":0,"maximum":65535},{"type":"string","pattern":"^!?\\d{1,5}(?:-\\d{1,5})?$"}]}`                                   |
-| `stp_sender_priority`      | No       | `{"anyOf":[{"type":"integer","minimum":0,"maximum":65535},{"type":"string","pattern":"^!?\\d{1,5}(?:-\\d{1,5})?$"}]}`                                   |
-| `stp_sender_address`       | No       | `{"type":"string","minLength":1}`                                                                                                                       |
-| `stp_port`                 | No       | `{"anyOf":[{"type":"integer","minimum":0,"maximum":65535},{"type":"string","pattern":"^!?\\d{1,5}(?:-\\d{1,5})?$"}]}`                                   |
-| `stp_msg_age`              | No       | `{"anyOf":[{"type":"integer","minimum":0,"maximum":65535},{"type":"string","pattern":"^!?\\d{1,5}(?:-\\d{1,5})?$"}]}`                                   |
-| `stp_max_age`              | No       | `{"anyOf":[{"type":"integer","minimum":0,"maximum":65535},{"type":"string","pattern":"^!?\\d{1,5}(?:-\\d{1,5})?$"}]}`                                   |
-| `stp_hello_time`           | No       | `{"anyOf":[{"type":"integer","minimum":0,"maximum":65535},{"type":"string","pattern":"^!?\\d{1,5}(?:-\\d{1,5})?$"}]}`                                   |
-| `stp_forward_delay`        | No       | `{"anyOf":[{"type":"integer","minimum":0,"maximum":65535},{"type":"string","pattern":"^!?\\d{1,5}(?:-\\d{1,5})?$"}]}`                                   |
-| `tls_host`                 | No       | `{"type":"string","minLength":1}`                                                                                                                       |
-| `to_src_mac_address`       | No       | `{"type":"string"}`                                                                                                                                     |
-| `to_dst_mac_address`       | No       | `{"type":"string"}`                                                                                                                                     |
-| `to_arp_reply_mac_address` | No       | `{"type":"string"}`                                                                                                                                     |
-| `log`                      | No       | `{"type":"boolean"}`                                                                                                                                    |
-| `log_prefix`               | No       | `{"type":"string"}`                                                                                                                                     |
-| `comment`                  | No       | `{"type":"string"}`                                                                                                                                     |
-| `disabled`                 | No       | `{"default":false,"type":"boolean"}`                                                                                                                    |
-| `preview`                  | No       | Resolve place_before and show the exact command without adding a rule. On apply, save the returned stable ID for targeted removal. `{"type":"boolean"}` |
-| `place_before`             | No       | Rule ID (*N) or position to insert before `{"type":"string"}`                                                                                           |
+| Parameter                  | Required | Definition                                                                                                                                               |
+| -------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `chain`                    | Yes      | `{"anyOf":[{"type":"string","enum":["srcnat","dstnat"]},{"type":"string"}]}`                                                                             |
+| `action`                   | Yes      | `{"type":"string","enum":["accept","arp-reply","drop","dst-nat","jump","log","mark-packet","passthrough","redirect","return","set-priority","src-nat"]}` |
+| `in_bridge`                | No       | `{"type":"string","minLength":1}`                                                                                                                        |
+| `out_bridge`               | No       | `{"type":"string","minLength":1}`                                                                                                                        |
+| `in_interface`             | No       | `{"type":"string","minLength":1}`                                                                                                                        |
+| `out_interface`            | No       | `{"type":"string","minLength":1}`                                                                                                                        |
+| `in_interface_list`        | No       | `{"type":"string","minLength":1}`                                                                                                                        |
+| `out_interface_list`       | No       | `{"type":"string","minLength":1}`                                                                                                                        |
+| `in_bridge_list`           | No       | `{"type":"string","minLength":1}`                                                                                                                        |
+| `out_bridge_list`          | No       | `{"type":"string","minLength":1}`                                                                                                                        |
+| `src_mac_address`          | No       | `{"type":"string","minLength":1}`                                                                                                                        |
+| `dst_mac_address`          | No       | `{"type":"string","minLength":1}`                                                                                                                        |
+| `mac_protocol`             | No       | For example ip, ipv6, arp, vlan or 802.2 `{"type":"string","minLength":1}`                                                                               |
+| `ip_protocol`              | No       | `{"type":"string","minLength":1}`                                                                                                                        |
+| `src_address`              | No       | `{"type":"string","minLength":1}`                                                                                                                        |
+| `dst_address`              | No       | `{"type":"string","minLength":1}`                                                                                                                        |
+| `src_address6`             | No       | `{"type":"string","minLength":1}`                                                                                                                        |
+| `dst_address6`             | No       | `{"type":"string","minLength":1}`                                                                                                                        |
+| `src_port`                 | No       | `{"type":"string","minLength":1}`                                                                                                                        |
+| `dst_port`                 | No       | `{"type":"string","minLength":1}`                                                                                                                        |
+| `vlan_id`                  | No       | IEEE 802.1Q VLAN ID (1–4094) `{"type":"integer","minimum":1,"maximum":4094}`                                                                             |
+| `vlan_priority`            | No       | `{"anyOf":[{"type":"integer","minimum":0,"maximum":7},{"type":"string","pattern":"^!?[0-7]$"}]}`                                                         |
+| `vlan_encap`               | No       | `{"type":"string","minLength":1}`                                                                                                                        |
+| `packet_mark`              | No       | `{"type":"string","minLength":1}`                                                                                                                        |
+| `new_packet_mark`          | No       | `{"type":"string","minLength":1}`                                                                                                                        |
+| `jump_target`              | No       | `{"type":"string","minLength":1}`                                                                                                                        |
+| `new_priority`             | No       | `{"anyOf":[{"type":"integer","minimum":0,"maximum":7},{"type":"string","const":"from-ingress"}]}`                                                        |
+| `ingress_priority`         | No       | `{"anyOf":[{"type":"integer","minimum":0,"maximum":63},{"type":"string","pattern":"^!?(?:[0-9]\|[1-5][0-9]\|6[0-3])$"}]}`                                |
+| `packet_type`              | No       | `{"type":"string","pattern":"^!?(?:host\|broadcast\|multicast\|other-host)$"}`                                                                           |
+| `limit`                    | No       | `{"type":"string","minLength":1}`                                                                                                                        |
+| `passthrough`              | No       | `{"type":"boolean"}`                                                                                                                                     |
+| `802_3_sap`                | No       | `{"anyOf":[{"type":"integer","minimum":0,"maximum":255},{"type":"string","minLength":1}]}`                                                               |
+| `802_3_type`               | No       | `{"anyOf":[{"type":"integer","minimum":0,"maximum":65535},{"type":"string","minLength":1}]}`                                                             |
+| `arp_opcode`               | No       | `{"type":"string","minLength":1}`                                                                                                                        |
+| `arp_hardware_type`        | No       | `{"anyOf":[{"type":"integer","minimum":0,"maximum":65535},{"type":"string","minLength":1}]}`                                                             |
+| `arp_packet_type`          | No       | `{"anyOf":[{"type":"integer","minimum":0,"maximum":65535},{"type":"string","minLength":1}]}`                                                             |
+| `arp_src_address`          | No       | `{"type":"string","minLength":1}`                                                                                                                        |
+| `arp_dst_address`          | No       | `{"type":"string","minLength":1}`                                                                                                                        |
+| `arp_src_mac_address`      | No       | `{"type":"string","minLength":1}`                                                                                                                        |
+| `arp_dst_mac_address`      | No       | `{"type":"string","minLength":1}`                                                                                                                        |
+| `arp_gratuitous`           | No       | `{"type":"boolean"}`                                                                                                                                     |
+| `stp_type`                 | No       | `{"type":"string","minLength":1}`                                                                                                                        |
+| `stp_flags`                | No       | `{"type":"string","minLength":1}`                                                                                                                        |
+| `stp_root_priority`        | No       | `{"anyOf":[{"type":"integer","minimum":0,"maximum":65535},{"type":"string","pattern":"^!?\\d{1,5}(?:-\\d{1,5})?$"}]}`                                    |
+| `stp_root_address`         | No       | `{"type":"string","minLength":1}`                                                                                                                        |
+| `stp_root_cost`            | No       | `{"anyOf":[{"type":"integer","minimum":0,"maximum":65535},{"type":"string","pattern":"^!?\\d{1,5}(?:-\\d{1,5})?$"}]}`                                    |
+| `stp_sender_priority`      | No       | `{"anyOf":[{"type":"integer","minimum":0,"maximum":65535},{"type":"string","pattern":"^!?\\d{1,5}(?:-\\d{1,5})?$"}]}`                                    |
+| `stp_sender_address`       | No       | `{"type":"string","minLength":1}`                                                                                                                        |
+| `stp_port`                 | No       | `{"anyOf":[{"type":"integer","minimum":0,"maximum":65535},{"type":"string","pattern":"^!?\\d{1,5}(?:-\\d{1,5})?$"}]}`                                    |
+| `stp_msg_age`              | No       | `{"anyOf":[{"type":"integer","minimum":0,"maximum":65535},{"type":"string","pattern":"^!?\\d{1,5}(?:-\\d{1,5})?$"}]}`                                    |
+| `stp_max_age`              | No       | `{"anyOf":[{"type":"integer","minimum":0,"maximum":65535},{"type":"string","pattern":"^!?\\d{1,5}(?:-\\d{1,5})?$"}]}`                                    |
+| `stp_hello_time`           | No       | `{"anyOf":[{"type":"integer","minimum":0,"maximum":65535},{"type":"string","pattern":"^!?\\d{1,5}(?:-\\d{1,5})?$"}]}`                                    |
+| `stp_forward_delay`        | No       | `{"anyOf":[{"type":"integer","minimum":0,"maximum":65535},{"type":"string","pattern":"^!?\\d{1,5}(?:-\\d{1,5})?$"}]}`                                    |
+| `tls_host`                 | No       | `{"type":"string","minLength":1}`                                                                                                                        |
+| `to_src_mac_address`       | No       | `{"type":"string"}`                                                                                                                                      |
+| `to_dst_mac_address`       | No       | `{"type":"string"}`                                                                                                                                      |
+| `to_arp_reply_mac_address` | No       | `{"type":"string"}`                                                                                                                                      |
+| `log`                      | No       | `{"type":"boolean"}`                                                                                                                                     |
+| `log_prefix`               | No       | `{"type":"string"}`                                                                                                                                      |
+| `comment`                  | No       | `{"type":"string"}`                                                                                                                                      |
+| `disabled`                 | No       | `{"default":false,"type":"boolean"}`                                                                                                                     |
+| `preview`                  | No       | Resolve place_before and show the exact command without adding a rule. On apply, save the returned stable ID for targeted removal. `{"type":"boolean"}`  |
+| `place_before`             | No       | Rule ID (*N) or position to insert before `{"type":"string"}`                                                                                            |
 
 ## list_bridge_nat_rules
 
@@ -270,7 +270,7 @@ Modifies an existing bridge NAT rule (`/interface bridge nat set`). Supports `un
 | -------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `rule_id`                  | Yes      | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `chain`                    | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `action`                   | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `action`                   | No       | `{"type":"string","enum":["accept","arp-reply","drop","dst-nat","jump","log","mark-packet","passthrough","redirect","return","set-priority","src-nat"]}`                                                                                                     |
 | `in_bridge`                | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
 | `out_bridge`               | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
 | `in_interface`             | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |

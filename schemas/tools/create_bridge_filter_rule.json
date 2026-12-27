@@ -17,7 +17,16 @@
     },
     "action": {
       "type": "string",
-      "description": "Action: 'accept', 'drop', 'jump', 'log', 'mark-packet', 'passthrough', 'return'"
+      "enum": [
+        "accept",
+        "drop",
+        "jump",
+        "log",
+        "mark-packet",
+        "passthrough",
+        "return",
+        "set-priority"
+      ]
     },
     "in_bridge": {
       "type": "string",

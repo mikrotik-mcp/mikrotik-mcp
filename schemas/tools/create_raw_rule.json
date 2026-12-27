@@ -92,7 +92,17 @@
     },
     "action": {
       "type": "string",
-      "description": "Action: 'drop', 'notrack', 'accept', 'jump', 'return', 'log', 'add-src-to-address-list', etc."
+      "enum": [
+        "accept",
+        "add-dst-to-address-list",
+        "add-src-to-address-list",
+        "drop",
+        "jump",
+        "log",
+        "notrack",
+        "passthrough",
+        "return"
+      ]
     },
     "src_address": {
       "type": "string"

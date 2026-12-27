@@ -140,6 +140,8 @@ async function updateFilterRule(
   if (misuse) return `Failed to update firewall filter rule: ${misuse}`;
 
   const updates: string[] = unsetFragments(a.unset);
+  if (a.reject_with === "" || updates.includes("!reject-with"))
+    return "Error: RouterOS cannot unset reject-with. Specify a replacement response.";
   // Clearable string fields: undefined -> skip, "" -> `!field`, else `field=value`.
   const put = (key: string, val: string | undefined): void => {
     if (val === undefined) return;
@@ -264,6 +266,31 @@ async function withLogPrefix(
     return unavailable;
   }
 }
+const RejectWith = z.enum([
+  "icmp-admin-prohibited",
+  "icmp-host-prohibited",
+  "icmp-host-unreachable",
+  "icmp-net-prohibited",
+  "icmp-network-unreachable",
+  "icmp-port-unreachable",
+  "icmp-protocol-unreachable",
+  "tcp-reset",
+]);
+
+const FilterAction = z.enum([
+  "accept",
+  "drop",
+  "reject",
+  "jump",
+  "log",
+  "passthrough",
+  "return",
+  "tarpit",
+  "fasttrack-connection",
+  "add-src-to-address-list",
+  "add-dst-to-address-list",
+]);
+
 export const firewallFilterTools: ToolModule = [
   defineTool({
     name: "preview_filter_selector",
@@ -339,19 +366,7 @@ export const firewallFilterTools: ToolModule = [
             "(e.g. `detect-portscan`). A custom chain runs only when a rule with action=jump and " +
             "jump-target=<that chain> sends traffic into it; use this to build tagging/detection sub-chains.",
         ),
-      action: z.enum([
-        "accept",
-        "drop",
-        "reject",
-        "jump",
-        "log",
-        "passthrough",
-        "return",
-        "tarpit",
-        "fasttrack-connection",
-        "add-src-to-address-list",
-        "add-dst-to-address-list",
-      ]),
+      action: FilterAction,
       src_address: z.string().optional(),
       dst_address: z.string().optional(),
       src_port: z.string().optional(),
@@ -426,7 +441,7 @@ export const firewallFilterTools: ToolModule = [
       icmp_options: z.string().optional().describe('ICMP type:code match e.g. "8:0"'),
       priority: z.string().optional().describe("Match packets by priority (0-63) set internally"),
       jump_target: z.string().optional().describe("Target chain name when action=jump"),
-      reject_with: z.string().optional().describe("ICMP/TCP reject response when action=reject"),
+      reject_with: RejectWith.optional().describe("ICMP/TCP reject response when action=reject"),
       address_list: z
         .string()
         .optional()
@@ -715,7 +730,7 @@ export const firewallFilterTools: ToolModule = [
       unset: unsetProperties,
       rule_id: z.string(),
       chain: z.string().optional(),
-      action: z.string().optional(),
+      action: FilterAction.optional(),
       src_address: z.string().optional(),
       dst_address: z.string().optional(),
       src_port: z.string().optional(),
@@ -767,7 +782,9 @@ export const firewallFilterTools: ToolModule = [
       icmp_options: z.string().optional(),
       priority: z.string().optional(),
       jump_target: z.string().optional(),
-      reject_with: z.string().optional(),
+      reject_with: RejectWith.optional().describe(
+        "Select a replacement response. RouterOS does not support clearing reject-with.",
+      ),
       address_list: z.string().optional(),
       address_list_timeout: z.string().optional(),
       comment: z.string().optional(),
