@@ -4,6 +4,7 @@
  * NOTE: PPTP is legacy and cryptographically weak (MS-CHAPv2/MPPE). Prefer
  * L2TP/IPsec, SSTP, or WireGuard for new deployments.
  */
+import { peerDnsOptions } from "./_interface-options";
 import { z } from "zod";
 import { interfaceName, mtuBytes, routeDistance } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
@@ -93,6 +94,7 @@ export const pptpTools: ToolModule = [
       "NOTE: PPTP is cryptographically weak (MS-CHAPv2/MPPE); prefer L2TP/IPsec, SSTP, or WireGuard for new deployments. " +
       "Returns the created client's detail including its `.id`.",
     inputSchema: {
+      ...peerDnsOptions.schema,
       name: interfaceName("Name for the new PPTP client interface"),
       connect_to: z.string().describe("Remote PPTP server address"),
       user: z.string().describe("Username for authentication"),
@@ -122,7 +124,7 @@ export const pptpTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Creating PPTP client: name=${a.name}, connect_to=${a.connect_to}`);
-      const cmd = new Cmd("/interface pptp-client add")
+      const builder = new Cmd("/interface pptp-client add")
         .set("name", a.name)
         .set("connect-to", a.connect_to)
         .set("user", a.user)
@@ -139,8 +141,8 @@ export const pptpTools: ToolModule = [
         .opt("comment", a.comment)
         // `.bool` so `disabled=false` emits an explicit `disabled=no` rather than
         // omitting it (which can leave the new interface disabled).
-        .bool("disabled", a.disabled)
-        .build();
+        .bool("disabled", a.disabled);
+      const cmd = peerDnsOptions.append(builder, a).build();
 
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to create PPTP client: ${redactSecrets(result)}`;

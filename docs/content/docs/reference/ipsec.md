@@ -43,6 +43,9 @@ Creates an IPsec phase-1 profile (`/ip ipsec profile add`) — the IKE algorithm
 
 | Parameter              | Required | Definition                                                                               |
 | ---------------------- | -------- | ---------------------------------------------------------------------------------------- |
+| `ppk`                  | No       | IKEv2 PPK mode or configured key name `{"type":"string","minLength":1}`                  |
+| `proposal_check`       | No       | `{"type":"string","enum":["obey","strict","claim","exact"]}`                             |
+| `lifebytes`            | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                              |
 | `name`                 | Yes      | Name for the new IPsec profile `{"type":"string"}`                                       |
 | `dh_group`             | No       | Diffie-Hellman group, e.g. 'modp2048' `{"default":"modp2048","type":"string"}`           |
 | `enc_algorithm`        | No       | Encryption algorithm, e.g. 'aes-256' `{"type":"string"}`                                 |
@@ -81,6 +84,9 @@ Updates an existing IPsec phase-1 profile (`/ip ipsec profile set`) by name — 
 
 | Parameter              | Required | Definition                                                                                                                                                                                                                                                   |
 | ---------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ppk`                  | No       | IKEv2 PPK mode or configured key name `{"type":"string","minLength":1}`                                                                                                                                                                                      |
+| `proposal_check`       | No       | `{"type":"string","enum":["obey","strict","claim","exact"]}`                                                                                                                                                                                                 |
+| `lifebytes`            | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                                                                                                                                  |
 | `unset`                | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
 | `name`                 | Yes      | Current name of the IPsec profile to update `{"type":"string"}`                                                                                                                                                                                              |
 | `new_name`             | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
@@ -111,6 +117,7 @@ Creates an IPsec peer (`/ip ipsec peer add`) — the named remote-gateway entry 
 
 | Parameter              | Required | Definition                                                                                  |
 | ---------------------- | -------- | ------------------------------------------------------------------------------------------- |
+| `ppk_secret`           | No       | `{"type":"string","minLength":1}`                                                           |
 | `name`                 | Yes      | Name for the new IPsec peer `{"type":"string"}`                                             |
 | `address`              | No       | Remote address, e.g. '203.0.113.1' or '0.0.0.0/0' for responder `{"type":"string"}`         |
 | `profile`              | No       | Phase-1 profile name `{"type":"string"}`                                                    |
@@ -146,10 +153,11 @@ Fetches full detail for a single configured IPsec peer (`/ip ipsec peer print de
 
 **Update IPsec Peer Endpoint** · Risk: **write-idempotent**
 
-Updates an existing IPsec peer entry (`/ip ipsec peer set`) by name — changes remote address, exchange mode, profile, local address, or passive flag without removing and recreating the peer. For IKE algorithm changes use update_ipsec_profile; for auth credential changes use create_ipsec_identity or remove_ipsec_identity (identities have no update tool). Supply only the fields to change; unchanged fields are left as-is. Returns the updated peer detail on success.
+Updates an existing IPsec peer entry (`/ip ipsec peer set`) by name — changes remote address, exchange mode, profile, local address, or passive flag without removing and recreating the peer. For IKE algorithm changes use update_ipsec_profile; for auth credential changes use create_ipsec_identity, update_ipsec_identity or remove_ipsec_identity. Supply only the fields to change; unchanged fields are left as-is. Returns the updated peer detail on success.
 
 | Parameter              | Required | Definition                                                                                                                                                                                                                                                   |
 | ---------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ppk_secret`           | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
 | `unset`                | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
 | `name`                 | Yes      | Current name of the IPsec peer to update `{"type":"string"}`                                                                                                                                                                                                 |
 | `new_name`             | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
@@ -177,31 +185,35 @@ Removes an IPsec peer entry (`/ip ipsec peer remove`) by exact name. Existence-c
 
 **Create IPsec Identity (Auth Binding)** · Risk: **write**
 
-Creates an IPsec identity (`/ip ipsec identity add`) — the authentication binding that ties a peer to its credentials (pre-shared key, RSA certificate, or EAP). An identity is mandatory alongside every peer before IKE negotiation can succeed. The peer field must match an existing peer name from list_ipsec_peers. auth_method accepts 'pre-shared-key' (default), 'rsa-signature', 'digital-signature', 'eap', or 'eap-radius'; supply secret for PSK, certificate for RSA/digital-signature. generate_policy ('port-override'/'port-strict') and mode_config enable dynamic policy creation for road-warrior/IKEv2 EAP clients. For the remote endpoint use create_ipsec_peer; for traffic selectors use create_ipsec_policy. Returns the identity detail for the peer on success.
+Creates an IPsec identity (`/ip ipsec identity add`) — the authentication binding that ties a peer to its credentials (pre-shared key, RSA certificate, or EAP). An identity is mandatory alongside every peer before IKE negotiation can succeed. The peer field must match an existing peer name from list_ipsec_peers. auth_method supports PSK, XAuth, RSA key and signature modes, 'digital-signature', 'eap', or 'eap-radius'; supply secret for PSK, certificate for RSA/digital-signature. generate_policy ('port-override'/'port-strict') and mode_config enable dynamic policy creation for road-warrior/IKEv2 EAP clients. For the remote endpoint use create_ipsec_peer; for traffic selectors use create_ipsec_policy. Returns the identity detail for the peer on success.
 
-| Parameter               | Required | Definition                                                                                                                                            |
-| ----------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `peer`                  | Yes      | Peer name this identity authenticates `{"type":"string"}`                                                                                             |
-| `auth_method`           | No       | Authentication method `{"default":"pre-shared-key","type":"string","enum":["pre-shared-key","rsa-signature","digital-signature","eap","eap-radius"]}` |
-| `secret`                | No       | Pre-shared key secret `{"type":"string"}`                                                                                                             |
-| `my_id`                 | No       | `{"type":"string"}`                                                                                                                                   |
-| `remote_id`             | No       | `{"type":"string"}`                                                                                                                                   |
-| `match_by`              | No       | How the remote peer is matched to this identity `{"type":"string","enum":["remote-id","certificate"]}`                                                |
-| `generate_policy`       | No       | `{"type":"string","enum":["no","port-override","port-strict"]}`                                                                                       |
-| `mode_config`           | No       | `{"type":"string"}`                                                                                                                                   |
-| `policy_template_group` | No       | `{"type":"string"}`                                                                                                                                   |
-| `certificate`           | No       | `{"type":"string"}`                                                                                                                                   |
-| `remote_certificate`    | No       | Remote peer's certificate name (rsa/digital-signature auth) `{"type":"string"}`                                                                       |
-| `eap_methods`           | No       | EAP method(s), e.g. 'eap-tls' (eap auth) `{"type":"string"}`                                                                                          |
-| `notrack_chain`         | No       | Raw firewall chain to bypass connection tracking for matched traffic `{"type":"string"}`                                                              |
-| `comment`               | No       | `{"type":"string"}`                                                                                                                                   |
-| `disabled`              | No       | `{"default":false,"type":"boolean"}`                                                                                                                  |
+| Parameter               | Required | Definition                                                                                                                                                                                                    |
+| ----------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `key`                   | No       | RouterOS key name for RSA authentication `{"type":"string","minLength":1}`                                                                                                                                    |
+| `remote_key`            | No       | RouterOS public key name for the peer `{"type":"string","minLength":1}`                                                                                                                                       |
+| `username`              | No       | `{"type":"string","minLength":1}`                                                                                                                                                                             |
+| `password`              | No       | `{"type":"string","minLength":1}`                                                                                                                                                                             |
+| `peer`                  | Yes      | Peer name this identity authenticates `{"type":"string"}`                                                                                                                                                     |
+| `auth_method`           | No       | Authentication method `{"default":"pre-shared-key","type":"string","enum":["pre-shared-key","digital-signature","eap","eap-radius","pre-shared-key-xauth","rsa-key","rsa-signature-hybrid","rsa-signature"]}` |
+| `secret`                | No       | Pre-shared key secret `{"type":"string"}`                                                                                                                                                                     |
+| `my_id`                 | No       | `{"type":"string"}`                                                                                                                                                                                           |
+| `remote_id`             | No       | `{"type":"string"}`                                                                                                                                                                                           |
+| `match_by`              | No       | How the remote peer is matched to this identity `{"type":"string","enum":["remote-id","certificate"]}`                                                                                                        |
+| `generate_policy`       | No       | `{"type":"string","enum":["no","port-override","port-strict"]}`                                                                                                                                               |
+| `mode_config`           | No       | `{"type":"string"}`                                                                                                                                                                                           |
+| `policy_template_group` | No       | `{"type":"string"}`                                                                                                                                                                                           |
+| `certificate`           | No       | `{"type":"string"}`                                                                                                                                                                                           |
+| `remote_certificate`    | No       | Remote peer's certificate name (rsa/digital-signature auth) `{"type":"string"}`                                                                                                                               |
+| `eap_methods`           | No       | EAP method(s), e.g. 'eap-tls' (eap auth) `{"type":"string"}`                                                                                                                                                  |
+| `notrack_chain`         | No       | Raw firewall chain to bypass connection tracking for matched traffic `{"type":"string"}`                                                                                                                      |
+| `comment`               | No       | `{"type":"string"}`                                                                                                                                                                                           |
+| `disabled`              | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                                          |
 
 ## list_ipsec_identities
 
 **List IPsec Identity (Auth) Bindings** · Risk: **read**
 
-Lists IPsec identity entries (`/ip ipsec identity print`) — the authentication bindings that map peers to their credentials (PSK, certificate, EAP). Use to find the internal `.id` needed by remove_ipsec_identity, or to audit which auth method and secret each peer uses. For peer endpoint configuration use list_ipsec_peers; for phase-1 algorithm sets use list_ipsec_profiles. Optionally filter by partial peer name via peer_filter. Returns a table of matching identities or 'No IPsec identities found.' if none exist.
+Lists IPsec identity entries (`/ip ipsec identity print`) — the authentication bindings that map peers to their credentials (PSK, certificate, EAP). Use to find the internal `.id` needed by remove_ipsec_identity, or to audit which auth method each peer uses. Secret values are masked. For peer endpoint configuration use list_ipsec_peers; for phase-1 algorithm sets use list_ipsec_profiles. Optionally filter by partial peer name via peer_filter. Returns a table of matching identities or 'No IPsec identities found.' if none exist.
 
 | Parameter     | Required | Definition                                  |
 | ------------- | -------- | ------------------------------------------- |
@@ -403,21 +415,33 @@ This RouterOS operation disconnects ALL remote IPsec peers. There is no single-p
 
 **Edit an IPsec identity** · Risk: **dangerous**
 
-Change a peer, certificate binding, mode configuration or policy generation on one identity. Leaves authentication secrets unchanged. May break tunnel negotiation. Confirm a fresh stable .id. Only supplied properties change. Clear the comment with unset.
+Change a peer, certificate binding, mode configuration or policy generation on one identity. Credentials change only when explicitly supplied. May break tunnel negotiation. Confirm a fresh stable .id. Only supplied properties change. Clear the comment with unset.
 
-| Parameter            | Required | Definition                                                                                                                                                                        |
-| -------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                 | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                                 |
-| `confirm`            | Yes      | `{"type":"boolean"}`                                                                                                                                                              |
-| `unset`              | No       | `{"maxItems":1,"type":"array","items":{"type":"string","const":"comment"}}`                                                                                                       |
-| `peer`               | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                 |
-| `certificate`        | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                 |
-| `remote_certificate` | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                 |
-| `mode_config`        | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                 |
-| `generate_policy`    | No       | `{"type":"string","enum":["no","port-override","port-strict"]}`                                                                                                                   |
-| `disabled`           | No       | `{"type":"boolean"}`                                                                                                                                                              |
-| `comment`            | No       | `{"type":"string","maxLength":512}`                                                                                                                                               |
-| `reason`             | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
+| Parameter               | Required | Definition                                                                                                                                                                        |
+| ----------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `key`                   | No       | RouterOS key name for RSA authentication `{"type":"string","minLength":1}`                                                                                                        |
+| `remote_key`            | No       | RouterOS public key name for the peer `{"type":"string","minLength":1}`                                                                                                           |
+| `username`              | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `password`              | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `auth_method`           | No       | `{"type":"string","enum":["pre-shared-key","digital-signature","eap","eap-radius","pre-shared-key-xauth","rsa-key","rsa-signature-hybrid","rsa-signature"]}`                      |
+| `my_id`                 | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `remote_id`             | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `match_by`              | No       | `{"type":"string","enum":["remote-id","certificate"]}`                                                                                                                            |
+| `eap_methods`           | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `notrack_chain`         | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `policy_template_group` | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `secret`                | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `id`                    | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                                 |
+| `confirm`               | Yes      | `{"type":"boolean"}`                                                                                                                                                              |
+| `unset`                 | No       | `{"maxItems":1,"type":"array","items":{"type":"string","const":"comment"}}`                                                                                                       |
+| `peer`                  | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                 |
+| `certificate`           | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                 |
+| `remote_certificate`    | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                 |
+| `mode_config`           | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                 |
+| `generate_policy`       | No       | `{"type":"string","enum":["no","port-override","port-strict"]}`                                                                                                                   |
+| `disabled`              | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `comment`               | No       | `{"type":"string","maxLength":512}`                                                                                                                                               |
+| `reason`                | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## manage_ipsec_key_material
 

@@ -3,6 +3,44 @@
   "title": "create_l2tp_client",
   "type": "object",
   "properties": {
+    "use_peer_dns": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string",
+          "enum": ["yes", "no", "exclusively"]
+        }
+      ]
+    },
+    "l2tpv3_circuit_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "allow_fast_path": {
+      "type": "boolean"
+    },
+    "l2tpv3_cookie_length": {
+      "type": "string",
+      "enum": ["0", "4-bytes", "8-bytes"]
+    },
+    "l2tpv3_digest_hash": {
+      "type": "string",
+      "enum": ["none", "md5", "sha1"]
+    },
+    "random_source_port": {
+      "type": "boolean"
+    },
+    "src_address": {
+      "type": "string",
+      "format": "ipv4",
+      "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+    },
+    "l2tp_proto_version": {
+      "type": "string",
+      "enum": ["l2tpv2", "l2tpv3-ip", "l2tpv3-udp"]
+    },
     "name": {
       "type": "string",
       "pattern": "^\\S+$",
@@ -44,10 +82,6 @@
     "allow": {
       "description": "Allowed auth protocols, comma-separated (pap,chap,mschap1,mschap2)",
       "type": "string"
-    },
-    "use_peer_dns": {
-      "description": "Use DNS servers offered by the remote peer",
-      "type": "boolean"
     },
     "dial_on_demand": {
       "description": "Connect only when traffic is present",

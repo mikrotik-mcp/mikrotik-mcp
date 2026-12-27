@@ -1,4 +1,5 @@
 /** Enterprise Packages — `/dude`, `/tr069-client`, `/ip firewall calea`, `/interface bridge calea`. */
+import { redactSecrets } from "../utils/redact-secrets";
 import { z } from "zod";
 import { portNumber } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
@@ -55,7 +56,9 @@ export const enterprisePackagesTools: ToolModule = [
     async handler(_a, ctx) {
       ctx.info("Getting /tr069-client settings");
       const result = await executeMikrotikCommand("/tr069-client print", ctx);
-      return isEmpty(result) ? "TR-069 client not configured." : `TR-069 CLIENT:\n\n${result}`;
+      return isEmpty(result)
+        ? "TR-069 client not configured."
+        : `TR-069 CLIENT:\n\n${redactSecrets(result)}`;
     },
   }),
 
@@ -66,6 +69,12 @@ export const enterprisePackagesTools: ToolModule = [
     description:
       "Configures `/tr069-client set` — ACS URL, credentials, periodic inform interval, and enabled state.",
     inputSchema: {
+      client_certificate: z.string().trim().min(1).optional(),
+      connection_request_username: z.string().trim().min(1).optional(),
+      provisioning_code: z.string().trim().min(1).optional(),
+      check_certificate: z.boolean().optional(),
+      connection_request_password: z.string().min(1).optional(),
+
       enabled: z.boolean().optional(),
       vrf: z.string().trim().min(1).optional(),
       acs_url: z.string().optional().describe("ACS server URL"),
@@ -85,13 +94,18 @@ export const enterprisePackagesTools: ToolModule = [
         .opt("password", a.password)
         .bool("periodic-inform-enabled", a.periodic_inform_enabled)
         .opt("periodic-inform-interval", a.periodic_inform_interval)
+        .opt("client-certificate", a.client_certificate)
+        .opt("connection-request-username", a.connection_request_username)
+        .opt("provisioning-code", a.provisioning_code)
+        .bool("check-certificate", a.check_certificate)
+        .opt("connection-request-password", a.connection_request_password)
         .opt("connection-request-port", a.connection_request_port)
         .build();
       if (cmd === "/tr069-client set") return "No updates specified.";
       const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to update TR-069 client: ${result}`;
+      if (looksLikeError(result)) return `Failed to update TR-069 client: ${redactSecrets(result)}`;
       const details = await executeMikrotikCommand("/tr069-client print", ctx);
-      return `TR-069 client updated successfully:\n\n${details}`;
+      return `TR-069 client updated successfully:\n\n${redactSecrets(details)}`;
     },
   }),
 

@@ -3,6 +3,33 @@
   "title": "set_l2tp_server",
   "type": "object",
   "properties": {
+    "l2tpv3_circuit_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "allow_fast_path": {
+      "type": "boolean"
+    },
+    "l2tpv3_cookie_length": {
+      "type": "string",
+      "enum": ["0", "4-bytes", "8-bytes"]
+    },
+    "l2tpv3_digest_hash": {
+      "type": "string",
+      "enum": ["none", "md5", "sha1"]
+    },
+    "l2tpv3_ether_interface_list": {
+      "type": "string",
+      "minLength": 1
+    },
+    "accept_proto_version": {
+      "type": "string",
+      "enum": ["all", "l2tpv2", "l2tpv3"]
+    },
+    "accept_pseudowire_type": {
+      "type": "string",
+      "enum": ["all", "ether", "ppp"]
+    },
     "enabled": {
       "description": "Enable or disable the L2TP server",
       "type": "boolean"

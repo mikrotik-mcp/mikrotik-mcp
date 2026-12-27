@@ -284,6 +284,7 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
   if (args && (tool.name === "add_dot1x_server" || tool.name === "update_dot1x_server"))
     delete args.reauth_timeout; // RouterOS accepts either legacy timeout or the 7.25 period, not both.
   if (args) {
+    if (tool.name === "create_l2tp_client") args.allow_fast_path = false;
     if (tool.name === "add_ospf_area") args.type = "nssa";
     if (tool.name === "add_rip_interface_template") delete args.passive;
     if (tool.name === "add_logging_action") delete args.bsd_syslog;

@@ -3,6 +3,65 @@
   "title": "update_ipsec_identity",
   "type": "object",
   "properties": {
+    "key": {
+      "type": "string",
+      "minLength": 1,
+      "description": "RouterOS key name for RSA authentication"
+    },
+    "remote_key": {
+      "type": "string",
+      "minLength": 1,
+      "description": "RouterOS public key name for the peer"
+    },
+    "username": {
+      "type": "string",
+      "minLength": 1
+    },
+    "password": {
+      "type": "string",
+      "minLength": 1
+    },
+    "auth_method": {
+      "type": "string",
+      "enum": [
+        "pre-shared-key",
+        "digital-signature",
+        "eap",
+        "eap-radius",
+        "pre-shared-key-xauth",
+        "rsa-key",
+        "rsa-signature-hybrid",
+        "rsa-signature"
+      ]
+    },
+    "my_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "remote_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "match_by": {
+      "type": "string",
+      "enum": ["remote-id", "certificate"]
+    },
+    "eap_methods": {
+      "type": "string",
+      "minLength": 1
+    },
+    "notrack_chain": {
+      "type": "string",
+      "minLength": 1
+    },
+    "policy_template_group": {
+      "type": "string",
+      "minLength": 1
+    },
+    "secret": {
+      "type": "string",
+      "minLength": 1
+    },
     "id": {
       "type": "string",
       "pattern": "^\\*[0-9A-Fa-f]+$"

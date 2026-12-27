@@ -44,6 +44,7 @@ Creates a PPTP dial-out client interface (`/interface pptp-client add`) — adds
 
 | Parameter                | Required | Definition                                                                                              |
 | ------------------------ | -------- | ------------------------------------------------------------------------------------------------------- |
+| `use_peer_dns`           | No       | `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","no","exclusively"]}]}`                    |
 | `name`                   | Yes      | Name for the new PPTP client interface `{"type":"string","pattern":"^\\S+$"}`                           |
 | `connect_to`             | Yes      | Remote PPTP server address `{"type":"string"}`                                                          |
 | `user`                   | Yes      | Username for authentication `{"type":"string"}`                                                         |

@@ -3,6 +3,24 @@
   "title": "create_ipsec_identity",
   "type": "object",
   "properties": {
+    "key": {
+      "type": "string",
+      "minLength": 1,
+      "description": "RouterOS key name for RSA authentication"
+    },
+    "remote_key": {
+      "type": "string",
+      "minLength": 1,
+      "description": "RouterOS public key name for the peer"
+    },
+    "username": {
+      "type": "string",
+      "minLength": 1
+    },
+    "password": {
+      "type": "string",
+      "minLength": 1
+    },
     "peer": {
       "type": "string",
       "description": "Peer name this identity authenticates"
@@ -11,7 +29,16 @@
       "default": "pre-shared-key",
       "description": "Authentication method",
       "type": "string",
-      "enum": ["pre-shared-key", "rsa-signature", "digital-signature", "eap", "eap-radius"]
+      "enum": [
+        "pre-shared-key",
+        "digital-signature",
+        "eap",
+        "eap-radius",
+        "pre-shared-key-xauth",
+        "rsa-key",
+        "rsa-signature-hybrid",
+        "rsa-signature"
+      ]
     },
     "secret": {
       "description": "Pre-shared key secret",

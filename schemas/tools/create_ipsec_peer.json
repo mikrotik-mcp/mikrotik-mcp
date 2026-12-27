@@ -3,6 +3,10 @@
   "title": "create_ipsec_peer",
   "type": "object",
   "properties": {
+    "ppk_secret": {
+      "type": "string",
+      "minLength": 1
+    },
     "name": {
       "type": "string",
       "description": "Name for the new IPsec peer"

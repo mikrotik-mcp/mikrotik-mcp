@@ -3,6 +3,17 @@
   "title": "create_pptp_client",
   "type": "object",
   "properties": {
+    "use_peer_dns": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string",
+          "enum": ["yes", "no", "exclusively"]
+        }
+      ]
+    },
     "name": {
       "type": "string",
       "pattern": "^\\S+$",

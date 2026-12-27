@@ -1397,3 +1397,92 @@ test("SMS settings mask both colon-separated and inline modem credentials", asyn
   command.mockResolvedValueOnce("").mockResolvedValueOnce("sim-pin=9876 secret=test-code");
   expect(await run("update_sms_settings", { polling: false })).not.toMatch(/9876|test-code/);
 });
+
+test("OpenVPN client create and update share TLS, UDP notification and DNS options", async () => {
+  const base = {
+    name: "wan",
+    connect_to: "vpn.example",
+    protocol: "udp",
+    tls_version: "min-1.3",
+    disconnect_notify: false,
+    use_peer_dns: "exclusively",
+  };
+  expect(() => parse("create_ovpn_client", base)).toThrow();
+  expect(() =>
+    parse("update_ovpn_client", { ...base, confirm: true, password: "x".repeat(1001) }),
+  ).toThrow();
+  await run("create_ovpn_client", { ...base, user: "lab" });
+  await run("update_ovpn_client", { ...base, confirm: true });
+  const writes = command.mock.calls
+    .map(([cmd]) => cmd)
+    .filter((cmd) => /^\/interface ovpn-client (add|set) /.test(cmd));
+  expect(writes).toHaveLength(2);
+  for (const cmd of writes) {
+    expect(cmd).toContain("tls-version=min-1.3");
+    expect(cmd).toContain("disconnect-notify=no");
+    expect(cmd).toContain("use-peer-dns=exclusively");
+  }
+  expect(writes[1]).not.toContain("user=");
+});
+
+test("OpenVPN server options apply to named and single-server writes", async () => {
+  const options = {
+    ipv6_prefix_len: 64,
+    tun_server_ipv6: "2001:db8::1",
+    keepalive_timeout: "disabled",
+    push_routes_ipv6: "2001:db8:2::/64",
+    user_auth_method: "mschap2",
+    reneg_sec: 0,
+  };
+  expect(() => parse("add_ovpn_server", { name: "test", push_routes: "x".repeat(1401) })).toThrow();
+  await run("add_ovpn_server", { name: "test", ...options });
+  await run("update_ovpn_server", { name: "test", ...options });
+  command.mockResolvedValueOnce("*B");
+  await run("set_ovpn_server", options);
+  const writes = command.mock.calls
+    .map(([cmd]) => cmd)
+    .filter((cmd) => /^\/interface ovpn-server server (add|set) /.test(cmd));
+  expect(writes).toHaveLength(3);
+  for (const cmd of writes) {
+    expect(cmd).toContain("ipv6-prefix-len=64");
+    expect(cmd).toContain("keepalive-timeout=disabled");
+    expect(cmd).toContain("reneg-sec=0");
+    expect(cmd).toContain("push-routes-ipv6=2001:db8:2::/64");
+  }
+});
+
+test("L2TP clients reject FastPath with IPsec before issuing the command", async () => {
+  const base = {
+    name: "office",
+    user: "test",
+    password: "example",
+    connect_to: "192.0.2.1",
+    use_ipsec: "yes",
+  };
+  await run("create_l2tp_client", { ...base, allow_fast_path: true });
+  expect(command).not.toHaveBeenCalled();
+  await run("create_l2tp_client", {
+    ...base,
+    allow_fast_path: false,
+    l2tp_proto_version: "l2tpv3-udp",
+    l2tpv3_cookie_length: "4-bytes",
+  });
+  expect(issued()).toContain("allow-fast-path=no");
+  expect(issued()).toContain("l2tpv3-cookie-length=4-bytes");
+});
+
+test("IPsec and TR-069 mask credential values on read-back", async () => {
+  command.mockResolvedValueOnce("").mockResolvedValueOnce('ppk-secret="private-value" name=office');
+  expect(
+    await run("create_ipsec_peer", { name: "office", ppk_secret: "private-value" }),
+  ).not.toContain("private-value");
+  command
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce('password="private-test" secret="private-key"');
+  expect(
+    await run("create_ipsec_identity", { peer: "office", auth_method: "rsa-signature" }),
+  ).not.toContain("private-");
+  expect(issued()).toContain("auth-method=digital-signature");
+  command.mockResolvedValueOnce("connection-request-password: private-credential");
+  expect(await run("get_tr069_client", {})).not.toContain("private-credential");
+});

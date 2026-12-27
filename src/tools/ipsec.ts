@@ -5,6 +5,8 @@
  * (auth), proposals (phase 2), and policies, each with CRUD, plus monitoring
  * (active-peers, installed-sa, flush, statistics).
  */
+import { redactSecrets } from "../utils/redact-secrets";
+import { cliOptions } from "./_cli-options";
 import { projectedText } from "./_projected-rows";
 import { isRouterOS725OrLater } from "../core/routeros-v6";
 import {
@@ -28,6 +30,33 @@ import {
   quoted,
   quoteValue,
 } from "../core/routeros";
+
+const IdentityAuth = z.enum([
+  "pre-shared-key",
+  "digital-signature",
+  "eap",
+  "eap-radius",
+  "pre-shared-key-xauth",
+  "rsa-key",
+  "rsa-signature-hybrid",
+  "rsa-signature",
+]);
+const identityCredentials = cliOptions({
+  key: z.string().trim().min(1).describe("RouterOS key name for RSA authentication"),
+  "remote-key": z.string().trim().min(1).describe("RouterOS public key name for the peer"),
+  username: z.string().min(1),
+  password: z.string().min(1),
+});
+const identityOptions = cliOptions({
+  "auth-method": IdentityAuth,
+  "my-id": z.string().min(1),
+  "remote-id": z.string().min(1),
+  "match-by": z.enum(["remote-id", "certificate"]),
+  "eap-methods": z.string().min(1),
+  "notrack-chain": z.string().min(1),
+  "policy-template-group": z.string().min(1),
+  secret: z.string().min(1),
+});
 
 const keyLabel = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$/);
 const materialInput = {
@@ -68,6 +97,10 @@ export const ipsecTools: ToolModule = [
       " and for the authentication credentials use create_ipsec_identity." +
       " Returns the newly created profile's detail print including its name.",
     inputSchema: {
+      ppk: z.string().trim().min(1).describe("IKEv2 PPK mode or configured key name").optional(),
+      proposal_check: z.enum(["obey", "strict", "claim", "exact"]).optional(),
+      lifebytes: z.number().int().min(0).optional(),
+
       name: z.string().describe("Name for the new IPsec profile"),
       dh_group: z.string().default("modp2048").describe("Diffie-Hellman group, e.g. 'modp2048'"),
       enc_algorithm: z.string().optional().describe("Encryption algorithm, e.g. 'aes-256'"),
@@ -93,6 +126,9 @@ export const ipsecTools: ToolModule = [
         .opt("prf-algorithm", a.prf_algorithm)
         .opt("lifetime", a.lifetime)
         .bool("nat-traversal", a.nat_traversal)
+        .opt("ppk", a.ppk)
+        .opt("proposal-check", a.proposal_check)
+        .opt("lifebytes", a.lifebytes)
         .opt("dpd-interval", a.dpd_interval)
         .opt("dpd-maximum-failures", a.dpd_maximum_failures)
         .build();
@@ -171,6 +207,10 @@ export const ipsecTools: ToolModule = [
       " update_ipsec_peer. Supply only the fields to change; unchanged fields are left as-is." +
       " Returns the updated profile detail on success.",
     inputSchema: {
+      ppk: z.string().trim().min(1).describe("IKEv2 PPK mode or configured key name").optional(),
+      proposal_check: z.enum(["obey", "strict", "claim", "exact"]).optional(),
+      lifebytes: z.number().int().min(0).optional(),
+
       unset: unsetProperties,
       name: z.string().describe("Current name of the IPsec profile to update"),
       new_name: z.string().optional(),
@@ -194,6 +234,9 @@ export const ipsecTools: ToolModule = [
         .opt("prf-algorithm", a.prf_algorithm)
         .opt("lifetime", a.lifetime)
         .bool("nat-traversal", a.nat_traversal)
+        .opt("ppk", a.ppk)
+        .opt("proposal-check", a.proposal_check)
+        .opt("lifebytes", a.lifebytes)
         .opt("dpd-interval", a.dpd_interval)
         .opt("dpd-maximum-failures", a.dpd_maximum_failures)
         .unset(a.unset)
@@ -257,6 +300,8 @@ export const ipsecTools: ToolModule = [
       " exchange_mode accepts 'main', 'aggressive', or 'ike2' (default 'ike2')." +
       " Returns the newly created peer's full detail.",
     inputSchema: {
+      ppk_secret: z.string().min(1).optional(),
+
       name: z.string().describe("Name for the new IPsec peer"),
       address: z
         .string()
@@ -282,6 +327,7 @@ export const ipsecTools: ToolModule = [
         .opt("profile", a.profile)
         .opt("exchange-mode", a.exchange_mode)
         .opt("local-address", a.local_address)
+        .opt("ppk-secret", a.ppk_secret)
         .opt("port", a.port)
         .bool("passive", a.passive)
         .bool("send-initial-contact", a.send_initial_contact)
@@ -290,14 +336,14 @@ export const ipsecTools: ToolModule = [
         .build();
 
       const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to create IPsec peer: ${result}`;
+      if (looksLikeError(result)) return `Failed to create IPsec peer: ${redactSecrets(result)}`;
 
       const details = await executeMikrotikCommand(
         `/ip ipsec peer print detail where name=${quoted(a.name)}`,
         ctx,
       );
       return details.trim()
-        ? `IPsec peer created successfully:\n\n${details}`
+        ? `IPsec peer created successfully:\n\n${redactSecrets(details)}`
         : "IPsec peer created successfully.";
     },
   }),
@@ -326,7 +372,7 @@ export const ipsecTools: ToolModule = [
         `/ip ipsec peer print${whereClause(filters)}`,
         ctx,
       );
-      return isEmpty(result) ? "No IPsec peers found." : `IPSEC PEERS:\n\n${result}`;
+      return isEmpty(result) ? "No IPsec peers found." : `IPSEC PEERS:\n\n${redactSecrets(result)}`;
     },
   }),
 
@@ -348,7 +394,7 @@ export const ipsecTools: ToolModule = [
       );
       return isEmpty(result)
         ? `IPsec peer '${a.name}' not found.`
-        : `IPSEC PEER DETAILS:\n\n${result}`;
+        : `IPSEC PEER DETAILS:\n\n${redactSecrets(result)}`;
     },
   }),
 
@@ -361,10 +407,12 @@ export const ipsecTools: ToolModule = [
       " remote address, exchange mode, profile, local address, or passive flag without" +
       " removing and recreating the peer." +
       " For IKE algorithm changes use update_ipsec_profile; for auth credential changes" +
-      " use create_ipsec_identity or remove_ipsec_identity (identities have no update tool)." +
+      " use create_ipsec_identity, update_ipsec_identity or remove_ipsec_identity." +
       " Supply only the fields to change; unchanged fields are left as-is." +
       " Returns the updated peer detail on success.",
     inputSchema: {
+      ppk_secret: z.string().min(1).optional(),
+
       unset: unsetProperties,
       name: z.string().describe("Current name of the IPsec peer to update"),
       new_name: z.string().optional(),
@@ -387,6 +435,7 @@ export const ipsecTools: ToolModule = [
         .opt("profile", a.profile)
         .opt("exchange-mode", a.exchange_mode)
         .opt("local-address", a.local_address)
+        .opt("ppk-secret", a.ppk_secret)
         .opt("port", a.port)
         .bool("passive", a.passive)
         .bool("send-initial-contact", a.send_initial_contact)
@@ -398,14 +447,14 @@ export const ipsecTools: ToolModule = [
       if (cmd === base) return "No updates specified.";
 
       const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to update IPsec peer: ${result}`;
+      if (looksLikeError(result)) return `Failed to update IPsec peer: ${redactSecrets(result)}`;
 
       const target = a.new_name ?? a.name;
       const details = await executeMikrotikCommand(
         `/ip ipsec peer print detail where name=${quoted(target)}`,
         ctx,
       );
-      return `IPsec peer updated successfully:\n\n${details}`;
+      return `IPsec peer updated successfully:\n\n${redactSecrets(details)}`;
     },
   }),
 
@@ -432,7 +481,7 @@ export const ipsecTools: ToolModule = [
         `/ip ipsec peer remove [find name=${quoted(a.name)}]`,
         ctx,
       );
-      if (looksLikeError(result)) return `Failed to remove IPsec peer: ${result}`;
+      if (looksLikeError(result)) return `Failed to remove IPsec peer: ${redactSecrets(result)}`;
       return `IPsec peer '${a.name}' removed successfully.`;
     },
   }),
@@ -447,7 +496,7 @@ export const ipsecTools: ToolModule = [
       " that ties a peer to its credentials (pre-shared key, RSA certificate, or EAP)." +
       " An identity is mandatory alongside every peer before IKE negotiation can succeed." +
       " The peer field must match an existing peer name from list_ipsec_peers." +
-      " auth_method accepts 'pre-shared-key' (default), 'rsa-signature'," +
+      " auth_method supports PSK, XAuth, RSA key and signature modes," +
       " 'digital-signature', 'eap', or 'eap-radius'; supply secret for PSK," +
       " certificate for RSA/digital-signature." +
       " generate_policy ('port-override'/'port-strict') and mode_config enable dynamic" +
@@ -455,11 +504,9 @@ export const ipsecTools: ToolModule = [
       " For the remote endpoint use create_ipsec_peer; for traffic selectors use" +
       " create_ipsec_policy. Returns the identity detail for the peer on success.",
     inputSchema: {
+      ...identityCredentials.schema,
       peer: z.string().describe("Peer name this identity authenticates"),
-      auth_method: z
-        .enum(["pre-shared-key", "rsa-signature", "digital-signature", "eap", "eap-radius"])
-        .default("pre-shared-key")
-        .describe("Authentication method"),
+      auth_method: IdentityAuth.default("pre-shared-key").describe("Authentication method"),
       secret: z.string().optional().describe("Pre-shared key secret"),
       my_id: z.string().optional(),
       remote_id: z.string().optional(),
@@ -485,9 +532,14 @@ export const ipsecTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Creating IPsec identity: peer=${a.peer}`);
-      const cmd = new Cmd("/ip ipsec identity add")
+      const builder = new Cmd("/ip ipsec identity add")
         .set("peer", a.peer)
-        .opt("auth-method", a.auth_method)
+        .opt(
+          "auth-method",
+          a.auth_method === "rsa-signature" && (await isRouterOS725OrLater(ctx))
+            ? "digital-signature"
+            : a.auth_method,
+        )
         .opt("secret", a.secret)
         .opt("my-id", a.my_id)
         .opt("remote-id", a.remote_id)
@@ -500,18 +552,19 @@ export const ipsecTools: ToolModule = [
         .opt("eap-methods", a.eap_methods)
         .opt("notrack-chain", a.notrack_chain)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
+        .flag("disabled", a.disabled);
+      const cmd = identityCredentials.append(builder, a).build();
 
       const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to create IPsec identity: ${result}`;
+      if (looksLikeError(result))
+        return `Failed to create IPsec identity: ${redactSecrets(result)}`;
 
       const details = await executeMikrotikCommand(
         `/ip ipsec identity print detail where peer=${quoted(a.peer)}`,
         ctx,
       );
       return details.trim()
-        ? `IPsec identity created successfully:\n\n${details}`
+        ? `IPsec identity created successfully:\n\n${redactSecrets(details)}`
         : "IPsec identity created successfully.";
     },
   }),
@@ -524,7 +577,7 @@ export const ipsecTools: ToolModule = [
       "Lists IPsec identity entries (`/ip ipsec identity print`) — the authentication" +
       " bindings that map peers to their credentials (PSK, certificate, EAP)." +
       " Use to find the internal `.id` needed by remove_ipsec_identity, or to audit which" +
-      " auth method and secret each peer uses." +
+      " auth method each peer uses. Secret values are masked." +
       " For peer endpoint configuration use list_ipsec_peers; for phase-1 algorithm sets" +
       " use list_ipsec_profiles. Optionally filter by partial peer name via peer_filter." +
       " Returns a table of matching identities or 'No IPsec identities found.' if none exist.",
@@ -540,7 +593,9 @@ export const ipsecTools: ToolModule = [
         `/ip ipsec identity print${whereClause(filters)}`,
         ctx,
       );
-      return isEmpty(result) ? "No IPsec identities found." : `IPSEC IDENTITIES:\n\n${result}`;
+      return isEmpty(result)
+        ? "No IPsec identities found."
+        : `IPSEC IDENTITIES:\n\n${redactSecrets(result)}`;
     },
   }),
 
@@ -1064,8 +1119,10 @@ export const ipsecTools: ToolModule = [
     title: "Edit an IPsec identity",
     annotations: DANGEROUS,
     description:
-      "Change a peer, certificate binding, mode configuration or policy generation on one identity. Leaves authentication secrets unchanged. May break tunnel negotiation. Confirm a fresh stable .id. Only supplied properties change. Clear the comment with unset.",
+      "Change a peer, certificate binding, mode configuration or policy generation on one identity. Credentials change only when explicitly supplied. May break tunnel negotiation. Confirm a fresh stable .id. Only supplied properties change. Clear the comment with unset.",
     inputSchema: {
+      ...identityCredentials.schema,
+      ...identityOptions.schema,
       id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
       confirm: z.boolean(),
       unset: z.array(z.literal("comment")).max(1).optional(),
@@ -1084,6 +1141,13 @@ export const ipsecTools: ToolModule = [
 
       const cmd = new Cmd("/ip ipsec identity set").set("numbers", a.id);
       const before = cmd.build();
+      identityCredentials.append(cmd, a);
+      identityOptions.append(
+        cmd,
+        a.auth_method === "rsa-signature" && (await isRouterOS725OrLater(ctx))
+          ? { ...a, auth_method: "digital-signature" }
+          : a,
+      );
       if (a.peer !== undefined) cmd.set("peer", a.peer);
       if (a.certificate !== undefined) cmd.set("certificate", a.certificate);
       if (a.remote_certificate !== undefined) cmd.set("remote-certificate", a.remote_certificate);

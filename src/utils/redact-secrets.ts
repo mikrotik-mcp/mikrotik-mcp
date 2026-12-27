@@ -20,6 +20,8 @@ const SENSITIVE_KEYS = [
   "sim-pin",
   "shared-secret",
   "ipsec-secret",
+  "ppk-secret",
+  "connection-request-password",
   "tcp-md5-key",
   "will-message",
   "secret",
@@ -64,5 +66,8 @@ export function redactSecrets(text: string): string {
   if (text.includes(":local dohResult [/tool fetch ")) return "/tool fetch [DoH request omitted]";
   return text
     .replace(REDACT_RE, '$1="***"')
-    .replace(/^([ \t]*(?:secret|sim-pin|pin|password):)[ \t]*[^\r\n]*/gm, "$1 ***");
+    .replace(
+      /^([ \t]*(?:secret|sim-pin|pin|password|connection-request-password|ipsec-secret|ppk-secret):)[ \t]*[^\r\n]*/gm,
+      "$1 ***",
+    );
 }

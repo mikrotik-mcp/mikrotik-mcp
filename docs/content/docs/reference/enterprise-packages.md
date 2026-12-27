@@ -44,16 +44,21 @@ No tool-specific parameters.
 
 Configures `/tr069-client set` — ACS URL, credentials, periodic inform interval, and enabled state.
 
-| Parameter                  | Required | Definition                                       |
-| -------------------------- | -------- | ------------------------------------------------ |
-| `enabled`                  | No       | `{"type":"boolean"}`                             |
-| `vrf`                      | No       | `{"type":"string","minLength":1}`                |
-| `acs_url`                  | No       | ACS server URL `{"type":"string"}`               |
-| `username`                 | No       | `{"type":"string"}`                              |
-| `password`                 | No       | `{"type":"string"}`                              |
-| `periodic_inform_enabled`  | No       | `{"type":"boolean"}`                             |
-| `periodic_inform_interval` | No       | e.g. '1h' `{"type":"string"}`                    |
-| `connection_request_port`  | No       | `{"type":"integer","minimum":1,"maximum":65535}` |
+| Parameter                     | Required | Definition                                       |
+| ----------------------------- | -------- | ------------------------------------------------ |
+| `client_certificate`          | No       | `{"type":"string","minLength":1}`                |
+| `connection_request_username` | No       | `{"type":"string","minLength":1}`                |
+| `provisioning_code`           | No       | `{"type":"string","minLength":1}`                |
+| `check_certificate`           | No       | `{"type":"boolean"}`                             |
+| `connection_request_password` | No       | `{"type":"string","minLength":1}`                |
+| `enabled`                     | No       | `{"type":"boolean"}`                             |
+| `vrf`                         | No       | `{"type":"string","minLength":1}`                |
+| `acs_url`                     | No       | ACS server URL `{"type":"string"}`               |
+| `username`                    | No       | `{"type":"string"}`                              |
+| `password`                    | No       | `{"type":"string"}`                              |
+| `periodic_inform_enabled`     | No       | `{"type":"boolean"}`                             |
+| `periodic_inform_interval`    | No       | e.g. '1h' `{"type":"string"}`                    |
+| `connection_request_port`     | No       | `{"type":"integer","minimum":1,"maximum":65535}` |
 
 ## list_calea_rules
 

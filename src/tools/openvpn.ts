@@ -1,5 +1,7 @@
 /** OpenVPN (OVPN) — `/interface ovpn-server` + `/interface ovpn-client`. RouterOS 7 supports UDP + TCP. */
 import { routerOSVersion, isRouterOS6, legacyPrint } from "../core/routeros-v6";
+import { TlsVersion, peerDnsOptions } from "./_interface-options";
+import { cliOptions } from "./_cli-options";
 import { z } from "zod";
 import { interfaceName, mtuBytes, portNumber, unsetProperties } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
@@ -21,7 +23,37 @@ import {
 } from "../core/openvpn-sessions";
 import { AnalyzeOpenVpnUsageSchema, analyzeOpenVpnUsage } from "../core/openvpn-analytics";
 
+const serverOptions = cliOptions({
+  "ipv6-prefix-len": z.number().int().min(0).max(128),
+  "keepalive-timeout": z.union([z.literal("disabled"), z.number().int().min(0)]),
+  "push-routes": z.string().max(1400),
+  "push-routes-ipv6": z.string(),
+  "reneg-sec": z.number().int().min(0),
+  "tun-server-ipv6": z.ipv6(),
+  "user-auth-method": z.enum(["pap", "mschap2"]),
+  vrf: z.string().trim().min(1),
+});
+const clientOptions = cliOptions({
+  certificate: z.string().trim().min(1),
+  password: z.string().max(1000),
+  cipher: z.enum([
+    "aes128-cbc",
+    "aes128-gcm",
+    "aes192-cbc",
+    "aes192-gcm",
+    "aes256-cbc",
+    "aes256-gcm",
+    "blowfish128",
+    "null",
+  ]),
+  auth: z.enum(["sha1", "md5", "sha256", "sha384", "sha512", "null"]),
+  "tls-version": TlsVersion,
+  mode: z.enum(["ip", "ethernet"]),
+  "mac-address": z.mac(),
+  "disconnect-notify": z.boolean(),
+});
 const serverRoutingFields = {
+  ...serverOptions.schema,
   enable_tun_ipv6: z.boolean().optional().describe("Allow IPv6 tunneling in IP (TUN) mode"),
   redirect_gateway: z
     .enum(["disabled", "def1", "ipv6", "def1,ipv6"])
@@ -179,7 +211,7 @@ export const openvpnTools: ToolModule = [
       mode: z.enum(["ip", "ethernet"]).optional(),
       port: portNumber().optional(),
       protocol: z.enum(["tcp", "udp"]).optional(),
-      tls_version: z.enum(["any", "only-1.2"]).optional().describe("Accepted TLS version"),
+      tls_version: TlsVersion.optional().describe("Accepted TLS version"),
       default_profile: z.string().optional(),
       require_client_certificate: z.boolean().optional(),
       max_mtu: mtuBytes().optional(),
@@ -203,7 +235,8 @@ export const openvpnTools: ToolModule = [
       }
       // Keep the requested settings identical across both toggle syntaxes.
       const params = () =>
-        new Cmd("/interface ovpn-server server set")
+        serverOptions
+          .append(new Cmd("/interface ovpn-server server set"), a)
           .opt("numbers", target)
           .opt("certificate", a.certificate)
           .opt("auth", a.auth)
@@ -277,7 +310,7 @@ export const openvpnTools: ToolModule = [
       certificate: z.string().optional(),
       auth: z.string().optional().describe("Comma-separated, e.g. 'sha256,sha1'"),
       cipher: z.string().optional().describe("Comma-separated, e.g. 'aes256-cbc,aes256-gcm'"),
-      tls_version: z.enum(["any", "only-1.2"]).optional().describe("Accepted TLS version"),
+      tls_version: TlsVersion.optional().describe("Accepted TLS version"),
       max_mtu: mtuBytes().optional(),
       default_profile: z.string().optional(),
       require_client_certificate: z.boolean().optional(),
@@ -286,7 +319,7 @@ export const openvpnTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Adding OpenVPN server: name=${a.name}`);
-      const cmd = new Cmd("/interface ovpn-server server add")
+      const builder = new Cmd("/interface ovpn-server server add")
         .set("name", a.name)
         .opt("port", a.port)
         .opt("protocol", a.protocol)
@@ -305,8 +338,8 @@ export const openvpnTools: ToolModule = [
         .opt("comment", a.comment)
         // `.bool` so `disabled=false` emits an explicit `disabled=no` rather than
         // omitting it (which can leave the new interface/server disabled).
-        .bool("disabled", a.disabled)
-        .build();
+        .bool("disabled", a.disabled);
+      const cmd = serverOptions.append(builder, a).build();
 
       const result = await executeMikrotikCommand(cmd, ctx);
       if (containsRawParserError(result)) {
@@ -386,7 +419,7 @@ export const openvpnTools: ToolModule = [
       certificate: z.string().optional(),
       auth: z.string().optional(),
       cipher: z.string().optional(),
-      tls_version: z.enum(["any", "only-1.2"]).optional().describe("Accepted TLS version"),
+      tls_version: TlsVersion.optional().describe("Accepted TLS version"),
       max_mtu: mtuBytes().optional(),
       default_profile: z.string().optional(),
       require_client_certificate: z.boolean().optional(),
@@ -396,7 +429,7 @@ export const openvpnTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info(`Updating OpenVPN server: name=${a.name}`);
       const base = `/interface ovpn-server server set [find name=${quoted(a.name)}]`;
-      const cmd = new Cmd(base)
+      const builder = new Cmd(base)
         .opt("port", a.port)
         .opt("protocol", a.protocol)
         .opt("mode", a.mode)
@@ -413,8 +446,8 @@ export const openvpnTools: ToolModule = [
         .opt("redirect-gateway", a.redirect_gateway)
         .bool("disabled", a.disabled)
         .opt("comment", a.comment)
-        .unset(a.unset)
-        .build();
+        .unset(a.unset);
+      const cmd = serverOptions.append(builder, a).build();
 
       if (cmd === base) return "No updates specified.";
 
@@ -528,7 +561,7 @@ export const openvpnTools: ToolModule = [
       "Create an outbound OpenVPN client tunnel (`/interface ovpn-client add`) that connects this" +
       " router to a remote OpenVPN server — use this to bring up a VPN uplink on a new interface." +
       " Provide a unique interface name and the remote server address (connect_to); port defaults to" +
-      " 1194. Supports username/password and/or certificate auth, cipher/auth algorithm overrides," +
+      " 1194. Requires a user and supports password or certificate auth, cipher/auth algorithm overrides," +
       " ip or ethernet mode, tcp or udp protocol, and optional add_default_route. For other outbound" +
       " VPN tunnel types use create_l2tp_client, create_pptp_client, or create_sstp_client. For" +
       " inbound OVPN server configuration use set_ovpn_server. Returns the created interface detail" +
@@ -537,50 +570,37 @@ export const openvpnTools: ToolModule = [
       name: interfaceName("Name for the new OpenVPN client interface"),
       connect_to: z.string().describe("Remote OpenVPN server address"),
       port: portNumber().default(1194),
-      user: z.string().optional(),
-      password: z.string().optional(),
-      certificate: z.string().optional(),
-      cipher: z.string().optional(),
-      auth: z.string().optional(),
-      tls_version: z.enum(["any", "only-1.2"]).optional().describe("Accepted TLS version"),
-      mode: z.enum(["ip", "ethernet"]).optional(),
+      user: z.string().trim().min(1),
+      ...clientOptions.schema,
+      ...peerDnsOptions.schema,
       protocol: z.enum(["tcp", "udp"]).optional(),
-      mac_address: z.string().optional().describe("Client MAC for ethernet mode"),
       max_mtu: mtuBytes().optional(),
       profile: z.string().optional(),
       add_default_route: z.boolean().optional(),
       route_nopull: z.boolean().optional().describe("Ignore routes pushed by the server"),
-      use_peer_dns: z.boolean().optional().describe("Use DNS servers pushed by the server"),
       verify_server_certificate: z.boolean().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
       ctx.info(`Creating OpenVPN client: name=${a.name}, connect_to=${a.connect_to}`);
-      const cmd = new Cmd("/interface ovpn-client add")
+      const builder = new Cmd("/interface ovpn-client add")
         .set("name", a.name)
         .set("connect-to", a.connect_to)
         .opt("port", a.port)
-        .opt("user", a.user)
-        .opt("password", a.password)
-        .opt("certificate", a.certificate)
-        .opt("cipher", a.cipher)
-        .opt("auth", a.auth)
-        .opt("tls-version", a.tls_version)
-        .opt("mode", a.mode)
+        .set("user", a.user)
         .opt("protocol", a.protocol)
-        .opt("mac-address", a.mac_address)
         .opt("max-mtu", a.max_mtu)
         .opt("profile", a.profile)
         .bool("add-default-route", a.add_default_route)
         .bool("route-nopull", a.route_nopull)
-        .bool("use-peer-dns", a.use_peer_dns)
         .bool("verify-server-certificate", a.verify_server_certificate)
         .opt("comment", a.comment)
         // `.bool` so `disabled=false` emits an explicit `disabled=no` rather than
         // omitting it (which can leave the new interface/server disabled).
-        .bool("disabled", a.disabled)
-        .build();
+        .bool("disabled", a.disabled);
+      clientOptions.append(builder, a);
+      const cmd = peerDnsOptions.append(builder, a).build();
 
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result))
@@ -749,7 +769,7 @@ export const openvpnTools: ToolModule = [
     title: "Edit an existing OpenVPN client",
     annotations: DESTRUCTIVE,
     description:
-      "Update one OpenVPN client by exact name. Supports endpoint, port, protocol, MTU, PPP profile, route flags, DNS, certificate verification and comment. Only supplied settings change. Only comment can be unset. Changes may interrupt connectivity. Confirm explicitly.",
+      "Update one OpenVPN client by exact name. Supports credentials, certificate, TLS version, cipher, endpoint, port, protocol, MTU, PPP profile, route flags, DNS, certificate verification and comment. Only supplied settings change. Only comment can be unset. Changes may interrupt connectivity. Confirm explicitly.",
     inputSchema: {
       name: interfaceName("Existing OpenVPN client name"),
       confirm: z.boolean(),
@@ -762,7 +782,9 @@ export const openvpnTools: ToolModule = [
       profile: z.string().min(1).optional(),
       add_default_route: z.boolean().optional(),
       route_nopull: z.boolean().optional(),
-      use_peer_dns: z.boolean().optional(),
+      ...peerDnsOptions.schema,
+      ...clientOptions.schema,
+      user: z.string().trim().min(1).optional(),
       verify_server_certificate: z.boolean().optional(),
     },
     async handler(a, ctx) {
@@ -780,7 +802,9 @@ export const openvpnTools: ToolModule = [
       if (a.profile !== undefined) cmd.set("profile", a.profile);
       if (a.add_default_route !== undefined) cmd.bool("add-default-route", a.add_default_route);
       if (a.route_nopull !== undefined) cmd.bool("route-nopull", a.route_nopull);
-      if (a.use_peer_dns !== undefined) cmd.bool("use-peer-dns", a.use_peer_dns);
+      cmd.opt("user", a.user);
+      clientOptions.append(cmd, a);
+      peerDnsOptions.append(cmd, a);
       if (a.verify_server_certificate !== undefined)
         cmd.bool("verify-server-certificate", a.verify_server_certificate);
       cmd.unset(a.unset);

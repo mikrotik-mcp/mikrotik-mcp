@@ -3,6 +3,20 @@
   "title": "update_ipsec_profile",
   "type": "object",
   "properties": {
+    "ppk": {
+      "type": "string",
+      "minLength": 1,
+      "description": "IKEv2 PPK mode or configured key name"
+    },
+    "proposal_check": {
+      "type": "string",
+      "enum": ["obey", "strict", "claim", "exact"]
+    },
+    "lifebytes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
     "unset": {
       "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
       "type": "array",

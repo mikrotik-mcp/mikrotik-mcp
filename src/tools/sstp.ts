@@ -1,5 +1,6 @@
 /** SSTP VPN (TLS) — `/interface sstp-server` + `/interface sstp-client`. */
 import { isRouterOS725OrLater } from "../core/routeros-v6";
+import { TlsVersion } from "./_interface-options";
 import { z } from "zod";
 import { interfaceName, mtuBytes, portNumber, routeDistance } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
@@ -43,7 +44,7 @@ export const sstpTools: ToolModule = [
       authentication: z.string().optional().describe("Comma-separated, e.g. 'mschap2,mschap1'"),
       certificate: z.string().optional().describe("TLS certificate name"),
       port: portNumber().optional(),
-      tls_version: z.enum(["any", "only-1.2"]).optional(),
+      tls_version: TlsVersion.optional(),
       verify_client_certificate: z.boolean().optional(),
       pfs: z.boolean().optional().describe("Enable Perfect Forward Secrecy"),
       ciphers: z
@@ -113,6 +114,18 @@ export const sstpTools: ToolModule = [
       "Credentials are accepted but redacted from return values. " +
       "Returns the created interface detail (name, status, remote address); use the interface `name` with `get_sstp_client` or `remove_sstp_client`.",
     inputSchema: {
+      add_sni: z.boolean().optional(),
+      verify_server_address_from_certificate: z.boolean().optional(),
+      proxy_port: portNumber().optional(),
+      ciphers: z
+        .enum([
+          "aes256-sha",
+          "aes256-gcm-sha384",
+          "aes256-sha,aes256-gcm-sha384",
+          "aes256-gcm-sha384,aes256-sha",
+        ])
+        .optional(),
+
       name: interfaceName("Name for the new SSTP client interface"),
       connect_to: z
         .string()
@@ -124,7 +137,7 @@ export const sstpTools: ToolModule = [
       certificate: z.string().optional().describe("Client TLS certificate name"),
       verify_server_certificate: z.boolean().optional(),
       authentication: z.string().optional().describe("Comma-separated, e.g. 'mschap2,mschap1'"),
-      tls_version: z.enum(["any", "only-1.2"]).optional(),
+      tls_version: TlsVersion.optional(),
       pfs: z.boolean().optional().describe("Enable Perfect Forward Secrecy"),
       add_default_route: z.boolean().optional(),
       default_route_distance: routeDistance()
@@ -178,6 +191,10 @@ export const sstpTools: ToolModule = [
         .opt("max-mru", a.max_mru)
         .opt("mrru", a.mrru)
         .opt("keepalive-timeout", a.keepalive_timeout)
+        .bool("add-sni", a.add_sni)
+        .bool("verify-server-address-from-certificate", a.verify_server_address_from_certificate)
+        .opt("proxy-port", a.proxy_port)
+        .opt("ciphers", a.ciphers)
         .opt("http-proxy", a.http_proxy)
         .opt("comment", a.comment)
         // `.bool` (not `.flag`) so `disabled=false` emits an explicit
