@@ -10,7 +10,7 @@ import {
 import { isRouterOS6, isRouterOS725OrLater } from "../core/routeros-v6";
 import { redactSecrets } from "../utils/redact-secrets";
 import { z } from "zod";
-import { portNumber } from "../core/schema";
+import { mqttKeepAlive, mqttQos, mqttScriptLimit, portNumber } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
 import { Cmd, commandUnsupported, isEmpty, looksLikeError, quoted } from "../core/routeros";
@@ -46,9 +46,11 @@ export const iotTelemetryTools: ToolModule = [
       will_topic: z.string().trim().min(1).optional(),
       will_retain: z.boolean().optional(),
       will_message: z.string().optional(),
-      will_qos: z.number().int().min(0).max(2).optional(),
-      keep_alive: z.number().int().min(30).max(64800).optional(),
-      parallel_scripts_limit: z.number().int().min(3).max(1000).optional(),
+      will_qos: mqttQos.optional(),
+      keep_alive: mqttKeepAlive.optional(),
+      parallel_scripts_limit: mqttScriptLimit
+        .optional()
+        .describe("Concurrent on-message script limit, 3 to 1000 or off"),
 
       name: z.string(),
       address: z.string().describe("Broker hostname or IP"),
@@ -82,7 +84,13 @@ export const iotTelemetryTools: ToolModule = [
         .opt("parallel-scripts-limit", a.parallel_scripts_limit)
         .opt("comment", a.comment)
         .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
+      let result: string;
+      try {
+        result = await executeMikrotikCommand(cmd, ctx);
+      } catch (error) {
+        if (a.password === undefined && a.will_message === undefined) throw error;
+        return "Error: MQTT broker creation unconfirmed. Verify state before retrying.";
+      }
       if (looksLikeError(result)) return `Failed to add MQTT broker: ${redactSecrets(result)}`;
       const details = await executeMikrotikCommand(
         `/iot mqtt brokers print detail where name=${quoted(a.name)}`,
@@ -343,7 +351,7 @@ export const iotTelemetryTools: ToolModule = [
         .max(200)
         .regex(/^[A-Za-z0-9_./-]+$/)
         .optional(),
-      qos: z.number().int().min(0).max(2).optional(),
+      qos: mqttQos.optional(),
       force: z.boolean().optional().describe("Subscribe only. Connect first if disconnected."),
       confirm_target: z
         .string()

@@ -35,24 +35,24 @@ No tool-specific parameters.
 
 Adds an MQTT broker connection (`/iot mqtt brokers add`) for IoT telemetry publishing.
 
-| Parameter                | Required | Definition                                                      |
-| ------------------------ | -------- | --------------------------------------------------------------- |
-| `certificate`            | No       | `{"type":"string","minLength":1}`                               |
-| `will_topic`             | No       | `{"type":"string","minLength":1}`                               |
-| `will_retain`            | No       | `{"type":"boolean"}`                                            |
-| `will_message`           | No       | `{"type":"string"}`                                             |
-| `will_qos`               | No       | `{"type":"integer","minimum":0,"maximum":2}`                    |
-| `keep_alive`             | No       | `{"type":"integer","minimum":30,"maximum":64800}`               |
-| `parallel_scripts_limit` | No       | `{"type":"integer","minimum":3,"maximum":1000}`                 |
-| `name`                   | Yes      | `{"type":"string"}`                                             |
-| `address`                | Yes      | Broker hostname or IP `{"type":"string"}`                       |
-| `port`                   | No       | `{"default":1883,"type":"integer","minimum":1,"maximum":65535}` |
-| `username`               | No       | `{"type":"string"}`                                             |
-| `password`               | No       | `{"type":"string"}`                                             |
-| `ssl`                    | No       | `{"default":false,"type":"boolean"}`                            |
-| `auto_connect`           | No       | `{"default":true,"type":"boolean"}`                             |
-| `client_id`              | No       | `{"type":"string"}`                                             |
-| `comment`                | No       | `{"type":"string"}`                                             |
+| Parameter                | Required | Definition                                                                                                                                       |
+| ------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `certificate`            | No       | `{"type":"string","minLength":1}`                                                                                                                |
+| `will_topic`             | No       | `{"type":"string","minLength":1}`                                                                                                                |
+| `will_retain`            | No       | `{"type":"boolean"}`                                                                                                                             |
+| `will_message`           | No       | `{"type":"string"}`                                                                                                                              |
+| `will_qos`               | No       | `{"type":"integer","minimum":0,"maximum":2}`                                                                                                     |
+| `keep_alive`             | No       | `{"type":"integer","minimum":30,"maximum":64800}`                                                                                                |
+| `parallel_scripts_limit` | No       | Concurrent on-message script limit, 3 to 1000 or off `{"anyOf":[{"type":"integer","minimum":3,"maximum":1000},{"type":"string","const":"off"}]}` |
+| `name`                   | Yes      | `{"type":"string"}`                                                                                                                              |
+| `address`                | Yes      | Broker hostname or IP `{"type":"string"}`                                                                                                        |
+| `port`                   | No       | `{"default":1883,"type":"integer","minimum":1,"maximum":65535}`                                                                                  |
+| `username`               | No       | `{"type":"string"}`                                                                                                                              |
+| `password`               | No       | `{"type":"string"}`                                                                                                                              |
+| `ssl`                    | No       | `{"default":false,"type":"boolean"}`                                                                                                             |
+| `auto_connect`           | No       | `{"default":true,"type":"boolean"}`                                                                                                              |
+| `client_id`              | No       | `{"type":"string"}`                                                                                                                              |
+| `comment`                | No       | `{"type":"string"}`                                                                                                                              |
 
 ## publish_iot_mqtt
 

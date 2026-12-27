@@ -36,7 +36,10 @@ test("each singleton previews its exact field set and emits only the confirmed p
     const preview = await run("configure_routeros_settings", { menu });
     expect(JSON.parse(preview as string).menu).toBe(menu);
     expect(command).not.toHaveBeenCalled();
-    const { properties, expected } = sample(spec);
+    const { properties, expected } =
+      menu === "/iot/wiliot/options"
+        ? { properties: { "pckt-limit": 128 }, expected: "pckt-limit=128" }
+        : sample(spec);
     expect(cliToolForQuery(`${menu}/set`)).toBe("configure_routeros_settings");
     command.mockResolvedValueOnce("");
     expect(

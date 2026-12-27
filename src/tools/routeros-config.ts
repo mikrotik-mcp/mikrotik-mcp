@@ -6,7 +6,15 @@ import {
 } from "../core/routeros-config-fields";
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
-import { keyId, ntpKeyReference, portNumber, tlsVersion } from "../core/schema";
+import {
+  keyId,
+  mqttKeepAlive,
+  mqttQos,
+  mqttScriptLimit,
+  ntpKeyReference,
+  portNumber,
+  tlsVersion,
+} from "../core/schema";
 import { routerOSVersion, tlsVersionError } from "../core/routeros-v6";
 import { DontFragment, SstpPfs } from "./_interface-options";
 import { Cmd, looksLikeError } from "../core/routeros";
@@ -54,32 +62,31 @@ function preview(menu: string, spec: FieldList, creating = false) {
     note: "Field names only. Check the target RouterOS version for required combinations and valid values. No command executed.",
   });
 }
-function applyFields(cmd: Cmd, spec: FieldList, changes: NonNullable<z.infer<typeof properties>>) {
-  const { values, switches } = fieldsOf(spec);
-  const entries = Object.entries(changes);
-  if (!entries.length) return "Error: Supply at least one property.";
-  for (const [key, value] of entries) {
-    if (spec.bare?.split(" ").includes(key)) {
-      if (typeof value !== "boolean" && value !== "yes" && value !== "no")
-        return `Error: Expected a boolean for ${key}.`;
-      cmd.switch(key, value === true || value === "yes");
-    } else if (switches.includes(key)) {
-      if (typeof value !== "boolean") return `Error: Expected a boolean for ${key}.`;
-      cmd.bool(key, value);
-    } else if (values.includes(key)) {
-      if (typeof value === "boolean") return `Error: Expected a string or number for ${key}.`;
-      cmd.set(key, value);
-    } else
-      return "Error: Property is unavailable for this menu. Omit properties to inspect accepted fields.";
-  }
-  return null;
-}
 function cli(menu: string) {
   return `/${menu.slice(1).replaceAll("/", " ")}`;
 }
 const fanTemp = z.int().min(-273).max(65);
 const fan = z.enum(["main", "auxiliary"]);
-const settingChecks: Readonly<Record<string, z.ZodType>> = {
+// Generic rows also accept decimal strings for numeric properties.
+const numericField = (schema: z.ZodType) =>
+  z.preprocess((v) => (typeof v === "string" && /^\d+$/.test(v) ? Number(v) : v), schema);
+const fieldChecks: Readonly<Record<string, z.ZodType>> = {
+  "/iot/mqtt/brokers": z
+    .object({
+      port: numericField(portNumber()),
+      "keep-alive": numericField(mqttKeepAlive),
+      "will-qos": numericField(mqttQos),
+      "parallel-scripts-limit": numericField(mqttScriptLimit),
+      "will-message": z.string(),
+    })
+    .partial(),
+  "/iot/mqtt/subscriptions": z.object({ qos: numericField(mqttQos) }).partial(),
+  "/iot/wiliot/options": z
+    .object({
+      "token-refresh-handicap": numericField(z.int().min(0).max(4294967295)),
+      "pckt-limit": numericField(z.int().min(10).max(1024)),
+    })
+    .partial(),
   "/system/health/settings": z
     .object({
       "fan-min-speed-percent": z.int().min(0).max(100),
@@ -124,6 +131,37 @@ const settingChecks: Readonly<Record<string, z.ZodType>> = {
       "Explicitly set disable-security-rules=false when enabling Modbus.",
     ),
 };
+
+function applyFields(
+  menu: string,
+  cmd: Cmd,
+  spec: FieldList,
+  changes: NonNullable<z.infer<typeof properties>>,
+) {
+  const { values, switches } = fieldsOf(spec);
+  const checked = fieldChecks[menu]?.safeParse(changes);
+  if (checked && !checked.success) {
+    const issue = checked.error.issues[0]!;
+    return `Error: ${issue.path.join(".") || menu} — ${issue.message}`;
+  }
+  const entries = Object.entries(changes);
+  if (!entries.length) return "Error: Supply at least one property.";
+  for (const [key, value] of entries) {
+    if (spec.bare?.split(" ").includes(key)) {
+      if (typeof value !== "boolean" && value !== "yes" && value !== "no")
+        return `Error: Expected a boolean for ${key}.`;
+      cmd.switch(key, value === true || value === "yes");
+    } else if (switches.includes(key)) {
+      if (typeof value !== "boolean") return `Error: Expected a boolean for ${key}.`;
+      cmd.bool(key, value);
+    } else if (values.includes(key)) {
+      if (typeof value === "boolean") return `Error: Expected a string or number for ${key}.`;
+      cmd.set(key, value);
+    } else
+      return "Error: Property is unavailable for this menu. Omit properties to inspect accepted fields.";
+  }
+  return null;
+}
 
 const settingsInput = {
   menu: menuOf(globalSetFields),
@@ -260,13 +298,8 @@ export const routerConfigTools: ToolModule = [
       const spec = globalSetFields[menu]!;
       if (changes === undefined) return preview(menu, spec);
       if (confirm_menu !== menu) return "Error: Confirm the exact settings menu.";
-      const checked = settingChecks[menu]?.safeParse(changes);
-      if (checked && !checked.success) {
-        const issue = checked.error.issues[0]!;
-        return `Error: ${issue.path.join(".") || menu} — ${issue.message}`;
-      }
       const cmd = new Cmd(`${cli(menu)} set`);
-      const problem = applyFields(cmd, spec, changes);
+      const problem = applyFields(menu, cmd, spec, changes);
       if (problem) return problem;
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       return looksLikeError(result)
@@ -306,7 +339,7 @@ export const routerConfigTools: ToolModule = [
         }
       }
       const cmd = new Cmd(`${path} set`).set("numbers", id);
-      const problem = applyFields(cmd, spec, changes);
+      const problem = applyFields(menu, cmd, spec, changes);
       if (problem) return problem;
       if (!(await exists(path, id, ctx))) return "Error: Expected a single accessible row.";
       if (
@@ -323,7 +356,13 @@ export const routerConfigTools: ToolModule = [
         )
           return "Error: Set install-hotspot-queue=true to apply a server rate limit.";
       }
-      const raw = await executeMikrotikCommand(cmd.build(), ctx);
+      let raw: string;
+      try {
+        raw = await executeMikrotikCommand(cmd.build(), ctx);
+      } catch (error) {
+        if (changes["will-message"] === undefined) throw error;
+        return "Error: MQTT broker edit unconfirmed. Check the row before retrying.";
+      }
       if (looksLikeError(raw)) return "Error: RouterOS rejected the edit.";
       if (!(await exists(path, id, ctx)))
         return "Error: Row unavailable after edit. Refresh before retrying.";
@@ -349,7 +388,7 @@ export const routerConfigTools: ToolModule = [
       }
       const path = cli(menu);
       const cmd = new Cmd(`${path} add`);
-      const problem = applyFields(cmd, spec, changes);
+      const problem = applyFields(menu, cmd, spec, changes);
       if (problem) return problem;
       if (
         menu === "/ip/hotspot/profile" &&
@@ -721,7 +760,9 @@ export const routerConfigTools: ToolModule = [
                 ? true
                 : undefined,
             advertised: available?.has(name),
-            sensitive: /password|secret|passphrase|private-key|token|key-material/i.test(name),
+            sensitive:
+              name !== "token-refresh-handicap" &&
+              /password|secret|passphrase|private-key|token|key-material|will-message/i.test(name),
           };
         }),
       });

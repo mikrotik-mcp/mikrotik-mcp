@@ -985,7 +985,7 @@ export const settingsFields = {
   "/interface/wireless/snooper": "channel-time,multiple-channels,receive-errors",
   "/iot/lora/traffic/options": "crc-errors,pckt-limit",
   "/iot/wiliot": "advertiser,features,gateway-id,scanner,server,spoof-gps,status,type,wi-fi",
-  "/iot/wiliot/options": "pckt-limit",
+  "/iot/wiliot/options": "pckt-limit,token-refresh-handicap",
   "/ip/dhcp-server/config": "accounting,interim-update,store-leases-disk",
   "/ip/ipsec/settings": "accounting,ddos-cookie-threshold,interim-update,xauth-use-radius",
   "/ip/nat-pmp": "enabled",

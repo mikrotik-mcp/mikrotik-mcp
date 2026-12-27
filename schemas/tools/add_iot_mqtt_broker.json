@@ -28,9 +28,18 @@
       "maximum": 64800
     },
     "parallel_scripts_limit": {
-      "type": "integer",
-      "minimum": 3,
-      "maximum": 1000
+      "description": "Concurrent on-message script limit, 3 to 1000 or off",
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 3,
+          "maximum": 1000
+        },
+        {
+          "type": "string",
+          "const": "off"
+        }
+      ]
     },
     "name": {
       "type": "string"

@@ -124,7 +124,7 @@ export const globalSetFields: FieldMap = {
     values: "advertiser features lat long scanner server wi-fi",
   },
   "/iot/wiliot/options": {
-    values: "pckt-limit",
+    values: "pckt-limit token-refresh-handicap",
   },
   "/ip/dhcp-server/config": {
     values: "interim-update store-leases-disk",
@@ -779,7 +779,8 @@ export const rowSetFields: FieldMap = {
     switches: "ssl",
   },
   "/iot/mqtt/brokers": {
-    values: "address certificate client-id keep-alive name port username will-qos will-topic",
+    values:
+      "address certificate client-id keep-alive name parallel-scripts-limit port username will-message will-qos will-topic",
     switches: "auto-connect ssl will-retain",
   },
   "/iot/mqtt/subscriptions": {

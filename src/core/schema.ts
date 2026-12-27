@@ -10,6 +10,10 @@ import { z } from "zod";
 
 export const tlsVersion = z.enum(["any", "only-1.2", "only-1.3", "min-1.2", "min-1.3"]);
 
+export const mqttKeepAlive = z.number().int().min(30).max(64800);
+export const mqttQos = z.number().int().min(0).max(2);
+export const mqttScriptLimit = z.union([z.number().int().min(3).max(1000), z.literal("off")]);
+
 export const keyId = z.number().int().min(1).max(65535);
 export const ntpKeyReference = z
   .union([

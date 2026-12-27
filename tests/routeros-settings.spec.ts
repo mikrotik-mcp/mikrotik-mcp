@@ -18,7 +18,11 @@ test("every supported global settings menu selects literal fields on the device"
   for (const [menu, projection] of Object.entries(settingsFields)) {
     const first = projection.split(",")[0]!;
     expect(projection).toMatch(/^[a-z0-9.,-]+$/);
-    expect(projection).not.toMatch(/password|passphrase|signature|token|secret|private-key/);
+    // Wiliot exposes a numeric refresh interval, never the token itself.
+    const fields = projection
+      .split(",")
+      .filter((k) => !(menu === "/iot/wiliot/options" && k === "token-refresh-handicap"));
+    expect(fields.join(",")).not.toMatch(/password|passphrase|signature|token|secret|private-key/);
     expect(cliToolForQuery(`${menu}/print`)).toBe("read_routeros_settings");
     command.mockResolvedValueOnce(
       JSON.stringify({ [first]: false, password: "sensitive", unknown: true }),

@@ -1384,3 +1384,85 @@ test("NTP sources reject invalid addresses, key references and polling intervals
     "verified *2",
   );
 });
+
+test("MQTT edits support explicit last will clearing, zero QoS, and the off limit", async () => {
+  const menu = "/iot/mqtt/brokers";
+  const args = { menu, id: "*A", confirm_target: `${menu} *A` };
+  const properties = {
+    "will-message": "",
+    "will-qos": 0,
+    "parallel-scripts-limit": "off",
+    "keep-alive": "30",
+  };
+  const description = await run("describe_routeros_fields", {
+    menu,
+    operation: "set",
+    field: "will-message",
+  });
+  expect(JSON.parse(description as string).fields[0].sensitive).toBe(true);
+  await run("edit_routeros_item", { ...args, properties });
+  expect(command.mock.calls[1]?.[0]).toContain(
+    'will-message="" will-qos=0 parallel-scripts-limit=off keep-alive=30',
+  );
+  await run("add_iot_mqtt_broker", {
+    name: "fixture",
+    address: "192.0.2.1",
+    parallel_scripts_limit: "off",
+  });
+  expect(command.mock.calls[3]?.[0]).toContain("parallel-scripts-limit=off");
+});
+
+test("MQTT last will text does not escape through transport errors", async () => {
+  const menu = "/iot/mqtt/brokers";
+  const message = "do not expose this payload";
+  command
+    .mockResolvedValueOnce("1")
+    .mockRejectedValueOnce(new Error(message))
+    .mockRejectedValueOnce(new Error(message));
+  expect(
+    await run("edit_routeros_item", {
+      menu,
+      id: "*1",
+      confirm_target: `${menu} *1`,
+      properties: { "will-message": message },
+    }),
+  ).toMatch(/^Error: MQTT broker edit unconfirmed\./);
+  expect(
+    await run("add_iot_mqtt_broker", {
+      name: "fixture",
+      address: "192.0.2.1",
+      will_message: message,
+    }),
+  ).toMatch(/^Error: MQTT broker creation unconfirmed\./);
+});
+
+test("MQTT and Wiliot reject values that RouterOS truncates or rejects", async () => {
+  const menu = "/iot/mqtt/brokers";
+  for (const properties of [
+    { port: 65536 },
+    { "keep-alive": "29" },
+    { "parallel-scripts-limit": 2 },
+    { "parallel-scripts-limit": 1001 },
+    { "will-qos": "3" },
+    { "will-message": false },
+  ]) {
+    expect(
+      await run("edit_routeros_item", { menu, id: "*1", confirm_target: `${menu} *1`, properties }),
+    ).toMatch(/^Error:/);
+  }
+  const wiliot = "/iot/wiliot/options";
+  const set = (properties: Record<string, unknown>) =>
+    run("configure_routeros_settings", { menu: wiliot, confirm_menu: wiliot, properties });
+  for (const props of [
+    { "pckt-limit": 9 },
+    { "pckt-limit": 1025 },
+    { "token-refresh-handicap": -1 },
+    { "token-refresh-handicap": 4294967296 },
+  ] as const)
+    expect(await set(props)).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  await set({ "pckt-limit": 10, "token-refresh-handicap": 0 });
+  expect(command.mock.calls[0]?.[0]).toBe(
+    "/iot wiliot options set pckt-limit=10 token-refresh-handicap=0",
+  );
+});
