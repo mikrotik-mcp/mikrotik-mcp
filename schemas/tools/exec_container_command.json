@@ -20,7 +20,20 @@
     },
     "diagnostic": {
       "type": "string",
-      "enum": ["uptime", "architecture", "utc", "storage", "listeners", "memory"]
+      "enum": ["uptime", "architecture", "utc", "storage", "listeners", "memory", "tls_peer"]
+    },
+    "host": {
+      "description": "Approved DNS hostname for tls_peer only, HTTPS port 443.",
+      "type": "string",
+      "maxLength": 253,
+      "allOf": [
+        {
+          "pattern": "^(?=.{1,253}\\.?$)[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[-0-9a-zA-Z]{0,61}[0-9a-zA-Z])?)*\\.?$"
+        },
+        {
+          "pattern": "^[a-z0-9.-]+\\.[a-z]{2,63}$"
+        }
+      ]
     },
     "confirm": {
       "type": "boolean"

@@ -157,3 +157,22 @@ describe("log handlers", () => {
     expect(await run("clear_logs")).toContain("Error: Cannot verify log count");
   });
 });
+test("issuer-specific TLS selection excludes other issuers and DNS", async () => {
+  const events = [
+    ["certificate", "TLS issuer=Example CA"],
+    ["certificate", "TLS issuer=Example CA 2"],
+    ["dns", "query example.test"],
+    ["dns", "TLS issuer=Example CA"],
+  ];
+  command.mockImplementationOnce(async (cmd) => {
+    const [, topic, pattern] = cmd.match(/where topics~"([^"]+)" and message~"([^"]+)"/) ?? [];
+    if (!topic || !pattern) throw new Error("Missing router filters");
+    return events
+      .filter(([t, m]) => t === topic && new RegExp(pattern.replace("\\$", "$")).test(m!))
+      .map((row) => row.join(" "))
+      .join("\n");
+  });
+  expect(
+    await run("get_logs", { topics: "certificate", message_filter: "TLS.*issuer=Example CA$" }),
+  ).toBe("LOG ENTRIES:\n\ncertificate TLS issuer=Example CA");
+});

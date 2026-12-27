@@ -18,6 +18,7 @@
       "pattern": "^\\d+(?:[wdhms](?:\\d+[wdhms])*)?$"
     },
     "message_filter": {
+      "description": "RouterOS regex combined with topics using AND. For certificate events ending in a specific issuer use topics=\"certificate\" and message_filter=\"TLS.*issuer=Example CA$\". Adapt the topic and message format to your device.",
       "type": "string"
     },
     "prefix_filter": {

@@ -1,3 +1,4 @@
+import { rootCertificates } from "node:tls";
 import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../src/core/connector";
@@ -591,4 +592,43 @@ test("listener probe is fixed and requires positive running evidence", async () 
   await run("exec_container_command", { id: "*A", diagnostic: "listeners", confirm: true });
   expect(calls()[1]).toContain('->"running"');
   expect(calls()[2]).toContain('cmd="netstat -lnt"');
+});
+const peer = { id: "*A", diagnostic: "tls_peer", host: "resolver.example", confirm: true };
+test.each([
+  "bad;id.example",
+  "-bad.example",
+  "bad.example:443",
+  "https://bad.example",
+  "bad.example\n",
+  "bad.example'",
+])("rejects TLS shell input %j", async (host) => {
+  await expect(run("exec_container_command", { ...peer, host })).rejects.toThrow();
+  expect(exec).not.toHaveBeenCalled();
+});
+test("TLS verifies one hostname and exposes only public chain metadata", async () => {
+  exec
+    .mockResolvedValueOnce("1\n*A")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce(`secret\n${rootCertificates[0]}\n${rootCertificates[1]}\nverified`);
+  const out = await run("exec_container_command", peer);
+  expect(calls()[2]).toContain("/container shell *A ");
+  expect(calls()[2]).toContain(
+    "-servername 'resolver.example' -verify_hostname 'resolver.example' -verify_return_error",
+  );
+  expect(calls()[2]).toContain("timeout=5");
+  const cert = {
+    subject: expect.any(String),
+    issuer: expect.any(String),
+    validFrom: expect.any(String),
+    validTo: expect.any(String),
+  };
+  expect(JSON.parse(out as string)).toEqual({ verification: "verified", chain: [cert, cert] });
+});
+test.each([
+  ["sh: openssl: not found", "unavailable"],
+  ["verification failed", "verification failed"],
+  ["verified", "unavailable"],
+])("TLS distinguishes %s", async (reply, expected) => {
+  exec.mockResolvedValueOnce("1\n*A").mockResolvedValueOnce("1").mockResolvedValueOnce(reply);
+  expect(await run("exec_container_command", peer)).toContain(expected);
 });

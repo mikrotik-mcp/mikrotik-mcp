@@ -130,7 +130,12 @@ export const logTools: ToolModule = [
       topics: z.string().optional(),
       action: z.string().optional(),
       time_filter: TIME_FILTER.optional(),
-      message_filter: z.string().optional(),
+      message_filter: z
+        .string()
+        .optional()
+        .describe(
+          'RouterOS regex combined with topics using AND. For certificate events ending in a specific issuer use topics="certificate" and message_filter="TLS.*issuer=Example CA$". Adapt the topic and message format to your device.',
+        ),
       prefix_filter: z.string().optional(),
       limit: z.number().int().min(1).optional(),
       follow: z.boolean().default(false),

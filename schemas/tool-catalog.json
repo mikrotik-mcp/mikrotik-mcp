@@ -54825,6 +54825,7 @@
             "pattern": "^\\d+(?:[wdhms](?:\\d+[wdhms])*)?$"
           },
           "message_filter": {
+            "description": "RouterOS regex combined with topics using AND. For certificate events ending in a specific issuer use topics=\"certificate\" and message_filter=\"TLS.*issuer=Example CA$\". Adapt the topic and message format to your device.",
             "type": "string"
           },
           "prefix_filter": {
@@ -57346,7 +57347,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Run one fixed diagnostic inside one confirmed running container by exact ID, name or tag. Use trusted images only. The memory diagnostic requires sh and awk. It reads cgroup usage, limit, anonymous and file bytes plus up to 32 procfs PID/RSS pairs, excluding command lines, environment and raw file contents. Missing counters are unavailable. Other choices use no-sh for uptime, architecture, UTC, TCP listeners or disk space. No caller-supplied commands or arguments.",
+      "description": "Run one fixed diagnostic inside one confirmed running container by exact ID, name or tag. Use trusted images only. The memory diagnostic requires sh and awk. It reads cgroup usage, limit, anonymous and file bytes plus up to 32 procfs PID/RSS pairs, excluding command lines, environment and raw file contents. Missing counters are unavailable. tls_peer checks one approved HTTPS host in 5 seconds using sh, timeout, awk and OpenSSL with hostname and chain verification. Returns public subject, issuer and validity only. Other choices use no-sh for uptime, architecture, UTC, TCP listeners or disk space. No caller-supplied shell commands.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -57368,7 +57369,20 @@
           },
           "diagnostic": {
             "type": "string",
-            "enum": ["uptime", "architecture", "utc", "storage", "listeners", "memory"]
+            "enum": ["uptime", "architecture", "utc", "storage", "listeners", "memory", "tls_peer"]
+          },
+          "host": {
+            "description": "Approved DNS hostname for tls_peer only, HTTPS port 443.",
+            "type": "string",
+            "maxLength": 253,
+            "allOf": [
+              {
+                "pattern": "^(?=.{1,253}\\.?$)[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[-0-9a-zA-Z]{0,61}[0-9a-zA-Z])?)*\\.?$"
+              },
+              {
+                "pattern": "^[a-z0-9.-]+\\.[a-z]{2,63}$"
+              }
+            ]
           },
           "confirm": {
             "type": "boolean"
