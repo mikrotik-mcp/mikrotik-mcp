@@ -19,6 +19,9 @@ const SENSITIVE_KEYS = [
   "activation-code",
   "confirmation-code",
   "matching-id",
+  "network-password",
+  "network-key",
+  "plc-actual-network-key",
   "secret-download-key",
   "pin",
   "sim-pin",
@@ -79,7 +82,7 @@ export function redactSecrets(text: string): string {
   return text
     .replace(REDACT_RE, '$1="***"')
     .replace(
-      /^([ \t]*(?:secret|activation-code|confirmation-code|matching-id|secret-download-key|sim-pin|pin|password|connection-request-password|ipsec-secret|ppk-secret):)[ \t]*[^\r\n]*/gm,
+      /^([ \t]*(?:secret|activation-code|confirmation-code|matching-id|network-password|network-key|plc-actual-network-key|secret-download-key|sim-pin|pin|password|connection-request-password|ipsec-secret|ppk-secret):)[ \t]*[^\r\n]*/gm,
       "$1 ***",
     );
 }

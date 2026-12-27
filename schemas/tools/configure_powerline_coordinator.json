@@ -11,14 +11,26 @@
       "type": "string",
       "enum": ["auto", "always", "never"]
     },
+    "network_key": {
+      "description": "Private PWR-LINE key, 32 hexadecimal characters.",
+      "type": "string",
+      "pattern": "^[A-Fa-f0-9]{32}$"
+    },
+    "network_password": {
+      "description": "Network password instead of network_key. Keep it out of the reason.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "pattern": "^[^\\r\\n\\0]+$"
+    },
     "confirm_target": {
       "type": "string",
-      "description": "Repeat the stable ID and selection mode separated by a space."
+      "description": "Repeat the stable ID, selection mode if supplied, then network-key or network-password if supplied. Separate with spaces. Never include secret values."
     },
     "reason": {
       "type": "string",
       "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["id", "plc_cco_selection_mode", "confirm_target", "reason"]
+  "required": ["id", "confirm_target", "reason"]
 }

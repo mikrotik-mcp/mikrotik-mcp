@@ -1,6 +1,6 @@
 {
   "version": "7.21.2",
-  "toolCount": 1478,
+  "toolCount": 1479,
   "moduleCount": 197,
   "dashboardCount": 61,
   "modules": [
@@ -1738,6 +1738,7 @@
       "tools": [
         "maintain_swos",
         "configure_powerline_coordinator",
+        "upgrade_powerline_firmware",
         "control_routerboard_panel",
         "list_w60g_interfaces",
         "list_mesh_interfaces",

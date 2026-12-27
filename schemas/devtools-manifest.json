@@ -2316,6 +2316,7 @@
       "tools": [
         "maintain_swos",
         "configure_powerline_coordinator",
+        "upgrade_powerline_firmware",
         "control_routerboard_panel",
         "list_w60g_interfaces",
         "list_mesh_interfaces",
@@ -13681,6 +13682,14 @@
     },
     {
       "name": "configure_powerline_coordinator",
+      "module": "specialty-hardware",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "upgrade_powerline_firmware",
       "module": "specialty-hardware",
       "group": "System & Ops",
       "noDevice": false,

@@ -921,3 +921,69 @@ test("CMR Wi-Fi logs preserve authorization and the once flag with labels", asyn
   await run("read_routeros_dashboard", { request: { ...request, authorized_network: true } });
   expect(command.mock.calls[0]?.[0]).toBe("/cmr device wifi-logs labels=lab event=connected once");
 });
+
+test("PWR-LINE credentials are exclusive, confirmed by type, and redacted in commands and monitor output", async () => {
+  const name = "configure_powerline_coordinator",
+    network_key = "a1".repeat(16);
+  const input = { id: "*A", network_key, confirm_target: "*A network-key" };
+  expect(await run(name, { ...input, network_password: "private" })).toMatch(/^Error/);
+  expect(await run(name, { ...input, confirm_target: "*A auto" })).toMatch(/^Error/);
+  expect(await run(name, { id: "*A", confirm_target: "*A" })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  await run(name, input);
+  const cmd = command.mock.calls.at(-1)![0];
+  expect(cmd).toBe(`/interface pwr-line configure *A network-key=${network_key}`);
+  const { redactSecrets } = await import("../src/utils/redact-secrets");
+  const { auditArguments } = await import("../src/observability/event");
+  expect(redactSecrets(cmd)).not.toContain(network_key);
+  expect(JSON.stringify(auditArguments(name, input, false))).not.toContain(network_key);
+  await run(name, {
+    id: "*A",
+    plc_cco_selection_mode: "auto",
+    network_password: "private phrase",
+    confirm_target: "*A auto network-password",
+  });
+  expect(redactSecrets(command.mock.calls.at(-1)![0])).toContain(
+    'plc-cco-selection-mode=auto network-password="***"',
+  );
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce(`plc-actual-network-key: ${network_key}\nplc-role: station`);
+  const out = await run("monitor_routeros_item", { menu: "/interface/pwr-line", id: "*A" });
+  expect(out).toContain("plc-role: station");
+  expect(out).not.toContain(network_key);
+});
+
+test("PWR-LINE firmware verifies the adapter, staged files, parser and exact confirmation", async () => {
+  const name = "upgrade_powerline_firmware";
+  expect(cliToolForQuery("/interface/pwr-line/upgrade-firmware")).toBe(name);
+  const preview = { id: "*A", firmware_file: "vendor-1.nvm", pib_file: "device.pib" };
+  const input = {
+    ...preview,
+    firmware_verified: true,
+    confirm_target: "*A vendor-1.nvm device.pib",
+  };
+  await expect(run(name, { ...input, firmware_file: "../fw.nvm" })).rejects.toThrow();
+  for (const extra of [{ firmware_verified: false }, { id: "*B" }, { pib_file: "other.pib" }])
+    expect(await run(name, { ...input, ...extra })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("1").mockResolvedValueOnce("0");
+  expect(await run(name, input)).toMatch(/^Error/);
+  expect(command.mock.calls.at(-1)?.[0]).toContain("name=device.pib");
+  expect(await run(name, input)).toMatch(/support/);
+  const cmd =
+    "/interface pwr-line upgrade-firmware firmware-file=vendor-1.nvm pib-file=device.pib *A";
+  for (const args of [preview, input]) {
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("code");
+    if ("confirm_target" in args) command.mockResolvedValueOnce("");
+    expect(await run(name, args)).toContain(
+      "confirm_target" in args ? "requested" : input.confirm_target,
+    );
+  }
+  expect(command.mock.calls.filter(([text]) => text === cmd)).toHaveLength(1);
+  expect(command.mock.calls.at(-1)?.[0]).toBe(cmd);
+});

@@ -6,7 +6,8 @@ description: "60 GHz wireless (w60g), HWMP+ mesh, serial PPP, LCD, special-login
 ## Tools
 
 - [Back up or maintain SwOS from RouterOS](#maintain_swos)
-- [Set PWR-LINE coordinator selection](#configure_powerline_coordinator)
+- [Configure the PWR-LINE network and coordinator](#configure_powerline_coordinator)
+- [Upgrade firmware on one PWR-LINE adapter](#upgrade_powerline_firmware)
 - [Identify a RouterBOARD or control its LCD](#control_routerboard_panel)
 - [List 60 GHz (w60g) Wireless Interfaces & Stations](#list_w60g_interfaces)
 - [List HWMP+ Mesh Interfaces, Ports & FDB](#list_mesh_interfaces)
@@ -32,16 +33,33 @@ On a supported dual-boot switch, save SwOS configuration to an unused .config fi
 
 ## configure_powerline_coordinator
 
-**Set PWR-LINE coordinator selection** · Risk: **dangerous**
+**Configure the PWR-LINE network and coordinator** · Risk: **dangerous**
 
-Change coordinator selection on one PWR-LINE interface by stable ID. A change can interrupt the powerline link. Verify an independent management route first.
+Configure coordinator selection or network credentials on one PWR-LINE interface by stable ID. Provide at most one network key or password. A change can interrupt the powerline link. Verify an independent management route first.
 
 | Parameter                | Required | Definition                                                                                                                                                                        |
 | ------------------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id`                     | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                                 |
-| `plc_cco_selection_mode` | Yes      | `{"type":"string","enum":["auto","always","never"]}`                                                                                                                              |
-| `confirm_target`         | Yes      | Repeat the stable ID and selection mode separated by a space. `{"type":"string"}`                                                                                                 |
+| `plc_cco_selection_mode` | No       | `{"type":"string","enum":["auto","always","never"]}`                                                                                                                              |
+| `network_key`            | No       | Private PWR-LINE key, 32 hexadecimal characters. `{"type":"string","pattern":"^[A-Fa-f0-9]{32}$"}`                                                                                |
+| `network_password`       | No       | Network password instead of network_key. Keep it out of the reason. `{"type":"string","minLength":1,"maxLength":255,"pattern":"^[^\\r\\n\\0]+$"}`                                 |
+| `confirm_target`         | Yes      | Repeat the stable ID, selection mode if supplied, then network-key or network-password if supplied. Separate with spaces. Never include secret values. `{"type":"string"}`        |
 | `reason`                 | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
+
+## upgrade_powerline_firmware
+
+**Upgrade firmware on one PWR-LINE adapter** · Risk: **dangerous**
+
+Flash a verified vendor .nvm image and optional .pib file already staged on the router. Verify the exact adapter model, firmware integrity, independent management access and continuous power. An incompatible image or interrupted upgrade can disable the adapter. Omit confirm_target to check the interface, files and command syntax. Never retry automatically.
+
+| Parameter           | Required | Definition                                                                                                                                                                        |
+| ------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                                 |
+| `firmware_file`     | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,126}\\.nvm$"}`                                                                                                          |
+| `pib_file`          | No       | `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,126}\\.pib$"}`                                                                                                          |
+| `firmware_verified` | No       | Confirm image integrity and compatibility with the physical adapter. `{"type":"boolean"}`                                                                                         |
+| `confirm_target`    | No       | Repeat the preview target exactly to flash the adapter. `{"type":"string"}`                                                                                                       |
+| `reason`            | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## control_routerboard_panel
 

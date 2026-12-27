@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.21.2",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1478,
+  "toolCount": 1479,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -57613,13 +57613,13 @@
     },
     {
       "name": "configure_powerline_coordinator",
-      "title": "Set PWR-LINE coordinator selection",
+      "title": "Configure the PWR-LINE network and coordinator",
       "risk": "dangerous",
       "annotations": {
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Change coordinator selection on one PWR-LINE interface by stable ID. A change can interrupt the powerline link. Verify an independent management route first.",
+      "description": "Configure coordinator selection or network credentials on one PWR-LINE interface by stable ID. Provide at most one network key or password. A change can interrupt the powerline link. Verify an independent management route first.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -57632,16 +57632,69 @@
             "type": "string",
             "enum": ["auto", "always", "never"]
           },
+          "network_key": {
+            "description": "Private PWR-LINE key, 32 hexadecimal characters.",
+            "type": "string",
+            "pattern": "^[A-Fa-f0-9]{32}$"
+          },
+          "network_password": {
+            "description": "Network password instead of network_key. Keep it out of the reason.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[^\\r\\n\\0]+$"
+          },
           "confirm_target": {
             "type": "string",
-            "description": "Repeat the stable ID and selection mode separated by a space."
+            "description": "Repeat the stable ID, selection mode if supplied, then network-key or network-password if supplied. Separate with spaces. Never include secret values."
           },
           "reason": {
             "type": "string",
             "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
           }
         },
-        "required": ["id", "plc_cco_selection_mode", "confirm_target", "reason"]
+        "required": ["id", "confirm_target", "reason"]
+      }
+    },
+    {
+      "name": "upgrade_powerline_firmware",
+      "title": "Upgrade firmware on one PWR-LINE adapter",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Flash a verified vendor .nvm image and optional .pib file already staged on the router. Verify the exact adapter model, firmware integrity, independent management access and continuous power. An incompatible image or interrupted upgrade can disable the adapter. Omit confirm_target to check the interface, files and command syntax. Never retry automatically.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9A-Fa-f]+$"
+          },
+          "firmware_file": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,126}\\.nvm$"
+          },
+          "pib_file": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,126}\\.pib$"
+          },
+          "firmware_verified": {
+            "description": "Confirm image integrity and compatibility with the physical adapter.",
+            "type": "boolean"
+          },
+          "confirm_target": {
+            "description": "Repeat the preview target exactly to flash the adapter.",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+          }
+        },
+        "required": ["id", "firmware_file", "reason"]
       }
     },
     {

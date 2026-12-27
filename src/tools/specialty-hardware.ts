@@ -72,10 +72,24 @@ const swosInput = {
 
 const coordinatorInput = {
   id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
-  plc_cco_selection_mode: z.enum(["auto", "always", "never"]),
+  plc_cco_selection_mode: z.enum(["auto", "always", "never"]).optional(),
+  network_key: z
+    .string()
+    .regex(/^[A-Fa-f0-9]{32}$/)
+    .optional()
+    .describe("Private PWR-LINE key, 32 hexadecimal characters."),
+  network_password: z
+    .string()
+    .min(1)
+    .max(255)
+    .regex(/^[^\r\n\0]+$/)
+    .optional()
+    .describe("Network password instead of network_key. Keep it out of the reason."),
   confirm_target: z
     .string()
-    .describe("Repeat the stable ID and selection mode separated by a space."),
+    .describe(
+      "Repeat the stable ID, selection mode if supplied, then network-key or network-password if supplied. Separate with spaces. Never include secret values.",
+    ),
 };
 
 export const specialtyHardwareTools: ToolModule = [
@@ -114,28 +128,104 @@ export const specialtyHardwareTools: ToolModule = [
   }),
   defineTool({
     name: "configure_powerline_coordinator",
-    title: "Set PWR-LINE coordinator selection",
+    title: "Configure the PWR-LINE network and coordinator",
     annotations: DANGEROUS,
     description:
-      "Change coordinator selection on one PWR-LINE interface by stable ID. A change can interrupt the powerline link. Verify an independent management route first.",
+      "Configure coordinator selection or network credentials on one PWR-LINE interface by stable ID. Provide at most one network key or password. A change can interrupt the powerline link. Verify an independent management route first.",
     inputSchema: coordinatorInput,
     async handler(input, ctx) {
       const {
         id,
         plc_cco_selection_mode: mode,
+        network_key,
+        network_password,
         confirm_target,
       } = z.object(coordinatorInput).parse(input);
-      if (confirm_target !== `${id} ${mode}`) return "Error: Confirm the exact interface and mode.";
+      if ((!mode && !network_key && !network_password) || (network_key && network_password))
+        return "Error: Set a mode or network credential. Choose only one credential form.";
+      const target = [
+        id,
+        mode,
+        network_key && "network-key",
+        network_password && "network-password",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      if (confirm_target !== target)
+        return "Error: Confirm the interface, mode and credential type.";
       const check = new Cmd("/interface pwr-line print count-only where").set(".id", id);
       if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
         return "Error: Expected one PWR-LINE interface.";
       const cmd = new Cmd("/interface pwr-line configure")
         .raw(id)
-        .set("plc-cco-selection-mode", mode);
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
-      return looksLikeError(result)
-        ? "Error: Coordinator selection rejected."
-        : "Coordinator selection requested. Verify link status.";
+        .opt("plc-cco-selection-mode", mode)
+        .opt("network-key", network_key)
+        .opt("network-password", network_password);
+      try {
+        const result = await executeMikrotikCommand(cmd.build(), ctx);
+        if (looksLikeError(result)) return "Error: PWR-LINE configuration rejected.";
+        return "PWR-LINE configuration requested. Verify link status.";
+      } catch {
+        return "Error: PWR-LINE change unconfirmed. Verify the link before retrying.";
+      }
+    },
+  }),
+  defineTool({
+    name: "upgrade_powerline_firmware",
+    title: "Upgrade firmware on one PWR-LINE adapter",
+    annotations: DANGEROUS,
+    description:
+      "Flash a verified vendor .nvm image and optional .pib file already staged on the router. Verify the exact adapter model, firmware integrity, independent management access and continuous power. An incompatible image or interrupted upgrade can disable the adapter. Omit confirm_target to check the interface, files and command syntax. Never retry automatically.",
+    inputSchema: {
+      id: coordinatorInput.id,
+      firmware_file: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,126}\.nvm$/i),
+      pib_file: z
+        .string()
+        .regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,126}\.pib$/i)
+        .optional(),
+      firmware_verified: z
+        .boolean()
+        .optional()
+        .describe("Confirm image integrity and compatibility with the physical adapter."),
+      confirm_target: z
+        .string()
+        .optional()
+        .describe("Repeat the preview target exactly to flash the adapter."),
+    },
+    async handler(a, ctx) {
+      const id = coordinatorInput.id.parse(a.id);
+      const target = [id, a.firmware_file, a.pib_file].filter(Boolean).join(" ");
+      if (a.confirm_target !== undefined && (!a.firmware_verified || a.confirm_target !== target))
+        return "Error: Verify the firmware and confirm the exact adapter and files.";
+      const check = new Cmd("/interface pwr-line print count-only where").set(".id", id);
+      if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+        return "Error: Expected one PWR-LINE interface.";
+      for (const file of [a.firmware_file, a.pib_file]) {
+        if (!file) continue;
+        const staged = new Cmd("/file print count-only where")
+          .set("name", file)
+          .raw("and type!=directory and type!=disk and size>0");
+        if ((await executeMikrotikCommand(staged.build(), ctx)).trim() !== "1")
+          return "Error: Expected a nonempty staged firmware or PIB file.";
+      }
+      const cmd = new Cmd("/interface pwr-line upgrade-firmware")
+        .set("firmware-file", a.firmware_file)
+        .opt("pib-file", a.pib_file)
+        .raw(id)
+        .build();
+      const syntax = new Cmd(`:put [:typeof [:parse ${quoted(cmd)}]]`);
+      if ((await executeMikrotikCommand(syntax.build(), ctx)).trim() !== "code")
+        return "Error: Could not verify upgrade command support on this router.";
+      if (!a.confirm_target)
+        return `Preview only. Verify firmware compatibility and confirm ${target}.`;
+      try {
+        const raw = await executeMikrotikCommand(cmd, ctx, { maxMs: 120000 });
+        if (looksLikeError(raw) || /failed|interrupted|rejected/i.test(raw))
+          return "Error: PWR-LINE upgrade rejected. Check adapter status.";
+        return "Upgrade requested. Verify the adapter firmware version and link before further changes.";
+      } catch {
+        return "Error: Upgrade unconfirmed. Check adapter status before retrying.";
+      }
     },
   }),
   defineTool({
