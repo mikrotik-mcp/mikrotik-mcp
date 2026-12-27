@@ -196,6 +196,28 @@ test("all creation menus discover their own fields and check the returned stable
     ]);
   }
 });
+test("server rate limits require an enabled hotspot queue on create or edit", async () => {
+  const menu = "/ip/hotspot/profile",
+    properties = { "rate-limit": "5M/5M" };
+  const edit = { menu, id: "*A", confirm_target: `${menu} *A`, properties };
+  expect(await run("add_routeros_item", { menu, confirm_menu: menu, properties })).toContain(
+    "install-hotspot-queue=true",
+  );
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
+  expect(await run("edit_routeros_item", edit)).toContain("install-hotspot-queue=true");
+  expect(command.mock.calls[1][0]).toBe(
+    "/ip hotspot profile print count-only where .id=*A and install-hotspot-queue=yes",
+  );
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1");
+  expect(await run("edit_routeros_item", edit)).toContain("accepted");
+  expect(command.mock.calls[4][0]).toBe("/ip hotspot profile set numbers=*A rate-limit=5M/5M");
+});
+
 test("HotSpot creation rejects missing matches, blank interfaces and MAC authentication secrets", async () => {
   const menu = "/ip/hotspot";
   const preview = JSON.parse((await run("add_routeros_item", { menu })) as string);

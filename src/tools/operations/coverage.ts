@@ -138,6 +138,8 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/interface/wifi/dashboard/show": "interface once",
   "/interface/wifi/dashboard/show-clients": `interface ${wifiFilters}`,
   "/interface/wifi/dashboard/show-logs": `interface ${wifiFilters}`,
+  "/ip/hotspot/setup":
+    "interface address masq pool ssl-cert smtp-server use-dnscache dns-server dns-name username password",
   "/ip/dhcp-server/setup": "interface network gateway relay ippool send-dns dns-servers lease-time",
   "/ip/dhcp-server/lease/remove": "numbers",
   "/ppp/active/remove": "numbers",

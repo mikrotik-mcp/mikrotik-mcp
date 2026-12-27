@@ -1,3 +1,5 @@
+import { validDhcpPool } from "./_dhcp-setup";
+import { formatIp, parseCidr } from "../sim/ip";
 import { rowOperation } from "./_row-operation";
 /**
  * Captive Portal Builder — stand up a guest Wi-Fi hotspot with a sign-in portal
@@ -67,111 +69,280 @@ export function loginLimitRules(perMinute: number, burst: number, blockMinutes: 
 }
 const BATCH = /^[A-Za-z0-9][A-Za-z0-9_-]{0,30}$/;
 
-function defaultRange(subnet: string): string {
-  const o = subnet.split("/")[0].split(".");
-  return `${o[0]}.${o[1]}.${o[2]}.10-${o[0]}.${o[1]}.${o[2]}.254`;
-}
-
 export const hotspotBuilderTools: ToolModule = [
   defineTool({
     name: "build_guest_hotspot",
     title: "Build Guest Hotspot (Captive Portal)",
     annotations: DANGEROUS,
     description:
-      "Stands up a guest hotspot with a captive sign-in portal in one call: the gateway IP, an address " +
-      "pool, a DHCP server, the `/ip hotspot` server + profile (with a per-guest `rate_limit` bandwidth " +
-      "cap and optional `dns_name`), and a walled garden (the `walled_garden` domains reachable BEFORE " +
-      "sign-in, e.g. your payment/login pages). DEFAULTS TO A DRY RUN (`apply=false`) showing every " +
-      "command; set `apply=true` to build it. Generate printable guest codes with " +
-      "generate_hotspot_vouchers. Returns the plan or a build report.",
+      "Non-interactive /ip hotspot setup. Creates the gateway, pool, DHCP, captive portal, guest user profile and optional first user, WAN masquerade and walled garden. Reuses an exact gateway address. Review the dry run and check for conflicting services before applying. This can interrupt access. Changes are sequential and may be partial. Keep passwords out of the audit reason.",
     inputSchema: {
-      interface: z.string().describe("Interface/bridge the hotspot runs on, e.g. 'guest-bridge'"),
-      subnet: z.string().default("10.5.50.0/24").describe("Hotspot subnet"),
-      gateway: z.string().default("10.5.50.1").describe("Router address in the hotspot subnet"),
-      pool_range: z.string().optional().describe("DHCP/hotspot pool; defaults to .10–.254"),
-      dns_name: z.string().optional().describe("Captive-portal hostname, e.g. 'guest.wifi'"),
-      rate_limit: z.string().default("5M/5M").describe("Per-guest max-limit (rx/tx)"),
-      walled_garden: z
-        .array(z.string())
+      interface: z.string().min(1).max(64).describe("Guest interface or bridge"),
+      subnet: z.cidrv4().default("10.5.50.0/24").describe("Canonical IPv4 guest network"),
+      gateway: z
+        .ipv4()
         .optional()
-        .describe("Domains reachable before sign-in, e.g. ['*.stripe.com']"),
-      apply: z.boolean().default(false).describe("false = preview (default); true = build"),
+        .describe("Router address in the guest network. Defaults to its first usable address."),
+      pool_range: z
+        .string()
+        .min(1)
+        .max(1024)
+        .optional()
+        .describe(
+          "Disjoint address ranges inside the guest subnet. Exclude the gateway. Defaults to .10 through .254 on a /24 with gateway .1.",
+        ),
+      existing_pool: z
+        .string()
+        .min(1)
+        .max(128)
+        .optional()
+        .describe("Reuse a pool after verifying its name and exact pool_range."),
+      existing_dhcp: z
+        .string()
+        .min(1)
+        .max(128)
+        .optional()
+        .describe(
+          "Reuse an enabled DHCP server on this interface and existing_pool. Keeps current DHCP and network options.",
+        ),
+      masq: z
+        .boolean()
+        .default(false)
+        .describe("Add a source NAT masquerade rule for guest traffic leaving wan_interface."),
+      wan_interface: z.string().min(1).max(128).optional(),
+      dns_name: z
+        .string()
+        .max(253)
+        .optional()
+        .describe("Captive portal hostname valid for the selected certificate"),
+      ssl_cert: z
+        .string()
+        .min(1)
+        .max(128)
+        .optional()
+        .describe(
+          "Installed certificate with a private key for HTTPS login. Omit or use none to keep the default login methods.",
+        ),
+      smtp_server: z
+        .ipv4()
+        .optional()
+        .describe("Authorized SMTP relay for this network. 0.0.0.0 disables redirection."),
+      use_dnscache: z
+        .boolean()
+        .optional()
+        .describe(
+          "Advertise the gateway as DNS. Explicit true requires an existing DNS resolver on the router. False advertises upstream DNS.",
+        ),
+      dns_server: z
+        .array(z.ipv4())
+        .min(1)
+        .max(16)
+        .optional()
+        .describe(
+          "Replaces router-wide upstream DNS servers on apply. Omit to keep existing settings.",
+        ),
+      username: z
+        .string()
+        .min(1)
+        .max(128)
+        .optional()
+        .describe("Optional first local guest. Requires password."),
+      password: z.string().min(1).max(255).optional(),
+      rate_limit: z
+        .string()
+        .min(1)
+        .default("5M/5M")
+        .describe(
+          "Per-user limit on the new guest user profile. Select this profile when generating vouchers.",
+        ),
+      server_rate_limit: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Aggregate limit for everyone on this server profile."),
+      walled_garden: z
+        .array(z.string().min(1))
+        .optional()
+        .describe("Domains reachable before login"),
+      apply: z
+        .boolean()
+        .default(false)
+        .describe("Review the dry run first. True applies the plan."),
     },
     async handler(a, ctx) {
-      const prefix = a.subnet.split("/")[1] ?? "24";
-      const range = a.pool_range ?? defaultRange(a.subnet);
-      const pool = `hs-${a.interface}-pool`;
+      const net = parseCidr(a.subnet);
+      if (!net || net.prefix > 30 || net.text !== a.subnet)
+        return "Error: Use a canonical guest subnet with at least two usable addresses.";
+      const gateway: string = a.gateway ?? formatIp(net.network + 1);
+      const high = net.network + 2 ** (32 - net.prefix) - 2;
+      const start = net.network + (net.prefix <= 28 ? 10 : 2);
+      const range: string = a.pool_range ?? `${formatIp(start)}-${formatIp(high)}`;
+      if (!validDhcpPool(a.subnet, gateway, range))
+        return "Error: Check the gateway and pool_range. Specify disjoint usable addresses inside the guest subnet excluding the gateway.";
+      if (Boolean(a.username) !== Boolean(a.password))
+        return "Error: Provide both username and password for the first guest.";
+      if (Boolean(a.masq) !== Boolean(a.wan_interface) || a.wan_interface === a.interface)
+        return "Error: Masquerade requires a separate WAN interface. Omit wan_interface when masq is false.";
+      const cert = a.ssl_cert === "none" ? undefined : a.ssl_cert;
+      if (cert && !a.dns_name)
+        return "Error: Set dns_name to the hostname covered by the certificate.";
+      const address = `${gateway}/${net.prefix}`;
       const profile = `hs-${a.interface}`;
-      const groups: { label: string; commands: string[] }[] = [
-        {
-          label: "Gateway + pool + DHCP",
-          commands: [
-            new Cmd("/ip address add")
-              .set("address", `${a.gateway}/${prefix}`)
-              .set("interface", a.interface)
-              .build(),
-            new Cmd("/ip pool add").set("name", pool).set("ranges", range).build(),
-            new Cmd("/ip dhcp-server add")
-              .set("name", profile)
-              .set("interface", a.interface)
-              .set("address-pool", pool)
-              .set("disabled", "no")
-              .build(),
-            new Cmd("/ip dhcp-server network add")
-              .set("address", a.subnet)
-              .set("gateway", a.gateway)
-              .set("dns-server", a.gateway)
-              .build(),
-          ],
-        },
-        {
-          label: "Hotspot server + profile (per-guest cap)",
-          commands: [
-            new Cmd("/ip hotspot profile add")
-              .set("name", profile)
-              .set("hotspot-address", a.gateway)
-              .opt("dns-name", a.dns_name)
-              .set("rate-limit", a.rate_limit)
-              .build(),
-            new Cmd("/ip hotspot add")
-              .set("name", profile)
-              .set("interface", a.interface)
-              .set("address-pool", pool)
-              .set("profile", profile)
-              .set("addresses-per-mac", 2)
-              .build(),
-          ],
-        },
+      if (a.existing_dhcp && (!a.existing_pool || a.use_dnscache !== undefined))
+        return "Error: Reusing DHCP requires existing_pool and preserves the existing DNS advertisement. Omit use_dnscache.";
+      const pool = a.existing_pool ?? `${profile}-pool`;
+      const users = `${profile}-users`;
+      const commands = [
+        new Cmd("/ip address add").set("address", address).set("interface", a.interface),
       ];
-      const garden = (a.walled_garden ?? []) as string[];
-      if (garden.length) {
-        groups.push({
-          label: "Walled garden (pre-auth access)",
-          commands: garden.map((host) =>
-            new Cmd("/ip hotspot walled-garden add")
-              .set("dst-host", host)
-              .set("comment", `hotspot ${profile}`)
-              .build(),
-          ),
-        });
-      }
-
-      const all = groups.flatMap((g) => g.commands);
-      if (!a.apply) {
-        const preview = groups
-          .map((g) => `# ${g.label}\n${g.commands.map((c) => `  ${c}`).join("\n")}`)
-          .join("\n\n");
-        return `DRY RUN — guest hotspot on '${a.interface}' (${a.subnet}, cap ${a.rate_limit}); ${all.length} command(s) (set apply=true to build):\n\n${preview}`;
-      }
-      const done: string[] = [];
-      for (const cmd of all) {
-        const result = await executeMikrotikCommand(cmd, ctx);
-        if (looksLikeError(result)) {
-          return `Built ${done.length}/${all.length} commands, then FAILED: ${result}\nReview the partial hotspot.`;
+      if (!a.existing_pool)
+        commands.push(new Cmd("/ip pool add").set("name", pool).set("ranges", range));
+      if (!a.existing_dhcp)
+        commands.push(
+          new Cmd("/ip dhcp-server network add")
+            .set("address", a.subnet)
+            .set("gateway", gateway)
+            .opt("dns-server", a.use_dnscache === false ? a.dns_server?.join(",") : gateway),
+        );
+      commands.push(
+        new Cmd("/ip hotspot user profile add").set("name", users).set("rate-limit", a.rate_limit),
+        new Cmd("/ip hotspot profile add")
+          .set("name", profile)
+          .set("hotspot-address", gateway)
+          .opt("dns-name", a.dns_name)
+          .flag("install-hotspot-queue", Boolean(a.server_rate_limit))
+          .opt("rate-limit", a.server_rate_limit)
+          .opt("smtp-server", a.smtp_server)
+          .opt("ssl-certificate", cert)
+          .opt("login-by", cert ? "cookie,https" : undefined),
+        new Cmd("/ip hotspot add")
+          .set("name", profile)
+          .set("interface", a.interface)
+          .set("address-pool", pool)
+          .set("profile", profile)
+          .set("addresses-per-mac", 2)
+          .bool("disabled", false),
+      );
+      if (a.username)
+        commands.push(
+          new Cmd("/ip hotspot user add")
+            .set("server", profile)
+            .set("profile", users)
+            .set("name", a.username)
+            .set("password", a.apply ? a.password : "[redacted]"),
+        );
+      for (const host of a.walled_garden ?? [])
+        commands.push(
+          new Cmd("/ip hotspot walled-garden add")
+            .set("server", profile)
+            .set("dst-host", host)
+            .set("comment", `hotspot ${profile}`),
+        );
+      if (a.masq)
+        commands.push(
+          new Cmd("/ip firewall nat add")
+            .set("chain", "srcnat")
+            .set("src-address", a.subnet)
+            .set("out-interface", a.wan_interface)
+            .set("action", "masquerade"),
+        );
+      if (a.dns_server)
+        commands.push(new Cmd("/ip dns set").set("servers", a.dns_server.join(",")));
+      // Start assigning addresses only once the portal and its access rules are in place.
+      if (!a.existing_dhcp)
+        commands.push(
+          new Cmd("/ip dhcp-server add")
+            .set("name", profile)
+            .set("interface", a.interface)
+            .set("address-pool", pool)
+            .bool("disabled", false),
+        );
+      if (!a.apply)
+        return `DRY RUN — guest hotspot on '${a.interface}'. ${commands.length} command(s). An existing matching address will be reused.\n${commands.map((cmd) => cmd.build()).join("\n")}`;
+      let done = 0;
+      try {
+        const count = async (cmd: Cmd) => (await executeMikrotikCommand(cmd.build(), ctx)).trim();
+        if (
+          a.existing_pool &&
+          (await count(
+            new Cmd("/ip pool print count-only where")
+              .set("name", pool)
+              .raw("and")
+              .set("ranges", range),
+          )) !== "1"
+        )
+          return "Error: Existing pool name or ranges do not match.";
+        if (a.existing_dhcp) {
+          const server = new Cmd("/ip dhcp-server print count-only where")
+            .set("name", a.existing_dhcp)
+            .raw("and")
+            .set("interface", a.interface)
+            .raw("and")
+            .set("address-pool", pool)
+            .raw("and !disabled");
+          const network = new Cmd("/ip dhcp-server network print count-only where")
+            .set("address", a.subnet)
+            .raw("and")
+            .set("gateway", gateway);
+          if ((await count(server)) !== "1" || (await count(network)) !== "1")
+            return "Error: Existing DHCP server or network does not match.";
+        } else if (
+          (await count(
+            new Cmd("/ip dhcp-server print count-only where").set("interface", a.interface),
+          )) !== "0"
+        )
+          return "Error: Cannot confirm a free DHCP interface. Check existing_dhcp before setup.";
+        if (
+          cert &&
+          (await count(
+            new Cmd("/certificate print count-only where")
+              .set("name", cert)
+              .raw("and private-key=yes and !expired and !revoked"),
+          )) !== "1"
+        )
+          return "Error: Expected one valid installed certificate with a private key.";
+        if (
+          a.use_dnscache === true &&
+          (await executeMikrotikCommand(":put [/ip dns get allow-remote-requests]", ctx)).trim() !==
+            "true"
+        )
+          return "Error: Router DNS service unavailable. Review DNS access and firewall rules first.";
+        if (
+          a.masq &&
+          (await count(
+            new Cmd("/interface print count-only where").set("name", a.wan_interface),
+          )) !== "1"
+        )
+          return "Error: WAN interface missing.";
+        const existing = await count(
+          new Cmd("/ip address print count-only where")
+            .set("address", address)
+            .raw("and")
+            .set("interface", a.interface)
+            .raw("and !disabled"),
+        );
+        if (existing === "1") commands.shift();
+        else if (existing !== "0") return "Error: Cannot verify the guest gateway.";
+        if (a.masq) {
+          const matching = new Cmd(
+            "/ip firewall nat print count-only where chain=srcnat and action=masquerade and !disabled and",
+          )
+            .set("src-address", a.subnet)
+            .raw("and")
+            .set("out-interface", a.wan_interface);
+          if ((await count(matching)) !== "0")
+            return "Error: Check for existing guest masquerade rules before adding another.";
         }
-        done.push(cmd);
+        for (const cmd of commands) {
+          const result = await executeMikrotikCommand(cmd.build(), ctx);
+          if (looksLikeError(result))
+            return `Error: Built ${done}/${commands.length} commands, then FAILED. Review the partial hotspot before retrying.`;
+          done++;
+        }
+      } catch {
+        return `Error: Hotspot setup unconfirmed after ${done}/${commands.length} commands. Check the router before retrying.`;
       }
-      return `Guest hotspot built on '${a.interface}' (${a.subnet}, ${a.rate_limit} per guest)${garden.length ? `, walled garden: ${garden.join(", ")}` : ""}. Add guest codes with generate_hotspot_vouchers.`;
+      return `Guest hotspot built on '${a.interface}'. Use profile '${users}' in generate_hotspot_vouchers for the ${a.rate_limit} per-guest limit.`;
     },
   }),
 

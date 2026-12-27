@@ -5,41 +5,116 @@
   "properties": {
     "interface": {
       "type": "string",
-      "description": "Interface/bridge the hotspot runs on, e.g. 'guest-bridge'"
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Guest interface or bridge"
     },
     "subnet": {
       "default": "10.5.50.0/24",
-      "description": "Hotspot subnet",
-      "type": "string"
+      "description": "Canonical IPv4 guest network",
+      "type": "string",
+      "format": "cidrv4",
+      "pattern": "^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\/([0-9]|[1-2][0-9]|3[0-2])$"
     },
     "gateway": {
-      "default": "10.5.50.1",
-      "description": "Router address in the hotspot subnet",
-      "type": "string"
+      "description": "Router address in the guest network. Defaults to its first usable address.",
+      "type": "string",
+      "format": "ipv4",
+      "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
     },
     "pool_range": {
-      "description": "DHCP/hotspot pool; defaults to .10–.254",
-      "type": "string"
+      "description": "Disjoint address ranges inside the guest subnet. Exclude the gateway. Defaults to .10 through .254 on a /24 with gateway .1.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024
+    },
+    "existing_pool": {
+      "description": "Reuse a pool after verifying its name and exact pool_range.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "existing_dhcp": {
+      "description": "Reuse an enabled DHCP server on this interface and existing_pool. Keeps current DHCP and network options.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "masq": {
+      "default": false,
+      "description": "Add a source NAT masquerade rule for guest traffic leaving wan_interface.",
+      "type": "boolean"
+    },
+    "wan_interface": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
     },
     "dns_name": {
-      "description": "Captive-portal hostname, e.g. 'guest.wifi'",
-      "type": "string"
+      "description": "Captive portal hostname valid for the selected certificate",
+      "type": "string",
+      "maxLength": 253
+    },
+    "ssl_cert": {
+      "description": "Installed certificate with a private key for HTTPS login. Omit or use none to keep the default login methods.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "smtp_server": {
+      "description": "Authorized SMTP relay for this network. 0.0.0.0 disables redirection.",
+      "type": "string",
+      "format": "ipv4",
+      "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+    },
+    "use_dnscache": {
+      "description": "Advertise the gateway as DNS. Explicit true requires an existing DNS resolver on the router. False advertises upstream DNS.",
+      "type": "boolean"
+    },
+    "dns_server": {
+      "description": "Replaces router-wide upstream DNS servers on apply. Omit to keep existing settings.",
+      "minItems": 1,
+      "maxItems": 16,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "ipv4",
+        "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+      }
+    },
+    "username": {
+      "description": "Optional first local guest. Requires password.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "password": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
     },
     "rate_limit": {
       "default": "5M/5M",
-      "description": "Per-guest max-limit (rx/tx)",
-      "type": "string"
+      "description": "Per-user limit on the new guest user profile. Select this profile when generating vouchers.",
+      "type": "string",
+      "minLength": 1
+    },
+    "server_rate_limit": {
+      "description": "Aggregate limit for everyone on this server profile.",
+      "type": "string",
+      "minLength": 1
     },
     "walled_garden": {
-      "description": "Domains reachable before sign-in, e.g. ['*.stripe.com']",
+      "description": "Domains reachable before login",
       "type": "array",
       "items": {
-        "type": "string"
+        "type": "string",
+        "minLength": 1
       }
     },
     "apply": {
       "default": false,
-      "description": "false = preview (default); true = build",
+      "description": "Review the dry run first. True applies the plan.",
       "type": "boolean"
     },
     "reason": {

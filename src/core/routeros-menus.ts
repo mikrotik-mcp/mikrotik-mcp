@@ -1309,6 +1309,7 @@ export const dedicatedOperations = new Map<string, string>([
   ["/ip/cloud/force-update", "force_cloud_update"],
   ["/ip/dhcp-client/renew", "renew_dhcp_client"],
   ["/ip/dhcp-server/lease/make-static", "make_device_static"],
+  ["/ip/hotspot/setup", "build_guest_hotspot"],
   ["/ip/dhcp-server/setup", "setup_dhcp_server"],
   ["/ip/dhcp-server/network/add", "create_dhcp_network"],
   ["/ip/dns/cache/flush", "flush_dns_cache"],

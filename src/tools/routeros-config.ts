@@ -252,6 +252,20 @@ export const routerConfigTools: ToolModule = [
       const problem = applyFields(cmd, spec, changes);
       if (problem) return problem;
       if (!(await exists(path, id, ctx))) return "Error: Expected a single accessible row.";
+      if (
+        menu === "/ip/hotspot/profile" &&
+        changes["rate-limit"] &&
+        changes["install-hotspot-queue"] !== true
+      ) {
+        const check = new Cmd("/ip hotspot profile print count-only where")
+          .set(".id", id)
+          .raw("and install-hotspot-queue=yes");
+        if (
+          changes["install-hotspot-queue"] === false ||
+          (await executeMikrotikCommand(check.build(), ctx)).trim() !== "1"
+        )
+          return "Error: Set install-hotspot-queue=true to apply a server rate limit.";
+      }
       const raw = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(raw)) return "Error: RouterOS rejected the edit.";
       if (!(await exists(path, id, ctx)))
@@ -276,6 +290,12 @@ export const routerConfigTools: ToolModule = [
       const cmd = new Cmd(`${path} add`);
       const problem = applyFields(cmd, spec, changes);
       if (problem) return problem;
+      if (
+        menu === "/ip/hotspot/profile" &&
+        changes["rate-limit"] &&
+        changes["install-hotspot-queue"] !== true
+      )
+        return "Error: Set install-hotspot-queue=true to apply a server rate limit.";
       if (menu === "/ip/hotspot" && !String(changes.interface ?? "").trim())
         return "Error: Supply the HotSpot interface.";
       if (
