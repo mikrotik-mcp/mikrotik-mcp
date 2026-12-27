@@ -1,3 +1,6 @@
+import { mkdtempSync, readFileSync, readdirSync, statSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { z } from "zod";
 import { cliToolForQuery } from "../src/core/tool-search";
@@ -313,4 +316,66 @@ test("USB slot zero is retained and bound to the hardware menu and approval", as
   expect(command.mock.calls[0]?.[0]).toBe(
     "/system resource hardware usb-power-reset bus=1 slot=0 duration=2s",
   );
+});
+
+test("license support output stays in a private local file on supported hardware", async () => {
+  const action = "/system/license/output",
+    name = "run_routeros_health_check";
+  expect(cliToolForQuery(action)).toBe(name);
+  const input = { action, confirm_target: `test ${action}` };
+  const root = mkdtempSync(join(tmpdir(), "license-output-"));
+  vi.stubEnv("MIKROTIK_BACKUP_DIR", root);
+  try {
+    for (const bad of [
+      { confirm_target: action },
+      { confirm_target: `other ${action}` },
+      { filename: "lab.rif" },
+      { output_width: 160 },
+    ])
+      expect(await run(name, { ...input, ...bad })).toMatch(/^Error/);
+    expect(command).not.toHaveBeenCalled();
+    const meta = { name: "output", type: "self", "node-type": "cmd" };
+    for (const unsupported of [
+      "null",
+      "[]",
+      "invalid",
+      JSON.stringify({ ...meta, type: "child" }),
+    ]) {
+      command.mockResolvedValueOnce(unsupported);
+      expect(await run(name, input)).toMatch(/^Error/);
+    }
+    expect(
+      command.mock.calls.every(([cmd]) =>
+        cmd.includes("/console inspect request=child path=system,license,output"),
+      ),
+    ).toBe(true);
+    command
+      .mockResolvedValueOnce(JSON.stringify(meta))
+      .mockRejectedValueOnce(new Error("license-data"));
+    expect(await run(name, input)).not.toContain("license-data");
+    command
+      .mockResolvedValueOnce(JSON.stringify(meta))
+      .mockResolvedValueOnce("failure: license-data");
+    expect(await run(name, input)).toMatch(/^Error/);
+    expect(readdirSync(root)).toEqual([]);
+    for (const supported of [meta, [meta]]) {
+      command
+        .mockResolvedValueOnce(JSON.stringify(supported))
+        .mockResolvedValueOnce("private-license-data");
+      const response = await run(name, input);
+      expect(response).not.toContain("private-license-data");
+      expect(command.mock.calls.at(-1)?.[0]).toBe("/system license output");
+      const folder = readdirSync(root).find(
+        (dir) => typeof response === "string" && response.includes(dir),
+      );
+      expect(folder).toMatch(/^license-/);
+      const path = join(root, folder!, "support.txt");
+      expect(readFileSync(path, "utf8")).toBe("private-license-data");
+      if (process.platform !== "win32") expect(statSync(path).mode & 0o777).toBe(0o600);
+    }
+    expect(readdirSync(root)).toHaveLength(2);
+  } finally {
+    vi.unstubAllEnvs();
+    rmSync(root, { recursive: true, force: true });
+  }
 });

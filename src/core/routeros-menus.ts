@@ -1800,6 +1800,7 @@ export const dedicatedOperations = new Map<string, string>([
   ["/system/leds/print", "list_leds"],
   ["/system/leds/settings/print", "get_leds_settings"],
   ["/system/leds/settings/set", "set_leds_settings"],
+  ["/system/license/output", "run_routeros_health_check"],
   ["/system/license/print", "get_license"],
   ["/system/logging/action/add", "add_logging_action"],
   ["/system/logging/action/remove", "remove_logging_action"],

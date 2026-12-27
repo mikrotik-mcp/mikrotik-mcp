@@ -56088,7 +56088,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Rescan local storage, check installation or disk, request a nexthop graph, or create one local support file. Disk checking can disrupt service. Confirm maintenance access. Diagnostic files can contain private information. Never uploads files. Read results are limited to 4096 characters.",
+      "description": "Rescan local storage, check installation or disk, request a nexthop graph, or create one local support file. On supported non-CHR hardware, /system/license/output writes a private support.txt in a new directory under the MCP host backup folder. Keep it private. Disk checking can disrupt service. Confirm maintenance access. Diagnostic files can contain private information. Never uploads files. Read results are limited to 4096 characters.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -56100,6 +56100,7 @@
               "/system/check-installation",
               "/system/check-disk",
               "/system/sup-output",
+              "/system/license/output",
               "/routing/nexthop/dump-dot"
             ]
           },
@@ -56109,7 +56110,7 @@
           },
           "confirm_target": {
             "type": "string",
-            "description": "Repeat action path and applicable filename separated by a space."
+            "description": "For license output repeat device name, a space and /system/license/output. Otherwise repeat the action path and applicable filename separated by a space."
           },
           "output_width": {
             "description": "Command output width for sup-output, for example 300.",

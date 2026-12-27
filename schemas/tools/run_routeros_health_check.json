@@ -10,6 +10,7 @@
         "/system/check-installation",
         "/system/check-disk",
         "/system/sup-output",
+        "/system/license/output",
         "/routing/nexthop/dump-dot"
       ]
     },
@@ -19,7 +20,7 @@
     },
     "confirm_target": {
       "type": "string",
-      "description": "Repeat action path and applicable filename separated by a space."
+      "description": "For license output repeat device name, a space and /system/license/output. Otherwise repeat the action path and applicable filename separated by a space."
     },
     "output_width": {
       "description": "Command output width for sup-output, for example 300.",

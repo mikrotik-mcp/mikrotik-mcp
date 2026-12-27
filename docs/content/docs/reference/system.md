@@ -239,13 +239,13 @@ Undo or redo one step in the current RouterOS history. Review get_system_history
 
 **Request an installation, disk or routing diagnostic** · Risk: **dangerous**
 
-Rescan local storage, check installation or disk, request a nexthop graph, or create one local support file. Disk checking can disrupt service. Confirm maintenance access. Diagnostic files can contain private information. Never uploads files. Read results are limited to 4096 characters.
+Rescan local storage, check installation or disk, request a nexthop graph, or create one local support file. On supported non-CHR hardware, /system/license/output writes a private support.txt in a new directory under the MCP host backup folder. Keep it private. Disk checking can disrupt service. Confirm maintenance access. Diagnostic files can contain private information. Never uploads files. Read results are limited to 4096 characters.
 
 | Parameter            | Required | Definition                                                                                                                                                                        |
 | -------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `action`             | Yes      | `{"type":"string","enum":["/disk/scan","/system/check-installation","/system/check-disk","/system/sup-output","/routing/nexthop/dump-dot"]}`                                      |
+| `action`             | Yes      | `{"type":"string","enum":["/disk/scan","/system/check-installation","/system/check-disk","/system/sup-output","/system/license/output","/routing/nexthop/dump-dot"]}`             |
 | `filename`           | No       | `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.rif$"}`                                                                                                                       |
-| `confirm_target`     | Yes      | Repeat action path and applicable filename separated by a space. `{"type":"string"}`                                                                                              |
+| `confirm_target`     | Yes      | For license output repeat device name, a space and /system/license/output. Otherwise repeat the action path and applicable filename separated by a space. `{"type":"string"}`     |
 | `output_width`       | No       | Command output width for sup-output, for example 300. `{"type":"integer","minimum":1,"maximum":65535}`                                                                            |
 | `maintenance_window` | No       | `{"type":"boolean"}`                                                                                                                                                              |
 | `reason`             | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |

@@ -598,23 +598,28 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
       ): Promise<CallToolResult> => {
         // Peel injected selectors off before handing args to the handler.
         const { device, reason, ...rest } = args as { device?: unknown; reason?: unknown };
-        const deviceName = typeof device === "string" ? device : undefined;
+        const selector = typeof device === "string" ? device : undefined;
 
         // Fail-closed device targeting. The `device` argument is a free-form
         // string by design (the device set is mutable at runtime, tool schemas
         // are not), so an unknown name is caught HERE — before the access-policy
         // check, the capability probe, the device stamp, or any connection.
-        // Everything below this line may assume `deviceName` names a real,
+        // Everything below this line may assume `selector` names a real,
         // enabled device. Validated eagerly rather than left to the connector so
         // a name that is never used to open a connection (a tool that only reads
         // cached state) still reports the typo instead of quietly using the
         // default router.
-        if (!def.noDevice && deviceName !== undefined && !tryResolveDeviceName(deviceName)) {
-          const text = `Error: ${unknownDeviceMessage(deviceName)}`;
+        if (!def.noDevice && selector !== undefined && !tryResolveDeviceName(selector)) {
+          const text = `Error: ${unknownDeviceMessage(selector)}`;
           logger.error(text);
           sendLog?.("error", text);
           return { content: [{ type: "text", text }], isError: true };
         }
+
+        // A confirmed write must keep the same device key through approvals and later I/O.
+        const bindTarget = risk !== "READ" && !def.noDevice && !def.dispatcher && !def.hostOnly;
+        const deviceName = bindTarget ? resolveDeviceName(selector) : selector;
+        if (bindTarget) ctx.device = deviceName;
 
         // Reject HTML-escaped text before it is written to the device. RouterOS
         // stores `&amp;` / `&lt;` / `&quot;` literally, so an escaped comment is
@@ -742,7 +747,7 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
             ? (() => {
                 const t = resolvedTarget(deviceName);
                 const label = t.label && t.label !== t.key ? ` "${t.label}"` : "";
-                const how = deviceName === undefined ? " — DEFAULT (no device specified)" : "";
+                const how = selector === undefined ? " — DEFAULT (no device specified)" : "";
                 return `↳ executed on device: ${t.key}${label}${how} → ${t.target}`;
               })()
             : null;
@@ -933,7 +938,7 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
         const recordedDevice = def.noDevice
           ? undefined
           : device === undefined
-            ? getConfig().defaultDevice
+            ? resolveDeviceName()
             : (tryResolveDeviceName(device) ?? device);
         const logs: ToolCallLog[] = [];
         let logSize = 0;

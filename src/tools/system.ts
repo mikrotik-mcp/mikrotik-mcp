@@ -5,6 +5,9 @@
  * high-blast-radius lifecycle tools (reboot / shutdown), which require an
  * explicit `confirm=true` guard before they touch the device.
  */
+import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { backupDir } from "../backups/vault";
 import { checkUpdates, ignoreMissingDescription } from "./_update-check";
 import { terse, tersePrint } from "./_terse";
 import { z } from "zod";
@@ -12,7 +15,7 @@ import { redactSecrets } from "../utils";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE, READ, defineTool, DANGEROUS } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { looksLikeError, isEmpty, Cmd } from "../core/routeros";
+import { commandUnsupported, looksLikeError, isEmpty, Cmd } from "../core/routeros";
 
 import { projectedRows } from "./_projected-rows";
 
@@ -46,6 +49,15 @@ const resourceSections = z.enum([
   ...Object.keys(resourceValues),
   "processes",
   "proxy",
+]);
+
+const diagnostics = z.enum([
+  "/disk/scan",
+  "/system/check-installation",
+  "/system/check-disk",
+  "/system/sup-output",
+  "/system/license/output",
+  "/routing/nexthop/dump-dot",
 ]);
 
 export const systemTools: ToolModule = [
@@ -597,22 +609,18 @@ export const systemTools: ToolModule = [
     title: "Request an installation, disk or routing diagnostic",
     annotations: DANGEROUS,
     description:
-      "Rescan local storage, check installation or disk, request a nexthop graph, or create one local support file. Disk checking can disrupt service. Confirm maintenance access. Diagnostic files can contain private information. Never uploads files. Read results are limited to 4096 characters.",
+      "Rescan local storage, check installation or disk, request a nexthop graph, or create one local support file. On supported non-CHR hardware, /system/license/output writes a private support.txt in a new directory under the MCP host backup folder. Keep it private. Disk checking can disrupt service. Confirm maintenance access. Diagnostic files can contain private information. Never uploads files. Read results are limited to 4096 characters.",
     inputSchema: {
-      action: z.enum([
-        "/disk/scan",
-        "/system/check-installation",
-        "/system/check-disk",
-        "/system/sup-output",
-        "/routing/nexthop/dump-dot",
-      ]),
+      action: diagnostics,
       filename: z
         .string()
         .regex(/^[A-Za-z0-9_-]{1,60}\.rif$/)
         .optional(),
       confirm_target: z
         .string()
-        .describe("Repeat action path and applicable filename separated by a space."),
+        .describe(
+          "For license output repeat device name, a space and /system/license/output. Otherwise repeat the action path and applicable filename separated by a space.",
+        ),
       output_width: z
         .number()
         .int()
@@ -623,15 +631,42 @@ export const systemTools: ToolModule = [
       maintenance_window: z.boolean().optional(),
     },
     async handler(a, ctx) {
-      const action = z
-        .enum([
-          "/disk/scan",
-          "/system/check-installation",
-          "/system/check-disk",
-          "/system/sup-output",
-          "/routing/nexthop/dump-dot",
-        ])
-        .parse(a.action);
+      const action = diagnostics.parse(a.action);
+      if (action === "/system/license/output") {
+        const target = `${ctx.device ?? "default"} ${action}`;
+        if (a.confirm_target !== target || a.filename !== undefined || a.output_width !== undefined)
+          return "Error: Confirm the device and license action without a filename or width.";
+        let directory: string | undefined;
+        try {
+          const probe = new Cmd(
+            "/console inspect request=child path=system,license,output as-value",
+          ).jsonResult(true);
+          const raw = await executeMikrotikCommand(probe, ctx);
+          const data: unknown = JSON.parse(raw);
+          const self = z.object({
+            name: z.literal("output"),
+            type: z.literal("self"),
+            "node-type": z.literal("cmd"),
+          });
+          if (!(Array.isArray(data) ? data : [data]).some((row) => self.safeParse(row).success))
+            return "Error: License output unavailable. This command requires a supported non-CHR device.";
+          if (ctx.transport === "mac-telnet")
+            return "Error: Use SSH for private license information.";
+          const text = await executeMikrotikCommand(new Cmd("/system license output").build(), ctx);
+          if (!text.trim() || commandUnsupported(text) || looksLikeError(text))
+            return "Error: No usable license support output.";
+          // Keep support data outside the flat namespace of restorable backups.
+          const root = backupDir();
+          mkdirSync(root, { recursive: true, mode: 0o700 });
+          directory = mkdtempSync(join(root, "license-"));
+          const path = join(directory, "support.txt");
+          writeFileSync(path, text, { flag: "wx", mode: 0o600 });
+          return `Private license support file saved on the MCP host at ${path}. Review locally and remove when finished.`;
+        } catch {
+          if (directory) rmSync(directory, { recursive: true, force: true });
+          return "Error: Unable to capture private license output. Verify device support and local storage.";
+        }
+      }
       const support = action === "/system/sup-output";
       if (
         (!support && a.output_width !== undefined) ||

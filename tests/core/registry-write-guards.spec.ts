@@ -91,6 +91,23 @@ describe("fail-closed device targeting", () => {
     }
   });
 
+  test("binds write confirmations to the enabled key even when the default or a label changes", async () => {
+    const probe = defineTool({
+      name: "probe_bound_write",
+      title: "Bind a write",
+      description: "test",
+      annotations: WRITE,
+      handler(_a, ctx) {
+        return `confirm=${ctx.device}`;
+      },
+    });
+    const call = register(probe, ["home", "branch"]);
+    expect(text(await call())).toContain("confirm=home");
+    expect(text(await call({ device: "Branch Office" }))).toContain("confirm=branch");
+    setConfig({ ...TWO_DEVICES, defaultDevice: "branch" });
+    expect(text(await call())).toContain("confirm=branch");
+    expect(text(await call({ device: "home" }))).toContain("confirm=home");
+  });
   test("omitting the device still uses the default", async () => {
     const { tool, seen } = spy();
     const res = await register(tool, ["home", "branch"])({});
