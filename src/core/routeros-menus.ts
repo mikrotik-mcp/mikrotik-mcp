@@ -27,7 +27,8 @@ export const inventoryFields = {
     "frame-type,new-customer-vid,new-service-vid,ports,protocol,qos-group,set-customer-vid-for,set-qos-for,set-service-vid-for",
   "/interface/ethernet/switch/qos-group": "dei,drop-precedence,dscp,name,pcp,priority",
   "/interface/ethernet/switch/qos/profile": "name,pcp,dscp,traffic-class,automap,hw-id",
-  "/interface/ethernet/switch/qos/port": "profile,map,trust-l2,trust-l3,tx-manager",
+  "/interface/ethernet/switch/qos/port":
+    "profile,map,trust-l2,trust-l3,tx-manager,cut-through,pfc,egress-rate-queue0,egress-rate-queue1,egress-rate-queue2,egress-rate-queue3,egress-rate-queue4,egress-rate-queue5,egress-rate-queue6,egress-rate-queue7",
   "/interface/ethernet/switch/qos/map/ip": "dscp,map,profile",
   "/interface/ethernet/switch/qos/map": "hw-id,name",
   "/interface/ethernet/switch/qos/map/vlan": "dei-only,map,pcp,profile",
@@ -125,9 +126,9 @@ export const inventoryFields = {
   "/zerotier/controller": "name,instance,network,private,broadcast,mtu,ip-range,disabled",
 
   "/interface/ethernet/switch/egress-vlan-translation":
-    "ports,service-vid,customer-vid,new-service-vid,new-customer-vid,swap-vids",
+    "ports,service-vid,customer-vid,new-service-vid,new-customer-vid,swap-vids,service-vlan-format,service-pcp,service-dei,customer-vlan-format,customer-pcp,customer-dei,pcp-propagation",
   "/interface/ethernet/switch/ingress-vlan-translation":
-    "ports,service-vid,customer-vid,new-service-vid,new-customer-vid,swap-vids",
+    "ports,service-vid,customer-vid,new-service-vid,new-customer-vid,swap-vids,protocol,sa-learning,service-vlan-format,service-pcp,service-dei,customer-vlan-format,customer-pcp,customer-dei,pcp-propagation",
   "/interface/ethernet/switch/host": "switch,mac-address,ports,vlan-id,drop,mirror",
   "/interface/ethernet/switch/shaper": "port,target,meter-unit,rate,burst",
   "/interface/ethernet/switch/trunk": "name,member-ports",
@@ -791,7 +792,8 @@ export const settingsFields = {
     "apptraffic-devices,auto-labels,controller-addresses,enabled,fetch-comments,local-id,packages-cache-limit,packages-cache-type,packages-directory,pairing-requirement,track-topology,upgrade-check-interval",
   "/interface/ethernet/poe/settings":
     "version,routerboard-max-self-power,routerboard-max-total-power,poe-out-limit-power",
-  "/interface/ethernet/switch/l3hw-settings": "ipv6-hw,icmp-reply-on-error,hw-supports-fasttrack",
+  "/interface/ethernet/switch/l3hw-settings":
+    "ipv6-hw,icmp-reply-on-error,hw-supports-fasttrack,autorestart,fasttrack-hw",
   "/interface/wifi/easymesh":
     "agent-state,bhaul-configuration,bhaul-ssid,bridge,dpp-onboarding,enabled,fhaul-configurations,role",
   "/system/health/settings":

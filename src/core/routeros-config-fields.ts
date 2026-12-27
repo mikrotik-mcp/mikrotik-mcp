@@ -10,6 +10,22 @@ export interface FieldList {
 export type FieldMap = Readonly<Record<string, FieldList>>;
 
 export const globalSetFields: FieldMap = {
+  "/interface/ethernet/switch/l3hw-settings": {
+    switches: "autorestart fasttrack-hw icmp-reply-on-error ipv6-hw",
+  },
+  "/interface/ethernet/switch/l3hw-settings/advanced": {
+    values:
+      "neigh-discovery-burst-delay neigh-discovery-burst-limit neigh-discovery-interval neigh-dump-retries neigh-keepalive-interval partial-offload-chunk route-index-delay-max route-index-delay-min route-queue-limit-high route-queue-limit-low shwp-reset-counter",
+  },
+  "/interface/ethernet/switch/qos/settings": {
+    values:
+      "cut-through-pcp lossless-buffers lossless-traffic-class mirror-buffers mirror-profile multicast-buffers shared-buffers wred-threshold",
+    switches: "cut-through",
+  },
+  "/system/swos": {
+    values:
+      "address-acquisition-mode allow-from allow-from-ports allow-from-vlan identity static-ip-address",
+  },
   "/cmr": {
     values:
       "apptraffic-devices auto-labels controller-addresses local-id packages-cache-limit packages-cache-type packages-directory pairing-requirement upgrade-check-interval",
@@ -178,6 +194,10 @@ export const globalSetFields: FieldMap = {
 };
 
 export const rowSetFields: FieldMap = {
+  "/interface/ethernet/switch/qos/port": {
+    values:
+      "cut-through egress-rate-queue0 egress-rate-queue1 egress-rate-queue2 egress-rate-queue3 egress-rate-queue4 egress-rate-queue5 egress-rate-queue6 egress-rate-queue7 map pfc profile trust-l2 trust-l3 tx-manager",
+  },
   "/cmr/alert": {
     values:
       "action.log action.log-prefix action.log-topics category comment cpu-above cpu-below disconnected-more-than hdd-above hdd-below health-above health-below health-value interface-change interface-type labels log-regex log-topics mem-above mem-below name severity upgrade-done upgrade-job-done",
@@ -1155,6 +1175,43 @@ export const rowSetFields: FieldMap = {
 };
 
 export const rowAddFields: FieldMap = {
+  "/interface/ethernet/switch/acl/policer": {
+    values:
+      "meter-len meter-unit name new-dei-for-red new-dei-for-yellow new-dscp-for-red new-dscp-for-yellow new-pcp-for-red new-pcp-for-yellow red-action red-burst red-rate yellow-action yellow-burst yellow-rate",
+    switches: "bucket-coupling color-awareness",
+  },
+  "/interface/ethernet/switch/egress-vlan-tag": { values: "tagged-ports vlan-id" },
+  "/interface/ethernet/switch/ingress-port-policer": {
+    values:
+      "burst meter-len meter-unit new-dei-for-yellow new-dscp-for-yellow new-pcp-for-yellow packet-types port rate yellow-action",
+  },
+  "/interface/ethernet/switch/ingress-vlan-translation": {
+    values:
+      "customer-dei customer-pcp customer-vid customer-vlan-format new-customer-vid new-service-vid ports protocol service-dei service-pcp service-vid service-vlan-format swap-vids",
+    switches: "pcp-propagation sa-learning",
+  },
+  "/interface/ethernet/switch/mac-based-vlan": {
+    values: "new-customer-vid new-service-vid src-mac-address",
+  },
+  "/interface/ethernet/switch/protocol-based-vlan": {
+    values:
+      "frame-type new-customer-vid new-service-vid ports protocol qos-group set-customer-vid-for set-qos-for set-service-vid-for",
+  },
+  "/interface/ethernet/switch/qos-group": { values: "dei drop-precedence dscp name pcp priority" },
+  "/interface/ethernet/switch/qos/priority-flow-control": {
+    values: "name pause-threshold resume-threshold traffic-class",
+    switches: "rx tx",
+  },
+  "/interface/ethernet/switch/qos/profile": {
+    values: "dscp name pcp traffic-class",
+    switches: "automap",
+  },
+  "/interface/ethernet/switch/shaper": { values: "burst meter-unit port rate target" },
+  "/interface/ethernet/switch/trunk": { values: "member-ports name" },
+  "/interface/ethernet/switch/unicast-fdb": {
+    values: "action isolation-profile mac-address port qos-group vlan-id",
+    switches: "mirror svl",
+  },
   "/cmr/alert": rowSetFields["/cmr/alert"]!,
   "/cmr/device": rowSetFields["/cmr/device"]!,
   "/cmr/layout": rowSetFields["/cmr/layout"]!,
@@ -1692,4 +1749,111 @@ export const rowAddFields: FieldMap = {
     values:
       "allowed-auth-methods attributes comment inner-auths name offered-eap-methods outer-auths",
   },
+};
+
+// Creation requirements from the 7.26 reference. Other releases and chip families can differ.
+export const requiredOnCreate: Readonly<Record<string, string>> = {
+  "/caps-man/channel": "name",
+  "/caps-man/configuration": "name",
+  "/caps-man/datapath": "name",
+  "/caps-man/manager/interface": "interface",
+  "/caps-man/rates": "name",
+  "/caps-man/security": "name",
+  "/certificate/scep-server": "ca-cert path",
+  "/certificate/scep-server/ra": "name server-url template",
+  "/cmr/layout/link": "layout node1 node2",
+  "/cmr/layout/node": "layout",
+  "/cmr/upgrade": "channel",
+  "/cmr/vlan": "port-labels vlan-ids",
+  "/disk/btrfs/subvolume": "fs",
+  "/disk/btrfs/transfer": "type",
+  "/dude/agent": "name",
+  "/dude/device": "name",
+  "/dude/device-type": "name",
+  "/dude/notification": "name",
+  "/dude/probe": "name",
+  "/dude/ros/address": "device address interface",
+  "/dude/ros/arp": "device interface",
+  "/dude/ros/lease": "device",
+  "/dude/ros/queue": "device target",
+  "/dude/ros/route": "device",
+  "/dude/service": "name",
+  "/interface/bridge/host": "mac-address interface bridge",
+  "/interface/bridge/mdb": "group interface bridge",
+  "/interface/bridge/msti": "identifier bridge vlan-mapping",
+  "/interface/bridge/port/mst-override": "interface identifier",
+  "/interface/ethernet/switch/acl/policer": "yellow-rate",
+  "/interface/ethernet/switch/egress-vlan-tag": "vlan-id",
+  "/interface/ethernet/switch/ingress-port-policer": "port rate",
+  "/interface/ethernet/switch/ingress-vlan-translation": "ports",
+  "/interface/ethernet/switch/mac-based-vlan": "src-mac-address",
+  "/interface/ethernet/switch/protocol-based-vlan": "ports",
+  "/interface/ethernet/switch/qos/priority-flow-control": "name traffic-class",
+  "/interface/ethernet/switch/qos/profile": "name",
+  "/interface/ethernet/switch/shaper": "port",
+  "/interface/ethernet/switch/trunk": "member-ports",
+  "/interface/ethernet/switch/unicast-fdb": "mac-address port",
+  "/interface/l2tp-server": "user",
+  "/interface/list": "name",
+  "/interface/list/member": "list interface",
+  "/interface/lte": "master apn-profile",
+  "/interface/macsec": "interface",
+  "/interface/macsec/profile": "name ciphers",
+  "/interface/mesh/port": "interface mesh",
+  "/interface/ovpn-server": "user",
+  "/interface/pppoe-server": "user service",
+  "/interface/pptp-server": "user",
+  "/interface/sstp-server": "user",
+  "/interface/vpls": "peer",
+  "/interface/vxlan/vteps": "interface remote-ip",
+  "/interface/wifi/aaa": "name",
+  "/interface/wifi/channel": "name",
+  "/interface/wifi/configuration": "name",
+  "/interface/wifi/datapath": "name",
+  "/interface/wifi/interworking": "name",
+  "/interface/wifi/provisioning": "action",
+  "/interface/wifi/steering": "name",
+  "/interface/wireless/channels": "list frequency width band",
+  "/interface/wireless/connect-list": "interface",
+  "/interface/wireless/interworking-profiles": "name",
+  "/iot/bluetooth/advertisers/ad-structures": "name type data",
+  "/iot/bluetooth/whitelist": "device address-type address",
+  "/iot/lora/joineui": "name",
+  "/iot/lora/netid": "name",
+  "/iot/lora/servers": "name address protocol",
+  "/iot/modbus/security-rules": "ip-range allowed-function-codes",
+  "/ip/arp": "interface",
+  "/ip/dhcp-client/option": "name code",
+  "/ip/dhcp-server/matcher": "name server code value matching-type",
+  "/ip/dhcp-server/option": "name code",
+  "/ip/dhcp-server/option/sets": "name options",
+  "/ip/ipsec/mode-config": "name",
+  "/ip/ipsec/policy/group": "name",
+  "/ip/kid-control/device": "mac-address user",
+  "/ip/media": "interface",
+  "/ip/nat-pmp/interfaces": "interface type",
+  "/ip/packing": "interface",
+  "/ip/reverse-proxy": "sni ip-address port",
+  "/ip/upnp/interfaces": "interface type",
+  "/ipv6/dhcp-client/option": "name code",
+  "/ipv6/dhcp-relay/option": "name code",
+  "/ipv6/dhcp-server/option/sets": "name options",
+  "/mpls/traffic-eng/interface": "interface",
+  "/mpls/traffic-eng/path": "name",
+  "/mpls/traffic-eng/tunnel": "name to-address",
+  "/openflow": "name",
+  "/openflow/port": "interface switch",
+  "/routing/bgp/evpn": "instance",
+  "/routing/bgp/vpn": "instance route-distinguisher vrf label-allocation-policy",
+  "/routing/filter/community-ext-list": "list",
+  "/routing/filter/community-large-list": "list",
+  "/routing/filter/community-list": "list",
+  "/routing/filter/select-rule": "chain",
+  "/routing/igmp-proxy/mfc": "group source upstream-interface",
+  "/routing/ospf/static-neighbor": "area address",
+  "/routing/pimsm/igmp-interface-template": "instance",
+  "/system/leds": "type leds",
+  "/system/ntp/client/servers": "address",
+  "/user-manager/attribute": "name type-id value-type",
+  "/user-manager/user/group": "name",
 };

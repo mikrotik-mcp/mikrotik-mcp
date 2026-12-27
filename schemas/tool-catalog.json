@@ -10494,6 +10494,10 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/interface/ethernet/switch/l3hw-settings",
+              "/interface/ethernet/switch/l3hw-settings/advanced",
+              "/interface/ethernet/switch/qos/settings",
+              "/system/swos",
               "/cmr",
               "/cmr/client",
               "/interface/wifi/dashboard/settings",
@@ -10595,6 +10599,7 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/interface/ethernet/switch/qos/port",
               "/cmr/alert",
               "/cmr/device",
               "/cmr/layout",
@@ -10882,7 +10887,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields. Check required fields and avoid duplicates before confirming. Does not accept command text, copy-from or arbitrary selectors.",
+      "description": "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Does not accept command text, copy-from or arbitrary selectors.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -10890,6 +10895,18 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/interface/ethernet/switch/acl/policer",
+              "/interface/ethernet/switch/egress-vlan-tag",
+              "/interface/ethernet/switch/ingress-port-policer",
+              "/interface/ethernet/switch/ingress-vlan-translation",
+              "/interface/ethernet/switch/mac-based-vlan",
+              "/interface/ethernet/switch/protocol-based-vlan",
+              "/interface/ethernet/switch/qos-group",
+              "/interface/ethernet/switch/qos/priority-flow-control",
+              "/interface/ethernet/switch/qos/profile",
+              "/interface/ethernet/switch/shaper",
+              "/interface/ethernet/switch/trunk",
+              "/interface/ethernet/switch/unicast-fdb",
               "/cmr/alert",
               "/cmr/device",
               "/cmr/layout",
@@ -11531,6 +11548,10 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/interface/ethernet/switch/l3hw-settings",
+              "/interface/ethernet/switch/l3hw-settings/advanced",
+              "/interface/ethernet/switch/qos/settings",
+              "/system/swos",
               "/cmr",
               "/cmr/client",
               "/interface/wifi/dashboard/settings",
@@ -11580,6 +11601,18 @@
               "/user-manager/advanced",
               "/user-manager/database",
               "/user/settings",
+              "/interface/ethernet/switch/acl/policer",
+              "/interface/ethernet/switch/egress-vlan-tag",
+              "/interface/ethernet/switch/ingress-port-policer",
+              "/interface/ethernet/switch/ingress-vlan-translation",
+              "/interface/ethernet/switch/mac-based-vlan",
+              "/interface/ethernet/switch/protocol-based-vlan",
+              "/interface/ethernet/switch/qos-group",
+              "/interface/ethernet/switch/qos/priority-flow-control",
+              "/interface/ethernet/switch/qos/profile",
+              "/interface/ethernet/switch/shaper",
+              "/interface/ethernet/switch/trunk",
+              "/interface/ethernet/switch/unicast-fdb",
               "/cmr/alert",
               "/cmr/device",
               "/cmr/layout",
@@ -11716,6 +11749,7 @@
               "/system/ntp/client/servers",
               "/user-manager/attribute",
               "/user-manager/user/group",
+              "/interface/ethernet/switch/qos/port",
               "/interface/6to4",
               "/interface/gre6",
               "/interface/eoipv6",

@@ -1,4 +1,9 @@
-import { rowAddFields, rowSetFields, globalSetFields } from "../src/core/routeros-config-fields";
+import {
+  rowAddFields,
+  rowSetFields,
+  globalSetFields,
+  requiredOnCreate,
+} from "../src/core/routeros-config-fields";
 import type { FieldList } from "../src/core/routeros-config-fields";
 import { cliToolForQuery } from "../src/core/tool-search";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
@@ -125,6 +130,46 @@ test("property values are quoted and a failed post-check is explicit", async () 
   });
   expect(result).toContain("Refresh");
   expect(command.mock.calls[1]?.[0]).toContain('comment="example; \\$var"');
+});
+
+test("7.26 creation requirements refer to accepted fields and never constrain partial edits", async () => {
+  for (const [menu, required] of Object.entries(requiredOnCreate)) {
+    const preview = JSON.parse((await run("add_routeros_item", { menu })) as string);
+    expect(preview.required_on_create_7_26, menu).toEqual(required.split(" "));
+    expect([...preview.values, ...preview.switches], menu).toEqual(
+      expect.arrayContaining(required.split(" ")),
+    );
+  }
+  const menu = "/cmr/layout/link";
+  expect(JSON.parse((await run("edit_routeros_item", { menu })) as string)).not.toHaveProperty(
+    "required_on_create_7_26",
+  );
+  const info = await run("describe_routeros_fields", { operation: "add", menu, field: "node1" });
+  expect(JSON.parse(info as string).fields[0].required_on_create_7_26).toBe(true);
+  expect(command).not.toHaveBeenCalled();
+});
+
+test("hardware switch menus separate settings, row changes and creation", async () => {
+  const qos = "/interface/ethernet/switch/qos";
+  const menu = `${qos}/profile`;
+  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  expect(
+    await run("add_routeros_item", {
+      menu,
+      confirm_menu: menu,
+      properties: { name: "voice", dscp: 46, pcp: 5, "traffic-class": 5, automap: false },
+    }),
+  ).toContain("verified");
+  expect(command.mock.calls[0]?.[0]).toBe(
+    ":put [/interface ethernet switch qos profile add name=voice dscp=46 pcp=5 traffic-class=5 automap=no]",
+  );
+  command.mockClear();
+  for (const field of ["hw-id", "profile", "trust-l2"]) {
+    expect(
+      await run("add_routeros_item", { menu, confirm_menu: menu, properties: { [field]: 1 } }),
+    ).toMatch(/^Error/);
+  }
+  expect(command).not.toHaveBeenCalled();
 });
 
 test("all creation menus discover their own fields and check the returned stable ID", async () => {

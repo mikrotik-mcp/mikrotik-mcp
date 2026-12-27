@@ -1,4 +1,9 @@
-import { rowAddFields, rowSetFields, globalSetFields } from "../core/routeros-config-fields";
+import {
+  requiredOnCreate,
+  rowAddFields,
+  rowSetFields,
+  globalSetFields,
+} from "../core/routeros-config-fields";
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
 import { Cmd, looksLikeError } from "../core/routeros";
@@ -22,10 +27,11 @@ const properties = z
 function fieldsOf(spec: FieldList) {
   return { values: spec.values?.split(" ") ?? [], switches: spec.switches?.split(" ") ?? [] };
 }
-function preview(menu: string, spec: FieldList) {
+function preview(menu: string, spec: FieldList, creating = false) {
   return JSON.stringify({
     menu,
     ...fieldsOf(spec),
+    required_on_create_7_26: creating ? requiredOnCreate[menu]?.split(" ") : undefined,
     note: "Field names only. Check the target RouterOS version for required combinations and valid values. No command executed.",
   });
 }
@@ -198,12 +204,12 @@ export const routerConfigTools: ToolModule = [
     title: "Create a single RouterOS configuration row",
     annotations: DANGEROUS,
     description:
-      "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields. Check required fields and avoid duplicates before confirming. Does not accept command text, copy-from or arbitrary selectors.",
+      "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Does not accept command text, copy-from or arbitrary selectors.",
     inputSchema: createInput,
     async handler(input, ctx) {
       const { menu, properties: changes, confirm_menu } = z.object(createInput).parse(input);
       const spec = rowAddFields[menu]!;
-      if (changes === undefined) return preview(menu, spec);
+      if (changes === undefined) return preview(menu, spec, true);
       if (confirm_menu !== menu) return "Error: Confirm the exact menu before adding a row.";
       const path = cli(menu);
       const cmd = new Cmd(`${path} add`);
@@ -557,6 +563,10 @@ export const routerConfigTools: ToolModule = [
             enum: r?.type.match(/^enum \(([^)]+)\)/)?.[1]?.split(" | "),
             since: r?.since,
             required_if: a.operation === "add" && r?.mandatory ? "creation (manual)" : undefined,
+            required_on_create_7_26:
+              a.operation === "add" && requiredOnCreate[a.menu]?.split(" ").includes(name)
+                ? true
+                : undefined,
             advertised: available?.has(name),
             sensitive: /password|secret|passphrase|private-key|token|key-material/i.test(name),
           };

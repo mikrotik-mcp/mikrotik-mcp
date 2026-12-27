@@ -6,6 +6,18 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/interface/ethernet/switch/acl/policer",
+        "/interface/ethernet/switch/egress-vlan-tag",
+        "/interface/ethernet/switch/ingress-port-policer",
+        "/interface/ethernet/switch/ingress-vlan-translation",
+        "/interface/ethernet/switch/mac-based-vlan",
+        "/interface/ethernet/switch/protocol-based-vlan",
+        "/interface/ethernet/switch/qos-group",
+        "/interface/ethernet/switch/qos/priority-flow-control",
+        "/interface/ethernet/switch/qos/profile",
+        "/interface/ethernet/switch/shaper",
+        "/interface/ethernet/switch/trunk",
+        "/interface/ethernet/switch/unicast-fdb",
         "/cmr/alert",
         "/cmr/device",
         "/cmr/layout",
