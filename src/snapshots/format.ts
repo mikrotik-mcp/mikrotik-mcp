@@ -18,7 +18,7 @@
  * normalizeExport} strips it before hashing/diffing — otherwise two captures of
  * an unchanged device would always look different.
  */
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 /** Matches the volatile `# <timestamp> by RouterOS <ver>` export header line. */
 const TIMESTAMP_HEADER =
@@ -62,4 +62,9 @@ export function contentSha(normalizedBody: string): string {
 export function countLines(body: string): number {
   const trimmed = body.replace(/\n+$/, "");
   return trimmed === "" ? 0 : trimmed.split("\n").length;
+}
+
+/** Unique even for simultaneous captures with identical content. */
+export function newSnapshotId(ts: number, sha: string): string {
+  return `snap_${ts}_${sha.slice(0, 8)}_${randomUUID()}`;
 }

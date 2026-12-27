@@ -71,3 +71,26 @@ test("open rejects a directory path", async () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("duplicate IDs cannot replace another device's baseline snapshot", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "snapshot-collision-"));
+  const store = await openSnapshotStore(join(dir, "snapshot.db"));
+  const a: Snapshot = {
+    id: "same",
+    device: "a",
+    ts: 1,
+    body: "same",
+    bytes: 4,
+    lines: 1,
+    sha: "abcd",
+  };
+  try {
+    store.insert(a);
+    store.setBaseline("a", a.id);
+    expect(() => store.insert({ ...a, device: "b" })).toThrow();
+    expect(store.get(store.getBaseline("a")!.snapshotId)?.device).toBe("a");
+  } finally {
+    store.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

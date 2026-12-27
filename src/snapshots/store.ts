@@ -19,7 +19,7 @@ import type { Database } from "bun:sqlite";
 
 /** One stored point-in-time configuration export for a device. */
 export interface Snapshot {
-  /** `snap_<ts>_<sha8>` — globally unique, time-sortable. */
+  /** `snap_<ts>_<sha8>_<uuid> (legacy IDs remain readable)` — globally unique, time-sortable. */
   id: string;
   /** Configured device name this snapshot was captured from. */
   device: string;
@@ -165,7 +165,7 @@ class SqliteSnapshotStore implements SnapshotStore {
   insert(s: Snapshot): void {
     this.db
       .query(
-        `INSERT OR REPLACE INTO snapshots
+        `INSERT INTO snapshots
          (id, device, ts, label, ros_version, body, bytes, lines, sha)
          VALUES ($id,$device,$ts,$label,$ver,$body,$bytes,$lines,$sha)`,
       )
