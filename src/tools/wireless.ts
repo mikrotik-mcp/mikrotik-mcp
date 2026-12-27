@@ -987,7 +987,11 @@ For legacy systems:
         .string()
         .regex(/^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$/i)
         .optional(),
-      interface: interfaceName().optional(),
+      interface: z
+        .string()
+        .regex(/^\S+(?: +\S+)*$/)
+        .optional()
+        .describe("Exact existing interface name, including embedded spaces"),
     },
     async handler(a, ctx) {
       const path = await detectWirelessInterfaceType(ctx);

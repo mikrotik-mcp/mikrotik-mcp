@@ -15161,8 +15161,9 @@
             "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
           },
           "interface": {
+            "description": "Exact existing interface name, including embedded spaces",
             "type": "string",
-            "pattern": "^\\S+$"
+            "pattern": "^\\S+(?: +\\S+)*$"
           }
         }
       }

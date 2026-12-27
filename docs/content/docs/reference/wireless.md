@@ -268,10 +268,10 @@ Append a MAC-specific accept or reject rule to /interface wifi access-list or le
 
 List ordered /interface wifi access-list or legacy wireless client access rules with stable IDs. Optional exact MAC and interface filters. This lists configured rules, not connected clients.
 
-| Parameter   | Required | Definition                                                       |
-| ----------- | -------- | ---------------------------------------------------------------- |
-| `mac`       | No       | `{"type":"string","pattern":"^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"}` |
-| `interface` | No       | `{"type":"string","pattern":"^\\S+$"}`                           |
+| Parameter   | Required | Definition                                                                                                 |
+| ----------- | -------- | ---------------------------------------------------------------------------------------------------------- |
+| `mac`       | No       | `{"type":"string","pattern":"^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"}`                                           |
+| `interface` | No       | Exact existing interface name, including embedded spaces `{"type":"string","pattern":"^\\S+(?: +\\S+)*$"}` |
 
 ## remove_wireless_access_list_entry
 

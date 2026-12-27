@@ -10,7 +10,9 @@ const run = async (name: string, input: Record<string, unknown> = {}) => {
   const tool = wirelessTools.find((entry) => entry.name === name)!;
   return tool.handler(z.object(tool.inputSchema ?? {}).parse(input) as never, ctx);
 };
-beforeEach(() => command.mockReset());
+beforeEach(() => {
+  command.mockReset();
+});
 
 test.each([true, false])(
   "assigns an existing profile and verifies it, modern=%s",
@@ -130,6 +132,23 @@ test("lists only selected access fields on modern Wi-Fi with stable IDs", async 
   );
   expect(cmd).toContain("where mac-address=AA:BB:CC:DD:EE:FF and interface=wifi1");
 });
+test("access rules distinguish spaces from dashes in existing interface names", async () => {
+  const rows = new Map([
+    ['"wifi lab"', ".id=*1;interface=wifi lab;action=accept"],
+    ["wifi-lab", ".id=*2;interface=wifi-lab;action=reject"],
+  ]);
+  command.mockImplementation(async (cmd) => {
+    if (cmd.endsWith("print count-only")) return "2";
+    const filter = cmd.split(" where interface=")[1]?.slice(0, -1);
+    return rows.get(filter) ?? "";
+  });
+  const name = "list_wireless_access_list";
+  expect(await run(name, { interface: "wifi lab" })).toBe(rows.get('"wifi lab"'));
+  expect(await run(name, { interface: "wifi-lab" })).toBe(rows.get("wifi-lab"));
+  expect(await run(name, { interface: "wifi  lab" })).toContain("No matching");
+  await expect(run(name, { interface: "wifi\nlab" })).rejects.toThrow();
+});
+
 test("legacy access rules use authentication and forwarding", async () => {
   command
     .mockResolvedValueOnce("bad command name wifi")
