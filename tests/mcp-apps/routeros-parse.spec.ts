@@ -393,6 +393,22 @@ describe("parseRouterosDate / parseCertExpiry", () => {
     expect(parseRouterosDate("not a date")).toBeNull();
     expect(parseRouterosDate(undefined)).toBeNull();
   });
+  it("rejects out-of-range calendar dates and times instead of rolling them over", () => {
+    for (const invalid of [
+      "2026-02-29",
+      "2026-13-01",
+      "2026-01-00",
+      "2026-01-01 24:00:00",
+      "2026-01-01 12:60:00",
+      "feb/30/2026 12:00:00",
+      "jun/01/2026 12:00:60",
+    ]) {
+      expect(parseRouterosDate(invalid)).toBeNull();
+    }
+    expect(parseRouterosDate("2024-02-29")).toBe(Date.UTC(2024, 1, 29));
+    expect(parseRouterosDate("feb/29/2024 12:30")).toBe(Date.UTC(2024, 1, 29, 12, 30));
+  });
+
   it("computes days-left per certificate, including expired ones", () => {
     const now = Date.UTC(2026, 0, 1);
     const detail = [
