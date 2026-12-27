@@ -1546,7 +1546,7 @@ test("OpenVPN client create and update share TLS, UDP notification and DNS optio
     name: "wan",
     connect_to: "vpn.example",
     protocol: "udp",
-    tls_version: "min-1.3",
+    tls_version: "only-1.2",
     disconnect_notify: false,
     use_peer_dns: "exclusively",
   };
@@ -1561,7 +1561,7 @@ test("OpenVPN client create and update share TLS, UDP notification and DNS optio
     .filter((cmd) => /^\/interface ovpn-client (add|set) /.test(cmd));
   expect(writes).toHaveLength(2);
   for (const cmd of writes) {
-    expect(cmd).toContain("tls-version=min-1.3");
+    expect(cmd).toContain("tls-version=only-1.2");
     expect(cmd).toContain("disconnect-notify=no");
     expect(cmd).toContain("use-peer-dns=exclusively");
   }

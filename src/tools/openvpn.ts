@@ -1,9 +1,9 @@
 /** OpenVPN (OVPN) — `/interface ovpn-server` + `/interface ovpn-client`. RouterOS 7 supports UDP + TCP. */
-import { routerOSVersion, isRouterOS6, legacyPrint } from "../core/routeros-v6";
-import { TlsVersion, peerDnsOptions } from "./_interface-options";
+import { tlsVersionError, routerOSVersion, isRouterOS6, legacyPrint } from "../core/routeros-v6";
+import { peerDnsOptions } from "./_interface-options";
 import { cliOptions } from "./_cli-options";
 import { z } from "zod";
-import { interfaceName, mtuBytes, portNumber, unsetProperties } from "../core/schema";
+import { interfaceName, mtuBytes, tlsVersion, portNumber, unsetProperties } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -47,7 +47,7 @@ const clientOptions = cliOptions({
     "null",
   ]),
   auth: z.enum(["sha1", "md5", "sha256", "sha384", "sha512", "null"]),
-  "tls-version": TlsVersion,
+  "tls-version": tlsVersion,
   mode: z.enum(["ip", "ethernet"]),
   "mac-address": z.mac(),
   "disconnect-notify": z.boolean(),
@@ -211,12 +211,14 @@ export const openvpnTools: ToolModule = [
       mode: z.enum(["ip", "ethernet"]).optional(),
       port: portNumber().optional(),
       protocol: z.enum(["tcp", "udp"]).optional(),
-      tls_version: TlsVersion.optional().describe("Accepted TLS version"),
+      tls_version: tlsVersion.optional().describe("Accepted TLS version"),
       default_profile: z.string().optional(),
       require_client_certificate: z.boolean().optional(),
       max_mtu: mtuBytes().optional(),
     },
     async handler(a, ctx) {
+      const tlsError = await tlsVersionError(ctx, a.tls_version, "vpn");
+      if (tlsError) return tlsError;
       ctx.info("Configuring OpenVPN server");
 
       const version = await routerOSVersion(ctx.device);
@@ -310,7 +312,7 @@ export const openvpnTools: ToolModule = [
       certificate: z.string().optional(),
       auth: z.string().optional().describe("Comma-separated, e.g. 'sha256,sha1'"),
       cipher: z.string().optional().describe("Comma-separated, e.g. 'aes256-cbc,aes256-gcm'"),
-      tls_version: TlsVersion.optional().describe("Accepted TLS version"),
+      tls_version: tlsVersion.optional().describe("Accepted TLS version"),
       max_mtu: mtuBytes().optional(),
       default_profile: z.string().optional(),
       require_client_certificate: z.boolean().optional(),
@@ -318,6 +320,8 @@ export const openvpnTools: ToolModule = [
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
+      const tlsError = await tlsVersionError(ctx, a.tls_version, "vpn");
+      if (tlsError) return tlsError;
       ctx.info(`Adding OpenVPN server: name=${a.name}`);
       const builder = new Cmd("/interface ovpn-server server add")
         .set("name", a.name)
@@ -419,7 +423,7 @@ export const openvpnTools: ToolModule = [
       certificate: z.string().optional(),
       auth: z.string().optional(),
       cipher: z.string().optional(),
-      tls_version: TlsVersion.optional().describe("Accepted TLS version"),
+      tls_version: tlsVersion.optional().describe("Accepted TLS version"),
       max_mtu: mtuBytes().optional(),
       default_profile: z.string().optional(),
       require_client_certificate: z.boolean().optional(),
@@ -427,6 +431,8 @@ export const openvpnTools: ToolModule = [
       comment: z.string().optional(),
     },
     async handler(a, ctx) {
+      const tlsError = await tlsVersionError(ctx, a.tls_version, "vpn");
+      if (tlsError) return tlsError;
       ctx.info(`Updating OpenVPN server: name=${a.name}`);
       const base = `/interface ovpn-server server set [find name=${quoted(a.name)}]`;
       const builder = new Cmd(base)
@@ -583,6 +589,8 @@ export const openvpnTools: ToolModule = [
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
+      const tlsError = await tlsVersionError(ctx, a.tls_version, "vpn");
+      if (tlsError) return tlsError;
       ctx.info(`Creating OpenVPN client: name=${a.name}, connect_to=${a.connect_to}`);
       const builder = new Cmd("/interface ovpn-client add")
         .set("name", a.name)
@@ -791,6 +799,8 @@ export const openvpnTools: ToolModule = [
       if (!a.confirm) return "Error: Confirm this change first.";
       if (a.unset?.some((k: string) => k !== "comment" || a.comment !== undefined))
         return "Error: Only comment can be cleared, without also setting it.";
+      const tlsError = await tlsVersionError(ctx, a.tls_version, "vpn");
+      if (tlsError) return tlsError;
       const find = new Cmd("find").set("name", a.name).build();
       const cmd = new Cmd("/interface ovpn-client set").raw(`[${find}]`);
       const before = cmd.build();

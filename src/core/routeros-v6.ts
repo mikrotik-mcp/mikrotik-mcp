@@ -21,6 +21,21 @@ export async function isRouterOS725OrLater(ctx: { device?: string }) {
   return !!v && (v.major > 7 || (v.major === 7 && v.minor >= 25));
 }
 
+// On 7.25.3 only VPN and IP services accept tls-version, with two values.
+// Never substitute a less restrictive setting for the requested policy.
+export async function tlsVersionError(
+  ctx: { device?: string },
+  value: string | undefined,
+  target: "vpn" | "service" | "email" | "fetch",
+) {
+  if (!value) return;
+  const legacy = target === "vpn" || target === "service";
+  if (legacy && (value === "any" || value === "only-1.2")) return;
+  const v = await routerOSVersion(ctx.device);
+  if (v && (v.major < 7 || (v.major === 7 && v.minor < 26)))
+    return `Error: tls_version=${value} for ${target} requires RouterOS 7.26 or later. No changes were made.`;
+}
+
 // Only use with generated print commands and fixed, allowlisted fields.
 // v6 has as-value but no proplist or show-ids. Project on the device so
 // file contents and wireless credentials never cross the SSH channel.

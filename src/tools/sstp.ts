@@ -1,8 +1,7 @@
 /** SSTP VPN (TLS) — `/interface sstp-server` + `/interface sstp-client`. */
-import { isRouterOS725OrLater } from "../core/routeros-v6";
-import { TlsVersion } from "./_interface-options";
+import { tlsVersionError, isRouterOS725OrLater } from "../core/routeros-v6";
 import { z } from "zod";
-import { interfaceName, mtuBytes, portNumber, routeDistance } from "../core/schema";
+import { interfaceName, mtuBytes, tlsVersion, portNumber, routeDistance } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -57,7 +56,7 @@ export const sstpTools: ToolModule = [
       authentication: z.string().optional().describe("Comma-separated, e.g. 'mschap2,mschap1'"),
       certificate: z.string().optional().describe("TLS certificate name"),
       port: portNumber().optional(),
-      tls_version: TlsVersion.optional(),
+      tls_version: tlsVersion.optional(),
       verify_client_certificate: z.boolean().optional(),
       pfs: Pfs,
       ciphers: z
@@ -85,6 +84,8 @@ export const sstpTools: ToolModule = [
     async handler(a, ctx) {
       if (a.force_aes !== undefined && (await isRouterOS725OrLater(ctx)))
         return "Error: Use ciphers to select SSTP server suites on this version.";
+      const tlsError = await tlsVersionError(ctx, a.tls_version, "vpn");
+      if (tlsError) return tlsError;
       ctx.info("Configuring SSTP server");
       const cmd = new Cmd("/interface sstp-server server set")
         .bool("enabled", a.enabled)
@@ -150,7 +151,7 @@ export const sstpTools: ToolModule = [
       certificate: z.string().optional().describe("Client TLS certificate name"),
       verify_server_certificate: z.boolean().optional(),
       authentication: z.string().optional().describe("Comma-separated, e.g. 'mschap2,mschap1'"),
-      tls_version: TlsVersion.optional(),
+      tls_version: tlsVersion.optional(),
       pfs: Pfs,
       add_default_route: z.boolean().optional(),
       default_route_distance: routeDistance()
@@ -184,6 +185,8 @@ export const sstpTools: ToolModule = [
       // RouterOS sstp-client takes the address and port as separate parameters;
       // an inline `host:port` in connect-to is rejected, so split it out. An
       // explicit `port` argument takes precedence over an inline one.
+      const tlsError = await tlsVersionError(ctx, a.tls_version, "vpn");
+      if (tlsError) return tlsError;
       const { host, port } = splitHostPort(a.connect_to);
       const cmd = new Cmd("/interface sstp-client add")
         .set("name", a.name)

@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { cliOptions } from "./_cli-options";
 
-export const TlsVersion = z.enum(["any", "only-1.2", "only-1.3", "min-1.2", "min-1.3"]);
 export const peerDnsOptions = cliOptions({
   "use-peer-dns": z.union([z.boolean(), z.enum(["yes", "no", "exclusively"])]),
 });

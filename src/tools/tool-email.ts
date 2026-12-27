@@ -1,3 +1,4 @@
+import { tlsVersionError } from "../core/routeros-v6";
 /** E-mail SMTP client — `/tool e-mail`. */
 import { z } from "zod";
 import { redactSecrets } from "../utils/redact-secrets";
@@ -46,6 +47,8 @@ export const emailTools: ToolModule = [
       vrf: z.string().optional().describe("Routing VRF name"),
     },
     async handler(a, ctx) {
+      const tlsError = await tlsVersionError(ctx, a.tls_version, "email");
+      if (tlsError) return tlsError;
       ctx.info("Updating /tool e-mail settings");
       const cmd = new Cmd("/tool e-mail set")
         .opt("server", a.server)
@@ -102,6 +105,8 @@ export const emailTools: ToolModule = [
           a.certificate_verification === "no")
       )
         return "Error: Provide SMTP user and password together with verified TLS (yes or starttls).";
+      const tlsError = await tlsVersionError(ctx, a.tls_version, "email");
+      if (tlsError) return tlsError;
       ctx.info("Sending router e-mail");
       const cmd = new Cmd("/tool e-mail send")
         .set("to", a.to)

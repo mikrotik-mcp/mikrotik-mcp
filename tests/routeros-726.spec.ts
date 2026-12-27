@@ -1224,3 +1224,35 @@ test.each(["create", "update"])(
     expect(command).not.toHaveBeenCalled();
   },
 );
+
+test.each([
+  ["set_ip_service", { name: "www-ssl" }, "only-1.3"],
+  ["add_ovpn_server", { name: "ovpn" }, "min-1.2"],
+  ["set_ovpn_server", {}, "min-1.3"],
+  ["update_ovpn_server", { name: "ovpn" }, "min-1.3"],
+  ["create_ovpn_client", { name: "wan", connect_to: "vpn.example", user: "test" }, "min-1.3"],
+  ["update_ovpn_client", { name: "wan", confirm: true }, "min-1.3"],
+  ["set_sstp_server", {}, "only-1.3"],
+  [
+    "create_sstp_client",
+    { name: "lab", connect_to: "vpn.example.org", user: "test", password: "test" },
+    "min-1.2",
+  ],
+  ["update_email_settings", {}, "only-1.2"],
+  ["send_router_email", { to: "test@example.com", subject: "test" }, "any"],
+  ["fetch_from_router", { url: "https://example.com" }, "only-1.2"],
+] as const)(
+  "%s rejects unavailable TLS policies before issuing commands on 7.25",
+  async (name, args, tls_version) => {
+    version.minor = 25;
+    expect(await run(name, { ...args, tls_version })).toContain("requires RouterOS 7.26");
+    expect(command).not.toHaveBeenCalled();
+  },
+);
+test.each([
+  ["create_ovpn_client", { user: "test", connect_to: "vpn.example" }],
+  ["update_ovpn_client", { confirm: true }],
+] as const)("%s keeps the requested TLS minimum on 7.26", async (name, args) => {
+  await run(name, { ...args, name: "wan", tls_version: "min-1.3" });
+  expect(command.mock.calls.some(([line]) => line.includes("tls-version=min-1.3"))).toBe(true);
+});

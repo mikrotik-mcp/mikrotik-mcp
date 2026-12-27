@@ -1,3 +1,4 @@
+import { tlsVersionError } from "../core/routeros-v6";
 /**
  * Network diagnostic & monitoring tools — `/ping`, `/tool ...`.
  *
@@ -544,6 +545,8 @@ export const networkToolTools: ToolModule = [
       )
         return "Error: Expected a plain HTTP(S) endpoint without credentials, query or fragment.";
       if (a.tls_version && url.protocol !== "https:") return "Error: tls_version requires HTTPS.";
+      const tlsError = await tlsVersionError(ctx, a.tls_version, "fetch");
+      if (tlsError) return tlsError;
       const cmd = new Cmd("/tool fetch")
         .set("url", url.href)
         .set("http-method", a.method)
