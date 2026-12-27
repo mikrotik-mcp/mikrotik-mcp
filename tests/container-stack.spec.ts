@@ -120,6 +120,28 @@ test("deploy uses the setting names the router knows, skips what exists, and sto
   );
 });
 
+test("repull validates the selected image before stopping and previews the exact tag", async () => {
+  const input = { name: "app", remote_image: "registry.example:5000/app:2" };
+  const name = "upgrade_container_image";
+  expect(await run(name, { ...input, file: "disk/app.tar", apply: true, stop: true })).toMatch(
+    /^Error/,
+  );
+  await expect(
+    run(name, { ...input, remote_image: "user:pass@registry.example/app:2" }),
+  ).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockImplementation(
+    router({ containers: ' 0 name="app" tag="app:1" status=stopped mountlists="data"' }),
+  );
+  expect(await run(name, input)).toContain("would pull registry.example:5000/app:2");
+  expect(command.mock.calls.some(([cmd]) => String(cmd).startsWith("/container repull "))).toBe(
+    false,
+  );
+  expect(await run(name, { ...input, apply: true })).toContain("being pulled");
+  expect(command.mock.calls.at(-1)?.[0]).toBe(
+    '/container repull [find name="app"] remote-image=registry.example:5000/app:2',
+  );
+});
 test("an image upgrade needs a mount, a stopped container and a router that can repull", async () => {
   const detail = (fields: string) => router({ containers: ` 0 name="app" tag="app:1" ${fields}` });
   command.mockImplementation(detail("status=stopped"));

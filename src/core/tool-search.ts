@@ -673,9 +673,6 @@ tableRoutes.set("iot mqtt subscriptions monitor-data", "inspect_routeros_metadat
 tableRoutes.set("container log print", "inspect_routeros_metadata");
 tableRoutes.set("user ssh-keys private print", "inspect_routeros_metadata");
 tableRoutes.set("container mounts set", "update_container_mount");
-tableRoutes.set("container save", "maintain_container");
-tableRoutes.set("container update", "maintain_container");
-tableRoutes.set("container kill", "maintain_container");
 tableRoutes.set("container run", "maintain_container");
 tableRoutes.set("file recursive-print", "preview_router_file");
 tableRoutes.set("file read", "preview_router_file");

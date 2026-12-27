@@ -515,6 +515,14 @@ export const containerStackTools: ToolModule = [
       "so and changes nothing.",
     inputSchema: {
       name: z.string().regex(NAME).describe("Container name"),
+      remote_image: z
+        .string()
+        .max(512)
+        .regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]*(?:@sha256:[a-fA-F0-9]{64})?$/)
+        .optional()
+        .describe(
+          "Trusted registry image with optional tag or SHA-256 digest. Omit to use the configured source. Cannot be combined with file.",
+        ),
       file: archive
         .optional()
         .describe("Repull a staged local image archive instead of the remote image"),
@@ -526,6 +534,7 @@ export const containerStackTools: ToolModule = [
       apply: z.boolean().default(false).describe("false = show the plan; true = upgrade"),
     },
     async handler(a, ctx) {
+      if (a.file && a.remote_image) return "Error: Choose either file or remote_image.";
       const find = `[find name=${quoted(a.name)}]`;
       const rows = parseRecords(
         await executeMikrotikCommand(
@@ -536,7 +545,7 @@ export const containerStackTools: ToolModule = [
       if (rows.length > 1) return "Not upgraded: ambiguous container name.";
       const row = rows[0];
       if (!row) return `No container named '${a.name}' is on this router.`;
-      const image = a.file ?? row.tag ?? row["remote-image"] ?? "?";
+      const image = a.file ?? a.remote_image ?? row.tag ?? row["remote-image"] ?? "?";
       const mounts = row.mountlists ?? row.mounts ?? "";
       const status = lifecycle(row);
       const lines = [
@@ -552,7 +561,11 @@ export const containerStackTools: ToolModule = [
         ].join("\n");
       if (status !== "running" && status !== "stopped")
         return [...lines, "Not upgraded: lifecycle state is not confirmed."].join("\n");
-      const repull = new Cmd("/container repull").raw(find).opt("file", a.file).build();
+      const repull = new Cmd("/container repull")
+        .raw(find)
+        .opt("file", a.file)
+        .opt("remote-image", a.remote_image)
+        .build();
       if (
         a.file &&
         (
@@ -581,7 +594,7 @@ export const containerStackTools: ToolModule = [
       if (!a.apply)
         return [
           ...lines,
-          `DRY RUN — would ${status === "stopped" ? "" : "stop it, then "}pull ${image} again. Set apply=true.`,
+          `DRY RUN — would ${status === "stopped" ? "" : "stop it, then "}pull ${image}${a.remote_image || a.file ? "" : " again"}. Set apply=true.`,
         ].join("\n");
 
       if (status !== "stopped") {

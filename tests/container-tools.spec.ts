@@ -492,6 +492,26 @@ test.each(["run", "kill", "update", "save"])(
     expect(calls().at(-1)).toBe(`/container ${action} number=*A${suffix}`);
   },
 );
+test("container signals require matching confirmation and a running ID", async () => {
+  const input = {
+    action: "kill",
+    id: "*A",
+    signal: "1-SIGHUP",
+    confirm_target: "kill *A 1-SIGHUP",
+  };
+  const name = "maintain_container";
+  await expect(run(name, { ...input, signal: "SIGHUP" })).rejects.toThrow();
+  expect(await run(name, { ...input, signal: "9-SIGKILL" })).toMatch(/^Error/);
+  expect(
+    await run(name, { ...input, action: "update", confirm_target: "update *A 1-SIGHUP" }),
+  ).toMatch(/^Error/);
+  expect(exec).not.toHaveBeenCalled();
+  exec.mockResolvedValueOnce("1\n*A").mockResolvedValueOnce("0");
+  expect(await run(name, input)).toContain("running");
+  exec.mockResolvedValueOnce("1\n*A").mockResolvedValueOnce("1").mockResolvedValueOnce("");
+  expect(await run(name, input)).toContain("accepted");
+  expect(calls().at(-1)).toBe("/container kill number=*A signal=1-SIGHUP");
+});
 test("container maintenance refuses overwrite, unknown state and stale approval", async () => {
   const input = {
     action: "save",

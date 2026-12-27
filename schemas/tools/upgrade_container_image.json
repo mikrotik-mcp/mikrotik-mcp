@@ -8,6 +8,12 @@
       "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,40}$",
       "description": "Container name"
     },
+    "remote_image": {
+      "description": "Trusted registry image with optional tag or SHA-256 digest. Omit to use the configured source. Cannot be combined with file.",
+      "type": "string",
+      "maxLength": 512,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*(?:@sha256:[a-fA-F0-9]{64})?$"
+    },
     "file": {
       "description": "Repull a staged local image archive instead of the remote image",
       "type": "string",

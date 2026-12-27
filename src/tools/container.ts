@@ -241,10 +241,47 @@ const deviceTools: ToolModule = [
     title: "Run, signal, update or archive an existing container",
     annotations: DANGEROUS,
     description:
-      "Operate on a trusted container by fresh ID. Run starts a stopped container with existing image settings detached. Kill sends SIGTERM only to a running container. Update uses the configured source. Save writes a new root .tar archive without root changes by default. Explicit commit includes root files, settings and potentially sensitive environment values. Keep archives private. Verify storage, image trust and recovery. No command, entrypoint, TTY or user overrides.",
+      "Operate on a trusted container by fresh ID. Run starts a stopped container with existing image settings detached. Kill signals a running container (default 15-SIGTERM). Other signals can suspend it, terminate it immediately or cause a core dump. Update uses the configured source. Save writes a new root .tar archive without root changes by default. Explicit commit includes root files, settings and potentially sensitive environment values. Keep archives private. Verify storage, image trust and recovery. No command, entrypoint, TTY or user overrides.",
     inputSchema: {
       id: IDENTITY.id.unwrap(),
       action: z.enum(["run", "kill", "update", "save"]),
+      // RouterOS spells signal 6 SIGABTR in its completion list.
+      signal: z
+        .enum([
+          "1-SIGHUP",
+          "2-SIGINT",
+          "3-SIGQUIT",
+          "4-SIGILL",
+          "5-SIGTRAP",
+          "6-SIGABTR",
+          "7-SIGBUS",
+          "8-SIGFPE",
+          "9-SIGKILL",
+          "10-SIGUSR1",
+          "11-SIGSEGV",
+          "12-SIGUSR2",
+          "13-SIGPIPE",
+          "14-SIGALRM",
+          "15-SIGTERM",
+          "16-SIGSTKFLT",
+          "17-SIGCHLD",
+          "18-SIGCONT",
+          "19-SIGSTOP",
+          "20-SIGTSTP",
+          "21-SIGTTIN",
+          "22-SIGTTOU",
+          "23-SIGURG",
+          "24-SIGXCPU",
+          "25-SIGXFSZ",
+          "26-SIGVTALRM",
+          "27-SIGPROF",
+          "28-SIGWINCH",
+          "29-SIGIO",
+          "30-SIGPWR",
+          "31-SIGSYS",
+        ])
+        .optional()
+        .describe("For kill only. Append this exact signal to confirm_target when supplied."),
       archive: z
         .string()
         .regex(/^[A-Za-z0-9_-]{1,60}\.tar$/)
@@ -263,18 +300,21 @@ const deviceTools: ToolModule = [
       confirm_target: z
         .string()
         .describe(
-          "Repeat action and ID, then for save append the archive, optional image name and the word commit if true. Separate with spaces.",
+          "Repeat action and ID, append any explicit kill signal. For save append the archive, optional image name and the word commit if true. Separate with spaces.",
         ),
     },
     async handler(a, ctx) {
       const action = z.enum(["run", "kill", "update", "save"]).parse(a.action);
+      if (action !== "kill" && a.signal !== undefined) return "Error: Only kill accepts signal.";
       if (action !== "save" && (a.image_name !== undefined || a.commit !== undefined))
         return "Error: Only save accepts image_name and commit.";
       if ((action === "save") !== (a.archive !== undefined))
         return "Error: Supply an archive only for save.";
       if (
         a.confirm_target !==
-        [action, a.id, a.archive, a.image_name, a.commit && "commit"].filter(Boolean).join(" ")
+        [action, a.id, a.signal, a.archive, a.image_name, a.commit && "commit"]
+          .filter(Boolean)
+          .join(" ")
       )
         return "Error: Confirm the exact container operation.";
       const id = await target({ id: a.id }, ctx);
@@ -285,7 +325,7 @@ const deviceTools: ToolModule = [
           .raw("and status=running");
         if ((await containerRead(state.build(), ctx)).trim() !== "1")
           return "Error: Require one running container.";
-        cmd.set("signal", "15-SIGTERM");
+        cmd.set("signal", a.signal ?? "15-SIGTERM");
       } else {
         await requireStopped(id, ctx);
         if (action === "run") cmd.raw("detach");
