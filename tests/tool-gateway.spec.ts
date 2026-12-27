@@ -87,6 +87,8 @@ describe("find_tools", () => {
     expect(off).not.toMatch(/switch_/);
     const on = await run("find_tools", { query: "turn the ether3 interface back on", limit: 3 });
     expect(on).toMatch(/\d\. enable_interface /);
+    const share = await run("find_tools", { query: "turn on Back To Home file share", limit: 3 });
+    expect(share).toMatch(/\d\. set_back_to_home_file_enabled /);
   });
 
   test("a ready call shows a list as a list", () => {

@@ -341,7 +341,8 @@ function queryWords(query: string, df: Map<string, number>): string[] {
   if (verb && state && (verb !== "power" || state !== "on")) {
     const meaning = verb === "power" ? "shutdown" : state === "on" ? "enable" : "disable";
     if (verb === "power" || state !== "down") {
-      words = words.filter((w) => w !== state);
+      // "turn it back on" should not rank Back To Home above the actual target.
+      words = words.filter((w, i) => w !== state && !(w === "back" && words[i + 1] === state));
       words[words.indexOf(verb)] = meaning;
     }
   }

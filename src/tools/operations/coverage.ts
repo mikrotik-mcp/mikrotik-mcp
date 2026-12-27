@@ -92,6 +92,11 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/user/active/remove": "numbers",
   "/user/active/request-logout": "numbers",
   "/ip/cloud/set": "ddns-enabled ddns-update-interval update-time vpn-prefer-relay-code",
+  "/ip/cloud/back-to-home-file/add": "path allow-uploads expires comment disabled",
+  "/ip/cloud/back-to-home-file/set": "numbers path allow-uploads expires comment disabled",
+  "/ip/cloud/back-to-home-file/remove": "numbers",
+  "/ip/cloud/back-to-home-file/disable": "numbers",
+  "/ip/cloud/back-to-home-file/enable": "numbers",
   "/ip/cloud/back-to-home-user/add":
     "name allow-lan expires disabled comment client-dns client-allowed-address file-access file-access-path private-key public-key",
   "/ip/cloud/back-to-home-user/set":

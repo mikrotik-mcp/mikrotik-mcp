@@ -10,6 +10,7 @@ description: "RouterOS v7 Back To Home VPN state, users and file shares (`/ip cl
 - [Add Back to Home VPN User](#add_back_to_home_user)
 - [Update Back to Home VPN User](#update_back_to_home_user)
 - [Remove Back to Home VPN User](#remove_back_to_home_user)
+- [Enable or Disable One Back To Home File Share](#set_back_to_home_file_enabled)
 - [Manage back to home file](#manage_back_to_home_file)
 
 ## set_back_to_home_vpn
@@ -89,11 +90,27 @@ Revoke and remove one Back To Home user by stable numbers ID or unique name.
 | `name`    | No       | Exact name. Must be unique if used instead of numbers. `{"type":"string","minLength":1}` |
 | `numbers` | No       | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`        |
 
+## set_back_to_home_file_enabled
+
+**Enable or Disable One Back To Home File Share** · Risk: **dangerous**
+
+Use read_routeros_table with /ip/cloud/back-to-home-file to check the ID and path. Enabling restores access for holders of the original link. Confirm upload permission and supply a fresh finite expiry. Omit confirm_target to preview locally. Links are never returned.
+
+| Parameter                | Required | Definition                                                                                                                                                                        |
+| ------------------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                     | Yes      | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                 |
+| `path`                   | Yes      | `{"type":"string","minLength":1,"maxLength":255}`                                                                                                                                 |
+| `enabled`                | Yes      | `{"type":"boolean"}`                                                                                                                                                              |
+| `expected_allow_uploads` | No       | Required for enabling. Must match the existing share. Does not change permissions. `{"type":"boolean"}`                                                                           |
+| `expires`                | No       | Finite interval such as 1h30m, or YYYY-MM-DD HH:MM:SS in router time. `{"type":"string","maxLength":48}`                                                                          |
+| `confirm_target`         | No       | Repeat the exact target from the preview. `{"type":"string"}`                                                                                                                     |
+| `reason`                 | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
+
 ## manage_back_to_home_file
 
 **Manage back to home file** · Risk: **dangerous**
 
-Manage a file share without returning URLs. Add requires a relative path and a finite expiry. Uploads default off. Never share credentials or backups. Confirm only after reviewing the path and access. (/ip cloud back-to-home-file manage). Confirm the target. Refresh before retrying an unverified write.
+Manage a file share without returning URLs. Add requires a file path (optional leading slash) and finite expiry. Use set_back_to_home_file_enabled for state changes. Uploads default off. Never share credentials or backups. Confirm only after reviewing the path and access. (/ip cloud back-to-home-file manage). Confirm the target. Refresh before retrying an unverified write.
 
 | Parameter       | Required | Definition                                                                                                                                                                        |
 | --------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -101,7 +118,7 @@ Manage a file share without returning URLs. Add requires a relative path and a f
 | `allow_uploads` | No       | `{"type":"boolean"}`                                                                                                                                                              |
 | `disabled`      | No       | `{"type":"boolean"}`                                                                                                                                                              |
 | `comment`       | No       | `{"type":"string"}`                                                                                                                                                               |
-| `expires`       | No       | `{"type":"string","pattern":"^[1-9][0-9]{0,4}[smhdw]$"}`                                                                                                                          |
+| `expires`       | No       | Finite interval such as 1h30m, or YYYY-MM-DD HH:MM:SS in router time. `{"type":"string","maxLength":48}`                                                                          |
 | `action`        | Yes      | `{"type":"string","enum":["add","set","remove"]}`                                                                                                                                 |
 | `id`            | No       | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                 |
 | `confirm`       | Yes      | Set true after reviewing the target and impact `{"type":"boolean"}`                                                                                                               |

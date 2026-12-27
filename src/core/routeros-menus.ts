@@ -162,7 +162,7 @@ export const inventoryFields = {
   "/interface/ethernet/switch/trunk": "name,member-ports",
   "/interface/ethernet/switch/vlan": "vlan-id,ports",
   "/interface/pwr-line": "name,mtu,mac-address,loop-protect-status,rx-bytes,tx-bytes",
-  "/ip/cloud/back-to-home-file": "path,allow-uploads,expires,downloads",
+  "/ip/cloud/back-to-home-file": "path,allow-uploads,expires,downloads,disabled,invalid,dynamic",
   "/routing/bfd/authentication": "keyring,key-id,type,transmit-after,accept-before",
   "/routing/bgp/evpn/esi": "esi,bond,peers,bds",
   "/system/ptp/port":
@@ -1177,6 +1177,8 @@ export const dedicatedOperations = new Map<string, string>([
   ["/interface/pwr-line/configure", "configure_powerline_coordinator"],
   ["/iot/bluetooth/print", "get_iot_status"],
   ["/iot/modbus/print", "get_iot_status"],
+  ["/ip/cloud/back-to-home-file/disable", "set_back_to_home_file_enabled"],
+  ["/ip/cloud/back-to-home-file/enable", "set_back_to_home_file_enabled"],
   ["/ip/cloud/back-to-home-file/add", "manage_back_to_home_file"],
   ["/ip/cloud/back-to-home-file/remove", "manage_back_to_home_file"],
   ["/ip/cloud/back-to-home-file/set", "manage_back_to_home_file"],

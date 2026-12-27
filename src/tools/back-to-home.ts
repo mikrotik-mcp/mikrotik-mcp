@@ -16,6 +16,7 @@ import {
 import type { ToolModule } from "../core/registry";
 import type { ToolContext } from "../core/context";
 import { Cmd, looksLikeError, quoted } from "../core/routeros";
+import { routerOSDurationSeconds } from "../core/routeros-time";
 import { unsetProperties } from "../core/schema";
 
 const menu = "/ip cloud back-to-home-user";
@@ -31,8 +32,25 @@ const sharePath = z
   .string()
   .trim()
   .min(1)
+  .max(256)
+  .overwrite((v) => v.replace(/^\//, ""))
   .max(255)
+  .refine((v) => !/[\\\r\n\0]/.test(v))
   .refine((v) => !v.split("/").some((part) => !part || part === "." || part === ".."));
+const fileMenu = "/ip cloud back-to-home-file";
+const fileExpiry = z
+  .string()
+  .max(48)
+  .refine((v) => {
+    if (/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(v))
+      return (
+        z.iso.date().safeParse(v.slice(0, 10)).success &&
+        z.iso.time({ precision: 0 }).safeParse(v.slice(11)).success
+      );
+    const seconds = routerOSDurationSeconds(v);
+    return seconds !== null && seconds > 0 && Number.isSafeInteger(seconds);
+  }, "Use a finite positive interval or YYYY-MM-DD HH:MM:SS in router time.")
+  .describe("Finite interval such as 1h30m, or YYYY-MM-DD HH:MM:SS in router time.");
 const key = z.string().regex(/^[A-Za-z0-9+/]{43}=$/);
 const address = z.union([z.ipv4(), z.ipv6(), z.cidrv4(), z.cidrv6()]);
 const userOptions = cliOptions({
@@ -227,22 +245,85 @@ export const backToHomeTools: ToolModule = [
       return `Back to Home user ${id} removed successfully.`;
     },
   }),
+  defineTool({
+    name: "set_back_to_home_file_enabled",
+    title: "Enable or Disable One Back To Home File Share",
+    annotations: DANGEROUS,
+    description:
+      "Use read_routeros_table with /ip/cloud/back-to-home-file to check the ID and path. Enabling restores access for holders of the original link. Confirm upload permission and supply a fresh finite expiry. Omit confirm_target to preview locally. Links are never returned.",
+    inputSchema: {
+      id: rowId,
+      path: sharePath,
+      enabled: z.boolean(),
+      expected_allow_uploads: z
+        .boolean()
+        .optional()
+        .describe(
+          "Required for enabling. Must match the existing share. Does not change permissions.",
+        ),
+      expires: fileExpiry.optional(),
+      confirm_target: z.string().optional().describe("Repeat the exact target from the preview."),
+    },
+    async handler(a, ctx) {
+      if (a.enabled && (!a.expires || a.expected_allow_uploads === undefined))
+        return "Error: Supply expires and expected_allow_uploads to enable the share.";
+      if (!a.enabled && (a.expires !== undefined || a.expected_allow_uploads !== undefined))
+        return "Error: Disable accepts only a share ID and path.";
+      const action = a.enabled ? "enable" : "disable";
+      const path = `/${a.path}`;
+      const confirmation = JSON.stringify([
+        ctx.device ?? "default",
+        action,
+        a.id,
+        path,
+        ...(a.enabled ? [a.expected_allow_uploads, a.expires] : []),
+      ]);
+      if (a.confirm_target === undefined)
+        return `Preview only. Supply confirm_target: ${confirmation}`;
+      if (a.confirm_target !== confirmation) return "Error: Confirm the exact file share change.";
+      const count = (disabled: boolean) => {
+        const check = new Cmd(`${fileMenu} print count-only where`)
+          .set(".id", a.id)
+          .raw("and")
+          .set("path", path)
+          .raw("and")
+          .bool("disabled", disabled);
+        if (a.enabled) check.raw("and").bool("allow-uploads", a.expected_allow_uploads);
+        return check.build();
+      };
+      // Check the row and update its expiry in the same request as reactivation.
+      const cmd = new Cmd(`:if ([${count(a.enabled)}] = 1) do={`);
+      if (a.enabled)
+        cmd
+          .raw(new Cmd(`${fileMenu} set`).set("numbers", a.id).set("expires", a.expires!).build())
+          .raw(";");
+      cmd
+        .raw(new Cmd(`${fileMenu} ${action}`).set("numbers", a.id).build())
+        .raw('; :put "changed" } else={ :put "skipped" }');
+      const result = (await executeMikrotikCommand(cmd.build(), ctx)).trim();
+      if (result === "skipped")
+        return "Skipped. Share missing, already in requested state or details changed. Refresh the share list.";
+      if (
+        result !== "changed" ||
+        (await executeMikrotikCommand(count(!a.enabled), ctx)).trim() !== "1"
+      )
+        return "Error: Share state unconfirmed. Refresh the share list before retrying.";
+      return `Share ${a.id} ${action}d. State verified.`;
+    },
+  }),
   rowOperation({
     name: "manage_back_to_home_file",
     title: "Manage back to home file",
-    path: "/ip cloud back-to-home-file",
+    path: fileMenu,
     operation: "manage",
     description:
-      "Manage a file share without returning URLs. Add requires a relative path and a finite expiry. Uploads default off. Never share credentials or backups. Confirm only after reviewing the path and access.",
+      "Manage a file share without returning URLs. Add requires a file path (optional leading slash) and finite expiry. Use set_back_to_home_file_enabled for state changes. Uploads default off. Never share credentials or backups. Confirm only after reviewing the path and access.",
     fields: {
       path: sharePath.optional(),
       allow_uploads: z.boolean().optional(),
       disabled: z.boolean().optional(),
       comment: z.string().optional(),
-      expires: z
-        .string()
-        .regex(/^[1-9][0-9]{0,4}[smhdw]$/)
-        .optional(),
+      expires: fileExpiry.optional(),
     },
     required: ["path", "expires"],
     validate: (a, op) => {

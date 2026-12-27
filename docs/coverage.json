@@ -1,6 +1,6 @@
 {
   "version": "7.21.2",
-  "toolCount": 1475,
+  "toolCount": 1476,
   "moduleCount": 196,
   "dashboardCount": 61,
   "modules": [
@@ -495,6 +495,7 @@
         "add_back_to_home_user",
         "update_back_to_home_user",
         "remove_back_to_home_user",
+        "set_back_to_home_file_enabled",
         "manage_back_to_home_file"
       ]
     },

@@ -1651,3 +1651,72 @@ test.each([
     expect(command.mock.calls.at(-1)?.[0]).toBe(`${menu} remove numbers=*a`);
   },
 );
+
+test("file shares accept displayed paths and finite router timestamps", async () => {
+  const tool = "manage_back_to_home_file";
+  const input = {
+    action: "add",
+    path: "/usb1/photos",
+    confirm: true,
+    expires: "2030-10-01 00:00:00",
+  };
+  for (const path of ["/", "//usb1", "/usb1/..", "/a/./b", "/a\\b", "/a\nb"])
+    expect(() => parse(tool, { ...input, path })).toThrow();
+  for (const expires of ["never", "0m", "2030-02-29 12:00:00", "10:61:00", "1m;quit"])
+    expect(() => parse(tool, { ...input, expires })).toThrow();
+  command.mockResolvedValueOnce("*F");
+  await run(tool, input);
+  expect(issued()).toContain("path=usb1/photos");
+  expect(issued()).toContain('expires="2030-10-01 00:00:00"');
+});
+
+test("re-enabling one file share binds its path, upload permission and expiry", async () => {
+  const name = "set_back_to_home_file_enabled";
+  const input = { id: "*A", path: "/usb1/photos", enabled: true };
+  const args = { ...input, expected_allow_uploads: false, expires: "1h30m" };
+  const confirm_target = JSON.stringify(["offline", "enable", "*A", input.path, false, "1h30m"]);
+  expect(await run(name, { ...input, expires: "1h" })).toMatch(/^Error:/);
+  expect(await run(name, { ...input, expected_allow_uploads: false })).toMatch(/^Error:/);
+  expect(await run(name, args)).toContain(confirm_target);
+  for (const wrong of [
+    { id: "*B" },
+    { path: "/usb1/other" },
+    { expected_allow_uploads: true },
+    { expires: "1h" },
+  ]) {
+    expect(await run(name, { ...args, ...wrong, confirm_target })).toMatch(/^Error:/);
+  }
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("changed").mockResolvedValueOnce("1");
+  expect(await run(name, { ...args, confirm_target })).toContain("enabled. State verified");
+  const write = command.mock.calls[0]![0];
+  expect(write).toContain(".id=*A and path=/usb1/photos and disabled=yes and allow-uploads=no");
+  expect(write).toMatch(
+    /set numbers=\*A expires=1h30m\s*; \/ip cloud back-to-home-file enable numbers=\*A/,
+  );
+  expect(command.mock.calls[1]?.[0]).toContain("disabled=no and allow-uploads=no");
+  expect(issued()).not.toMatch(/url|key/);
+});
+test("disabling a file share never renews it, retries or returns unexpected output", async () => {
+  const name = "set_back_to_home_file_enabled";
+  const args = {
+    id: "*B",
+    path: "disk/My files",
+    enabled: false,
+    confirm_target: JSON.stringify(["offline", "disable", "*B", "/disk/My files"]),
+  };
+  expect(await run(name, { ...args, expires: "1h" })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("skipped")
+    .mockResolvedValueOnce("failure: secret URL")
+    .mockResolvedValueOnce("changed")
+    .mockResolvedValueOnce("0");
+  expect(await run(name, args)).toContain("Skipped");
+  expect(await run(name, args)).not.toContain("secret");
+  expect(await run(name, args)).toContain("unconfirmed");
+  expect(command).toHaveBeenCalledTimes(4);
+  expect(issued()).toContain('path="/disk/My files"');
+  expect(issued()).toContain("disable numbers=*B");
+  expect(issued()).not.toContain("expires");
+});

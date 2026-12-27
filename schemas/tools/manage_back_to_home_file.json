@@ -19,7 +19,8 @@
     },
     "expires": {
       "type": "string",
-      "pattern": "^[1-9][0-9]{0,4}[smhdw]$"
+      "maxLength": 48,
+      "description": "Finite interval such as 1h30m, or YYYY-MM-DD HH:MM:SS in router time."
     },
     "action": {
       "type": "string",
