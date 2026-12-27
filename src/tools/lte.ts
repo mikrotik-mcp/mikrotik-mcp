@@ -219,7 +219,7 @@ export const lteTools: ToolModule = [
     title: "Manage an existing LTE eSIM profile or modem",
     annotations: DANGEROUS,
     description:
-      "Activate, deactivate, rename or delete one existing profile. Refresh profiles or send pending notifications for one LTE interface. Use profile .id for profile operations and LTE interface .id for modem operations. Changing profiles may disconnect management. No forced deletion. Omit confirm_target to preview.",
+      "Activate, deactivate, rename or delete one existing profile. Refresh profiles or send pending notifications for one LTE interface. Use profile .id for profile operations and LTE interface .id for modem operations. Changing profiles may disconnect management. force_delete disables a profile before deleting it. This may disconnect the router. Append force-delete to the confirmation for forced deletion. Omit confirm_target to preview.",
     inputSchema: {
       action: z.enum([
         "activate",
@@ -239,6 +239,7 @@ export const lteTools: ToolModule = [
         .optional(),
       confirm_target: z.string().optional(),
       confirm_delete: z.boolean().optional(),
+      force_delete: z.boolean().optional(),
     },
     async handler(a, ctx) {
       const action = z
@@ -254,7 +255,9 @@ export const lteTools: ToolModule = [
       const modem = action === "refresh-profile-list" || action === "send-notifications";
       if ((action === "set-nickname") !== (a.nickname !== undefined))
         return "Error: Only set-nickname requires a nickname.";
-      const target = `${action} ${a.id}`;
+      if (a.force_delete !== undefined && action !== "delete")
+        return "Error: Only delete accepts force_delete.";
+      const target = `${action} ${a.id}${a.force_delete ? " force-delete" : ""}`;
       if (a.confirm_target !== undefined && a.confirm_target !== target)
         return "Error: Confirm the selected action and ID.";
       if (a.confirm_target && action === "delete" && !a.confirm_delete)
@@ -270,7 +273,8 @@ export const lteTools: ToolModule = [
         return `Preview only. Review ${modem ? "LTE interface" : "eSIM profile"} and confirm ${target}.`;
       const cmd = new Cmd(`/interface lte esim ${action}`)
         .set(modem ? "interface" : "number", a.id)
-        .opt("nickname", a.nickname);
+        .opt("nickname", a.nickname)
+        .bool("force-delete", a.force_delete);
       const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 30000 });
       if (looksLikeError(result)) return "Error: eSIM operation rejected.";
       return "Request accepted. Refresh profiles and verify modem registration before retrying.";
@@ -310,32 +314,72 @@ export const lteTools: ToolModule = [
   defineTool({
     name: "provision_lte_profile",
 
-    title: "Provision an eSIM profile without activating it",
+    title: "Provision an eSIM profile on one LTE modem",
     annotations: DANGEROUS,
     description:
-      "Submit an authorized carrier activation code to one selected LTE modem. The code may be single-use. Activation is disabled. Never retry a timeout automatically. Verify the profile before using manage_lte_esim. Use a secure MCP client and never put the code in the reason.",
+      "Supply either activation_secret (full carrier code) or sm_dp_plus with matching_id. Codes may be single-use. Activation defaults to off and may disconnect management when enabled. force_confirmation accepts the profile without another prompt. Confirm both choices explicitly. Never retry automatically or put codes in the reason.",
     inputSchema: {
       id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
-      activation_secret: z.string().min(1).max(2048),
+      activation_secret: z.string().min(1).max(2048).optional(),
+      sm_dp_plus: z.hostname().max(253).optional().describe("Carrier SM-DP+ server hostname."),
+      matching_id: z
+        .string()
+        .min(1)
+        .max(2048)
+        .optional()
+        .describe("Private carrier activation token for the selected SM-DP+ server."),
+      sm_dp_plus_oid: z
+        .string()
+        .max(255)
+        .regex(/^\d+(?:\.\d+)+$/)
+        .optional()
+        .describe("Optional carrier object identifier for the separate server and token form."),
+      activate: z.boolean().optional(),
+      force_confirmation: z.boolean().optional(),
       confirmation_secret: z.string().min(1).max(128).optional(),
-      confirm_modem: z.string(),
+      confirm_modem: z
+        .string()
+        .describe(
+          "Repeat the modem ID. Append activate and then force-confirmation, separated by spaces, for each enabled option.",
+        ),
     },
     async handler(a, ctx) {
-      if (a.id !== a.confirm_modem) return "Error: Confirm the exact modem ID.";
+      if (
+        a.activation_secret !== undefined
+          ? a.sm_dp_plus !== undefined ||
+            a.matching_id !== undefined ||
+            a.sm_dp_plus_oid !== undefined
+          : !a.sm_dp_plus || !a.matching_id
+      )
+        return "Error: Supply the full carrier code or the server hostname and matching ID, never both.";
+      const target = [a.id, a.activate && "activate", a.force_confirmation && "force-confirmation"]
+        .filter(Boolean)
+        .join(" ");
+      if (target !== a.confirm_modem)
+        return "Error: Confirm the exact modem ID and enabled options.";
       const check = new Cmd("/interface lte print count-only where").set(".id", a.id);
       if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
         return "Error: LTE modem not found.";
       try {
         const cmd = new Cmd("/interface lte esim provision")
           .set("interface", a.id)
-          .set("activation-code", a.activation_secret)
+          .opt("activation-code", a.activation_secret)
+          .opt("sm-dp-plus", a.sm_dp_plus)
+          .opt("matching-id", a.matching_id)
+          .opt("sm-dp-plus-oid", a.sm_dp_plus_oid)
           .opt("confirmation-code", a.confirmation_secret)
-          .bool("activate", false)
+          .bool("activate", a.activate ?? false)
+          .bool("force-confirmation", a.force_confirmation)
           .set("proplist", "status");
         const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 60000 });
-        if (looksLikeError(result))
+        if (
+          looksLikeError(result) ||
+          /status[:=]\s*"?(?:error|failed|failure|rejected)\b/i.test(result)
+        )
           return "Error: Provisioning rejected. Check with the carrier before retrying.";
-        return "Request submitted without activation. Refresh the profile list.";
+        return a.activate
+          ? "Provisioning and activation requested. Verify profile status and registration."
+          : "Request submitted without activation. Refresh the profile list.";
       } catch {
         return "Error: Provisioning unconfirmed. Verify profiles before reusing a code.";
       }

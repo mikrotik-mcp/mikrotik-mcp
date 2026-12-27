@@ -16,6 +16,10 @@
 const SENSITIVE_KEYS = [
   "password",
   "otp-secret",
+  "activation-code",
+  "confirmation-code",
+  "matching-id",
+  "secret-download-key",
   "pin",
   "sim-pin",
   "shared-secret",
@@ -75,7 +79,7 @@ export function redactSecrets(text: string): string {
   return text
     .replace(REDACT_RE, '$1="***"')
     .replace(
-      /^([ \t]*(?:secret|sim-pin|pin|password|connection-request-password|ipsec-secret|ppk-secret):)[ \t]*[^\r\n]*/gm,
+      /^([ \t]*(?:secret|activation-code|confirmation-code|matching-id|secret-download-key|sim-pin|pin|password|connection-request-password|ipsec-secret|ppk-secret):)[ \t]*[^\r\n]*/gm,
       "$1 ***",
     );
 }

@@ -60,7 +60,7 @@ test.each(["signal", "firmware", "eid_suffix"])(
   },
 );
 
-test("eSIM provisioning never activates, forwards secrets, or retries", async () => {
+test("eSIM provisioning defaults to no activation and never echoes secrets or retries", async () => {
   const input = {
     id: "*A",
     confirm_modem: "*A",
@@ -79,4 +79,76 @@ test("eSIM provisioning never activates, forwards secrets, or retries", async ()
   expect(JSON.stringify(auditArguments("provision_lte_profile", input, false))).not.toMatch(
     /private|1234/,
   );
+});
+
+test("eSIM deletion with deactivation requires its own target and approval", async () => {
+  const input = {
+    action: "delete",
+    id: "*A",
+    force_delete: true,
+    confirm_delete: true,
+    confirm_target: "delete *A force-delete",
+  };
+  const name = "manage_lte_esim";
+  for (const changes of [
+    { confirm_delete: false },
+    { confirm_target: "delete *A" },
+    { action: "activate", confirm_target: "activate *A force-delete" },
+  ])
+    expect(await run(name, { ...input, ...changes })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("");
+  expect(await run(name, input)).toContain("accepted");
+  expect(command.mock.calls.at(-1)?.[0]).toBe(
+    "/interface lte esim delete number=*A force-delete=yes",
+  );
+});
+
+test("eSIM provisioning binds carrier server, confirmation and activation choices", async () => {
+  const name = "provision_lte_profile";
+  const target = { id: "*A", confirm_modem: "*A" };
+  const input = {
+    ...target,
+    sm_dp_plus: "server.example.org",
+    matching_id: "privateToken",
+    sm_dp_plus_oid: "1.2.34",
+    confirmation_secret: "98765",
+  };
+  for (const args of [
+    target,
+    { ...target, sm_dp_plus: input.sm_dp_plus },
+    { ...target, matching_id: input.matching_id },
+    { ...input, activation_secret: "full" },
+    { ...input, activate: true },
+    { ...input, force_confirmation: true },
+  ])
+    expect(await run(name, args)).toMatch(/^Error/);
+  await expect(run(name, { ...input, sm_dp_plus: "https://server.example.org" })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("status: completed");
+  expect(
+    await run(name, {
+      ...input,
+      confirm_modem: "*A activate force-confirmation",
+      activate: true,
+      force_confirmation: true,
+    }),
+  ).toContain("activation requested");
+  const cmd = command.mock.calls.at(-1)![0];
+  expect(cmd).toBe(
+    "/interface lte esim provision interface=*A sm-dp-plus=server.example.org matching-id=privateToken sm-dp-plus-oid=1.2.34 confirmation-code=98765 activate=yes force-confirmation=yes proplist=status",
+  );
+  const { auditArguments, redactAuditText } = await import("../src/observability/event");
+  const { redactSecrets } = await import("../src/utils/redact-secrets");
+  for (const body of [
+    auditArguments(name, input, false),
+    auditArguments("invoke_tool", { tool: name, arguments: input }, true),
+    redactAuditText(cmd),
+    redactSecrets(cmd),
+    redactSecrets('activation-code="LPA:1$server.example.org$privateToken"'),
+  ])
+    expect(JSON.stringify(body)).not.toMatch(/privateToken|98765/);
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("status: failed privateToken");
+  expect(await run(name, input)).toMatch(/^Error: Provisioning rejected/);
+  expect(command).toHaveBeenCalledTimes(4);
 });

@@ -13,7 +13,7 @@ description: "Cellular LTE/5G modems, live signal monitoring, and APN profiles (
 - [Remove LTE APN Profile](#remove_lte_apn_profile)
 - [Manage an existing LTE eSIM profile or modem](#manage_lte_esim)
 - [Check modem signal, firmware or masked eSIM ID](#inspect_lte_modem)
-- [Provision an eSIM profile without activating it](#provision_lte_profile)
+- [Provision an eSIM profile on one LTE modem](#provision_lte_profile)
 
 ## list_lte_interfaces
 
@@ -106,7 +106,7 @@ Deletes an LTE APN profile (`/interface lte apn remove [find name=...]`).
 
 **Manage an existing LTE eSIM profile or modem** · Risk: **dangerous**
 
-Activate, deactivate, rename or delete one existing profile. Refresh profiles or send pending notifications for one LTE interface. Use profile .id for profile operations and LTE interface .id for modem operations. Changing profiles may disconnect management. No forced deletion. Omit confirm_target to preview.
+Activate, deactivate, rename or delete one existing profile. Refresh profiles or send pending notifications for one LTE interface. Use profile .id for profile operations and LTE interface .id for modem operations. Changing profiles may disconnect management. force_delete disables a profile before deleting it. This may disconnect the router. Append force-delete to the confirmation for forced deletion. Omit confirm_target to preview.
 
 | Parameter        | Required | Definition                                                                                                                                                                        |
 | ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -115,6 +115,7 @@ Activate, deactivate, rename or delete one existing profile. Refresh profiles or
 | `nickname`       | No       | `{"type":"string","minLength":1,"maxLength":64,"pattern":"^[\\p{L}\\p{M}\\p{N} _.-]+$"}`                                                                                          |
 | `confirm_target` | No       | `{"type":"string"}`                                                                                                                                                               |
 | `confirm_delete` | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `force_delete`   | No       | `{"type":"boolean"}`                                                                                                                                                              |
 | `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## inspect_lte_modem
@@ -130,14 +131,19 @@ Read signal quality or firmware revision using one fixed modem query, or inspect
 
 ## provision_lte_profile
 
-**Provision an eSIM profile without activating it** · Risk: **dangerous**
+**Provision an eSIM profile on one LTE modem** · Risk: **dangerous**
 
-Submit an authorized carrier activation code to one selected LTE modem. The code may be single-use. Activation is disabled. Never retry a timeout automatically. Verify the profile before using manage_lte_esim. Use a secure MCP client and never put the code in the reason.
+Supply either activation_secret (full carrier code) or sm_dp_plus with matching_id. Codes may be single-use. Activation defaults to off and may disconnect management when enabled. force_confirmation accepts the profile without another prompt. Confirm both choices explicitly. Never retry automatically or put codes in the reason.
 
-| Parameter             | Required | Definition                                                                                                                                                                        |
-| --------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                  | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                                 |
-| `activation_secret`   | Yes      | `{"type":"string","minLength":1,"maxLength":2048}`                                                                                                                                |
-| `confirmation_secret` | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                 |
-| `confirm_modem`       | Yes      | `{"type":"string"}`                                                                                                                                                               |
-| `reason`              | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
+| Parameter             | Required | Definition                                                                                                                                                                                                                    |
+| --------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                  | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                                                                             |
+| `activation_secret`   | No       | `{"type":"string","minLength":1,"maxLength":2048}`                                                                                                                                                                            |
+| `sm_dp_plus`          | No       | Carrier SM-DP+ server hostname. `{"type":"string","maxLength":253,"format":"hostname","pattern":"^(?=.{1,253}\\.?$)[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[-0-9a-zA-Z]{0,61}[0-9a-zA-Z])?)*\\.?$"}` |
+| `matching_id`         | No       | Private carrier activation token for the selected SM-DP+ server. `{"type":"string","minLength":1,"maxLength":2048}`                                                                                                           |
+| `sm_dp_plus_oid`      | No       | Optional carrier object identifier for the separate server and token form. `{"type":"string","maxLength":255,"pattern":"^\\d+(?:\\.\\d+)+$"}`                                                                                 |
+| `activate`            | No       | `{"type":"boolean"}`                                                                                                                                                                                                          |
+| `force_confirmation`  | No       | `{"type":"boolean"}`                                                                                                                                                                                                          |
+| `confirmation_secret` | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                                                             |
+| `confirm_modem`       | Yes      | Repeat the modem ID. Append activate and then force-confirmation, separated by spaces, for each enabled option. `{"type":"string"}`                                                                                           |
+| `reason`              | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}`                                             |

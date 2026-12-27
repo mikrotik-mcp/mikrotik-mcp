@@ -30,6 +30,9 @@
     "confirm_delete": {
       "type": "boolean"
     },
+    "force_delete": {
+      "type": "boolean"
+    },
     "reason": {
       "type": "string",
       "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
