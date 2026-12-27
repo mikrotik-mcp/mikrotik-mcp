@@ -396,3 +396,72 @@ test("only DNS accepts duration zero to resume blocking", async () => {
   ).toContain("Pause accepted");
   expect(command.mock.calls[1]?.[0]).toBe("/ip dns adlist pause duration=45s");
 });
+
+test.each(["/interface/lte/firmware-upgrade", "/interface/ppp-client/firmware-upgrade"])(
+  "modem firmware %s separates checking, installation and the exact source",
+  async (action) => {
+    const name = "run_routeros_hardware_task";
+    const input = {
+      action,
+      id: "*A",
+      upgrade: false,
+      update_channel: "testing",
+      confirm_target: `${action} *A check testing`,
+    };
+    for (const changed of [
+      { upgrade: true, backup_verified: true },
+      { update_channel: "stable" },
+      { firmware_file: "disk/modem.bin" },
+      { hid_test_type: "deep" },
+    ])
+      expect(await run(name, { ...input, ...changed })).toMatch(/^Error/);
+    const file = {
+      action,
+      id: "*A",
+      firmware_file: "disk/modem.bin",
+      confirm_target: `${action} *A upgrade disk/modem.bin`,
+    };
+    expect(await run(name, file)).toMatch(/^Error/);
+    for (const firmware_file of [
+      "../modem.bin",
+      "http://example.org/fw.bin",
+      "https://user:pass@example.org/f",
+      "https://example.org/f?secret=1",
+    ])
+      await expect(run(name, { ...file, firmware_file })).rejects.toThrow();
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("installed: 1.2\nlatest: 1.4");
+    expect(await run(name, input)).toContain("latest: 1.4");
+    expect(command.mock.calls.at(-1)?.[0]).toContain("number=*A upgrade=no update-channel=testing");
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
+    expect(await run(name, { ...file, backup_verified: true })).toMatch(/^Error/);
+    expect(command.mock.calls.at(-1)?.[0]).toContain(
+      "/file print count-only where name=disk/modem.bin",
+    );
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("1").mockResolvedValueOnce("");
+    expect(await run(name, { ...file, backup_verified: true })).toContain("accepted");
+    expect(command.mock.calls.at(-1)?.[0]).toContain(
+      "number=*A upgrade=yes firmware-file=disk/modem.bin",
+    );
+    command.mockResolvedValueOnce("1");
+    expect(
+      await run(name, { action, id: "*A", firmware_file: "https://vendor.example/modem.bin" }),
+    ).toContain(`${action} *A upgrade https://vendor.example/modem.bin`);
+  },
+);
+
+test.each(["deep", "abort"])("UPS %s requires a fresh confirmation", async (hid_test_type) => {
+  const name = "run_routeros_hardware_task";
+  const input = { action: "/system/ups/self-test", id: "*A", hid_test_type };
+  expect(await run(name, { ...input, confirm_target: "/system/ups/self-test *A" })).toMatch(
+    /^Error/,
+  );
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("ok");
+  expect(
+    await run(name, { ...input, confirm_target: `/system/ups/self-test *A ${hid_test_type}` }),
+  ).toContain("accepted");
+  expect(command.mock.calls.at(-1)?.[0]).toBe(
+    `/system ups self-test number=*A hid-test-type=${hid_test_type}`,
+  );
+});

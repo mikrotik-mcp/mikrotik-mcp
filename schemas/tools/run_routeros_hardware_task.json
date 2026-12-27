@@ -27,6 +27,35 @@
       "pattern": "^\\*[0-9A-Fa-f]+$",
       "description": "Stable .id from a fresh device listing, never a row number"
     },
+    "upgrade": {
+      "description": "For LTE or PPP firmware-upgrade. Set false to check only. Defaults to true for existing callers.",
+      "type": "boolean"
+    },
+    "update_channel": {
+      "description": "Modem firmware channel. Defaults to stable unless a file is selected.",
+      "type": "string",
+      "enum": ["stable", "testing"]
+    },
+    "firmware_file": {
+      "description": "Reviewed modem firmware path or HTTPS URL. Do not combine with update_channel.",
+      "anyOf": [
+        {
+          "type": "string",
+          "maxLength": 255,
+          "pattern": "^(?:[\\w-][\\w.-]*\\/)*[\\w-][\\w.-]*$"
+        },
+        {
+          "type": "string",
+          "maxLength": 512,
+          "format": "uri"
+        }
+      ]
+    },
+    "hid_test_type": {
+      "description": "UPS self-test only. Defaults to quick.",
+      "type": "string",
+      "enum": ["quick", "deep", "abort"]
+    },
     "duration_seconds": {
       "description": "Required only for a USB hardware power-cycle.",
       "type": "integer",
@@ -38,7 +67,7 @@
       "type": "boolean"
     },
     "confirm_target": {
-      "description": "Repeat the preview target including the duration for USB power-cycle.",
+      "description": "Repeat the exact preview target. Include the USB duration, explicit firmware choice or UPS test type when shown.",
       "type": "string"
     },
     "backup_verified": {

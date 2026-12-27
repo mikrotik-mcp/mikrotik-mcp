@@ -208,13 +208,25 @@ const hardwareCommands = {
   "/disk/check": ["numbers", ""],
   "/disk/repair": ["numbers", ""],
   "/disk/test": ["disk", "direction=read type=device thread-count=1 duration=3s"],
-  "/system/ups/self-test": ["number", "hid-test-type=quick"],
+  "/system/ups/self-test": ["number", ""],
   "/system/ups/rtc": ["number", ""],
   "/interface/ethernet/cable-test": ["numbers", "once"],
   "/caps-man/interface/reselect-channel": ["interface", ""],
-  "/interface/ppp-client/firmware-upgrade": ["number", "upgrade=yes update-channel=stable"],
-  "/interface/lte/firmware-upgrade": ["number", "upgrade=yes update-channel=stable"],
+  "/interface/ppp-client/firmware-upgrade": ["number", ""],
+  "/interface/lte/firmware-upgrade": ["number", ""],
 } as const;
+const modemFile = z
+  .string()
+  .max(255)
+  .regex(/^(?:[\w-][\w.-]*\/)*[\w-][\w.-]*$/);
+const modemUrl = z
+  .url({ protocol: /^https$/ })
+  .max(512)
+  .refine((value) => {
+    if (!value.startsWith("https://") || /[\s?#\\]/.test(value)) return false;
+    const url = URL.parse(value);
+    return !!url && !url.username && !url.password && url.pathname !== "/";
+  }, "Use a public HTTPS firmware URL without credentials, query or fragment.");
 const hardwareInput = {
   action: z.enum(
     Object.keys(hardwareCommands) as [
@@ -223,6 +235,24 @@ const hardwareInput = {
     ],
   ),
   id: stableId,
+  upgrade: z
+    .boolean()
+    .optional()
+    .describe(
+      "For LTE or PPP firmware-upgrade. Set false to check only. Defaults to true for existing callers.",
+    ),
+  update_channel: z
+    .enum(["stable", "testing"])
+    .optional()
+    .describe("Modem firmware channel. Defaults to stable unless a file is selected."),
+  firmware_file: z
+    .union([modemFile, modemUrl])
+    .optional()
+    .describe("Reviewed modem firmware path or HTTPS URL. Do not combine with update_channel."),
+  hid_test_type: z
+    .enum(["quick", "deep", "abort"])
+    .optional()
+    .describe("UPS self-test only. Defaults to quick."),
   duration_seconds: z
     .int()
     .min(1)
@@ -238,7 +268,9 @@ const hardwareInput = {
   confirm_target: z
     .string()
     .optional()
-    .describe("Repeat the preview target including the duration for USB power-cycle."),
+    .describe(
+      "Repeat the exact preview target. Include the USB duration, explicit firmware choice or UPS test type when shown.",
+    ),
   backup_verified: z
     .boolean()
     .optional()
@@ -900,21 +932,50 @@ export const itemTools: ToolModule = [
     title: "Request maintenance on a specific device component",
     annotations: DANGEROUS,
     description:
-      "Operate on one disk, UPS, Ethernet port, CAPsMAN interface, modem or USB hardware item. For USB hub actions and run-modem-update, the router must advertise a single-item selector. Check the physical USB fault before reset-overcurrent. Preview by omitting confirm_target. Cable tests and channel changes can disrupt service. Disk benchmark uses reads only. Unmount before repair. Modem firmware changes interrupt connectivity. Verify power, backups and independent recovery first.",
+      "Operate on one disk, UPS, Ethernet port, CAPsMAN interface, modem or USB hardware item. For USB hub actions and run-modem-update, the router must advertise a single-item selector. Check the physical USB fault before reset-overcurrent. Preview by omitting confirm_target. Cable tests and channel changes can disrupt service. Disk benchmark uses reads only. Unmount before repair. Modem firmware changes interrupt connectivity. Use upgrade=false to check only. Verify image integrity and compatibility before installation. Deep UPS tests may affect battery capacity. Verify power, backups and independent recovery first.",
     inputSchema: hardwareInput,
     async handler(input, ctx) {
-      const { action, id, confirm_target, backup_verified, duration_seconds, disks_safe } = z
-        .object(hardwareInput)
-        .parse(input);
+      const {
+        action,
+        id,
+        confirm_target,
+        backup_verified,
+        duration_seconds,
+        disks_safe,
+        upgrade,
+        update_channel,
+        firmware_file,
+        hid_test_type,
+      } = z.object(hardwareInput).parse(input);
       const power = action === "/system/resource/hardware/power-cycle";
       if (power !== (duration_seconds !== undefined) || (!power && disks_safe !== undefined))
         return "Error: Only power-cycle requires a duration and accepts disks_safe.";
-      const target = [action, id, duration_seconds].filter((v) => v !== undefined).join(" ");
+      const modem = action.endsWith("/firmware-upgrade");
+      const custom =
+        upgrade !== undefined || update_channel !== undefined || firmware_file !== undefined;
+      if (
+        (!modem && custom) ||
+        (firmware_file && update_channel) ||
+        (hid_test_type && action !== "/system/ups/self-test")
+      )
+        return "Error: Select one modem firmware source or a UPS self-test type only for the corresponding action.";
+      const install = upgrade ?? true;
+      const source = firmware_file ?? update_channel ?? "stable";
+      const target = [
+        action,
+        id,
+        duration_seconds,
+        hid_test_type,
+        custom ? (install ? "upgrade" : "check") : undefined,
+        custom ? source : undefined,
+      ]
+        .filter((v) => v !== undefined)
+        .join(" ");
       if (confirm_target !== undefined && confirm_target !== target)
         return "Error: Action or component changed.";
       const requiresBackup =
         action === "/disk/repair" ||
-        action.endsWith("/firmware-upgrade") ||
+        (modem && install) ||
         action === "/interface/lte/run-modem-update";
       if (confirm_target && power && !disks_safe)
         return "Error: Confirm safe storage and an independent management route.";
@@ -935,6 +996,19 @@ export const itemTools: ToolModule = [
         return "Error: Select one accessible component.";
       const cmd = new Cmd(cliMenu(action)).set(selector, id);
       if (flags) cmd.raw(flags);
+      if (action === "/system/ups/self-test") cmd.set("hid-test-type", hid_test_type ?? "quick");
+      if (modem) {
+        if (firmware_file && !firmware_file.startsWith("https://")) {
+          const staged = new Cmd("/file print count-only where")
+            .set("name", firmware_file)
+            .raw("and type!=directory and type!=disk and size>0");
+          if ((await executeMikrotikCommand(staged.build(), ctx)).trim() !== "1")
+            return "Error: Expected a staged nonempty modem firmware image.";
+        }
+        cmd
+          .bool("upgrade", install)
+          .set(firmware_file ? "firmware-file" : "update-channel", source);
+      }
       if (duration_seconds !== undefined) cmd.set("duration", `${duration_seconds}s`);
       if (!fixed) {
         const syntax = new Cmd(`:put [:typeof [:parse ${quoted(cmd.build())}]]`);
@@ -946,6 +1020,10 @@ export const itemTools: ToolModule = [
       const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 60000 });
       if (looksLikeError(raw) || /status[:=]\s*"?(?:failed|error|interrupted)\b/i.test(raw))
         return "Error: Hardware task rejected. Inspect status and prerequisites.";
+      if (modem && !install)
+        return raw.trim()
+          ? redactSecrets(raw).slice(0, 4096)
+          : "Error: No firmware version information returned.";
       return `Request accepted. Verify completion before retrying. ${redactSecrets(raw).slice(0, 4096)}`;
     },
   }),

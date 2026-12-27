@@ -10262,7 +10262,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Operate on one disk, UPS, Ethernet port, CAPsMAN interface, modem or USB hardware item. For USB hub actions and run-modem-update, the router must advertise a single-item selector. Check the physical USB fault before reset-overcurrent. Preview by omitting confirm_target. Cable tests and channel changes can disrupt service. Disk benchmark uses reads only. Unmount before repair. Modem firmware changes interrupt connectivity. Verify power, backups and independent recovery first.",
+      "description": "Operate on one disk, UPS, Ethernet port, CAPsMAN interface, modem or USB hardware item. For USB hub actions and run-modem-update, the router must advertise a single-item selector. Check the physical USB fault before reset-overcurrent. Preview by omitting confirm_target. Cable tests and channel changes can disrupt service. Disk benchmark uses reads only. Unmount before repair. Modem firmware changes interrupt connectivity. Use upgrade=false to check only. Verify image integrity and compatibility before installation. Deep UPS tests may affect battery capacity. Verify power, backups and independent recovery first.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -10291,6 +10291,35 @@
             "pattern": "^\\*[0-9A-Fa-f]+$",
             "description": "Stable .id from a fresh device listing, never a row number"
           },
+          "upgrade": {
+            "description": "For LTE or PPP firmware-upgrade. Set false to check only. Defaults to true for existing callers.",
+            "type": "boolean"
+          },
+          "update_channel": {
+            "description": "Modem firmware channel. Defaults to stable unless a file is selected.",
+            "type": "string",
+            "enum": ["stable", "testing"]
+          },
+          "firmware_file": {
+            "description": "Reviewed modem firmware path or HTTPS URL. Do not combine with update_channel.",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255,
+                "pattern": "^(?:[\\w-][\\w.-]*\\/)*[\\w-][\\w.-]*$"
+              },
+              {
+                "type": "string",
+                "maxLength": 512,
+                "format": "uri"
+              }
+            ]
+          },
+          "hid_test_type": {
+            "description": "UPS self-test only. Defaults to quick.",
+            "type": "string",
+            "enum": ["quick", "deep", "abort"]
+          },
           "duration_seconds": {
             "description": "Required only for a USB hardware power-cycle.",
             "type": "integer",
@@ -10302,7 +10331,7 @@
             "type": "boolean"
           },
           "confirm_target": {
-            "description": "Repeat the preview target including the duration for USB power-cycle.",
+            "description": "Repeat the exact preview target. Include the USB duration, explicit firmware choice or UPS test type when shown.",
             "type": "string"
           },
           "backup_verified": {
