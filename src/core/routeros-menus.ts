@@ -1823,6 +1823,8 @@ export const dedicatedOperations = new Map<string, string>([
   ["/disk/btrfs/filesystem/remove-device", "manage_btrfs_filesystem"],
   ["/disk/btrfs/filesystem/replace-device", "manage_btrfs_filesystem"],
   ["/disk/btrfs/filesystem/balance-start", "manage_btrfs_filesystem"],
+  ["/disk/copy", "check_router_storage"],
+  ["/disk/nvme-discover", "check_router_storage"],
   ["/user-manager/user/add-batch-users", "prepare_user_manager_output"],
   ["/user-manager/user/generate-voucher", "prepare_user_manager_output"],
   ["/user-manager/generate-report", "prepare_user_manager_output"],

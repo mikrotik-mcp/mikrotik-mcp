@@ -67156,13 +67156,13 @@
     },
     {
       "name": "check_router_storage",
-      "title": "Check a known NVMe controller or copy a small test file range",
+      "title": "Check an NVMe controller or copy a file or disk range",
       "risk": "dangerous",
       "annotations": {
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Count responses from one authorized NVMe discovery controller on port 4420, or copy a bounded prefix between two prepared local scratch files over SSH/SFTP, verifying the copied bytes. The copy overwrites only the selected destination range. No raw device writes, IP ranges or subsystem identifiers returned.",
+      "description": "Count responses from one authorized NVMe discovery controller (default port 4420). Copy a range between preallocated .scratch files via SFTP and verify the bytes, or use copy-disk to overwrite a range on a spare disk via /disk copy. Both slots must be idle and unmounted with no child partitions. Verify the backup and physical destination independently. Unrecognized disks can still contain data. Offsets are bytes from the start, default 0.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -67180,6 +67180,11 @@
                     "type": "string",
                     "format": "ipv4",
                     "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+                  },
+                  "port": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65535
                   },
                   "host_nqn": {
                     "type": "string",
@@ -67208,16 +67213,64 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 1048576
+                  },
+                  "src_offset": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "dst_offset": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
                   }
                 },
                 "required": ["action", "source", "destination", "bytes"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "copy-disk"
+                  },
+                  "source": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"
+                  },
+                  "destination": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"
+                  },
+                  "bytes": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "src_offset": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "dst_offset": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "backup_verified": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                },
+                "required": ["action", "source", "destination", "bytes", "backup_verified"],
                 "additionalProperties": false
               }
             ]
           },
           "confirm_target": {
             "type": "string",
-            "description": "Repeat nvme and address, or copy, source, destination and byte count separated by spaces."
+            "description": "Space-separated action and address (append custom port), or action, source, destination and byte count. Append both offsets for copy-disk or any nonzero offset."
           },
           "reason": {
             "type": "string",

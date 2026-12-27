@@ -64,6 +64,8 @@ const dedicatedFields: Readonly<Record<string, string>> = {
     "numbers device-to-add device-to-remove device-to-remove-id",
   "/disk/btrfs/filesystem/balance-start":
     "numbers data-profile data-usage metadata-profile metadata-usage system-profile system-usage",
+  "/disk/copy": "src dst src-offset dst-offset size",
+  "/disk/nvme-discover": "address port host-name",
   "/app/check-update": "numbers check-certificate",
   "/beep": "frequency length",
   "/blink": "duration",

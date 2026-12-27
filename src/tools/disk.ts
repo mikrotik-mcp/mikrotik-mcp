@@ -42,7 +42,7 @@ import { redactSecrets } from "../utils";
 const NOT_AVAILABLE = "Disk management is not available on this device (no `/disk` support).";
 
 const btrfsAction = z.enum(["add-device", "remove-device", "replace-device", "balance-start"]);
-const btrfsSlot = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$/);
+const diskSlot = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$/);
 const profile = z.enum(["single", "dup", "raid0", "raid1", "raid1c3", "raid1c4", "raid10"]);
 const usage = z.union([
   z.number().int().min(0).max(100),
@@ -73,6 +73,26 @@ const idleFilesystem = z.tuple([
     "total-devs": z.number().int().positive(),
   }),
 ]);
+
+const copyOffsets = {
+  src_offset: z.number().int().nonnegative().optional(),
+  dst_offset: z.number().int().nonnegative().optional(),
+};
+
+async function availableDisk(slot: string, ctx: ToolContext, minimumSize = 0, source = false) {
+  const disk = new Cmd("/disk print count-only where")
+    .set("slot", slot)
+    .raw(
+      "and mounted=no and disabled=no and raid-master=none and swap=no and nvme-tcp-export=no and iscsi-export=no and block-device=yes and !acquired and !formatting and !raid-member and !encrypted and !guid-partition-table and !self-encrypted-and-locked",
+    )
+    .raw(source ? undefined : 'and fs="-"')
+    .raw(`and size>=${minimumSize}`);
+  const children = new Cmd("/disk print count-only where").set("parent", slot);
+  return (
+    (await executeMikrotikCommand(disk.build(), ctx)).trim() === "1" &&
+    (await executeMikrotikCommand(children.build(), ctx)).trim() === "0"
+  );
+}
 
 const diskName = z.string().trim().min(1);
 const bytes = z.union([
@@ -588,9 +608,9 @@ export const diskTools: ToolModule = [
     inputSchema: {
       id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
       action: btrfsAction,
-      new_slot: btrfsSlot.optional(),
+      new_slot: diskSlot.optional(),
       member_id: z.number().int().min(1).max(4294967295).optional(),
-      member_slot: btrfsSlot.optional(),
+      member_slot: diskSlot.optional(),
       ...balance.schema,
       confirm_target: z.string().optional(),
       backup_verified: z.boolean().optional(),
@@ -644,20 +664,11 @@ export const diskTools: ToolModule = [
         (action === "remove-device" && fs["total-devs"] <= 1)
       )
         return "Error: Select an existing member and retain at least one device.";
-      if (a.new_slot !== undefined) {
-        const disk = new Cmd("/disk print count-only where")
-          .set("slot", a.new_slot)
-          .raw(
-            'and mounted=no and disabled=no and fs="-" and raid-master=none and swap=no and nvme-tcp-export=no and iscsi-export=no and block-device=yes and !acquired and !formatting and !raid-member and !encrypted and !guid-partition-table and !self-encrypted-and-locked',
-          );
-        const children = new Cmd("/disk print count-only where").set("parent", a.new_slot);
-        if (
-          fs.devs.includes(a.new_slot) ||
-          (await executeMikrotikCommand(disk.build(), ctx)).trim() !== "1" ||
-          (await executeMikrotikCommand(children.build(), ctx)).trim() !== "0"
-        )
-          return "Error: Could not verify an unused slot with no partitions or recognized filesystem.";
-      }
+      if (
+        a.new_slot !== undefined &&
+        (fs.devs.includes(a.new_slot) || !(await availableDisk(a.new_slot, ctx)))
+      )
+        return "Error: Could not verify an unused slot with no partitions or recognized filesystem.";
       if (!a.confirm_target)
         return `Preview only. Verify the listed member and disk contents independently, then confirm ${target}.`;
       try {
@@ -673,15 +684,16 @@ export const diskTools: ToolModule = [
   defineTool({
     name: "check_router_storage",
 
-    title: "Check a known NVMe controller or copy a small test file range",
+    title: "Check an NVMe controller or copy a file or disk range",
     annotations: DANGEROUS,
     description:
-      "Count responses from one authorized NVMe discovery controller on port 4420, or copy a bounded prefix between two prepared local scratch files over SSH/SFTP, verifying the copied bytes. The copy overwrites only the selected destination range. No raw device writes, IP ranges or subsystem identifiers returned.",
+      "Count responses from one authorized NVMe discovery controller (default port 4420). Copy a range between preallocated .scratch files via SFTP and verify the bytes, or use copy-disk to overwrite a range on a spare disk via /disk copy. Both slots must be idle and unmounted with no child partitions. Verify the backup and physical destination independently. Unrecognized disks can still contain data. Offsets are bytes from the start, default 0.",
     inputSchema: {
       request: z.discriminatedUnion("action", [
         z.strictObject({
           action: z.literal("nvme"),
           address: z.ipv4(),
+          port: portNumber().optional(),
           host_nqn: z.string().regex(/^nqn\.[A-Za-z0-9._:-]{5,200}$/),
         }),
         z.strictObject({
@@ -689,22 +701,32 @@ export const diskTools: ToolModule = [
           source: z.string().regex(/^[A-Za-z0-9_-]{1,60}\.scratch$/),
           destination: z.string().regex(/^[A-Za-z0-9_-]{1,60}\.scratch$/),
           bytes: z.number().int().min(1).max(1048576),
+          ...copyOffsets,
+        }),
+        z.strictObject({
+          action: z.literal("copy-disk"),
+          source: diskSlot,
+          destination: diskSlot,
+          bytes: z.number().int().positive(),
+          ...copyOffsets,
+          backup_verified: z.literal(true),
         }),
       ]),
       confirm_target: z
         .string()
         .describe(
-          "Repeat nvme and address, or copy, source, destination and byte count separated by spaces.",
+          "Space-separated action and address (append custom port), or action, source, destination and byte count. Append both offsets for copy-disk or any nonzero offset.",
         ),
     },
     async handler(a, ctx) {
       const r = a.request;
       if (r.action === "nvme") {
-        if (a.confirm_target !== `nvme ${r.address}`)
+        const port = r.port ?? 4420;
+        if (a.confirm_target !== `nvme ${r.address}${port === 4420 ? "" : ` ${port}`}`)
           return "Error: Confirm the authorized controller.";
         const query = new Cmd("/disk nvme-discover")
           .set("address", r.address)
-          .set("port", 4420)
+          .set("port", port)
           .set("host-name", r.host_nqn)
           .set("duration", "3s")
           .raw("as-value");
@@ -714,15 +736,50 @@ export const diskTools: ToolModule = [
           return "Error: No verified NVMe metrics.";
         return JSON.stringify({ responses: Number(raw) });
       }
+      const src = r.src_offset ?? 0,
+        dst = r.dst_offset ?? 0;
+      const target = [r.action, r.source, r.destination, r.bytes];
+      if (r.action === "copy-disk" || src || dst) target.push(src, dst);
       if (
         r.source === r.destination ||
-        a.confirm_target !== ["copy", r.source, r.destination, r.bytes].join(" ")
+        a.confirm_target !== target.join(" ") ||
+        !Number.isSafeInteger(src + r.bytes) ||
+        !Number.isSafeInteger(dst + r.bytes)
       )
-        return "Error: Confirm two distinct files and the byte limit.";
-      for (const f of [r.source, r.destination]) {
+        return "Error: Confirm distinct endpoints and valid byte ranges.";
+      if (r.action === "copy-disk") {
+        if (
+          !(await availableDisk(r.source, ctx, src + r.bytes, true)) ||
+          !(await availableDisk(r.destination, ctx, dst + r.bytes))
+        )
+          return "Error: Verify idle disk slots, capacity and a destination with no recognized filesystem.";
+        const copy = new Cmd("/disk copy")
+          .set("src", r.source)
+          .set("dst", r.destination)
+          .set("src-offset", src)
+          .set("dst-offset", dst)
+          .set("size", r.bytes)
+          .raw("as-value");
+        try {
+          const raw = await executeMikrotikCommand(copy.jsonResult(true), ctx, { maxMs: 60000 });
+          const result: unknown = JSON.parse(raw);
+          if (
+            z.object({ status: z.literal(`${r.bytes} / ${r.bytes} (100%)`) }).safeParse(result)
+              .success
+          )
+            return `RouterOS reported ${r.bytes} bytes copied. Verify the destination independently.`;
+        } catch {
+          // A lost connection can leave a partially overwritten range.
+        }
+        return "Error: Disk copy unconfirmed. Inspect the destination before retrying.";
+      }
+      for (const [f, offset] of [
+        [r.source, src],
+        [r.destination, dst],
+      ] as const) {
         const file = new Cmd("/file print count-only where")
           .set("name", f)
-          .raw(`and type!=directory and type!=disk and size>=${r.bytes}`);
+          .raw(`and type!=directory and type!=disk and size>=${offset + r.bytes}`);
         const slot = new Cmd("/disk print count-only where").set("slot", f);
         if (
           (await executeMikrotikCommand(file.build(), ctx)).trim() !== "1" ||
@@ -734,18 +791,18 @@ export const diskTools: ToolModule = [
       // destination suffix and cannot create a missing destination.
       try {
         await withDeviceSftp(resolveDeviceName(ctx.device), "write", async (sftp) => {
-          const read = (file: string) =>
-            buffer(sftp.createReadStream(file, { start: 0, end: r.bytes - 1 }));
-          const source = await read(r.source);
-          if (source.length !== r.bytes || (await read(r.destination)).length !== r.bytes)
+          const read = (file: string, start: number) =>
+            buffer(sftp.createReadStream(file, { start, end: start + r.bytes - 1 }));
+          const source = await read(r.source, src);
+          if (source.length !== r.bytes || (await read(r.destination, dst)).length !== r.bytes)
             throw new Error("Short scratch file");
-          const stream = sftp.createWriteStream(r.destination, { flags: "r+", start: 0 });
+          const stream = sftp.createWriteStream(r.destination, { flags: "r+", start: dst });
           const closed = once(stream, "close");
           stream.end(source);
           await closed;
-          if (!(await read(r.destination)).equals(source)) throw new Error("Copy mismatch");
+          if (!(await read(r.destination, dst)).equals(source)) throw new Error("Copy mismatch");
         });
-        return "Scratch file prefix copy verified.";
+        return "Scratch file range copy verified.";
       } catch {
         return "Error: Could not verify the SFTP scratch copy. Inspect the destination before retrying.";
       }

@@ -573,8 +573,6 @@ tableRoutes.set("tool netinstall cache add", "request_routeros_installation");
 tableRoutes.set("system package downgrade", "request_routeros_installation");
 tableRoutes.set("iot modbus transceive", "read_modbus_holding_registers");
 tableRoutes.set("iot modbus read-holding-registers", "read_modbus_holding_registers");
-tableRoutes.set("disk nvme-discover", "check_router_storage");
-tableRoutes.set("disk copy", "check_router_storage");
 tableRoutes.set("ip cloud back-to-home-user show-client-config", "save_back_to_home_profile");
 tableRoutes.set("interface w60g reset-configuration", "maintain_routerboard_state");
 tableRoutes.set("interface ethernet switch unicast-fdb flush", "maintain_routerboard_state");

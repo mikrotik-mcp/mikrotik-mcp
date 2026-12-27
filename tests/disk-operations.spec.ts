@@ -131,43 +131,93 @@ test("Btrfs checks the selectors and the member list before writing", async () =
   expect(command).toHaveBeenCalledTimes(6);
 });
 
-test("storage copy is restricted to two preallocated files with no matching slot", async () => {
-  const input = {
-    request: { action: "copy", source: "a.scratch", destination: "b.scratch", bytes: 512 },
-    confirm_target: "copy a.scratch b.scratch 512",
+test.each([
+  [0, 0],
+  [1, 3],
+])(
+  "scratch copy from %i to %i checks capacity and preserves surrounding bytes",
+  async (src, dst) => {
+    const input = {
+      request: {
+        action: "copy",
+        source: "a.scratch",
+        destination: "b.scratch",
+        bytes: 512,
+        ...(src ? { src_offset: src, dst_offset: dst } : {}),
+      },
+      confirm_target: `copy a.scratch b.scratch 512${src ? ` ${src} ${dst}` : ""}`,
+    };
+    await expect(
+      run("check_router_storage", { ...input, request: { ...input.request, destination: "usb1" } }),
+    ).rejects.toThrow();
+    for (const n of ["1", "1", "1", "0", "1", "0", "1", "0", "1", "0"])
+      command.mockResolvedValueOnce(n);
+    expect(await run("check_router_storage", input)).toMatch(/^Error/);
+    expect(transfer).not.toHaveBeenCalled();
+    vi.spyOn(runtime, "resolveDeviceName").mockReturnValue("test");
+    const source = Buffer.alloc(512 + src, 7).fill(1, 0, src),
+      dest = Buffer.alloc(520, 8);
+    const channel = {
+      createReadStream: (file: string, { start, end }: { start: number; end: number }) =>
+        Readable.from([(file === "a.scratch" ? source : dest).subarray(start, end + 1)]),
+      createWriteStream: (file: string, options: object) => {
+        expect(file).toBe("b.scratch");
+        expect(options).toEqual({ flags: "r+", start: dst });
+        return new Writable({
+          write(chunk: Buffer, enc, done) {
+            chunk.copy(dest, dst);
+            done();
+          },
+        });
+      },
+    };
+    transfer.mockImplementationOnce((device, mode, work) => work(channel));
+    expect(await run("check_router_storage", input)).toContain("verified");
+    expect(command.mock.calls[2]?.[0]).toContain(`size>=${512 + src}`);
+    expect(command.mock.calls[4]?.[0]).toContain(`size>=${512 + dst}`);
+    expect(dest.subarray(dst, dst + 512)).toEqual(source.subarray(src));
+    expect(dest.subarray(0, dst)).toEqual(Buffer.alloc(dst, 8));
+    expect(dest[512 + dst]).toBe(8);
+    transfer.mockImplementationOnce((device, mode, work) =>
+      work({ ...channel, createReadStream: () => Readable.from([]) }),
+    );
+    expect(await run("check_router_storage", input)).toMatch(/^Error/);
+  },
+);
+test("native disk copy binds both offsets and requires a spare destination and full completion", async () => {
+  const name = "check_router_storage";
+  const request = {
+    action: "copy-disk",
+    source: "pcie2",
+    destination: "pcie3",
+    src_offset: 512,
+    dst_offset: 1024,
+    bytes: 4096,
+    backup_verified: true,
   };
+  const input = { request, confirm_target: "copy-disk pcie2 pcie3 4096 512 1024" };
   await expect(
-    run("check_router_storage", { ...input, request: { ...input.request, destination: "usb1" } }),
+    run(name, { ...input, request: { ...request, backup_verified: false } }),
   ).rejects.toThrow();
-  for (const n of ["1", "1", "1", "0", "1", "0", "1", "0", "1", "0"])
-    command.mockResolvedValueOnce(n);
-  expect(await run("check_router_storage", input)).toMatch(/^Error/);
-  expect(transfer).not.toHaveBeenCalled();
-  vi.spyOn(runtime, "resolveDeviceName").mockReturnValue("test");
-  const source = Buffer.alloc(512, 7),
-    dest = Buffer.alloc(520, 8);
-  const channel = {
-    createReadStream: (file: string, { end }: { end: number }) =>
-      Readable.from([(file === "a.scratch" ? source : dest).subarray(0, end + 1)]),
-    createWriteStream: (file: string, options: object) => {
-      expect(file).toBe("b.scratch");
-      expect(options).toEqual({ flags: "r+", start: 0 });
-      return new Writable({
-        write(chunk: Buffer, enc, done) {
-          chunk.copy(dest);
-          done();
-        },
-      });
-    },
-  };
-  transfer.mockImplementationOnce((device, mode, work) => work(channel));
-  expect(await run("check_router_storage", input)).toContain("verified");
-  expect(dest.subarray(0, 512)).toEqual(source);
-  expect(dest[512]).toBe(8);
-  transfer.mockImplementationOnce((device, mode, work) =>
-    work({ ...channel, createReadStream: () => Readable.from([]) }),
+  expect(await run(name, { ...input, request: { ...request, dst_offset: 0 } })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  for (const status of ["0", "2048 / 4096 (50%)", "4096 / 4096 (100%)"]) {
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce(status === "0" ? "0" : "1");
+    if (status !== "0")
+      command.mockResolvedValueOnce("0").mockResolvedValueOnce(JSON.stringify({ status }));
+    expect(await run(name, input)).toMatch(
+      status.startsWith("4096") ? /4096 bytes copied/ : /^Error/,
+    );
+  }
+  expect(command.mock.calls[0]?.[0]).toContain("size>=4608");
+  expect(command.mock.calls[2]?.[0]).toContain('fs="-" and size>=5120');
+  expect(command.mock.calls.at(-1)?.[0]).toContain(
+    "/disk copy src=pcie2 dst=pcie3 src-offset=512 dst-offset=1024 size=4096 as-value",
   );
-  expect(await run("check_router_storage", input)).toMatch(/^Error/);
+  expect(transfer).not.toHaveBeenCalled();
 });
 test("NVMe health returns only the response count", async () => {
   const input = {
@@ -176,5 +226,14 @@ test("NVMe health returns only the response count", async () => {
   };
   command.mockResolvedValueOnce("2").mockResolvedValueOnce("nqn.private");
   expect(await run("check_router_storage", input)).toContain("responses");
+  expect(command.mock.calls[0]?.[0]).toContain("port=4420");
+  const request = { ...input.request, port: 8009 };
+  expect(await run("check_router_storage", { ...input, request })).toMatch(/^Error/);
+  expect(command).toHaveBeenCalledTimes(1);
+  command.mockResolvedValue("0");
   expect(await run("check_router_storage", input)).toMatch(/^Error/);
+  expect(
+    await run("check_router_storage", { request, confirm_target: "nvme 192.0.2.1 8009" }),
+  ).toContain("responses");
+  expect(command.mock.calls.at(-1)?.[0]).toContain("port=8009");
 });
