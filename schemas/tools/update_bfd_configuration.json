@@ -3,6 +3,19 @@
   "title": "update_bfd_configuration",
   "type": "object",
   "properties": {
+    "address_list": {
+      "type": "string",
+      "minLength": 1
+    },
+    "addresses": {
+      "type": "string",
+      "minLength": 1
+    },
+    "keyring": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Keyring name on builds supporting BFD authentication (7.26 manual)"
+    },
     "unset": {
       "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
       "type": "array",

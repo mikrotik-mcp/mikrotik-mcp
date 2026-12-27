@@ -29,13 +29,15 @@ No tool-specific parameters.
 
 **Update IGMP Proxy Global Settings** · Risk: **write-idempotent**
 
-Update global IGMP proxy settings (`/routing igmp-proxy set`). Tunes IPv4 multicast membership refresh timing and fast-leave behaviour for the proxy daemon. For interface-level changes use `update_igmp_proxy_interface`. `quick_leave` prunes a multicast group immediately on member leave — recommended for IPTV channel zapping; `query_interval` e.g. "125s"; `query_response_interval` e.g. "10s". Returns updated settings on success.
+Update global IGMP proxy settings (`/routing igmp-proxy set`). Tunes IPv4 multicast membership refresh timing and fast-leave behaviour for the proxy daemon. For interface-level changes use `update_igmp_proxy_interface`. On older versions, `quick_leave` prunes a multicast group immediately on member leave — recommended for IPTV channel zapping; `query_interval` e.g. "125s"; `query_response_interval` e.g. "10s". Returns updated settings on success.
 
-| Parameter                 | Required | Definition                      |
-| ------------------------- | -------- | ------------------------------- |
-| `quick_leave`             | No       | `{"type":"boolean"}`            |
-| `query_interval`          | No       | e.g. "125s" `{"type":"string"}` |
-| `query_response_interval` | No       | e.g. "10s" `{"type":"string"}`  |
+| Parameter                    | Required | Definition                                                              |
+| ---------------------------- | -------- | ----------------------------------------------------------------------- |
+| `last_member_query_interval` | No       | `{"type":"string","minLength":1}`                                       |
+| `robustness`                 | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`             |
+| `quick_leave`                | No       | Legacy routers only, unavailable on 7.25 and later `{"type":"boolean"}` |
+| `query_interval`             | No       | e.g. "125s" `{"type":"string"}`                                         |
+| `query_response_interval`    | No       | e.g. "10s" `{"type":"string"}`                                          |
 
 ## list_igmp_proxy_interfaces
 
@@ -51,14 +53,18 @@ No tool-specific parameters.
 
 Add an interface to the IGMP proxy configuration (`/routing igmp-proxy interface add`). Registers a network interface as either upstream (`upstream=true`, toward the IPv4 multicast source) or downstream (toward receivers). Only one upstream interface is permitted per proxy instance. `alternative_subnets` whitelists extra source subnets reachable through this interface (e.g. "10.0.0.0/8"); `threshold` sets the minimum TTL required to forward. For updating an existing entry use `update_igmp_proxy_interface`; to view current entries use `list_igmp_proxy_interfaces`.
 
-| Parameter             | Required | Definition                                                                               |
-| --------------------- | -------- | ---------------------------------------------------------------------------------------- |
-| `interface`           | Yes      | Interface name `{"type":"string"}`                                                       |
-| `upstream`            | No       | true = upstream (toward source), false = downstream `{"default":false,"type":"boolean"}` |
-| `alternative_subnets` | No       | Comma list of source subnets, e.g. "10.0.0.0/8" `{"type":"string"}`                      |
-| `threshold`           | No       | Minimum TTL to forward `{"type":"integer","minimum":0,"maximum":9007199254740991}`       |
-| `comment`             | No       | `{"type":"string"}`                                                                      |
-| `disabled`            | No       | `{"default":false,"type":"boolean"}`                                                     |
+| Parameter                    | Required | Definition                                                                               |
+| ---------------------------- | -------- | ---------------------------------------------------------------------------------------- |
+| `last_member_query_interval` | No       | `{"type":"string","minLength":1}`                                                        |
+| `query_interval`             | No       | `{"type":"string","minLength":1}`                                                        |
+| `query_response_interval`    | No       | `{"type":"string","minLength":1}`                                                        |
+| `robustness`                 | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`                              |
+| `interface`                  | Yes      | Interface name `{"type":"string"}`                                                       |
+| `upstream`                   | No       | true = upstream (toward source), false = downstream `{"default":false,"type":"boolean"}` |
+| `alternative_subnets`        | No       | Comma list of source subnets, e.g. "10.0.0.0/8" `{"type":"string"}`                      |
+| `threshold`                  | No       | Minimum TTL to forward `{"type":"integer","minimum":0,"maximum":9007199254740991}`       |
+| `comment`                    | No       | `{"type":"string"}`                                                                      |
+| `disabled`                   | No       | `{"default":false,"type":"boolean"}`                                                     |
 
 ## update_igmp_proxy_interface
 
@@ -66,15 +72,19 @@ Add an interface to the IGMP proxy configuration (`/routing igmp-proxy interface
 
 Update an existing IGMP proxy interface entry by name (`/routing igmp-proxy interface set [find interface=...]`). Modifies the upstream/downstream role, alternative subnets, TTL threshold, comment, or disabled state of the named interface. For adding a new interface use `add_igmp_proxy_interface`; to toggle only the enabled state use `set_igmp_proxy_interface_enabled`. Returns updated interface detail on success.
 
-| Parameter             | Required | Definition                                                                                                                                                                                                                                                   |
-| --------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `unset`               | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
-| `interface`           | Yes      | Existing IGMP-proxy interface name `{"type":"string"}`                                                                                                                                                                                                       |
-| `upstream`            | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
-| `alternative_subnets` | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `threshold`           | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                                                                                                                                  |
-| `comment`             | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `disabled`            | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| Parameter                    | Required | Definition                                                                                                                                                                                                                                                   |
+| ---------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `last_member_query_interval` | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `query_interval`             | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `query_response_interval`    | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `robustness`                 | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                                                                                                                                                                                  |
+| `unset`                      | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
+| `interface`                  | Yes      | Existing IGMP-proxy interface name `{"type":"string"}`                                                                                                                                                                                                       |
+| `upstream`                   | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `alternative_subnets`        | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `threshold`                  | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                                                                                                                                  |
+| `comment`                    | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `disabled`                   | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 
 ## remove_igmp_proxy_interface
 

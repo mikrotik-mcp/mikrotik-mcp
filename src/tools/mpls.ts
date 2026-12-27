@@ -1,12 +1,15 @@
 /** MPLS & LDP & Traffic Engineering — `/mpls`. */
 import { rowOperation } from "./_row-operation";
 import { isRouterOS6 } from "../core/routeros-v6";
+import { redactSecrets } from "../utils/redact-secrets";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
 import { mtuBytes, unsetProperties } from "../core/schema";
+
+const LdpFamilies = z.enum(["ip", "ipv6", "ip,ipv6", "ipv6,ip"]);
 
 export const mplsTools: ToolModule = [
   // ── MPLS Interfaces — `/mpls interface` ──────────────────────────────────
@@ -29,6 +32,8 @@ export const mplsTools: ToolModule = [
     annotations: WRITE,
     description: "Enables MPLS on an interface (`/mpls interface add`) with a specified MPLS MTU.",
     inputSchema: {
+      input: z.boolean().optional(),
+
       interface: z.string().describe("Interface name or 'all'"),
       mpls_mtu: mtuBytes().default(1508).describe("MPLS MTU in bytes (default: 1508)"),
       comment: z.string().optional(),
@@ -39,6 +44,7 @@ export const mplsTools: ToolModule = [
       const cmd = new Cmd("/mpls interface add")
         .set("interface", a.interface)
         .set("mpls-mtu", a.mpls_mtu)
+        .bool("input", a.input)
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)
         .build();
@@ -97,7 +103,7 @@ export const mplsTools: ToolModule = [
         const neighbors = await executeMikrotikCommand("/mpls ldp neighbor print detail", ctx);
         parts.push(`MPLS LDP NEIGHBORS:\n\n${isEmpty(neighbors) ? "(none)" : neighbors}`);
       }
-      return parts.join("\n\n");
+      return redactSecrets(parts.join("\n\n"));
     },
   }),
 
@@ -108,12 +114,16 @@ export const mplsTools: ToolModule = [
     description:
       "Creates an MPLS LDP instance (`/mpls ldp add`) on RouterOS v7 with LSR ID and transport addresses.",
     inputSchema: {
+      tcp_md5_key: z.string().trim().min(1).optional(),
+      distribute_for_default: z.boolean().optional(),
+      loop_detect: z.boolean().optional(),
+      use_explicit_null: z.boolean().optional(),
+      hop_limit: z.number().int().min(0).optional(),
+      path_vector_limit: z.number().int().min(0).optional(),
+
       lsr_id: z.string().describe("LDP Router ID (typically loopback IPv4)"),
       transport_addresses: z.string().describe("Transport IP address(es), e.g. loopback IP"),
-      af: z
-        .enum(["ip", "ipv6", "ip,ipv6", "ipv6,ip"])
-        .default("ip")
-        .describe("LDP address families (afi)"),
+      af: LdpFamilies.default("ip").describe("LDP address families (afi)"),
       vrf: z.string().optional(),
       preferred_afi: z.enum(["ip", "ipv6"]).optional(),
       preferred_path: z.enum(["ip", "ipv6"]).optional().describe("Alias for preferred_afi"),
@@ -130,16 +140,23 @@ export const mplsTools: ToolModule = [
         .set("afi", a.af)
         .opt("vrf", a.vrf)
         .opt("preferred-afi", a.preferred_afi ?? a.preferred_path)
+        .opt("tcp-md5-key", a.tcp_md5_key)
+        .bool("distribute-for-default", a.distribute_for_default)
+        .bool("loop-detect", a.loop_detect)
+        .bool("use-explicit-null", a.use_explicit_null)
+        .opt("hop-limit", a.hop_limit)
+        .opt("path-vector-limit", a.path_vector_limit)
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)
         .build();
       const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to create MPLS LDP instance: ${result}`;
+      if (looksLikeError(result))
+        return `Failed to create MPLS LDP instance: ${redactSecrets(result)}`;
       const details = await executeMikrotikCommand(
         (await isRouterOS6(ctx)) ? "/mpls ldp print" : "/mpls ldp print detail",
         ctx,
       );
-      return `MPLS LDP instance created successfully:\n\n${details}`;
+      return `MPLS LDP instance created successfully:\n\n${redactSecrets(details)}`;
     },
   }),
 
@@ -149,6 +166,9 @@ export const mplsTools: ToolModule = [
     annotations: WRITE,
     description: "Adds an interface to LDP discovery (`/mpls ldp interface add`).",
     inputSchema: {
+      transport_addresses: z.string().trim().min(1).optional(),
+      afi: LdpFamilies.optional(),
+
       interface: z.string().describe("Interface name"),
       accept_dynamic_neighbors: z.boolean().default(true),
       hello_interval: z.string().optional(),
@@ -163,6 +183,8 @@ export const mplsTools: ToolModule = [
         .bool("accept-dynamic-neighbors", a.accept_dynamic_neighbors)
         .opt("hello-interval", a.hello_interval)
         .opt("hold-time", a.hold_time)
+        .opt("transport-addresses", a.transport_addresses)
+        .opt("afi", a.afi)
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)
         .build();

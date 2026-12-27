@@ -167,48 +167,54 @@ Read one exact, unique container by stable id, name or exact tag; rejects ambigu
 
 Create one container after approved prerequisite, image/storage and network review. Requires exactly one image source, a unique name, VETH and dedicated root_dir. No package installation, device-mode, NAT or firewall changes are implicit. Use supported image-save archives; no blanket single-layer restriction. Explicit legacy envlist/mounts aliases are available; inspect target syntax before writing. Returns a pending extraction request, not a healthy deployment; poll before starting.
 
-| Parameter                    | Required | Definition                                                                                           |
-| ---------------------------- | -------- | ---------------------------------------------------------------------------------------------------- |
-| `labels`                     | No       | RouterOS key=value container labels, without secrets `{"type":"string","minLength":1}`               |
-| `restart_policy`             | No       | `{"type":"string","enum":["no","on-failure","always"]}`                                              |
-| `restart_interval`           | No       | `{"type":"string","minLength":1}`                                                                    |
-| `restart_max_count`          | No       | `{"type":"integer","minimum":0,"maximum":4294967295}`                                                |
-| `healthcheck_interval`       | No       | `{"type":"string","minLength":1}`                                                                    |
-| `healthcheck_retries`        | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                     |
-| `healthcheck_timeout`        | No       | `{"type":"string","minLength":1}`                                                                    |
-| `healthcheck_start_interval` | No       | `{"type":"string","minLength":1}`                                                                    |
-| `healthcheck_start_period`   | No       | `{"type":"string","minLength":1}`                                                                    |
-| `stop_on_unhealthy`          | No       | `{"type":"boolean"}`                                                                                 |
-| `shm_size`                   | No       | `{"type":"string","minLength":1}`                                                                    |
-| `swap_max`                   | No       | `{"type":"string","minLength":1}`                                                                    |
-| `check_certificate`          | No       | `{"type":"boolean"}`                                                                                 |
-| `stop_time`                  | No       | `{"type":"string","minLength":1}`                                                                    |
-| `interface`                  | Yes      | Previously configured VETH `{"type":"string","minLength":1}`                                         |
-| `layer_dir`                  | No       | Layer directory for this container only `{"type":"string","minLength":1}`                            |
-| `root_dir`                   | Yes      | Dedicated root path on verified storage `{"type":"string","minLength":1}`                            |
-| `env`                        | No       | Sensitive inline environment; verify support on the target `{"type":"string"}`                       |
-| `envlists`                   | No       | Current CLI named environment lists `{"type":"string"}`                                              |
-| `envlist`                    | No       | Legacy singular envlist; exclusive with envlists `{"type":"string"}`                                 |
-| `mount`                      | No       | Inline mount expression supported by the target; not Docker syntax `{"type":"string"}`               |
-| `mountlists`                 | No       | Current CLI named mount lists `{"type":"string"}`                                                    |
-| `mounts`                     | No       | Legacy mounts reference; exclusive with mountlists `{"type":"string"}`                               |
-| `cmd`                        | No       | Command override; may contain secrets `{"type":"string"}`                                            |
-| `entrypoint`                 | No       | Entrypoint override; may contain secrets `{"type":"string"}`                                         |
-| `workdir`                    | No       | `{"type":"string"}`                                                                                  |
-| `hostname`                   | No       | `{"type":"string"}`                                                                                  |
-| `dns`                        | No       | `{"type":"string"}`                                                                                  |
-| `user`                       | No       | `{"type":"string"}`                                                                                  |
-| `stop_signal`                | No       | `{"type":"string"}`                                                                                  |
-| `devices`                    | No       | Device passthrough; extra privilege requires explicit review `{"type":"string"}`                     |
-| `cpu_list`                   | No       | `{"type":"string"}`                                                                                  |
-| `memory_high`                | No       | Soft memory pressure threshold, not a hard cap `{"type":"string"}`                                   |
-| `memory_max`                 | No       | Hard memory limit only where supported; can terminate processes `{"type":"string"}`                  |
-| `logging`                    | No       | `{"type":"boolean"}`                                                                                 |
-| `start_on_boot`              | No       | `{"type":"boolean"}`                                                                                 |
-| `comment`                    | No       | `{"type":"string"}`                                                                                  |
-| `name`                       | Yes      | Unique name for read-back and ambiguous-write recovery `{"type":"string","minLength":1}`             |
-| `remote_image`               | No       | Reviewed architecture-compatible image with pinned version/digest `{"type":"string","minLength":1}`  |
-| `file`                       | No       | Uploaded Docker/Podman saved image archive supported by the target `{"type":"string","minLength":1}` |
+| Parameter                    | Required | Definition                                                                                            |
+| ---------------------------- | -------- | ----------------------------------------------------------------------------------------------------- |
+| `domain_name`                | No       | `{"type":"string","minLength":1}`                                                                     |
+| `hosts`                      | No       | Container host entries in host=ip format `{"type":"string","minLength":1}`                            |
+| `tmpfs`                      | No       | Temporary mounts in size@dir format, e.g. 64M@/tmp `{"type":"string","minLength":1}`                  |
+| `ignore_remote_image_change` | No       | `{"type":"boolean"}`                                                                                  |
+| `healthcheck_cmd`            | No       | Override the image healthcheck command. Use only a trusted command. `{"type":"string","minLength":1}` |
+| `shell`                      | No       | Container shell override used when running commands `{"type":"string","minLength":1}`                 |
+| `labels`                     | No       | RouterOS key=value container labels, without secrets `{"type":"string","minLength":1}`                |
+| `restart_policy`             | No       | `{"type":"string","enum":["no","on-failure","always"]}`                                               |
+| `restart_interval`           | No       | `{"type":"string","minLength":1}`                                                                     |
+| `restart_max_count`          | No       | `{"type":"integer","minimum":0,"maximum":4294967295}`                                                 |
+| `healthcheck_interval`       | No       | `{"type":"string","minLength":1}`                                                                     |
+| `healthcheck_retries`        | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                      |
+| `healthcheck_timeout`        | No       | `{"type":"string","minLength":1}`                                                                     |
+| `healthcheck_start_interval` | No       | `{"type":"string","minLength":1}`                                                                     |
+| `healthcheck_start_period`   | No       | `{"type":"string","minLength":1}`                                                                     |
+| `stop_on_unhealthy`          | No       | `{"type":"boolean"}`                                                                                  |
+| `shm_size`                   | No       | `{"type":"string","minLength":1}`                                                                     |
+| `swap_max`                   | No       | `{"type":"string","minLength":1}`                                                                     |
+| `check_certificate`          | No       | `{"type":"boolean"}`                                                                                  |
+| `stop_time`                  | No       | `{"type":"string","minLength":1}`                                                                     |
+| `interface`                  | Yes      | Previously configured VETH `{"type":"string","minLength":1}`                                          |
+| `layer_dir`                  | No       | Layer directory for this container only `{"type":"string","minLength":1}`                             |
+| `root_dir`                   | Yes      | Dedicated root path on verified storage `{"type":"string","minLength":1}`                             |
+| `env`                        | No       | Sensitive inline environment; verify support on the target `{"type":"string"}`                        |
+| `envlists`                   | No       | Current CLI named environment lists `{"type":"string"}`                                               |
+| `envlist`                    | No       | Legacy singular envlist; exclusive with envlists `{"type":"string"}`                                  |
+| `mount`                      | No       | Inline mount expression supported by the target; not Docker syntax `{"type":"string"}`                |
+| `mountlists`                 | No       | Current CLI named mount lists `{"type":"string"}`                                                     |
+| `mounts`                     | No       | Legacy mounts reference; exclusive with mountlists `{"type":"string"}`                                |
+| `cmd`                        | No       | Command override; may contain secrets `{"type":"string"}`                                             |
+| `entrypoint`                 | No       | Entrypoint override; may contain secrets `{"type":"string"}`                                          |
+| `workdir`                    | No       | `{"type":"string"}`                                                                                   |
+| `hostname`                   | No       | `{"type":"string"}`                                                                                   |
+| `dns`                        | No       | `{"type":"string"}`                                                                                   |
+| `user`                       | No       | `{"type":"string"}`                                                                                   |
+| `stop_signal`                | No       | `{"type":"string"}`                                                                                   |
+| `devices`                    | No       | Device passthrough; extra privilege requires explicit review `{"type":"string"}`                      |
+| `cpu_list`                   | No       | `{"type":"string"}`                                                                                   |
+| `memory_high`                | No       | Soft memory pressure threshold, not a hard cap `{"type":"string"}`                                    |
+| `memory_max`                 | No       | Hard memory limit only where supported; can terminate processes `{"type":"string"}`                   |
+| `logging`                    | No       | `{"type":"boolean"}`                                                                                  |
+| `start_on_boot`              | No       | `{"type":"boolean"}`                                                                                  |
+| `comment`                    | No       | `{"type":"string"}`                                                                                   |
+| `name`                       | Yes      | Unique name for read-back and ambiguous-write recovery `{"type":"string","minLength":1}`              |
+| `remote_image`               | No       | Reviewed architecture-compatible image with pinned version/digest `{"type":"string","minLength":1}`   |
+| `file`                       | No       | Uploaded Docker/Podman saved image archive supported by the target `{"type":"string","minLength":1}`  |
 
 ## update_container
 
@@ -218,6 +224,12 @@ Update exactly one container. Runtime settings require positive fully-stopped ev
 
 | Parameter                    | Required | Definition                                                                                              |
 | ---------------------------- | -------- | ------------------------------------------------------------------------------------------------------- |
+| `domain_name`                | No       | `{"type":"string","minLength":1}`                                                                       |
+| `hosts`                      | No       | Container host entries in host=ip format `{"type":"string","minLength":1}`                              |
+| `tmpfs`                      | No       | Temporary mounts in size@dir format, e.g. 64M@/tmp `{"type":"string","minLength":1}`                    |
+| `ignore_remote_image_change` | No       | `{"type":"boolean"}`                                                                                    |
+| `healthcheck_cmd`            | No       | Override the image healthcheck command. Use only a trusted command. `{"type":"string","minLength":1}`   |
+| `shell`                      | No       | Container shell override used when running commands `{"type":"string","minLength":1}`                   |
 | `labels`                     | No       | RouterOS key=value container labels, without secrets `{"type":"string","minLength":1}`                  |
 | `restart_policy`             | No       | `{"type":"string","enum":["no","on-failure","always"]}`                                                 |
 | `restart_interval`           | No       | `{"type":"string","minLength":1}`                                                                       |
@@ -323,6 +335,8 @@ Update router-wide registry/extraction/storage/memory settings and read back. Us
 
 | Parameter      | Required | Definition                                                                  |
 | -------------- | -------- | --------------------------------------------------------------------------- |
+| `memory_max`   | No       | `{"type":"string","minLength":1}`                                           |
+| `swap_max`     | No       | `{"type":"string","minLength":1}`                                           |
 | `registry_url` | No       | `{"type":"string"}`                                                         |
 | `tmpdir`       | No       | `{"type":"string"}`                                                         |
 | `layer_dir`    | No       | `{"type":"string"}`                                                         |

@@ -3,6 +3,33 @@
   "title": "add_container",
   "type": "object",
   "properties": {
+    "domain_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "hosts": {
+      "description": "Container host entries in host=ip format",
+      "type": "string",
+      "minLength": 1
+    },
+    "tmpfs": {
+      "description": "Temporary mounts in size@dir format, e.g. 64M@/tmp",
+      "type": "string",
+      "minLength": 1
+    },
+    "ignore_remote_image_change": {
+      "type": "boolean"
+    },
+    "healthcheck_cmd": {
+      "description": "Override the image healthcheck command. Use only a trusted command.",
+      "type": "string",
+      "minLength": 1
+    },
+    "shell": {
+      "description": "Container shell override used when running commands",
+      "type": "string",
+      "minLength": 1
+    },
     "labels": {
       "description": "RouterOS key=value container labels, without secrets",
       "type": "string",

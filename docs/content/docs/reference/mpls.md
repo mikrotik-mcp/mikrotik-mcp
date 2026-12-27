@@ -33,6 +33,7 @@ Enables MPLS on an interface (`/mpls interface add`) with a specified MPLS MTU.
 
 | Parameter   | Required | Definition                                                                                         |
 | ----------- | -------- | -------------------------------------------------------------------------------------------------- |
+| `input`     | No       | `{"type":"boolean"}`                                                                               |
 | `interface` | Yes      | Interface name or 'all' `{"type":"string"}`                                                        |
 | `mpls_mtu`  | No       | MPLS MTU in bytes (default: 1508) `{"default":1508,"type":"integer","minimum":68,"maximum":65535}` |
 | `comment`   | No       | `{"type":"string"}`                                                                                |
@@ -64,16 +65,22 @@ Inspects MPLS LDP configuration and live neighbor state (`/mpls ldp print detail
 
 Creates an MPLS LDP instance (`/mpls ldp add`) on RouterOS v7 with LSR ID and transport addresses.
 
-| Parameter             | Required | Definition                                                                                             |
-| --------------------- | -------- | ------------------------------------------------------------------------------------------------------ |
-| `lsr_id`              | Yes      | LDP Router ID (typically loopback IPv4) `{"type":"string"}`                                            |
-| `transport_addresses` | Yes      | Transport IP address(es), e.g. loopback IP `{"type":"string"}`                                         |
-| `af`                  | No       | LDP address families (afi) `{"default":"ip","type":"string","enum":["ip","ipv6","ip,ipv6","ipv6,ip"]}` |
-| `vrf`                 | No       | `{"type":"string"}`                                                                                    |
-| `preferred_afi`       | No       | `{"type":"string","enum":["ip","ipv6"]}`                                                               |
-| `preferred_path`      | No       | Alias for preferred_afi `{"type":"string","enum":["ip","ipv6"]}`                                       |
-| `comment`             | No       | `{"type":"string"}`                                                                                    |
-| `disabled`            | No       | `{"default":false,"type":"boolean"}`                                                                   |
+| Parameter                | Required | Definition                                                                                             |
+| ------------------------ | -------- | ------------------------------------------------------------------------------------------------------ |
+| `tcp_md5_key`            | No       | `{"type":"string","minLength":1}`                                                                      |
+| `distribute_for_default` | No       | `{"type":"boolean"}`                                                                                   |
+| `loop_detect`            | No       | `{"type":"boolean"}`                                                                                   |
+| `use_explicit_null`      | No       | `{"type":"boolean"}`                                                                                   |
+| `hop_limit`              | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                            |
+| `path_vector_limit`      | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                            |
+| `lsr_id`                 | Yes      | LDP Router ID (typically loopback IPv4) `{"type":"string"}`                                            |
+| `transport_addresses`    | Yes      | Transport IP address(es), e.g. loopback IP `{"type":"string"}`                                         |
+| `af`                     | No       | LDP address families (afi) `{"default":"ip","type":"string","enum":["ip","ipv6","ip,ipv6","ipv6,ip"]}` |
+| `vrf`                    | No       | `{"type":"string"}`                                                                                    |
+| `preferred_afi`          | No       | `{"type":"string","enum":["ip","ipv6"]}`                                                               |
+| `preferred_path`         | No       | Alias for preferred_afi `{"type":"string","enum":["ip","ipv6"]}`                                       |
+| `comment`                | No       | `{"type":"string"}`                                                                                    |
+| `disabled`               | No       | `{"default":false,"type":"boolean"}`                                                                   |
 
 ## add_mpls_ldp_interface
 
@@ -81,14 +88,16 @@ Creates an MPLS LDP instance (`/mpls ldp add`) on RouterOS v7 with LSR ID and tr
 
 Adds an interface to LDP discovery (`/mpls ldp interface add`).
 
-| Parameter                  | Required | Definition                           |
-| -------------------------- | -------- | ------------------------------------ |
-| `interface`                | Yes      | Interface name `{"type":"string"}`   |
-| `accept_dynamic_neighbors` | No       | `{"default":true,"type":"boolean"}`  |
-| `hello_interval`           | No       | `{"type":"string"}`                  |
-| `hold_time`                | No       | `{"type":"string"}`                  |
-| `comment`                  | No       | `{"type":"string"}`                  |
-| `disabled`                 | No       | `{"default":false,"type":"boolean"}` |
+| Parameter                  | Required | Definition                                                   |
+| -------------------------- | -------- | ------------------------------------------------------------ |
+| `transport_addresses`      | No       | `{"type":"string","minLength":1}`                            |
+| `afi`                      | No       | `{"type":"string","enum":["ip","ipv6","ip,ipv6","ipv6,ip"]}` |
+| `interface`                | Yes      | Interface name `{"type":"string"}`                           |
+| `accept_dynamic_neighbors` | No       | `{"default":true,"type":"boolean"}`                          |
+| `hello_interval`           | No       | `{"type":"string"}`                                          |
+| `hold_time`                | No       | `{"type":"string"}`                                          |
+| `comment`                  | No       | `{"type":"string"}`                                          |
+| `disabled`                 | No       | `{"default":false,"type":"boolean"}`                         |
 
 ## get_mpls_forwarding_table
 

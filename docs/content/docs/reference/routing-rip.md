@@ -57,6 +57,7 @@ Modify an existing RIP process instance (`/routing rip instance set`) identified
 
 | Parameter           | Required | Definition                                                                                                                                                                                                                                                   |
 | ------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `vrf`               | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
 | `unset`             | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
 | `name`              | Yes      | Existing RIP instance name `{"type":"string"}`                                                                                                                                                                                                               |
 | `afi`               | No       | `{"type":"string","enum":["ip","ipv6"]}`                                                                                                                                                                                                                     |
@@ -97,16 +98,21 @@ No tool-specific parameters.
 
 Bind interfaces to a RIP instance (`/routing rip interface-template add`) so they participate in RIP route advertisement. The `instance` must already exist — create it first with add_rip_instance. `passive=true` suppresses outbound RIP updates while still receiving; `key_chain` names a /routing key-chain for MD5 authentication. For static unicast neighbors on non-broadcast links use add_rip_static_neighbor instead. Returns the new template's .id. Requires RouterOS v7 with the routing package.
 
-| Parameter        | Required | Definition                                                |
-| ---------------- | -------- | --------------------------------------------------------- |
-| `instance`       | Yes      | RIP instance name `{"type":"string"}`                     |
-| `interfaces`     | Yes      | Interface or interface-list name `{"type":"string"}`      |
-| `passive`        | No       | `{"type":"boolean"}`                                      |
-| `split_horizon`  | No       | Enable split-horizon loop prevention `{"type":"boolean"}` |
-| `poison_reverse` | No       | Advertise back with infinite metric `{"type":"boolean"}`  |
-| `key_chain`      | No       | Key-chain name for authentication `{"type":"string"}`     |
-| `comment`        | No       | `{"type":"string"}`                                       |
-| `disabled`       | No       | `{"default":false,"type":"boolean"}`                      |
+| Parameter          | Required | Definition                                                                                         |
+| ------------------ | -------- | -------------------------------------------------------------------------------------------------- |
+| `source_addresses` | No       | `{"type":"string","minLength":1}`                                                                  |
+| `use_bfd`          | No       | `{"type":"boolean"}`                                                                               |
+| `cost`             | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                        |
+| `password`         | No       | Plain-text RIP authentication. The password travels unencrypted. `{"type":"string","minLength":1}` |
+| `instance`         | Yes      | RIP instance name `{"type":"string"}`                                                              |
+| `interfaces`       | Yes      | Interface or interface-list name `{"type":"string"}`                                               |
+| `mode`             | No       | `{"type":"string","enum":["passive","strict"]}`                                                    |
+| `passive`          | No       | `{"type":"boolean"}`                                                                               |
+| `split_horizon`    | No       | Enable split-horizon loop prevention `{"type":"boolean"}`                                          |
+| `poison_reverse`   | No       | Advertise back with infinite metric `{"type":"boolean"}`                                           |
+| `key_chain`        | No       | Key-chain name for authentication `{"type":"string"}`                                              |
+| `comment`          | No       | `{"type":"string"}`                                                                                |
+| `disabled`         | No       | `{"default":false,"type":"boolean"}`                                                               |
 
 ## remove_rip_interface_template
 

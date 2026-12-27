@@ -3,6 +3,35 @@
   "title": "add_iot_mqtt_broker",
   "type": "object",
   "properties": {
+    "certificate": {
+      "type": "string",
+      "minLength": 1
+    },
+    "will_topic": {
+      "type": "string",
+      "minLength": 1
+    },
+    "will_retain": {
+      "type": "boolean"
+    },
+    "will_message": {
+      "type": "string"
+    },
+    "will_qos": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2
+    },
+    "keep_alive": {
+      "type": "integer",
+      "minimum": 30,
+      "maximum": 64800
+    },
+    "parallel_scripts_limit": {
+      "type": "integer",
+      "minimum": 3,
+      "maximum": 1000
+    },
     "name": {
       "type": "string"
     },

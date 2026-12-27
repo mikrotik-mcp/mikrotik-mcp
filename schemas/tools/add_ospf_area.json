@@ -3,6 +3,10 @@
   "title": "add_ospf_area",
   "type": "object",
   "properties": {
+    "nssa_translator": {
+      "type": "string",
+      "enum": ["candidate", "no", "yes"]
+    },
     "name": {
       "type": "string",
       "description": "Unique area name"

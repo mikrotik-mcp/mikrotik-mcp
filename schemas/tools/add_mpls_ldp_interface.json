@@ -3,6 +3,14 @@
   "title": "add_mpls_ldp_interface",
   "type": "object",
   "properties": {
+    "transport_addresses": {
+      "type": "string",
+      "minLength": 1
+    },
+    "afi": {
+      "type": "string",
+      "enum": ["ip", "ipv6", "ip,ipv6", "ipv6,ip"]
+    },
     "interface": {
       "type": "string",
       "description": "Interface name"

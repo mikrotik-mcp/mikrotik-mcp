@@ -52,7 +52,21 @@ export const routingBfdTools: ToolModule = [
       "(detection time ≈ interval × multiplier). To view existing configurations use `list_bfd_configurations`; " +
       "to see live session state use `list_bfd_sessions`. Returns the new entry's `.id`.",
     inputSchema: {
-      interfaces: z.string().describe("Interface or interface-list name BFD runs on"),
+      address_list: z.string().trim().min(1).optional(),
+      addresses: z.string().trim().min(1).optional(),
+      keyring: z
+        .string()
+        .trim()
+        .min(1)
+        .describe("Keyring name on builds supporting BFD authentication (7.26 manual)")
+        .optional(),
+
+      interfaces: z
+        .string()
+        .trim()
+        .min(1)
+        .optional()
+        .describe("Interface or interface-list name BFD runs on"),
       vrf: z.string().optional().describe("VRF (default 'main')"),
       min_rx: z.string().optional().describe('Desired min RX interval, e.g. "200ms"'),
       min_tx: z.string().optional().describe('Desired min TX interval, e.g. "200ms"'),
@@ -69,10 +83,17 @@ export const routingBfdTools: ToolModule = [
     },
     async handler(a, ctx) {
       const legacy = await isRouterOS6(ctx);
+      if (legacy && (a.addresses || a.address_list || a.keyring))
+        return "Error: BFD address selectors and keyrings require RouterOS 7.";
       const menu = legacy ? "/routing bfd interface" : "/routing bfd configuration";
-      ctx.info(`Adding BFD configuration for ${a.interfaces}`);
+      if (!a.interfaces && !a.addresses && !a.address_list)
+        return "Error: Specify interfaces, addresses or address_list for BFD.";
+      ctx.info("Adding BFD configuration");
       const cmd = new Cmd(`${menu} add`)
-        .set(legacy ? "interface" : "interfaces", a.interfaces)
+        .opt(legacy ? "interface" : "interfaces", a.interfaces)
+        .opt("address-list", a.address_list)
+        .opt("addresses", a.addresses)
+        .opt("keyring", a.keyring)
         .opt("vrf", a.vrf)
         .opt("min-rx", a.min_rx)
         .opt("min-tx", a.min_tx)
@@ -100,6 +121,15 @@ export const routingBfdTools: ToolModule = [
       '(e.g. "200ms"), `multiplier`, `comment`, or `disabled` state. To toggle enabled state only use ' +
       "`set_bfd_configuration_enabled`. Returns the updated entry's full detail.",
     inputSchema: {
+      address_list: z.string().trim().min(1).optional(),
+      addresses: z.string().trim().min(1).optional(),
+      keyring: z
+        .string()
+        .trim()
+        .min(1)
+        .describe("Keyring name on builds supporting BFD authentication (7.26 manual)")
+        .optional(),
+
       unset: unsetProperties,
       config_id: z.string().describe('Configuration id, e.g. "*1"'),
       interfaces: z.string().optional(),
@@ -113,11 +143,16 @@ export const routingBfdTools: ToolModule = [
     },
     async handler(a, ctx) {
       const legacy = await isRouterOS6(ctx);
+      if (legacy && (a.addresses || a.address_list || a.keyring))
+        return "Error: BFD address selectors and keyrings require RouterOS 7.";
       const menu = legacy ? "/routing bfd interface" : "/routing bfd configuration";
       ctx.info(`Updating BFD configuration ${a.config_id}`);
       const base = `${menu} set ${quoteValue(a.config_id)}`;
       const cmd = new Cmd(base)
         .opt(legacy ? "interface" : "interfaces", a.interfaces)
+        .opt("address-list", a.address_list)
+        .opt("addresses", a.addresses)
+        .opt("keyring", a.keyring)
         .opt("vrf", a.vrf)
         .opt("min-rx", a.min_rx)
         .opt("min-tx", a.min_tx)

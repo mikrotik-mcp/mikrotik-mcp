@@ -3,6 +3,9 @@
   "title": "add_logging_action",
   "type": "object",
   "properties": {
+    "comment": {
+      "type": "string"
+    },
     "remote_protocol": {
       "type": "string",
       "enum": ["udp", "tcp", "tls"]
@@ -38,7 +41,7 @@
     },
     "target": {
       "type": "string",
-      "enum": ["memory", "disk", "echo", "remote", "email"],
+      "enum": ["memory", "disk", "echo", "remote", "email", "cmr"],
       "description": "Where log messages are written"
     },
     "remote": {
@@ -46,7 +49,7 @@
       "type": "string"
     },
     "remote_port": {
-      "description": "Remote syslog UDP port",
+      "description": "Remote log server port",
       "type": "integer",
       "minimum": 1,
       "maximum": 65535
@@ -66,8 +69,9 @@
       "type": "string"
     },
     "syslog_time_format": {
-      "description": "Syslog timestamp format, e.g. 'bsd' or 'iso8601'",
-      "type": "string"
+      "description": "Syslog timestamp format, bsd-syslog or iso8601. Accepts bsd as an alias.",
+      "type": "string",
+      "enum": ["bsd", "bsd-syslog", "iso8601"]
     },
     "disk_file_name": {
       "description": "File name for target=disk",

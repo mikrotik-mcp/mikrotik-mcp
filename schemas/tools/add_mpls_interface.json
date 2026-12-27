@@ -3,6 +3,9 @@
   "title": "add_mpls_interface",
   "type": "object",
   "properties": {
+    "input": {
+      "type": "boolean"
+    },
     "interface": {
       "type": "string",
       "description": "Interface name or 'all'"

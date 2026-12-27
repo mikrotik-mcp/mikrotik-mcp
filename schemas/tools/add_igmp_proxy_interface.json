@@ -3,6 +3,23 @@
   "title": "add_igmp_proxy_interface",
   "type": "object",
   "properties": {
+    "last_member_query_interval": {
+      "type": "string",
+      "minLength": 1
+    },
+    "query_interval": {
+      "type": "string",
+      "minLength": 1
+    },
+    "query_response_interval": {
+      "type": "string",
+      "minLength": 1
+    },
+    "robustness": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
     "interface": {
       "type": "string",
       "description": "Interface name"

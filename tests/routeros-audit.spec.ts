@@ -567,15 +567,32 @@ test("add_container builds the requested command", async () => {
     name: "one",
     remote_image: "lab:1",
     restart_policy: "on-failure",
+    hosts: "router=192.0.2.1",
+    ignore_remote_image_change: false,
+    tmpfs: "64M@/tmp",
     stop_on_unhealthy: false,
   });
   expect(issued()).toContain("restart-policy=on-failure");
+  expect(issued()).toContain("ignore-remote-image-change=no");
+  expect(issued()).toContain("64M@/tmp");
   expect(issued()).toContain("stop-on-unhealthy=no");
 });
 
 test("update_container builds the requested command", async () => {
   command.mockResolvedValueOnce("1\n*A").mockResolvedValueOnce("confirmed-stopped");
-  await run("update_container", { id: "*A", healthcheck_retries: 5, shm_size: "32M" });
+  command
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce(
+      'healthcheck-cmd="private-command" healthcheck-status="good, private-result"',
+    );
+  const result = await run("update_container", {
+    id: "*A",
+    healthcheck_retries: 5,
+    shm_size: "32M",
+    healthcheck_cmd: "private-command",
+  });
+  expect(result).not.toContain("private-");
+  expect(issued()).toContain("healthcheck-cmd=private-command");
   expect(issued()).toContain("healthcheck-retries=5");
   expect(issued()).toContain("shm-size=32M");
 });
@@ -1171,4 +1188,83 @@ test("both special login names read the same bindings", async () => {
     "/special-login print detail",
     "/special-login print detail",
   ]);
+});
+
+test("MQTT validates broker limits and redacts last will payloads and credentials", async () => {
+  const base = { name: "lab", address: "192.0.2.1" };
+  for (const invalid of [
+    { keep_alive: 29 },
+    { keep_alive: 64801 },
+    { parallel_scripts_limit: 2 },
+    { parallel_scripts_limit: 1001 },
+    { will_qos: 3 },
+  ])
+    expect(() => parse("add_iot_mqtt_broker", { ...base, ...invalid })).toThrow();
+  command
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce('name=lab password="private-password" will-message="private-message"');
+  const result = await run("add_iot_mqtt_broker", {
+    ...base,
+    keep_alive: 30,
+    parallel_scripts_limit: 3,
+    will_topic: "status",
+    will_qos: 0,
+    will_retain: false,
+    will_message: "private-message",
+  });
+  expect(issued()).toContain("will-retain=no");
+  expect(issued()).toContain("will-qos=0");
+  expect(issued()).toContain("will-message=private-message");
+  expect(result).not.toContain("private-");
+  expect(JSON.stringify(redact({ will_message: "private-message" }))).not.toContain("private-");
+});
+
+test("LDP authentication keys are only present in the actual command", async () => {
+  const secret = "fixture-sensitive";
+  const output = 'tcp-md5-key="fixture-sensitive"';
+  command.mockResolvedValueOnce("").mockResolvedValueOnce(output);
+  const result = await run("create_mpls_ldp_instance", {
+    lsr_id: "192.0.2.1",
+    transport_addresses: "192.0.2.1",
+    tcp_md5_key: secret,
+    loop_detect: false,
+    use_explicit_null: true,
+  });
+  expect(issued()).toContain(`tcp-md5-key=${secret}`);
+  expect(issued()).toContain("loop-detect=no");
+  expect(result).not.toContain(secret);
+  expect(redactAuditText(output)).not.toContain(secret);
+  expect(JSON.stringify(redact({ tcp_md5_key: secret }))).not.toContain(secret);
+});
+
+test("BFD matches address ranges without requiring an interface", async () => {
+  await run("add_bfd_configuration", {});
+  expect(command).not.toHaveBeenCalled();
+  await run("add_bfd_configuration", {
+    addresses: "192.0.2.0/24",
+    keyring: "peers",
+    forbid_bfd: false,
+  });
+  expect(issued()).toContain("addresses=192.0.2.0/24");
+  expect(issued()).toContain("keyring=peers");
+  expect(issued()).not.toContain("interfaces=");
+});
+
+test("RIP accepts the passive alias and rejects conflicting or unavailable settings", async () => {
+  const template = { instance: "core", interfaces: "ether1" };
+  await run("add_rip_interface_template", { ...template, mode: "strict", passive: true });
+  await run("add_rip_interface_template", { ...template, comment: "unsupported" });
+  await run("update_igmp_proxy_settings", { quick_leave: true });
+  await run("add_ospf_area", {
+    instance: "core",
+    area_id: "0.0.0.1",
+    name: "stub",
+    type: "stub",
+    nssa_translator: "yes",
+  });
+  expect(command).not.toHaveBeenCalled();
+  await run("add_rip_interface_template", { ...template, passive: true, use_bfd: false });
+  expect(issued()).toContain("mode=passive");
+  expect(issued()).not.toContain("passive=yes");
+  expect(issued()).toContain("use-bfd=no");
 });

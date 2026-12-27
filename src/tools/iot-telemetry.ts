@@ -8,6 +8,7 @@ import {
   defineTool,
 } from "../core/registry";
 import { isRouterOS6, isRouterOS725OrLater } from "../core/routeros-v6";
+import { redactSecrets } from "../utils/redact-secrets";
 import { z } from "zod";
 import { portNumber } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
@@ -25,7 +26,9 @@ export const iotTelemetryTools: ToolModule = [
     async handler(_a, ctx) {
       ctx.info("Listing /iot mqtt brokers");
       const result = await executeMikrotikCommand("/iot mqtt brokers print detail", ctx);
-      return isEmpty(result) ? "No MQTT brokers configured." : `IOT MQTT BROKERS:\n\n${result}`;
+      return isEmpty(result)
+        ? "No MQTT brokers configured."
+        : `IOT MQTT BROKERS:\n\n${redactSecrets(result)}`;
     },
   }),
 
@@ -36,6 +39,14 @@ export const iotTelemetryTools: ToolModule = [
     description:
       "Adds an MQTT broker connection (`/iot mqtt brokers add`) for IoT telemetry publishing.",
     inputSchema: {
+      certificate: z.string().trim().min(1).optional(),
+      will_topic: z.string().trim().min(1).optional(),
+      will_retain: z.boolean().optional(),
+      will_message: z.string().optional(),
+      will_qos: z.number().int().min(0).max(2).optional(),
+      keep_alive: z.number().int().min(30).max(64800).optional(),
+      parallel_scripts_limit: z.number().int().min(3).max(1000).optional(),
+
       name: z.string(),
       address: z.string().describe("Broker hostname or IP"),
       port: portNumber().default(1883),
@@ -59,15 +70,22 @@ export const iotTelemetryTools: ToolModule = [
         .bool("ssl", a.ssl)
         .bool("auto-connect", (await isRouterOS6(ctx)) ? undefined : a.auto_connect)
         .opt("client-id", a.client_id)
+        .opt("certificate", a.certificate)
+        .opt("will-topic", a.will_topic)
+        .bool("will-retain", a.will_retain)
+        .opt("will-message", a.will_message)
+        .opt("will-qos", a.will_qos)
+        .opt("keep-alive", a.keep_alive)
+        .opt("parallel-scripts-limit", a.parallel_scripts_limit)
         .opt("comment", a.comment)
         .build();
       const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to add MQTT broker: ${result}`;
+      if (looksLikeError(result)) return `Failed to add MQTT broker: ${redactSecrets(result)}`;
       const details = await executeMikrotikCommand(
         `/iot mqtt brokers print detail where name=${quoted(a.name)}`,
         ctx,
       );
-      return `MQTT broker added successfully:\n\n${details}`;
+      return `MQTT broker added successfully:\n\n${redactSecrets(details)}`;
     },
   }),
 

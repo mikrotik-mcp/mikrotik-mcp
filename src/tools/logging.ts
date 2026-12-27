@@ -19,6 +19,9 @@ export const systemLoggingTools: ToolModule = [
       " To inspect existing rules use `list_logging_rules`." +
       " Returns the created rule's detail.",
     inputSchema: {
+      regex: z.string().optional(),
+      comment: z.string().optional(),
+
       topics: z.string().describe('Comma-separated log topics, e.g. "info", "firewall,!debug"'),
       action: z.string().optional().describe("Logging action name (default 'memory')"),
       prefix: z.string().optional().describe("Text prepended to each matching log message"),
@@ -29,6 +32,8 @@ export const systemLoggingTools: ToolModule = [
       const cmd = new Cmd("/system logging add")
         .set("topics", a.topics)
         .opt("action", a.action)
+        .opt("regex", a.regex)
+        .opt("comment", a.comment)
         .opt("prefix", a.prefix)
         .flag("disabled", a.disabled)
         .build();
@@ -118,13 +123,15 @@ export const systemLoggingTools: ToolModule = [
     annotations: WRITE,
     description:
       "Creates a system logging action (`/system logging action add`) defining a physical log destination — the named target referenced by logging rules." +
-      " `target` selects the destination type: `memory` (in-RAM buffer), `disk` (file), `echo` (terminal), `remote` (UDP syslog server), or `email`." +
+      " `target` selects the destination type: `memory` (in-RAM buffer), `disk` (file), `echo` (terminal), `remote` (remote log server), `cmr`, or `email`." +
       " Target-specific parameters: `remote`/`remote_port`/`bsd_syslog`/`syslog_facility`/`syslog_severity` for remote syslog;" +
       " `disk_file_name`/`disk_lines_per_file` for disk; `memory_lines` for memory; `email_to` for email." +
       " Once created, reference this action by name in `add_logging_rule`." +
       " To list existing actions use `list_logging_actions`." +
       " Returns the created action's detail.",
     inputSchema: {
+      comment: z.string().optional(),
+
       remote_protocol: z.enum(["udp", "tcp", "tls"]).optional(),
       remote_log_format: z.enum(["default", "syslog", "cef"]).optional(),
       check_certificate: z.boolean().optional(),
@@ -136,10 +143,10 @@ export const systemLoggingTools: ToolModule = [
 
       name: z.string().describe("Name for the new logging action"),
       target: z
-        .enum(["memory", "disk", "echo", "remote", "email"])
+        .enum(["memory", "disk", "echo", "remote", "email", "cmr"])
         .describe("Where log messages are written"),
       remote: z.string().optional().describe("Remote syslog server address (target=remote)"),
-      remote_port: portNumber().optional().describe("Remote syslog UDP port"),
+      remote_port: portNumber().optional().describe("Remote log server port"),
       src_address: z
         .string()
         .optional()
@@ -148,9 +155,9 @@ export const systemLoggingTools: ToolModule = [
       syslog_facility: z.string().optional(),
       syslog_severity: z.string().optional(),
       syslog_time_format: z
-        .string()
+        .enum(["bsd", "bsd-syslog", "iso8601"])
         .optional()
-        .describe("Syslog timestamp format, e.g. 'bsd' or 'iso8601'"),
+        .describe("Syslog timestamp format, bsd-syslog or iso8601. Accepts bsd as an alias."),
       disk_file_name: z.string().optional().describe("File name for target=disk"),
       disk_lines_per_file: z.number().int().min(1).optional(),
       disk_file_count: z
@@ -202,7 +209,10 @@ export const systemLoggingTools: ToolModule = [
         .bool("bsd-syslog", modern ? undefined : a.bsd_syslog)
         .opt("syslog-facility", a.syslog_facility)
         .opt("syslog-severity", a.syslog_severity)
-        .opt("syslog-time-format", a.syslog_time_format)
+        .opt(
+          "syslog-time-format",
+          a.syslog_time_format === "bsd" ? "bsd-syslog" : a.syslog_time_format,
+        )
         .opt("disk-file-name", a.disk_file_name)
         .opt("disk-lines-per-file", a.disk_lines_per_file)
         .opt("disk-file-count", a.disk_file_count)
@@ -210,6 +220,7 @@ export const systemLoggingTools: ToolModule = [
         .opt("memory-lines", a.memory_lines)
         .bool("memory-stop-on-full", a.memory_stop_on_full)
         .bool("remember", a.remember)
+        .opt("comment", a.comment)
         .opt("email-to", a.email_to)
         .flag("disabled", a.disabled)
         .build();

@@ -122,6 +122,11 @@ export const routingOspfTools: ToolModule = [
       "`name` identifies the target instance (use list_ospf_instances to find names). " +
       "Returns the updated instance detail. To remove an instance entirely use remove_ospf_instance.",
     inputSchema: {
+      out_filter_select: z.string().trim().min(1).optional(),
+      routing_table: z.string().trim().min(1).optional(),
+      vrf: z.string().trim().min(1).optional(),
+      version: z.number().int().min(2).max(3).optional(),
+
       unset: unsetProperties,
       name: z.string().describe("Existing OSPF instance name"),
       router_id: z.string().optional(),
@@ -146,6 +151,10 @@ export const routingOspfTools: ToolModule = [
       ctx.info(`Updating OSPF instance: ${a.name}`);
       const base = `/routing ospf instance set [find name=${quoted(a.name)}]`;
       const cmd = new Cmd(base)
+        .opt("out-filter-select", a.out_filter_select)
+        .opt("routing-table", a.routing_table)
+        .opt("vrf", a.vrf)
+        .opt("version", a.version)
         .opt("router-id", a.router_id)
         .opt("redistribute", a.redistribute)
         .opt("in-filter-chain", a.in_filter_chain)
@@ -229,6 +238,8 @@ export const routingOspfTools: ToolModule = [
       "After adding an area, bind interfaces to it with add_ospf_interface_template. " +
       "Returns a success confirmation.",
     inputSchema: {
+      nssa_translator: z.enum(["candidate", "no", "yes"]).optional(),
+
       name: z.string().describe("Unique area name"),
       area_id: z.string().describe('Area id in IPv4 notation, e.g. "0.0.0.0" for backbone'),
       instance: z.string().describe("OSPF instance name this area belongs to"),
@@ -247,12 +258,15 @@ export const routingOspfTools: ToolModule = [
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
+      if (a.nssa_translator !== undefined && a.type !== "nssa")
+        return "Error: nssa_translator requires type=nssa.";
       ctx.info(`Adding OSPF area: ${a.name}`);
       const cmd = new Cmd("/routing ospf area add")
         .set("name", a.name)
         .set("area-id", a.area_id)
         .set("instance", a.instance)
         .opt("type", a.type)
+        .opt("nssa-translator", a.nssa_translator)
         .opt("default-cost", a.default_cost);
       cmd.switch("no-summaries", a.no_summaries);
       cmd.opt("comment", a.comment).flag("disabled", a.disabled);

@@ -3,9 +3,23 @@
   "title": "add_bfd_configuration",
   "type": "object",
   "properties": {
-    "interfaces": {
+    "address_list": {
       "type": "string",
-      "description": "Interface or interface-list name BFD runs on"
+      "minLength": 1
+    },
+    "addresses": {
+      "type": "string",
+      "minLength": 1
+    },
+    "keyring": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Keyring name on builds supporting BFD authentication (7.26 manual)"
+    },
+    "interfaces": {
+      "description": "Interface or interface-list name BFD runs on",
+      "type": "string",
+      "minLength": 1
     },
     "vrf": {
       "description": "VRF (default 'main')",
@@ -36,6 +50,5 @@
       "default": false,
       "type": "boolean"
     }
-  },
-  "required": ["interfaces"]
+  }
 }

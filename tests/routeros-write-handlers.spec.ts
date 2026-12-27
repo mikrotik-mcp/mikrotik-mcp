@@ -198,6 +198,7 @@ const cases = moduleCatalog.flatMap((module) => {
     const args = argsFor(tool.inputSchema);
     if (!args) return [];
     if (tool.name === "update_igmp_proxy_mfc") args.disabled = true;
+    if (tool.name === "add_bfd_configuration") args.interfaces = "ether1";
     if (tool.name === "create_ipv6_pool") args.prefix = "2001:db8::/48";
     if (tool.name === "add_dns_static") args.name = "router.test";
     return [
@@ -283,6 +284,8 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
   if (args && (tool.name === "add_dot1x_server" || tool.name === "update_dot1x_server"))
     delete args.reauth_timeout; // RouterOS accepts either legacy timeout or the 7.25 period, not both.
   if (args) {
+    if (tool.name === "add_ospf_area") args.type = "nssa";
+    if (tool.name === "add_rip_interface_template") delete args.passive;
     if (tool.name === "add_logging_action") delete args.bsd_syslog;
     if (tool.name === "add_ipv6_dhcp_binding") delete args.prefix;
     if (tool.name === "add_ipv6_dhcp_relay") delete args.delay_time;

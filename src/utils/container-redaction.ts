@@ -3,11 +3,11 @@ export function redactContainerText(text: string): string {
   return (
     text
       .replace(
-        /^(\s*(?:env(?:-current)?|password|(?:default-)?(?:cmd|entrypoint|shell|healthcheck-cmd)|config-json):)[ \t]*[^\r\n]*/gm,
+        /^(\s*(?:env(?:-current)?|password|(?:default-)?(?:cmd|entrypoint|shell|healthcheck-cmd|healthcheck-status)|config-json):)[ \t]*[^\r\n]*/gm,
         "$1 ***",
       )
       .replace(
-        /(^|\s)(env(?:-current)?|value|password|(?:default-)?(?:cmd|entrypoint|shell|healthcheck-cmd)|config-json)=("(?:\\.|[^"\\])*(?:"|$)|[^\s]*)/g,
+        /(^|\s)(env(?:-current)?|value|password|(?:default-)?(?:cmd|entrypoint|shell|healthcheck-cmd|healthcheck-status)|config-json)=("(?:\\.|[^"\\])*(?:"|$)|[^\s]*)/g,
         '$1$2="***"',
       )
       // RouterOS also prints environment arrays on more deeply indented lines.
@@ -34,7 +34,17 @@ export function redactContainerInput(tool: string, args: unknown): unknown {
   return Object.fromEntries(
     Object.entries(args).map(([key, value]) => [
       key,
-      ["env", "env-current", "value", "cmd", "entrypoint", "password"].includes(key) &&
+      [
+        "env",
+        "env-current",
+        "value",
+        "cmd",
+        "entrypoint",
+        "password",
+        "shell",
+        "healthcheck_cmd",
+        "healthcheck-cmd",
+      ].includes(key) &&
       value != null &&
       value !== ""
         ? "«redacted»"

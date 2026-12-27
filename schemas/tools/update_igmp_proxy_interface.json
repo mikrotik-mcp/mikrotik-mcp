@@ -3,6 +3,23 @@
   "title": "update_igmp_proxy_interface",
   "type": "object",
   "properties": {
+    "last_member_query_interval": {
+      "type": "string",
+      "minLength": 1
+    },
+    "query_interval": {
+      "type": "string",
+      "minLength": 1
+    },
+    "query_response_interval": {
+      "type": "string",
+      "minLength": 1
+    },
+    "robustness": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
     "unset": {
       "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
       "type": "array",

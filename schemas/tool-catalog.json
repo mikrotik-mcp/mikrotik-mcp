@@ -23820,6 +23820,9 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "input": {
+            "type": "boolean"
+          },
           "interface": {
             "type": "string",
             "description": "Interface name or 'all'"
@@ -23897,6 +23900,29 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "tcp_md5_key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "distribute_for_default": {
+            "type": "boolean"
+          },
+          "loop_detect": {
+            "type": "boolean"
+          },
+          "use_explicit_null": {
+            "type": "boolean"
+          },
+          "hop_limit": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "path_vector_limit": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
           "lsr_id": {
             "type": "string",
             "description": "LDP Router ID (typically loopback IPv4)"
@@ -23947,6 +23973,14 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "transport_addresses": {
+            "type": "string",
+            "minLength": 1
+          },
+          "afi": {
+            "type": "string",
+            "enum": ["ip", "ipv6", "ip,ipv6", "ipv6,ip"]
+          },
           "interface": {
             "type": "string",
             "description": "Interface name"
@@ -33027,9 +33061,23 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
-          "interfaces": {
+          "address_list": {
             "type": "string",
-            "description": "Interface or interface-list name BFD runs on"
+            "minLength": 1
+          },
+          "addresses": {
+            "type": "string",
+            "minLength": 1
+          },
+          "keyring": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Keyring name on builds supporting BFD authentication (7.26 manual)"
+          },
+          "interfaces": {
+            "description": "Interface or interface-list name BFD runs on",
+            "type": "string",
+            "minLength": 1
           },
           "vrf": {
             "description": "VRF (default 'main')",
@@ -33060,8 +33108,7 @@
             "default": false,
             "type": "boolean"
           }
-        },
-        "required": ["interfaces"]
+        }
       }
     },
     {
@@ -33078,6 +33125,19 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "address_list": {
+            "type": "string",
+            "minLength": 1
+          },
+          "addresses": {
+            "type": "string",
+            "minLength": 1
+          },
+          "keyring": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Keyring name on builds supporting BFD authentication (7.26 manual)"
+          },
           "unset": {
             "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
             "type": "array",
@@ -34323,6 +34383,23 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "out_filter_select": {
+            "type": "string",
+            "minLength": 1
+          },
+          "routing_table": {
+            "type": "string",
+            "minLength": 1
+          },
+          "vrf": {
+            "type": "string",
+            "minLength": 1
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 3
+          },
           "unset": {
             "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
             "type": "array",
@@ -34433,6 +34510,10 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "nssa_translator": {
+            "type": "string",
+            "enum": ["candidate", "no", "yes"]
+          },
           "name": {
             "type": "string",
             "description": "Unique area name"
@@ -34867,6 +34948,10 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "vrf": {
+            "type": "string",
+            "minLength": 1
+          },
           "unset": {
             "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
             "type": "array",
@@ -34979,6 +35064,23 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "source_addresses": {
+            "type": "string",
+            "minLength": 1
+          },
+          "use_bfd": {
+            "type": "boolean"
+          },
+          "cost": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Plain-text RIP authentication. The password travels unencrypted."
+          },
           "instance": {
             "type": "string",
             "description": "RIP instance name"
@@ -34986,6 +35088,10 @@
           "interfaces": {
             "type": "string",
             "description": "Interface or interface-list name"
+          },
+          "mode": {
+            "type": "string",
+            "enum": ["passive", "strict"]
           },
           "passive": {
             "type": "boolean"
@@ -35521,12 +35627,22 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Update global IGMP proxy settings (`/routing igmp-proxy set`). Tunes IPv4 multicast membership refresh timing and fast-leave behaviour for the proxy daemon. For interface-level changes use `update_igmp_proxy_interface`. `quick_leave` prunes a multicast group immediately on member leave — recommended for IPTV channel zapping; `query_interval` e.g. \"125s\"; `query_response_interval` e.g. \"10s\". Returns updated settings on success.",
+      "description": "Update global IGMP proxy settings (`/routing igmp-proxy set`). Tunes IPv4 multicast membership refresh timing and fast-leave behaviour for the proxy daemon. For interface-level changes use `update_igmp_proxy_interface`. On older versions, `quick_leave` prunes a multicast group immediately on member leave — recommended for IPTV channel zapping; `query_interval` e.g. \"125s\"; `query_response_interval` e.g. \"10s\". Returns updated settings on success.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "last_member_query_interval": {
+            "type": "string",
+            "minLength": 1
+          },
+          "robustness": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
           "quick_leave": {
+            "description": "Legacy routers only, unavailable on 7.25 and later",
             "type": "boolean"
           },
           "query_interval": {
@@ -35569,6 +35685,23 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "last_member_query_interval": {
+            "type": "string",
+            "minLength": 1
+          },
+          "query_interval": {
+            "type": "string",
+            "minLength": 1
+          },
+          "query_response_interval": {
+            "type": "string",
+            "minLength": 1
+          },
+          "robustness": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
           "interface": {
             "type": "string",
             "description": "Interface name"
@@ -35613,6 +35746,23 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "last_member_query_interval": {
+            "type": "string",
+            "minLength": 1
+          },
+          "query_interval": {
+            "type": "string",
+            "minLength": 1
+          },
+          "query_response_interval": {
+            "type": "string",
+            "minLength": 1
+          },
+          "robustness": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
           "unset": {
             "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
             "type": "array",
@@ -53953,6 +54103,35 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "certificate": {
+            "type": "string",
+            "minLength": 1
+          },
+          "will_topic": {
+            "type": "string",
+            "minLength": 1
+          },
+          "will_retain": {
+            "type": "boolean"
+          },
+          "will_message": {
+            "type": "string"
+          },
+          "will_qos": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2
+          },
+          "keep_alive": {
+            "type": "integer",
+            "minimum": 30,
+            "maximum": 64800
+          },
+          "parallel_scripts_limit": {
+            "type": "integer",
+            "minimum": 3,
+            "maximum": 1000
+          },
           "name": {
             "type": "string"
           },
@@ -61119,6 +61298,12 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "regex": {
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          },
           "topics": {
             "type": "string",
             "description": "Comma-separated log topics, e.g. \"info\", \"firewall,!debug\""
@@ -61200,11 +61385,14 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates a system logging action (`/system logging action add`) defining a physical log destination — the named target referenced by logging rules. `target` selects the destination type: `memory` (in-RAM buffer), `disk` (file), `echo` (terminal), `remote` (UDP syslog server), or `email`. Target-specific parameters: `remote`/`remote_port`/`bsd_syslog`/`syslog_facility`/`syslog_severity` for remote syslog; `disk_file_name`/`disk_lines_per_file` for disk; `memory_lines` for memory; `email_to` for email. Once created, reference this action by name in `add_logging_rule`. To list existing actions use `list_logging_actions`. Returns the created action's detail.",
+      "description": "Creates a system logging action (`/system logging action add`) defining a physical log destination — the named target referenced by logging rules. `target` selects the destination type: `memory` (in-RAM buffer), `disk` (file), `echo` (terminal), `remote` (remote log server), `cmr`, or `email`. Target-specific parameters: `remote`/`remote_port`/`bsd_syslog`/`syslog_facility`/`syslog_severity` for remote syslog; `disk_file_name`/`disk_lines_per_file` for disk; `memory_lines` for memory; `email_to` for email. Once created, reference this action by name in `add_logging_rule`. To list existing actions use `list_logging_actions`. Returns the created action's detail.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "comment": {
+            "type": "string"
+          },
           "remote_protocol": {
             "type": "string",
             "enum": ["udp", "tcp", "tls"]
@@ -61240,7 +61428,7 @@
           },
           "target": {
             "type": "string",
-            "enum": ["memory", "disk", "echo", "remote", "email"],
+            "enum": ["memory", "disk", "echo", "remote", "email", "cmr"],
             "description": "Where log messages are written"
           },
           "remote": {
@@ -61248,7 +61436,7 @@
             "type": "string"
           },
           "remote_port": {
-            "description": "Remote syslog UDP port",
+            "description": "Remote log server port",
             "type": "integer",
             "minimum": 1,
             "maximum": 65535
@@ -61268,8 +61456,9 @@
             "type": "string"
           },
           "syslog_time_format": {
-            "description": "Syslog timestamp format, e.g. 'bsd' or 'iso8601'",
-            "type": "string"
+            "description": "Syslog timestamp format, bsd-syslog or iso8601. Accepts bsd as an alias.",
+            "type": "string",
+            "enum": ["bsd", "bsd-syslog", "iso8601"]
           },
           "disk_file_name": {
             "description": "File name for target=disk",
@@ -64333,6 +64522,33 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "domain_name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "hosts": {
+            "description": "Container host entries in host=ip format",
+            "type": "string",
+            "minLength": 1
+          },
+          "tmpfs": {
+            "description": "Temporary mounts in size@dir format, e.g. 64M@/tmp",
+            "type": "string",
+            "minLength": 1
+          },
+          "ignore_remote_image_change": {
+            "type": "boolean"
+          },
+          "healthcheck_cmd": {
+            "description": "Override the image healthcheck command. Use only a trusted command.",
+            "type": "string",
+            "minLength": 1
+          },
+          "shell": {
+            "description": "Container shell override used when running commands",
+            "type": "string",
+            "minLength": 1
+          },
           "labels": {
             "description": "RouterOS key=value container labels, without secrets",
             "type": "string",
@@ -64509,6 +64725,33 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "domain_name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "hosts": {
+            "description": "Container host entries in host=ip format",
+            "type": "string",
+            "minLength": 1
+          },
+          "tmpfs": {
+            "description": "Temporary mounts in size@dir format, e.g. 64M@/tmp",
+            "type": "string",
+            "minLength": 1
+          },
+          "ignore_remote_image_change": {
+            "type": "boolean"
+          },
+          "healthcheck_cmd": {
+            "description": "Override the image healthcheck command. Use only a trusted command.",
+            "type": "string",
+            "minLength": 1
+          },
+          "shell": {
+            "description": "Container shell override used when running commands",
+            "type": "string",
+            "minLength": 1
+          },
           "labels": {
             "description": "RouterOS key=value container labels, without secrets",
             "type": "string",
@@ -64825,6 +65068,14 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "memory_max": {
+            "type": "string",
+            "minLength": 1
+          },
+          "swap_max": {
+            "type": "string",
+            "minLength": 1
+          },
           "registry_url": {
             "type": "string"
           },

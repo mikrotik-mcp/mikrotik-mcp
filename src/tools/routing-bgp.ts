@@ -11,6 +11,7 @@ import {
 } from "../core/registry";
 import { portNumber, unsetProperties } from "../core/schema";
 import { cliOptions } from "./_cli-options";
+import { redactSecrets } from "../utils/redact-secrets";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
@@ -188,7 +189,9 @@ export const routingBgpTools: ToolModule = [
         ctx,
       );
       if (commandUnsupported(result)) return UNSUPPORTED;
-      return isEmpty(result) ? "No BGP connections found." : `BGP CONNECTIONS:\n\n${result}`;
+      return isEmpty(result)
+        ? "No BGP connections found."
+        : `BGP CONNECTIONS:\n\n${redactSecrets(result)}`;
     },
   }),
 
@@ -211,7 +214,7 @@ export const routingBgpTools: ToolModule = [
       if (commandUnsupported(result)) return UNSUPPORTED;
       return isEmpty(result)
         ? `BGP connection '${a.name}' not found.`
-        : `BGP CONNECTION:\n\n${result}`;
+        : `BGP CONNECTION:\n\n${redactSecrets(result)}`;
     },
   }),
 
@@ -398,12 +401,12 @@ export const routingBgpTools: ToolModule = [
 
       const result = await executeMikrotikCommand(cmd, ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
-      if (looksLikeError(result)) return `Failed to add BGP connection: ${result}`;
+      if (looksLikeError(result)) return `Failed to add BGP connection: ${redactSecrets(result)}`;
       const details = await executeMikrotikCommand(
         `${(await isRouterOS6(ctx)) ? "/routing bgp peer" : "/routing bgp connection"} print detail where name=${quoted(a.name)}`,
         ctx,
       );
-      return `BGP connection '${a.name}' added successfully:\n\n${details}`;
+      return `BGP connection '${a.name}' added successfully:\n\n${redactSecrets(details)}`;
     },
   }),
 
@@ -543,12 +546,13 @@ export const routingBgpTools: ToolModule = [
 
       const result = await executeMikrotikCommand(built, ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
-      if (looksLikeError(result)) return `Failed to update BGP connection: ${result}`;
+      if (looksLikeError(result))
+        return `Failed to update BGP connection: ${redactSecrets(result)}`;
       const details = await executeMikrotikCommand(
         `${(await isRouterOS6(ctx)) ? "/routing bgp peer" : "/routing bgp connection"} print detail where name=${quoted(a.name)}`,
         ctx,
       );
-      return `BGP connection '${a.name}' updated successfully:\n\n${details}`;
+      return `BGP connection '${a.name}' updated successfully:\n\n${redactSecrets(details)}`;
     },
   }),
 

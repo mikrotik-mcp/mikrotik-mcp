@@ -3,6 +3,23 @@
   "title": "update_ospf_instance",
   "type": "object",
   "properties": {
+    "out_filter_select": {
+      "type": "string",
+      "minLength": 1
+    },
+    "routing_table": {
+      "type": "string",
+      "minLength": 1
+    },
+    "vrf": {
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 3
+    },
     "unset": {
       "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
       "type": "array",

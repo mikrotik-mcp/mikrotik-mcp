@@ -3,6 +3,12 @@
   "title": "add_logging_rule",
   "type": "object",
   "properties": {
+    "regex": {
+      "type": "string"
+    },
+    "comment": {
+      "type": "string"
+    },
     "topics": {
       "type": "string",
       "description": "Comma-separated log topics, e.g. \"info\", \"firewall,!debug\""

@@ -334,7 +334,15 @@ describe("container secret boundaries", () => {
         ts: 1,
         durationMs: 1,
         isError: false,
-        args: { list: "app", key: "TOKEN", value: "secret", env: "K=hidden", cmd: "sensitive" },
+        args: {
+          list: "app",
+          key: "TOKEN",
+          value: "secret",
+          env: "K=hidden",
+          cmd: "sensitive",
+          shell: "private-shell",
+          healthcheck_cmd: "private-probe",
+        },
         output: "Created",
         hasStructured: false,
       },
@@ -344,6 +352,7 @@ describe("container secret boundaries", () => {
     expect(event.input).not.toContain("secret");
     expect(event.input).not.toContain("hidden");
     expect(event.input).not.toContain("sensitive");
+    expect(event.input).not.toContain("private-");
     expect(event.input).toContain("TOKEN");
   });
 });

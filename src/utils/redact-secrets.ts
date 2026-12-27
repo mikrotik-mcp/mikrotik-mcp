@@ -18,6 +18,8 @@ const SENSITIVE_KEYS = [
   "otp-secret",
   "shared-secret",
   "ipsec-secret",
+  "tcp-md5-key",
+  "will-message",
   "secret",
   "secrets",
   "auth-key",

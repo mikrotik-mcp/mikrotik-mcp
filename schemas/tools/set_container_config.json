@@ -3,6 +3,14 @@
   "title": "set_container_config",
   "type": "object",
   "properties": {
+    "memory_max": {
+      "type": "string",
+      "minLength": 1
+    },
+    "swap_max": {
+      "type": "string",
+      "minLength": 1
+    },
     "registry_url": {
       "type": "string"
     },

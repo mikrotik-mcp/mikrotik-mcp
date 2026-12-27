@@ -59,6 +59,15 @@ async function target(a: Identity, ctx: ToolContext): Promise<string> {
 }
 
 const runtimeSettings = {
+  domain_name: textValue.optional(),
+  hosts: textValue.optional().describe("Container host entries in host=ip format"),
+  tmpfs: textValue.optional().describe("Temporary mounts in size@dir format, e.g. 64M@/tmp"),
+  ignore_remote_image_change: z.boolean().optional(),
+  healthcheck_cmd: textValue
+    .optional()
+    .describe("Override the image healthcheck command. Use only a trusted command."),
+  shell: textValue.optional().describe("Container shell override used when running commands"),
+
   labels: textValue.optional().describe("RouterOS key=value container labels, without secrets"),
   restart_policy: z.enum(["no", "on-failure", "always"]).optional(),
   restart_interval: z.string().trim().min(1).optional(),
@@ -616,6 +625,9 @@ const deviceTools: ToolModule = [
     description:
       "Update router-wide registry/extraction/storage/memory settings and read back. Use verified storage and HTTPS registry; may affect other workloads. memory_high is a soft threshold. ram_high is a compatibility input alias for the same RouterOS memory-high property.",
     inputSchema: {
+      memory_max: z.string().trim().min(1).optional(),
+      swap_max: z.string().trim().min(1).optional(),
+
       registry_url: z.string().optional(),
       tmpdir: z.string().optional(),
       layer_dir: z.string().optional(),
@@ -634,6 +646,8 @@ const deviceTools: ToolModule = [
         .opt("registry-url", a.registry_url)
         .opt("tmpdir", a.tmpdir)
         .opt("layer-dir", a.layer_dir)
+        .opt("memory-max", a.memory_max)
+        .opt("swap-max", a.swap_max)
         .opt("memory-high", a.memory_high ?? a.ram_high)
         .opt("username", a.username)
         .opt("password", a.password)

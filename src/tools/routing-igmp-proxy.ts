@@ -1,6 +1,7 @@
 import { rowOperation } from "./_row-operation";
 /** IGMP Proxy — `/routing igmp-proxy` (settings, interface, mfc) — RouterOS v7. */
 import { unsetProperties } from "../core/schema";
+import { isRouterOS725OrLater } from "../core/routeros-v6";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -39,17 +40,27 @@ export const routingIgmpProxyTools: ToolModule = [
     description:
       "Update global IGMP proxy settings (`/routing igmp-proxy set`). Tunes IPv4 multicast membership refresh " +
       "timing and fast-leave behaviour for the proxy daemon. For interface-level changes use " +
-      "`update_igmp_proxy_interface`. `quick_leave` prunes a multicast group immediately on member leave — " +
+      "`update_igmp_proxy_interface`. On older versions, `quick_leave` prunes a multicast group immediately on member leave — " +
       'recommended for IPTV channel zapping; `query_interval` e.g. "125s"; `query_response_interval` e.g. ' +
       '"10s". Returns updated settings on success.',
     inputSchema: {
-      quick_leave: z.boolean().optional(),
+      last_member_query_interval: z.string().trim().min(1).optional(),
+      robustness: z.number().int().min(1).optional(),
+
+      quick_leave: z
+        .boolean()
+        .optional()
+        .describe("Legacy routers only, unavailable on 7.25 and later"),
       query_interval: z.string().optional().describe('e.g. "125s"'),
       query_response_interval: z.string().optional().describe('e.g. "10s"'),
     },
     async handler(a, ctx) {
+      if (a.quick_leave !== undefined && (await isRouterOS725OrLater(ctx)))
+        return "Error: quick_leave is unavailable on RouterOS 7.25 and later.";
       ctx.info("Updating IGMP proxy settings");
       const cmd = new Cmd("/routing igmp-proxy set")
+        .opt("last-member-query-interval", a.last_member_query_interval)
+        .opt("robustness", a.robustness)
         .opt("query-interval", a.query_interval)
         .opt("query-response-interval", a.query_response_interval);
       if (a.quick_leave !== undefined) cmd.bool("quick-leave", a.quick_leave);
@@ -101,6 +112,11 @@ export const routingIgmpProxyTools: ToolModule = [
       '"10.0.0.0/8"); `threshold` sets the minimum TTL required to forward. For updating an existing entry ' +
       "use `update_igmp_proxy_interface`; to view current entries use `list_igmp_proxy_interfaces`.",
     inputSchema: {
+      last_member_query_interval: z.string().trim().min(1).optional(),
+      query_interval: z.string().trim().min(1).optional(),
+      query_response_interval: z.string().trim().min(1).optional(),
+      robustness: z.number().int().min(1).optional(),
+
       interface: z.string().describe("Interface name"),
       upstream: z
         .boolean()
@@ -120,6 +136,10 @@ export const routingIgmpProxyTools: ToolModule = [
         .set("interface", a.interface)
         .bool("upstream", a.upstream)
         .opt("alternative-subnets", a.alternative_subnets)
+        .opt("last-member-query-interval", a.last_member_query_interval)
+        .opt("query-interval", a.query_interval)
+        .opt("query-response-interval", a.query_response_interval)
+        .opt("robustness", a.robustness)
         .opt("threshold", a.threshold)
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)
@@ -143,6 +163,11 @@ export const routingIgmpProxyTools: ToolModule = [
       "`add_igmp_proxy_interface`; to toggle only the enabled state use `set_igmp_proxy_interface_enabled`. " +
       "Returns updated interface detail on success.",
     inputSchema: {
+      last_member_query_interval: z.string().trim().min(1).optional(),
+      query_interval: z.string().trim().min(1).optional(),
+      query_response_interval: z.string().trim().min(1).optional(),
+      robustness: z.number().int().min(1).optional(),
+
       unset: unsetProperties,
       interface: z.string().describe("Existing IGMP-proxy interface name"),
       upstream: z.boolean().optional(),
@@ -156,6 +181,10 @@ export const routingIgmpProxyTools: ToolModule = [
       const base = `/routing igmp-proxy interface set [find interface=${quoted(a.interface)}]`;
       const cmd = new Cmd(base)
         .opt("alternative-subnets", a.alternative_subnets)
+        .opt("last-member-query-interval", a.last_member_query_interval)
+        .opt("query-interval", a.query_interval)
+        .opt("query-response-interval", a.query_response_interval)
+        .opt("robustness", a.robustness)
         .opt("threshold", a.threshold);
       if (a.upstream !== undefined) cmd.bool("upstream", a.upstream);
       if (a.comment !== undefined) cmd.set("comment", a.comment);

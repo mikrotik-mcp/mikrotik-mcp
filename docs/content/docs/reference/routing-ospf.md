@@ -63,6 +63,10 @@ Update an existing OSPF instance (`/routing ospf instance set`) by name — chan
 
 | Parameter           | Required | Definition                                                                                                                                                                                                                                                   |
 | ------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `out_filter_select` | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `routing_table`     | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `vrf`               | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `version`           | No       | `{"type":"integer","minimum":2,"maximum":3}`                                                                                                                                                                                                                 |
 | `unset`             | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
 | `name`              | Yes      | Existing OSPF instance name `{"type":"string"}`                                                                                                                                                                                                              |
 | `router_id`         | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
@@ -102,16 +106,17 @@ No tool-specific parameters.
 
 Create an OSPF area (`/routing ospf area add`) within a named instance — area-id must be in IPv4 dotted notation (backbone = '0.0.0.0'). `type` controls LSA flooding: default (normal), stub (no external LSAs), or nssa (allow external redistribution via NSSA LSAs). `no_summaries=true` makes a totally-stubby or totally-NSSA area by blocking summary LSAs. Requires the instance to already exist (add_ospf_instance). After adding an area, bind interfaces to it with add_ospf_interface_template. Returns a success confirmation.
 
-| Parameter      | Required | Definition                                                                                                                 |
-| -------------- | -------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `name`         | Yes      | Unique area name `{"type":"string"}`                                                                                       |
-| `area_id`      | Yes      | Area id in IPv4 notation, e.g. "0.0.0.0" for backbone `{"type":"string"}`                                                  |
-| `instance`     | Yes      | OSPF instance name this area belongs to `{"type":"string"}`                                                                |
-| `type`         | No       | `{"type":"string","enum":["default","stub","nssa"]}`                                                                       |
-| `no_summaries` | No       | Make a totally-stubby/NSSA area (block summary LSAs) `{"type":"boolean"}`                                                  |
-| `default_cost` | No       | Cost of the default route an ABR injects into a stub/NSSA area `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
-| `comment`      | No       | `{"type":"string"}`                                                                                                        |
-| `disabled`     | No       | `{"default":false,"type":"boolean"}`                                                                                       |
+| Parameter         | Required | Definition                                                                                                                 |
+| ----------------- | -------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `nssa_translator` | No       | `{"type":"string","enum":["candidate","no","yes"]}`                                                                        |
+| `name`            | Yes      | Unique area name `{"type":"string"}`                                                                                       |
+| `area_id`         | Yes      | Area id in IPv4 notation, e.g. "0.0.0.0" for backbone `{"type":"string"}`                                                  |
+| `instance`        | Yes      | OSPF instance name this area belongs to `{"type":"string"}`                                                                |
+| `type`            | No       | `{"type":"string","enum":["default","stub","nssa"]}`                                                                       |
+| `no_summaries`    | No       | Make a totally-stubby/NSSA area (block summary LSAs) `{"type":"boolean"}`                                                  |
+| `default_cost`    | No       | Cost of the default route an ABR injects into a stub/NSSA area `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
+| `comment`         | No       | `{"type":"string"}`                                                                                                        |
+| `disabled`        | No       | `{"default":false,"type":"boolean"}`                                                                                       |
 
 ## remove_ospf_area
 

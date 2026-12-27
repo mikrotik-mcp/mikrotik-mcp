@@ -3,7 +3,17 @@
   "title": "update_igmp_proxy_settings",
   "type": "object",
   "properties": {
+    "last_member_query_interval": {
+      "type": "string",
+      "minLength": 1
+    },
+    "robustness": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
     "quick_leave": {
+      "description": "Legacy routers only, unavailable on 7.25 and later",
       "type": "boolean"
     },
     "query_interval": {

@@ -1,6 +1,7 @@
 /** RIP — `/routing rip` (instance, interface-template, static-neighbor, neighbor) — RouterOS v7. */
 import { isRouterOS6, isRouterOS725OrLater } from "../core/routeros-v6";
 import { unsetProperties } from "../core/schema";
+import { redactSecrets } from "../utils/redact-secrets";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -116,6 +117,8 @@ export const routingRipTools: ToolModule = [
       "removing one use remove_rip_instance. Returns the updated instance's detail. Requires RouterOS v7 with " +
       "the routing package.",
     inputSchema: {
+      vrf: z.string().trim().min(1).optional(),
+
       unset: unsetProperties,
       name: z.string().describe("Existing RIP instance name"),
       afi: z.enum(["ip", "ipv6"]).optional(),
@@ -147,6 +150,7 @@ export const routingRipTools: ToolModule = [
         .opt("update-interval", a.update_interval)
         .opt("out-filter-select", a.out_filter_select)
         .opt("router-id", a.router_id)
+        .opt("vrf", a.vrf)
         .opt("routing-table", a.routing_table)
         .opt("redistribute", a.redistribute)
         .opt("in-filter-chain", a.in_filter_chain)
@@ -214,7 +218,7 @@ export const routingRipTools: ToolModule = [
       if (commandUnsupported(result)) return UNSUPPORTED;
       return isEmpty(result)
         ? "No RIP interface templates found."
-        : `RIP INTERFACE TEMPLATES:\n\n${result}`;
+        : `RIP INTERFACE TEMPLATES:\n\n${redactSecrets(result)}`;
     },
   }),
 
@@ -230,8 +234,18 @@ export const routingRipTools: ToolModule = [
       "add_rip_static_neighbor instead. Returns the new template's .id. Requires RouterOS v7 with the " +
       "routing package.",
     inputSchema: {
+      source_addresses: z.string().trim().min(1).optional(),
+      use_bfd: z.boolean().optional(),
+      cost: z.number().int().min(0).optional(),
+      password: z
+        .string()
+        .min(1)
+        .describe("Plain-text RIP authentication. The password travels unencrypted.")
+        .optional(),
+
       instance: z.string().describe("RIP instance name"),
       interfaces: z.string().describe("Interface or interface-list name"),
+      mode: z.enum(["passive", "strict"]).optional(),
       passive: z.boolean().optional(),
       split_horizon: z.boolean().optional().describe("Enable split-horizon loop prevention"),
       poison_reverse: z.boolean().optional().describe("Advertise back with infinite metric"),
@@ -241,6 +255,8 @@ export const routingRipTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Adding RIP interface template for instance ${a.instance}`);
+      if (a.comment !== undefined && (await isRouterOS725OrLater(ctx)))
+        return "Error: RIP interface templates do not support comments on this version.";
       const legacy = await isRouterOS6(ctx);
       if (legacy && a.instance !== "default")
         return "Error: RouterOS 6 has only the default instance.";
@@ -249,17 +265,35 @@ export const routingRipTools: ToolModule = [
       )
         .opt("instance", legacy ? undefined : a.instance)
         .set(legacy ? "interface" : "interfaces", a.interfaces)
+        .opt("source-addresses", a.source_addresses)
+        .bool("use-bfd", a.use_bfd)
+        .opt("cost", a.cost)
+        .opt("password", a.password)
         .opt("key-chain", a.key_chain)
         .opt("comment", a.comment);
-      if (a.passive !== undefined) cmd.bool("passive", a.passive);
+      if (a.mode !== undefined && a.passive !== undefined) return "Error: Choose mode or passive.";
+      if (legacy) {
+        if (
+          a.mode === "strict" ||
+          a.source_addresses ||
+          a.use_bfd !== undefined ||
+          a.cost !== undefined ||
+          a.password !== undefined
+        )
+          return "Error: These RIP template options require RouterOS 7.";
+        cmd.bool("passive", a.mode === "passive" ? true : a.passive);
+      } else {
+        cmd.opt("mode", a.mode ?? (a.passive ? "passive" : undefined));
+      }
       if (a.split_horizon !== undefined) cmd.bool("split-horizon", a.split_horizon);
       if (a.poison_reverse !== undefined) cmd.bool("poison-reverse", a.poison_reverse);
       cmd.flag("disabled", a.disabled);
 
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
-      if (looksLikeError(result)) return `Failed to add RIP interface template: ${result}`;
-      const t = result.trim();
+      if (looksLikeError(result))
+        return `Failed to add RIP interface template: ${redactSecrets(result)}`;
+      const t = redactSecrets(result.trim());
       return t
         ? `RIP interface template added (id ${t}).`
         : "RIP interface template added successfully.";
