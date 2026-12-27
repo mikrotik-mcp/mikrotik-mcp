@@ -10,6 +10,16 @@ import type { ToolModule } from "../core/registry";
 import { looksLikeError, isEmpty, Cmd } from "../core/routeros";
 import { parseCertExpiry } from "../core/routeros-parse";
 
+function isAcmeMigration(message: string): boolean {
+  return message
+    .toLowerCase()
+    .split(/[\r\n\u2028\u2029]/)
+    .some((line) => {
+      const start = line.indexOf("acme certificates have moved");
+      return start !== -1 && line.includes("use /certificate/add-acme", start);
+    });
+}
+
 export const certStewardTools: ToolModule = [
   defineTool({
     name: "audit_certificate_expiry",
@@ -106,18 +116,17 @@ export const certStewardTools: ToolModule = [
       let result: string;
       if (a.directory_url) result = await modern();
       else {
-        const migration = /ACME certificates have moved.*use \/certificate\/add-acme/i;
         try {
           result = await executeMikrotikCommand(
             new Cmd("/certificate enable-ssl-certificate").set("dns-name", a.dns_name).build(),
             ctx,
           );
         } catch (error) {
-          if (!migration.test(String(error))) throw error;
+          if (!isAcmeMigration(String(error))) throw error;
           result = String(error);
         }
         // Only retry a legacy command explicitly retired by RouterOS.
-        if (migration.test(result)) result = await modern();
+        if (isAcmeMigration(result)) result = await modern();
       }
       if (looksLikeError(result) || /\[error\]/i.test(result))
         return `Failed to request ${a.directory_url ? "ACME" : "Let's Encrypt"} certificate for ${a.dns_name}: ${result}`;

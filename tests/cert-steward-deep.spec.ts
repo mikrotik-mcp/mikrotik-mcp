@@ -85,6 +85,28 @@ test("switches to modern ACME only on explicit migration and does not retry unkn
   await expect(run(name, input)).rejects.toThrow("lost session");
   expect(mocks.command).toHaveBeenCalledOnce();
 });
+test("requires both migration phrases in order on the same line", async () => {
+  const name = "request_letsencrypt_certificate";
+  const input = { dns_name: "router.test" };
+  const moved = "ACME certificates have moved";
+  const use = "use /certificate/add-acme";
+  for (const message of [moved, use, `${use} before ${moved}`, `${moved}\r\n${use}`]) {
+    mocks.command.mockReset().mockResolvedValueOnce(`[error] ${message}`);
+    expect(await run(name, input)).toContain("Failed to request");
+    expect(mocks.command).toHaveBeenCalledOnce();
+    const error = new Error(message);
+    mocks.command.mockReset().mockRejectedValueOnce(error);
+    await expect(run(name, input)).rejects.toBe(error);
+    expect(mocks.command).toHaveBeenCalledOnce();
+  }
+  mocks.command
+    .mockReset()
+    .mockResolvedValueOnce(`header\n${moved}. Please ${use}`.toUpperCase())
+    .mockResolvedValueOnce("");
+  expect(await run(name, input)).toContain("request submitted");
+  expect(mocks.command).toHaveBeenCalledTimes(2);
+});
+
 test("alternate ACME requires a trusted HTTPS URL and never tries the public CA", async () => {
   const name = "request_letsencrypt_certificate",
     dns_name = "router.test";
