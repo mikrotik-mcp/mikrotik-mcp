@@ -7,6 +7,16 @@
       "type": "string",
       "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,40}$"
     },
+    "expected_mount_ids": {
+      "description": "All expected named mount IDs, including every entry of each list",
+      "minItems": 1,
+      "maxItems": 100,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^\\*[0-9A-Fa-f]+$"
+      }
+    },
     "file": {
       "type": "string",
       "maxLength": 240,

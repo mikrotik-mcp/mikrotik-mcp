@@ -37,3 +37,19 @@ test("skips a job that has already ended", async () => {
   expect(await run("stop_script_job", { job_id: "*1" })).toContain("Error:");
   expect(command).toHaveBeenCalledTimes(1);
 });
+
+test("disable one matching scheduler by name and ID and verify it", async () => {
+  const args = { name: "helper", id: "*A" };
+  command
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1");
+  expect(await run("disable_scheduler", args)).toContain("changed");
+  expect(command).toHaveBeenCalledOnce();
+  expect(await run("disable_scheduler", args)).toContain("verified");
+  expect(command.mock.calls[2][0]).toBe(
+    "/system scheduler disable [find where .id=*A and name=helper]",
+  );
+  expect(command.mock.calls[3][0]).toContain("and disabled=yes");
+});

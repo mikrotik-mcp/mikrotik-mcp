@@ -232,9 +232,32 @@ export const schedulerTools: ToolModule = [
       "Disables an active scheduler entry (`/system scheduler disable`) by name, preventing it from firing without removing it. " +
       "Idempotent — safe to call when already disabled. " +
       "To resume use enable_scheduler. To permanently delete use remove_scheduler.",
-    inputSchema: { name: z.string() },
+    inputSchema: {
+      name: z.string().min(1),
+      id: z
+        .string()
+        .regex(/^\*[0-9A-Fa-f]+$/)
+        .optional()
+        .describe(
+          "Require the stable scheduler ID from preview_container_cleanup and verify the disabled state",
+        ),
+    },
     async handler(a, ctx) {
       ctx.info(`Disabling scheduler: name=${a.name}`);
+      if (a.id) {
+        const where = new Cmd("where").set(".id", a.id).raw("and").set("name", a.name);
+        const check = new Cmd("/system scheduler print count-only").raw(where.build());
+        if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+          return "Error: Scheduler missing or changed.";
+        const disable = new Cmd("/system scheduler disable").raw(`[find ${where.build()}]`);
+        if (looksLikeError(await executeMikrotikCommand(disable.build(), ctx)))
+          return "Error: Scheduler disable rejected.";
+        if (
+          (await executeMikrotikCommand(check.raw("and disabled=yes").build(), ctx)).trim() !== "1"
+        )
+          return "Error: Scheduler disable unconfirmed.";
+        return `Scheduler ${a.id} disabled and verified.`;
+      }
       const result = await executeMikrotikCommand(
         `/system scheduler disable [find name=${quoted(a.name)}]`,
         ctx,

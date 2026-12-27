@@ -91,10 +91,11 @@ Run one bounded noninteractive diagnostic (uptime, architecture, UTC clock, TCP 
 
 List virtual Ethernet interfaces for containers (/interface veth), including container-side IP addresses and the IPv4 gateway. Supply an exact name and detail=true for MACs, IPv6 gateway and running state.
 
-| Parameter | Required | Definition                                                  |
-| --------- | -------- | ----------------------------------------------------------- |
-| `name`    | No       | Exact VETH interface name `{"type":"string","minLength":1}` |
-| `detail`  | No       | `{"default":false,"type":"boolean"}`                        |
+| Parameter  | Required | Definition                                                          |
+| ---------- | -------- | ------------------------------------------------------------------- |
+| `show_ids` | No       | Show stable IDs for cleanup_migration_resource `{"type":"boolean"}` |
+| `name`     | No       | Exact VETH interface name `{"type":"string","minLength":1}`         |
+| `detail`   | No       | `{"default":false,"type":"boolean"}`                                |
 
 ## create_veth_interface
 
@@ -373,10 +374,11 @@ Remove one env entry by stable id OR exact list+key. Reject duplicates/unreadabl
 
 Read mount metadata. Current CLI groups by list; legacy CLI may use name. No application files are read. A list can contain several mounts.
 
-| Parameter     | Required | Definition                                                 |
-| ------------- | -------- | ---------------------------------------------------------- |
-| `list_filter` | No       | `{"type":"string","minLength":1}`                          |
-| `name_filter` | No       | Legacy exact name filter `{"type":"string","minLength":1}` |
+| Parameter     | Required | Definition                                                          |
+| ------------- | -------- | ------------------------------------------------------------------- |
+| `show_ids`    | No       | Show stable IDs for cleanup_migration_resource `{"type":"boolean"}` |
+| `list_filter` | No       | `{"type":"string","minLength":1}`                                   |
+| `name_filter` | No       | Legacy exact name filter `{"type":"string","minLength":1}`          |
 
 ## add_container_mount
 
@@ -388,6 +390,7 @@ Add a persistent mount using current list= OR legacy name=, never both. Verify t
 | --------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `list`    | No       | Current CLI mount-list name `{"type":"string","minLength":1}`                                                                                 |
 | `name`    | No       | Legacy CLI mount name; do not use for current list syntax `{"type":"string","minLength":1}`                                                   |
+| `comment` | No       | Use mcp-migration:<tag> on temporary mounts, VETHs and tmpfs disks for scoped cleanup. `{"type":"string","maxLength":512}`                    |
 | `src`     | Yes      | `{"type":"string","minLength":1}`                                                                                                             |
 | `dst`     | Yes      | `{"type":"string","minLength":1}`                                                                                                             |
 | `mode`    | No       | Mount access mode on supported RouterOS versions. Use ro for read-only access. `{"type":"string","enum":["ro","rw","ro,noexec","rw,noexec"]}` |

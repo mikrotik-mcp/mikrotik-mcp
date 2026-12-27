@@ -10,7 +10,7 @@
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolContext } from "../core/context";
-import { READ, WRITE, defineTool } from "../core/registry";
+import { READ, WRITE, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, looksLikeError, quoted } from "../core/routeros";
 import { parseRecords } from "../core/routeros-parse";
@@ -139,13 +139,112 @@ function lifecycle(row?: Record<string, string>) {
 }
 export const containerStackTools: ToolModule = [
   defineTool({
+    name: "cleanup_migration_resource",
+    title: "Check or remove one temporary container migration resource",
+    annotations: DESTRUCTIVE,
+    description:
+      "RouterOS 7.21+ with mountlists. Preview by default. Remove one mount definition, VETH or empty tmpfs by stable ID, exact name and matching mcp-migration:<tag> comment. Check consumers again during removal. Stop and remove the helper first. Disable selected schedules with disable_scheduler. Literal checks cannot detect computed script references. Never formats storage or removes host files.",
+    inputSchema: {
+      kind: z.enum(["mount", "veth", "tmpfs"]),
+      id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
+      name: z.string().regex(NAME).describe("Exact mount list, VETH name or tmpfs slot"),
+      tag: z
+        .string()
+        .regex(NAME)
+        .describe("The suffix of the mcp-migration:<tag> comment set at creation"),
+      confirm_target: z
+        .string()
+        .optional()
+        .describe("Omit to preview. To remove repeat the exact confirmation from the preview."),
+    },
+    async handler(a, ctx) {
+      const disk = a.kind === "tmpfs",
+        mount = a.kind === "mount";
+      const menu = disk ? "/disk" : mount ? "/container mounts" : "/interface veth";
+      const confirm = `remove ${a.kind} ${a.id} ${a.name} ${a.tag}`;
+      const apply = a.confirm_target !== undefined;
+      if (apply && a.confirm_target !== confirm)
+        return "Error: Confirmation does not match the resource.";
+      const selector = new Cmd("where")
+        .set(".id", a.id)
+        .raw("and")
+        .set(disk ? "slot" : mount ? "list" : "name", a.name)
+        .raw("and")
+        .set("comment", `mcp-migration:${a.tag}`);
+      if (disk)
+        selector
+          .raw("and type=tmpfs and")
+          .set("mount-point", a.name)
+          .raw("and smb-sharing=no and nfs-sharing=no and media-sharing=no");
+      const checks = new Cmd(':do { :local blockers "";').raw(
+        `:if ([:len [${menu} find ${selector.build()}]]!=1) do={ :error "target changed" };`,
+      );
+      // Keep scheduler and script bodies on the router. A failed check aborts the same block before remove.
+      function check(path: string, fields: string[], singleton = false) {
+        const body = fields
+          .map((field) => {
+            const get = `[${path} get ${singleton ? "" : "$i "}${field}]`;
+            return `:if ([:typeof [:find [:tostr ${get}] ${quoted(a.name)}]]="num") do={ :set blockers ($blockers . " ${path}/${field}") };`;
+          })
+          .join(" ");
+        checks.raw(
+          singleton
+            ? body
+            : `:foreach i in=[${path} find${path === "/system scheduler" ? " where disabled=no" : ""}] do={ ${body} };`,
+        );
+      }
+      check("/system scheduler", ["on-event"]);
+      check("/system script", ["source"]);
+      if (mount) check("/container", ["mountlists"]);
+      else if (disk) {
+        check("/container", ["root-dir", "layer-dir", "file", "mount"]);
+        check("/container config", ["layer-dir", "tmpdir"], true);
+        check("/container mounts", ["src"]);
+        check("/system logging action", ["disk-file-name"]);
+        checks.raw(
+          `:foreach f in=[/file find] do={ :if ([:typeof [:find [/file get $f name] ${quoted(`${a.name}/`)}]]="num") do={ :set blockers "disk contents" } };`,
+        );
+      } else {
+        check("/container", ["interface"]);
+        for (const path of [
+          "/interface bridge port",
+          "/interface list member",
+          "/ip address",
+          "/ipv6 address",
+        ])
+          check(path, ["interface"]);
+      }
+      checks.raw(':if ([:len $blockers]>0) do={ :put ("blocked:" . $blockers) } else={');
+      if (apply) checks.raw(new Cmd(`${menu} remove`).raw(`[find ${selector.build()}];`).build());
+      checks.raw(':put "verified" } }');
+      const reply = (
+        await executeMikrotikCommand(checks.build(), ctx, { maxMs: 15000 }).catch(() => "")
+      ).trim();
+      if (reply.startsWith("blocked:"))
+        return "Error: Resource has consumers or stored files. Check preview_container_cleanup.";
+      if (reply !== "verified")
+        return "Error: Target or dependency checks unconfirmed. Inspect the resource before retrying.";
+      if (!apply) return JSON.stringify({ previewOnly: true, confirm_target: confirm });
+      const verify = new Cmd(`${menu} print count-only where`).set(".id", a.id);
+      if ((await executeMikrotikCommand(verify.build(), ctx).catch(() => "")).trim() !== "0")
+        return "Error: Removal unconfirmed. Refresh the inventory before retrying.";
+      return `Removal verified for ${a.kind} ${a.id}.`;
+    },
+  }),
+  defineTool({
     name: "preview_container_cleanup",
     title: "Preview container cleanup dependencies",
     annotations: READ,
     description:
-      "Inspect one exact name, storage, VETH, addresses and possible script, scheduler and logging references. Show stop, per-container and separately approved global layer changes and archive removal scope. No writes. References are literal hints, not proof of exclusive use.",
+      "Before start_container or cleanup, inspect one exact helper name, storage, VETH, explicit mount lists and possible script, scheduler and logging references. Use add_container with mountlists and start_on_boot=false. Compare expected_mount_ids before starting. Use cleanup_migration_resource for tagged temporary resources. Show stop, per-container and separately approved global layer changes and archive removal scope. No writes. References are literal hints, not proof of exclusive use.",
     inputSchema: {
       name: z.string().regex(NAME),
+      expected_mount_ids: z
+        .array(z.string().regex(/^\*[0-9A-Fa-f]+$/))
+        .min(1)
+        .max(100)
+        .optional()
+        .describe("All expected named mount IDs, including every entry of each list"),
       file: archive.optional(),
       layer_dir: z.string().min(1).optional(),
       global_layer_dir: z.string().min(1).optional(),
@@ -233,15 +332,36 @@ export const containerStackTools: ToolModule = [
         item.file,
         config[0]?.["layer-dir"],
       ].filter((v): v is string => !!v);
+      const lists = item.mountlists
+        .split(/[,;]/)
+        .map((name) => name.trim())
+        .filter(Boolean);
+      const mounts = await inspect("/container mounts", [
+        ".id",
+        "list",
+        "src",
+        "dst",
+        "mode",
+        "disabled",
+      ]);
+      const attached = mounts.filter((row) => lists.includes(row.list));
       const terms = [
-        ...new Set([item.name, item.interface, item.mountlists, ...paths].filter(Boolean)),
+        ...new Set(
+          [item.name, item.interface, ...lists, ...attached.map((row) => row.src), ...paths].filter(
+            Boolean,
+          ),
+        ),
       ];
       const shared = containers.filter(
         (c) =>
           c !== item &&
-          [c.interface, c.mountlists, c.file, c["root-dir"], c["layer-dir"]].some(
-            (v) => v && terms.includes(v),
-          ),
+          [
+            c.interface,
+            ...c.mountlists.split(/[,;]/).map((name) => name.trim()),
+            c.file,
+            c["root-dir"],
+            c["layer-dir"],
+          ].some((v) => v && terms.includes(v)),
       );
       const files = [];
       for (const path of new Set(paths))
@@ -252,7 +372,7 @@ export const containerStackTools: ToolModule = [
             `where name=${quoted(path)}`,
           )),
         );
-      const disks = await inspect("/disk", ["slot", "mount-point", "free"]);
+      const disks = await inspect("/disk", [".id", "slot", "mount-point", "free", "type"]);
       const veth = await inspect(
         "/interface veth",
         [".id", "name", "address"],
@@ -263,17 +383,32 @@ export const containerStackTools: ToolModule = [
         [".id", "address", "interface"],
         `where interface=${quoted(item.interface)}`,
       );
-      const mounts = await inspect("/container mounts", [".id", "list", "src", "dst"]);
       const references: Record<string, unknown> = {};
       for (const [menu, key] of [
         ["/system script", "source"],
         ["/system scheduler", "on-event"],
         ["/system logging", "prefix"],
       ]) {
-        references[menu] = await inspect(menu, [".id"], "", key, terms);
+        references[menu] = await inspect(
+          menu,
+          menu === "/system scheduler" ? [".id", "name", "disabled"] : [".id"],
+          "",
+          key,
+          terms,
+        );
       }
       return JSON.stringify({
         previewOnly: true,
+        attached,
+        expectedMountsMatch: a.expected_mount_ids
+          ? incomplete.length === 0 &&
+            attached.length === a.expected_mount_ids.length &&
+            lists.every((list) => attached.some((row) => row.list === list)) &&
+            attached.every(
+              (row) =>
+                ["false", "no"].includes(row.disabled) && a.expected_mount_ids.includes(row[".id"]),
+            )
+          : undefined,
         item,
         config,
         shared,

@@ -107,9 +107,10 @@ Enables a disabled scheduler entry (`/system scheduler enable`) by name, allowin
 
 Disables an active scheduler entry (`/system scheduler disable`) by name, preventing it from firing without removing it. Idempotent — safe to call when already disabled. To resume use enable_scheduler. To permanently delete use remove_scheduler.
 
-| Parameter | Required | Definition          |
-| --------- | -------- | ------------------- |
-| `name`    | Yes      | `{"type":"string"}` |
+| Parameter | Required | Definition                                                                                                                                     |
+| --------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`    | Yes      | `{"type":"string","minLength":1}`                                                                                                              |
+| `id`      | No       | Require the stable scheduler ID from preview_container_cleanup and verify the disabled state `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}` |
 
 ## add_script
 

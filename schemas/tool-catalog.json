@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.20.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1460,
+  "toolCount": 1461,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -53760,7 +53760,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
+          },
+          "id": {
+            "description": "Require the stable scheduler ID from preview_container_cleanup and verify the disabled state",
+            "type": "string",
+            "pattern": "^\\*[0-9A-Fa-f]+$"
           }
         },
         "required": ["name"]
@@ -56787,6 +56793,10 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "show_ids": {
+            "description": "Show stable IDs for cleanup_migration_resource",
+            "type": "boolean"
+          },
           "slot_filter": {
             "description": "Partial slot match, e.g. 'usb'",
             "type": "string"
@@ -57343,6 +57353,10 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "show_ids": {
+            "description": "Show stable IDs for cleanup_migration_resource",
+            "type": "boolean"
+          },
           "name": {
             "description": "Exact VETH interface name",
             "type": "string",
@@ -58194,6 +58208,10 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "show_ids": {
+            "description": "Show stable IDs for cleanup_migration_resource",
+            "type": "boolean"
+          },
           "list_filter": {
             "type": "string",
             "minLength": 1
@@ -58228,6 +58246,11 @@
             "description": "Legacy CLI mount name; do not use for current list syntax",
             "type": "string",
             "minLength": 1
+          },
+          "comment": {
+            "description": "Use mcp-migration:<tag> on temporary mounts, VETHs and tmpfs disks for scoped cleanup.",
+            "type": "string",
+            "maxLength": 512
           },
           "src": {
             "type": "string",
@@ -58285,6 +58308,46 @@
       }
     },
     {
+      "name": "cleanup_migration_resource",
+      "title": "Check or remove one temporary container migration resource",
+      "risk": "destructive",
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "RouterOS 7.21+ with mountlists. Preview by default. Remove one mount definition, VETH or empty tmpfs by stable ID, exact name and matching mcp-migration:<tag> comment. Check consumers again during removal. Stop and remove the helper first. Disable selected schedules with disable_scheduler. Literal checks cannot detect computed script references. Never formats storage or removes host files.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["mount", "veth", "tmpfs"]
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9A-Fa-f]+$"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,40}$",
+            "description": "Exact mount list, VETH name or tmpfs slot"
+          },
+          "tag": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,40}$",
+            "description": "The suffix of the mcp-migration:<tag> comment set at creation"
+          },
+          "confirm_target": {
+            "description": "Omit to preview. To remove repeat the exact confirmation from the preview.",
+            "type": "string"
+          }
+        },
+        "required": ["kind", "id", "name", "tag"]
+      }
+    },
+    {
       "name": "preview_container_cleanup",
       "title": "Preview container cleanup dependencies",
       "risk": "read",
@@ -58293,7 +58356,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Inspect one exact name, storage, VETH, addresses and possible script, scheduler and logging references. Show stop, per-container and separately approved global layer changes and archive removal scope. No writes. References are literal hints, not proof of exclusive use.",
+      "description": "Before start_container or cleanup, inspect one exact helper name, storage, VETH, explicit mount lists and possible script, scheduler and logging references. Use add_container with mountlists and start_on_boot=false. Compare expected_mount_ids before starting. Use cleanup_migration_resource for tagged temporary resources. Show stop, per-container and separately approved global layer changes and archive removal scope. No writes. References are literal hints, not proof of exclusive use.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -58301,6 +58364,16 @@
           "name": {
             "type": "string",
             "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,40}$"
+          },
+          "expected_mount_ids": {
+            "description": "All expected named mount IDs, including every entry of each list",
+            "minItems": 1,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^\\*[0-9A-Fa-f]+$"
+            }
           },
           "file": {
             "type": "string",

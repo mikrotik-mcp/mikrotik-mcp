@@ -1,6 +1,6 @@
 {
   "version": "7.20.0",
-  "toolCount": 1460,
+  "toolCount": 1461,
   "moduleCount": 196,
   "dashboardCount": 61,
   "modules": [
@@ -2152,6 +2152,7 @@
     {
       "slug": "container-stack",
       "tools": [
+        "cleanup_migration_resource",
         "preview_container_cleanup",
         "checksum_container_archive",
         "get_container_logs",

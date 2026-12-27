@@ -2894,6 +2894,7 @@
       "description": "The steps around the basic container tools: read container logs, upgrade an image and keep the data in its mounts, and deploy several containers from one description.",
       "alwaysOn": false,
       "tools": [
+        "cleanup_migration_resource",
         "preview_container_cleanup",
         "checksum_container_archive",
         "get_container_logs",
@@ -16176,6 +16177,14 @@
         "deviceMode": "container",
         "minVersion": "7.0"
       },
+      "ui": null
+    },
+    {
+      "name": "cleanup_migration_resource",
+      "module": "container-stack",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
       "ui": null
     },
     {

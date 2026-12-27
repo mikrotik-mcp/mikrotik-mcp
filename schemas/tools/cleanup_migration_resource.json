@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "cleanup_migration_resource",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": ["mount", "veth", "tmpfs"]
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^\\*[0-9A-Fa-f]+$"
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,40}$",
+      "description": "Exact mount list, VETH name or tmpfs slot"
+    },
+    "tag": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,40}$",
+      "description": "The suffix of the mcp-migration:<tag> comment set at creation"
+    },
+    "confirm_target": {
+      "description": "Omit to preview. To remove repeat the exact confirmation from the preview.",
+      "type": "string"
+    }
+  },
+  "required": ["kind", "id", "name", "tag"]
+}

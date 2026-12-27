@@ -28,6 +28,11 @@ import {
 } from "./_container-safety";
 import type { ToolContext } from "../core/context";
 
+// RouterOS stores named-list mount paths with a leading slash and no trailing slash.
+function mountPath(path: string) {
+  return `/${path.split("/").filter(Boolean).join("/")}`;
+}
+
 const textValue = z.string().trim().min(1);
 const IDENTITY = {
   id: z
@@ -288,6 +293,7 @@ const deviceTools: ToolModule = [
     description:
       "List virtual Ethernet interfaces for containers (/interface veth), including container-side IP addresses and the IPv4 gateway. Supply an exact name and detail=true for MACs, IPv6 gateway and running state.",
     inputSchema: {
+      show_ids: z.boolean().optional().describe("Show stable IDs for cleanup_migration_resource"),
       name: textValue.optional().describe("Exact VETH interface name"),
       detail: z.boolean().default(false),
     },
@@ -295,6 +301,7 @@ const deviceTools: ToolModule = [
       const cmd = new Cmd("/interface veth print");
       if (a.detail) cmd.raw("detail");
       else cmd.set("proplist", "name,address,gateway");
+      if (a.show_ids) cmd.raw("show-ids");
       if (a.name) cmd.raw("where").set("name", a.name);
       const result = await containerRead(cmd.build(), ctx);
       return result.trim() ? `VETH INTERFACES:\n\n${result}` : "No matching VETH interfaces.";
@@ -766,6 +773,7 @@ const deviceTools: ToolModule = [
     description:
       "Read mount metadata. Current CLI groups by list; legacy CLI may use name. No application files are read. A list can contain several mounts.",
     inputSchema: {
+      show_ids: z.boolean().optional().describe("Show stable IDs for cleanup_migration_resource"),
       list_filter: textValue.optional(),
       name_filter: textValue.optional().describe("Legacy exact name filter"),
     },
@@ -773,6 +781,7 @@ const deviceTools: ToolModule = [
       if (a.list_filter !== undefined && a.name_filter !== undefined)
         throw new Error("Choose list_filter or legacy name_filter.");
       const cmd = new Cmd("/container mounts print detail");
+      if (a.show_ids) cmd.raw("show-ids");
       if (a.list_filter !== undefined) cmd.raw("where").set("list", a.list_filter);
       if (a.name_filter !== undefined) cmd.raw("where").set("name", a.name_filter);
       return `CONTAINER MOUNTS:\n\n${redactContainerText(await containerRead(cmd.build(), ctx))}`;
@@ -789,6 +798,13 @@ const deviceTools: ToolModule = [
       name: textValue
         .optional()
         .describe("Legacy CLI mount name; do not use for current list syntax"),
+      comment: z
+        .string()
+        .max(512)
+        .optional()
+        .describe(
+          "Use mcp-migration:<tag> on temporary mounts, VETHs and tmpfs disks for scoped cleanup.",
+        ),
       src: textValue,
       dst: textValue,
       mode: z
@@ -801,8 +817,8 @@ const deviceTools: ToolModule = [
       const selector = new Cmd("")
         .opt("list", a.list)
         .opt("name", a.name)
-        .set("src", a.src)
-        .set("dst", a.dst)
+        .set("src", a.list ? mountPath(a.src) : a.src)
+        .set("dst", a.list ? mountPath(a.dst) : a.dst)
         .build()
         .trim();
       const count = await containerRead(
@@ -818,11 +834,15 @@ const deviceTools: ToolModule = [
           .set("src", a.src)
           .set("dst", a.dst)
           .opt("mode", a.mode)
+          .opt("comment", a.comment)
           .build(),
         ctx,
       );
       const countAfter = await containerReadBack(
-        new Cmd(`/container mounts print count-only where ${selector}`).opt("mode", a.mode).build(),
+        new Cmd(`/container mounts print count-only where ${selector}`)
+          .opt("mode", a.mode)
+          .opt("comment", a.comment)
+          .build(),
         ctx,
       );
       return countAfter.trim() === "1"
@@ -851,7 +871,14 @@ const deviceTools: ToolModule = [
         throw new Error("Provide id OR list/name with optional src/dst.");
       const id = await resolveContainerItem(
         "/container mounts",
-        a.id ? { ".id": a.id } : { list: a.list, name: a.name, src: a.src, dst: a.dst },
+        a.id
+          ? { ".id": a.id }
+          : {
+              list: a.list,
+              name: a.name,
+              src: a.list && a.src ? mountPath(a.src) : a.src,
+              dst: a.list && a.dst ? mountPath(a.dst) : a.dst,
+            },
         ctx,
       );
       await containerWrite(new Cmd("/container mounts remove").set("numbers", id).build(), ctx);

@@ -4,7 +4,13 @@
   "type": "object",
   "properties": {
     "name": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
+    },
+    "id": {
+      "description": "Require the stable scheduler ID from preview_container_cleanup and verify the disabled state",
+      "type": "string",
+      "pattern": "^\\*[0-9A-Fa-f]+$"
     }
   },
   "required": ["name"]

@@ -3,6 +3,10 @@
   "title": "list_container_mounts",
   "type": "object",
   "properties": {
+    "show_ids": {
+      "description": "Show stable IDs for cleanup_migration_resource",
+      "type": "boolean"
+    },
     "list_filter": {
       "type": "string",
       "minLength": 1

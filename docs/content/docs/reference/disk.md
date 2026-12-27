@@ -24,6 +24,7 @@ List all storage devices (`/disk print`) attached to the MikroTik — NVMe, SATA
 
 | Parameter          | Required | Definition                                                                 |
 | ------------------ | -------- | -------------------------------------------------------------------------- |
+| `show_ids`         | No       | Show stable IDs for cleanup_migration_resource `{"type":"boolean"}`        |
 | `slot_filter`      | No       | Partial slot match, e.g. 'usb' `{"type":"string"}`                         |
 | `type_filter`      | No       | Partial type match, e.g. 'raid', 'partition' `{"type":"string"}`           |
 | `interface_filter` | No       | Partial interface match, e.g. 'nvme', 'usb' `{"type":"string"}`            |

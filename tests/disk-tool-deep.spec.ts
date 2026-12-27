@@ -23,6 +23,8 @@ test("disk listing distinguishes unsupported menu, empty inventory and filtered 
   execute.mockResolvedValueOnce("slot=usb1 free=2G");
   expect(await call("list_disks", { detail: true, slot_filter: "usb" })).toContain("slot=usb1");
   expect(execute.mock.calls.at(-1)?.[0]).toContain("/disk print detail where");
+  await call("list_disks", { show_ids: true, type_filter: "tmpfs" });
+  expect(execute.mock.calls.at(-1)?.[0]).toContain("/disk print show-ids where");
 });
 
 test("format is blocked without explicit confirmation and redacts returned secrets", async () => {

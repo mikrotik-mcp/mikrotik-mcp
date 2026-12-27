@@ -5,24 +5,40 @@ description: "The steps around the basic container tools: read container logs, u
 
 ## Tools
 
+- [Check or remove one temporary container migration resource](#cleanup_migration_resource)
 - [Preview container cleanup dependencies](#preview_container_cleanup)
 - [Checksum a staged container archive range](#checksum_container_archive)
 - [Read Container Logs](#get_container_logs)
 - [Upgrade a Container's Image](#upgrade_container_image)
 - [Deploy Containers From One Description](#deploy_container_stack)
 
+## cleanup_migration_resource
+
+**Check or remove one temporary container migration resource** · Risk: **destructive**
+
+RouterOS 7.21+ with mountlists. Preview by default. Remove one mount definition, VETH or empty tmpfs by stable ID, exact name and matching mcp-migration:<tag> comment. Check consumers again during removal. Stop and remove the helper first. Disable selected schedules with disable_scheduler. Literal checks cannot detect computed script references. Never formats storage or removes host files.
+
+| Parameter        | Required | Definition                                                                                                                      |
+| ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `kind`           | Yes      | `{"type":"string","enum":["mount","veth","tmpfs"]}`                                                                             |
+| `id`             | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                               |
+| `name`           | Yes      | Exact mount list, VETH name or tmpfs slot `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,40}$"}`                     |
+| `tag`            | Yes      | The suffix of the mcp-migration:<tag> comment set at creation `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,40}$"}` |
+| `confirm_target` | No       | Omit to preview. To remove repeat the exact confirmation from the preview. `{"type":"string"}`                                  |
+
 ## preview_container_cleanup
 
 **Preview container cleanup dependencies** · Risk: **read**
 
-Inspect one exact name, storage, VETH, addresses and possible script, scheduler and logging references. Show stop, per-container and separately approved global layer changes and archive removal scope. No writes. References are literal hints, not proof of exclusive use.
+Before start_container or cleanup, inspect one exact helper name, storage, VETH, explicit mount lists and possible script, scheduler and logging references. Use add_container with mountlists and start_on_boot=false. Compare expected_mount_ids before starting. Use cleanup_migration_resource for tagged temporary resources. Show stop, per-container and separately approved global layer changes and archive removal scope. No writes. References are literal hints, not proof of exclusive use.
 
-| Parameter          | Required | Definition                                                                                                                     |
-| ------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `name`             | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,40}$"}`                                                              |
-| `file`             | No       | `{"type":"string","maxLength":240,"pattern":"^(?:[\\w-][\\w.-]*\\/)*[\\w-][\\w.-]*\\.(?:tar(?:\\.gz\|\\.xz\|\\.zst)?\|tgz)$"}` |
-| `layer_dir`        | No       | `{"type":"string","minLength":1}`                                                                                              |
-| `global_layer_dir` | No       | `{"type":"string","minLength":1}`                                                                                              |
+| Parameter            | Required | Definition                                                                                                                                                              |
+| -------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`               | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,40}$"}`                                                                                                       |
+| `expected_mount_ids` | No       | All expected named mount IDs, including every entry of each list `{"minItems":1,"maxItems":100,"type":"array","items":{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}}` |
+| `file`               | No       | `{"type":"string","maxLength":240,"pattern":"^(?:[\\w-][\\w.-]*\\/)*[\\w-][\\w.-]*\\.(?:tar(?:\\.gz\|\\.xz\|\\.zst)?\|tgz)$"}`                                          |
+| `layer_dir`          | No       | `{"type":"string","minLength":1}`                                                                                                                                       |
+| `global_layer_dir`   | No       | `{"type":"string","minLength":1}`                                                                                                                                       |
 
 ## checksum_container_archive
 

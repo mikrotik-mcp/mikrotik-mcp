@@ -236,3 +236,68 @@ test("local stack archives exclude remote images and unsafe paths", async () => 
   ])
     expect(schema.safeParse({ services: [bad] }).success).toBe(false);
 });
+
+test("preview pairs all named mounts and schedule metadata without starting a helper", async () => {
+  command.mockImplementation(async (cmd: string) => {
+    if (cmd.includes("[/container find"))
+      return '[{".id":"*A","name":"helper","mountlists":"source;dest","interface":"v1"}]';
+    if (cmd.includes("[/container mounts find"))
+      return '[{".id":"*1","list":"source","src":"disk1/old","disabled":"false"},{".id":"*2","list":"dest","disabled":"false"}]';
+    if (cmd.includes("[/system scheduler find"))
+      return '[{".id":"*B","name":"job","disabled":"false","on-event":"secret"}]';
+    return "[]";
+  });
+  const result = await run("preview_container_cleanup", {
+    name: "helper",
+    expected_mount_ids: ["*1", "*2"],
+  });
+  expect(result).not.toContain("secret");
+  expect(JSON.parse(result)).toMatchObject({
+    expectedMountsMatch: true,
+    attached: [{ list: "source" }, { list: "dest" }],
+    references: { "/system scheduler": [{ ".id": "*B", name: "job" }] },
+  });
+  expect(
+    JSON.parse(
+      await run("preview_container_cleanup", { name: "helper", expected_mount_ids: ["*1"] }),
+    ).expectedMountsMatch,
+  ).toBe(false);
+  for (const [q] of command.mock.calls) expect(q).not.toMatch(/\/container (start|remove)/);
+});
+
+test.each([
+  ["mount", "/container mounts", "mountlists"],
+  ["tmpfs", "/disk", "/file find"],
+  ["veth", "/interface veth", "/interface bridge port"],
+])("temporary %s is scoped, checked and verified", async (kind, menu, consumer) => {
+  const args = { kind, id: "*A", name: "helper", tag: "batch1" };
+  command
+    .mockResolvedValueOnce("verified")
+    .mockResolvedValueOnce("verified")
+    .mockResolvedValueOnce("0");
+  const { confirm_target } = JSON.parse(await run("cleanup_migration_resource", args));
+  expect(command.mock.calls[0][0]).not.toContain(" remove ");
+  expect(await run("cleanup_migration_resource", { ...args, confirm_target })).toContain(
+    "Removal verified",
+  );
+  const script = command.mock.calls[1][0] as string;
+  expect(script).toContain(consumer);
+  expect(script).toContain("comment=mcp-migration:batch1");
+  expect(script).toContain(`${menu} remove [find where .id=*A and`);
+  expect(script.indexOf(consumer)).toBeLessThan(script.indexOf(" remove "));
+  expect(command.mock.calls[2][0]).toBe(`${menu} print count-only where .id=*A`);
+});
+
+test("in-use or unreadable migration resources fail closed", async () => {
+  const args = { kind: "mount", id: "*A", name: "helper", tag: "batch1" };
+  expect(
+    await run("cleanup_migration_resource", { ...args, confirm_target: "remove all" }),
+  ).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("blocked: /container/mountlists")
+    .mockRejectedValueOnce(new Error("secret"));
+  expect(await run("cleanup_migration_resource", args)).toContain("consumers");
+  expect(await run("cleanup_migration_resource", args)).toContain("unconfirmed");
+  for (const [q] of command.mock.calls) expect(q).not.toContain(" remove ");
+});

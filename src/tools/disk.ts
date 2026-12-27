@@ -68,6 +68,7 @@ export const diskTools: ToolModule = [
       "(e.g. raid, partition, rsync) or `interface_filter` (e.g. nvme, usb, sata). Set `detail=true` for the " +
       "full per-disk property block. For one disk use get_disk.",
     inputSchema: {
+      show_ids: z.boolean().optional().describe("Show stable IDs for cleanup_migration_resource"),
       slot_filter: z.string().optional().describe("Partial slot match, e.g. 'usb'"),
       type_filter: z.string().optional().describe("Partial type match, e.g. 'raid', 'partition'"),
       interface_filter: z
@@ -83,7 +84,11 @@ export const diskTools: ToolModule = [
       if (a.type_filter) filters.push(`type~${quoted(a.type_filter)}`);
       if (a.interface_filter) filters.push(`interface~${quoted(a.interface_filter)}`);
       const result = await executeMikrotikCommand(
-        `/disk print${a.detail ? " detail" : ""}${whereClause(filters)}`,
+        new Cmd("/disk print")
+          .raw(a.detail ? "detail" : undefined)
+          .raw(a.show_ids ? "show-ids" : undefined)
+          .raw(whereClause(filters).trim())
+          .build(),
         ctx,
       );
       if (commandUnsupported(result)) return NOT_AVAILABLE;

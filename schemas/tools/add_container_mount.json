@@ -13,6 +13,11 @@
       "type": "string",
       "minLength": 1
     },
+    "comment": {
+      "description": "Use mcp-migration:<tag> on temporary mounts, VETHs and tmpfs disks for scoped cleanup.",
+      "type": "string",
+      "maxLength": 512
+    },
     "src": {
       "type": "string",
       "minLength": 1

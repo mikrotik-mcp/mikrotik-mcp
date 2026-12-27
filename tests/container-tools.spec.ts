@@ -217,6 +217,26 @@ describe("container input validation and current/legacy command fields", () => {
     ).toContain("verified");
     expect(calls()[1]).toBe(`/container mounts add ${field}=data src=disk1/data dst=/data`);
   });
+  test("migration resources can be identified after the helper has gone", async () => {
+    exec.mockResolvedValue("*A");
+    await run("list_container_mounts", { show_ids: true, list_filter: "temporary" });
+    await run("list_veth_interfaces", { show_ids: true, name: "temp" });
+    expect(calls()[0]).toContain("show-ids where list=temporary");
+    expect(calls()[1]).toContain("show-ids where name=temp");
+  });
+  test("temporary mounts verify canonical paths and their tag without repeating an add", async () => {
+    exec.mockResolvedValueOnce("0").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+    expect(
+      await run("add_container_mount", {
+        list: "helper",
+        src: "disk1/data/",
+        dst: "tmp/",
+        comment: "mcp-migration:batch1",
+      }),
+    ).toContain("verified");
+    expect(calls()[0]).toContain("list=helper src=/disk1/data dst=/tmp");
+    expect(calls()[2]).toBe(`${calls()[0]} comment=mcp-migration:batch1`);
+  });
   test("a read-only mount's mode is verified after writing and excluded from the duplicate guard", async () => {
     exec.mockResolvedValueOnce("0").mockResolvedValueOnce("").mockResolvedValueOnce("0");
     expect(
@@ -228,9 +248,9 @@ describe("container input validation and current/legacy command fields", () => {
       }),
     ).toContain("UNVERIFIED");
     expect(calls()).toEqual([
-      "/container mounts print count-only where list=certs src=usb1/certs dst=/run/certs",
+      "/container mounts print count-only where list=certs src=/usb1/certs dst=/run/certs",
       "/container mounts add list=certs src=usb1/certs dst=/run/certs mode=ro",
-      "/container mounts print count-only where list=certs src=usb1/certs dst=/run/certs mode=ro",
+      "/container mounts print count-only where list=certs src=/usb1/certs dst=/run/certs mode=ro",
     ]);
   });
   test("multi-entry mount lists are not bulk-deleted", async () => {
