@@ -776,7 +776,7 @@ describe("Priorities 3 & 4: ZeroTier, IP Storage, Partitions, IoT/LoRa/GPS/UPS, 
     command
       .mockResolvedValueOnce("enabled: yes")
       .mockResolvedValueOnce("pub")
-      .mockResolvedValueOnce("guest");
+      .mockResolvedValueOnce("2:*1,5:guest,4:true,5:false,");
     expect(
       await getTool(ipStorageServicesTools, "get_smb_settings").handler({} as never, ctx),
     ).toContain("guest");

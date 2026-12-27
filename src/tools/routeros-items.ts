@@ -9,6 +9,7 @@ import {
   allCounterMenus,
   globalCounterMenus,
   stateMenus,
+  accessStateMenus,
   moveMenus,
   monitorMenus,
 } from "../core/routeros-menus";
@@ -41,6 +42,35 @@ const stateInput = {
   enabled: z.boolean(),
   confirm: z.boolean(),
 };
+const accessInput = {
+  menu: z.enum(accessStateMenus),
+  id: stableId,
+  enabled: z.boolean(),
+  confirm_target: z
+    .string()
+    .optional()
+    .describe("Repeat the device, menu/action and ID from the preview, separated by spaces."),
+};
+async function changeState(
+  a: {
+    menu: (typeof stateMenus)[number] | (typeof accessStateMenus)[number];
+    id: string;
+    enabled: boolean;
+  },
+  ctx: ToolContext,
+) {
+  const path = cliMenu(a.menu);
+  if ((await countById(path, a.id, ctx)) !== 1) return "Error: Target missing or inaccessible.";
+  const previous = await countById(path, a.id, ctx, !a.enabled);
+  if (previous === null) return "Error: Could not determine current state.";
+  if (previous === 1) return "Entry already in requested state.";
+  const write = new Cmd(path + (a.enabled ? " enable" : " disable")).set("numbers", a.id);
+  if (looksLikeError(await executeMikrotikCommand(write.build(), ctx)))
+    return "Error: RouterOS rejected the state change.";
+  return (await countById(path, a.id, ctx, !a.enabled)) === 1
+    ? "Entry state verified."
+    : "Error: State change unconfirmed. Refresh before retrying.";
+}
 const moveInput = {
   menu: z.enum(moveMenus),
   id: stableId,
@@ -457,6 +487,22 @@ export const itemTools: ToolModule = [
     },
   }),
   defineTool({
+    name: "set_routeros_access_enabled",
+    title: "Enable or Disable One Service Account or SNMP Community",
+    annotations: DANGEROUS,
+    description:
+      "Grant or suspend access for one PPP, HotSpot, SMB, User Manager or Back To Home user, or one SNMP community. Review permissions and recovery access first. Use list_back_to_home_users for Back To Home and read_routeros_table elsewhere. Omit confirm_target to preview locally. Changing account state may leave existing sessions active.",
+    inputSchema: accessInput,
+    async handler(input, ctx) {
+      const a = z.object(accessInput).parse(input);
+      const target = `${ctx.device ?? "default"} ${a.menu}/${a.enabled ? "enable" : "disable"} ${a.id}`;
+      if (a.confirm_target === undefined)
+        return `Preview only. To change access supply confirm_target: ${target}`;
+      if (a.confirm_target !== target) return "Error: Confirm the exact access change.";
+      return changeState(a, ctx);
+    },
+  }),
+  defineTool({
     name: "set_routeros_item_enabled",
 
     title: "Enable or Disable a RouterOS Table Entry",
@@ -467,17 +513,7 @@ export const itemTools: ToolModule = [
     async handler(input, ctx) {
       const a = z.object(stateInput).parse(input);
       if (!a.confirm) return "Error: Explicit confirmation required.";
-      const path = cliMenu(a.menu);
-      if ((await countById(path, a.id, ctx)) !== 1) return "Error: Target missing or inaccessible.";
-      const previous = await countById(path, a.id, ctx, !a.enabled);
-      if (previous === null) return "Error: Could not determine current state.";
-      if (previous === 1) return "Entry already in requested state.";
-      const write = new Cmd(path + (a.enabled ? " enable" : " disable")).set("numbers", a.id);
-      if (looksLikeError(await executeMikrotikCommand(write.build(), ctx)))
-        return "Error: RouterOS rejected the state change.";
-      return (await countById(path, a.id, ctx, !a.enabled)) === 1
-        ? "Entry state verified."
-        : "Error: State change unconfirmed. Refresh before retrying.";
+      return changeState(a, ctx);
     },
   }),
   defineTool({

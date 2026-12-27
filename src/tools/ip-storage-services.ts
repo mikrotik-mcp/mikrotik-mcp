@@ -1,4 +1,5 @@
 /** IP Storage & Media Services — `/ip smb`, `/ip tftp`, and `/ip media`. */
+import { projectedText } from "./_projected-rows";
 import { rowOperation } from "./_row-operation";
 import { isRouterOS6, isRouterOS725OrLater } from "../core/routeros-v6";
 import { z } from "zod";
@@ -15,16 +16,20 @@ export const ipStorageServicesTools: ToolModule = [
     annotations: READ,
     description:
       "Reads MikroTik SMB file-sharing configuration (`/ip smb print`, `/ip smb shares print detail`, " +
-      "`/ip smb users print detail`).",
+      "selected user fields and stable IDs from `/ip smb users print`).",
     async handler(_a, ctx) {
       ctx.info("Getting /ip smb settings, shares, and users");
       const settings = await executeMikrotikCommand("/ip smb print", ctx);
       const shares = await executeMikrotikCommand("/ip smb shares print detail", ctx);
-      const users = await executeMikrotikCommand("/ip smb users print detail", ctx);
+      const users = await projectedText(
+        new Cmd("/ip smb users print as-value"),
+        [".id", "name", "read-only", "disabled"],
+        ctx,
+      );
       return [
         `SMB SETTINGS:\n\n${isEmpty(settings) ? "(none)" : settings}`,
         `SMB SHARES:\n\n${isEmpty(shares) ? "(none)" : shares}`,
-        `SMB USERS:\n\n${isEmpty(users) ? "(none)" : users}`,
+        `SMB USERS:\n\n${users === undefined ? "(unavailable)" : users || "(none)"}`,
       ].join("\n\n");
     },
   }),

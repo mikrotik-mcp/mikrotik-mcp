@@ -8,6 +8,7 @@ description: "Operate on explicitly supported RouterOS tables using stable devic
 - [Pair through a physical button, edit a layout or maintain a CMR device](#manage_cmr_operation)
 - [Read a RouterOS dashboard or CMR device list](#read_routeros_dashboard)
 - [Check for an app or container update](#check_routeros_image_update)
+- [Enable or Disable One Service Account or SNMP Community](#set_routeros_access_enabled)
 - [Enable or Disable a RouterOS Table Entry](#set_routeros_item_enabled)
 - [Move a RouterOS Entry Before Another](#move_routeros_item)
 - [Read one RouterOS monitor snapshot](#monitor_routeros_item)
@@ -58,6 +59,20 @@ Ask the configured registry about one app or container by stable ID. Always vali
 | --------- | -------- | ------------------------------------------------------------------------------------------------------------ |
 | `menu`    | Yes      | `{"type":"string","enum":["/app","/container"]}`                                                             |
 | `id`      | Yes      | Stable .id from a fresh device listing, never a row number `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}` |
+
+## set_routeros_access_enabled
+
+**Enable or Disable One Service Account or SNMP Community** · Risk: **dangerous**
+
+Grant or suspend access for one PPP, HotSpot, SMB, User Manager or Back To Home user, or one SNMP community. Review permissions and recovery access first. Use list_back_to_home_users for Back To Home and read_routeros_table elsewhere. Omit confirm_target to preview locally. Changing account state may leave existing sessions active.
+
+| Parameter        | Required | Definition                                                                                                                                                                        |
+| ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `menu`           | Yes      | `{"type":"string","enum":["/ip/cloud/back-to-home-user","/ip/hotspot/user","/ppp/secret","/ip/smb/users","/user-manager/user","/snmp/community"]}`                                |
+| `id`             | Yes      | Stable .id from a fresh device listing, never a row number `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                      |
+| `enabled`        | Yes      | `{"type":"boolean"}`                                                                                                                                                              |
+| `confirm_target` | No       | Repeat the device, menu/action and ID from the preview, separated by spaces. `{"type":"string"}`                                                                                  |
+| `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## set_routeros_item_enabled
 

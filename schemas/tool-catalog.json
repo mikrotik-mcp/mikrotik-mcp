@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.21.2",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1473,
+  "toolCount": 1474,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -8322,6 +8322,9 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/ip/smb/users",
+              "/ppp/secret",
+              "/user-manager/user",
               "/caps-man/channel",
               "/caps-man/configuration",
               "/caps-man/datapath",
@@ -9195,6 +9198,50 @@
           }
         },
         "required": ["menu", "id"]
+      }
+    },
+    {
+      "name": "set_routeros_access_enabled",
+      "title": "Enable or Disable One Service Account or SNMP Community",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Grant or suspend access for one PPP, HotSpot, SMB, User Manager or Back To Home user, or one SNMP community. Review permissions and recovery access first. Use list_back_to_home_users for Back To Home and read_routeros_table elsewhere. Omit confirm_target to preview locally. Changing account state may leave existing sessions active.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "menu": {
+            "type": "string",
+            "enum": [
+              "/ip/cloud/back-to-home-user",
+              "/ip/hotspot/user",
+              "/ppp/secret",
+              "/ip/smb/users",
+              "/user-manager/user",
+              "/snmp/community"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9A-Fa-f]+$",
+            "description": "Stable .id from a fresh device listing, never a row number"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "confirm_target": {
+            "description": "Repeat the device, menu/action and ID from the preview, separated by spaces.",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+          }
+        },
+        "required": ["menu", "id", "enabled", "reason"]
       }
     },
     {
@@ -23945,7 +23992,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Reads MikroTik SMB file-sharing configuration (`/ip smb print`, `/ip smb shares print detail`, `/ip smb users print detail`).",
+      "description": "Reads MikroTik SMB file-sharing configuration (`/ip smb print`, `/ip smb shares print detail`, selected user fields and stable IDs from `/ip smb users print`).",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

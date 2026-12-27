@@ -1,5 +1,6 @@
 import {
   stateMenus,
+  accessStateMenus,
   moveMenus,
   serviceActions,
   itemActions,
@@ -301,4 +302,58 @@ test("switch QoS and peer hints default to inspection only", () => {
   expect(cliToolForQuery("/interface/ethernet/switch/qos/port/print")).toBe("read_routeros_table");
   expect(cliToolForQuery("/zerotier/peer/hint")).toBe("read_routeros_table");
   expect(cliToolForQuery("/zerotier/peer/hint/set")).toBe("edit_routeros_item");
+});
+
+test.each(accessStateMenus)(
+  "access changes bind the device, operation and ID on %s",
+  async (menu) => {
+    const name = "set_routeros_access_enabled";
+    for (const enabled of [true, false]) {
+      command.mockReset();
+      const verb = enabled ? "enable" : "disable";
+      const target = `test ${menu}/${verb} *AB`;
+      const a = { menu, id: "*AB", enabled };
+      expect(cliToolForQuery(`${menu}/${verb}`)).toBe(name);
+      expect(await run(name, a)).toContain(target);
+      for (const bad of [
+        target.replace("test ", "other "),
+        target.replace("*AB", "*C"),
+        target.replace(verb, enabled ? "disable" : "enable"),
+      ]) {
+        expect(await run(name, { ...a, confirm_target: bad })).toContain("Error:");
+      }
+      await expect(run("set_routeros_item_enabled", { ...a, confirm: true })).rejects.toThrow();
+      expect(command).not.toHaveBeenCalled();
+      for (const value of ["1", "0", "", "1"]) command.mockResolvedValueOnce(value);
+      expect(await run(name, { ...a, confirm_target: target })).toContain("verified");
+      expect(command.mock.calls[2]?.[0]).toBe(
+        `/${menu.slice(1).replaceAll("/", " ")} ${verb} numbers=*AB`,
+      );
+      expect(command.mock.calls[3]?.[0]).toContain(`and disabled=${enabled ? "no" : "yes"}`);
+    }
+  },
+);
+test("access changes cannot grant file access or bypass a missing row check", async () => {
+  const name = "set_routeros_access_enabled";
+  const input = {
+    menu: "/ppp/secret",
+    id: "*A",
+    enabled: true,
+    confirm_target: "test /ppp/secret/enable *A",
+  };
+  for (const bad of [{ menu: "/ip/cloud/back-to-home-file" }, { menu: "/user" }, { id: "*A,*B" }])
+    await expect(run(name, { ...input, ...bad })).rejects.toThrow();
+  command.mockResolvedValueOnce("0");
+  expect(await run(name, input)).toContain("missing");
+  expect(command).toHaveBeenCalledTimes(1);
+});
+test("SMB inventory excludes credentials even on malformed replies", async () => {
+  command
+    .mockResolvedValueOnce("enabled: yes")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("password=hidden");
+  const output = await run("get_smb_settings");
+  expect(output).toContain("(unavailable)");
+  expect(output).not.toContain("hidden");
+  expect(command.mock.calls[2]?.[0]).not.toContain("password");
 });

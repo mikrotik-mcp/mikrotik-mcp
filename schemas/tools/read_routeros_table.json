@@ -47,6 +47,9 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/ip/smb/users",
+        "/ppp/secret",
+        "/user-manager/user",
         "/caps-man/channel",
         "/caps-man/configuration",
         "/caps-man/datapath",

@@ -1,5 +1,8 @@
 /** Static menu allowlists shared by tool schemas and CLI discovery. */
 export const inventoryFields = {
+  "/ip/smb/users": "name,read-only,disabled",
+  "/ppp/secret": "name,service,profile,disabled",
+  "/user-manager/user": "name,group,shared-users,disabled",
   "/caps-man/channel":
     "name,frequency,secondary-frequency,control-channel-width,band,extension-channel,tx-power,save-selected,reselect-interval,skip-dfs-channels",
   "/caps-man/configuration":
@@ -364,6 +367,15 @@ export const runtimeCopyMenus = [
 ] as const satisfies readonly (keyof typeof inventoryFields)[];
 export const runtimeCopyNote =
   "These rows reflect runtime state. ARM64 CHR 7.24.8, 7.25.3 and 7.26rc2 rejected add copy-from with a valid source (code 3).";
+
+export const accessStateMenus = [
+  "/ip/cloud/back-to-home-user",
+  "/ip/hotspot/user",
+  "/ppp/secret",
+  "/ip/smb/users",
+  "/user-manager/user",
+  "/snmp/community",
+] as const;
 
 export const stateMenus = [
   "/special-login",

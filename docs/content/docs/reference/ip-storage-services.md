@@ -22,7 +22,7 @@ description: "SMB file sharing, TFTP provisioning server, and DLNA media server 
 
 **Get IP SMB Server Settings, Shares & Users** · Risk: **read**
 
-Reads MikroTik SMB file-sharing configuration (`/ip smb print`, `/ip smb shares print detail`, `/ip smb users print detail`).
+Reads MikroTik SMB file-sharing configuration (`/ip smb print`, `/ip smb shares print detail`, selected user fields and stable IDs from `/ip smb users print`).
 
 No tool-specific parameters.
 

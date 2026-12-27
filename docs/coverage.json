@@ -1,6 +1,6 @@
 {
   "version": "7.21.2",
-  "toolCount": 1473,
+  "toolCount": 1474,
   "moduleCount": 196,
   "dashboardCount": 61,
   "modules": [
@@ -259,6 +259,7 @@
         "manage_cmr_operation",
         "read_routeros_dashboard",
         "check_routeros_image_update",
+        "set_routeros_access_enabled",
         "set_routeros_item_enabled",
         "move_routeros_item",
         "monitor_routeros_item",

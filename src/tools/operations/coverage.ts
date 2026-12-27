@@ -6,6 +6,7 @@ import {
   moveMenus,
   monitorMenus,
   stateMenus,
+  accessStateMenus,
   allCounterMenus,
   counterMenus,
   globalCounterMenus,
@@ -153,7 +154,9 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
     ["monitor", monitorMenus, "monitor_routeros_item"],
     ["move", moveMenus, "move_routeros_item"],
     ["disable", stateMenus, "set_routeros_item_enabled"],
+    ["disable", accessStateMenus, "set_routeros_access_enabled"],
     ["enable", stateMenus, "set_routeros_item_enabled"],
+    ["enable", accessStateMenus, "set_routeros_access_enabled"],
   ] as const) {
     if (op === verb && menus.some((m) => m === menu))
       add(

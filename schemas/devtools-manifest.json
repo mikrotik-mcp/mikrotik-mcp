@@ -345,6 +345,7 @@
         "manage_cmr_operation",
         "read_routeros_dashboard",
         "check_routeros_image_update",
+        "set_routeros_access_enabled",
         "set_routeros_item_enabled",
         "move_routeros_item",
         "monitor_routeros_item",
@@ -4525,6 +4526,14 @@
     },
     {
       "name": "check_routeros_image_update",
+      "module": "routeros-items",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "set_routeros_access_enabled",
       "module": "routeros-items",
       "group": "System & Ops",
       "noDevice": false,

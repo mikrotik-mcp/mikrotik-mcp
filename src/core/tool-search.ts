@@ -27,6 +27,7 @@ import {
   allCounterMenus,
   globalCounterMenus,
   stateMenus,
+  accessStateMenus,
   moveMenus,
   monitorMenus,
   inventoryFields,
@@ -523,8 +524,6 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
-for (const [path, tool] of dedicatedOperations)
-  tableRoutes.set(path.slice(1).replaceAll("/", " "), tool);
 for (const path of Object.keys(snapshotCommands))
   tableRoutes.set(path.slice(1).replaceAll("/", " "), "diagnose_routeros_item");
 for (const driver of ["wifi", "wifiwave2", "wireless", "wlan"]) {
@@ -773,7 +772,9 @@ function registerMenus(menus: readonly string[], verb: string, tool: string) {
 registerMenus(Object.keys(settingsFields), "print", "read_routeros_settings");
 registerMenus(Object.keys(inventoryFields), "print", "read_routeros_table");
 registerMenus(stateMenus, "enable", "set_routeros_item_enabled");
+registerMenus(accessStateMenus, "enable", "set_routeros_access_enabled");
 registerMenus(stateMenus, "disable", "set_routeros_item_enabled");
+registerMenus(accessStateMenus, "disable", "set_routeros_access_enabled");
 registerMenus(moveMenus, "move", "move_routeros_item");
 registerMenus(monitorMenus, "monitor", "monitor_routeros_item");
 
@@ -795,6 +796,10 @@ for (const path of serviceActions)
   tableRoutes.set(path.slice(1).replaceAll("/", " "), "run_routeros_service_action");
 tableRoutes.set("system logging action print", "list_logging_actions");
 tableRoutes.set("system logging action find", "list_logging_actions");
+
+// A dedicated operation takes precedence over a generic table projection.
+for (const [path, tool] of dedicatedOperations)
+  tableRoutes.set(path.slice(1).replaceAll("/", " "), tool);
 
 export function cliToolForQuery(query: string): string | undefined {
   const q = query.trim().toLowerCase();
