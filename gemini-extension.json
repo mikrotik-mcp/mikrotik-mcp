@@ -1,6 +1,6 @@
 {
   "name": "mikrotik-mcp",
-  "version": "7.21.0",
+  "version": "7.21.1",
   "mcpServers": {
     "mikrotik": {
       "command": "bun",
