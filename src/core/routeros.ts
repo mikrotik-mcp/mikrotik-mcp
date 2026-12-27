@@ -193,6 +193,11 @@ export function unsetFragments(keys: string[] | undefined | null): string[] {
  * ```
  */
 export class Cmd {
+  private static readonly rateFields = new Set([
+    "basic-rates-a/g",
+    "supported-rates-a/g",
+    "rates-a/g",
+  ]);
   private parts: string[];
 
   constructor(base: string) {
@@ -201,7 +206,8 @@ export class Cmd {
 
   /** Always append `key=value` (value is quoted/escaped as needed). */
   set(key: string, value: string | number | boolean): this {
-    if (!/^[\w.-]+$/.test(key)) throw new Error("Invalid RouterOS property name.");
+    if (!/^[\w.-]+$/.test(key) && !Cmd.rateFields.has(key))
+      throw new Error("Invalid RouterOS property name.");
     this.parts.push(`${key}=${quoteValue(value)}`);
     return this;
   }
@@ -230,7 +236,8 @@ export class Cmd {
 
   /** A RouterOS switch is a bare token, with ! for an explicit negative. */
   switch(key: string, value: boolean | undefined): this {
-    if (!/^[a-z][a-z0-9.-]*$/.test(key)) throw new Error("Invalid RouterOS switch name.");
+    if (!/^[a-z][a-z0-9.-]*$/.test(key) && !Cmd.rateFields.has(key))
+      throw new Error("Invalid RouterOS switch name.");
     if (value !== undefined) this.parts.push(value ? key : `!${key}`);
     return this;
   }

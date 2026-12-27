@@ -161,7 +161,7 @@
       "type": "object",
       "propertyNames": {
         "type": "string",
-        "pattern": "^[a-z0-9][a-z0-9.-]*$"
+        "pattern": "^(?:[a-z0-9][a-z0-9.-]*|rates-a\\/g)$"
       },
       "additionalProperties": {
         "anyOf": [

@@ -24,6 +24,7 @@ const SENSITIVE_KEYS = [
   "private-pre-shared-key",
   "management-protection-key",
   "nv2-preshared-key",
+  "nv2-sync-secret",
   "mschapv2-password",
   "static-key-0",
   "static-key-1",

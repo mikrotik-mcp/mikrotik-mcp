@@ -262,3 +262,30 @@ test("wireless diagnostic settings cannot enable streaming or payload collection
     ).toMatch(/^Error/);
   expect(command).not.toHaveBeenCalled();
 });
+
+test("wireless field exceptions are scoped to their menu and exact CLI spelling", async () => {
+  const menu = "/interface/wireless/nstreme-dual";
+  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  await run("add_routeros_item", {
+    menu,
+    confirm_menu: menu,
+    properties: { "rates-a/g": "6Mbps" },
+  });
+  expect(command.mock.calls[0]?.[0]).toContain("rates-a/g=6Mbps");
+  await expect(
+    run("add_routeros_item", {
+      menu,
+      confirm_menu: menu,
+      properties: { "rates-a/g/other": "6Mbps" },
+    }),
+  ).rejects.toThrow();
+  expect(command).toHaveBeenCalledTimes(2);
+  for (const path of ["/interface/wifi/configuration", "/interface/wifi/network"]) {
+    const spec = JSON.parse((await run("add_routeros_item", { menu: path })) as string);
+    expect(spec.values).toContain("security.multi-passphrase-group");
+    expect(spec.values).toContain("aaa.password-format");
+    expect(spec.values).not.toContain("security.passphrase");
+  }
+  expect(cliToolForQuery("/interface/wireless/add")).toBe("create_wireless_interface");
+  expect(cliToolForQuery("/interface/wireless/set")).toBe("update_wireless_interface");
+});

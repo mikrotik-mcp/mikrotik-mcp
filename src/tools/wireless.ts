@@ -6,6 +6,7 @@
  * around a lot between v6 and v7, so every tool first auto-detects which wireless
  * command path the device speaks before issuing its real command.
  */
+import { executeRuleCreate, rulePreview } from "./_create-rule";
 import { projectedRows } from "./_projected-rows";
 import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
 import {
@@ -18,7 +19,9 @@ import {
 } from "../core/registry";
 import { z } from "zod";
 import { runWifiSurvey } from "../core/wifi-survey";
-import { interfaceName, mtuBytes, unsetProperties } from "../core/schema";
+import { wirelessSettings, applyWirelessSettings, securityOptions, mac } from "./_wifi-options";
+import { cliOptions } from "./_cli-options";
+import { interfaceName, unsetProperties } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
 import {
@@ -35,12 +38,19 @@ import { redactSecrets } from "../utils/redact-secrets";
 
 /** Modern Wi-Fi stacks use `security`, rather than legacy `security-profiles`. */
 const V7_WIFI = ["/interface wifi", "/interface wifiwave2"];
+const driver = z
+  .enum(["wifi", "wifiwave2", "wireless", "wlan"])
+  .optional()
+  .describe("Select a specific installed driver on mixed systems. Omit for automatic detection.");
 
 /**
  * Detects the wireless interface command path supported by the device, trying the
  * v7 paths first and falling back to the legacy ones. Returns null if none work.
  */
-async function detectWirelessInterfaceType(ctx: ToolContext): Promise<string | null> {
+async function detectWirelessInterfaceType(
+  ctx: ToolContext,
+  selected?: z.infer<typeof driver>,
+): Promise<string | null> {
   ctx.info("Detecting wireless interface type");
 
   const interfaceTypes = [
@@ -52,6 +62,7 @@ async function detectWirelessInterfaceType(ctx: ToolContext): Promise<string | n
 
   let supportedPath: string | null = null;
   for (const interfaceType of interfaceTypes) {
+    if (selected && interfaceType !== `/interface ${selected}`) continue;
     const result = await executeMikrotikCommand(`${interfaceType} print count-only`, ctx);
     if (commandUnsupported(result)) continue;
     if (!/^\d+$/.test(result.trim())) {
@@ -70,6 +81,32 @@ async function detectWirelessInterfaceType(ctx: ToolContext): Promise<string | n
   return supportedPath;
 }
 
+const wifiAccess = cliOptions({
+  "client-isolation": z.boolean(),
+  "radius-accounting": z.boolean(),
+  days: z.string().regex(/^(?:sun|mon|tue|wed|thu|fri|sat)(?:,(?:sun|mon|tue|wed|thu|fri|sat))*$/),
+  "ssid-regexp": z.string().min(1),
+  "multi-passphrase-group": z.string().min(1),
+});
+const legacyAccess = cliOptions({
+  forwarding: z.boolean(),
+  "ap-tx-limit": z.number().int().nonnegative(),
+  "client-tx-limit": z.number().int().nonnegative(),
+  "vlan-mode": z.enum(["default", "no-tag", "use-tag", "use-service-tag"]),
+});
+const accessOptions = cliOptions({
+  "signal-range": z
+    .string()
+    .regex(/^-?\d{1,3}\.\.-?\d{1,3}$/)
+    .refine((v) => {
+      const [min, max] = v.split("..").map(Number);
+      return min !== undefined && max !== undefined && min >= -120 && max <= 120 && min <= max;
+    })
+    .describe("Inclusive dBm range, for example -80..-40"),
+  "allow-signal-out-of-range": z.string().min(1).describe("RouterOS duration or always"),
+  time: z.string().min(1),
+  "vlan-id": z.union([z.number().int().min(1).max(4095), z.literal("none")]),
+});
 export const wirelessTools: ToolModule = [
   defineTool({
     name: "inspect_wifi_radio",
@@ -139,222 +176,36 @@ export const wirelessTools: ToolModule = [
     title: "Create Wireless Interface",
     annotations: WRITE,
     description:
-      "Creates a wireless interface (`/interface wifi`, `/interface wifiwave2`, `/interface wireless`, or `/interface wlan` — auto-detected per device). " +
-      "Use to add a new AP or station interface to the device. " +
-      "Modern Wi-Fi maps configuration, security and channel settings. Provide master_interface for a virtual AP. The legacy driver also requires radio_name (e.g. `wlan1`) and optionally accepts mode (default `ap-bridge`), frequency, band, channel_width, and security_profile. " +
-      "To modify an existing interface use update_wireless_interface; to see current interfaces use list_wireless_interfaces. " +
-      "Returns the created interface's full detail print including its `.id`.",
+      "Create a Wi-Fi or legacy wireless interface on the detected driver. Use master_interface for a virtual AP. Legacy wireless requires it and defaults to ap-bridge. radio_name is an optional legacy label. On modern Wi-Fi, ap-bridge maps to ap. Use a named security_profile for credentials. Driver-specific options depend on hardware and RouterOS version.",
     inputSchema: {
-      master_interface: interfaceName("Parent radio for a virtual Wi-Fi interface").optional(),
-
-      name: interfaceName("Name for the new wireless interface (no spaces)."),
-      ssid: z.string().optional(),
-      datapath_batman_adv: z.string().trim().min(1).optional(),
+      driver,
+      ...wirelessSettings,
+      name: interfaceName("Name for the new wireless interface"),
       disabled: z.boolean().default(false),
-      comment: z.string().optional(),
-      radio_name: z
-        .string()
-        .optional()
-        .describe("Required for legacy wireless systems, e.g. 'wlan1'"),
-      mode: z
-        .enum([
-          "ap",
-          "ap-bridge",
-          "bridge",
-          "station",
-          "station-pseudobridge",
-          "station-bridge",
-          "station-wds",
-          "ap-bridge-wds",
-          "alignment-only",
-        ])
-        .optional(),
-      frequency: z.string().optional(),
-      band: z
-        .enum([
-          "2ghz-ax",
-          "5ghz-ax",
-          "6ghz-ax",
-          "2ghz-be",
-          "5ghz-be",
-          "6ghz-be",
-          "2ghz-b",
-          "2ghz-b/g",
-          "2ghz-b/g/n",
-          "5ghz-a",
-          "5ghz-a/n",
-          "5ghz-a/n/ac",
-          "2ghz-g",
-          "2ghz-n",
-          "5ghz-n",
-          "5ghz-ac",
-        ])
-        .optional(),
-      channel_width: z
-        .enum(["20mhz", "40mhz", "80mhz", "160mhz", "20/40mhz-eC", "20/40mhz-Ce"])
-        .optional(),
-      security_profile: z.string().optional(),
-      mtu: mtuBytes().optional().describe("Interface MTU in bytes"),
-      arp: z
-        .enum(["disabled", "enabled", "proxy-arp", "reply-only", "local-proxy-arp"])
-        .optional()
-        .describe("ARP mode for the interface"),
-      hide_ssid: z.boolean().optional().describe("do not broadcast the SSID in beacons (AP modes)"),
-      wireless_protocol: z
-        .string()
-        .optional()
-        .describe("Legacy: wireless protocol, e.g. '802.11', 'nv2', 'nstreme'"),
-      scan_list: z
-        .string()
-        .optional()
-        .describe("Legacy: frequencies/ranges to scan (e.g. 'default' or '5180-5320')"),
-      frequency_mode: z
-        .enum(["manual-txpower", "regulatory-domain", "superchannel"])
-        .optional()
-        .describe("Legacy: regulatory frequency mode"),
-      country: z.string().optional().describe("regulatory country setting (e.g. 'united states')"),
-      antenna_gain: z
-        .number()
-        .int()
-        .min(0)
-        .max(50)
-        .optional()
-        .describe("antenna gain in dBi used for tx-power calculations"),
-      wds_mode: z
-        .enum(["disabled", "dynamic", "dynamic-mesh", "static", "static-mesh"])
-        .optional()
-        .describe("Legacy: WDS mode"),
-      wds_default_bridge: z
-        .string()
-        .optional()
-        .describe("Legacy: bridge that dynamic WDS interfaces are added to"),
-      default_authentication: z
-        .boolean()
-        .optional()
-        .describe("Legacy: allow clients not in the access-list to authenticate"),
-      default_forwarding: z
-        .boolean()
-        .optional()
-        .describe("Legacy: allow client-to-client forwarding by default"),
-      tx_power: z
-        .number()
-        .int()
-        .min(-30)
-        .max(40)
-        .optional()
-        .describe("manual transmit power in dBm"),
-      tx_power_mode: z
-        .enum(["default", "card-rates", "all-rates-fixed", "manual-table"])
-        .optional()
-        .describe("Legacy: how tx-power is determined"),
-      distance: z
-        .string()
-        .optional()
-        .describe("link distance ('dynamic', 'indoors', or a km value)"),
-      disconnect_timeout: z
-        .string()
-        .optional()
-        .describe("Legacy: time before a non-responding client is disconnected"),
     },
     async handler(a, ctx) {
-      ctx.info(`Creating wireless interface: name=${a.name}, ssid=${a.ssid}`);
+      const interfaceType = await detectWirelessInterfaceType(ctx, a.driver);
+      if (!interfaceType)
+        return "Error: Requested wireless driver unavailable or no wireless support detected.";
 
-      const interfaceType = await detectWirelessInterfaceType(ctx);
-      if (!interfaceType) return "Error: No wireless interface support detected on this device.";
-
-      let cmd: string;
-      if (interfaceType === "/interface wifi" || interfaceType === "/interface wifiwave2") {
-        if (
-          [
-            a.radio_name,
-            a.wireless_protocol,
-            a.scan_list,
-            a.frequency_mode,
-            a.wds_mode,
-            a.wds_default_bridge,
-            a.default_authentication,
-            a.default_forwarding,
-            a.tx_power_mode,
-            a.disconnect_timeout,
-          ].some((v) => v !== undefined)
-        )
-          return "Error: Legacy wireless options are unavailable on Wi-Fi.";
-        if (
-          a.mode &&
-          !["ap", "ap-bridge", "station", "station-bridge", "station-pseudobridge"].includes(a.mode)
-        )
-          return "Error: Unsupported Wi-Fi mode.";
-        cmd = new Cmd(`${interfaceType} add`)
-          .set("name", a.name)
-          .opt("master-interface", a.master_interface)
-          .opt("configuration.ssid", a.ssid)
-          .opt("datapath.batman-adv", a.datapath_batman_adv)
-          .opt("configuration.mode", a.mode === "ap-bridge" ? "ap" : a.mode)
-          .opt("configuration.country", a.country)
-          .opt("configuration.tx-power", a.tx_power)
-          .opt("configuration.antenna-gain", a.antenna_gain)
-          .opt("configuration.distance", a.distance)
-          .bool("configuration.hide-ssid", a.hide_ssid)
-          .opt("channel.band", a.band)
-          .opt("channel.width", a.channel_width)
-          .opt("channel.frequency", a.frequency)
-          .opt("security", a.security_profile)
-          .flag("disabled", a.disabled)
-          .opt("comment", a.comment)
-          .opt("mtu", a.mtu)
-          .opt("arp", a.arp)
-          .build();
-      } else {
-        // Legacy wireless syntax (RouterOS v6.x and older).
-        if (
-          a.datapath_batman_adv ||
-          a.master_interface ||
-          a.mode === "ap" ||
-          a.band?.match(/-(ax|be)$/)
-        )
-          return "Error: Modern Wi-Fi options require the Wi-Fi driver.";
-        if (!a.radio_name) {
-          return "Error: radio_name is required for legacy wireless systems. Please specify the radio interface (e.g., 'wlan1').";
-        }
-        cmd = new Cmd(`${interfaceType} add`)
-          .set("name", a.name)
-          .set("radio-name", a.radio_name)
-          .set("mode", a.mode ?? "ap-bridge")
-          .opt("ssid", a.ssid)
-          .flag("disabled", a.disabled)
-          .opt("comment", a.comment)
-          .opt("frequency", a.frequency)
-          .opt("band", a.band)
-          .opt("channel-width", a.channel_width)
-          .opt("security-profile", a.security_profile)
-          .opt("mtu", a.mtu)
-          .opt("arp", a.arp)
-          .bool("hide-ssid", a.hide_ssid)
-          .opt("wireless-protocol", a.wireless_protocol)
-          .opt("scan-list", a.scan_list)
-          .opt("frequency-mode", a.frequency_mode)
-          .opt("country", a.country)
-          .opt("antenna-gain", a.antenna_gain)
-          .opt("wds-mode", a.wds_mode)
-          .opt("wds-default-bridge", a.wds_default_bridge)
-          .bool("default-authentication", a.default_authentication)
-          .bool("default-forwarding", a.default_forwarding)
-          .opt("tx-power", a.tx_power)
-          .opt("tx-power-mode", a.tx_power_mode)
-          .opt("distance", a.distance)
-          .opt("disconnect-timeout", a.disconnect_timeout)
-          .build();
-      }
-
-      ctx.info(`Executing command: ${cmd}`);
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to create wireless interface: ${result}`;
-
+      const modern = V7_WIFI.includes(interfaceType);
+      if (!modern && !a.master_interface)
+        return "Error: master_interface is required for a legacy virtual AP (for example wlan1).";
+      const cmd = new Cmd(`${interfaceType} add`).set("name", a.name);
+      const error = applyWirelessSettings(
+        cmd,
+        modern,
+        modern ? a : { ...a, mode: a.mode ?? "ap-bridge" },
+      );
+      if (error) return error;
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      if (looksLikeError(result))
+        return `Failed to create wireless interface: ${redactSecrets(result)}`;
       const details = await executeMikrotikCommand(
         `${interfaceType} print detail where name=${quoted(a.name)}`,
         ctx,
       );
-      return `Wireless interface created successfully using ${interfaceType}:\n\n${details}`;
+      return `Wireless interface created successfully using ${interfaceType}:\n\n${redactSecrets(details)}`;
     },
   }),
 
@@ -769,7 +620,7 @@ For RouterOS v7.x:
   mikrotik_create_wireless_interface(name="wlan1", ssid="MyNetwork")
 
 For legacy systems:
-  mikrotik_create_wireless_interface(name="wlan1", radio_name="wlan1", ssid="MyNetwork")
+  mikrotik_create_wireless_interface(name="guest", master_interface="wlan1", ssid="MyNetwork")
 `;
     },
   }),
@@ -781,6 +632,8 @@ For legacy systems:
     description:
       "Create a named personal Wi-Fi profile without assigning it. Modern Wi-Fi supports WPA2, WPA3 or mixed PSK. Legacy wireless supports WPA2 only. Use set_wireless_security_profile to assign it.",
     inputSchema: {
+      driver,
+      ...securityOptions.schema,
       name: z.string().trim().min(1),
       passphrase: z
         .string()
@@ -792,9 +645,12 @@ For legacy systems:
       comment: z.string().optional(),
     },
     async handler(a, ctx) {
-      const path = await detectWirelessInterfaceType(ctx);
-      if (!path) return "Error: No wireless interface support detected on this device.";
+      const path = await detectWirelessInterfaceType(ctx, a.driver);
+      if (!path)
+        return "Error: Requested wireless driver unavailable or no wireless support detected.";
       const modern = V7_WIFI.includes(path);
+      if (!modern && securityOptions.supplied(a))
+        return "Error: These security settings require the Wi-Fi driver.";
       if (!modern && a.authentication !== "wpa2-psk")
         return "Error: Legacy wireless only supports WPA2 for this tool.";
       const menu = modern ? `${path} security` : `${path} security-profiles`;
@@ -805,7 +661,7 @@ For legacy systems:
         .set("name", a.name)
         .set("authentication-types", a.authentication)
         .opt("comment", a.comment);
-      if (modern) cmd.set("passphrase", a.passphrase);
+      if (modern) securityOptions.append(cmd, a).set("passphrase", a.passphrase);
       else cmd.set("mode", "dynamic-keys").set("wpa2-pre-shared-key", a.passphrase);
       try {
         const response = await executeMikrotikCommand(cmd.build(), ctx);
@@ -954,28 +810,56 @@ For legacy systems:
     title: "Add a Wi-Fi Access Rule",
     annotations: WRITE,
     description:
-      "Append a MAC-specific accept or reject rule to /interface wifi access-list or legacy wireless. Earlier matches take priority. Omitting interface applies the rule across interfaces. Check list_wireless_access_list first.",
+      "Create a MAC-specific accept, reject or modern query-radius rule to /interface wifi access-list or legacy wireless. Earlier matches take priority. Omitting interface applies the rule across interfaces. Check list_wireless_access_list first.",
     inputSchema: {
-      mac: z.string().regex(/^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$/i),
-      action: z.enum(["accept", "reject"]),
+      driver,
+      ...wifiAccess.schema,
+      ...legacyAccess.schema,
+      ...accessOptions.schema,
+      place_before: z
+        .string()
+        .regex(/^(?:\*[0-9a-f]+|\d+)$/i)
+        .optional()
+        .describe("Insert before this stable ID or row position"),
+      preview: rulePreview,
+      mac,
+      action: z.enum(["accept", "reject", "query-radius"]),
       interface: interfaceName().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
-      const path = await detectWirelessInterfaceType(ctx);
-      if (!path) return "Error: No wireless interface support detected on this device.";
+      const path = await detectWirelessInterfaceType(ctx, a.driver);
+      if (!path)
+        return "Error: Requested wireless driver unavailable or no wireless support detected.";
       const cmd = new Cmd(`${path} access-list add`)
         .set("mac-address", a.mac.toUpperCase())
         .opt("interface", a.interface)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled);
-      if (V7_WIFI.includes(path)) cmd.set("action", a.action);
+      const modern = V7_WIFI.includes(path);
+      if (modern && legacyAccess.supplied(a))
+        return "Error: Legacy access options require wireless.";
+      if (
+        !modern &&
+        (wifiAccess.supplied(a) ||
+          a.action === "query-radius" ||
+          a.vlan_id === "none" ||
+          a.vlan_id === 4095)
+      )
+        return "Error: Modern access options require Wi-Fi.";
+      accessOptions.append(cmd, a);
+      (modern ? wifiAccess : legacyAccess).append(cmd, a);
+      if (modern) cmd.set("action", a.action);
       else cmd.bool("authentication", a.action === "accept");
-      const result = await executeMikrotikCommand(
-        new Cmd(":put").raw(`[${cmd.build()}]`).build(),
+      const result = await executeRuleCreate(
+        `${path} access-list`,
+        cmd,
         ctx,
+        a.place_before,
+        a.preview,
       );
+      if (a.preview) return result;
       const id = extractCreatedId(result);
       if (looksLikeError(result) || !id)
         return "Error: Access rule creation not confirmed. Inspect list_wireless_access_list before retrying.";
@@ -1069,174 +953,18 @@ For legacy systems:
       "to create a new interface use create_wireless_interface; to delete one use remove_wireless_interface. " +
       "Returns the updated interface's full detail print (with secrets redacted).",
     inputSchema: {
+      driver,
       unset: unsetProperties,
       name: z.string(),
       new_name: interfaceName().optional().describe("Rename the interface to this (no spaces)."),
-      ssid: z.string().optional(),
-      datapath_batman_adv: z.string().trim().min(1).optional(),
-      disabled: z.boolean().optional(),
-      comment: z.string().optional(),
-      mtu: mtuBytes().optional().describe("Interface MTU in bytes"),
-      arp: z
-        .enum(["disabled", "enabled", "proxy-arp", "reply-only", "local-proxy-arp"])
-        .optional()
-        .describe("ARP mode for the interface"),
-      hide_ssid: z
-        .boolean()
-        .optional()
-        .describe(
-          "Do not broadcast the SSID in beacons (AP modes; maps to configuration.hide-ssid on v7 wifi)",
-        ),
-      wireless_protocol: z
-        .string()
-        .optional()
-        .describe("Legacy: wireless protocol, e.g. '802.11', 'nv2', 'nstreme'"),
-      scan_list: z
-        .string()
-        .optional()
-        .describe("Legacy: frequencies/ranges to scan (e.g. 'default' or '5180-5320')"),
-      frequency: z
-        .string()
-        .optional()
-        .describe(
-          "Operating frequency in MHz (e.g. '2437', '5745', or v7 range/list; maps to channel.frequency on v7 wifi)",
-        ),
-      band: z
-        .string()
-        .optional()
-        .describe(
-          "Band, e.g. '2ghz-ax', '5ghz-ax' (v7 wifi) or '2ghz-b/g/n', '5ghz-a/n/ac' (legacy)",
-        ),
-      channel_width: z
-        .enum([
-          "20mhz",
-          "40mhz",
-          "80mhz",
-          "160mhz",
-          "20/40mhz",
-          "20/40mhz-eC",
-          "20/40mhz-Ce",
-          "20/40/80mhz",
-          "20/40/80/160mhz",
-        ])
-        .optional()
-        .describe("Channel width (maps to channel.width on v7 wifi, channel-width on legacy)"),
-      skip_dfs_channels: z
-        .enum(["disabled", "10min-cac", "all"])
-        .optional()
-        .describe("Modern v7 wifi: channel.skip-dfs-channels setting"),
-      frequency_mode: z
-        .enum(["manual-txpower", "regulatory-domain", "superchannel"])
-        .optional()
-        .describe("Legacy: regulatory frequency mode"),
-      country: z
-        .string()
-        .optional()
-        .describe(
-          "Regulatory country setting (e.g. 'Taiwan', 'United States'; maps to configuration.country on v7 wifi)",
-        ),
-      chains: z
-        .string()
-        .optional()
-        .describe("Modern v7 wifi: TX/RX chain list, e.g. '0,1' (maps to configuration.chains)"),
-      multicast_enhance: z
-        .enum(["disabled", "enabled"])
-        .optional()
-        .describe(
-          "Modern v7 wifi: configuration.multicast-enhance (converts multicast to unicast for clients)",
-        ),
-      qos_classifier: z
-        .enum(["priority", "dscp-high-3-bits", "dscp-low-3-bits"])
-        .optional()
-        .describe("Modern v7 wifi: configuration.qos-classifier (WMM QoS mapping)"),
-      authentication_types: z
-        .string()
-        .optional()
-        .describe(
-          "Modern v7 wifi: security.authentication-types, e.g. 'wpa2-psk,wpa3-psk' or 'wpa3-psk'",
-        ),
-      ft: z
-        .boolean()
-        .optional()
-        .describe("Modern v7 wifi: security.ft (802.11r Fast BSS Transition roaming)"),
-      ft_over_ds: z
-        .boolean()
-        .optional()
-        .describe("Modern v7 wifi: security.ft-over-ds (802.11r Fast Transition over DS)"),
-      wps: z
-        .enum(["disable", "push-button", "push-button-5s", "virtual-push-button-only"])
-        .optional()
-        .describe("Modern v7 wifi: security.wps mode"),
-      rrm: z
-        .boolean()
-        .optional()
-        .describe("Modern v7 wifi: steering.rrm (802.11k Radio Resource Management)"),
-      wnm: z
-        .boolean()
-        .optional()
-        .describe("Modern v7 wifi: steering.wnm (802.11v Wireless Network Management)"),
-      steering_profile: z
-        .string()
-        .optional()
-        .describe("Modern v7 wifi: named steering profile to assign (`steering=<name>`)"),
-      antenna_gain: z
-        .number()
-        .int()
-        .min(0)
-        .max(50)
-        .optional()
-        .describe(
-          "Antenna gain in dBi (maps to configuration.antenna-gain on v7 wifi, antenna-gain on legacy)",
-        ),
-      wds_mode: z
-        .enum(["disabled", "dynamic", "dynamic-mesh", "static", "static-mesh"])
-        .optional()
-        .describe("Legacy: WDS mode"),
-      wds_default_bridge: z
-        .string()
-        .optional()
-        .describe("Legacy: bridge that dynamic WDS interfaces are added to"),
-      default_authentication: z
-        .boolean()
-        .optional()
-        .describe("Legacy: allow clients not in the access-list to authenticate"),
-      default_forwarding: z
-        .boolean()
-        .optional()
-        .describe("Legacy: allow client-to-client forwarding by default"),
-      tx_power: z
-        .number()
-        .int()
-        .min(-30)
-        .max(40)
-        .optional()
-        .describe(
-          "Manual transmit power in dBm (maps to configuration.tx-power on v7 wifi, tx-power on legacy)",
-        ),
-      tx_power_mode: z
-        .enum(["default", "card-rates", "all-rates-fixed", "manual-table"])
-        .optional()
-        .describe("Legacy: how tx-power is determined"),
-      distance: z
-        .string()
-        .optional()
-        .describe("Legacy: link distance ('dynamic', 'indoors', or a km value)"),
-      disconnect_timeout: z
-        .string()
-        .optional()
-        .describe("Legacy: time before a non-responding client is disconnected"),
-      security_profile: z
-        .string()
-        .optional()
-        .describe(
-          "Security profile name (maps to security=<name> on v7 wifi, security-profile=<name> on legacy)",
-        ),
+      ...wirelessSettings,
     },
     async handler(a, ctx) {
       ctx.info(`Updating wireless interface: name=${a.name}`);
 
-      const interfaceType = await detectWirelessInterfaceType(ctx);
-      if (!interfaceType) return "Error: No wireless interface support detected on this device.";
+      const interfaceType = await detectWirelessInterfaceType(ctx, a.driver);
+      if (!interfaceType)
+        return "Error: Requested wireless driver unavailable or no wireless support detected.";
 
       const count = await executeMikrotikCommand(
         `${interfaceType} print count-only where name=${quoted(a.name)}`,
@@ -1244,65 +972,14 @@ For legacy systems:
       );
       if (count.trim() === "0") return `Wireless interface '${a.name}' not found.`;
 
-      const isV7Wifi = V7_WIFI.includes(interfaceType);
-      const builder = new Cmd(`${interfaceType} set [find name=${quoted(a.name)}]`)
-        .opt("name", a.new_name)
-        .bool("disabled", a.disabled)
-        .opt("comment", a.comment)
-        .opt("mtu", a.mtu)
-        .opt("arp", a.arp);
-
-      if (isV7Wifi) {
-        builder
-          .opt("configuration.ssid", a.ssid)
-          .opt("datapath.batman-adv", a.datapath_batman_adv)
-          .bool("configuration.hide-ssid", a.hide_ssid)
-          .opt("configuration.country", a.country)
-          .opt("configuration.chains", a.chains)
-          .opt("configuration.tx-power", a.tx_power)
-          .opt("configuration.antenna-gain", a.antenna_gain)
-          .opt("configuration.multicast-enhance", a.multicast_enhance)
-          .opt("configuration.qos-classifier", a.qos_classifier)
-          .opt("channel.frequency", a.frequency)
-          .opt("channel.band", a.band)
-          .opt("channel.width", a.channel_width)
-          .opt("channel.skip-dfs-channels", a.skip_dfs_channels)
-          .opt("security", a.security_profile)
-          .opt("security.authentication-types", a.authentication_types)
-          .bool("security.ft", a.ft)
-          .bool("security.ft-over-ds", a.ft_over_ds)
-          .opt("security.wps", a.wps)
-          .opt("steering", a.steering_profile)
-          .bool("steering.rrm", a.rrm)
-          .bool("steering.wnm", a.wnm);
-      } else {
-        if (a.datapath_batman_adv) return "Error: BATMAN-adv requires the Wi-Fi driver.";
-        builder
-          .opt("ssid", a.ssid)
-          .bool("hide-ssid", a.hide_ssid)
-          .opt("wireless-protocol", a.wireless_protocol)
-          .opt("scan-list", a.scan_list)
-          .opt("frequency", a.frequency)
-          .opt("band", a.band)
-          .opt("channel-width", a.channel_width)
-          .opt("frequency-mode", a.frequency_mode)
-          .opt("country", a.country)
-          .opt("antenna-gain", a.antenna_gain)
-          .opt("wds-mode", a.wds_mode)
-          .opt("wds-default-bridge", a.wds_default_bridge)
-          .bool("default-authentication", a.default_authentication)
-          .bool("default-forwarding", a.default_forwarding)
-          .opt("tx-power", a.tx_power)
-          .opt("tx-power-mode", a.tx_power_mode)
-          .opt("distance", a.distance)
-          .opt("disconnect-timeout", a.disconnect_timeout)
-          .opt("security-profile", a.security_profile);
-      }
-
-      const cmd = builder.unset(a.unset).build();
-
-      // No updates were supplied -> the command would just be the `set [find ...]` stem.
-      if (!/[=!]/.test(cmd.slice(cmd.indexOf("]")))) return "No updates specified.";
+      if (count.trim() !== "1") return "Error: Could not verify a unique wireless interface.";
+      const builder = new Cmd(`${interfaceType} set [find name=${quoted(a.name)}]`);
+      const stem = builder.build();
+      builder.opt("name", a.new_name);
+      const error = applyWirelessSettings(builder, V7_WIFI.includes(interfaceType), a, a.unset);
+      if (error) return error;
+      const cmd = builder.build();
+      if (cmd === stem) return "No updates specified.";
 
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result))

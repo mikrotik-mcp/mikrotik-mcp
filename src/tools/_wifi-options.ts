@@ -1,0 +1,474 @@
+import { z } from "zod";
+import type { Cmd } from "../core/routeros";
+import { interfaceName, mtuBytes } from "../core/schema";
+import { cliOptions } from "./_cli-options";
+
+const value = z.string().min(1);
+const uint = z.number().int().nonnegative();
+export const mac = z.string().regex(/^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$/i);
+const distance = z
+  .union([z.number().nonnegative(), z.string().regex(/^(?:dynamic|indoors|\d+(?:\.\d+)?)$/)])
+  .describe("Link distance in km. Legacy wireless also accepts dynamic or indoors.");
+const power = z.number().int().min(-30).max(40);
+const gain = uint.max(50);
+function list(choices: string[]) {
+  return value
+    .refine(
+      (input) => input.split(",").every((item) => choices.includes(item)),
+      "Invalid list value",
+    )
+    .describe(`Comma-separated values from ${choices.join(", ")}`);
+}
+const chains = list(["0", "1", "2", "3", "4", "5", "6", "7"]);
+const htMcs = value.regex(/^mcs-(?:[0-9]|[12][0-9]|3[01])(?:,mcs-(?:[0-9]|[12][0-9]|3[01]))*$/);
+const vhtMcs = list(["none", "mcs0-7", "mcs0-8", "mcs0-9"]);
+const agRates = list([
+  "6Mbps",
+  "9Mbps",
+  "12Mbps",
+  "18Mbps",
+  "24Mbps",
+  "36Mbps",
+  "48Mbps",
+  "54Mbps",
+]);
+const bRates = list(["1Mbps", "2Mbps", "5.5Mbps", "11Mbps"]);
+const wifiMode = z.enum(["ap", "meshpoint", "station", "station-bridge", "station-pseudobridge"]);
+const legacyMode = z.enum([
+  "alignment-only",
+  "ap-bridge",
+  "bridge",
+  "nstreme-dual-slave",
+  "station",
+  "station-bridge",
+  "station-pseudobridge",
+  "station-pseudobridge-clone",
+  "station-wds",
+  "wds-slave",
+]);
+const mode = z.union([wifiMode, legacyMode]);
+const wifiBand = z.enum([
+  "2ghz-ax",
+  "2ghz-be",
+  "2ghz-g",
+  "2ghz-n",
+  "5ghz-a",
+  "5ghz-ac",
+  "5ghz-ax",
+  "5ghz-be",
+  "5ghz-n",
+  "60ghz-ad",
+  "6ghz-ax",
+  "6ghz-be",
+  "s1ghz-ah",
+]);
+const legacyBand = z.enum([
+  "2ghz-b",
+  "2ghz-b/g",
+  "2ghz-b/g/n",
+  "2ghz-g/n",
+  "2ghz-onlyg",
+  "2ghz-onlyn",
+  "5ghz-a",
+  "5ghz-a/n",
+  "5ghz-a/n/ac",
+  "5ghz-n/ac",
+  "5ghz-onlyac",
+  "5ghz-onlyn",
+]);
+const band = z.union([wifiBand, legacyBand]);
+const wifiWidth = z.enum([
+  "1/2/4/8mhz",
+  "1/2/4mhz",
+  "1/2mhz",
+  "1080mhz",
+  "1mhz",
+  "20/40/80+80mhz",
+  "20/40/80/160/320mhz",
+  "20/40/80/160mhz",
+  "20/40/80mhz",
+  "20/40mhz",
+  "20/40mhz-Ce",
+  "20/40mhz-eC",
+  "20mhz",
+  "2160mhz",
+]);
+const legacyWidth = z.enum([
+  "10mhz",
+  "20/40/80/160mhz-Ceeeeeee",
+  "20/40/80/160mhz-XXXXXXXX",
+  "20/40/80/160mhz-eCeeeeee",
+  "20/40/80/160mhz-eeCeeeee",
+  "20/40/80/160mhz-eeeCeeee",
+  "20/40/80/160mhz-eeeeCeee",
+  "20/40/80/160mhz-eeeeeCee",
+  "20/40/80/160mhz-eeeeeeCe",
+  "20/40/80/160mhz-eeeeeeeC",
+  "20/40/80mhz-Ceee",
+  "20/40/80mhz-XXXX",
+  "20/40/80mhz-eCee",
+  "20/40/80mhz-eeCe",
+  "20/40/80mhz-eeeC",
+  "20/40mhz-Ce",
+  "20/40mhz-XX",
+  "20/40mhz-eC",
+  "20mhz",
+  "40mhz-turbo",
+  "5mhz",
+]);
+const width = z.union([wifiWidth, legacyWidth]);
+const personal = {
+  "beacon-protection": z.enum(["disabled", "enabled"]),
+  "connect-group": value,
+  "connect-priority": value,
+  "disable-pmkid": z.boolean(),
+  encryption: list(["ccmp", "ccmp-256", "gcmp", "gcmp-256"]),
+  ft: z.boolean(),
+  "ft-mobility-domain": uint.max(65535),
+  "ft-nas-identifier": value,
+  "ft-over-ds": z.boolean(),
+  "ft-preserve-vlanid": z.boolean(),
+  "ft-r0-key-lifetime": value,
+  "ft-reassociation-deadline": value,
+  "group-encryption": z.enum(["ccmp", "ccmp-256", "gcmp", "gcmp-256"]),
+  "group-key-update": value,
+  "management-encryption": z.enum(["cmac", "cmac-256", "gmac", "gmac-256"]),
+  "management-protection": z.enum(["allowed", "required"]),
+  "multi-passphrase-group": value,
+  "sae-anti-clogging-threshold": z.union([uint, z.literal("disabled")]),
+  "sae-max-failure-rate": z.union([uint, z.literal("disabled")]),
+  "sae-pwe": z.enum(["both", "hash-to-element", "hunting-and-pecking"]),
+  wps: z.enum(["disable", "push-button"]),
+};
+export const securityOptions = cliOptions({ ...personal, disabled: z.boolean() });
+const shared = {
+  arp: z.enum(["disabled", "enabled", "local-proxy-arp", "proxy-arp", "reply-only"]),
+  "arp-timeout": value,
+  "disable-running-check": z.boolean(),
+  l2mtu: mtuBytes(),
+  "mac-address": mac,
+  "master-interface": interfaceName(
+    "Parent interface for a virtual AP, required by legacy wireless",
+  ),
+  mtu: mtuBytes(),
+};
+const modern = cliOptions(
+  {
+    ...shared,
+    aaa: value,
+    "aaa.called-format": value,
+    "aaa.calling-format": value,
+    "aaa.interim-update": value,
+    "aaa.mac-caching": value,
+    "aaa.nas-identifier": value,
+    "aaa.password-format": value,
+    "aaa.username-format": value,
+    channel: value,
+    "channel.afc": z.boolean(),
+    "channel.band": band,
+    "channel.deprioritize-unii-3-4": z.boolean(),
+    "channel.frequency": value,
+    "channel.preamble-puncturing": z.boolean(),
+    "channel.reselect-interval": value,
+    "channel.reselect-time": value,
+    "channel.secondary-frequency": value,
+    "channel.skip-dfs-channels": z.enum(["10min-cac", "all", "disabled"]),
+    "channel.width": width,
+    configuration: value,
+    "configuration.antenna-gain": gain,
+    "configuration.beacon-interval": value,
+    "configuration.chains": chains,
+    "configuration.country": value,
+    "configuration.distance": distance,
+    "configuration.dtim-period": uint.min(1).max(255),
+    "configuration.hide-ssid": z.boolean(),
+    "configuration.hw-protection-mode": z.enum(["cts-to-self", "none", "rts-cts"]),
+    "configuration.installation": z.enum(["indoor", "outdoor"]),
+    "configuration.manager": z.enum(["capsman", "capsman-or-local", "easymesh", "local"]),
+    "configuration.max-clients": uint.min(1).max(1000),
+    "configuration.mode": mode,
+    "configuration.multicast-enhance": z.enum(["disabled", "enabled"]),
+    "configuration.qos-classifier": z.enum(["dscp-high-3-bits", "priority"]),
+    "configuration.ssid": value,
+    "configuration.station-roaming": z.boolean(),
+    "configuration.tx-chains": chains,
+    "configuration.tx-power": power,
+    datapath: value,
+    "datapath.batman-adv": value,
+    "datapath.bridge": value,
+    "datapath.bridge-cost": uint,
+    "datapath.bridge-horizon": z.union([uint, z.literal("none")]),
+    "datapath.client-isolation": z.boolean(),
+    "datapath.interface-list": value,
+    "datapath.openflow-switch": value,
+    "datapath.traffic-processing": z.enum(["on-cap", "on-capsman", "on-capsman-secure"]),
+    "datapath.vlan-id": z.union([uint.min(1).max(4095), z.literal("none")]),
+    interworking: value,
+    "interworking.3gpp-info": value,
+    "interworking.3gpp-info-raw": value,
+    "interworking.authentication-types": value,
+    "interworking.connection-capabilities": value,
+    "interworking.domain-names": value,
+    "interworking.esr": z.boolean(),
+    "interworking.hessid": mac,
+    "interworking.hotspot20": z.boolean(),
+    "interworking.hotspot20-dgaf": z.boolean(),
+    "interworking.internet": z.boolean(),
+    "interworking.ipv4-availability": z.enum([
+      "double-nated",
+      "not-available",
+      "port-restricted",
+      "port-restricted-double-nated",
+      "port-restricted-single-nated",
+      "public",
+      "single-nated",
+      "unknown",
+    ]),
+    "interworking.ipv6-availability": z.enum(["available", "not-available", "unknown"]),
+    "interworking.network-type": z.enum([
+      "emergency-only",
+      "personal-device",
+      "private",
+      "private-with-guest",
+      "public-chargeable",
+      "public-free",
+      "test",
+      "wildcard",
+    ]),
+    "interworking.operational-classes": value,
+    "interworking.operator-names": value,
+    "interworking.realms": value,
+    "interworking.realms-raw": value,
+    "interworking.roaming-ois": value,
+    "interworking.uesa": z.boolean(),
+    "interworking.venue": value,
+    "interworking.venue-names": value,
+    "interworking.wan-at-capacity": z.boolean(),
+    "interworking.wan-downlink": uint,
+    "interworking.wan-downlink-load": uint,
+    "interworking.wan-measurement-duration": uint,
+    "interworking.wan-status": z.enum(["down", "reserved", "test", "up"]),
+    "interworking.wan-symmetric": z.boolean(),
+    "interworking.wan-uplink": uint,
+    "interworking.wan-uplink-load": uint,
+    "mld-interface": value,
+    "mld-name": value,
+    "radio-mac": mac,
+    security: value,
+    "security.authentication-types": list([
+      "wpa2-psk",
+      "wpa2-psk-sha2",
+      "wpa2-eap",
+      "wpa3-psk",
+      "wpa3-psk-gd",
+      "owe",
+      "wpa3-eap",
+      "wpa3-eap-192",
+    ]),
+    "security.beacon-protection": personal["beacon-protection"],
+    "security.connect-group": personal["connect-group"],
+    "security.connect-priority": personal["connect-priority"],
+    "security.dh-groups": list(["19", "20", "21"]),
+    "security.disable-pmkid": personal["disable-pmkid"],
+    "security.eap-accounting": z.boolean(),
+    "security.eap-anonymous-identity": value,
+    "security.eap-certificate-mode": z.enum(["verify-certificate", "verify-certificate-with-crl"]),
+    "security.eap-methods": list(["tls", "peap", "ttls"]),
+    "security.eap-tls-certificate": value,
+    "security.eap-username": value,
+    "security.encryption": personal.encryption,
+    "security.ft": personal.ft,
+    "security.ft-mobility-domain": personal["ft-mobility-domain"],
+    "security.ft-nas-identifier": personal["ft-nas-identifier"],
+    "security.ft-over-ds": personal["ft-over-ds"],
+    "security.ft-preserve-vlanid": personal["ft-preserve-vlanid"],
+    "security.ft-r0-key-lifetime": personal["ft-r0-key-lifetime"],
+    "security.ft-reassociation-deadline": personal["ft-reassociation-deadline"],
+    "security.group-encryption": personal["group-encryption"],
+    "security.group-key-update": personal["group-key-update"],
+    "security.management-encryption": personal["management-encryption"],
+    "security.management-protection": personal["management-protection"],
+    "security.multi-passphrase-group": personal["multi-passphrase-group"],
+    "security.owe-transition-interface": value,
+    "security.sae-anti-clogging-threshold": personal["sae-anti-clogging-threshold"],
+    "security.sae-max-failure-rate": personal["sae-max-failure-rate"],
+    "security.sae-pwe": personal["sae-pwe"],
+    "security.wps": personal.wps,
+    steering: value,
+    "steering.2g-probe-delay": z.boolean(),
+    "steering.neighbor-group": value,
+    "steering.rrm": z.boolean(),
+    "steering.transition-request-count": z.union([uint, z.literal("unlimited")]),
+    "steering.transition-request-period": value,
+    "steering.transition-threshold": z.number().int().min(-120).max(0),
+    "steering.transition-threshold-time": value,
+    "steering.transition-time": value,
+    "steering.wnm": z.boolean(),
+  },
+  {
+    "configuration.ssid": "ssid",
+    "configuration.mode": "mode",
+    "configuration.antenna-gain": "antenna_gain",
+    "configuration.chains": "chains",
+    "configuration.country": "country",
+    "configuration.distance": "distance",
+    "configuration.hide-ssid": "hide_ssid",
+    "configuration.multicast-enhance": "multicast_enhance",
+    "configuration.qos-classifier": "qos_classifier",
+    "configuration.tx-power": "tx_power",
+    "channel.frequency": "frequency",
+    "channel.band": "band",
+    "channel.skip-dfs-channels": "skip_dfs_channels",
+    "channel.width": "channel_width",
+    security: "security_profile",
+    steering: "steering_profile",
+    "steering.rrm": "rrm",
+    "steering.wnm": "wnm",
+    "security.authentication-types": "authentication_types",
+    "security.ft": "ft",
+    "security.ft-over-ds": "ft_over_ds",
+    "security.wps": "wps",
+  },
+);
+const legacy = cliOptions({
+  ...shared,
+  "adaptive-noise-immunity": z.enum(["ap-and-client-mode", "client-mode", "none"]),
+  "ampdu-priorities": list(["0", "1", "2", "3", "4", "5", "6", "7"]),
+  "amsdu-limit": uint,
+  "amsdu-threshold": uint,
+  "antenna-gain": gain,
+  "antenna-mode": z.enum(["ant-a", "ant-b", "rxa-txb", "txa-rxb"]),
+  area: value,
+  band,
+  "basic-rates-a/g": agRates,
+  "basic-rates-b": bRates,
+  "bridge-mode": z.enum(["disabled", "enabled"]),
+  "burst-time": value,
+  "channel-width": width,
+  compression: z.boolean(),
+  country: value,
+  "default-ap-tx-limit": uint,
+  "default-authentication": z.boolean(),
+  "default-client-tx-limit": uint,
+  "default-forwarding": z.boolean(),
+  "disconnect-timeout": value,
+  distance,
+  "frame-lifetime": uint,
+  frequency: value,
+  "frequency-mode": z.enum(["manual-txpower", "regulatory-domain", "superchannel"]),
+  "frequency-offset": z
+    .number()
+    .int()
+    .min(-2147483648)
+    .max(2147483647)
+    .describe("Signed converter offset in MHz"),
+  "guard-interval": z.enum(["any", "long"]),
+  "hide-ssid": z.boolean(),
+  "ht-basic-mcs": htMcs,
+  "ht-supported-mcs": htMcs,
+  "hw-fragmentation-threshold": z.union([uint, z.literal("disabled")]),
+  "hw-protection-mode": z.enum(["cts-to-self", "none", "rts-cts"]),
+  "hw-protection-threshold": uint,
+  "hw-retries": uint,
+  installation: z.enum(["any", "indoor", "outdoor"]),
+  "interworking-profile": value,
+  "keepalive-frames": z.enum(["enabled", "disabled"]),
+  "max-station-count": uint,
+  mode,
+  "multicast-buffering": z.enum(["enabled", "disabled"]),
+  "multicast-helper": z.enum(["default", "dhcp", "disabled", "full"]),
+  "noise-floor-threshold": value,
+  "nv2-cell-radius": uint,
+  "nv2-downlink-ratio": uint,
+  "nv2-mode": z.enum(["dynamic-downlink", "fixed-downlink", "sync-master", "sync-slave"]),
+  "nv2-noise-floor-offset": value,
+  "nv2-qos": z.enum(["default", "frame-priority"]),
+  "nv2-queue-count": uint,
+  "nv2-security": z.literal("enabled"),
+  "on-fail-retry-time": value,
+  "preamble-mode": z.enum(["both", "long", "short"]),
+  "prism-cardtype": z.enum(["100mW", "200mW", "30mW"]),
+  "radio-name": value.describe("Legacy radio label advertised to peers"),
+  "rate-selection": z.literal("advanced"),
+  "rate-set": z.enum(["configured", "default"]),
+  "rx-chains": list(["0", "1", "2", "3"]),
+  "scan-list": value,
+  "secondary-frequency": value,
+  "security-profile": value,
+  "skip-dfs-channels": z.enum(["10min-cac", "all", "disabled"]),
+  ssid: value,
+  "station-bridge-clone-mac": mac,
+  "station-roaming": z.enum(["disabled", "enabled"]),
+  "supported-rates-a/g": agRates,
+  "supported-rates-b": bRates,
+  "tdma-period-size": z.enum(["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "auto"]),
+  "tx-chains": list(["0", "1", "2", "3"]),
+  "tx-power": power,
+  "tx-power-mode": z.enum(["all-rates-fixed", "card-rates", "default", "manual-table"]),
+  "update-stats-interval": value,
+  "vht-basic-mcs": vhtMcs,
+  "vht-supported-mcs": vhtMcs,
+  "vlan-id": uint.min(1).max(4094),
+  "vlan-mode": z.enum(["no-tag", "use-service-tag", "use-tag"]),
+  "wds-cost-range": value,
+  "wds-default-bridge": value,
+  "wds-default-cost": uint,
+  "wds-ignore-ssid": z.boolean(),
+  "wds-mode": z.enum(["disabled", "dynamic", "dynamic-mesh", "static", "static-mesh"]),
+  "wireless-protocol": z.enum([
+    "802.11",
+    "any",
+    "nstreme",
+    "nv2",
+    "nv2-nstreme",
+    "nv2-nstreme-802.11",
+    "unspecified",
+  ]),
+  "wmm-support": z.enum(["disabled", "enabled", "required"]),
+  "wps-mode": z.enum(["disabled", "push-button", "push-button-5s", "push-button-virtual-only"]),
+});
+
+export const wirelessSettings = {
+  ...modern.schema,
+  ...legacy.schema,
+  disabled: z.boolean().optional(),
+  comment: z.string().optional(),
+};
+type Settings = z.infer<z.ZodObject<typeof wirelessSettings>>;
+
+export function applyWirelessSettings(
+  cmd: Cmd,
+  wifi: boolean,
+  a: Settings,
+  unset?: string[],
+): string | undefined {
+  const driver = wifi ? modern : legacy;
+  const other = wifi ? legacy : modern;
+  for (const key of other.names.keys()) {
+    if (!driver.names.has(key) && a[key as keyof Settings] !== undefined)
+      return `Error: ${key} requires ${wifi ? "legacy wireless." : "the Wi-Fi driver."}`;
+  }
+  for (const field of unset ?? []) {
+    const key = field.replaceAll("-", "_");
+    if (key !== "comment" && key !== "disabled" && !driver.names.has(key))
+      return `Error: Unsupported wireless property to unset: ${field}`;
+    if (a[key as keyof Settings] !== undefined)
+      return `Error: Cannot set and unset ${field} together.`;
+  }
+  const mode = wifi && a.mode === "ap-bridge" ? "ap" : a.mode;
+  if (mode && !(wifi ? wifiMode : legacyMode).safeParse(mode).success)
+    return "Error: Unsupported mode for this wireless driver.";
+  if (a.band && !(wifi ? wifiBand : legacyBand).safeParse(a.band).success)
+    return "Error: Unsupported band for this wireless driver.";
+  if (a.channel_width && !(wifi ? wifiWidth : legacyWidth).safeParse(a.channel_width).success)
+    return "Error: Unsupported channel width for this wireless driver.";
+  if (wifi && (a.distance === "dynamic" || a.distance === "indoors"))
+    return "Error: Wi-Fi distance must be in kilometers.";
+  if (wifi && ((a.tx_power ?? 0) < 0 || (a.antenna_gain ?? 0) > 30))
+    return "Error: Wi-Fi requires tx_power 0..40 and antenna_gain 0..30.";
+  driver
+    .append(cmd, { ...a, mode })
+    .bool("disabled", a.disabled)
+    .opt("comment", a.comment)
+    .unset(unset, driver.names);
+}

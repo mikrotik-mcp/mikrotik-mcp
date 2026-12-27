@@ -28,13 +28,13 @@ test("modern detection skips empty wifi and selects populated wifiwave2", async 
   ]);
 });
 
-test("legacy create requires radio name and avoids a write", async () => {
+test("legacy create requires a parent and avoids a write", async () => {
   command
     .mockResolvedValueOnce("bad command name wifi")
     .mockResolvedValueOnce("bad command name wifiwave2")
     .mockResolvedValueOnce("1");
   expect(await run("create_wireless_interface", { name: "wlan2", ssid: "Guest" })).toContain(
-    "radio_name is required",
+    "master_interface is required",
   );
   expect(issued().every((text) => text.endsWith("print count-only"))).toBe(true);
 });
@@ -49,13 +49,15 @@ test("legacy create uses legacy properties and verifies detail", async () => {
   expect(
     await run("create_wireless_interface", {
       name: "wlan2",
-      radio_name: "wlan1",
+      master_interface: "wlan1",
+      radio_name: "lab",
       ssid: "Guest",
       security_profile: "secure",
       hide_ssid: true,
     }),
   ).toContain("created successfully using /interface wireless");
-  expect(issued()[3]).toContain("radio-name=wlan1");
+  expect(issued()[3]).toContain("master-interface=wlan1");
+  expect(issued()[3]).toContain("radio-name=lab");
   expect(issued()[3]).toContain("security-profile=secure");
   expect(issued()[3]).toContain("hide-ssid=yes");
   expect(issued()[4]).toBe('/interface wireless print detail where name="wlan2"');

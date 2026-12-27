@@ -5,15 +5,20 @@ type InputName<K extends string> = K extends `${infer A}.${infer B}`
   ? `${InputName<A>}_${InputName<B>}`
   : K extends `${infer A}-${infer B}`
     ? `${InputName<A>}_${InputName<B>}`
-    : K;
+    : K extends `${infer A}/${infer B}`
+      ? `${InputName<A>}_${InputName<B>}`
+      : K;
 
 /** Derive optional MCP inputs from literal CLI names. Only these keys can reach Cmd. */
-export function cliOptions<T extends Record<string, z.ZodType<string | number | boolean>>>(
-  fields: T,
-) {
-  const keys = Object.keys(fields).map((key) => [key, key.replaceAll(/[.-]/g, "_")] as const);
+export function cliOptions<
+  T extends Record<string, z.ZodType<string | number | boolean>>,
+  const A extends Partial<Record<keyof T, string>> = {},
+>(fields: T, aliases?: A) {
+  const keys = Object.keys(fields).map(
+    (key) => [key, aliases?.[key] ?? key.replaceAll(/[./-]/g, "_")] as const,
+  );
   const schema = Object.fromEntries(keys.map(([key, name]) => [name, fields[key]!.optional()])) as {
-    [K in keyof T & string as InputName<K>]: z.ZodOptional<T[K]>;
+    [K in keyof T & string as A[K] extends string ? A[K] : InputName<K>]: z.ZodOptional<T[K]>;
   };
   if (Object.keys(schema).length !== keys.length) throw new Error("Ambiguous CLI option names.");
   return {

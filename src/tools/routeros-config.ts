@@ -17,7 +17,7 @@ function menuOf(map: FieldMap) {
 }
 const properties = z
   .record(
-    z.string().regex(/^[a-z0-9][a-z0-9.-]*$/),
+    z.string().regex(/^(?:[a-z0-9][a-z0-9.-]*|rates-a\/g)$/),
     z.union([z.string().max(4096), z.number().finite(), z.boolean()]),
   )
   .optional()

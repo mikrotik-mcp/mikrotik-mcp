@@ -189,3 +189,196 @@ test("removes by stable access ID and checks it disappeared", async () => {
   expect(await run("remove_wireless_access_list_entry", { entry_id: "*A" })).toContain("removed");
   expect(command.mock.calls[2]?.[0]).toBe("/interface wifi access-list remove numbers=*A");
 });
+
+test("modern creation preserves false, zero, custom interface lists and masks returned credentials", async () => {
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce('security.passphrase="hidden" nv2-sync-secret=second');
+  const response = await run("create_wireless_interface", {
+    name: "guest",
+    master_interface: "wifi1",
+    mode: "ap-bridge",
+    band: "6ghz-be",
+    channel_width: "20/40/80/160/320mhz",
+    configuration_manager: "capsman-or-local",
+    datapath_interface_list: "Clients",
+    datapath_client_isolation: false,
+    security_ft_mobility_domain: 0,
+    channel_preamble_puncturing: false,
+    datapath_traffic_processing: "on-capsman-secure",
+  });
+  const add = command.mock.calls[1]?.[0];
+  for (const part of [
+    "configuration.mode=ap",
+    "channel.band=6ghz-be",
+    "channel.width=20/40/80/160/320mhz",
+    "configuration.manager=capsman-or-local",
+    "datapath.interface-list=Clients",
+    "datapath.client-isolation=no",
+    "security.ft-mobility-domain=0",
+    "channel.preamble-puncturing=no",
+    "datapath.traffic-processing=on-capsman-secure",
+  ])
+    expect(add).toContain(part);
+  expect(response).not.toMatch(/hidden|second/);
+});
+test("modern updates and unsets use the same dotted properties", async () => {
+  command.mockResolvedValue("1");
+  await run("update_wireless_interface", {
+    name: "wifi1",
+    mode: "meshpoint",
+    distance: 2.5,
+    steering_2g_probe_delay: false,
+    unset: [
+      "ssid",
+      "channel-width",
+      "steering_profile",
+      "security_ft_mobility_domain",
+      "datapath_bridge",
+    ],
+  });
+  const set = command.mock.calls[2]?.[0];
+  expect(set).toContain("configuration.mode=meshpoint");
+  expect(set).toContain("configuration.distance=2.5");
+  expect(set).toContain("steering.2g-probe-delay=no");
+  expect(set).toContain(
+    "!configuration.ssid !channel.width !steering !security.ft-mobility-domain !datapath.bridge",
+  );
+});
+test("explicit legacy selection on mixed devices uses a parent even without a radio label", async () => {
+  command.mockResolvedValue("1");
+  await run("create_wireless_interface", {
+    name: "guest",
+    driver: "wireless",
+    master_interface: "wlan1",
+    basic_rates_a_g: "6Mbps,12Mbps",
+    tx_chains: "0,1",
+    skip_dfs_channels: "all",
+    default_forwarding: false,
+  });
+  expect(command.mock.calls[0]?.[0]).toBe("/interface wireless print count-only");
+  const add = command.mock.calls[1]?.[0];
+  for (const part of [
+    "master-interface=wlan1",
+    "basic-rates-a/g=6Mbps,12Mbps",
+    "tx-chains=0,1",
+    "skip-dfs-channels=all",
+    "default-forwarding=no",
+    "mode=ap-bridge",
+  ])
+    expect(add).toContain(part);
+  expect(add).not.toMatch(/radio-name|configuration\./);
+});
+test.each([
+  { driver: "wireless", ft: false },
+  { driver: "wifi", wds_mode: "dynamic" },
+  { driver: "wifi", distance: "indoors" },
+  { driver: "wifi", channel_width: "40mhz-turbo" },
+  { driver: "wireless", band: "6ghz-be" },
+  { driver: "wifi", unset: ["unknown"] },
+  { driver: "wifi", unset: ["ssid"], ssid: "conflict" },
+  { driver: "wifi", tx_power: -1 },
+  { driver: "wifi", antenna_gain: 31 },
+])("rejects incompatible changes before writing %j", async (fields) => {
+  command.mockResolvedValue("1");
+  expect(await run("update_wireless_interface", { name: "lab", ...fields })).toContain("Error:");
+  expect(command.mock.calls.every(([cmd]) => cmd.includes("print count-only"))).toBe(true);
+});
+test("unverified interface count blocks writes", async () => {
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("failure: password=secret");
+  expect(await run("update_wireless_interface", { name: "lab", ssid: "Guest" })).toContain(
+    "Error:",
+  );
+  expect(command).toHaveBeenCalledTimes(2);
+});
+test("preview resolves the access rule position and keeps radius and signal settings", async () => {
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F\n*2");
+  const response = await run("create_wireless_access_list", {
+    mac: "aa:bb:cc:dd:ee:ff",
+    action: "query-radius",
+    preview: true,
+    place_before: "1",
+    signal_range: "-90..-50",
+    days: "mon,tue",
+    vlan_id: 32,
+    radius_accounting: false,
+  });
+  for (const part of [
+    "Preview:",
+    "action=query-radius",
+    "place-before=*2",
+    "signal-range=-90..-50",
+    "days=mon,tue",
+    "vlan-id=32",
+    "radius-accounting=no",
+  ])
+    expect(response).toContain(part);
+  expect(command).toHaveBeenCalledTimes(2);
+});
+test("legacy access rules retain rate limits and do not downgrade query-radius to rejection", async () => {
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("1").mockResolvedValueOnce("*A");
+  const input = { driver: "wireless", mac: "aa:bb:cc:dd:ee:ff" };
+  expect(await run("create_wireless_access_list", { ...input, action: "query-radius" })).toContain(
+    "Error:",
+  );
+  expect(command).toHaveBeenCalledTimes(1);
+  await run("create_wireless_access_list", {
+    ...input,
+    action: "accept",
+    ap_tx_limit: 0,
+    forwarding: false,
+    vlan_mode: "use-tag",
+    vlan_id: 12,
+  });
+  const add = command.mock.calls[2]?.[0];
+  for (const part of [
+    "ap-tx-limit=0",
+    "forwarding=no",
+    "vlan-mode=use-tag",
+    "vlan-id=12",
+    "authentication=yes",
+  ])
+    expect(add).toContain(part);
+});
+test("invalid ranges, lists and profile parameters fail before device access", async () => {
+  await expect(
+    run("create_wireless_access_list", {
+      mac: "aa:bb:cc:dd:ee:ff",
+      action: "accept",
+      signal_range: "-45..-65",
+    }),
+  ).rejects.toThrow();
+  for (const input of [
+    { chains: "0,8" },
+    { configuration_dtim_period: 256 },
+    { datapath_vlan_id: 0 },
+    { security_ft_mobility_domain: 65536 },
+    { wps: "push-button-5s" },
+  ])
+    await expect(run("create_wireless_interface", { name: "guest", ...input })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
+test("personal security profile uses unprefixed settings without leaking a rejected key", async () => {
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("failure: passphrase=placeholder");
+  const response = await run("create_wireless_security_profile", {
+    name: "lab",
+    passphrase: "placeholder",
+    ft: true,
+    ft_over_ds: false,
+    management_protection: "required",
+    encryption: "ccmp,gcmp",
+  });
+  const add = command.mock.calls[2]?.[0];
+  for (const part of [
+    " ft=yes",
+    " ft-over-ds=no",
+    " management-protection=required",
+    " encryption=ccmp,gcmp",
+  ])
+    expect(add).toContain(part);
+  expect(response).not.toContain("placeholder");
+});

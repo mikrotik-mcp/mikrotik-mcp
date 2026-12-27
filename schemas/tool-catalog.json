@@ -10554,7 +10554,7 @@
             "type": "object",
             "propertyNames": {
               "type": "string",
-              "pattern": "^[a-z0-9][a-z0-9.-]*$"
+              "pattern": "^(?:[a-z0-9][a-z0-9.-]*|rates-a\\/g)$"
             },
             "additionalProperties": {
               "anyOf": [
@@ -10848,7 +10848,7 @@
             "type": "object",
             "propertyNames": {
               "type": "string",
-              "pattern": "^[a-z0-9][a-z0-9.-]*$"
+              "pattern": "^(?:[a-z0-9][a-z0-9.-]*|rates-a\\/g)$"
             },
             "additionalProperties": {
               "anyOf": [
@@ -11048,7 +11048,7 @@
             "type": "object",
             "propertyNames": {
               "type": "string",
-              "pattern": "^[a-z0-9][a-z0-9.-]*$"
+              "pattern": "^(?:[a-z0-9][a-z0-9.-]*|rates-a\\/g)$"
             },
             "additionalProperties": {
               "anyOf": [
@@ -16703,27 +16703,1017 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates a wireless interface (`/interface wifi`, `/interface wifiwave2`, `/interface wireless`, or `/interface wlan` — auto-detected per device). Use to add a new AP or station interface to the device. Modern Wi-Fi maps configuration, security and channel settings. Provide master_interface for a virtual AP. The legacy driver also requires radio_name (e.g. `wlan1`) and optionally accepts mode (default `ap-bridge`), frequency, band, channel_width, and security_profile. To modify an existing interface use update_wireless_interface; to see current interfaces use list_wireless_interfaces. Returns the created interface's full detail print including its `.id`.",
+      "description": "Create a Wi-Fi or legacy wireless interface on the detected driver. Use master_interface for a virtual AP. Legacy wireless requires it and defaults to ap-bridge. radio_name is an optional legacy label. On modern Wi-Fi, ap-bridge maps to ap. Use a named security_profile for credentials. Driver-specific options depend on hardware and RouterOS version.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "driver": {
+            "description": "Select a specific installed driver on mixed systems. Omit for automatic detection.",
+            "type": "string",
+            "enum": ["wifi", "wifiwave2", "wireless", "wlan"]
+          },
+          "arp": {
+            "type": "string",
+            "enum": ["disabled", "enabled", "local-proxy-arp", "proxy-arp", "reply-only"]
+          },
+          "arp_timeout": {
+            "type": "string",
+            "minLength": 1
+          },
+          "disable_running_check": {
+            "type": "boolean"
+          },
+          "l2mtu": {
+            "type": "integer",
+            "minimum": 68,
+            "maximum": 65535
+          },
+          "mac_address": {
+            "type": "string",
+            "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+          },
           "master_interface": {
             "type": "string",
             "pattern": "^\\S+$",
-            "description": "Parent radio for a virtual Wi-Fi interface"
+            "description": "Parent interface for a virtual AP, required by legacy wireless"
           },
-          "name": {
+          "mtu": {
+            "type": "integer",
+            "minimum": 68,
+            "maximum": 65535
+          },
+          "aaa": {
             "type": "string",
-            "pattern": "^\\S+$",
-            "description": "Name for the new wireless interface (no spaces)."
+            "minLength": 1
+          },
+          "aaa_called_format": {
+            "type": "string",
+            "minLength": 1
+          },
+          "aaa_calling_format": {
+            "type": "string",
+            "minLength": 1
+          },
+          "aaa_interim_update": {
+            "type": "string",
+            "minLength": 1
+          },
+          "aaa_mac_caching": {
+            "type": "string",
+            "minLength": 1
+          },
+          "aaa_nas_identifier": {
+            "type": "string",
+            "minLength": 1
+          },
+          "aaa_password_format": {
+            "type": "string",
+            "minLength": 1
+          },
+          "aaa_username_format": {
+            "type": "string",
+            "minLength": 1
+          },
+          "channel": {
+            "type": "string",
+            "minLength": 1
+          },
+          "channel_afc": {
+            "type": "boolean"
+          },
+          "band": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "2ghz-ax",
+                  "2ghz-be",
+                  "2ghz-g",
+                  "2ghz-n",
+                  "5ghz-a",
+                  "5ghz-ac",
+                  "5ghz-ax",
+                  "5ghz-be",
+                  "5ghz-n",
+                  "60ghz-ad",
+                  "6ghz-ax",
+                  "6ghz-be",
+                  "s1ghz-ah"
+                ]
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "2ghz-b",
+                  "2ghz-b/g",
+                  "2ghz-b/g/n",
+                  "2ghz-g/n",
+                  "2ghz-onlyg",
+                  "2ghz-onlyn",
+                  "5ghz-a",
+                  "5ghz-a/n",
+                  "5ghz-a/n/ac",
+                  "5ghz-n/ac",
+                  "5ghz-onlyac",
+                  "5ghz-onlyn"
+                ]
+              }
+            ]
+          },
+          "channel_deprioritize_unii_3_4": {
+            "type": "boolean"
+          },
+          "frequency": {
+            "type": "string",
+            "minLength": 1
+          },
+          "channel_preamble_puncturing": {
+            "type": "boolean"
+          },
+          "channel_reselect_interval": {
+            "type": "string",
+            "minLength": 1
+          },
+          "channel_reselect_time": {
+            "type": "string",
+            "minLength": 1
+          },
+          "channel_secondary_frequency": {
+            "type": "string",
+            "minLength": 1
+          },
+          "skip_dfs_channels": {
+            "type": "string",
+            "enum": ["10min-cac", "all", "disabled"]
+          },
+          "channel_width": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "1/2/4/8mhz",
+                  "1/2/4mhz",
+                  "1/2mhz",
+                  "1080mhz",
+                  "1mhz",
+                  "20/40/80+80mhz",
+                  "20/40/80/160/320mhz",
+                  "20/40/80/160mhz",
+                  "20/40/80mhz",
+                  "20/40mhz",
+                  "20/40mhz-Ce",
+                  "20/40mhz-eC",
+                  "20mhz",
+                  "2160mhz"
+                ]
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "10mhz",
+                  "20/40/80/160mhz-Ceeeeeee",
+                  "20/40/80/160mhz-XXXXXXXX",
+                  "20/40/80/160mhz-eCeeeeee",
+                  "20/40/80/160mhz-eeCeeeee",
+                  "20/40/80/160mhz-eeeCeeee",
+                  "20/40/80/160mhz-eeeeCeee",
+                  "20/40/80/160mhz-eeeeeCee",
+                  "20/40/80/160mhz-eeeeeeCe",
+                  "20/40/80/160mhz-eeeeeeeC",
+                  "20/40/80mhz-Ceee",
+                  "20/40/80mhz-XXXX",
+                  "20/40/80mhz-eCee",
+                  "20/40/80mhz-eeCe",
+                  "20/40/80mhz-eeeC",
+                  "20/40mhz-Ce",
+                  "20/40mhz-XX",
+                  "20/40mhz-eC",
+                  "20mhz",
+                  "40mhz-turbo",
+                  "5mhz"
+                ]
+              }
+            ]
+          },
+          "configuration": {
+            "type": "string",
+            "minLength": 1
+          },
+          "antenna_gain": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50
+          },
+          "configuration_beacon_interval": {
+            "type": "string",
+            "minLength": 1
+          },
+          "chains": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comma-separated values from 0, 1, 2, 3, 4, 5, 6, 7"
+          },
+          "country": {
+            "type": "string",
+            "minLength": 1
+          },
+          "distance": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:dynamic|indoors|\\d+(?:\\.\\d+)?)$"
+              }
+            ],
+            "description": "Link distance in km. Legacy wireless also accepts dynamic or indoors."
+          },
+          "configuration_dtim_period": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 255
+          },
+          "hide_ssid": {
+            "type": "boolean"
+          },
+          "configuration_hw_protection_mode": {
+            "type": "string",
+            "enum": ["cts-to-self", "none", "rts-cts"]
+          },
+          "configuration_installation": {
+            "type": "string",
+            "enum": ["indoor", "outdoor"]
+          },
+          "configuration_manager": {
+            "type": "string",
+            "enum": ["capsman", "capsman-or-local", "easymesh", "local"]
+          },
+          "configuration_max_clients": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["ap", "meshpoint", "station", "station-bridge", "station-pseudobridge"]
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "alignment-only",
+                  "ap-bridge",
+                  "bridge",
+                  "nstreme-dual-slave",
+                  "station",
+                  "station-bridge",
+                  "station-pseudobridge",
+                  "station-pseudobridge-clone",
+                  "station-wds",
+                  "wds-slave"
+                ]
+              }
+            ]
+          },
+          "multicast_enhance": {
+            "type": "string",
+            "enum": ["disabled", "enabled"]
+          },
+          "qos_classifier": {
+            "type": "string",
+            "enum": ["dscp-high-3-bits", "priority"]
           },
           "ssid": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
+          },
+          "configuration_station_roaming": {
+            "type": "boolean"
+          },
+          "configuration_tx_chains": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comma-separated values from 0, 1, 2, 3, 4, 5, 6, 7"
+          },
+          "tx_power": {
+            "type": "integer",
+            "minimum": -30,
+            "maximum": 40
+          },
+          "datapath": {
+            "type": "string",
+            "minLength": 1
           },
           "datapath_batman_adv": {
             "type": "string",
             "minLength": 1
+          },
+          "datapath_bridge": {
+            "type": "string",
+            "minLength": 1
+          },
+          "datapath_bridge_cost": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "datapath_bridge_horizon": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string",
+                "const": "none"
+              }
+            ]
+          },
+          "datapath_client_isolation": {
+            "type": "boolean"
+          },
+          "datapath_interface_list": {
+            "type": "string",
+            "minLength": 1
+          },
+          "datapath_openflow_switch": {
+            "type": "string",
+            "minLength": 1
+          },
+          "datapath_traffic_processing": {
+            "type": "string",
+            "enum": ["on-cap", "on-capsman", "on-capsman-secure"]
+          },
+          "datapath_vlan_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4095
+              },
+              {
+                "type": "string",
+                "const": "none"
+              }
+            ]
+          },
+          "interworking": {
+            "type": "string",
+            "minLength": 1
+          },
+          "interworking_3gpp_info": {
+            "type": "string",
+            "minLength": 1
+          },
+          "interworking_3gpp_info_raw": {
+            "type": "string",
+            "minLength": 1
+          },
+          "interworking_authentication_types": {
+            "type": "string",
+            "minLength": 1
+          },
+          "interworking_connection_capabilities": {
+            "type": "string",
+            "minLength": 1
+          },
+          "interworking_domain_names": {
+            "type": "string",
+            "minLength": 1
+          },
+          "interworking_esr": {
+            "type": "boolean"
+          },
+          "interworking_hessid": {
+            "type": "string",
+            "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+          },
+          "interworking_hotspot20": {
+            "type": "boolean"
+          },
+          "interworking_hotspot20_dgaf": {
+            "type": "boolean"
+          },
+          "interworking_internet": {
+            "type": "boolean"
+          },
+          "interworking_ipv4_availability": {
+            "type": "string",
+            "enum": [
+              "double-nated",
+              "not-available",
+              "port-restricted",
+              "port-restricted-double-nated",
+              "port-restricted-single-nated",
+              "public",
+              "single-nated",
+              "unknown"
+            ]
+          },
+          "interworking_ipv6_availability": {
+            "type": "string",
+            "enum": ["available", "not-available", "unknown"]
+          },
+          "interworking_network_type": {
+            "type": "string",
+            "enum": [
+              "emergency-only",
+              "personal-device",
+              "private",
+              "private-with-guest",
+              "public-chargeable",
+              "public-free",
+              "test",
+              "wildcard"
+            ]
+          },
+          "interworking_operational_classes": {
+            "type": "string",
+            "minLength": 1
+          },
+          "interworking_operator_names": {
+            "type": "string",
+            "minLength": 1
+          },
+          "interworking_realms": {
+            "type": "string",
+            "minLength": 1
+          },
+          "interworking_realms_raw": {
+            "type": "string",
+            "minLength": 1
+          },
+          "interworking_roaming_ois": {
+            "type": "string",
+            "minLength": 1
+          },
+          "interworking_uesa": {
+            "type": "boolean"
+          },
+          "interworking_venue": {
+            "type": "string",
+            "minLength": 1
+          },
+          "interworking_venue_names": {
+            "type": "string",
+            "minLength": 1
+          },
+          "interworking_wan_at_capacity": {
+            "type": "boolean"
+          },
+          "interworking_wan_downlink": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "interworking_wan_downlink_load": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "interworking_wan_measurement_duration": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "interworking_wan_status": {
+            "type": "string",
+            "enum": ["down", "reserved", "test", "up"]
+          },
+          "interworking_wan_symmetric": {
+            "type": "boolean"
+          },
+          "interworking_wan_uplink": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "interworking_wan_uplink_load": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "mld_interface": {
+            "type": "string",
+            "minLength": 1
+          },
+          "mld_name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "radio_mac": {
+            "type": "string",
+            "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+          },
+          "security_profile": {
+            "type": "string",
+            "minLength": 1
+          },
+          "authentication_types": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comma-separated values from wpa2-psk, wpa2-psk-sha2, wpa2-eap, wpa3-psk, wpa3-psk-gd, owe, wpa3-eap, wpa3-eap-192"
+          },
+          "security_beacon_protection": {
+            "type": "string",
+            "enum": ["disabled", "enabled"]
+          },
+          "security_connect_group": {
+            "type": "string",
+            "minLength": 1
+          },
+          "security_connect_priority": {
+            "type": "string",
+            "minLength": 1
+          },
+          "security_dh_groups": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comma-separated values from 19, 20, 21"
+          },
+          "security_disable_pmkid": {
+            "type": "boolean"
+          },
+          "security_eap_accounting": {
+            "type": "boolean"
+          },
+          "security_eap_anonymous_identity": {
+            "type": "string",
+            "minLength": 1
+          },
+          "security_eap_certificate_mode": {
+            "type": "string",
+            "enum": ["verify-certificate", "verify-certificate-with-crl"]
+          },
+          "security_eap_methods": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comma-separated values from tls, peap, ttls"
+          },
+          "security_eap_tls_certificate": {
+            "type": "string",
+            "minLength": 1
+          },
+          "security_eap_username": {
+            "type": "string",
+            "minLength": 1
+          },
+          "security_encryption": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comma-separated values from ccmp, ccmp-256, gcmp, gcmp-256"
+          },
+          "ft": {
+            "type": "boolean"
+          },
+          "security_ft_mobility_domain": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 65535
+          },
+          "security_ft_nas_identifier": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ft_over_ds": {
+            "type": "boolean"
+          },
+          "security_ft_preserve_vlanid": {
+            "type": "boolean"
+          },
+          "security_ft_r0_key_lifetime": {
+            "type": "string",
+            "minLength": 1
+          },
+          "security_ft_reassociation_deadline": {
+            "type": "string",
+            "minLength": 1
+          },
+          "security_group_encryption": {
+            "type": "string",
+            "enum": ["ccmp", "ccmp-256", "gcmp", "gcmp-256"]
+          },
+          "security_group_key_update": {
+            "type": "string",
+            "minLength": 1
+          },
+          "security_management_encryption": {
+            "type": "string",
+            "enum": ["cmac", "cmac-256", "gmac", "gmac-256"]
+          },
+          "security_management_protection": {
+            "type": "string",
+            "enum": ["allowed", "required"]
+          },
+          "security_multi_passphrase_group": {
+            "type": "string",
+            "minLength": 1
+          },
+          "security_owe_transition_interface": {
+            "type": "string",
+            "minLength": 1
+          },
+          "security_sae_anti_clogging_threshold": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string",
+                "const": "disabled"
+              }
+            ]
+          },
+          "security_sae_max_failure_rate": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string",
+                "const": "disabled"
+              }
+            ]
+          },
+          "security_sae_pwe": {
+            "type": "string",
+            "enum": ["both", "hash-to-element", "hunting-and-pecking"]
+          },
+          "wps": {
+            "type": "string",
+            "enum": ["disable", "push-button"]
+          },
+          "steering_profile": {
+            "type": "string",
+            "minLength": 1
+          },
+          "steering_2g_probe_delay": {
+            "type": "boolean"
+          },
+          "steering_neighbor_group": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rrm": {
+            "type": "boolean"
+          },
+          "steering_transition_request_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string",
+                "const": "unlimited"
+              }
+            ]
+          },
+          "steering_transition_request_period": {
+            "type": "string",
+            "minLength": 1
+          },
+          "steering_transition_threshold": {
+            "type": "integer",
+            "minimum": -120,
+            "maximum": 0
+          },
+          "steering_transition_threshold_time": {
+            "type": "string",
+            "minLength": 1
+          },
+          "steering_transition_time": {
+            "type": "string",
+            "minLength": 1
+          },
+          "wnm": {
+            "type": "boolean"
+          },
+          "adaptive_noise_immunity": {
+            "type": "string",
+            "enum": ["ap-and-client-mode", "client-mode", "none"]
+          },
+          "ampdu_priorities": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comma-separated values from 0, 1, 2, 3, 4, 5, 6, 7"
+          },
+          "amsdu_limit": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "amsdu_threshold": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "antenna_mode": {
+            "type": "string",
+            "enum": ["ant-a", "ant-b", "rxa-txb", "txa-rxb"]
+          },
+          "area": {
+            "type": "string",
+            "minLength": 1
+          },
+          "basic_rates_a_g": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comma-separated values from 6Mbps, 9Mbps, 12Mbps, 18Mbps, 24Mbps, 36Mbps, 48Mbps, 54Mbps"
+          },
+          "basic_rates_b": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comma-separated values from 1Mbps, 2Mbps, 5.5Mbps, 11Mbps"
+          },
+          "bridge_mode": {
+            "type": "string",
+            "enum": ["disabled", "enabled"]
+          },
+          "burst_time": {
+            "type": "string",
+            "minLength": 1
+          },
+          "compression": {
+            "type": "boolean"
+          },
+          "default_ap_tx_limit": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "default_authentication": {
+            "type": "boolean"
+          },
+          "default_client_tx_limit": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "default_forwarding": {
+            "type": "boolean"
+          },
+          "disconnect_timeout": {
+            "type": "string",
+            "minLength": 1
+          },
+          "frame_lifetime": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "frequency_mode": {
+            "type": "string",
+            "enum": ["manual-txpower", "regulatory-domain", "superchannel"]
+          },
+          "frequency_offset": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "description": "Signed converter offset in MHz"
+          },
+          "guard_interval": {
+            "type": "string",
+            "enum": ["any", "long"]
+          },
+          "ht_basic_mcs": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^mcs-(?:[0-9]|[12][0-9]|3[01])(?:,mcs-(?:[0-9]|[12][0-9]|3[01]))*$"
+          },
+          "ht_supported_mcs": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^mcs-(?:[0-9]|[12][0-9]|3[01])(?:,mcs-(?:[0-9]|[12][0-9]|3[01]))*$"
+          },
+          "hw_fragmentation_threshold": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string",
+                "const": "disabled"
+              }
+            ]
+          },
+          "hw_protection_mode": {
+            "type": "string",
+            "enum": ["cts-to-self", "none", "rts-cts"]
+          },
+          "hw_protection_threshold": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "hw_retries": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "installation": {
+            "type": "string",
+            "enum": ["any", "indoor", "outdoor"]
+          },
+          "interworking_profile": {
+            "type": "string",
+            "minLength": 1
+          },
+          "keepalive_frames": {
+            "type": "string",
+            "enum": ["enabled", "disabled"]
+          },
+          "max_station_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "multicast_buffering": {
+            "type": "string",
+            "enum": ["enabled", "disabled"]
+          },
+          "multicast_helper": {
+            "type": "string",
+            "enum": ["default", "dhcp", "disabled", "full"]
+          },
+          "noise_floor_threshold": {
+            "type": "string",
+            "minLength": 1
+          },
+          "nv2_cell_radius": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "nv2_downlink_ratio": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "nv2_mode": {
+            "type": "string",
+            "enum": ["dynamic-downlink", "fixed-downlink", "sync-master", "sync-slave"]
+          },
+          "nv2_noise_floor_offset": {
+            "type": "string",
+            "minLength": 1
+          },
+          "nv2_qos": {
+            "type": "string",
+            "enum": ["default", "frame-priority"]
+          },
+          "nv2_queue_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "nv2_security": {
+            "type": "string",
+            "const": "enabled"
+          },
+          "on_fail_retry_time": {
+            "type": "string",
+            "minLength": 1
+          },
+          "preamble_mode": {
+            "type": "string",
+            "enum": ["both", "long", "short"]
+          },
+          "prism_cardtype": {
+            "type": "string",
+            "enum": ["100mW", "200mW", "30mW"]
+          },
+          "radio_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Legacy radio label advertised to peers"
+          },
+          "rate_selection": {
+            "type": "string",
+            "const": "advanced"
+          },
+          "rate_set": {
+            "type": "string",
+            "enum": ["configured", "default"]
+          },
+          "rx_chains": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comma-separated values from 0, 1, 2, 3"
+          },
+          "scan_list": {
+            "type": "string",
+            "minLength": 1
+          },
+          "secondary_frequency": {
+            "type": "string",
+            "minLength": 1
+          },
+          "station_bridge_clone_mac": {
+            "type": "string",
+            "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+          },
+          "station_roaming": {
+            "type": "string",
+            "enum": ["disabled", "enabled"]
+          },
+          "supported_rates_a_g": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comma-separated values from 6Mbps, 9Mbps, 12Mbps, 18Mbps, 24Mbps, 36Mbps, 48Mbps, 54Mbps"
+          },
+          "supported_rates_b": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comma-separated values from 1Mbps, 2Mbps, 5.5Mbps, 11Mbps"
+          },
+          "tdma_period_size": {
+            "type": "string",
+            "enum": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "auto"]
+          },
+          "tx_chains": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comma-separated values from 0, 1, 2, 3"
+          },
+          "tx_power_mode": {
+            "type": "string",
+            "enum": ["all-rates-fixed", "card-rates", "default", "manual-table"]
+          },
+          "update_stats_interval": {
+            "type": "string",
+            "minLength": 1
+          },
+          "vht_basic_mcs": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comma-separated values from none, mcs0-7, mcs0-8, mcs0-9"
+          },
+          "vht_supported_mcs": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comma-separated values from none, mcs0-7, mcs0-8, mcs0-9"
+          },
+          "vlan_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4094
+          },
+          "vlan_mode": {
+            "type": "string",
+            "enum": ["no-tag", "use-service-tag", "use-tag"]
+          },
+          "wds_cost_range": {
+            "type": "string",
+            "minLength": 1
+          },
+          "wds_default_bridge": {
+            "type": "string",
+            "minLength": 1
+          },
+          "wds_default_cost": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "wds_ignore_ssid": {
+            "type": "boolean"
+          },
+          "wds_mode": {
+            "type": "string",
+            "enum": ["disabled", "dynamic", "dynamic-mesh", "static", "static-mesh"]
+          },
+          "wireless_protocol": {
+            "type": "string",
+            "enum": [
+              "802.11",
+              "any",
+              "nstreme",
+              "nv2",
+              "nv2-nstreme",
+              "nv2-nstreme-802.11",
+              "unspecified"
+            ]
+          },
+          "wmm_support": {
+            "type": "string",
+            "enum": ["disabled", "enabled", "required"]
+          },
+          "wps_mode": {
+            "type": "string",
+            "enum": ["disabled", "push-button", "push-button-5s", "push-button-virtual-only"]
           },
           "disabled": {
             "default": false,
@@ -16732,128 +17722,10 @@
           "comment": {
             "type": "string"
           },
-          "radio_name": {
-            "description": "Required for legacy wireless systems, e.g. 'wlan1'",
-            "type": "string"
-          },
-          "mode": {
+          "name": {
             "type": "string",
-            "enum": [
-              "ap",
-              "ap-bridge",
-              "bridge",
-              "station",
-              "station-pseudobridge",
-              "station-bridge",
-              "station-wds",
-              "ap-bridge-wds",
-              "alignment-only"
-            ]
-          },
-          "frequency": {
-            "type": "string"
-          },
-          "band": {
-            "type": "string",
-            "enum": [
-              "2ghz-ax",
-              "5ghz-ax",
-              "6ghz-ax",
-              "2ghz-be",
-              "5ghz-be",
-              "6ghz-be",
-              "2ghz-b",
-              "2ghz-b/g",
-              "2ghz-b/g/n",
-              "5ghz-a",
-              "5ghz-a/n",
-              "5ghz-a/n/ac",
-              "2ghz-g",
-              "2ghz-n",
-              "5ghz-n",
-              "5ghz-ac"
-            ]
-          },
-          "channel_width": {
-            "type": "string",
-            "enum": ["20mhz", "40mhz", "80mhz", "160mhz", "20/40mhz-eC", "20/40mhz-Ce"]
-          },
-          "security_profile": {
-            "type": "string"
-          },
-          "mtu": {
-            "description": "Interface MTU in bytes",
-            "type": "integer",
-            "minimum": 68,
-            "maximum": 65535
-          },
-          "arp": {
-            "description": "ARP mode for the interface",
-            "type": "string",
-            "enum": ["disabled", "enabled", "proxy-arp", "reply-only", "local-proxy-arp"]
-          },
-          "hide_ssid": {
-            "description": "do not broadcast the SSID in beacons (AP modes)",
-            "type": "boolean"
-          },
-          "wireless_protocol": {
-            "description": "Legacy: wireless protocol, e.g. '802.11', 'nv2', 'nstreme'",
-            "type": "string"
-          },
-          "scan_list": {
-            "description": "Legacy: frequencies/ranges to scan (e.g. 'default' or '5180-5320')",
-            "type": "string"
-          },
-          "frequency_mode": {
-            "description": "Legacy: regulatory frequency mode",
-            "type": "string",
-            "enum": ["manual-txpower", "regulatory-domain", "superchannel"]
-          },
-          "country": {
-            "description": "regulatory country setting (e.g. 'united states')",
-            "type": "string"
-          },
-          "antenna_gain": {
-            "description": "antenna gain in dBi used for tx-power calculations",
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 50
-          },
-          "wds_mode": {
-            "description": "Legacy: WDS mode",
-            "type": "string",
-            "enum": ["disabled", "dynamic", "dynamic-mesh", "static", "static-mesh"]
-          },
-          "wds_default_bridge": {
-            "description": "Legacy: bridge that dynamic WDS interfaces are added to",
-            "type": "string"
-          },
-          "default_authentication": {
-            "description": "Legacy: allow clients not in the access-list to authenticate",
-            "type": "boolean"
-          },
-          "default_forwarding": {
-            "description": "Legacy: allow client-to-client forwarding by default",
-            "type": "boolean"
-          },
-          "tx_power": {
-            "description": "manual transmit power in dBm",
-            "type": "integer",
-            "minimum": -30,
-            "maximum": 40
-          },
-          "tx_power_mode": {
-            "description": "Legacy: how tx-power is determined",
-            "type": "string",
-            "enum": ["default", "card-rates", "all-rates-fixed", "manual-table"]
-          },
-          "distance": {
-            "description": "link distance ('dynamic', 'indoors', or a km value)",
-            "type": "string"
-          },
-          "disconnect_timeout": {
-            "description": "Legacy: time before a non-responding client is disconnected",
-            "type": "string"
+            "pattern": "^\\S+$",
+            "description": "Name for the new wireless interface"
           }
         },
         "required": ["name"]
@@ -17134,6 +18006,114 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "driver": {
+            "description": "Select a specific installed driver on mixed systems. Omit for automatic detection.",
+            "type": "string",
+            "enum": ["wifi", "wifiwave2", "wireless", "wlan"]
+          },
+          "beacon_protection": {
+            "type": "string",
+            "enum": ["disabled", "enabled"]
+          },
+          "connect_group": {
+            "type": "string",
+            "minLength": 1
+          },
+          "connect_priority": {
+            "type": "string",
+            "minLength": 1
+          },
+          "disable_pmkid": {
+            "type": "boolean"
+          },
+          "encryption": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comma-separated values from ccmp, ccmp-256, gcmp, gcmp-256"
+          },
+          "ft": {
+            "type": "boolean"
+          },
+          "ft_mobility_domain": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 65535
+          },
+          "ft_nas_identifier": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ft_over_ds": {
+            "type": "boolean"
+          },
+          "ft_preserve_vlanid": {
+            "type": "boolean"
+          },
+          "ft_r0_key_lifetime": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ft_reassociation_deadline": {
+            "type": "string",
+            "minLength": 1
+          },
+          "group_encryption": {
+            "type": "string",
+            "enum": ["ccmp", "ccmp-256", "gcmp", "gcmp-256"]
+          },
+          "group_key_update": {
+            "type": "string",
+            "minLength": 1
+          },
+          "management_encryption": {
+            "type": "string",
+            "enum": ["cmac", "cmac-256", "gmac", "gmac-256"]
+          },
+          "management_protection": {
+            "type": "string",
+            "enum": ["allowed", "required"]
+          },
+          "multi_passphrase_group": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sae_anti_clogging_threshold": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string",
+                "const": "disabled"
+              }
+            ]
+          },
+          "sae_max_failure_rate": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string",
+                "const": "disabled"
+              }
+            ]
+          },
+          "sae_pwe": {
+            "type": "string",
+            "enum": ["both", "hash-to-element", "hunting-and-pecking"]
+          },
+          "wps": {
+            "type": "string",
+            "enum": ["disable", "push-button"]
+          },
+          "disabled": {
+            "type": "boolean"
+          },
           "name": {
             "type": "string",
             "minLength": 1
@@ -17251,18 +18231,94 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Append a MAC-specific accept or reject rule to /interface wifi access-list or legacy wireless. Earlier matches take priority. Omitting interface applies the rule across interfaces. Check list_wireless_access_list first.",
+      "description": "Create a MAC-specific accept, reject or modern query-radius rule to /interface wifi access-list or legacy wireless. Earlier matches take priority. Omitting interface applies the rule across interfaces. Check list_wireless_access_list first.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "driver": {
+            "description": "Select a specific installed driver on mixed systems. Omit for automatic detection.",
+            "type": "string",
+            "enum": ["wifi", "wifiwave2", "wireless", "wlan"]
+          },
+          "client_isolation": {
+            "type": "boolean"
+          },
+          "radius_accounting": {
+            "type": "boolean"
+          },
+          "days": {
+            "type": "string",
+            "pattern": "^(?:sun|mon|tue|wed|thu|fri|sat)(?:,(?:sun|mon|tue|wed|thu|fri|sat))*$"
+          },
+          "ssid_regexp": {
+            "type": "string",
+            "minLength": 1
+          },
+          "multi_passphrase_group": {
+            "type": "string",
+            "minLength": 1
+          },
+          "forwarding": {
+            "type": "boolean"
+          },
+          "ap_tx_limit": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "client_tx_limit": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "vlan_mode": {
+            "type": "string",
+            "enum": ["default", "no-tag", "use-tag", "use-service-tag"]
+          },
+          "signal_range": {
+            "type": "string",
+            "pattern": "^-?\\d{1,3}\\.\\.-?\\d{1,3}$",
+            "description": "Inclusive dBm range, for example -80..-40"
+          },
+          "allow_signal_out_of_range": {
+            "type": "string",
+            "minLength": 1,
+            "description": "RouterOS duration or always"
+          },
+          "time": {
+            "type": "string",
+            "minLength": 1
+          },
+          "vlan_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4095
+              },
+              {
+                "type": "string",
+                "const": "none"
+              }
+            ]
+          },
+          "place_before": {
+            "description": "Insert before this stable ID or row position",
+            "type": "string",
+            "pattern": "^(?:\\*[0-9a-f]+|\\d+)$"
+          },
+          "preview": {
+            "description": "Resolve place_before and show the exact command without adding a rule. On apply, save the returned stable ID for targeted removal.",
+            "type": "boolean"
+          },
           "mac": {
             "type": "string",
             "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
           },
           "action": {
             "type": "string",
-            "enum": ["accept", "reject"]
+            "enum": ["accept", "reject", "query-radius"]
           },
           "interface": {
             "type": "string",
@@ -17340,6 +18396,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "driver": {
+            "description": "Select a specific installed driver on mixed systems. Omit for automatic detection.",
+            "type": "string",
+            "enum": ["wifi", "wifiwave2", "wireless", "wlan"]
+          },
           "unset": {
             "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
             "type": "array",
@@ -17356,166 +18417,1012 @@
             "type": "string",
             "pattern": "^\\S+$"
           },
+          "arp": {
+            "type": "string",
+            "enum": ["disabled", "enabled", "local-proxy-arp", "proxy-arp", "reply-only"]
+          },
+          "arp_timeout": {
+            "type": "string",
+            "minLength": 1
+          },
+          "disable_running_check": {
+            "type": "boolean"
+          },
+          "l2mtu": {
+            "type": "integer",
+            "minimum": 68,
+            "maximum": 65535
+          },
+          "mac_address": {
+            "type": "string",
+            "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+          },
+          "master_interface": {
+            "type": "string",
+            "pattern": "^\\S+$",
+            "description": "Parent interface for a virtual AP, required by legacy wireless"
+          },
+          "mtu": {
+            "type": "integer",
+            "minimum": 68,
+            "maximum": 65535
+          },
+          "aaa": {
+            "type": "string",
+            "minLength": 1
+          },
+          "aaa_called_format": {
+            "type": "string",
+            "minLength": 1
+          },
+          "aaa_calling_format": {
+            "type": "string",
+            "minLength": 1
+          },
+          "aaa_interim_update": {
+            "type": "string",
+            "minLength": 1
+          },
+          "aaa_mac_caching": {
+            "type": "string",
+            "minLength": 1
+          },
+          "aaa_nas_identifier": {
+            "type": "string",
+            "minLength": 1
+          },
+          "aaa_password_format": {
+            "type": "string",
+            "minLength": 1
+          },
+          "aaa_username_format": {
+            "type": "string",
+            "minLength": 1
+          },
+          "channel": {
+            "type": "string",
+            "minLength": 1
+          },
+          "channel_afc": {
+            "type": "boolean"
+          },
+          "band": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "2ghz-ax",
+                  "2ghz-be",
+                  "2ghz-g",
+                  "2ghz-n",
+                  "5ghz-a",
+                  "5ghz-ac",
+                  "5ghz-ax",
+                  "5ghz-be",
+                  "5ghz-n",
+                  "60ghz-ad",
+                  "6ghz-ax",
+                  "6ghz-be",
+                  "s1ghz-ah"
+                ]
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "2ghz-b",
+                  "2ghz-b/g",
+                  "2ghz-b/g/n",
+                  "2ghz-g/n",
+                  "2ghz-onlyg",
+                  "2ghz-onlyn",
+                  "5ghz-a",
+                  "5ghz-a/n",
+                  "5ghz-a/n/ac",
+                  "5ghz-n/ac",
+                  "5ghz-onlyac",
+                  "5ghz-onlyn"
+                ]
+              }
+            ]
+          },
+          "channel_deprioritize_unii_3_4": {
+            "type": "boolean"
+          },
+          "frequency": {
+            "type": "string",
+            "minLength": 1
+          },
+          "channel_preamble_puncturing": {
+            "type": "boolean"
+          },
+          "channel_reselect_interval": {
+            "type": "string",
+            "minLength": 1
+          },
+          "channel_reselect_time": {
+            "type": "string",
+            "minLength": 1
+          },
+          "channel_secondary_frequency": {
+            "type": "string",
+            "minLength": 1
+          },
+          "skip_dfs_channels": {
+            "type": "string",
+            "enum": ["10min-cac", "all", "disabled"]
+          },
+          "channel_width": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "1/2/4/8mhz",
+                  "1/2/4mhz",
+                  "1/2mhz",
+                  "1080mhz",
+                  "1mhz",
+                  "20/40/80+80mhz",
+                  "20/40/80/160/320mhz",
+                  "20/40/80/160mhz",
+                  "20/40/80mhz",
+                  "20/40mhz",
+                  "20/40mhz-Ce",
+                  "20/40mhz-eC",
+                  "20mhz",
+                  "2160mhz"
+                ]
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "10mhz",
+                  "20/40/80/160mhz-Ceeeeeee",
+                  "20/40/80/160mhz-XXXXXXXX",
+                  "20/40/80/160mhz-eCeeeeee",
+                  "20/40/80/160mhz-eeCeeeee",
+                  "20/40/80/160mhz-eeeCeeee",
+                  "20/40/80/160mhz-eeeeCeee",
+                  "20/40/80/160mhz-eeeeeCee",
+                  "20/40/80/160mhz-eeeeeeCe",
+                  "20/40/80/160mhz-eeeeeeeC",
+                  "20/40/80mhz-Ceee",
+                  "20/40/80mhz-XXXX",
+                  "20/40/80mhz-eCee",
+                  "20/40/80mhz-eeCe",
+                  "20/40/80mhz-eeeC",
+                  "20/40mhz-Ce",
+                  "20/40mhz-XX",
+                  "20/40mhz-eC",
+                  "20mhz",
+                  "40mhz-turbo",
+                  "5mhz"
+                ]
+              }
+            ]
+          },
+          "configuration": {
+            "type": "string",
+            "minLength": 1
+          },
+          "antenna_gain": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50
+          },
+          "configuration_beacon_interval": {
+            "type": "string",
+            "minLength": 1
+          },
+          "chains": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comma-separated values from 0, 1, 2, 3, 4, 5, 6, 7"
+          },
+          "country": {
+            "type": "string",
+            "minLength": 1
+          },
+          "distance": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:dynamic|indoors|\\d+(?:\\.\\d+)?)$"
+              }
+            ],
+            "description": "Link distance in km. Legacy wireless also accepts dynamic or indoors."
+          },
+          "configuration_dtim_period": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 255
+          },
+          "hide_ssid": {
+            "type": "boolean"
+          },
+          "configuration_hw_protection_mode": {
+            "type": "string",
+            "enum": ["cts-to-self", "none", "rts-cts"]
+          },
+          "configuration_installation": {
+            "type": "string",
+            "enum": ["indoor", "outdoor"]
+          },
+          "configuration_manager": {
+            "type": "string",
+            "enum": ["capsman", "capsman-or-local", "easymesh", "local"]
+          },
+          "configuration_max_clients": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["ap", "meshpoint", "station", "station-bridge", "station-pseudobridge"]
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "alignment-only",
+                  "ap-bridge",
+                  "bridge",
+                  "nstreme-dual-slave",
+                  "station",
+                  "station-bridge",
+                  "station-pseudobridge",
+                  "station-pseudobridge-clone",
+                  "station-wds",
+                  "wds-slave"
+                ]
+              }
+            ]
+          },
+          "multicast_enhance": {
+            "type": "string",
+            "enum": ["disabled", "enabled"]
+          },
+          "qos_classifier": {
+            "type": "string",
+            "enum": ["dscp-high-3-bits", "priority"]
+          },
           "ssid": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
+          },
+          "configuration_station_roaming": {
+            "type": "boolean"
+          },
+          "configuration_tx_chains": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comma-separated values from 0, 1, 2, 3, 4, 5, 6, 7"
+          },
+          "tx_power": {
+            "type": "integer",
+            "minimum": -30,
+            "maximum": 40
+          },
+          "datapath": {
+            "type": "string",
+            "minLength": 1
           },
           "datapath_batman_adv": {
             "type": "string",
             "minLength": 1
           },
+          "datapath_bridge": {
+            "type": "string",
+            "minLength": 1
+          },
+          "datapath_bridge_cost": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "datapath_bridge_horizon": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string",
+                "const": "none"
+              }
+            ]
+          },
+          "datapath_client_isolation": {
+            "type": "boolean"
+          },
+          "datapath_interface_list": {
+            "type": "string",
+            "minLength": 1
+          },
+          "datapath_openflow_switch": {
+            "type": "string",
+            "minLength": 1
+          },
+          "datapath_traffic_processing": {
+            "type": "string",
+            "enum": ["on-cap", "on-capsman", "on-capsman-secure"]
+          },
+          "datapath_vlan_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4095
+              },
+              {
+                "type": "string",
+                "const": "none"
+              }
+            ]
+          },
+          "interworking": {
+            "type": "string",
+            "minLength": 1
+          },
+          "interworking_3gpp_info": {
+            "type": "string",
+            "minLength": 1
+          },
+          "interworking_3gpp_info_raw": {
+            "type": "string",
+            "minLength": 1
+          },
+          "interworking_authentication_types": {
+            "type": "string",
+            "minLength": 1
+          },
+          "interworking_connection_capabilities": {
+            "type": "string",
+            "minLength": 1
+          },
+          "interworking_domain_names": {
+            "type": "string",
+            "minLength": 1
+          },
+          "interworking_esr": {
+            "type": "boolean"
+          },
+          "interworking_hessid": {
+            "type": "string",
+            "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+          },
+          "interworking_hotspot20": {
+            "type": "boolean"
+          },
+          "interworking_hotspot20_dgaf": {
+            "type": "boolean"
+          },
+          "interworking_internet": {
+            "type": "boolean"
+          },
+          "interworking_ipv4_availability": {
+            "type": "string",
+            "enum": [
+              "double-nated",
+              "not-available",
+              "port-restricted",
+              "port-restricted-double-nated",
+              "port-restricted-single-nated",
+              "public",
+              "single-nated",
+              "unknown"
+            ]
+          },
+          "interworking_ipv6_availability": {
+            "type": "string",
+            "enum": ["available", "not-available", "unknown"]
+          },
+          "interworking_network_type": {
+            "type": "string",
+            "enum": [
+              "emergency-only",
+              "personal-device",
+              "private",
+              "private-with-guest",
+              "public-chargeable",
+              "public-free",
+              "test",
+              "wildcard"
+            ]
+          },
+          "interworking_operational_classes": {
+            "type": "string",
+            "minLength": 1
+          },
+          "interworking_operator_names": {
+            "type": "string",
+            "minLength": 1
+          },
+          "interworking_realms": {
+            "type": "string",
+            "minLength": 1
+          },
+          "interworking_realms_raw": {
+            "type": "string",
+            "minLength": 1
+          },
+          "interworking_roaming_ois": {
+            "type": "string",
+            "minLength": 1
+          },
+          "interworking_uesa": {
+            "type": "boolean"
+          },
+          "interworking_venue": {
+            "type": "string",
+            "minLength": 1
+          },
+          "interworking_venue_names": {
+            "type": "string",
+            "minLength": 1
+          },
+          "interworking_wan_at_capacity": {
+            "type": "boolean"
+          },
+          "interworking_wan_downlink": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "interworking_wan_downlink_load": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "interworking_wan_measurement_duration": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "interworking_wan_status": {
+            "type": "string",
+            "enum": ["down", "reserved", "test", "up"]
+          },
+          "interworking_wan_symmetric": {
+            "type": "boolean"
+          },
+          "interworking_wan_uplink": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "interworking_wan_uplink_load": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "mld_interface": {
+            "type": "string",
+            "minLength": 1
+          },
+          "mld_name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "radio_mac": {
+            "type": "string",
+            "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+          },
+          "security_profile": {
+            "type": "string",
+            "minLength": 1
+          },
+          "authentication_types": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comma-separated values from wpa2-psk, wpa2-psk-sha2, wpa2-eap, wpa3-psk, wpa3-psk-gd, owe, wpa3-eap, wpa3-eap-192"
+          },
+          "security_beacon_protection": {
+            "type": "string",
+            "enum": ["disabled", "enabled"]
+          },
+          "security_connect_group": {
+            "type": "string",
+            "minLength": 1
+          },
+          "security_connect_priority": {
+            "type": "string",
+            "minLength": 1
+          },
+          "security_dh_groups": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comma-separated values from 19, 20, 21"
+          },
+          "security_disable_pmkid": {
+            "type": "boolean"
+          },
+          "security_eap_accounting": {
+            "type": "boolean"
+          },
+          "security_eap_anonymous_identity": {
+            "type": "string",
+            "minLength": 1
+          },
+          "security_eap_certificate_mode": {
+            "type": "string",
+            "enum": ["verify-certificate", "verify-certificate-with-crl"]
+          },
+          "security_eap_methods": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comma-separated values from tls, peap, ttls"
+          },
+          "security_eap_tls_certificate": {
+            "type": "string",
+            "minLength": 1
+          },
+          "security_eap_username": {
+            "type": "string",
+            "minLength": 1
+          },
+          "security_encryption": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comma-separated values from ccmp, ccmp-256, gcmp, gcmp-256"
+          },
+          "ft": {
+            "type": "boolean"
+          },
+          "security_ft_mobility_domain": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 65535
+          },
+          "security_ft_nas_identifier": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ft_over_ds": {
+            "type": "boolean"
+          },
+          "security_ft_preserve_vlanid": {
+            "type": "boolean"
+          },
+          "security_ft_r0_key_lifetime": {
+            "type": "string",
+            "minLength": 1
+          },
+          "security_ft_reassociation_deadline": {
+            "type": "string",
+            "minLength": 1
+          },
+          "security_group_encryption": {
+            "type": "string",
+            "enum": ["ccmp", "ccmp-256", "gcmp", "gcmp-256"]
+          },
+          "security_group_key_update": {
+            "type": "string",
+            "minLength": 1
+          },
+          "security_management_encryption": {
+            "type": "string",
+            "enum": ["cmac", "cmac-256", "gmac", "gmac-256"]
+          },
+          "security_management_protection": {
+            "type": "string",
+            "enum": ["allowed", "required"]
+          },
+          "security_multi_passphrase_group": {
+            "type": "string",
+            "minLength": 1
+          },
+          "security_owe_transition_interface": {
+            "type": "string",
+            "minLength": 1
+          },
+          "security_sae_anti_clogging_threshold": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string",
+                "const": "disabled"
+              }
+            ]
+          },
+          "security_sae_max_failure_rate": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string",
+                "const": "disabled"
+              }
+            ]
+          },
+          "security_sae_pwe": {
+            "type": "string",
+            "enum": ["both", "hash-to-element", "hunting-and-pecking"]
+          },
+          "wps": {
+            "type": "string",
+            "enum": ["disable", "push-button"]
+          },
+          "steering_profile": {
+            "type": "string",
+            "minLength": 1
+          },
+          "steering_2g_probe_delay": {
+            "type": "boolean"
+          },
+          "steering_neighbor_group": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rrm": {
+            "type": "boolean"
+          },
+          "steering_transition_request_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string",
+                "const": "unlimited"
+              }
+            ]
+          },
+          "steering_transition_request_period": {
+            "type": "string",
+            "minLength": 1
+          },
+          "steering_transition_threshold": {
+            "type": "integer",
+            "minimum": -120,
+            "maximum": 0
+          },
+          "steering_transition_threshold_time": {
+            "type": "string",
+            "minLength": 1
+          },
+          "steering_transition_time": {
+            "type": "string",
+            "minLength": 1
+          },
+          "wnm": {
+            "type": "boolean"
+          },
+          "adaptive_noise_immunity": {
+            "type": "string",
+            "enum": ["ap-and-client-mode", "client-mode", "none"]
+          },
+          "ampdu_priorities": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comma-separated values from 0, 1, 2, 3, 4, 5, 6, 7"
+          },
+          "amsdu_limit": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "amsdu_threshold": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "antenna_mode": {
+            "type": "string",
+            "enum": ["ant-a", "ant-b", "rxa-txb", "txa-rxb"]
+          },
+          "area": {
+            "type": "string",
+            "minLength": 1
+          },
+          "basic_rates_a_g": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comma-separated values from 6Mbps, 9Mbps, 12Mbps, 18Mbps, 24Mbps, 36Mbps, 48Mbps, 54Mbps"
+          },
+          "basic_rates_b": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comma-separated values from 1Mbps, 2Mbps, 5.5Mbps, 11Mbps"
+          },
+          "bridge_mode": {
+            "type": "string",
+            "enum": ["disabled", "enabled"]
+          },
+          "burst_time": {
+            "type": "string",
+            "minLength": 1
+          },
+          "compression": {
+            "type": "boolean"
+          },
+          "default_ap_tx_limit": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "default_authentication": {
+            "type": "boolean"
+          },
+          "default_client_tx_limit": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "default_forwarding": {
+            "type": "boolean"
+          },
+          "disconnect_timeout": {
+            "type": "string",
+            "minLength": 1
+          },
+          "frame_lifetime": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "frequency_mode": {
+            "type": "string",
+            "enum": ["manual-txpower", "regulatory-domain", "superchannel"]
+          },
+          "frequency_offset": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "description": "Signed converter offset in MHz"
+          },
+          "guard_interval": {
+            "type": "string",
+            "enum": ["any", "long"]
+          },
+          "ht_basic_mcs": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^mcs-(?:[0-9]|[12][0-9]|3[01])(?:,mcs-(?:[0-9]|[12][0-9]|3[01]))*$"
+          },
+          "ht_supported_mcs": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^mcs-(?:[0-9]|[12][0-9]|3[01])(?:,mcs-(?:[0-9]|[12][0-9]|3[01]))*$"
+          },
+          "hw_fragmentation_threshold": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string",
+                "const": "disabled"
+              }
+            ]
+          },
+          "hw_protection_mode": {
+            "type": "string",
+            "enum": ["cts-to-self", "none", "rts-cts"]
+          },
+          "hw_protection_threshold": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "hw_retries": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "installation": {
+            "type": "string",
+            "enum": ["any", "indoor", "outdoor"]
+          },
+          "interworking_profile": {
+            "type": "string",
+            "minLength": 1
+          },
+          "keepalive_frames": {
+            "type": "string",
+            "enum": ["enabled", "disabled"]
+          },
+          "max_station_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "multicast_buffering": {
+            "type": "string",
+            "enum": ["enabled", "disabled"]
+          },
+          "multicast_helper": {
+            "type": "string",
+            "enum": ["default", "dhcp", "disabled", "full"]
+          },
+          "noise_floor_threshold": {
+            "type": "string",
+            "minLength": 1
+          },
+          "nv2_cell_radius": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "nv2_downlink_ratio": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "nv2_mode": {
+            "type": "string",
+            "enum": ["dynamic-downlink", "fixed-downlink", "sync-master", "sync-slave"]
+          },
+          "nv2_noise_floor_offset": {
+            "type": "string",
+            "minLength": 1
+          },
+          "nv2_qos": {
+            "type": "string",
+            "enum": ["default", "frame-priority"]
+          },
+          "nv2_queue_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "nv2_security": {
+            "type": "string",
+            "const": "enabled"
+          },
+          "on_fail_retry_time": {
+            "type": "string",
+            "minLength": 1
+          },
+          "preamble_mode": {
+            "type": "string",
+            "enum": ["both", "long", "short"]
+          },
+          "prism_cardtype": {
+            "type": "string",
+            "enum": ["100mW", "200mW", "30mW"]
+          },
+          "radio_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Legacy radio label advertised to peers"
+          },
+          "rate_selection": {
+            "type": "string",
+            "const": "advanced"
+          },
+          "rate_set": {
+            "type": "string",
+            "enum": ["configured", "default"]
+          },
+          "rx_chains": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comma-separated values from 0, 1, 2, 3"
+          },
+          "scan_list": {
+            "type": "string",
+            "minLength": 1
+          },
+          "secondary_frequency": {
+            "type": "string",
+            "minLength": 1
+          },
+          "station_bridge_clone_mac": {
+            "type": "string",
+            "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+          },
+          "station_roaming": {
+            "type": "string",
+            "enum": ["disabled", "enabled"]
+          },
+          "supported_rates_a_g": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comma-separated values from 6Mbps, 9Mbps, 12Mbps, 18Mbps, 24Mbps, 36Mbps, 48Mbps, 54Mbps"
+          },
+          "supported_rates_b": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comma-separated values from 1Mbps, 2Mbps, 5.5Mbps, 11Mbps"
+          },
+          "tdma_period_size": {
+            "type": "string",
+            "enum": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "auto"]
+          },
+          "tx_chains": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comma-separated values from 0, 1, 2, 3"
+          },
+          "tx_power_mode": {
+            "type": "string",
+            "enum": ["all-rates-fixed", "card-rates", "default", "manual-table"]
+          },
+          "update_stats_interval": {
+            "type": "string",
+            "minLength": 1
+          },
+          "vht_basic_mcs": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comma-separated values from none, mcs0-7, mcs0-8, mcs0-9"
+          },
+          "vht_supported_mcs": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comma-separated values from none, mcs0-7, mcs0-8, mcs0-9"
+          },
+          "vlan_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4094
+          },
+          "vlan_mode": {
+            "type": "string",
+            "enum": ["no-tag", "use-service-tag", "use-tag"]
+          },
+          "wds_cost_range": {
+            "type": "string",
+            "minLength": 1
+          },
+          "wds_default_bridge": {
+            "type": "string",
+            "minLength": 1
+          },
+          "wds_default_cost": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "wds_ignore_ssid": {
+            "type": "boolean"
+          },
+          "wds_mode": {
+            "type": "string",
+            "enum": ["disabled", "dynamic", "dynamic-mesh", "static", "static-mesh"]
+          },
+          "wireless_protocol": {
+            "type": "string",
+            "enum": [
+              "802.11",
+              "any",
+              "nstreme",
+              "nv2",
+              "nv2-nstreme",
+              "nv2-nstreme-802.11",
+              "unspecified"
+            ]
+          },
+          "wmm_support": {
+            "type": "string",
+            "enum": ["disabled", "enabled", "required"]
+          },
+          "wps_mode": {
+            "type": "string",
+            "enum": ["disabled", "push-button", "push-button-5s", "push-button-virtual-only"]
+          },
           "disabled": {
             "type": "boolean"
           },
           "comment": {
-            "type": "string"
-          },
-          "mtu": {
-            "description": "Interface MTU in bytes",
-            "type": "integer",
-            "minimum": 68,
-            "maximum": 65535
-          },
-          "arp": {
-            "description": "ARP mode for the interface",
-            "type": "string",
-            "enum": ["disabled", "enabled", "proxy-arp", "reply-only", "local-proxy-arp"]
-          },
-          "hide_ssid": {
-            "description": "Do not broadcast the SSID in beacons (AP modes; maps to configuration.hide-ssid on v7 wifi)",
-            "type": "boolean"
-          },
-          "wireless_protocol": {
-            "description": "Legacy: wireless protocol, e.g. '802.11', 'nv2', 'nstreme'",
-            "type": "string"
-          },
-          "scan_list": {
-            "description": "Legacy: frequencies/ranges to scan (e.g. 'default' or '5180-5320')",
-            "type": "string"
-          },
-          "frequency": {
-            "description": "Operating frequency in MHz (e.g. '2437', '5745', or v7 range/list; maps to channel.frequency on v7 wifi)",
-            "type": "string"
-          },
-          "band": {
-            "description": "Band, e.g. '2ghz-ax', '5ghz-ax' (v7 wifi) or '2ghz-b/g/n', '5ghz-a/n/ac' (legacy)",
-            "type": "string"
-          },
-          "channel_width": {
-            "description": "Channel width (maps to channel.width on v7 wifi, channel-width on legacy)",
-            "type": "string",
-            "enum": [
-              "20mhz",
-              "40mhz",
-              "80mhz",
-              "160mhz",
-              "20/40mhz",
-              "20/40mhz-eC",
-              "20/40mhz-Ce",
-              "20/40/80mhz",
-              "20/40/80/160mhz"
-            ]
-          },
-          "skip_dfs_channels": {
-            "description": "Modern v7 wifi: channel.skip-dfs-channels setting",
-            "type": "string",
-            "enum": ["disabled", "10min-cac", "all"]
-          },
-          "frequency_mode": {
-            "description": "Legacy: regulatory frequency mode",
-            "type": "string",
-            "enum": ["manual-txpower", "regulatory-domain", "superchannel"]
-          },
-          "country": {
-            "description": "Regulatory country setting (e.g. 'Taiwan', 'United States'; maps to configuration.country on v7 wifi)",
-            "type": "string"
-          },
-          "chains": {
-            "description": "Modern v7 wifi: TX/RX chain list, e.g. '0,1' (maps to configuration.chains)",
-            "type": "string"
-          },
-          "multicast_enhance": {
-            "description": "Modern v7 wifi: configuration.multicast-enhance (converts multicast to unicast for clients)",
-            "type": "string",
-            "enum": ["disabled", "enabled"]
-          },
-          "qos_classifier": {
-            "description": "Modern v7 wifi: configuration.qos-classifier (WMM QoS mapping)",
-            "type": "string",
-            "enum": ["priority", "dscp-high-3-bits", "dscp-low-3-bits"]
-          },
-          "authentication_types": {
-            "description": "Modern v7 wifi: security.authentication-types, e.g. 'wpa2-psk,wpa3-psk' or 'wpa3-psk'",
-            "type": "string"
-          },
-          "ft": {
-            "description": "Modern v7 wifi: security.ft (802.11r Fast BSS Transition roaming)",
-            "type": "boolean"
-          },
-          "ft_over_ds": {
-            "description": "Modern v7 wifi: security.ft-over-ds (802.11r Fast Transition over DS)",
-            "type": "boolean"
-          },
-          "wps": {
-            "description": "Modern v7 wifi: security.wps mode",
-            "type": "string",
-            "enum": ["disable", "push-button", "push-button-5s", "virtual-push-button-only"]
-          },
-          "rrm": {
-            "description": "Modern v7 wifi: steering.rrm (802.11k Radio Resource Management)",
-            "type": "boolean"
-          },
-          "wnm": {
-            "description": "Modern v7 wifi: steering.wnm (802.11v Wireless Network Management)",
-            "type": "boolean"
-          },
-          "steering_profile": {
-            "description": "Modern v7 wifi: named steering profile to assign (`steering=<name>`)",
-            "type": "string"
-          },
-          "antenna_gain": {
-            "description": "Antenna gain in dBi (maps to configuration.antenna-gain on v7 wifi, antenna-gain on legacy)",
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 50
-          },
-          "wds_mode": {
-            "description": "Legacy: WDS mode",
-            "type": "string",
-            "enum": ["disabled", "dynamic", "dynamic-mesh", "static", "static-mesh"]
-          },
-          "wds_default_bridge": {
-            "description": "Legacy: bridge that dynamic WDS interfaces are added to",
-            "type": "string"
-          },
-          "default_authentication": {
-            "description": "Legacy: allow clients not in the access-list to authenticate",
-            "type": "boolean"
-          },
-          "default_forwarding": {
-            "description": "Legacy: allow client-to-client forwarding by default",
-            "type": "boolean"
-          },
-          "tx_power": {
-            "description": "Manual transmit power in dBm (maps to configuration.tx-power on v7 wifi, tx-power on legacy)",
-            "type": "integer",
-            "minimum": -30,
-            "maximum": 40
-          },
-          "tx_power_mode": {
-            "description": "Legacy: how tx-power is determined",
-            "type": "string",
-            "enum": ["default", "card-rates", "all-rates-fixed", "manual-table"]
-          },
-          "distance": {
-            "description": "Legacy: link distance ('dynamic', 'indoors', or a km value)",
-            "type": "string"
-          },
-          "disconnect_timeout": {
-            "description": "Legacy: time before a non-responding client is disconnected",
-            "type": "string"
-          },
-          "security_profile": {
-            "description": "Security profile name (maps to security=<name> on v7 wifi, security-profile=<name> on legacy)",
             "type": "string"
           }
         },

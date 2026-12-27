@@ -3,6 +3,114 @@
   "title": "create_wireless_security_profile",
   "type": "object",
   "properties": {
+    "driver": {
+      "description": "Select a specific installed driver on mixed systems. Omit for automatic detection.",
+      "type": "string",
+      "enum": ["wifi", "wifiwave2", "wireless", "wlan"]
+    },
+    "beacon_protection": {
+      "type": "string",
+      "enum": ["disabled", "enabled"]
+    },
+    "connect_group": {
+      "type": "string",
+      "minLength": 1
+    },
+    "connect_priority": {
+      "type": "string",
+      "minLength": 1
+    },
+    "disable_pmkid": {
+      "type": "boolean"
+    },
+    "encryption": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Comma-separated values from ccmp, ccmp-256, gcmp, gcmp-256"
+    },
+    "ft": {
+      "type": "boolean"
+    },
+    "ft_mobility_domain": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 65535
+    },
+    "ft_nas_identifier": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ft_over_ds": {
+      "type": "boolean"
+    },
+    "ft_preserve_vlanid": {
+      "type": "boolean"
+    },
+    "ft_r0_key_lifetime": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ft_reassociation_deadline": {
+      "type": "string",
+      "minLength": 1
+    },
+    "group_encryption": {
+      "type": "string",
+      "enum": ["ccmp", "ccmp-256", "gcmp", "gcmp-256"]
+    },
+    "group_key_update": {
+      "type": "string",
+      "minLength": 1
+    },
+    "management_encryption": {
+      "type": "string",
+      "enum": ["cmac", "cmac-256", "gmac", "gmac-256"]
+    },
+    "management_protection": {
+      "type": "string",
+      "enum": ["allowed", "required"]
+    },
+    "multi_passphrase_group": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sae_anti_clogging_threshold": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "string",
+          "const": "disabled"
+        }
+      ]
+    },
+    "sae_max_failure_rate": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "string",
+          "const": "disabled"
+        }
+      ]
+    },
+    "sae_pwe": {
+      "type": "string",
+      "enum": ["both", "hash-to-element", "hunting-and-pecking"]
+    },
+    "wps": {
+      "type": "string",
+      "enum": ["disable", "push-button"]
+    },
+    "disabled": {
+      "type": "boolean"
+    },
     "name": {
       "type": "string",
       "minLength": 1

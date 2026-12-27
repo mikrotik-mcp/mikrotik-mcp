@@ -343,6 +343,8 @@ function fixture(name: string) {
       }
     }
   }
+  if (name === "update_wireless_interface")
+    return tool.handler({ name: "wifi1", ssid: "lab" } as never, ctx);
   if (name === "set_ip_service") delete input.available_from;
   if (name === "update_ip_settings") {
     delete input.loose_tcp_tracking;
