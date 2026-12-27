@@ -1,3 +1,4 @@
+import { importCertificate } from "./certificate";
 import { validDhcpPool } from "./_dhcp-setup";
 import { formatIp, parseCidr } from "../sim/ip";
 import { rowOperation } from "./_row-operation";
@@ -121,8 +122,22 @@ export const hotspotBuilderTools: ToolModule = [
         .max(128)
         .optional()
         .describe(
-          "Installed certificate with a private key for HTTPS login. Omit or use none to keep the default login methods.",
+          "Installed certificate name for HTTPS, or import-other-certificate with certificate_file. Omit or use none to keep default login methods.",
         ),
+      certificate_file: z
+        .string()
+        .trim()
+        .min(1)
+        .max(255)
+        .regex(/^[^\p{Cc}]+$/u)
+        .optional()
+        .describe(
+          "Staged PKCS#12 file with a private key for import-other-certificate. RouterOS consumes the file. The imported certificate remains even if subsequent setup fails.",
+        ),
+      passphrase: z
+        .string()
+        .optional()
+        .describe("Passphrase for certificate_file. Never include it in the audit reason."),
       smtp_server: z
         .ipv4()
         .optional()
@@ -183,7 +198,14 @@ export const hotspotBuilderTools: ToolModule = [
         return "Error: Provide both username and password for the first guest.";
       if (Boolean(a.masq) !== Boolean(a.wan_interface) || a.wan_interface === a.interface)
         return "Error: Masquerade requires a separate WAN interface. Omit wan_interface when masq is false.";
-      const cert = a.ssl_cert === "none" ? undefined : a.ssl_cert;
+      const importing = a.ssl_cert === "import-other-certificate";
+      if (importing !== Boolean(a.certificate_file) || (!importing && a.passphrase !== undefined))
+        return "Error: Use certificate_file and optional passphrase only with ssl_cert=import-other-certificate.";
+      const cert = importing
+        ? `hs-${a.interface}-tls`
+        : a.ssl_cert === "none"
+          ? undefined
+          : a.ssl_cert;
       if (cert && !a.dns_name)
         return "Error: Set dns_name to the hostname covered by the certificate.";
       const address = `${gateway}/${net.prefix}`;
@@ -257,8 +279,11 @@ export const hotspotBuilderTools: ToolModule = [
             .set("address-pool", pool)
             .bool("disabled", false),
         );
+      const certificatePreview = importing
+        ? `Import certificate as ${cert} with trusted=no and no-key-export=yes. RouterOS consumes the staged file.\n`
+        : "";
       if (!a.apply)
-        return `DRY RUN — guest hotspot on '${a.interface}'. ${commands.length} command(s). An existing matching address will be reused.\n${commands.map((cmd) => cmd.build()).join("\n")}`;
+        return `DRY RUN — guest hotspot on '${a.interface}'. ${commands.length} command(s). An existing matching address will be reused.\n${certificatePreview}${commands.map((cmd) => cmd.build()).join("\n")}`;
       let done = 0;
       try {
         const count = async (cmd: Cmd) => (await executeMikrotikCommand(cmd.build(), ctx)).trim();
@@ -293,15 +318,6 @@ export const hotspotBuilderTools: ToolModule = [
         )
           return "Error: Cannot confirm a free DHCP interface. Check existing_dhcp before setup.";
         if (
-          cert &&
-          (await count(
-            new Cmd("/certificate print count-only where")
-              .set("name", cert)
-              .raw("and private-key=yes and !expired and !revoked"),
-          )) !== "1"
-        )
-          return "Error: Expected one valid installed certificate with a private key.";
-        if (
           a.use_dnscache === true &&
           (await executeMikrotikCommand(":put [/ip dns get allow-remote-requests]", ctx)).trim() !==
             "true"
@@ -333,6 +349,32 @@ export const hotspotBuilderTools: ToolModule = [
           if ((await count(matching)) !== "0")
             return "Error: Check for existing guest masquerade rules before adding another.";
         }
+        if (importing) {
+          if (
+            (await count(new Cmd("/certificate print count-only where").set("name", cert))) !== "0"
+          )
+            return "Error: Cannot confirm an unused certificate name. Nothing imported.";
+          const message = await importCertificate(
+            {
+              file_name: a.certificate_file,
+              passphrase: a.passphrase,
+              name: cert,
+              trusted: false,
+              no_key_export: true,
+            },
+            ctx,
+          );
+          if (!message.startsWith("Certificate import verified:")) return message;
+        }
+        if (
+          cert &&
+          (await count(
+            new Cmd("/certificate print count-only where")
+              .set("name", cert)
+              .raw("and private-key=yes and !expired and !revoked"),
+          )) !== "1"
+        )
+          return "Error: Expected one valid installed certificate with a private key.";
         for (const cmd of commands) {
           const result = await executeMikrotikCommand(cmd.build(), ctx);
           if (looksLikeError(result))

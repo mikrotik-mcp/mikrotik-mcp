@@ -103,13 +103,10 @@ describe("hotspot builder", () => {
       expect(plan).toContain(text);
     expect(plan).not.toContain(options.password);
     expect(mocks.command).not.toHaveBeenCalled();
-    mocks.command
-      .mockResolvedValueOnce("0")
-      .mockResolvedValueOnce("1")
-      .mockResolvedValueOnce("1")
-      .mockResolvedValueOnce("0")
-      .mockResolvedValueOnce("0");
     mocks.command.mockImplementation(async (command) => {
+      if (command.startsWith("/certificate print") || command.startsWith("/interface print"))
+        return "1";
+      if (command.includes("print count-only")) return "0";
       if (command.includes("password=")) throw new Error(options.password);
       return "";
     });
@@ -155,6 +152,62 @@ describe("hotspot builder", () => {
       await run("build_guest_hotspot", { interface: "guest", ...options, apply: true }),
     ).toMatch(/^Error/);
     expect(mocks.command).not.toHaveBeenCalled();
+  });
+
+  test("imports a staged HTTPS identity only after preflights and verifies its key before setup", async () => {
+    const options = {
+      interface: "guest",
+      ssl_cert: "import-other-certificate",
+      dns_name: "guest.example",
+      certificate_file: "guest.p12",
+      passphrase: "hidden-secret",
+    };
+    const plan = await run("build_guest_hotspot", options);
+    expect(plan).toContain("ssl-certificate=hs-guest-tls");
+    expect(plan).toContain("trusted=no and no-key-export=yes");
+    expect(plan).not.toContain(options.passphrase);
+    expect(mocks.command).not.toHaveBeenCalled();
+    mocks.command
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce(
+        "(evl /certificate/importfile-name=probe.crt;no-key-export=true;trusted=false)",
+      )
+      .mockResolvedValueOnce("[]")
+      .mockResolvedValueOnce("certificates-imported: 1\nprivate-keys-imported: 1")
+      .mockResolvedValueOnce('[{".id":"*F","name":"hs-guest-tls","trusted":false}]')
+      .mockResolvedValueOnce("1");
+    const result = await run("build_guest_hotspot", { ...options, apply: true });
+    expect(result).toContain("built");
+    expect(result).not.toContain(options.passphrase);
+    expect(mocks.command.mock.calls[5]?.[0]).toBe(
+      "/certificate import file-name=guest.p12 passphrase=hidden-secret name=hs-guest-tls trusted=no no-key-export=yes",
+    );
+    expect(mocks.command.mock.calls[7]?.[0]).toContain(
+      "name=hs-guest-tls and private-key=yes and !expired and !revoked",
+    );
+    expect(mocks.command.mock.calls[8]?.[0]).toContain("/ip address add");
+  });
+  test("staged certificate import rejects unused secrets and existing certificate names", async () => {
+    const input = {
+      interface: "guest",
+      apply: true,
+      ssl_cert: "import-other-certificate",
+      dns_name: "guest.example",
+    };
+    for (const args of [
+      input,
+      { ...input, ssl_cert: "installed", passphrase: "sensitive" },
+      { ...input, ssl_cert: "none", certificate_file: "guest.p12" },
+    ])
+      expect(await run("build_guest_hotspot", args)).toMatch(/^Error/);
+    expect(mocks.command).not.toHaveBeenCalled();
+    mocks.command.mockResolvedValueOnce("0").mockResolvedValueOnce("0").mockResolvedValueOnce("1");
+    expect(await run("build_guest_hotspot", { ...input, certificate_file: "guest.p12" })).toContain(
+      "Nothing imported",
+    );
+    expect(mocks.command).toHaveBeenCalledTimes(3);
   });
 
   test("voucher preview and applied codes use one code as name and password", async () => {

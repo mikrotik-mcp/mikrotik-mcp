@@ -131,6 +131,138 @@ async function installedCertificates(ctx: ToolContext, where?: Cmd) {
   return rows.length ? JSON.stringify(rows) : "No certificates found matching the criteria.";
 }
 
+const certificateImportInput = {
+  trusted: z.boolean().optional().describe("Set trust on import and verify new certificate IDs."),
+  trust_store: trustStore,
+  no_key_export: z
+    .boolean()
+    .optional()
+    .describe("Prevent key export on the router. Parser support is checked before import."),
+  file_name: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe("Certificate or key file on the router. Consumed on import."),
+  pem: z
+    .string()
+    .trim()
+    .max(65536)
+    .refine((v) => {
+      const lines = v.split(/\r?\n/);
+      const label = /^-----BEGIN (CERTIFICATE|(?:ENCRYPTED |RSA |EC )?PRIVATE KEY)-----$/.exec(
+        lines[0]!,
+      )?.[1];
+      return (
+        !!label &&
+        lines.length > 2 &&
+        lines.at(-1) === `-----END ${label}-----` &&
+        lines.slice(1, -1).every((line) => /^[A-Za-z0-9+/]+={0,2}$/.test(line))
+      );
+    }, "Expected a single PEM certificate or key block.")
+    .optional()
+    .describe("Inline PEM on supported versions. Do not combine with file_name."),
+  passphrase: z.string().optional().describe("Passphrase protecting the imported key, if any"),
+  name: z.string().optional().describe("Name to assign to the imported certificate"),
+};
+const importSchema = z.object(certificateImportInput);
+export async function importCertificate(a: z.infer<typeof importSchema>, ctx: ToolContext) {
+  if ((a.file_name === undefined) === (a.pem === undefined))
+    return "Error: Specify exactly one of file_name and pem.";
+  const store = storeList(a.trust_store);
+  const build = (probe: boolean) => {
+    const cmd = new Cmd("/certificate import");
+    if (a.pem !== undefined) cmd.set("pem", probe ? "probe" : a.pem);
+    else cmd.set("file-name", probe ? "probe.crt" : a.file_name!);
+    if (!probe) cmd.set("passphrase", a.passphrase ?? "").opt("name", a.name);
+    return cmd
+      .bool("trusted", a.trusted)
+      .opt("trust-store", store)
+      .bool("no-key-export", a.no_key_export)
+      .build();
+  };
+  if (
+    a.trusted !== undefined ||
+    store !== undefined ||
+    a.no_key_export !== undefined ||
+    a.pem !== undefined
+  ) {
+    const unsupported =
+      "Error: Cannot confirm support for requested import options on this RouterOS version. Nothing imported.";
+    const probe = build(true);
+    try {
+      const parsed = await executeMikrotikCommand(`:put [:parse ${quoted(probe)}]`, {
+        ...ctx,
+        risk: "READ",
+      });
+      if (
+        readParseAnswer(parsed, probe) ||
+        !parsed.includes("/certificate/import") ||
+        (a.trusted !== undefined && !parsed.includes(`trusted=${String(a.trusted)}`)) ||
+        (store !== undefined && !parsed.includes("trust-store=")) ||
+        (a.no_key_export !== undefined &&
+          !parsed.includes(`no-key-export=${String(a.no_key_export)}`)) ||
+        (a.pem !== undefined && !parsed.includes("pem=probe"))
+      )
+        return unsupported;
+    } catch {
+      return unsupported;
+    }
+  }
+  const inventory = () =>
+    projectedRows(
+      new Cmd("/certificate print"),
+      [".id", "name", "trusted", ...(store === undefined ? [] : ["trust-store"])],
+      ctx,
+    );
+  let before: Set<string> | undefined;
+  if (a.trusted !== undefined || store !== undefined) {
+    const rows = await inventory();
+    if (!rows || rows.some((row) => !row[".id"]))
+      return "Error: Cannot read stable certificate IDs. Nothing imported.";
+    before = new Set(rows.map((row) => row[".id"]!));
+  }
+  const cmd = build(false);
+  let result: string;
+  try {
+    result = await executeMikrotikCommand(cmd, ctx);
+  } catch {
+    return "Failed to confirm import. Check the certificate store before retrying.";
+  }
+  const counts = result.match(/^\s*certificates-imported:\s*(\d+)\s*$/m);
+  if (
+    looksLikeError(result) ||
+    /^\s*(?:decryption-failures|keys-with-no-certificate):\s*[1-9]/m.test(result)
+  )
+    return "Failed to import certificate. Check the file, passphrase and certificate store.";
+  if (!counts && !/^\s*private-keys-imported:\s*[1-9]/m.test(result))
+    return "Error: Import unconfirmed. Verify the store before retrying.";
+  if (counts?.[1] === "0" && !/^\s*private-keys-imported:\s*[1-9]/m.test(result))
+    return "Error: RouterOS did not import any certificates or keys.";
+  if (!before)
+    return `Certificate import completed.${counts ? ` Certificates imported: ${counts[1]}.` : ""}`;
+  const added = (await inventory())?.filter((row) => !before.has(row[".id"]!));
+  if (
+    !added?.length ||
+    added.length !== Number(counts?.[1]) ||
+    added.some(
+      (row) =>
+        !/^\*[a-f0-9]+$/i.test(row[".id"] ?? "") ||
+        (a.trusted !== undefined && row.trusted !== String(a.trusted)) ||
+        (store !== undefined &&
+          row["trust-store"]?.split(",").sort().join(",") !== store.split(",").sort().join(",")),
+    )
+  )
+    return "Error: Import ran but could not verify the requested trust on all new certificate IDs. Inspect list_certificates before retrying.";
+  const verified = [
+    a.trusted !== undefined && (a.trusted ? "trusted=yes" : "trusted=no"),
+    store && `trust-store=${store}`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return `Certificate import verified: ${verified} for ${added.map((row) => row[".id"]).join(", ")}.`;
+}
+
 export const certificateTools: ToolModule = [
   defineTool({
     name: "list_certificates",
@@ -441,140 +573,8 @@ export const certificateTools: ToolModule = [
     annotations: WRITE,
     description:
       "Import a TLS certificate or private key using exactly one of file_name or pem. RouterOS deletes the input file after import. A certificate may be trusted by all services by default. Use trusted and trust_store to restrict trust. Set no_key_export to prevent export of an imported private key. Use a staged file for devices without inline PEM support.",
-    inputSchema: {
-      trusted: z
-        .boolean()
-        .optional()
-        .describe("Set trust on import and verify new certificate IDs."),
-      trust_store: trustStore,
-      no_key_export: z
-        .boolean()
-        .optional()
-        .describe("Prevent key export on the router. Parser support is checked before import."),
-      file_name: z
-        .string()
-        .trim()
-        .min(1)
-        .optional()
-        .describe("Certificate or key file on the router. Consumed on import."),
-      pem: z
-        .string()
-        .trim()
-        .max(65536)
-        .refine((v) => {
-          const lines = v.split(/\r?\n/);
-          const label = /^-----BEGIN (CERTIFICATE|(?:ENCRYPTED |RSA |EC )?PRIVATE KEY)-----$/.exec(
-            lines[0]!,
-          )?.[1];
-          return (
-            !!label &&
-            lines.length > 2 &&
-            lines.at(-1) === `-----END ${label}-----` &&
-            lines.slice(1, -1).every((line) => /^[A-Za-z0-9+/]+={0,2}$/.test(line))
-          );
-        }, "Expected a single PEM certificate or key block.")
-        .optional()
-        .describe("Inline PEM on supported versions. Do not combine with file_name."),
-      passphrase: z.string().optional().describe("Passphrase protecting the imported key, if any"),
-      name: z.string().optional().describe("Name to assign to the imported certificate"),
-    },
-    async handler(a, ctx) {
-      if ((a.file_name === undefined) === (a.pem === undefined))
-        return "Error: Specify exactly one of file_name and pem.";
-      const store = storeList(a.trust_store);
-      const build = (probe: boolean) => {
-        const cmd = new Cmd("/certificate import");
-        if (a.pem !== undefined) cmd.set("pem", probe ? "probe" : a.pem);
-        else cmd.set("file-name", probe ? "probe.crt" : a.file_name!);
-        if (!probe) cmd.set("passphrase", a.passphrase ?? "").opt("name", a.name);
-        return cmd
-          .bool("trusted", a.trusted)
-          .opt("trust-store", store)
-          .bool("no-key-export", a.no_key_export)
-          .build();
-      };
-      if (
-        a.trusted !== undefined ||
-        store !== undefined ||
-        a.no_key_export !== undefined ||
-        a.pem !== undefined
-      ) {
-        const unsupported =
-          "Error: Cannot confirm support for requested import options on this RouterOS version. Nothing imported.";
-        const probe = build(true);
-        try {
-          const parsed = await executeMikrotikCommand(`:put [:parse ${quoted(probe)}]`, {
-            ...ctx,
-            risk: "READ",
-          });
-          if (
-            readParseAnswer(parsed, probe) ||
-            !parsed.includes("/certificate/import") ||
-            (a.trusted !== undefined && !parsed.includes(`trusted=${String(a.trusted)}`)) ||
-            (store !== undefined && !parsed.includes("trust-store=")) ||
-            (a.no_key_export !== undefined &&
-              !parsed.includes(`no-key-export=${String(a.no_key_export)}`)) ||
-            (a.pem !== undefined && !parsed.includes("pem=probe"))
-          )
-            return unsupported;
-        } catch {
-          return unsupported;
-        }
-      }
-      const inventory = () =>
-        projectedRows(
-          new Cmd("/certificate print"),
-          [".id", "name", "trusted", ...(store === undefined ? [] : ["trust-store"])],
-          ctx,
-        );
-      let before: Set<string> | undefined;
-      if (a.trusted !== undefined || store !== undefined) {
-        const rows = await inventory();
-        if (!rows || rows.some((row) => !row[".id"]))
-          return "Error: Cannot read stable certificate IDs. Nothing imported.";
-        before = new Set(rows.map((row) => row[".id"]!));
-      }
-      const cmd = build(false);
-      let result: string;
-      try {
-        result = await executeMikrotikCommand(cmd, ctx);
-      } catch {
-        return "Failed to confirm import. Check the certificate store before retrying.";
-      }
-      const counts = result.match(/^\s*certificates-imported:\s*(\d+)\s*$/m);
-      if (
-        looksLikeError(result) ||
-        /^\s*(?:decryption-failures|keys-with-no-certificate):\s*[1-9]/m.test(result)
-      )
-        return "Failed to import certificate. Check the file, passphrase and certificate store.";
-      if (!counts && !/^\s*private-keys-imported:\s*[1-9]/m.test(result))
-        return "Error: Import unconfirmed. Verify the store before retrying.";
-      if (counts?.[1] === "0" && !/^\s*private-keys-imported:\s*[1-9]/m.test(result))
-        return "Error: RouterOS did not import any certificates or keys.";
-      if (!before)
-        return `Certificate import completed.${counts ? ` Certificates imported: ${counts[1]}.` : ""}`;
-      const added = (await inventory())?.filter((row) => !before.has(row[".id"]!));
-      if (
-        !added?.length ||
-        added.length !== Number(counts?.[1]) ||
-        added.some(
-          (row) =>
-            !/^\*[a-f0-9]+$/i.test(row[".id"] ?? "") ||
-            (a.trusted !== undefined && row.trusted !== String(a.trusted)) ||
-            (store !== undefined &&
-              row["trust-store"]?.split(",").sort().join(",") !==
-                store.split(",").sort().join(",")),
-        )
-      )
-        return "Error: Import ran but could not verify the requested trust on all new certificate IDs. Inspect list_certificates before retrying.";
-      const verified = [
-        a.trusted !== undefined && (a.trusted ? "trusted=yes" : "trusted=no"),
-        store && `trust-store=${store}`,
-      ]
-        .filter(Boolean)
-        .join(" ");
-      return `Certificate import verified: ${verified} for ${added.map((row) => row[".id"]).join(", ")}.`;
-    },
+    inputSchema: certificateImportInput,
+    handler: importCertificate,
   }),
   defineTool({
     name: "export_certificate",

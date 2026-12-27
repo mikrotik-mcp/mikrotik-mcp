@@ -27377,10 +27377,21 @@
             "maxLength": 253
           },
           "ssl_cert": {
-            "description": "Installed certificate with a private key for HTTPS login. Omit or use none to keep the default login methods.",
+            "description": "Installed certificate name for HTTPS, or import-other-certificate with certificate_file. Omit or use none to keep default login methods.",
             "type": "string",
             "minLength": 1,
             "maxLength": 128
+          },
+          "certificate_file": {
+            "description": "Staged PKCS#12 file with a private key for import-other-certificate. RouterOS consumes the file. The imported certificate remains even if subsequent setup fails.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[^\\p{Cc}]+$"
+          },
+          "passphrase": {
+            "description": "Passphrase for certificate_file. Never include it in the audit reason.",
+            "type": "string"
           },
           "smtp_server": {
             "description": "Authorized SMTP relay for this network. 0.0.0.0 disables redirection.",
