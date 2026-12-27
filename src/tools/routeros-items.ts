@@ -17,7 +17,7 @@ import { routerOSDurationSeconds } from "../core/routeros-time";
 import { redactSecrets } from "../utils";
 import { listItemIds } from "./_resolve-rule-id";
 import { z } from "zod";
-import { Cmd, looksLikeError } from "../core/routeros";
+import { Cmd, looksLikeError, quoted } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { READ, WRITE, DANGEROUS, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -167,7 +167,42 @@ const snapshotInput = {
   id: stableId.optional(),
   labels: cmrLabels.optional(),
 };
+// Hardware-gated actions vary by driver. Never guess a selector or issue a global command.
+async function deviceSelector(action: string, ctx: ToolContext) {
+  const inspect = new Cmd("/console inspect request=child")
+    .set("path", action.slice(1).replaceAll("/", ","))
+    .raw("as-value");
+  try {
+    const raw = await executeMikrotikCommand(inspect.jsonResult(true), ctx, { maxMs: 10000 });
+    const rows = z
+      .array(z.object({ name: z.string(), type: z.string(), "node-type": z.string() }))
+      .parse(JSON.parse(raw));
+    if (
+      !rows.some(
+        (r) => r.type === "self" && r["node-type"] === "cmd" && r.name === action.split("/").at(-1),
+      )
+    )
+      return;
+    const args = rows
+      .filter((r) => r.type === "child" && r["node-type"] === "arg")
+      .map((r) => r.name);
+    if (action.endsWith("/power-cycle") && !args.includes("duration")) return;
+    const selectors = args.filter(
+      (name) =>
+        name === "number" ||
+        name === "numbers" ||
+        (name === "interface" && action.startsWith("/interface/")),
+    );
+    return selectors.length === 1 ? selectors[0] : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 const hardwareCommands = {
+  "/system/resource/hardware/power-cycle": [null, ""],
+  "/system/resource/hardware/reset-overcurrent": [null, ""],
+  "/interface/lte/run-modem-update": [null, ""],
   "/system/ups/beep": ["number", ""],
   "/disk/blink": ["slots", "duration=5s"],
   "/disk/check": ["numbers", ""],
@@ -188,10 +223,22 @@ const hardwareInput = {
     ],
   ),
   id: stableId,
+  duration_seconds: z
+    .int()
+    .min(1)
+    .max(10)
+    .optional()
+    .describe("Required only for a USB hardware power-cycle."),
+  disks_safe: z
+    .boolean()
+    .optional()
+    .describe(
+      "For USB power-cycle, confirm attached storage is unmounted and independent management is available.",
+    ),
   confirm_target: z
     .string()
     .optional()
-    .describe("After review, repeat the action path, a space and the ID."),
+    .describe("Repeat the preview target including the duration for USB power-cycle."),
   backup_verified: z
     .boolean()
     .optional()
@@ -853,25 +900,51 @@ export const itemTools: ToolModule = [
     title: "Request maintenance on a specific device component",
     annotations: DANGEROUS,
     description:
-      "Operate on one disk, UPS, Ethernet port, CAPsMAN interface or modem. Preview by omitting confirm_target. Cable tests and channel changes can disrupt service. Disk benchmark uses reads only. Unmount before repair. Firmware upgrades use the stable channel and interrupt connectivity. Verify power, backups and independent recovery first.",
+      "Operate on one disk, UPS, Ethernet port, CAPsMAN interface, modem or USB hardware item. For USB hub actions and run-modem-update, the router must advertise a single-item selector. Check the physical USB fault before reset-overcurrent. Preview by omitting confirm_target. Cable tests and channel changes can disrupt service. Disk benchmark uses reads only. Unmount before repair. Modem firmware changes interrupt connectivity. Verify power, backups and independent recovery first.",
     inputSchema: hardwareInput,
     async handler(input, ctx) {
-      const { action, id, confirm_target, backup_verified } = z.object(hardwareInput).parse(input);
-      const target = `${action} ${id}`;
+      const { action, id, confirm_target, backup_verified, duration_seconds, disks_safe } = z
+        .object(hardwareInput)
+        .parse(input);
+      const power = action === "/system/resource/hardware/power-cycle";
+      if (power !== (duration_seconds !== undefined) || (!power && disks_safe !== undefined))
+        return "Error: Only power-cycle requires a duration and accepts disks_safe.";
+      const target = [action, id, duration_seconds].filter((v) => v !== undefined).join(" ");
       if (confirm_target !== undefined && confirm_target !== target)
         return "Error: Action or component changed.";
-      const requiresBackup = action === "/disk/repair" || action.endsWith("/firmware-upgrade");
+      const requiresBackup =
+        action === "/disk/repair" ||
+        action.endsWith("/firmware-upgrade") ||
+        action === "/interface/lte/run-modem-update";
+      if (confirm_target && power && !disks_safe)
+        return "Error: Confirm safe storage and an independent management route.";
       if (confirm_target && requiresBackup && !backup_verified)
         return "Error: Verify backups and an independent recovery path first.";
       const menu = cliMenu(action.slice(0, action.lastIndexOf("/")));
-      if ((await countById(menu, id, ctx)) !== 1) return "Error: Select one accessible component.";
-      const [selector, flags] = hardwareCommands[action];
+      const [fixed, flags] = hardwareCommands[action];
+      const selector = fixed ?? (await deviceSelector(action, ctx));
+      if (!selector)
+        return "Error: RouterOS did not advertise a unique selector for this hardware command.";
+      if (menu === "/system resource hardware") {
+        const usb = new Cmd("/system resource hardware print count-only where")
+          .set(".id", id)
+          .raw("and type=usb");
+        if ((await executeMikrotikCommand(usb.build(), ctx)).trim() !== "1")
+          return "Error: Select one available USB component.";
+      } else if ((await countById(menu, id, ctx)) !== 1)
+        return "Error: Select one accessible component.";
       const cmd = new Cmd(cliMenu(action)).set(selector, id);
       if (flags) cmd.raw(flags);
+      if (duration_seconds !== undefined) cmd.set("duration", `${duration_seconds}s`);
+      if (!fixed) {
+        const syntax = new Cmd(`:put [:typeof [:parse ${quoted(cmd.build())}]]`);
+        if ((await executeMikrotikCommand(syntax.build(), ctx)).trim() !== "code")
+          return "Error: Cannot verify hardware command syntax.";
+      }
       if (!confirm_target)
         return `Preview only. ${cmd.build()}. Confirm ${target} during a maintenance window.${requiresBackup ? " Backups and recovery plan required." : ""}`;
       const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 60000 });
-      if (looksLikeError(raw))
+      if (looksLikeError(raw) || /status[:=]\s*"?(?:failed|error|interrupted)\b/i.test(raw))
         return "Error: Hardware task rejected. Inspect status and prerequisites.";
       return `Request accepted. Verify completion before retrying. ${redactSecrets(raw).slice(0, 4096)}`;
     },

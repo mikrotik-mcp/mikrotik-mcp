@@ -6,6 +6,9 @@
     "action": {
       "type": "string",
       "enum": [
+        "/system/resource/hardware/power-cycle",
+        "/system/resource/hardware/reset-overcurrent",
+        "/interface/lte/run-modem-update",
         "/system/ups/beep",
         "/disk/blink",
         "/disk/check",
@@ -24,8 +27,18 @@
       "pattern": "^\\*[0-9A-Fa-f]+$",
       "description": "Stable .id from a fresh device listing, never a row number"
     },
+    "duration_seconds": {
+      "description": "Required only for a USB hardware power-cycle.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10
+    },
+    "disks_safe": {
+      "description": "For USB power-cycle, confirm attached storage is unmounted and independent management is available.",
+      "type": "boolean"
+    },
     "confirm_target": {
-      "description": "After review, repeat the action path, a space and the ID.",
+      "description": "Repeat the preview target including the duration for USB power-cycle.",
       "type": "string"
     },
     "backup_verified": {

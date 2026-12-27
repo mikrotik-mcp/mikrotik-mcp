@@ -10262,7 +10262,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Operate on one disk, UPS, Ethernet port, CAPsMAN interface or modem. Preview by omitting confirm_target. Cable tests and channel changes can disrupt service. Disk benchmark uses reads only. Unmount before repair. Firmware upgrades use the stable channel and interrupt connectivity. Verify power, backups and independent recovery first.",
+      "description": "Operate on one disk, UPS, Ethernet port, CAPsMAN interface, modem or USB hardware item. For USB hub actions and run-modem-update, the router must advertise a single-item selector. Check the physical USB fault before reset-overcurrent. Preview by omitting confirm_target. Cable tests and channel changes can disrupt service. Disk benchmark uses reads only. Unmount before repair. Modem firmware changes interrupt connectivity. Verify power, backups and independent recovery first.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -10270,6 +10270,9 @@
           "action": {
             "type": "string",
             "enum": [
+              "/system/resource/hardware/power-cycle",
+              "/system/resource/hardware/reset-overcurrent",
+              "/interface/lte/run-modem-update",
               "/system/ups/beep",
               "/disk/blink",
               "/disk/check",
@@ -10288,8 +10291,18 @@
             "pattern": "^\\*[0-9A-Fa-f]+$",
             "description": "Stable .id from a fresh device listing, never a row number"
           },
+          "duration_seconds": {
+            "description": "Required only for a USB hardware power-cycle.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "disks_safe": {
+            "description": "For USB power-cycle, confirm attached storage is unmounted and independent management is available.",
+            "type": "boolean"
+          },
           "confirm_target": {
-            "description": "After review, repeat the action path, a space and the ID.",
+            "description": "Repeat the preview target including the duration for USB power-cycle.",
             "type": "string"
           },
           "backup_verified": {

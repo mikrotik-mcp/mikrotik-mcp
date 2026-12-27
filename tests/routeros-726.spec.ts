@@ -987,3 +987,81 @@ test("PWR-LINE firmware verifies the adapter, staged files, parser and exact con
   expect(command.mock.calls.filter(([text]) => text === cmd)).toHaveLength(1);
   expect(command.mock.calls.at(-1)?.[0]).toBe(cmd);
 });
+
+test("USB hub metadata degrades only the default projection on hardware without overcurrent", async () => {
+  const menu = "/system/resource/hardware";
+  command.mockResolvedValueOnce(
+    JSON.stringify({
+      total: 1,
+      reduced: true,
+      rows: [{ ".id": "*A", type: "usb", "device-name": "hub", comment: "not selected" }],
+    }),
+  );
+  const page = JSON.parse((await run("read_routeros_table", { menu })) as string);
+  expect(page.fields).not.toContain("overcurrent");
+  expect(page.rows[0]).toEqual({ ".id": "*A", type: "usb", "device-name": "hub" });
+  expect(command.mock.calls[0]?.[0]).toContain("on-error=");
+  await run("read_routeros_table", { menu, fields: ["overcurrent"] });
+  expect(command.mock.calls.at(-1)?.[0]).not.toContain("on-error=");
+});
+
+test.each([
+  ["/system/resource/hardware/power-cycle", "numbers"],
+  ["/system/resource/hardware/reset-overcurrent", "number"],
+  ["/interface/lte/run-modem-update", "interface"],
+])(
+  "hardware-specific action %s verifies command metadata, target and syntax",
+  async (action, selector) => {
+    const name = "run_routeros_hardware_task";
+    expect(cliToolForQuery(action)).toBe(name);
+    const power = action.endsWith("/power-cycle"),
+      modem = action.includes("/lte/");
+    const input = {
+      action,
+      id: "*A",
+      ...(power ? { duration_seconds: 3, disks_safe: true } : {}),
+      backup_verified: true,
+    };
+    const confirm_target = `${action} *A${power ? " 3" : ""}`;
+    const node = { type: "self", name: action.split("/").at(-1), "node-type": "cmd" };
+    const arg = (name: string) => ({ type: "child", name, "node-type": "arg" });
+    const args = JSON.stringify([node, arg(selector), ...(power ? [arg("duration")] : [])]);
+    for (const reply of [
+      "null",
+      JSON.stringify([node]),
+      JSON.stringify([node, arg("number"), arg("numbers"), arg("duration")]),
+    ]) {
+      command.mockResolvedValueOnce(reply);
+      expect(await run(name, input)).toContain("selector");
+    }
+    if (power || modem)
+      expect(
+        await run(name, {
+          ...input,
+          confirm_target,
+          backup_verified: false,
+          ...(power ? { disks_safe: false } : {}),
+        }),
+      ).toMatch(/^Error/);
+    expect(command).toHaveBeenCalledTimes(3);
+    command
+      .mockResolvedValueOnce(args)
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("bad command");
+    expect(await run(name, input)).toMatch(/^Error/);
+    for (const confirmed of [false, true]) {
+      command.mockResolvedValueOnce(args).mockResolvedValueOnce("1").mockResolvedValueOnce("code");
+      if (confirmed) command.mockResolvedValueOnce("");
+      expect(
+        await run(name, { ...input, confirm_target: confirmed ? confirm_target : undefined }),
+      ).toContain(confirmed ? "accepted" : confirm_target);
+    }
+    const path = `/${action.slice(1).replaceAll("/", " ")}`;
+    expect(command.mock.calls.at(-1)?.[0]).toBe(
+      `${path} ${selector}=*A${power ? " duration=3s" : ""}`,
+    );
+    expect(command.mock.calls.at(-3)?.[0]).toContain(
+      modem ? "/interface lte print count-only where .id=*A" : "and type=usb",
+    );
+  },
+);

@@ -22,7 +22,8 @@ const filterById = new Set<string>([
 ]);
 type Menu = keyof typeof inventoryFields;
 const legacyFields: Partial<Record<Menu, string>> = {
-  "/system/resource/hardware": "name,owner,speed,type",
+  "/system/resource/hardware":
+    "name,owner,speed,type,category,device-name,location,parent,ports,usb-version,vendor",
   "/interface/ethernet/pon": "name,status",
   "/routing/stats/memory": "name,object-size,objects,pages,procid,unused,used",
 };
@@ -126,13 +127,25 @@ export const inventoryTools: ToolModule = [
       const end = a.offset + a.limit;
       const find = new Cmd(`${base} find${where}`).build();
       // Limit rows on the router. An empty "from" needs a guard because it can select all records.
-      const read = new Cmd(`${base} print as-value`)
-        // CHR emits .id implicitly for as-value. Listing it as a CLI value-name rejects nonempty pages.
-        .set("proplist", fields)
-        .raw(filterById.has(a.menu) ? "where .id in $page" : "from=$page")
-        .build();
+      const read = (columns: string) =>
+        new Cmd(`${base} print as-value`)
+          // CHR emits .id implicitly for as-value. Listing it as a CLI value-name rejects nonempty pages.
+          .set("proplist", columns)
+          .raw(filterById.has(a.menu) ? "where .id in $page" : "from=$page")
+          .build();
+      // overcurrent requires usb-hub even on 7.26. Only the default projection can omit it.
+      const fallback =
+        a.menu === "/system/resource/hardware" &&
+        !a.fields &&
+        a.order_by !== "overcurrent" &&
+        !a.filters?.some((f) => f.field === "overcurrent") &&
+        selected.includes("overcurrent");
+      const assign = `:set rows [${read(fields)}]`;
+      const fetch = fallback
+        ? `:do { ${assign} } on-error={ :set rows [${read(selected.filter((k) => k !== "overcurrent").join(","))}]; :set reduced true }`
+        : assign;
       const command = new Cmd(
-        `:do { :local ids [${find}]; :local page [:pick $ids ${a.offset} ${end}]; :local rows [:toarray ""]; :if ([:len $page]>0) do={ :set rows [${read}] }; :put [:serialize to=json options=json.no-string-conversion value={"rows"=$rows;"total"=[:len $ids]}] }`,
+        `:do { :local ids [${find}]; :local page [:pick $ids ${a.offset} ${end}]; :local rows [:toarray ""]; ${fallback ? ":local reduced false; " : ""}:if ([:len $page]>0) do={ ${fetch} }; :put [:serialize to=json options=json.no-string-conversion value={"rows"=$rows;"total"=[:len $ids]${fallback ? ';"reduced"=$reduced' : ""}}] }`,
       ).build();
       const legacy = await isRouterOS6(ctx);
       const keys = [".id", ...fields.split(",")];
@@ -151,6 +164,7 @@ export const inventoryTools: ToolModule = [
       try {
         const result = z
           .object({
+            reduced: z.boolean().optional(),
             total: z.coerce.number().int().nonnegative(),
             rows: z.array(z.record(z.string(), z.unknown())).max(a.limit),
           })
@@ -163,6 +177,7 @@ export const inventoryTools: ToolModule = [
               : JSON.parse(raw),
           );
         const allowed = new Set([".id", ...fields.split(",")]);
+        if (fallback && result.reduced) allowed.delete("overcurrent");
         const rows = result.rows.map((row) =>
           Object.fromEntries(Object.entries(row).filter(([k]) => allowed.has(k))),
         );
