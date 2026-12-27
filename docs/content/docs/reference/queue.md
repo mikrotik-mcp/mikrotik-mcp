@@ -29,7 +29,7 @@ description: "Queue types, queue trees and simple queues (`/queue`)."
 
 **Create Queue Type (Qdisc)** · Risk: **write**
 
-Creates a named queue discipline (`/queue type`) — the algorithm (cake, codel, fq-codel, sfq, red, pcq, pfifo, bfifo, pfifo-bpf, mq-pfifo, none) that controls how packets within a queue are scheduled and dropped. Queue types are referenced by name in `create_queue_tree` and `create_simple_queue` via their `queue` parameter. `kind` selects the discipline; remaining params are per-discipline options (e.g. cake_flowmode, cake_nat, pcq_rate, pcq_classifier, fq_codel_target). For hierarchical bandwidth shaping use `create_queue_tree`; for flat per-target rate limiting use `create_simple_queue`. Returns details of the created queue type.
+Creates a named queue discipline (`/queue type`) — the algorithm (cake, codel, fq-codel, sfq, red, pcq, pfifo, bfifo, mq-pfifo, none) that controls how packets within a queue are scheduled and dropped. Queue types are referenced by name in `create_queue_tree` and `create_simple_queue` via their `queue` parameter. `kind` selects the discipline; remaining params are per-discipline options (e.g. cake_flowmode, cake_nat, pcq_rate, pcq_classifier, fq_codel_target). For hierarchical bandwidth shaping use `create_queue_tree`; for flat per-target rate limiting use `create_simple_queue`. Returns details of the created queue type.
 
 | Parameter               | Required | Definition                                                                                                                                       |
 | ----------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -45,7 +45,7 @@ Creates a named queue discipline (`/queue type`) — the algorithm (cake, codel,
 | `fq_codel_memlimit`     | No       | `{"type":"string","minLength":1}`                                                                                                                |
 | `mq_pfifo_limit`        | No       | `{"type":"integer","minimum":1,"maximum":4294967295}`                                                                                            |
 | `name`                  | Yes      | `{"type":"string"}`                                                                                                                              |
-| `kind`                  | No       | `{"default":"cake","type":"string","enum":["codel","cake","fq-codel","sfq","red","pcq","pfifo","bfifo","pfifo-bpf","mq-pfifo","none"]}`          |
+| `kind`                  | No       | `{"default":"cake","type":"string","enum":["codel","cake","fq-codel","sfq","red","pcq","pfifo","bfifo","mq-pfifo","none"]}`                      |
 | `cake_flowmode`         | No       | `{"type":"string","enum":["hosts","flows","flowblind","srchost","dsthost","triple-isolate","dual-srchost","dual-dsthost","host","flow","none"]}` |
 | `cake_nat`              | No       | `{"type":"boolean"}`                                                                                                                             |
 | `cake_overhead`         | No       | `{"type":"integer","minimum":-64,"maximum":256}`                                                                                                 |

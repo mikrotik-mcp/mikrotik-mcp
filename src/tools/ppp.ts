@@ -14,7 +14,7 @@ const UseMpls = z.enum(["default", "yes", "no", "required"]);
 const UseCompression = z.enum(["default", "yes", "no"]);
 const ChangeTcpMss = z.enum(["default", "yes", "no"]);
 const OnlyOne = z.enum(["default", "yes", "no"]);
-const Service = z.enum(["any", "l2tp", "pptp", "sstp", "ovpn", "pppoe"]);
+const Service = z.enum(["any", "async", "l2tp", "pptp", "sstp", "ovpn", "pppoe"]);
 
 export const pppTools: ToolModule = [
   // ── PROFILE `/ppp profile` ────────────────────────────────────────────────
@@ -333,7 +333,7 @@ export const pppTools: ToolModule = [
     annotations: WRITE,
     description:
       "Creates a PPP secret — a VPN user credential (`/ppp secret add`) — used by the router's L2TP, PPTP, SSTP, OpenVPN, and PPPoE servers to authenticate incoming clients. " +
-      "A secret stores username, password, the service it applies to (any/l2tp/pptp/sstp/ovpn/pppoe), an optional profile reference (create_ppp_profile), and per-user address overrides. " +
+      "A secret stores username, password, the service it applies to (any/async/l2tp/pptp/sstp/ovpn/pppoe), an optional profile reference (create_ppp_profile), and per-user address overrides. " +
       "This creates the server-side user account; for creating the tunnel client interface itself use create_l2tp_client, create_pptp_client, create_sstp_client, or create_ovpn_client. " +
       "For connection template settings shared across users use create_ppp_profile. " +
       "Returns the created secret's detail (password redacted in output).",
@@ -402,7 +402,7 @@ export const pppTools: ToolModule = [
     annotations: READ,
     description:
       "Lists PPP secrets — VPN user credentials (`/ppp secret print`) — configured on the router's L2TP/PPTP/SSTP/OpenVPN/PPPoE servers. " +
-      "Passwords are redacted in all output. Supports optional partial-name filter and exact service filter (any/l2tp/pptp/sstp/ovpn/pppoe). " +
+      "Passwords are redacted in all output. Supports optional partial-name filter and exact service filter (any/async/l2tp/pptp/sstp/ovpn/pppoe). " +
       "For full detail on a single user account use get_ppp_secret. For connection templates use list_ppp_profiles. " +
       "Returns a table of secrets with username, service, profile, and address assignments.",
     inputSchema: {
@@ -451,7 +451,7 @@ export const pppTools: ToolModule = [
     annotations: WRITE_IDEMPOTENT,
     description:
       "Modifies an existing PPP secret — a VPN user credential (`/ppp secret set [find name=...]`). " +
-      "Targets the account by its current username; supply `new_name` to rename it. Any combination of fields can be changed — password, service restriction (any/l2tp/pptp/sstp/ovpn/pppoe), profile, local/remote address, caller-id, comment, or disabled state. " +
+      "Targets the account by its current username; supply `new_name` to rename it. Any combination of fields can be changed — password, service restriction (any/async/l2tp/pptp/sstp/ovpn/pppoe), profile, local/remote address, caller-id, comment, or disabled state. " +
       "For updating connection templates (rate-limit, encryption, DNS) use update_ppp_profile instead. " +
       "Password is redacted in the returned output. Returns the account's updated detail after the change.",
     inputSchema: {

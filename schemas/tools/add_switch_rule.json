@@ -54,7 +54,7 @@
     "vlan_header": {
       "description": "Match on VLAN tag presence",
       "type": "string",
-      "enum": ["any", "not-present", "present"]
+      "enum": ["not-present", "present"]
     },
     "vlan_id": {
       "type": "string"

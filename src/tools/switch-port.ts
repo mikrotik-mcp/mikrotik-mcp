@@ -6,7 +6,7 @@ import { WRITE_IDEMPOTENT, READ, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
 
-const VlanMode = z.enum(["disabled", "optional", "enabled", "secure"]);
+const VlanMode = z.enum(["disabled", "fallback", "check", "secure"]);
 const VlanHeader = z.enum(["leave-as-is", "always-strip", "add-if-missing"]);
 
 export const switchPortTools: ToolModule = [
@@ -84,17 +84,27 @@ export const switchPortTools: ToolModule = [
       "port_id accepts a port name (e.g. 'ether1') or the '.id' returned by list_switch_ports. " +
       "Returns the updated port's full detail on success.\n\n" +
       "Notes:\n" +
-      "    vlan_mode: 'disabled' (ignore VLAN table), 'optional', 'enabled', or\n" +
+      "    vlan_mode: 'disabled' (ignore VLAN table), 'fallback', 'check', or\n" +
       "        'secure' (strict VLAN table enforcement).\n" +
       "    vlan_header: how the egress VLAN tag is handled — 'leave-as-is',\n" +
       "        'always-strip', or 'add-if-missing'.\n" +
-      "    default_vlan_id: PVID for untagged ingress ('auto', 'none', or a number).",
+      "    default_vlan_id: PVID for untagged ingress ('auto' or 0 to 4095).",
     inputSchema: {
       unset: unsetProperties,
       port_id: z.string().describe("Port name (e.g. 'ether1') or RouterOS '.id'"),
       ingress_rate: z.string().trim().min(1).optional(),
       egress_rate: z.string().trim().min(1).optional(),
-      default_vlan_id: z.string().optional().describe("PVID: 'auto', 'none', or a VLAN id number"),
+      default_vlan_id: z
+        .union([
+          z.literal("auto"),
+          z.number().int().min(0).max(4095),
+          z
+            .string()
+            .regex(/^\d{1,4}$/)
+            .refine((v) => Number(v) <= 4095),
+        ])
+        .optional()
+        .describe("Switch PVID, auto or 0 to 4095"),
       vlan_mode: VlanMode.optional(),
       vlan_header: VlanHeader.optional(),
       force_vlan_id: z.boolean().optional(),

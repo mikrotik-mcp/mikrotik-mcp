@@ -10,7 +10,7 @@ import type { ToolModule } from "../core/registry";
 import { looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
 
 const RpFilter = z.enum(["no", "loose", "strict"]);
-const TcpTimestamps = z.enum(["random-offset", "raw-ts", "disabled"]);
+const TcpTimestamps = z.enum(["random-offset", "enabled", "disabled"]);
 const MultipathHashPolicy = z.enum(["l3", "l4", "l3-inner"]);
 
 const connectionFilters = {
@@ -229,7 +229,7 @@ export const ipSettingsTools: ToolModule = [
         .optional()
         .describe("Enable TCP SYN cookies to mitigate SYN flood attacks."),
       tcp_timestamps: TcpTimestamps.optional().describe(
-        "TCP timestamps mode: random-offset, raw-ts, or disabled.",
+        "TCP timestamps mode: random-offset, enabled, or disabled.",
       ),
       max_neighbor_entries: z
         .number()

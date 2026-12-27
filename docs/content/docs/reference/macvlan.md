@@ -18,21 +18,21 @@ description: "Virtual MACVLAN interfaces and automatic WAN/LAN internet detectio
 
 Creates a virtual MACVLAN interface (`/interface macvlan add`) on RouterOS v7 — gives a parent Ethernet/bridge interface an additional independent MAC address (useful for multi-WAN DHCP clients on a single physical port or container isolation).
 
-| Parameter                    | Required | Definition                                                                                                        |
-| ---------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------- |
-| `arp_accept`                 | No       | `{"type":"boolean"}`                                                                                              |
-| `loop_protect`               | No       | `{"type":"string","enum":["default","off","on"]}`                                                                 |
-| `loop_protect_send_interval` | No       | `{"type":"string","minLength":1}`                                                                                 |
-| `loop_protect_disable_time`  | No       | `{"type":"string","minLength":1}`                                                                                 |
-| `arp`                        | No       | `{"type":"string","enum":["disabled","enabled","local-proxy-arp","proxy-arp","reply-only"]}`                      |
-| `arp_timeout`                | No       | `{"type":"string","minLength":1}`                                                                                 |
-| `name`                       | Yes      | MACVLAN interface name, e.g. 'macvlan1' `{"type":"string","pattern":"^\\S+$"}`                                    |
-| `interface`                  | Yes      | Parent physical or bridge interface `{"type":"string"}`                                                           |
-| `mode`                       | No       | MACVLAN mode: private, vepa, or bridge `{"default":"private","type":"string","enum":["bridge","private","vepa"]}` |
-| `mac_address`                | No       | Explicit MAC address (auto-generated if omitted) `{"type":"string"}`                                              |
-| `mtu`                        | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                 |
-| `comment`                    | No       | `{"type":"string"}`                                                                                               |
-| `disabled`                   | No       | `{"default":false,"type":"boolean"}`                                                                              |
+| Parameter                    | Required | Definition                                                                                          |
+| ---------------------------- | -------- | --------------------------------------------------------------------------------------------------- |
+| `arp_accept`                 | No       | `{"type":"boolean"}`                                                                                |
+| `loop_protect`               | No       | `{"type":"string","enum":["default","off","on"]}`                                                   |
+| `loop_protect_send_interval` | No       | `{"type":"string","minLength":1}`                                                                   |
+| `loop_protect_disable_time`  | No       | `{"type":"string","minLength":1}`                                                                   |
+| `arp`                        | No       | `{"type":"string","enum":["disabled","enabled","local-proxy-arp","proxy-arp","reply-only"]}`        |
+| `arp_timeout`                | No       | `{"type":"string","minLength":1}`                                                                   |
+| `name`                       | Yes      | MACVLAN interface name, e.g. 'macvlan1' `{"type":"string","pattern":"^\\S+$"}`                      |
+| `interface`                  | Yes      | Parent physical or bridge interface `{"type":"string"}`                                             |
+| `mode`                       | No       | MACVLAN mode: private or bridge `{"default":"private","type":"string","enum":["bridge","private"]}` |
+| `mac_address`                | No       | Explicit MAC address (auto-generated if omitted) `{"type":"string"}`                                |
+| `mtu`                        | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                   |
+| `comment`                    | No       | `{"type":"string"}`                                                                                 |
+| `disabled`                   | No       | `{"default":false,"type":"boolean"}`                                                                |
 
 ## list_macvlan_interfaces
 
@@ -61,7 +61,7 @@ Updates a MACVLAN interface (`/interface macvlan set [find name=...]`). Supports
 | `name`                       | Yes      | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `new_name`                   | No       | Optional new name `{"type":"string","pattern":"^\\S+$"}`                                                                                                                                                                                                     |
 | `interface`                  | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `mode`                       | No       | `{"type":"string","enum":["bridge","private","vepa"]}`                                                                                                                                                                                                       |
+| `mode`                       | No       | `{"type":"string","enum":["bridge","private"]}`                                                                                                                                                                                                              |
 | `mac_address`                | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `mtu`                        | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                                                                                                                                                            |
 | `comment`                    | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |

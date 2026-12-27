@@ -10,7 +10,7 @@
     "service_filter": {
       "description": "Filter by PPP service type, e.g. 'ovpn', 'l2tp', 'pppoe'",
       "type": "string",
-      "enum": ["any", "l2tp", "pptp", "sstp", "ovpn", "pppoe"]
+      "enum": ["any", "async", "l2tp", "pptp", "sstp", "ovpn", "pppoe"]
     },
     "detail": {
       "default": false,

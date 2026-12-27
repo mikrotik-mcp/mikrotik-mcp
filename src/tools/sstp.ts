@@ -6,8 +6,21 @@ import { interfaceName, mtuBytes, portNumber, routeDistance } from "../core/sche
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { whereClause, looksLikeError, isEmpty, splitHostPort, Cmd, quoted } from "../core/routeros";
+import {
+  yesno,
+  whereClause,
+  looksLikeError,
+  isEmpty,
+  splitHostPort,
+  Cmd,
+  quoted,
+} from "../core/routeros";
 import { redactSecrets } from "../utils";
+
+const Pfs = z
+  .union([z.boolean(), z.enum(["yes", "no", "required"])])
+  .optional()
+  .describe("Perfect Forward Secrecy. Use required to reject sessions without PFS.");
 
 export const sstpTools: ToolModule = [
   defineTool({
@@ -33,7 +46,7 @@ export const sstpTools: ToolModule = [
     annotations: WRITE_IDEMPOTENT,
     description:
       "Configure the global SSTP server listener (`/interface sstp-server server set`) — accepts/rejects incoming TLS VPN connections on this router. " +
-      "Use to enable the server, bind a TLS certificate, change the TCP port, restrict authentication methods (comma-separated, e.g. `'mschap2,mschap1'`), set the default PPP profile, pin TLS version (`any` or `only-1.2`), or enforce client certificate verification. " +
+      "Use to enable the server, bind a TLS certificate, change the TCP port, restrict authentication methods (comma-separated, e.g. `'mschap2,mschap1'`), set the default PPP profile, choose a minimum or exact TLS version, or enforce client certificate verification. " +
       "This is a singleton write that modifies the server block, not a client interface. " +
       "To read the current server config use `get_sstp_server`. " +
       "To create outbound SSTP tunnels (this router dials out) use `create_sstp_client`; for L2TP outbound use `create_l2tp_client`, for OpenVPN use `create_ovpn_client`, for PPTP use `create_pptp_client`. " +
@@ -46,7 +59,7 @@ export const sstpTools: ToolModule = [
       port: portNumber().optional(),
       tls_version: TlsVersion.optional(),
       verify_client_certificate: z.boolean().optional(),
-      pfs: z.boolean().optional().describe("Enable Perfect Forward Secrecy"),
+      pfs: Pfs,
       ciphers: z
         .array(z.enum(["aes256-sha", "aes256-gcm-sha384"]))
         .min(1)
@@ -81,7 +94,7 @@ export const sstpTools: ToolModule = [
         .opt("port", a.port)
         .opt("tls-version", a.tls_version)
         .bool("verify-client-certificate", a.verify_client_certificate)
-        .bool("pfs", a.pfs)
+        .opt("pfs", typeof a.pfs === "boolean" ? yesno(a.pfs) : a.pfs)
         .opt("ciphers", a.ciphers?.join(","))
         .bool("force-aes", a.force_aes)
         .opt("max-mtu", a.max_mtu)
@@ -138,7 +151,7 @@ export const sstpTools: ToolModule = [
       verify_server_certificate: z.boolean().optional(),
       authentication: z.string().optional().describe("Comma-separated, e.g. 'mschap2,mschap1'"),
       tls_version: TlsVersion.optional(),
-      pfs: z.boolean().optional().describe("Enable Perfect Forward Secrecy"),
+      pfs: Pfs,
       add_default_route: z.boolean().optional(),
       default_route_distance: routeDistance()
         .optional()
@@ -183,7 +196,7 @@ export const sstpTools: ToolModule = [
         .bool("verify-server-certificate", a.verify_server_certificate)
         .opt("authentication", a.authentication)
         .opt("tls-version", a.tls_version)
-        .bool("pfs", a.pfs)
+        .opt("pfs", typeof a.pfs === "boolean" ? yesno(a.pfs) : a.pfs)
         .bool("add-default-route", a.add_default_route)
         .opt("default-route-distance", a.default_route_distance)
         .bool("dial-on-demand", a.dial_on_demand)

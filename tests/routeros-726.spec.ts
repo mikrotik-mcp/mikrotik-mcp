@@ -1121,3 +1121,60 @@ test.each([
     );
   },
 );
+
+test.each([
+  ["set_ip_service", { name: "www-ssl", tls_version: "only-1.3" }, "tls-version=only-1.3"],
+  ["set_ip_service", { name: "api-ssl", tls_version: "min-1.2" }, "tls-version=min-1.2"],
+  ["set_ip_service", { name: "api-ssl", tls_version: "min-1.3" }, "tls-version=min-1.3"],
+  ["update_ip_settings", { tcp_timestamps: "enabled" }, "tcp-timestamps=enabled"],
+  ["set_sstp_server", { pfs: "required" }, "pfs=required"],
+  ["set_sstp_server", { pfs: false }, "pfs=no"],
+  [
+    "create_sstp_client",
+    { name: "lab", connect_to: "vpn.example.org", user: "test", password: "test", pfs: "required" },
+    "pfs=required",
+  ],
+  [
+    "create_ipv6_dhcp_server",
+    { name: "pool", interface: "lan", address_pool: "lan6", use_radius: "accounting" },
+    "use-radius=accounting",
+  ],
+  [
+    "create_ipv6_dhcp_server",
+    { name: "pool", interface: "lan", address_pool: "lan6", use_radius: true },
+    "use-radius=yes",
+  ],
+  [
+    "update_switch_port",
+    { port_id: "ether3", vlan_mode: "check", default_vlan_id: 0 },
+    "default-vlan-id=0 vlan-mode=check",
+  ],
+  [
+    "update_switch_port",
+    { port_id: "ether3", vlan_mode: "fallback", default_vlan_id: "4095" },
+    "default-vlan-id=4095 vlan-mode=fallback",
+  ],
+  ["update_switch_port", { port_id: "ether3", default_vlan_id: "auto" }, "default-vlan-id=auto"],
+  ["update_system_gps", { coordinate_format: "ddmm" }, "coordinate-format=ddmm"],
+  ["create_ppp_secret", { name: "lab", password: "test", service: "async" }, "service=async"],
+  ["update_ppp_secret", { name: "lab", service: "async" }, "service=async"],
+] as const)("%s sends the documented value %s", async (name, args, expected) => {
+  await run(name, args);
+  expect(command.mock.calls.some(([line]) => line.includes(expected))).toBe(true);
+});
+
+test.each([
+  ["update_switch_port", "vlan_mode", "optional"],
+  ["update_switch_port", "vlan_mode", "enabled"],
+  ["update_switch_port", "default_vlan_id", "none"],
+  ["update_switch_port", "default_vlan_id", "4096"],
+  ["update_switch_port", "default_vlan_id", -1],
+  ["add_switch_rule", "vlan_header", "any"],
+  ["update_switch_rule", "vlan_header", "any"],
+  ["create_macvlan_interface", "mode", "vepa"],
+  ["create_queue_type", "kind", "pfifo-bpf"],
+  ["update_system_gps", "coordinate_format", "ddm"],
+  ["update_ip_settings", "tcp_timestamps", "raw-ts"],
+] as const)("%s rejects unsupported %s=%s", (tool, field, value) => {
+  expect(z.safeParse(tools.get(tool)!.inputSchema![field]!, value).success).toBe(false);
+});

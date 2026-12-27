@@ -1,3 +1,4 @@
+import { TlsVersion } from "./_interface-options";
 import { projectedRows } from "./_projected-rows";
 import { fetchKv } from "../utils/safe-exec";
 /**
@@ -203,7 +204,7 @@ export const ipServiceTools: ToolModule = [
           "Explicitly clear address restrictions. This allows all sources permitted by the firewall.",
         ),
       max_sessions: z.number().int().min(1).max(65535).optional(),
-      tls_version: z.enum(["any", "only-1.2"]).optional(),
+      tls_version: TlsVersion.optional(),
       available_from: z
         .string()
         .trim()

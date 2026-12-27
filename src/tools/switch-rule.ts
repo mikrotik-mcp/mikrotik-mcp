@@ -141,7 +141,7 @@ export const switchRuleTools: ToolModule = [
         .optional()
         .describe("MAC protocol, e.g. 'ip', 'arp', 'vlan' or a number"),
       vlan_header: z
-        .enum(["any", "not-present", "present"])
+        .enum(["not-present", "present"])
         .optional()
         .describe("Match on VLAN tag presence"),
       vlan_id: z.string().optional(),
@@ -292,7 +292,7 @@ export const switchRuleTools: ToolModule = [
       dst_port: z.string().optional(),
       protocol: z.string().optional(),
       mac_protocol: z.string().optional(),
-      vlan_header: z.enum(["any", "not-present", "present"]).optional(),
+      vlan_header: z.enum(["not-present", "present"]).optional(),
       vlan_id: z.string().optional(),
       vlan_priority: z.string().optional(),
       dscp: z.string().optional(),

@@ -13936,9 +13936,9 @@
           },
           "mode": {
             "default": "private",
-            "description": "MACVLAN mode: private, vepa, or bridge",
+            "description": "MACVLAN mode: private or bridge",
             "type": "string",
-            "enum": ["bridge", "private", "vepa"]
+            "enum": ["bridge", "private"]
           },
           "mac_address": {
             "description": "Explicit MAC address (auto-generated if omitted)",
@@ -14030,7 +14030,7 @@
           },
           "mode": {
             "type": "string",
-            "enum": ["bridge", "private", "vepa"]
+            "enum": ["bridge", "private"]
           },
           "mac_address": {
             "type": "string"
@@ -22499,7 +22499,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Set hardware VLAN settings on a switch chip port (`/interface ethernet switch port set`) — controls how the port handles 802.1Q VLAN tags at the chip level (PVID, enforcement mode, tag treatment). To inspect current settings first use get_switch_port or list_switch_ports. port_id accepts a port name (e.g. 'ether1') or the '.id' returned by list_switch_ports. Returns the updated port's full detail on success.\n\nNotes:\n    vlan_mode: 'disabled' (ignore VLAN table), 'optional', 'enabled', or\n        'secure' (strict VLAN table enforcement).\n    vlan_header: how the egress VLAN tag is handled — 'leave-as-is',\n        'always-strip', or 'add-if-missing'.\n    default_vlan_id: PVID for untagged ingress ('auto', 'none', or a number).",
+      "description": "Set hardware VLAN settings on a switch chip port (`/interface ethernet switch port set`) — controls how the port handles 802.1Q VLAN tags at the chip level (PVID, enforcement mode, tag treatment). To inspect current settings first use get_switch_port or list_switch_ports. port_id accepts a port name (e.g. 'ether1') or the '.id' returned by list_switch_ports. Returns the updated port's full detail on success.\n\nNotes:\n    vlan_mode: 'disabled' (ignore VLAN table), 'fallback', 'check', or\n        'secure' (strict VLAN table enforcement).\n    vlan_header: how the egress VLAN tag is handled — 'leave-as-is',\n        'always-strip', or 'add-if-missing'.\n    default_vlan_id: PVID for untagged ingress ('auto' or 0 to 4095).",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -22525,12 +22525,26 @@
             "minLength": 1
           },
           "default_vlan_id": {
-            "description": "PVID: 'auto', 'none', or a VLAN id number",
-            "type": "string"
+            "description": "Switch PVID, auto or 0 to 4095",
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "auto"
+              },
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4095
+              },
+              {
+                "type": "string",
+                "pattern": "^\\d{1,4}$"
+              }
+            ]
           },
           "vlan_mode": {
             "type": "string",
-            "enum": ["disabled", "optional", "enabled", "secure"]
+            "enum": ["disabled", "fallback", "check", "secure"]
           },
           "vlan_header": {
             "type": "string",
@@ -22737,7 +22751,7 @@
           "vlan_header": {
             "description": "Match on VLAN tag presence",
             "type": "string",
-            "enum": ["any", "not-present", "present"]
+            "enum": ["not-present", "present"]
           },
           "vlan_id": {
             "type": "string"
@@ -22903,7 +22917,7 @@
           },
           "vlan_header": {
             "type": "string",
-            "enum": ["any", "not-present", "present"]
+            "enum": ["not-present", "present"]
           },
           "vlan_id": {
             "type": "string"
@@ -23694,9 +23708,9 @@
             "type": "boolean"
           },
           "tcp_timestamps": {
-            "description": "TCP timestamps mode: random-offset, raw-ts, or disabled.",
+            "description": "TCP timestamps mode: random-offset, enabled, or disabled.",
             "type": "string",
-            "enum": ["random-offset", "raw-ts", "disabled"]
+            "enum": ["random-offset", "enabled", "disabled"]
           },
           "max_neighbor_entries": {
             "description": "Hard ceiling on the IPv4 ARP/neighbor table.",
@@ -29249,8 +29263,16 @@
             "maximum": 255
           },
           "use_radius": {
-            "description": "Authenticate clients via RADIUS",
-            "type": "boolean"
+            "description": "Use RADIUS for leases, or accounting for accounting only",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no", "accounting"]
+              }
+            ]
           },
           "allow_dual_stack_queue": {
             "description": "Share a simple queue with the client's IPv4 DHCP lease",
@@ -45593,7 +45615,7 @@
           },
           "tls_version": {
             "type": "string",
-            "enum": ["any", "only-1.2"]
+            "enum": ["any", "only-1.2", "only-1.3", "min-1.2", "min-1.3"]
           },
           "available_from": {
             "description": "Allowed source prefixes on devices supporting available-from. For older devices use address.",
@@ -48902,7 +48924,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates a PPP secret — a VPN user credential (`/ppp secret add`) — used by the router's L2TP, PPTP, SSTP, OpenVPN, and PPPoE servers to authenticate incoming clients. A secret stores username, password, the service it applies to (any/l2tp/pptp/sstp/ovpn/pppoe), an optional profile reference (create_ppp_profile), and per-user address overrides. This creates the server-side user account; for creating the tunnel client interface itself use create_l2tp_client, create_pptp_client, create_sstp_client, or create_ovpn_client. For connection template settings shared across users use create_ppp_profile. Returns the created secret's detail (password redacted in output).",
+      "description": "Creates a PPP secret — a VPN user credential (`/ppp secret add`) — used by the router's L2TP, PPTP, SSTP, OpenVPN, and PPPoE servers to authenticate incoming clients. A secret stores username, password, the service it applies to (any/async/l2tp/pptp/sstp/ovpn/pppoe), an optional profile reference (create_ppp_profile), and per-user address overrides. This creates the server-side user account; for creating the tunnel client interface itself use create_l2tp_client, create_pptp_client, create_sstp_client, or create_ovpn_client. For connection template settings shared across users use create_ppp_profile. Returns the created secret's detail (password redacted in output).",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -48928,7 +48950,7 @@
             "default": "any",
             "description": "Service this secret applies to",
             "type": "string",
-            "enum": ["any", "l2tp", "pptp", "sstp", "ovpn", "pppoe"]
+            "enum": ["any", "async", "l2tp", "pptp", "sstp", "ovpn", "pppoe"]
           },
           "profile": {
             "type": "string"
@@ -48978,7 +49000,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Lists PPP secrets — VPN user credentials (`/ppp secret print`) — configured on the router's L2TP/PPTP/SSTP/OpenVPN/PPPoE servers. Passwords are redacted in all output. Supports optional partial-name filter and exact service filter (any/l2tp/pptp/sstp/ovpn/pppoe). For full detail on a single user account use get_ppp_secret. For connection templates use list_ppp_profiles. Returns a table of secrets with username, service, profile, and address assignments.",
+      "description": "Lists PPP secrets — VPN user credentials (`/ppp secret print`) — configured on the router's L2TP/PPTP/SSTP/OpenVPN/PPPoE servers. Passwords are redacted in all output. Supports optional partial-name filter and exact service filter (any/async/l2tp/pptp/sstp/ovpn/pppoe). For full detail on a single user account use get_ppp_secret. For connection templates use list_ppp_profiles. Returns a table of secrets with username, service, profile, and address assignments.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -48990,7 +49012,7 @@
           "service_filter": {
             "description": "Exact service match",
             "type": "string",
-            "enum": ["any", "l2tp", "pptp", "sstp", "ovpn", "pppoe"]
+            "enum": ["any", "async", "l2tp", "pptp", "sstp", "ovpn", "pppoe"]
           }
         }
       }
@@ -49025,7 +49047,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Modifies an existing PPP secret — a VPN user credential (`/ppp secret set [find name=...]`). Targets the account by its current username; supply `new_name` to rename it. Any combination of fields can be changed — password, service restriction (any/l2tp/pptp/sstp/ovpn/pppoe), profile, local/remote address, caller-id, comment, or disabled state. For updating connection templates (rate-limit, encryption, DNS) use update_ppp_profile instead. Password is redacted in the returned output. Returns the account's updated detail after the change.",
+      "description": "Modifies an existing PPP secret — a VPN user credential (`/ppp secret set [find name=...]`). Targets the account by its current username; supply `new_name` to rename it. Any combination of fields can be changed — password, service restriction (any/async/l2tp/pptp/sstp/ovpn/pppoe), profile, local/remote address, caller-id, comment, or disabled state. For updating connection templates (rate-limit, encryption, DNS) use update_ppp_profile instead. Password is redacted in the returned output. Returns the account's updated detail after the change.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -49059,7 +49081,7 @@
           },
           "service": {
             "type": "string",
-            "enum": ["any", "l2tp", "pptp", "sstp", "ovpn", "pppoe"]
+            "enum": ["any", "async", "l2tp", "pptp", "sstp", "ovpn", "pppoe"]
           },
           "profile": {
             "type": "string"
@@ -49141,7 +49163,7 @@
           "service_filter": {
             "description": "Filter by PPP service type, e.g. 'ovpn', 'l2tp', 'pppoe'",
             "type": "string",
-            "enum": ["any", "l2tp", "pptp", "sstp", "ovpn", "pppoe"]
+            "enum": ["any", "async", "l2tp", "pptp", "sstp", "ovpn", "pppoe"]
           },
           "detail": {
             "default": false,
@@ -49823,7 +49845,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Configure the global SSTP server listener (`/interface sstp-server server set`) — accepts/rejects incoming TLS VPN connections on this router. Use to enable the server, bind a TLS certificate, change the TCP port, restrict authentication methods (comma-separated, e.g. `'mschap2,mschap1'`), set the default PPP profile, pin TLS version (`any` or `only-1.2`), or enforce client certificate verification. This is a singleton write that modifies the server block, not a client interface. To read the current server config use `get_sstp_server`. To create outbound SSTP tunnels (this router dials out) use `create_sstp_client`; for L2TP outbound use `create_l2tp_client`, for OpenVPN use `create_ovpn_client`, for PPTP use `create_pptp_client`. Returns the updated server block on success.",
+      "description": "Configure the global SSTP server listener (`/interface sstp-server server set`) — accepts/rejects incoming TLS VPN connections on this router. Use to enable the server, bind a TLS certificate, change the TCP port, restrict authentication methods (comma-separated, e.g. `'mschap2,mschap1'`), set the default PPP profile, choose a minimum or exact TLS version, or enforce client certificate verification. This is a singleton write that modifies the server block, not a client interface. To read the current server config use `get_sstp_server`. To create outbound SSTP tunnels (this router dials out) use `create_sstp_client`; for L2TP outbound use `create_l2tp_client`, for OpenVPN use `create_ovpn_client`, for PPTP use `create_pptp_client`. Returns the updated server block on success.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -49855,8 +49877,16 @@
             "type": "boolean"
           },
           "pfs": {
-            "description": "Enable Perfect Forward Secrecy",
-            "type": "boolean"
+            "description": "Perfect Forward Secrecy. Use required to reject sessions without PFS.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no", "required"]
+              }
+            ]
           },
           "ciphers": {
             "minItems": 1,
@@ -49971,8 +50001,16 @@
             "enum": ["any", "only-1.2", "only-1.3", "min-1.2", "min-1.3"]
           },
           "pfs": {
-            "description": "Enable Perfect Forward Secrecy",
-            "type": "boolean"
+            "description": "Perfect Forward Secrecy. Use required to reject sessions without PFS.",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["yes", "no", "required"]
+              }
+            ]
           },
           "add_default_route": {
             "type": "boolean"
@@ -54281,7 +54319,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates a named queue discipline (`/queue type`) — the algorithm (cake, codel, fq-codel, sfq, red, pcq, pfifo, bfifo, pfifo-bpf, mq-pfifo, none) that controls how packets within a queue are scheduled and dropped. Queue types are referenced by name in `create_queue_tree` and `create_simple_queue` via their `queue` parameter. `kind` selects the discipline; remaining params are per-discipline options (e.g. cake_flowmode, cake_nat, pcq_rate, pcq_classifier, fq_codel_target). For hierarchical bandwidth shaping use `create_queue_tree`; for flat per-target rate limiting use `create_simple_queue`. Returns details of the created queue type.",
+      "description": "Creates a named queue discipline (`/queue type`) — the algorithm (cake, codel, fq-codel, sfq, red, pcq, pfifo, bfifo, mq-pfifo, none) that controls how packets within a queue are scheduled and dropped. Queue types are referenced by name in `create_queue_tree` and `create_simple_queue` via their `queue` parameter. `kind` selects the discipline; remaining params are per-discipline options (e.g. cake_flowmode, cake_nat, pcq_rate, pcq_classifier, fq_codel_target). For hierarchical bandwidth shaping use `create_queue_tree`; for flat per-target rate limiting use `create_simple_queue`. Returns details of the created queue type.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -54346,7 +54384,6 @@
               "pcq",
               "pfifo",
               "bfifo",
-              "pfifo-bpf",
               "mq-pfifo",
               "none"
             ]
@@ -57319,7 +57356,7 @@
           },
           "coordinate_format": {
             "type": "string",
-            "enum": ["dd", "dms", "ddm"]
+            "enum": ["dd", "dms", "ddmm"]
           },
           "set_system_time": {
             "type": "boolean"

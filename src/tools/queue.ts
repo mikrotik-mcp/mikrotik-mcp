@@ -59,7 +59,6 @@ const QueueKind = z.enum([
   "pcq",
   "pfifo",
   "bfifo",
-  "pfifo-bpf",
   "mq-pfifo",
   "none",
 ]);
@@ -97,7 +96,7 @@ export const queueTools: ToolModule = [
     title: "Create Queue Type (Qdisc)",
     annotations: WRITE,
     description:
-      "Creates a named queue discipline (`/queue type`) — the algorithm (cake, codel, fq-codel, sfq, red, pcq, pfifo, bfifo, pfifo-bpf, mq-pfifo, none) that controls how packets within a queue are scheduled and dropped. Queue types are referenced by name in `create_queue_tree` and `create_simple_queue` via their `queue` parameter. `kind` selects the discipline; remaining params are per-discipline options (e.g. cake_flowmode, cake_nat, pcq_rate, pcq_classifier, fq_codel_target). For hierarchical bandwidth shaping use `create_queue_tree`; for flat per-target rate limiting use `create_simple_queue`. Returns details of the created queue type.",
+      "Creates a named queue discipline (`/queue type`) — the algorithm (cake, codel, fq-codel, sfq, red, pcq, pfifo, bfifo, mq-pfifo, none) that controls how packets within a queue are scheduled and dropped. Queue types are referenced by name in `create_queue_tree` and `create_simple_queue` via their `queue` parameter. `kind` selects the discipline; remaining params are per-discipline options (e.g. cake_flowmode, cake_nat, pcq_rate, pcq_classifier, fq_codel_target). For hierarchical bandwidth shaping use `create_queue_tree`; for flat per-target rate limiting use `create_simple_queue`. Returns details of the created queue type.",
     inputSchema: {
       cake_rtt_scheme: z.string().trim().min(1).optional(),
       codel_ce_threshold: z.string().trim().min(1).optional(),

@@ -29,30 +29,30 @@ rapid_commit: enable 2-message (Solicit/Reply) exchange.
 preference: server preference (0-255) used in multi-server deployments.
 dhcp_option: list of custom DHCPv6 option names defined via add_ipv6_dhcp_option.
 
-| Parameter                | Required | Definition                                                                   |
-| ------------------------ | -------- | ---------------------------------------------------------------------------- |
-| `prefix_pool`            | No       | `{"type":"string","minLength":1}`                                            |
-| `use_reconfigure`        | No       | `{"type":"boolean"}`                                                         |
-| `address_lists`          | No       | `{"type":"string","minLength":1}`                                            |
-| `insert_queue_before`    | No       | `{"type":"string","minLength":1}`                                            |
-| `ignore_ia_na_bindings`  | No       | `{"type":"boolean"}`                                                         |
-| `name`                   | Yes      | `{"type":"string"}`                                                          |
-| `interface`              | Yes      | `{"type":"string"}`                                                          |
-| `address_pool`           | Yes      | IPv6 pool name the server delegates from `{"type":"string"}`                 |
-| `lease_time`             | No       | Lease duration e.g. '1d', '12h', '30m' `{"default":"3d","type":"string"}`    |
-| `binding_script`         | No       | `{"type":"string"}`                                                          |
-| `rapid_commit`           | No       | `{"type":"boolean"}`                                                         |
-| `dns_none`               | No       | `{"type":"boolean"}`                                                         |
-| `add_dns_entries`        | No       | RouterOS 7.25+ create AAAA DNS entries for client FQDNs `{"type":"boolean"}` |
-| `add_dns_entries_suffix` | No       | Suffix for dynamically created DHCPv6 DNS entries `{"type":"string"}`        |
-| `preference`             | No       | `{"type":"integer","minimum":0,"maximum":255}`                               |
-| `route_distance`         | No       | `{"type":"integer","minimum":1,"maximum":255}`                               |
-| `use_radius`             | No       | Authenticate clients via RADIUS `{"type":"boolean"}`                         |
-| `allow_dual_stack_queue` | No       | Share a simple queue with the client's IPv4 DHCP lease `{"type":"boolean"}`  |
-| `parent_queue`           | No       | Parent queue for dynamically created simple queues `{"type":"string"}`       |
-| `dhcp_option`            | No       | Custom DHCPv6 option names `{"type":"array","items":{"type":"string"}}`      |
-| `comment`                | No       | `{"type":"string"}`                                                          |
-| `disabled`               | No       | `{"default":false,"type":"boolean"}`                                         |
+| Parameter                | Required | Definition                                                                                                                                   |
+| ------------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `prefix_pool`            | No       | `{"type":"string","minLength":1}`                                                                                                            |
+| `use_reconfigure`        | No       | `{"type":"boolean"}`                                                                                                                         |
+| `address_lists`          | No       | `{"type":"string","minLength":1}`                                                                                                            |
+| `insert_queue_before`    | No       | `{"type":"string","minLength":1}`                                                                                                            |
+| `ignore_ia_na_bindings`  | No       | `{"type":"boolean"}`                                                                                                                         |
+| `name`                   | Yes      | `{"type":"string"}`                                                                                                                          |
+| `interface`              | Yes      | `{"type":"string"}`                                                                                                                          |
+| `address_pool`           | Yes      | IPv6 pool name the server delegates from `{"type":"string"}`                                                                                 |
+| `lease_time`             | No       | Lease duration e.g. '1d', '12h', '30m' `{"default":"3d","type":"string"}`                                                                    |
+| `binding_script`         | No       | `{"type":"string"}`                                                                                                                          |
+| `rapid_commit`           | No       | `{"type":"boolean"}`                                                                                                                         |
+| `dns_none`               | No       | `{"type":"boolean"}`                                                                                                                         |
+| `add_dns_entries`        | No       | RouterOS 7.25+ create AAAA DNS entries for client FQDNs `{"type":"boolean"}`                                                                 |
+| `add_dns_entries_suffix` | No       | Suffix for dynamically created DHCPv6 DNS entries `{"type":"string"}`                                                                        |
+| `preference`             | No       | `{"type":"integer","minimum":0,"maximum":255}`                                                                                               |
+| `route_distance`         | No       | `{"type":"integer","minimum":1,"maximum":255}`                                                                                               |
+| `use_radius`             | No       | Use RADIUS for leases, or accounting for accounting only `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","no","accounting"]}]}` |
+| `allow_dual_stack_queue` | No       | Share a simple queue with the client's IPv4 DHCP lease `{"type":"boolean"}`                                                                  |
+| `parent_queue`           | No       | Parent queue for dynamically created simple queues `{"type":"string"}`                                                                       |
+| `dhcp_option`            | No       | Custom DHCPv6 option names `{"type":"array","items":{"type":"string"}}`                                                                      |
+| `comment`                | No       | `{"type":"string"}`                                                                                                                          |
+| `disabled`               | No       | `{"default":false,"type":"boolean"}`                                                                                                         |
 
 ## list_ipv6_dhcp_servers
 

@@ -110,7 +110,7 @@ Configures `/system gps set` — enable/disable, port, channel, coordinate-forma
 | `enabled`           | No       | `{"type":"boolean"}`                                        |
 | `port`              | No       | `{"type":"string"}`                                         |
 | `channel`           | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
-| `coordinate_format` | No       | `{"type":"string","enum":["dd","dms","ddm"]}`               |
+| `coordinate_format` | No       | `{"type":"string","enum":["dd","dms","ddmm"]}`              |
 | `set_system_time`   | No       | `{"type":"boolean"}`                                        |
 
 ## list_system_ups

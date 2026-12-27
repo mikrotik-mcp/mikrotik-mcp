@@ -21,7 +21,7 @@
     },
     "coordinate_format": {
       "type": "string",
-      "enum": ["dd", "dms", "ddm"]
+      "enum": ["dd", "dms", "ddmm"]
     },
     "set_system_time": {
       "type": "boolean"

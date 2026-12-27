@@ -64,8 +64,16 @@
       "maximum": 255
     },
     "use_radius": {
-      "description": "Authenticate clients via RADIUS",
-      "type": "boolean"
+      "description": "Use RADIUS for leases, or accounting for accounting only",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string",
+          "enum": ["yes", "no", "accounting"]
+        }
+      ]
     },
     "allow_dual_stack_queue": {
       "description": "Share a simple queue with the client's IPv4 DHCP lease",

@@ -8,7 +8,7 @@ import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
 import { interfaceName, mtuBytes, unsetProperties } from "../core/schema";
 
-const MacvlanMode = z.enum(["bridge", "private", "vepa"]);
+const MacvlanMode = z.enum(["bridge", "private"]);
 
 const macvlanOptions = cliOptions({
   ...bridgePortFields,
@@ -30,7 +30,7 @@ export const macvlanTools: ToolModule = [
       ...macvlanOptions.schema,
       name: interfaceName("MACVLAN interface name, e.g. 'macvlan1'"),
       interface: z.string().describe("Parent physical or bridge interface"),
-      mode: MacvlanMode.default("private").describe("MACVLAN mode: private, vepa, or bridge"),
+      mode: MacvlanMode.default("private").describe("MACVLAN mode: private or bridge"),
       mac_address: z
         .string()
         .optional()

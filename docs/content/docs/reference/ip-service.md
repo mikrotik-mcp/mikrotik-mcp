@@ -65,7 +65,7 @@ Updates one or more attributes of a router management service (`/ip service set`
 | `preview`            | No       | Show the exact service edit without applying it `{"type":"boolean"}`                                                                                             |
 | `clear_address`      | No       | Explicitly clear address restrictions. This allows all sources permitted by the firewall. `{"type":"boolean"}`                                                   |
 | `max_sessions`       | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                 |
-| `tls_version`        | No       | `{"type":"string","enum":["any","only-1.2"]}`                                                                                                                    |
+| `tls_version`        | No       | `{"type":"string","enum":["any","only-1.2","only-1.3","min-1.2","min-1.3"]}`                                                                                     |
 | `available_from`     | No       | Allowed source prefixes on devices supporting available-from. For older devices use address. `{"type":"string","minLength":1}`                                   |
 | `confirm_ssh_change` | No       | Review the current SSH service and confirm alternate management access before changing its port, source restrictions, VRF or enabled state. `{"type":"boolean"}` |
 | `name`               | Yes      | Service name to update, e.g. 'ssh' `{"type":"string"}`                                                                                                           |

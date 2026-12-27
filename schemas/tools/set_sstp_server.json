@@ -30,8 +30,16 @@
       "type": "boolean"
     },
     "pfs": {
-      "description": "Enable Perfect Forward Secrecy",
-      "type": "boolean"
+      "description": "Perfect Forward Secrecy. Use required to reject sessions without PFS.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string",
+          "enum": ["yes", "no", "required"]
+        }
+      ]
     },
     "ciphers": {
       "minItems": 1,

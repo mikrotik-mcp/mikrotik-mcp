@@ -31,35 +31,35 @@ matched traffic to CPU.
 rate: rate limit in bits/second.
 mac_protocol: e.g. 'ip', 'arp', 'vlan', or an EtherType number.
 
-| Parameter           | Required | Definition                                                                            |
-| ------------------- | -------- | ------------------------------------------------------------------------------------- |
-| `switch`            | Yes      | Owning switch chip, e.g. 'switch1' `{"type":"string"}`                                |
-| `ports`             | Yes      | Comma-separated source ports the rule matches `{"type":"string"}`                     |
-| `src_address`       | No       | Source IP/mask `{"type":"string"}`                                                    |
-| `dst_address`       | No       | Destination IP/mask `{"type":"string"}`                                               |
-| `src_address6`      | No       | Source IPv6 address/mask `{"type":"string"}`                                          |
-| `dst_address6`      | No       | Destination IPv6 address/mask `{"type":"string"}`                                     |
-| `src_mac_address`   | No       | Source MAC/mask `{"type":"string"}`                                                   |
-| `dst_mac_address`   | No       | Destination MAC/mask `{"type":"string"}`                                              |
-| `src_port`          | No       | Layer-4 source port(s) `{"type":"string"}`                                            |
-| `dst_port`          | No       | Layer-4 destination port(s) `{"type":"string"}`                                       |
-| `protocol`          | No       | IP protocol, e.g. 'tcp' `{"type":"string"}`                                           |
-| `mac_protocol`      | No       | MAC protocol, e.g. 'ip', 'arp', 'vlan' or a number `{"type":"string"}`                |
-| `vlan_header`       | No       | Match on VLAN tag presence `{"type":"string","enum":["any","not-present","present"]}` |
-| `vlan_id`           | No       | `{"type":"string"}`                                                                   |
-| `vlan_priority`     | No       | `{"type":"string"}`                                                                   |
-| `dscp`              | No       | `{"type":"string"}`                                                                   |
-| `traffic_class`     | No       | `{"type":"integer","minimum":0,"maximum":255}`                                        |
-| `flow_label`        | No       | IPv6 flow label `{"type":"string"}`                                                   |
-| `new_dst_ports`     | No       | Redirect target ports; empty string drops the traffic `{"type":"string"}`             |
-| `new_vlan_id`       | No       | `{"type":"string"}`                                                                   |
-| `new_vlan_priority` | No       | `{"type":"string"}`                                                                   |
-| `redirect_to_cpu`   | No       | `{"type":"boolean"}`                                                                  |
-| `copy_to_cpu`       | No       | `{"type":"boolean"}`                                                                  |
-| `mirror`            | No       | `{"type":"boolean"}`                                                                  |
-| `rate`              | No       | Rate limit in bits/second `{"type":"string"}`                                         |
-| `comment`           | No       | `{"type":"string"}`                                                                   |
-| `disabled`          | No       | `{"default":false,"type":"boolean"}`                                                  |
+| Parameter           | Required | Definition                                                                      |
+| ------------------- | -------- | ------------------------------------------------------------------------------- |
+| `switch`            | Yes      | Owning switch chip, e.g. 'switch1' `{"type":"string"}`                          |
+| `ports`             | Yes      | Comma-separated source ports the rule matches `{"type":"string"}`               |
+| `src_address`       | No       | Source IP/mask `{"type":"string"}`                                              |
+| `dst_address`       | No       | Destination IP/mask `{"type":"string"}`                                         |
+| `src_address6`      | No       | Source IPv6 address/mask `{"type":"string"}`                                    |
+| `dst_address6`      | No       | Destination IPv6 address/mask `{"type":"string"}`                               |
+| `src_mac_address`   | No       | Source MAC/mask `{"type":"string"}`                                             |
+| `dst_mac_address`   | No       | Destination MAC/mask `{"type":"string"}`                                        |
+| `src_port`          | No       | Layer-4 source port(s) `{"type":"string"}`                                      |
+| `dst_port`          | No       | Layer-4 destination port(s) `{"type":"string"}`                                 |
+| `protocol`          | No       | IP protocol, e.g. 'tcp' `{"type":"string"}`                                     |
+| `mac_protocol`      | No       | MAC protocol, e.g. 'ip', 'arp', 'vlan' or a number `{"type":"string"}`          |
+| `vlan_header`       | No       | Match on VLAN tag presence `{"type":"string","enum":["not-present","present"]}` |
+| `vlan_id`           | No       | `{"type":"string"}`                                                             |
+| `vlan_priority`     | No       | `{"type":"string"}`                                                             |
+| `dscp`              | No       | `{"type":"string"}`                                                             |
+| `traffic_class`     | No       | `{"type":"integer","minimum":0,"maximum":255}`                                  |
+| `flow_label`        | No       | IPv6 flow label `{"type":"string"}`                                             |
+| `new_dst_ports`     | No       | Redirect target ports; empty string drops the traffic `{"type":"string"}`       |
+| `new_vlan_id`       | No       | `{"type":"string"}`                                                             |
+| `new_vlan_priority` | No       | `{"type":"string"}`                                                             |
+| `redirect_to_cpu`   | No       | `{"type":"boolean"}`                                                            |
+| `copy_to_cpu`       | No       | `{"type":"boolean"}`                                                            |
+| `mirror`            | No       | `{"type":"boolean"}`                                                            |
+| `rate`              | No       | Rate limit in bits/second `{"type":"string"}`                                   |
+| `comment`           | No       | `{"type":"string"}`                                                             |
+| `disabled`          | No       | `{"default":false,"type":"boolean"}`                                            |
 
 ## list_switch_rules
 
@@ -105,7 +105,7 @@ Modifies an existing hardware switch ACL/redirect rule (`/interface ethernet swi
 | `dst_port`          | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `protocol`          | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `mac_protocol`      | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `vlan_header`       | No       | `{"type":"string","enum":["any","not-present","present"]}`                                                                                                                                                                                                   |
+| `vlan_header`       | No       | `{"type":"string","enum":["not-present","present"]}`                                                                                                                                                                                                         |
 | `vlan_id`           | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `vlan_priority`     | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `dscp`              | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |

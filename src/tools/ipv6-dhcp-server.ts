@@ -4,7 +4,7 @@ import { routeDistance } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
+import { yesno, whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
 
 export const ipv6DhcpServerTools: ToolModule = [
   // ── Server ────────────────────────────────────────────────────────────────
@@ -48,7 +48,10 @@ export const ipv6DhcpServerTools: ToolModule = [
         .describe("Suffix for dynamically created DHCPv6 DNS entries"),
       preference: z.number().int().min(0).max(255).optional(),
       route_distance: routeDistance().optional(),
-      use_radius: z.boolean().optional().describe("Authenticate clients via RADIUS"),
+      use_radius: z
+        .union([z.boolean(), z.enum(["yes", "no", "accounting"])])
+        .optional()
+        .describe("Use RADIUS for leases, or accounting for accounting only"),
       allow_dual_stack_queue: z
         .boolean()
         .optional()
@@ -75,7 +78,7 @@ export const ipv6DhcpServerTools: ToolModule = [
         .opt("add-dns-entries-suffix", a.add_dns_entries_suffix)
         .opt("preference", a.preference)
         .opt("route-distance", a.route_distance)
-        .bool("use-radius", a.use_radius)
+        .opt("use-radius", typeof a.use_radius === "boolean" ? yesno(a.use_radius) : a.use_radius)
         .bool("allow-dual-stack-queue", a.allow_dual_stack_queue)
         .opt("parent-queue", a.parent_queue)
         .opt("dhcp-option", a.dhcp_option?.length ? a.dhcp_option.join(",") : undefined)

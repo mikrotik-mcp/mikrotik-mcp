@@ -37,11 +37,11 @@ Retrieve detailed settings for a single switch chip port (`/interface ethernet s
 Set hardware VLAN settings on a switch chip port (`/interface ethernet switch port set`) — controls how the port handles 802.1Q VLAN tags at the chip level (PVID, enforcement mode, tag treatment). To inspect current settings first use get_switch_port or list_switch_ports. port_id accepts a port name (e.g. 'ether1') or the '.id' returned by list_switch_ports. Returns the updated port's full detail on success.
 
 Notes:
-vlan_mode: 'disabled' (ignore VLAN table), 'optional', 'enabled', or
+vlan_mode: 'disabled' (ignore VLAN table), 'fallback', 'check', or
 'secure' (strict VLAN table enforcement).
 vlan_header: how the egress VLAN tag is handled — 'leave-as-is',
 'always-strip', or 'add-if-missing'.
-default_vlan_id: PVID for untagged ingress ('auto', 'none', or a number).
+default_vlan_id: PVID for untagged ingress ('auto' or 0 to 4095).
 
 | Parameter         | Required | Definition                                                                                                                                                                                                                                                   |
 | ----------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -49,7 +49,7 @@ default_vlan_id: PVID for untagged ingress ('auto', 'none', or a number).
 | `port_id`         | Yes      | Port name (e.g. 'ether1') or RouterOS '.id' `{"type":"string"}`                                                                                                                                                                                              |
 | `ingress_rate`    | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
 | `egress_rate`     | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
-| `default_vlan_id` | No       | PVID: 'auto', 'none', or a VLAN id number `{"type":"string"}`                                                                                                                                                                                                |
-| `vlan_mode`       | No       | `{"type":"string","enum":["disabled","optional","enabled","secure"]}`                                                                                                                                                                                        |
+| `default_vlan_id` | No       | Switch PVID, auto or 0 to 4095 `{"anyOf":[{"type":"string","const":"auto"},{"type":"integer","minimum":0,"maximum":4095},{"type":"string","pattern":"^\\d{1,4}$"}]}`                                                                                         |
+| `vlan_mode`       | No       | `{"type":"string","enum":["disabled","fallback","check","secure"]}`                                                                                                                                                                                          |
 | `vlan_header`     | No       | `{"type":"string","enum":["leave-as-is","always-strip","add-if-missing"]}`                                                                                                                                                                                   |
 | `force_vlan_id`   | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |

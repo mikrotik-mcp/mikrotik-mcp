@@ -37,9 +37,9 @@
     },
     "mode": {
       "default": "private",
-      "description": "MACVLAN mode: private, vepa, or bridge",
+      "description": "MACVLAN mode: private or bridge",
       "type": "string",
-      "enum": ["bridge", "private", "vepa"]
+      "enum": ["bridge", "private"]
     },
     "mac_address": {
       "description": "Explicit MAC address (auto-generated if omitted)",

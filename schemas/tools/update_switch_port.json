@@ -24,12 +24,26 @@
       "minLength": 1
     },
     "default_vlan_id": {
-      "description": "PVID: 'auto', 'none', or a VLAN id number",
-      "type": "string"
+      "description": "Switch PVID, auto or 0 to 4095",
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "auto"
+        },
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4095
+        },
+        {
+          "type": "string",
+          "pattern": "^\\d{1,4}$"
+        }
+      ]
     },
     "vlan_mode": {
       "type": "string",
-      "enum": ["disabled", "optional", "enabled", "secure"]
+      "enum": ["disabled", "fallback", "check", "secure"]
     },
     "vlan_header": {
       "type": "string",

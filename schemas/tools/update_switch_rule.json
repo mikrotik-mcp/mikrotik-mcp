@@ -52,7 +52,7 @@
     },
     "vlan_header": {
       "type": "string",
-      "enum": ["any", "not-present", "present"]
+      "enum": ["not-present", "present"]
     },
     "vlan_id": {
       "type": "string"

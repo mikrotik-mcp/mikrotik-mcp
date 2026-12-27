@@ -52,27 +52,27 @@ Read the current values first with get_ip_settings. For IPv6 global settings use
 
 Returns the updated `/ip settings print` output on success.
 
-| Parameter                                   | Required | Definition                                                                                                                |
-| ------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `icmp_errors_use_inbound_interface_address` | No       | `{"type":"boolean"}`                                                                                                      |
-| `ipv4_fragment_time`                        | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                               |
-| `ipv4_high_fragment_thresh`                 | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                               |
-| `ip_forward`                                | No       | Enable IPv4 packet forwarding (router mode). `{"type":"boolean"}`                                                         |
-| `send_redirects`                            | No       | Allow sending ICMP redirect messages. `{"type":"boolean"}`                                                                |
-| `accept_source_route`                       | No       | Accept IPv4 packets with source-routing options. `{"type":"boolean"}`                                                     |
-| `accept_redirects`                          | No       | Accept ICMP redirect messages. `{"type":"boolean"}`                                                                       |
-| `secure_redirects`                          | No       | Accept ICMP redirects only from gateways in the default gateway list. `{"type":"boolean"}`                                |
-| `rp_filter`                                 | No       | Reverse-path filtering mode: no, loose, or strict. `{"type":"string","enum":["no","loose","strict"]}`                     |
-| `ipv4_multipath_hash_policy`                | No       | ECMP multipath hash policy: l3, l4, or l3-inner. `{"type":"string","enum":["l3","l4","l3-inner"]}`                        |
-| `tcp_syncookies`                            | No       | Enable TCP SYN cookies to mitigate SYN flood attacks. `{"type":"boolean"}`                                                |
-| `tcp_timestamps`                            | No       | TCP timestamps mode: random-offset, raw-ts, or disabled. `{"type":"string","enum":["random-offset","raw-ts","disabled"]}` |
-| `max_neighbor_entries`                      | No       | Hard ceiling on the IPv4 ARP/neighbor table. `{"type":"integer","minimum":1,"maximum":9007199254740991}`                  |
-| `arp_timeout`                               | No       | ARP entry timeout, e.g. '30s' or '1m'. `{"type":"string"}`                                                                |
-| `icmp_rate_limit`                           | No       | ICMP error rate limit. `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                        |
-| `icmp_rate_mask`                            | No       | Bitmask of ICMP types subject to rate limit. `{"type":"string"}`                                                          |
-| `route_cache`                               | No       | Enable route cache (RouterOS v6 / legacy). `{"type":"boolean"}`                                                           |
-| `allow_fast_path`                           | No       | Allow IPv4 FastPath processing. `{"type":"boolean"}`                                                                      |
-| `loose_tcp_tracking`                        | No       | Use update_connection_tracking_settings for this field. `{"type":"boolean"}`                                              |
+| Parameter                                   | Required | Definition                                                                                                                  |
+| ------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `icmp_errors_use_inbound_interface_address` | No       | `{"type":"boolean"}`                                                                                                        |
+| `ipv4_fragment_time`                        | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                 |
+| `ipv4_high_fragment_thresh`                 | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                 |
+| `ip_forward`                                | No       | Enable IPv4 packet forwarding (router mode). `{"type":"boolean"}`                                                           |
+| `send_redirects`                            | No       | Allow sending ICMP redirect messages. `{"type":"boolean"}`                                                                  |
+| `accept_source_route`                       | No       | Accept IPv4 packets with source-routing options. `{"type":"boolean"}`                                                       |
+| `accept_redirects`                          | No       | Accept ICMP redirect messages. `{"type":"boolean"}`                                                                         |
+| `secure_redirects`                          | No       | Accept ICMP redirects only from gateways in the default gateway list. `{"type":"boolean"}`                                  |
+| `rp_filter`                                 | No       | Reverse-path filtering mode: no, loose, or strict. `{"type":"string","enum":["no","loose","strict"]}`                       |
+| `ipv4_multipath_hash_policy`                | No       | ECMP multipath hash policy: l3, l4, or l3-inner. `{"type":"string","enum":["l3","l4","l3-inner"]}`                          |
+| `tcp_syncookies`                            | No       | Enable TCP SYN cookies to mitigate SYN flood attacks. `{"type":"boolean"}`                                                  |
+| `tcp_timestamps`                            | No       | TCP timestamps mode: random-offset, enabled, or disabled. `{"type":"string","enum":["random-offset","enabled","disabled"]}` |
+| `max_neighbor_entries`                      | No       | Hard ceiling on the IPv4 ARP/neighbor table. `{"type":"integer","minimum":1,"maximum":9007199254740991}`                    |
+| `arp_timeout`                               | No       | ARP entry timeout, e.g. '30s' or '1m'. `{"type":"string"}`                                                                  |
+| `icmp_rate_limit`                           | No       | ICMP error rate limit. `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                          |
+| `icmp_rate_mask`                            | No       | Bitmask of ICMP types subject to rate limit. `{"type":"string"}`                                                            |
+| `route_cache`                               | No       | Enable route cache (RouterOS v6 / legacy). `{"type":"boolean"}`                                                             |
+| `allow_fast_path`                           | No       | Allow IPv4 FastPath processing. `{"type":"boolean"}`                                                                        |
+| `loose_tcp_tracking`                        | No       | Use update_connection_tracking_settings for this field. `{"type":"boolean"}`                                                |
 
 ## get_connection_tracking_settings
 
