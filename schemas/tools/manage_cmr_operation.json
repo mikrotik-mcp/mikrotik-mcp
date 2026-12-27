@@ -96,9 +96,26 @@
               "type": "string",
               "pattern": "^\\*[0-9A-Fa-f]+$",
               "description": "Stable .id from a fresh device listing, never a row number"
+            },
+            "devices": {
+              "description": "Explicit device IDs instead of device_id or labels.",
+              "minItems": 1,
+              "maxItems": 16,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^\\*[0-9A-Fa-f]+$",
+                "description": "Stable .id from a fresh device listing, never a row number"
+              }
+            },
+            "labels": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "description": "Comma-separated CMR labels. Plain entries use OR, +label requires a match and -label excludes it. Check automatic labels before use."
             }
           },
-          "required": ["action", "id", "device_id"],
+          "required": ["action", "id"],
           "additionalProperties": false
         },
         {
@@ -106,7 +123,7 @@
           "properties": {
             "action": {
               "type": "string",
-              "enum": ["/cmr/device/reboot", "/cmr/upgrade/job/run-next"]
+              "const": "/cmr/upgrade/job/run-next"
             },
             "id": {
               "type": "string",
@@ -122,12 +139,46 @@
           "properties": {
             "action": {
               "type": "string",
+              "const": "/cmr/device/reboot"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^\\*[0-9A-Fa-f]+$",
+              "description": "Stable .id from a fresh device listing, never a row number"
+            },
+            "labels": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "description": "Comma-separated CMR labels. Plain entries use OR, +label requires a match and -label excludes it. Check automatic labels before use."
+            }
+          },
+          "required": ["action"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
               "const": "/cmr/device/upgrade"
             },
             "id": {
               "type": "string",
               "pattern": "^\\*[0-9A-Fa-f]+$",
               "description": "Stable .id from a fresh device listing, never a row number"
+            },
+            "labels": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "description": "Comma-separated CMR labels. Plain entries use OR, +label requires a match and -label excludes it. Check automatic labels before use."
+            },
+            "order": {
+              "description": "Label groups in execution order, for example edge,core. Required with continue-order.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
             },
             "channel": {
               "anyOf": [
@@ -163,7 +214,7 @@
               }
             }
           },
-          "required": ["action", "id"],
+          "required": ["action"],
           "additionalProperties": false
         }
       ]

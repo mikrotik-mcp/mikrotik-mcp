@@ -49,7 +49,9 @@ test("exact CLI routes and audit bindings resolve to registered tools", () => {
   expect(bindings("/interface/macsec/reset-counters", [])[0]?.fields).toEqual(["numbers"]);
   expect(bindings("/cmr/device/unknown", [])).toEqual([]);
   expect(bindings("/cmr/device/upgrade", [])[0]?.fields).toContain("schedule-time");
-  expect(bindings("/cmr/device/upgrade", [])[0]?.fields).not.toContain("labels");
+  expect(bindings("/cmr/device/upgrade", [])[0]?.fields).toEqual(
+    expect.arrayContaining(["labels", "order"]),
+  );
   expect(bindings("/task/terminate", [])[0]?.fields).toEqual(["number"]);
   expect(bindings("/container/restart", [])[0]?.fields).toEqual(["number"]);
 });
@@ -833,3 +835,89 @@ test.each(["/cmr/device/apptraffic", "/cmr/device/dashboard"])(
     expect(bindings(action, [])[0]?.fields).toContain("labels");
   },
 );
+
+test("CMR group upgrade confirms the entire ordered job before submission", async () => {
+  const request = {
+    action: "/cmr/device/upgrade",
+    labels: "office,lab",
+    order: "edge,core",
+    strategy: "sequential",
+    channel: "7.24.4",
+    fail_policy: "continue-order",
+  };
+  const confirm_target =
+    "/cmr device upgrade labels=office,lab order=edge,core channel=7.24.4 strategy=sequential fail-policy=continue-order";
+  expect(await run("manage_cmr_operation", { request })).toContain(confirm_target);
+  for (const change of [
+    { order: undefined },
+    { order: "core,edge" },
+    { labels: "all" },
+    { channel: "stable" },
+    { id: "*A" },
+  ]) {
+    expect(
+      await run("manage_cmr_operation", { request: { ...request, ...change }, confirm_target }),
+    ).toMatch(/^Error/);
+  }
+  expect(command).not.toHaveBeenCalled();
+  await run("manage_cmr_operation", { request, confirm_target });
+  expect(command.mock.calls.map(([c]) => c)).toEqual([confirm_target]);
+});
+test.each([
+  [{ action: "/cmr/device/reboot", labels: "lab,-core" }, "/cmr device reboot labels=lab,-core", 0],
+  [
+    { action: "/cmr/layout/add-devices", id: "*A", labels: "lab" },
+    "/cmr layout add-devices numbers=*A labels=lab",
+    1,
+  ],
+  [
+    { action: "/cmr/layout/rebuild-links", id: "*A", devices: ["*B", "*C"] },
+    "/cmr layout rebuild-links numbers=*A devices=*B,*C",
+    3,
+  ],
+] as const)(
+  "CMR operation %j binds group selectors to the preview",
+  async (request, confirm_target, checks) => {
+    expect(await run("manage_cmr_operation", { request, confirm_target: "other" })).toMatch(
+      /^Error/,
+    );
+    expect(command).not.toHaveBeenCalled();
+    expect(await run("manage_cmr_operation", { request, confirm_target })).toContain("accepted");
+    expect(command).toHaveBeenCalledTimes(checks + 1);
+    expect(command.mock.calls.at(-1)?.[0]).toBe(confirm_target);
+  },
+);
+test("CMR refuses missing or ambiguous group selectors before any changes", async () => {
+  const layout = { action: "/cmr/layout/add-devices", id: "*A" };
+  const reboot = { action: "/cmr/device/reboot" };
+  for (const request of [
+    layout,
+    { ...layout, device_id: "*B", labels: "lab" },
+    { ...layout, devices: ["*B", "*b"] },
+    reboot,
+    { ...reboot, id: "*A", labels: "lab" },
+  ]) {
+    expect(await run("manage_cmr_operation", { request })).toMatch(/^Error/);
+  }
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("1").mockResolvedValueOnce("0");
+  expect(
+    await run("manage_cmr_operation", {
+      request: { ...layout, devices: ["*B", "*C"] },
+      confirm_target: "/cmr layout add-devices numbers=*A devices=*B,*C",
+    }),
+  ).toMatch(/^Error/);
+  expect(command.mock.calls.every(([c]) => c.includes("print count-only"))).toBe(true);
+});
+test("CMR Wi-Fi logs preserve authorization and the once flag with labels", async () => {
+  const request = { action: "/cmr/device/wifi-logs", labels: "lab", event: "connected" };
+  await expect(run("read_routeros_dashboard", { request })).rejects.toThrow();
+  expect(
+    await run("read_routeros_dashboard", {
+      request: { ...request, authorized_network: true, id: "*1" },
+    }),
+  ).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  await run("read_routeros_dashboard", { request: { ...request, authorized_network: true } });
+  expect(command.mock.calls[0]?.[0]).toBe("/cmr device wifi-logs labels=lab event=connected once");
+});

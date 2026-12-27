@@ -322,7 +322,12 @@ const dashboardInput = {
       id: stableId,
       ...wifiLogFilters,
     }),
-    z.strictObject({ action: z.literal("/cmr/device/wifi-logs"), id: stableId, ...wifiLogFilters }),
+    z.strictObject({
+      action: z.literal("/cmr/device/wifi-logs"),
+      id: stableId.optional(),
+      labels: cmrLabels.optional(),
+      ...wifiLogFilters,
+    }),
     z.strictObject({
       action: z.literal("/cmr/upgrade/show-devices"),
       id: stableId,
@@ -366,15 +371,30 @@ const cmrInput = {
     z.strictObject({
       action: z.enum(["/cmr/layout/add-devices", "/cmr/layout/rebuild-links"]),
       id: stableId,
-      device_id: stableId,
+      device_id: stableId.optional(),
+      devices: z
+        .array(stableId)
+        .min(1)
+        .max(16)
+        .optional()
+        .describe("Explicit device IDs instead of device_id or labels."),
+      labels: cmrLabels.optional(),
     }),
+    z.strictObject({ action: z.literal("/cmr/upgrade/job/run-next"), id: stableId }),
     z.strictObject({
-      action: z.enum(["/cmr/device/reboot", "/cmr/upgrade/job/run-next"]),
-      id: stableId,
+      action: z.literal("/cmr/device/reboot"),
+      id: stableId.optional(),
+      labels: cmrLabels.optional(),
     }),
     z.strictObject({
       action: z.literal("/cmr/device/upgrade"),
-      id: stableId,
+      id: stableId.optional(),
+      labels: cmrLabels.optional(),
+      order: cmrLabels
+        .optional()
+        .describe(
+          "Label groups in execution order, for example edge,core. Required with continue-order.",
+        ),
       channel: z
         .enum(["long-term", "stable", "testing", "development"])
         .or(z.string().regex(/^7\.\d+(?:\.\d+)?$/))
@@ -465,44 +485,61 @@ export const itemTools: ToolModule = [
     title: "Pair CMR peers, edit a layout or maintain a CMR device",
     annotations: DANGEROUS,
     description:
-      "Pairing locally approves the peer. Use credentials only for one trusted peer, never labels. Omit confirm_target to preview. Use the CMR package to approve a trusted active controller or managed device, open physical pairing on one interface, add or relink one device on a layout, reboot or upgrade one device, or advance an upgrade job. A job may cover multiple devices. Review membership, backups and recovery before confirming. Omit confirm_target to preview. No scripts, passwords or bulk selectors.",
+      "Pair trusted CMR peers, open physical pairing, add or relink devices on a layout, reboot or upgrade managed devices, or advance an upgrade job. Pairing grants local approval. Credentials require one trusted peer. Review label membership, backups and recovery before group changes. Omit confirm_target to preview. For labels, device lists or ordered upgrades, confirm the full preview command. Labels select current members at execution time.",
     inputSchema: cmrInput,
     async handler(input, ctx) {
       const { request: r, confirm_target } = z.object(cmrInput).parse(input);
       if (r.action === "/cmr/client/pair" || r.action === "/cmr/device/pair")
         return pairCmr(r, confirm_target, ctx);
       const cmd = new Cmd(cliMenu(r.action));
-      const target = [
-        r.action,
-        "id" in r ? r.id : r.interface,
-        "device_id" in r ? r.device_id : undefined,
-      ]
-        .filter(Boolean)
-        .join(" ");
+      const layout =
+        r.action === "/cmr/layout/add-devices" || r.action === "/cmr/layout/rebuild-links";
+      const labels = "labels" in r ? r.labels : undefined;
+      const devices = layout ? (r.devices ?? (r.device_id ? [r.device_id] : undefined)) : undefined;
+      if (layout) {
+        if ([r.devices, r.device_id, labels].filter((v) => v !== undefined).length !== 1)
+          return "Error: Choose one device_id, devices list or labels for the layout.";
+        if (devices && new Set(devices.map((id) => id.toUpperCase())).size !== devices.length)
+          return "Error: Duplicate CMR device ID.";
+      }
+      if (
+        (r.action === "/cmr/device/reboot" || r.action === "/cmr/device/upgrade") &&
+        Boolean(r.id) === Boolean(labels)
+      )
+        return "Error: Choose one device ID or labels.";
+      if (r.action === "/cmr/device/upgrade" && r.fail_policy === "continue-order" && !r.order)
+        return "Error: continue-order requires order.";
+      if ("interface" in r) cmd.set("interface", r.interface).raw("once");
+      else cmd.opt(r.action === "/cmr/upgrade/job/run-next" ? "number" : "numbers", r.id);
+      cmd.opt("devices", devices?.join(",")).opt("labels", labels);
+      if (r.action === "/cmr/device/upgrade")
+        cmd
+          .opt("order", r.order)
+          .opt("channel", r.channel)
+          .opt("schedule-time", r.schedule_time)
+          .opt("strategy", r.strategy)
+          .opt("fail-policy", r.fail_policy)
+          .opt("packages", r.packages?.join(","));
+      const full =
+        labels || (layout && r.devices) || (r.action === "/cmr/device/upgrade" && r.order);
+      const target = full
+        ? cmd.build()
+        : [r.action, "interface" in r ? r.interface : r.id, layout ? r.device_id : undefined]
+            .filter(Boolean)
+            .join(" ");
       if (confirm_target !== undefined && confirm_target !== target)
         return "Error: Confirm the exact CMR target.";
-      if ("id" in r) {
-        const path = cliMenu(r.action.slice(0, r.action.lastIndexOf("/")));
-        if ((await countById(path, r.id, ctx)) !== 1) return "Error: Expected one CMR row.";
-        cmd.set(r.action === "/cmr/upgrade/job/run-next" ? "number" : "numbers", r.id);
-        if ("device_id" in r) {
-          if ((await countById("/cmr device", r.device_id, ctx)) !== 1)
-            return "Error: Expected one layout device.";
-          cmd.set("devices", r.device_id);
-        }
-        if (r.action === "/cmr/device/upgrade")
-          cmd
-            .opt("channel", r.channel)
-            .opt("schedule-time", r.schedule_time)
-            .opt("strategy", r.strategy)
-            .opt("fail-policy", r.fail_policy)
-            .opt("packages", r.packages?.join(","));
-      } else {
+      if ("interface" in r) {
         const check = new Cmd("/interface print count-only where").set("name", r.interface);
         if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
           return "Error: Expected one named interface.";
-        cmd.set("interface", r.interface).raw("once");
+      } else if (r.id) {
+        const path = cliMenu(r.action.slice(0, r.action.lastIndexOf("/")));
+        if ((await countById(path, r.id, ctx)) !== 1) return "Error: Expected one CMR row.";
       }
+      for (const device of devices ?? [])
+        if ((await countById("/cmr device", device, ctx)) !== 1)
+          return "Error: Expected one layout device.";
       if (!confirm_target) return `Preview only. ${cmd.build()}. Confirm ${target}`;
       const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 30000 });
       return looksLikeError(result)
@@ -515,12 +552,14 @@ export const itemTools: ToolModule = [
     title: "Read a RouterOS dashboard or CMR device list",
     annotations: READ,
     description:
-      "Read one system or Wi-Fi snapshot, Wi-Fi events or clients, or devices covered by one CMR alert, upgrade rule or job. Except for the system dashboard, supply a fresh stable ID of the Wi-Fi interface or CMR row. Wi-Fi logs and client statistics require authorized_network=true. CMR logs may include client addresses. Output is capped at 8192 characters.",
+      "Read one system or Wi-Fi snapshot, Wi-Fi events or clients, or devices covered by one CMR alert, upgrade rule or job. Except for the system dashboard, supply a fresh stable ID of the Wi-Fi interface or CMR row. Wi-Fi logs and client statistics require authorized_network=true. For CMR logs a label selector can replace the ID. Logs may include client addresses. Output is capped at 8192 characters.",
     inputSchema: dashboardInput,
     async handler(input, ctx) {
       const { request: r } = z.object(dashboardInput).parse(input);
       const cmd = new Cmd(cliMenu(r.action));
-      if ("id" in r) {
+      if (r.action === "/cmr/device/wifi-logs" && Boolean(r.id) === Boolean(r.labels))
+        return "Error: Choose one CMR ID or labels.";
+      if ("id" in r && r.id) {
         const wifi = r.action.startsWith("/interface/wifi/");
         const path = wifi
           ? "/interface wifi"
@@ -532,6 +571,7 @@ export const itemTools: ToolModule = [
           r.id,
         );
       }
+      if (r.action === "/cmr/device/wifi-logs") cmd.opt("labels", r.labels);
       switch (r.action) {
         case "/cmr/alert/show-devices":
           cmd.bool("on-only", r.on_only);

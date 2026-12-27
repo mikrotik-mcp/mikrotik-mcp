@@ -142,6 +142,12 @@
               "pattern": "^\\*[0-9A-Fa-f]+$",
               "description": "Stable .id from a fresh device listing, never a row number"
             },
+            "labels": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "description": "Comma-separated CMR labels. Plain entries use OR, +label requires a match and -label excludes it. Check automatic labels before use."
+            },
             "authorized_network": {
               "type": "boolean",
               "const": true
@@ -176,7 +182,7 @@
               "maxLength": 40
             }
           },
-          "required": ["action", "id", "authorized_network"],
+          "required": ["action", "authorized_network"],
           "additionalProperties": false
         },
         {
