@@ -575,8 +575,8 @@ describe("IPFIX", () => {
     [7, 2],
     [11, 2],
     [4, 1],
-    [231, 8], // octetDeltaCount, 64-bit
-    [232, 8], // packetDeltaCount
+    [1, 8], // octetDeltaCount, 64-bit
+    [2, 8], // packetDeltaCount
     [152, 8], // flowStartMilliseconds (absolute)
     [153, 8], // flowEndMilliseconds
   ];
@@ -618,6 +618,29 @@ describe("IPFIX", () => {
     // Absolute ms — no sysUpTime arithmetic applied.
     expect(result.records[0].start).toBe(start);
     expect(result.records[0].end).toBe(start + 5000);
+  });
+
+  test("directional octet counts do not override delta counters", () => {
+    const data = new Writer();
+    data.ip("10.0.0.1").ip("10.0.0.2").u64(2000).u64(20).u64(1000).u64(700);
+    const result = decodeFlowPacket(
+      ipfixPacket([
+        {
+          id: 2,
+          body: templateSetBody(300, [
+            [8, 4],
+            [12, 4],
+            [1, 8],
+            [2, 8],
+            [231, 8],
+            [232, 8],
+          ]),
+        },
+        { id: 300, body: [...data.done()] },
+      ]),
+      new TemplateRegistry(),
+    );
+    expect(result.records[0]).toMatchObject({ bytes: 2000, packets: 20 });
   });
 
   test("RouterOS IPFIX uptime fields use arrival time instead of becoming future dates", () => {
