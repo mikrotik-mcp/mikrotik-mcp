@@ -25,6 +25,26 @@
           "properties": {
             "action": {
               "type": "string",
+              "const": "password"
+            },
+            "new_password": {
+              "type": "string",
+              "pattern": "^[!-~]{12,15}$",
+              "description": "Use 12 to 15 printable ASCII characters without spaces. Keep the password out of the reason and confirmation."
+            },
+            "recovery_verified": {
+              "type": "boolean",
+              "const": true
+            }
+          },
+          "required": ["action", "new_password", "recovery_verified"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
               "const": "load-config"
             },
             "file": {

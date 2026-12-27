@@ -60,6 +60,16 @@ const swosInput = {
   request: z.discriminatedUnion("action", [
     z.strictObject({ action: z.literal("save-config"), file: configFile }),
     z.strictObject({
+      action: z.literal("password"),
+      new_password: z
+        .string()
+        .regex(/^[!-~]{12,15}$/)
+        .describe(
+          "Use 12 to 15 printable ASCII characters without spaces. Keep the password out of the reason and confirmation.",
+        ),
+      recovery_verified: z.literal(true),
+    }),
+    z.strictObject({
       action: z.literal("load-config"),
       file: configFile,
       recovery_verified: z.literal(true),
@@ -98,10 +108,25 @@ export const specialtyHardwareTools: ToolModule = [
     title: "Back up or maintain SwOS from RouterOS",
     annotations: DANGEROUS,
     description:
-      "On a supported dual-boot switch, save SwOS configuration to an unused .config file, load one trusted local backup, reset SwOS configuration or install the primary SwOS upgrade over the Internet. Download backups before reboot. Load and reset replace settings. Verify a separate backup and recovery access before changes. Omit confirm_target to preview.",
+      "On a supported dual-boot switch, save SwOS configuration to an unused .config file, load one trusted local backup, rotate the SwOS password, reset SwOS configuration or install the primary SwOS upgrade over the Internet. Download backups before reboot. Load and reset replace settings. Verify a separate backup and recovery access before changes. Omit confirm_target to preview.",
     inputSchema: swosInput,
     async handler(input, ctx) {
       const { request, confirm_target } = z.object(swosInput).parse(input);
+      if (request.action === "password") {
+        const target = `${ctx.device ?? "default"} /system/swos/password`;
+        if (confirm_target !== target) return `Preview only. Confirm target: ${target}`;
+        const cmd = new Cmd("/system swos password")
+          .set("new-password", request.new_password)
+          .set("confirm-new-password", request.new_password);
+        try {
+          const result = await executeMikrotikCommand(cmd.build(), ctx);
+          if (!looksLikeError(result))
+            return "SwOS password change requested. Verify access before disconnecting.";
+        } catch {
+          // A transport error may include the password-bearing command.
+        }
+        return "Error: SwOS password change unconfirmed. Verify access before retrying.";
+      }
       const target = `/system/swos/${request.action}${"file" in request ? ` ${request.file}` : ""}`;
       if (confirm_target !== target) return `Preview only. Confirm target: ${target}`;
       const cmd = new Cmd(`/system swos ${request.action}`);

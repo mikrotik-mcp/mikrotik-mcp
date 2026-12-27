@@ -458,6 +458,43 @@ test.each([
   expect(command.mock.calls.map(([cmd]) => cmd)).toContain(`/system swos ${action}${suffix}`);
 });
 
+test("SwOS password rotation binds the device, quotes both values and suppresses secret output", async () => {
+  const name = "maintain_swos",
+    confirm_target = "fixture /system/swos/password";
+  const request = { action: "password", new_password: "Example;12345", recovery_verified: true };
+  for (const bad of [
+    { new_password: "" },
+    { new_password: "a".repeat(16) },
+    { new_password: "Example;1234é" },
+    { recovery_verified: false },
+  ])
+    await expect(run(name, { request: { ...request, ...bad }, confirm_target })).rejects.toThrow();
+  expect(await run(name, { request, confirm_target: "other /system/swos/password" })).toBe(
+    `Preview only. Confirm target: ${confirm_target}`,
+  );
+  expect(command).not.toHaveBeenCalled();
+  const { auditArguments } = await import("../src/observability/event");
+  expect(JSON.stringify(auditArguments(name, { request }, false))).not.toContain(
+    request.new_password,
+  );
+  command
+    .mockResolvedValueOnce(request.new_password)
+    .mockResolvedValueOnce(`failure: ${request.new_password}`)
+    .mockRejectedValueOnce(new Error(request.new_password));
+  const result = await run(name, { request, confirm_target });
+  expect(result).toContain("change requested");
+  expect(result).not.toContain(request.new_password);
+  expect(command.mock.calls[0]?.[0]).toBe(
+    '/system swos password new-password="Example;12345" confirm-new-password="Example;12345"',
+  );
+  for (let i = 0; i < 2; i++) {
+    const error = await run(name, { request, confirm_target });
+    expect(error).toMatch(/^Error/);
+    expect(error).not.toContain(request.new_password);
+  }
+  expect(command).toHaveBeenCalledTimes(3);
+});
+
 test("SwOS rejects overwrites, missing backups, unsafe filenames and unverified saves", async () => {
   const file = "backup.config";
   const request = { action: "save-config", file };

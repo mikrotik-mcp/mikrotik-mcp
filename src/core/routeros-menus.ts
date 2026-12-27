@@ -1202,6 +1202,7 @@ export const dedicatedOperations = new Map<string, string>([
   ["/mpls/ldp/remote-mapping/set", "manage_ldp_mapping"],
   ["/system/routerboard/usb/print", "get_routerboard_usb_mode"],
   ["/system/swos/load-config", "maintain_swos"],
+  ["/system/swos/password", "maintain_swos"],
   ["/system/swos/reset-config", "maintain_swos"],
   ["/system/swos/save-config", "maintain_swos"],
   ["/system/swos/upgrade", "maintain_swos"],
