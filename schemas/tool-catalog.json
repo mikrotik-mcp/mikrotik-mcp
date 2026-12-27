@@ -45582,10 +45582,9 @@
             "enum": ["rsa", "ed25519", "secp256r1", "secp384r1", "secp521r1"]
           },
           "host_key_size": {
-            "description": "RSA host-key size in bits (e.g. 2048, 4096). Applies to rsa host keys.",
-            "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "description": "RSA only. This tool accepts 2048, 4096 or 8192 bits.",
+            "type": "number",
+            "enum": [2048, 4096, 8192]
           }
         }
       }
@@ -45644,17 +45643,24 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Import an SSH host key onto the router from key files already on the device (`/ip ssh import-host-key`). Provide the private-key file and its matching public-key file (upload them first with upload_file). WARNING: this replaces the server's host identity — existing clients will see a changed host key and must re-trust the router.",
+      "description": "Replace the router's SSH host identity from a staged private key in PEM or PKCS#8 format. Verify the new fingerprint independently before trusting future connections. Keep the passphrase out of the audit reason.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "private_key_file": {
             "type": "string",
-            "description": "Private-key filename on the device, e.g. 'host_key'."
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[^\\p{Cc}]+$",
+            "description": "Private-key filename on the router."
+          },
+          "passphrase": {
+            "description": "Passphrase for an encrypted private key.",
+            "type": "string"
           },
           "public_key_file": {
-            "description": "Public-key filename on the device (e.g. 'host_key.pub'), if required.",
+            "description": "Unsupported for host keys. Omit this legacy field.",
             "type": "string"
           },
           "reason": {

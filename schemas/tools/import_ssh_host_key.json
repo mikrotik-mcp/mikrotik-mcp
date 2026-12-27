@@ -5,10 +5,17 @@
   "properties": {
     "private_key_file": {
       "type": "string",
-      "description": "Private-key filename on the device, e.g. 'host_key'."
+      "minLength": 1,
+      "maxLength": 255,
+      "pattern": "^[^\\p{Cc}]+$",
+      "description": "Private-key filename on the router."
+    },
+    "passphrase": {
+      "description": "Passphrase for an encrypted private key.",
+      "type": "string"
     },
     "public_key_file": {
-      "description": "Public-key filename on the device (e.g. 'host_key.pub'), if required.",
+      "description": "Unsupported for host keys. Omit this legacy field.",
       "type": "string"
     },
     "reason": {

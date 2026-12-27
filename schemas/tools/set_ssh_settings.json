@@ -42,10 +42,9 @@
       "enum": ["rsa", "ed25519", "secp256r1", "secp384r1", "secp521r1"]
     },
     "host_key_size": {
-      "description": "RSA host-key size in bits (e.g. 2048, 4096). Applies to rsa host keys.",
-      "type": "integer",
-      "exclusiveMinimum": 0,
-      "maximum": 9007199254740991
+      "description": "RSA only. This tool accepts 2048, 4096 or 8192 bits.",
+      "type": "number",
+      "enum": [2048, 4096, 8192]
     }
   }
 }

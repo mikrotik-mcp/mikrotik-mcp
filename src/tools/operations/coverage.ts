@@ -102,6 +102,7 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/system/ups/rtc": "number",
   "/interface/ethernet/cable-test": "numbers once",
   "/caps-man/interface/reselect-channel": "interface",
+  "/ip/ssh/import-host-key": "private-key-file passphrase",
   "/app/check-update": "numbers check-certificate",
   "/beep": "frequency length",
   "/blink": "duration",

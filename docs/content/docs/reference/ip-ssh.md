@@ -43,7 +43,7 @@ Note: this is NOT the SSH port/ACL — for that use set_ip_service on the `ssh` 
 | `always_allow_password_login`      | No       | Allow password login even when the user has an SSH public key configured. `{"type":"boolean"}`                                                                     |
 | `allow_none_crypto`                | No       | Legacy setting, rejected on RouterOS 7.25+. Keep encryption enabled. `{"type":"boolean"}`                                                                          |
 | `host_key_type`                    | No       | Host key algorithm. Changing it regenerates the host key (clients must re-trust). `{"type":"string","enum":["rsa","ed25519","secp256r1","secp384r1","secp521r1"]}` |
-| `host_key_size`                    | No       | RSA host-key size in bits (e.g. 2048, 4096). Applies to rsa host keys. `{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}`                        |
+| `host_key_size`                    | No       | RSA only. This tool accepts 2048, 4096 or 8192 bits. `{"type":"number","enum":[2048,4096,8192]}`                                                                   |
 
 ## regenerate_ssh_host_key
 
@@ -70,10 +70,11 @@ Export SSH host keys to files on the router. This writes PRIVATE key material as
 
 **Import SSH Host Key** · Risk: **dangerous**
 
-Import an SSH host key onto the router from key files already on the device (`/ip ssh import-host-key`). Provide the private-key file and its matching public-key file (upload them first with upload_file). WARNING: this replaces the server's host identity — existing clients will see a changed host key and must re-trust the router.
+Replace the router's SSH host identity from a staged private key in PEM or PKCS#8 format. Verify the new fingerprint independently before trusting future connections. Keep the passphrase out of the audit reason.
 
 | Parameter          | Required | Definition                                                                                                                                                                        |
 | ------------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `private_key_file` | Yes      | Private-key filename on the device, e.g. 'host_key'. `{"type":"string"}`                                                                                                          |
-| `public_key_file`  | No       | Public-key filename on the device (e.g. 'host_key.pub'), if required. `{"type":"string"}`                                                                                         |
+| `private_key_file` | Yes      | Private-key filename on the router. `{"type":"string","minLength":1,"maxLength":255,"pattern":"^[^\\p{Cc}]+$"}`                                                                   |
+| `passphrase`       | No       | Passphrase for an encrypted private key. `{"type":"string"}`                                                                                                                      |
+| `public_key_file`  | No       | Unsupported for host keys. Omit this legacy field. `{"type":"string"}`                                                                                                            |
 | `reason`           | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |

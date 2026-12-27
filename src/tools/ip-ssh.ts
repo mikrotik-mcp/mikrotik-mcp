@@ -88,12 +88,13 @@ export const ipSshTools: ToolModule = [
         .describe(
           "Host key algorithm. Changing it regenerates the host key (clients must re-trust).",
         ),
-      host_key_size: z.coerce
-        .number()
-        .int()
-        .positive()
+      host_key_size: z
+        .preprocess(
+          (value) => (typeof value === "string" ? Number(value) : value),
+          z.literal([2048, 4096, 8192]),
+        )
         .optional()
-        .describe("RSA host-key size in bits (e.g. 2048, 4096). Applies to rsa host keys."),
+        .describe("RSA only. This tool accepts 2048, 4096 or 8192 bits."),
     },
     async handler(a, ctx) {
       const provided = [
@@ -116,6 +117,12 @@ export const ipSshTools: ToolModule = [
         );
       }
 
+      if (
+        a.host_key_size !== undefined &&
+        a.host_key_type !== undefined &&
+        a.host_key_type !== "rsa"
+      )
+        return "Error: host_key_size only applies to RSA host keys.";
       if (a.always_allow_password_login !== undefined && a.password_authentication !== undefined)
         return "Error: Supply one password login policy.";
       const modern =
@@ -200,29 +207,34 @@ export const ipSshTools: ToolModule = [
     title: "Import SSH Host Key",
     annotations: DANGEROUS,
     description:
-      "Import an SSH host key onto the router from key files already on the device (`/ip ssh " +
-      "import-host-key`). Provide the private-key file and its matching public-key file (upload them " +
-      "first with upload_file). WARNING: this replaces the server's host identity — existing clients " +
-      "will see a changed host key and must re-trust the router.",
+      "Replace the router's SSH host identity from a staged private key in PEM or PKCS#8 format. Verify the new fingerprint independently before trusting future connections. Keep the passphrase out of the audit reason.",
     inputSchema: {
-      private_key_file: z.string().describe("Private-key filename on the device, e.g. 'host_key'."),
+      private_key_file: z
+        .string()
+        .min(1)
+        .max(255)
+        .regex(/^[^\p{Cc}]+$/u)
+        .describe("Private-key filename on the router."),
+      passphrase: z.string().optional().describe("Passphrase for an encrypted private key."),
       public_key_file: z
         .string()
         .optional()
-        .describe("Public-key filename on the device (e.g. 'host_key.pub'), if required."),
+        .describe("Unsupported for host keys. Omit this legacy field."),
     },
     async handler(a, ctx) {
-      ctx.info(`Importing /ip ssh host key from ${a.private_key_file}`);
+      if (a.public_key_file !== undefined)
+        return "Error: Host key import accepts only private_key_file and an optional passphrase. Use public keys for user authentication.";
       const cmd = new Cmd("/ip ssh import-host-key")
-        .opt("private-key-file", a.private_key_file)
-        .opt("public-key-file", a.public_key_file)
-        .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to import SSH host key: ${result}`;
-      return (
-        "SSH host key imported. Existing clients will see a changed host key and must re-trust the " +
-        `router.${result.trim() ? `\n\n${result.trim()}` : ""}`
-      );
+        .set("private-key-file", a.private_key_file)
+        .opt("passphrase", a.passphrase);
+      try {
+        const result = await executeMikrotikCommand(cmd.build(), ctx);
+        if (looksLikeError(result))
+          return "Error: SSH host key import rejected. Verify the file and passphrase.";
+        return "SSH host key imported. Verify the new fingerprint independently before reconnecting.";
+      } catch {
+        return "Error: SSH host key import unconfirmed. Verify the router identity before retrying.";
+      }
     },
   }),
 ];
