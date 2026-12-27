@@ -16,6 +16,7 @@ export function rowOperation({
   operation: mode,
   description,
   fields,
+  bareSwitches = [],
   staticOnly = false,
   serverSelector = false,
   required = [],
@@ -31,6 +32,7 @@ export function rowOperation({
   paths?: Record<string, string>;
   validate?: (a: Record<string, unknown>, op: string) => string | undefined;
   fields: z.ZodRawShape;
+  bareSwitches?: readonly string[];
   staticOnly?: boolean;
   serverSelector?: boolean;
 }) {
@@ -85,7 +87,8 @@ export function rowOperation({
         const v = a[key];
         if (v === undefined) continue;
         const field = key.replaceAll("_", "-");
-        if (typeof v === "boolean") cmd.bool(field, v);
+        if (typeof v === "boolean" && bareSwitches.includes(field)) cmd.switch(field, v);
+        else if (typeof v === "boolean") cmd.bool(field, v);
         else if (typeof v === "string" || typeof v === "number") cmd.set(field, v);
         else return "Error: Unsupported field value.";
         changes++;

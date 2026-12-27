@@ -128,7 +128,7 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
         : rowSetFields[menu]
           ? "edit_routeros_item"
           : "configure_routeros_settings",
-      [op === "set" && rowSetFields[menu] ? "numbers" : "", spec.values, spec.switches]
+      [op === "set" && rowSetFields[menu] ? "numbers" : "", spec.values, spec.switches, spec.bare]
         .filter(Boolean)
         .join(" ")
         .split(" ")

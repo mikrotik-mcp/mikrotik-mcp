@@ -6,6 +6,7 @@
  * and the VLAN table (`/interface bridge vlan`). Follows the canonical
  * tool-module pattern from `vlan.ts`.
  */
+import { cliOptions } from "./_cli-options";
 import { z } from "zod";
 import { interfaceName, mtuBytes, unsetProperties } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
@@ -38,6 +39,26 @@ const snoopingVlans = z
     "Use VLAN IDs or ascending ranges in 1-4094, e.g. 10,20-30",
   );
 
+const bridgeInterval = z.string().trim().min(1).max(64);
+const relayId = z.string().min(1).max(255);
+const bridgeOptions = cliOptions({
+  "dhcp-agent-circuit-id": relayId,
+  "dhcp-agent-remote-id": relayId,
+  "dhcpv6-agent-circuit-id": relayId,
+  "dhcpv6-agent-remote-id": relayId,
+  "forward-reserved-addresses": z.boolean().describe("For protocol-mode=none only."),
+  "max-hops": z.number().int().min(1).max(255),
+  "querier-uses-bridge-address": z.boolean(),
+  "startup-query-count": z.number().int().positive(),
+  "last-member-query-count": z.number().int().positive(),
+  "last-member-query-interval": bridgeInterval,
+  "membership-interval": bridgeInterval,
+  "querier-interval": bridgeInterval,
+  "query-interval": bridgeInterval,
+  "query-response-interval": bridgeInterval,
+  "startup-query-interval": bridgeInterval,
+});
+
 export const bridgeTools: ToolModule = [
   defineTool({
     name: "create_bridge",
@@ -50,6 +71,7 @@ export const bridgeTools: ToolModule = [
       "for standalone 802.1Q VLAN sub-interfaces use `create_vlan_interface`. " +
       "Returns the created bridge's full detail including its `.id`.",
     inputSchema: {
+      ...bridgeOptions.schema,
       ra_guard: z.boolean().optional(),
       dhcpv6_snooping: z.boolean().optional(),
       multicast_querier: z.boolean().optional(),
@@ -145,7 +167,7 @@ export const bridgeTools: ToolModule = [
       )
         return "Enabling ARP inspection, IP source guard, RA guard or DHCPv6 snooping can clear DHCP bindings and interrupt clients. Review DHCP snooping and trusted ports, then set confirm_security_disruption=true.";
       ctx.info(`Creating bridge: name=${a.name}, vlan_filtering=${a.vlan_filtering}`);
-      const cmd = new Cmd("/interface bridge add")
+      const builder = new Cmd("/interface bridge add")
         .set("name", a.name)
         .opt("comment", a.comment)
         .flag("vlan-filtering", a.vlan_filtering)
@@ -187,8 +209,8 @@ export const bridgeTools: ToolModule = [
         .opt("forward-delay", a.forward_delay)
         .opt("max-message-age", a.max_message_age)
         .opt("transmit-hold-count", a.transmit_hold_count)
-        .flag("disabled", a.disabled)
-        .build();
+        .flag("disabled", a.disabled);
+      const cmd = bridgeOptions.append(builder, a).build();
 
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to create bridge: ${result}`;
@@ -265,6 +287,7 @@ export const bridgeTools: ToolModule = [
       "for VLAN table entries use `add_bridge_vlan`. " +
       "Identified by the current bridge `name`; supply only the fields you want to change.",
     inputSchema: {
+      ...bridgeOptions.schema,
       ra_guard: z.boolean().optional(),
       dhcpv6_snooping: z.boolean().optional(),
       multicast_querier: z.boolean().optional(),
@@ -359,7 +382,7 @@ export const bridgeTools: ToolModule = [
       )
         return "Enabling ARP inspection, IP source guard, RA guard or DHCPv6 snooping can clear DHCP bindings and interrupt clients. Review DHCP snooping and trusted ports, then set confirm_security_disruption=true.";
       ctx.info(`Updating bridge: name=${a.name}`);
-      const cmd = new Cmd(`/interface bridge set [find name=${quoteValue(a.name)}]`)
+      const builder = new Cmd(`/interface bridge set [find name=${quoteValue(a.name)}]`)
         .opt("name", a.new_name)
         .opt("comment", a.comment)
         .bool("vlan-filtering", a.vlan_filtering)
@@ -401,9 +424,8 @@ export const bridgeTools: ToolModule = [
         .bool("mvrp", a.mvrp)
         .opt("forward-delay", a.forward_delay)
         .opt("max-message-age", a.max_message_age)
-        .opt("transmit-hold-count", a.transmit_hold_count)
-        .unset(a.unset)
-        .build();
+        .opt("transmit-hold-count", a.transmit_hold_count);
+      const cmd = bridgeOptions.append(builder, a).unset(a.unset).build();
 
       // No updates were supplied -> the command would just be the `set [find ...]` stem.
       if (!/[=!]/.test(cmd.slice(cmd.indexOf("]")))) return "No updates specified.";

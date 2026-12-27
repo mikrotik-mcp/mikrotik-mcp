@@ -254,7 +254,7 @@ export const routingOspfTools: ToolModule = [
         .set("instance", a.instance)
         .opt("type", a.type)
         .opt("default-cost", a.default_cost);
-      if (a.no_summaries !== undefined) cmd.bool("no-summaries", a.no_summaries);
+      cmd.switch("no-summaries", a.no_summaries);
       cmd.opt("comment", a.comment).flag("disabled", a.disabled);
 
       const result = await executeMikrotikCommand(cmd.build(), ctx);
@@ -504,7 +504,7 @@ export const routingOspfTools: ToolModule = [
         .opt("auth-id", a.auth_id)
         .opt("auth-key", a.auth_key)
         .opt("comment", a.comment);
-      if (a.passive !== undefined) cmd.bool("passive", a.passive);
+      cmd.switch("passive", a.passive);
       cmd.flag("disabled", a.disabled);
 
       const result = await executeMikrotikCommand(cmd.build(), ctx);

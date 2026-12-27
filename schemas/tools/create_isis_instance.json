@@ -3,6 +3,91 @@
   "title": "create_isis_instance",
   "type": "object",
   "properties": {
+    "areas_max": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "in_filter_chain": {
+      "type": "string",
+      "minLength": 1
+    },
+    "metric_type": {
+      "type": "string",
+      "enum": ["old", "wide", "both"]
+    },
+    "l1_redistribute": {
+      "type": "string",
+      "minLength": 1
+    },
+    "l1_out_filter_select": {
+      "type": "string",
+      "minLength": 1
+    },
+    "l1_out_filter_chain": {
+      "type": "string",
+      "minLength": 1
+    },
+    "l1_originate_default": {
+      "type": "string",
+      "enum": ["never", "always", "if-installed"]
+    },
+    "l1_lsp_max_size": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "l1_lsp_max_age": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "l1_lsp_update_interval": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "l1_lsp_refresh_interval": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "l2_redistribute": {
+      "type": "string",
+      "minLength": 1
+    },
+    "l2_out_filter_select": {
+      "type": "string",
+      "minLength": 1
+    },
+    "l2_out_filter_chain": {
+      "type": "string",
+      "minLength": 1
+    },
+    "l2_originate_default": {
+      "type": "string",
+      "enum": ["never", "always", "if-installed"]
+    },
+    "l2_lsp_max_size": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "l2_lsp_max_age": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "l2_lsp_update_interval": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "l2_lsp_refresh_interval": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
     "name": {
       "type": "string"
     },

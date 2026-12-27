@@ -19,7 +19,12 @@ import {
 const UNSUPPORTED =
   "Routing rules are not available on this device (requires RouterOS v7 with the routing package).";
 
-const ACTIONS = ["lookup", "lookup-only-in-table", "drop", "unreachable"] as const;
+const ACTIONS = ["lookup", "lookup-only-in-table", "drop", "unreachable", "mangle"] as const;
+const ruleOptions = {
+  chain: z.string().trim().min(1).optional().describe("Decision chain. RouterOS defaults to user."),
+  vrf: z.boolean().optional(),
+  realm: z.number().int().nonnegative().optional(),
+};
 
 export const routingRuleTools: ToolModule = [
   defineTool({
@@ -99,6 +104,7 @@ export const routingRuleTools: ToolModule = [
       dst_address: z.string().optional().describe("Destination prefix"),
       routing_mark: z.string().optional().describe("Match packets carrying this routing-mark"),
       interface: z.string().optional().describe("Match this incoming interface"),
+      ...ruleOptions,
       min_prefix: z.number().int().min(0).max(128).optional(),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
@@ -109,6 +115,14 @@ export const routingRuleTools: ToolModule = [
     },
     async handler(a, ctx) {
       const legacy = await isRouterOS6(ctx);
+      if (
+        legacy &&
+        (a.action === "mangle" ||
+          a.vrf !== undefined ||
+          a.realm !== undefined ||
+          a.chain !== undefined)
+      )
+        return "Error: Mangle, chain, realm and VRF rule options require RouterOS v7.";
       const menu = legacy ? "/ip route rule" : "/routing rule";
       ctx.info(`Adding routing rule: action=${a.action}, table=${a.table}`);
       const cmd = new Cmd(`${menu} add`)
@@ -119,6 +133,9 @@ export const routingRuleTools: ToolModule = [
         .opt("routing-mark", a.routing_mark)
         .opt("interface", a.interface)
         .opt("min-prefix", a.min_prefix)
+        .opt("chain", a.chain)
+        .opt("realm", a.realm)
+        .switch("vrf", a.vrf)
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)
         .opt("place-before", a.place_before)
@@ -150,12 +167,21 @@ export const routingRuleTools: ToolModule = [
       dst_address: z.string().optional(),
       routing_mark: z.string().optional(),
       interface: z.string().optional(),
+      ...ruleOptions,
       min_prefix: z.number().int().min(0).max(128).optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       const legacy = await isRouterOS6(ctx);
+      if (
+        legacy &&
+        (a.action === "mangle" ||
+          a.vrf !== undefined ||
+          a.realm !== undefined ||
+          a.chain !== undefined)
+      )
+        return "Error: Mangle, chain, realm and VRF rule options require RouterOS v7.";
       const menu = legacy ? "/ip route rule" : "/routing rule";
       ctx.info(`Updating routing rule: ${a.rule_id}`);
       const base = `${menu} set ${quoteValue(a.rule_id)}`;
@@ -171,7 +197,11 @@ export const routingRuleTools: ToolModule = [
       for (const [key, val] of clearable) {
         if (val !== undefined) cmd.raw(val === "" ? `!${key}` : `${key}=${quoteValue(val)}`);
       }
-      cmd.opt("min-prefix", a.min_prefix);
+      cmd
+        .opt("min-prefix", a.min_prefix)
+        .opt("chain", a.chain)
+        .opt("realm", a.realm)
+        .switch("vrf", a.vrf);
       if (a.comment !== undefined) cmd.set("comment", a.comment);
       if (a.disabled !== undefined) cmd.bool("disabled", a.disabled);
 

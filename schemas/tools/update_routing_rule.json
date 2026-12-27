@@ -17,7 +17,7 @@
     },
     "action": {
       "type": "string",
-      "enum": ["lookup", "lookup-only-in-table", "drop", "unreachable"]
+      "enum": ["lookup", "lookup-only-in-table", "drop", "unreachable", "mangle"]
     },
     "table": {
       "type": "string"
@@ -33,6 +33,19 @@
     },
     "interface": {
       "type": "string"
+    },
+    "chain": {
+      "description": "Decision chain. RouterOS defaults to user.",
+      "type": "string",
+      "minLength": 1
+    },
+    "vrf": {
+      "type": "boolean"
+    },
+    "realm": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
     },
     "min_prefix": {
       "type": "integer",

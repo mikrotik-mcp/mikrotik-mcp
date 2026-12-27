@@ -16,25 +16,31 @@ description: "Virtual Router Redundancy Protocol active/standby failover (`/inte
 
 Creates a Virtual Router Redundancy Protocol interface (`/interface vrrp add`) for active/standby gateway high availability between MikroTik routers. Assign a matching `vrid` (1-255) on both routers and higher `priority` on the primary.
 
-| Parameter                  | Required | Definition                                                                                    |
-| -------------------------- | -------- | --------------------------------------------------------------------------------------------- |
-| `name`                     | Yes      | VRRP interface name, e.g. 'vrrp-lan' `{"type":"string","pattern":"^\\S+$"}`                   |
-| `interface`                | Yes      | Underlying parent interface, e.g. 'bridge' or 'ether1' `{"type":"string"}`                    |
-| `vrid`                     | No       | Virtual Router ID (1-255) `{"default":1,"type":"integer","minimum":1,"maximum":255}`          |
-| `priority`                 | No       | Priority (higher becomes master) `{"default":100,"type":"integer","minimum":1,"maximum":254}` |
-| `interval`                 | No       | Advertisement interval, e.g. '1s' `{"type":"string"}`                                         |
-| `preemption_mode`          | No       | Allow higher-priority router to preempt master `{"type":"boolean"}`                           |
-| `version`                  | No       | VRRP protocol version: '2' or '3' `{"type":"string","enum":["2","3"]}`                        |
-| `v3_protocol`              | No       | Address family for VRRP v3: 'ipv4' or 'ipv6' `{"type":"string","enum":["ipv4","ipv6"]}`       |
-| `authentication`           | No       | `{"type":"string","enum":["none","simple","ah"]}`                                             |
-| `password`                 | No       | `{"type":"string"}`                                                                           |
-| `sync_connection_tracking` | No       | Sync firewall conntrack state between VRRP peers (RouterOS v7) `{"type":"boolean"}`           |
-| `group_authority`          | No       | Group authority VRRP interface name `{"type":"string"}`                                       |
-| `on_master`                | No       | Script to run when transitioning to master `{"type":"string"}`                                |
-| `on_backup`                | No       | Script to run when transitioning to backup `{"type":"string"}`                                |
-| `on_fail`                  | No       | Script to run on VRRP failure `{"type":"string"}`                                             |
-| `comment`                  | No       | `{"type":"string"}`                                                                           |
-| `disabled`                 | No       | `{"default":false,"type":"boolean"}`                                                          |
+| Parameter                  | Required | Definition                                                                                                                                                                   |
+| -------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `arp`                      | No       | `{"type":"string","enum":["disabled","enabled","local-proxy-arp","proxy-arp","reply-only"]}`                                                                                 |
+| `arp_timeout`              | No       | `{"type":"string","minLength":1}`                                                                                                                                            |
+| `v3_checksum_as_v2`        | No       | IPv4 VRRPv3 checksum compatibility. `{"type":"boolean"}`                                                                                                                     |
+| `remote_address`           | No       | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}` |
+| `connection_tracking_mode` | No       | `{"type":"string","enum":["passive-active","active-active"]}`                                                                                                                |
+| `connection_tracking_port` | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                             |
+| `name`                     | Yes      | VRRP interface name, e.g. 'vrrp-lan' `{"type":"string","pattern":"^\\S+$"}`                                                                                                  |
+| `interface`                | Yes      | Underlying parent interface, e.g. 'bridge' or 'ether1' `{"type":"string"}`                                                                                                   |
+| `vrid`                     | No       | Virtual Router ID (1-255) `{"default":1,"type":"integer","minimum":1,"maximum":255}`                                                                                         |
+| `priority`                 | No       | Priority (higher becomes master) `{"default":100,"type":"integer","minimum":1,"maximum":254}`                                                                                |
+| `interval`                 | No       | Advertisement interval, e.g. '1s' `{"type":"string"}`                                                                                                                        |
+| `preemption_mode`          | No       | Allow higher-priority router to preempt master `{"type":"boolean"}`                                                                                                          |
+| `version`                  | No       | VRRP protocol version: '2' or '3' `{"type":"string","enum":["2","3"]}`                                                                                                       |
+| `v3_protocol`              | No       | Address family for VRRP v3: 'ipv4' or 'ipv6' `{"type":"string","enum":["ipv4","ipv6"]}`                                                                                      |
+| `authentication`           | No       | `{"type":"string","enum":["none","simple","ah"]}`                                                                                                                            |
+| `password`                 | No       | `{"type":"string"}`                                                                                                                                                          |
+| `sync_connection_tracking` | No       | Sync firewall conntrack state between VRRP peers (RouterOS v7) `{"type":"boolean"}`                                                                                          |
+| `group_authority`          | No       | Group authority VRRP interface name `{"type":"string"}`                                                                                                                      |
+| `on_master`                | No       | Script to run when transitioning to master `{"type":"string"}`                                                                                                               |
+| `on_backup`                | No       | Script to run when transitioning to backup `{"type":"string"}`                                                                                                               |
+| `on_fail`                  | No       | Script to run on VRRP failure `{"type":"string"}`                                                                                                                            |
+| `comment`                  | No       | `{"type":"string"}`                                                                                                                                                          |
+| `disabled`                 | No       | `{"default":false,"type":"boolean"}`                                                                                                                                         |
 
 ## list_vrrp_interfaces
 
@@ -55,6 +61,12 @@ Updates an existing VRRP interface (`/interface vrrp set [find name=...]`) — p
 
 | Parameter                  | Required | Definition                                                                                                                                                                                                                                                   |
 | -------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `arp`                      | No       | `{"type":"string","enum":["disabled","enabled","local-proxy-arp","proxy-arp","reply-only"]}`                                                                                                                                                                 |
+| `arp_timeout`              | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `v3_checksum_as_v2`        | No       | IPv4 VRRPv3 checksum compatibility. `{"type":"boolean"}`                                                                                                                                                                                                     |
+| `remote_address`           | No       | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}`                                                                                 |
+| `connection_tracking_mode` | No       | `{"type":"string","enum":["passive-active","active-active"]}`                                                                                                                                                                                                |
+| `connection_tracking_port` | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                                                                                                             |
 | `name`                     | Yes      | Current VRRP interface name `{"type":"string"}`                                                                                                                                                                                                              |
 | `new_name`                 | No       | Optional new name `{"type":"string","pattern":"^\\S+$"}`                                                                                                                                                                                                     |
 | `interface`                | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |

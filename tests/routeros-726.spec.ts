@@ -497,3 +497,245 @@ test("routing discourse validates one destination and bounds the response", asyn
   command.mockResolvedValueOnce("failure: no such chain");
   expect(await run("get_routing_discourse", { dsts: "192.0.2.1" })).toMatch(/^Error/);
 });
+
+test.each(["filter", "nat"])(
+  "bridge %s shares matchers across preview and update",
+  async (kind) => {
+    const match = {
+      in_bridge_list: "trusted",
+      src_address6: "2001:db8::/32",
+      arp_gratuitous: false,
+      vlan_priority: 0,
+      stp_root_cost: "20-40",
+      passthrough: false,
+      tls_host: 'test"; $value',
+      "802_3_sap": 17,
+    };
+    const expected = [
+      "in-bridge-list=trusted",
+      "src-address6=2001:db8::/32",
+      "arp-gratuitous=no",
+      "vlan-priority=0",
+      "stp-root-cost=20-40",
+      "passthrough=no",
+      "802.3-sap=17",
+      'tls-host="test\\"; \\$value"',
+    ];
+    const preview = await run(`create_bridge_${kind}_rule`, {
+      chain: kind === "nat" ? "srcnat" : "forward",
+      action: "accept",
+      ...match,
+      preview: true,
+    });
+    expect(command).not.toHaveBeenCalled();
+    await run(`update_bridge_${kind}_rule`, { rule_id: "*A", ...match });
+    for (const fragment of expected) {
+      expect(preview).toContain(fragment);
+      expect(command.mock.calls[1]?.[0]).toContain(fragment);
+    }
+    await expect(
+      run(`update_bridge_${kind}_rule`, { rule_id: "*A", stp_root_cost: "40-20" }),
+    ).rejects.toThrow();
+  },
+);
+
+test("bridge NAT does not claim success or retry an unverified add", async () => {
+  command.mockResolvedValueOnce("");
+  const out = await run("create_bridge_nat_rule", { chain: "srcnat", action: "accept" });
+  expect(out).toContain("Failed to verify");
+  expect(command).toHaveBeenCalledTimes(1);
+});
+
+test.each([
+  [
+    "create_bridge",
+    {
+      name: "bridge1",
+      querier_uses_bridge_address: false,
+      last_member_query_interval: "5s",
+      max_hops: 20,
+    },
+    "querier-uses-bridge-address=no last-member-query-interval=5s",
+  ],
+  [
+    "update_bridge",
+    { name: "bridge1", dhcpv6_agent_circuit_id: "uplink", query_interval: "3s" },
+    "dhcpv6-agent-circuit-id=uplink query-interval=3s",
+  ],
+  [
+    "create_vxlan_tunnel",
+    { name: "vx1", vni: 222, ttl: "auto", learning: false, bridge: "bridge1", bridge_pvid: 75 },
+    "ttl=auto learning=no bridge=bridge1 bridge-pvid=75",
+  ],
+  [
+    "update_vxlan_tunnel",
+    { name: "vx1", checksum: false, rem_csum: "rx", hw: true },
+    "checksum=no rem-csum=rx hw=yes",
+  ],
+  [
+    "create_vrrp_interface",
+    { name: "v1", interface: "bridge1", v3_checksum_as_v2: false, remote_address: "192.0.2.3" },
+    "v3-checksum-as-v2=no remote-address=192.0.2.3",
+  ],
+  [
+    "update_vrrp_interface",
+    { name: "v1", connection_tracking_mode: "active-active", connection_tracking_port: 1123 },
+    "connection-tracking-mode=active-active connection-tracking-port=1123",
+  ],
+  [
+    "add_bgp_connection",
+    {
+      name: "edge",
+      instance: "test",
+      local_role: "ebgp",
+      remote_address: "192.0.2.1",
+      remote_allowed_as: "peers",
+      local_ttl: 3,
+    },
+    "local.ttl=3 remote.allowed-as=peers",
+  ],
+  [
+    "update_bgp_connection",
+    {
+      name: "edge",
+      input_filter_nlri: "nlri",
+      output_default_prepend: 0,
+      output_no_early_cut: false,
+    },
+    "input.filter-nlri=nlri output.default-prepend=0 output.no-early-cut=no",
+  ],
+  [
+    "add_bgp_template",
+    {
+      name: "lab",
+      input_affinity: "vrf",
+      output_add_path: "ip,ipv6",
+      input_limit_process_routes_ipv6: 1000,
+    },
+    "input.affinity=vrf output.add-path=ip,ipv6 input.limit-process-routes-ipv6=1000",
+  ],
+  [
+    "update_bgp_connection",
+    {
+      name: "edge",
+      unset: ["input_filter_nlri", "output_filter", "remote_ttl", "address_families"],
+    },
+    "!input.filter-nlri !output.filter-chain !remote.ttl !afi",
+  ],
+  [
+    "add_routing_rule",
+    { action: "mangle", chain: "mangle", realm: 0, vrf: true },
+    "action=mangle chain=mangle realm=0 vrf",
+  ],
+  ["update_routing_rule", { rule_id: "*A", vrf: false }, "!vrf"],
+  [
+    "add_ospf_area",
+    { name: "stub", area_id: "0.0.0.2", instance: "ospf", type: "stub", no_summaries: true },
+    " no-summaries",
+  ],
+  [
+    "add_ospf_interface_template",
+    { area: "backbone", interfaces: "ether1", passive: true },
+    " passive",
+  ],
+  [
+    "add_gmp_entry",
+    { groups: "239.1.1.1", interfaces: "ether1", exclude: true, confirm: true },
+    " exclude",
+  ],
+  ["update_gmp_entry", { id: "*A", exclude: false, confirm: true }, " !exclude"],
+  [
+    "create_isis_instance",
+    {
+      name: "r1",
+      areas: "49.0001",
+      system_id: "0000.0000.0001",
+      metric_type: "wide",
+      l1_originate_default: "never",
+      l2_lsp_max_size: 1450,
+    },
+    "metric-type=wide l1.originate-default=never l2.lsp-max-size=1450",
+  ],
+  [
+    "update_isis_instance",
+    { name: "r1", vrf: "blue", l2_out_filter_chain: "from-core", unset: ["l1_out_filter_chain"] },
+    "vrf=blue l2.out-filter-chain=from-core !l1.out-filter-chain",
+  ],
+  [
+    "add_isis_interface_template",
+    {
+      instance: "lab",
+      interfaces: "ether1",
+      ptp: true,
+      passive: true,
+      ptp_hello_3way: true,
+      ptp_l1_metric: 5,
+    },
+    "passive ptp ptp.hello-3way ptp.l1.metric=5",
+  ],
+  [
+    "add_isis_interface_template",
+    {
+      instance: "lab",
+      interfaces: "ether1",
+      hello_interval: 5,
+      bcast_l2_hello_interval: 10,
+      bcast_l2_priority: 0,
+    },
+    "bcast.l1.hello-interval=5 bcast.l2.hello-interval=10 bcast.l2.priority=0",
+  ],
+] as const)(
+  "%s emits RouterOS properties with the documented spelling",
+  async (name, input, expected) => {
+    await run(name, input);
+    const sent = command.mock.calls.map(([cmd]) => cmd).join("\n");
+    expect(sent).toContain(expected);
+    expect(sent).not.toMatch(/ (?:passive|ptp|ptp\.hello-3way|exclude|no-summaries)=/);
+  },
+);
+
+test("IS-IS insertion checks the instance and rejects incompatible timers before sending changes", async () => {
+  const base = { instance: "core", interfaces: "ether2" };
+  for (const other of [
+    { ptp: true, bcast_l1_metric: 2 },
+    { ptp_hello_3way: true },
+    { levels: "l2", bcast_l1_priority: 1 },
+  ]) {
+    expect(await run("add_isis_interface_template", { ...base, ...other })).toMatch(/^Error/);
+  }
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await run("add_isis_interface_template", { ...base, place_before: "*B" })).toMatch(
+    /^Error/,
+  );
+  expect(command.mock.calls).toHaveLength(1);
+  expect(command.mock.calls[0]?.[0]).toBe(
+    "/routing isis interface-template print count-only where .id=*B and instance=core",
+  );
+});
+
+test("generic row operations distinguish switches from booleans and exclude runtime-only tables", async () => {
+  const menu = "/routing/isis/interface-template";
+  await run("edit_routeros_item", {
+    menu,
+    id: "*A",
+    confirm_target: `${menu} *A`,
+    properties: { ptp: true, passive: false, "ptp.hello-3way": "no", disabled: false },
+  });
+  expect(command.mock.calls[1]?.[0]).toBe(
+    "/routing isis interface-template set numbers=*A ptp !passive !ptp.hello-3way disabled=no",
+  );
+  for (const path of ["/ip/socks/connections", "/routing/isis/interface"])
+    await expect(run("edit_routeros_item", { menu: path })).rejects.toThrow();
+});
+
+test("invalid roles, BGP limits, VLAN IDs and IP addresses never reach RouterOS", async () => {
+  for (const [name, input] of [
+    ["update_bgp_connection", { local_role: "typo" }],
+    ["update_bgp_connection", { input_limit_process_routes_ipv4: 11 }],
+    ["update_vxlan_tunnel", { bridge_pvid: 4095 }],
+    ["update_vrrp_interface", { remote_address: "router" }],
+  ] as const)
+    await expect(run(name, { name: "lab", ...input })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});

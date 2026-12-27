@@ -3,6 +3,78 @@
   "title": "update_bridge",
   "type": "object",
   "properties": {
+    "dhcp_agent_circuit_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "dhcp_agent_remote_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "dhcpv6_agent_circuit_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "dhcpv6_agent_remote_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "forward_reserved_addresses": {
+      "type": "boolean",
+      "description": "For protocol-mode=none only."
+    },
+    "max_hops": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 255
+    },
+    "querier_uses_bridge_address": {
+      "type": "boolean"
+    },
+    "startup_query_count": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "last_member_query_count": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "last_member_query_interval": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "membership_interval": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "querier_interval": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "query_interval": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "query_response_interval": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "startup_query_interval": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
     "ra_guard": {
       "type": "boolean"
     },

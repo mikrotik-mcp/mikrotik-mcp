@@ -1,4 +1,5 @@
 /** IS-IS routing and Routing Engine Stats — `/routing isis` & `/routing stats`. */
+import { cliOptions } from "./_cli-options";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
@@ -6,6 +7,58 @@ import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted } from "../core/routeros";
 import { unsetProperties } from "../core/schema";
 import { redactSecrets } from "../utils";
+
+const positive = z.number().int().positive();
+const label = z.string().trim().min(1);
+const defaultRoute = z.enum(["never", "always", "if-installed"]);
+const instanceOptions = cliOptions({
+  "areas-max": positive,
+  "in-filter-chain": label,
+  "metric-type": z.enum(["old", "wide", "both"]),
+  "l1.redistribute": label,
+  "l1.out-filter-select": label,
+  "l1.out-filter-chain": label,
+  "l1.originate-default": defaultRoute,
+  "l1.lsp-max-size": positive,
+  "l1.lsp-max-age": positive,
+  "l1.lsp-update-interval": positive,
+  "l1.lsp-refresh-interval": positive,
+  "l2.redistribute": label,
+  "l2.out-filter-select": label,
+  "l2.out-filter-chain": label,
+  "l2.originate-default": defaultRoute,
+  "l2.lsp-max-size": positive,
+  "l2.lsp-max-age": positive,
+  "l2.lsp-update-interval": positive,
+  "l2.lsp-refresh-interval": positive,
+});
+
+const instanceNames = new Map(instanceOptions.names).set("af", "afi");
+const metric = z.number().int().min(0).max(16777215);
+const priority = z.number().int().min(0).max(127);
+const ptpOptions = cliOptions({
+  "ptp.hello-multiplier": positive,
+  "ptp.l1.csnp-interval": positive,
+  "ptp.l1.psnp-interval": positive,
+  "ptp.l1.metric": metric,
+  "ptp.l2.csnp-interval": positive,
+  "ptp.l2.psnp-interval": positive,
+  "ptp.l2.metric": metric,
+});
+const broadcastOptions = cliOptions({
+  "bcast.l1.hello-interval-dr": positive,
+  "bcast.l1.hello-multiplier": positive,
+  "bcast.l1.priority": priority,
+  "bcast.l1.csnp-interval": positive,
+  "bcast.l1.psnp-interval": positive,
+  "bcast.l1.metric": metric,
+  "bcast.l2.hello-interval-dr": positive,
+  "bcast.l2.hello-multiplier": positive,
+  "bcast.l2.priority": priority,
+  "bcast.l2.csnp-interval": positive,
+  "bcast.l2.psnp-interval": positive,
+  "bcast.l2.metric": metric,
+});
 
 export const routingIsisTools: ToolModule = [
   defineTool({
@@ -47,6 +100,7 @@ export const routingIsisTools: ToolModule = [
       "Creates a RouterOS v7 IS-IS routing instance (`/routing isis instance add`) with `system_id` " +
       "and `areas` (NET/area IDs).",
     inputSchema: {
+      ...instanceOptions.schema,
       name: z.string(),
       system_id: z.string().describe("6-byte IS-IS system ID, e.g. '1921.6800.1001'"),
       areas: z.string().describe("Comma-separated area IDs, e.g. '49.0001'"),
@@ -63,15 +117,15 @@ export const routingIsisTools: ToolModule = [
       if (a.l1_l2_type)
         return "Error: Set levels on add_isis_interface_template instead of the instance.";
       ctx.info(`Creating IS-IS instance: name=${a.name}`);
-      const cmd = new Cmd("/routing isis instance add")
+      const builder = new Cmd("/routing isis instance add")
         .set("name", a.name)
         .set("system-id", a.system_id)
         .set("areas", a.areas)
         .opt("afi", a.af)
         .opt("vrf", a.vrf)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
+        .flag("disabled", a.disabled);
+      const cmd = instanceOptions.append(builder, a).build();
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to create IS-IS instance: ${result}`;
       const details = await executeMikrotikCommand(
@@ -89,7 +143,9 @@ export const routingIsisTools: ToolModule = [
     description:
       "Updates an IS-IS instance (`/routing isis instance set [find name=...]`). Supports `unset`.",
     inputSchema: {
+      ...instanceOptions.schema,
       name: z.string(),
+      vrf: label.optional(),
       new_name: z.string().optional(),
       system_id: z.string().optional(),
       areas: z.string().optional(),
@@ -101,15 +157,15 @@ export const routingIsisTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info(`Updating IS-IS instance: name=${a.name}`);
       const base = `/routing isis instance set [find name=${quoted(a.name)}]`;
-      const cmd = new Cmd(base)
+      const builder = new Cmd(base)
         .opt("name", a.new_name)
         .opt("system-id", a.system_id)
         .opt("areas", a.areas)
         .opt("afi", a.af)
+        .opt("vrf", a.vrf)
         .opt("comment", a.comment)
-        .bool("disabled", a.disabled)
-        .unset(a.unset)
-        .build();
+        .bool("disabled", a.disabled);
+      const cmd = instanceOptions.append(builder, a).unset(a.unset, instanceNames).build();
       if (cmd === base) return "No updates specified.";
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to update IS-IS instance: ${result}`;
@@ -157,6 +213,16 @@ export const routingIsisTools: ToolModule = [
       levels: z.enum(["l1", "l2", "l1,l2"]).optional(),
       passive: z.boolean().default(false),
       ptp: z.boolean().optional(),
+      ...ptpOptions.schema,
+      ...broadcastOptions.schema,
+      ptp_hello_3way: z.boolean().optional(),
+      place_before: z
+        .string()
+        .regex(/^\*[0-9A-Fa-f]+$/)
+        .optional()
+        .describe("Stable ID of a template in this instance"),
+      bcast_l1_hello_interval: positive.optional(),
+      bcast_l2_hello_interval: positive.optional(),
       hello_interval: z
         .union([z.number().int().positive(), z.string().regex(/^[1-9]\d*s?$/)])
         .optional()
@@ -169,18 +235,49 @@ export const routingIsisTools: ToolModule = [
         `Adding IS-IS interface template: instance=${a.instance}, interfaces=${a.interfaces}`,
       );
       const hello = a.hello_interval?.toString().replace(/s$/, "");
-      const cmd = new Cmd("/routing isis interface-template add")
+      const options = a.ptp ? ptpOptions : broadcastOptions;
+      if (
+        a.ptp
+          ? broadcastOptions.supplied(a) ||
+            a.bcast_l1_hello_interval !== undefined ||
+            a.bcast_l2_hello_interval !== undefined
+          : ptpOptions.supplied(a) || a.ptp_hello_3way !== undefined
+      )
+        return "Error: Match the timer and metric options to the link type.";
+      const excludedLevel = a.levels === "l1" ? "_l2_" : a.levels === "l2" ? "_l1_" : undefined;
+      if (
+        excludedLevel &&
+        Object.entries(a).some(([key, value]) => key.includes(excludedLevel) && value !== undefined)
+      )
+        return "Error: An option targets a level excluded from this template.";
+      if (a.place_before) {
+        const check = new Cmd("/routing isis interface-template print count-only where")
+          .set(".id", a.place_before)
+          .raw("and")
+          .set("instance", a.instance);
+        if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+          return "Error: Expected one insertion target in this IS-IS instance.";
+      }
+      const builder = new Cmd("/routing isis interface-template add")
+        .opt("place-before", a.place_before)
         .set("instance", a.instance)
         .set("interfaces", a.interfaces)
         .opt("levels", a.levels)
-        .flag("passive", a.passive)
-        .raw(a.ptp ? "ptp" : "")
+        .switch("passive", a.passive || undefined)
+        .switch("ptp", a.ptp)
+        .switch("ptp.hello-3way", a.ptp_hello_3way)
         .opt("ptp.hello-interval", a.ptp ? hello : undefined)
-        .opt("bcast.l1.hello-interval", !a.ptp && a.levels !== "l2" ? hello : undefined)
-        .opt("bcast.l2.hello-interval", !a.ptp && a.levels !== "l1" ? hello : undefined)
+        .opt(
+          "bcast.l1.hello-interval",
+          !a.ptp && a.levels !== "l2" ? (a.bcast_l1_hello_interval ?? hello) : undefined,
+        )
+        .opt(
+          "bcast.l2.hello-interval",
+          !a.ptp && a.levels !== "l1" ? (a.bcast_l2_hello_interval ?? hello) : undefined,
+        )
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
+        .flag("disabled", a.disabled);
+      const cmd = options.append(builder, a).build();
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to add IS-IS interface template: ${result}`;
       const details = await executeMikrotikCommand(

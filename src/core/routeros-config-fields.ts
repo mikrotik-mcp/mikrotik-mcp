@@ -6,6 +6,7 @@
 export interface FieldList {
   values?: string;
   switches?: string;
+  bare?: string;
 }
 export type FieldMap = Readonly<Record<string, FieldList>>;
 
@@ -224,7 +225,11 @@ export const rowSetFields: FieldMap = {
       "channel.band channel.frequency channel.reselect-interval channel.reselect-time channel.secondary-frequency channel.skip-dfs-channels channel.width comment configuration.antenna-gain configuration.chains configuration.country configuration.distance configuration.installation configuration.tx-chains configuration.tx-power labels security.authentication-types",
     switches: "channel.afc channel.deprioritize-unii-3-4 channel.preamble-puncturing disabled",
   },
-  "/routing/gmp": { values: "comment exclude groups interfaces sources", switches: "disabled" },
+  "/routing/gmp": {
+    bare: "exclude",
+    values: "comment groups interfaces sources",
+    switches: "disabled",
+  },
   "/routing/igmp-proxy/mfc": {
     values: "downstream-interfaces group source upstream-interface",
     switches: "disabled",
@@ -895,9 +900,6 @@ export const rowSetFields: FieldMap = {
     values: "action comment dst-address dst-port src-address src-port",
     switches: "disabled",
   },
-  "/ip/socks/connections": {
-    values: "dst-address rx src-address tx type",
-  },
   "/ip/socksify": {
     values: "comment connection-timeout name port socks5-port socks5-server socks5-user",
     switches: "disabled",
@@ -1060,17 +1062,15 @@ export const rowSetFields: FieldMap = {
       "chain comment do-group-num do-group-prfx do-jump do-select-num do-select-prfx do-take do-where",
     switches: "disabled",
   },
-  "/routing/isis/interface": {
-    values:
-      "hello-interval instance interface l1.csnp-interval l1.hello-dr-interval l1.hello-interval l1.hello-multiplier l1.metric l1.passive l1.priority l1.psnp-interval l2.csnp-interval l2.hello-dr-interval l2.hello-interval l2.hello-multiplier l2.metric l2.passive l2.priority l2.psnp-interval ptp ptp.3way-state ptp.usage",
-  },
   "/routing/isis/interface-template": {
+    bare: "passive ptp ptp.hello-3way",
     values:
-      "bcast.l1.csnp-interval bcast.l1.hello-interval bcast.l1.hello-interval-dr bcast.l1.hello-multiplier bcast.l1.metric bcast.l1.priority bcast.l1.psnp-interval bcast.l2.csnp-interval bcast.l2.hello-interval bcast.l2.hello-interval-dr bcast.l2.hello-multiplier bcast.l2.metric bcast.l2.priority bcast.l2.psnp-interval comment instance interfaces levels passive ptp ptp.hello-3way ptp.hello-interval ptp.hello-multiplier ptp.l1.csnp-interval ptp.l1.metric ptp.l1.psnp-interval ptp.l2.csnp-interval ptp.l2.metric ptp.l2.psnp-interval",
+      "bcast.l1.csnp-interval bcast.l1.hello-interval bcast.l1.hello-interval-dr bcast.l1.hello-multiplier bcast.l1.metric bcast.l1.priority bcast.l1.psnp-interval bcast.l2.csnp-interval bcast.l2.hello-interval bcast.l2.hello-interval-dr bcast.l2.hello-multiplier bcast.l2.metric bcast.l2.priority bcast.l2.psnp-interval comment instance interfaces levels ptp.hello-interval ptp.hello-multiplier ptp.l1.csnp-interval ptp.l1.metric ptp.l1.psnp-interval ptp.l2.csnp-interval ptp.l2.metric ptp.l2.psnp-interval",
     switches: "disabled",
   },
   "/routing/ospf/area": {
-    values: "area-id comment default-cost instance name no-summaries nssa-translator type",
+    bare: "no-summaries",
+    values: "area-id comment default-cost instance name nssa-translator type",
     switches: "disabled",
   },
   "/routing/ospf/area/range": {
@@ -1078,13 +1078,15 @@ export const rowSetFields: FieldMap = {
     switches: "advertise disabled",
   },
   "/routing/ospf/interface": {
+    bare: "passive",
     values:
-      "address area auth auth-id comment cost dead-interval hello-interval instance-id interface passive priority retransmit-interval transmit-delay type vlink-neighbor-id vlink-transit-area",
+      "address area auth auth-id comment cost dead-interval hello-interval instance-id interface priority retransmit-interval transmit-delay type vlink-neighbor-id vlink-transit-area",
     switches: "disabled use-bfd",
   },
   "/routing/ospf/interface-template": {
+    bare: "passive",
     values:
-      "area auth auth-id comment cost dead-interval hello-interval instance-id interfaces networks passive prefix-list priority retransmit-interval transmit-delay type",
+      "area auth auth-id comment cost dead-interval hello-interval instance-id interfaces networks prefix-list priority retransmit-interval transmit-delay type",
     switches: "disabled use-bfd",
   },
   "/routing/ospf/static-neighbor": {
@@ -1709,8 +1711,9 @@ export const rowAddFields: FieldMap = {
     switches: "disabled",
   },
   "/routing/ospf/interface": {
+    bare: "passive",
     values:
-      "address area auth auth-id comment cost dead-interval hello-interval instance-id interface passive priority retransmit-interval transmit-delay type vlink-neighbor-id vlink-transit-area",
+      "address area auth auth-id comment cost dead-interval hello-interval instance-id interface priority retransmit-interval transmit-delay type vlink-neighbor-id vlink-transit-area",
     switches: "disabled use-bfd",
   },
   "/routing/ospf/static-neighbor": {

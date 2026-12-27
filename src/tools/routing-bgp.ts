@@ -10,6 +10,7 @@ import {
   defineTool,
 } from "../core/registry";
 import { portNumber, unsetProperties } from "../core/schema";
+import { cliOptions } from "./_cli-options";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
@@ -36,6 +37,85 @@ async function explicitInstances(device?: string) {
 
 const UNSUPPORTED =
   "BGP is not available on this device (requires RouterOS v7 with the routing package).";
+
+const listName = z.string().trim().min(1);
+const addPath = z.enum(["ip", "ipv6", "ip,ipv6", "ipv6,ip"]);
+const affinity = z.enum(["main", "alone", "remote-as", "instance", "afi", "vrf"]);
+const routeLimit = z.literal([10, 100, 1000, 10000, 100000, 1000000, 10000000]);
+const role = z.enum([
+  "ibgp",
+  "ibgp-rr",
+  "ebgp",
+  "ebgp-provider",
+  "ebgp-rs",
+  "ebgp-rs-client",
+  "ebgp-customer",
+  "ebgp-peer",
+]);
+const policyOptions = {
+  "cisco-vpls-nlri-len-fmt": z.enum(["auto-bits", "auto-bytes", "bits", "bytes"]),
+  "input.accept-communities": listName,
+  "input.accept-ext-communities": listName,
+  "input.accept-large-communities": listName,
+  "input.add-path": addPath,
+  "input.affinity": affinity,
+  "input.attr-error-handling": z.enum(["default", "revised"]),
+  "input.filter-communities": listName,
+  "input.filter-ext-communities": listName,
+  "input.filter-large-communities": listName,
+  "input.filter-nlri": listName,
+  "input.filter-unknown": listName,
+  "output.add-path": addPath,
+  "output.affinity": affinity.or(z.literal("input")),
+  "output.default-prepend": z.number().int().min(0).max(255),
+  "output.filter-select": listName,
+  "output.network-blackhole": z.boolean(),
+  "output.no-early-cut": z.boolean(),
+};
+const connectionOptions = cliOptions({
+  "local.ttl": z.number().int().min(1).max(255),
+  "remote.allowed-as": listName,
+  ...policyOptions,
+});
+const connectionNames = new Map(connectionOptions.names);
+for (const key of [
+  "local.role",
+  "local.address",
+  "local.port",
+  "remote.address",
+  "remote.as",
+  "remote.port",
+  "remote.ttl",
+  "input.filter",
+  "input.accept-nlri",
+  "input.allow-as",
+  "input.ignore-as-path-len",
+  "input.limit-process-routes-ipv4",
+  "input.limit-process-routes-ipv6",
+  "output.network",
+  "output.default-originate",
+  "output.redistribute",
+  "output.as-override",
+  "output.keep-sent-attributes",
+  "output.no-client-to-client-reflection",
+  "output.remove-private-as",
+])
+  connectionNames.set(key.replaceAll(/[.-]/g, "_"), key);
+connectionNames.set("address_families", "afi").set("output_filter", "output.filter-chain");
+
+const templateOptions = cliOptions({
+  ...policyOptions,
+  "input.accept-nlri": listName,
+  "input.allow-as": z.number().int().min(0).max(255),
+  "input.limit-process-routes-ipv4": routeLimit,
+  "input.limit-process-routes-ipv6": routeLimit,
+  "output.as-override": z.boolean(),
+  "output.keep-sent-attributes": z.boolean(),
+  "output.no-client-to-client-reflection": z.boolean(),
+  "output.remove-private-as": z.boolean(),
+  templates: listName,
+  vrf: listName,
+});
 
 export const routingBgpTools: ToolModule = [
   defineTool({
@@ -150,14 +230,15 @@ export const routingBgpTools: ToolModule = [
       "To modify an existing connection use `update_bgp_connection`. Returns the created connection's full detail. " +
       "Requires RouterOS v7 with the routing package.",
     inputSchema: {
+      ...connectionOptions.schema,
       instance: z
         .string()
         .trim()
         .min(1)
         .optional()
         .describe("Explicit BGP instance (required for a new connection since RouterOS 7.20)"),
-      input_limit_process_routes_ipv4: z.number().int().positive().optional(),
-      input_limit_process_routes_ipv6: z.number().int().positive().optional(),
+      input_limit_process_routes_ipv4: routeLimit.optional(),
+      input_limit_process_routes_ipv6: routeLimit.optional(),
       remote_ttl: z.number().int().min(1).max(255).optional(),
       output_remove_private_as: z.boolean().optional(),
 
@@ -172,8 +253,7 @@ export const routingBgpTools: ToolModule = [
         .describe("Peer AS number (remote.as)"),
       remote_port: portNumber().optional().describe("Peer TCP port (remote.port)"),
       as: z.number().int().min(1).max(4294967295).optional().describe("Local AS number"),
-      local_role: z
-        .string()
+      local_role: role
         .optional()
         .describe("local.role: ebgp, ibgp, ebgp-customer, ebgp-provider, ibgp-rr, ebgp-peer, …"),
       local_address: z.string().optional().describe("Local source address (local.address)"),
@@ -212,7 +292,7 @@ export const routingBgpTools: ToolModule = [
       output_filter: z
         .string()
         .optional()
-        .describe("Routing filter chain for outbound routes (output.filter)"),
+        .describe("Routing filter chain for outbound routes (output.filter-chain)"),
       output_network: z
         .string()
         .optional()
@@ -254,13 +334,14 @@ export const routingBgpTools: ToolModule = [
       const modern = !legacy && (a.instance !== undefined || (await explicitInstances(ctx.device)));
       if (
         legacy &&
-        [
-          a.instance,
-          a.remote_ttl,
-          a.input_limit_process_routes_ipv4,
-          a.input_limit_process_routes_ipv6,
-          a.output_remove_private_as,
-        ].some((v) => v !== undefined)
+        (connectionOptions.supplied(a) ||
+          [
+            a.instance,
+            a.remote_ttl,
+            a.input_limit_process_routes_ipv4,
+            a.input_limit_process_routes_ipv6,
+            a.output_remove_private_as,
+          ].some((v) => v !== undefined))
       )
         return "Error: These settings require RouterOS v7.";
       if (
@@ -272,7 +353,7 @@ export const routingBgpTools: ToolModule = [
         return "Error: Configure router ID, cluster ID and AS path selection on the BGP instance.";
       if (modern && (!a.instance || !a.local_role?.trim()))
         return "Error: RouterOS 7.20+ requires instance and local_role.";
-      const cmd = new Cmd(legacy ? "/routing bgp peer add" : "/routing bgp connection add")
+      const builder = new Cmd(legacy ? "/routing bgp peer add" : "/routing bgp connection add")
         .set("name", a.name)
         .set(legacy ? "remote-address" : "remote.address", a.remote_address)
         .opt(legacy ? "remote-as" : "remote.as", a.remote_as)
@@ -312,8 +393,8 @@ export const routingBgpTools: ToolModule = [
         .opt("routing-table", a.routing_table)
         .opt("vrf", a.vrf)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
+        .flag("disabled", a.disabled);
+      const cmd = connectionOptions.append(builder, a).build();
 
       const result = await executeMikrotikCommand(cmd, ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
@@ -336,6 +417,7 @@ export const routingBgpTools: ToolModule = [
       "without touching other settings use `set_bgp_connection_enabled`. To delete a connection use " +
       "`remove_bgp_connection`. Returns the full updated connection detail on success.",
     inputSchema: {
+      ...connectionOptions.schema,
       templates: z.string().optional(),
       vrf: z.string().optional(),
 
@@ -345,8 +427,8 @@ export const routingBgpTools: ToolModule = [
         .min(1)
         .optional()
         .describe("Explicit BGP instance (required for a new connection since RouterOS 7.20)"),
-      input_limit_process_routes_ipv4: z.number().int().positive().optional(),
-      input_limit_process_routes_ipv6: z.number().int().positive().optional(),
+      input_limit_process_routes_ipv4: routeLimit.optional(),
+      input_limit_process_routes_ipv6: routeLimit.optional(),
       remote_ttl: z.number().int().min(1).max(255).optional(),
       output_remove_private_as: z.boolean().optional(),
 
@@ -356,7 +438,7 @@ export const routingBgpTools: ToolModule = [
       remote_as: z.number().int().min(1).max(4294967295).optional(),
       remote_port: portNumber().optional(),
       as: z.number().int().min(1).max(4294967295).optional(),
-      local_role: z.string().optional(),
+      local_role: role.optional(),
       local_address: z.string().optional(),
       local_port: portNumber().optional(),
       router_id: z.string().optional(),
@@ -391,13 +473,14 @@ export const routingBgpTools: ToolModule = [
       const modern = !legacy && (a.instance !== undefined || (await explicitInstances(ctx.device)));
       if (
         legacy &&
-        [
-          a.instance,
-          a.remote_ttl,
-          a.input_limit_process_routes_ipv4,
-          a.input_limit_process_routes_ipv6,
-          a.output_remove_private_as,
-        ].some((v) => v !== undefined)
+        (connectionOptions.supplied(a) ||
+          [
+            a.instance,
+            a.remote_ttl,
+            a.input_limit_process_routes_ipv4,
+            a.input_limit_process_routes_ipv6,
+            a.output_remove_private_as,
+          ].some((v) => v !== undefined))
       )
         return "Error: These settings require RouterOS v7.";
       if (
@@ -452,7 +535,10 @@ export const routingBgpTools: ToolModule = [
       if (a.comment !== undefined) cmd.set("comment", a.comment);
       if (a.disabled !== undefined) cmd.bool("disabled", a.disabled);
 
-      const built = cmd.unset(a.unset).build();
+      const built = connectionOptions
+        .append(cmd, a)
+        .unset(a.unset, legacy ? undefined : connectionNames)
+        .build();
       if (built === base) return "No updates specified.";
 
       const result = await executeMikrotikCommand(built, ctx);
@@ -544,6 +630,7 @@ export const routingBgpTools: ToolModule = [
       "this template use `add_bgp_connection`. To remove a template use `remove_bgp_template`. Returns success " +
       "confirmation; verify with `list_bgp_templates`. Requires RouterOS v7 with the routing package.",
     inputSchema: {
+      ...templateOptions.schema,
       name: z.string().describe("Template name"),
       as: z.number().int().min(1).max(4294967295).optional().describe("Local AS number"),
       router_id: z
@@ -584,10 +671,11 @@ export const routingBgpTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Adding BGP template: ${a.name}`);
+      if (await isRouterOS6(ctx)) return UNSUPPORTED;
       const modern = await explicitInstances(ctx.device);
       if (modern && (a.router_id !== undefined || a.cluster_id !== undefined))
         return "Error: Configure router ID and cluster ID on the BGP instance.";
-      const cmd = new Cmd("/routing bgp template add")
+      const builder = new Cmd("/routing bgp template add")
         .set("name", a.name)
         .opt("as", a.as)
         .opt("router-id", a.router_id)
@@ -605,8 +693,8 @@ export const routingBgpTools: ToolModule = [
         .opt("output.redistribute", a.output_redistribute)
         .opt("routing-table", a.routing_table)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
+        .flag("disabled", a.disabled);
+      const cmd = templateOptions.append(builder, a).build();
 
       const result = await executeMikrotikCommand(cmd, ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;

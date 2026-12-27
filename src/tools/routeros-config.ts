@@ -25,7 +25,10 @@ const properties = z
     "RouterOS field names and scalar values. Omit to inspect available fields. Use booleans for switches.",
   );
 function fieldsOf(spec: FieldList) {
-  return { values: spec.values?.split(" ") ?? [], switches: spec.switches?.split(" ") ?? [] };
+  return {
+    values: spec.values?.split(" ") ?? [],
+    switches: [spec.switches, spec.bare].filter(Boolean).join(" ").split(" ").filter(Boolean),
+  };
 }
 function preview(menu: string, spec: FieldList, creating = false) {
   return JSON.stringify({
@@ -40,7 +43,11 @@ function applyFields(cmd: Cmd, spec: FieldList, changes: NonNullable<z.infer<typ
   const entries = Object.entries(changes);
   if (!entries.length) return "Error: Supply at least one property.";
   for (const [key, value] of entries) {
-    if (switches.includes(key)) {
+    if (spec.bare?.split(" ").includes(key)) {
+      if (typeof value !== "boolean" && value !== "yes" && value !== "no")
+        return `Error: Expected a boolean for ${key}.`;
+      cmd.switch(key, value === true || value === "yes");
+    } else if (switches.includes(key)) {
       if (typeof value !== "boolean") return `Error: Expected a boolean for ${key}.`;
       cmd.bool(key, value);
     } else if (values.includes(key)) {

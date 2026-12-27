@@ -1,14 +1,24 @@
 /** VRRP High Availability — `/interface vrrp`. */
+import { cliOptions } from "./_cli-options";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
-import { interfaceName, unsetProperties } from "../core/schema";
+import { interfaceName, unsetProperties, portNumber } from "../core/schema";
 
 const VrrpAuth = z.enum(["none", "simple", "ah"]);
 const VrrpVersion = z.enum(["2", "3"]);
 const VrrpV3Proto = z.enum(["ipv4", "ipv6"]);
+
+const vrrpOptions = cliOptions({
+  arp: z.enum(["disabled", "enabled", "local-proxy-arp", "proxy-arp", "reply-only"]),
+  "arp-timeout": z.string().trim().min(1),
+  "v3-checksum-as-v2": z.boolean().describe("IPv4 VRRPv3 checksum compatibility."),
+  "remote-address": z.ipv4(),
+  "connection-tracking-mode": z.enum(["passive-active", "active-active"]),
+  "connection-tracking-port": portNumber(),
+});
 
 export const vrrpTools: ToolModule = [
   defineTool({
@@ -20,6 +30,7 @@ export const vrrpTools: ToolModule = [
       "gateway high availability between MikroTik routers. Assign a matching `vrid` (1-255) on both routers " +
       "and higher `priority` on the primary.",
     inputSchema: {
+      ...vrrpOptions.schema,
       name: interfaceName("VRRP interface name, e.g. 'vrrp-lan'"),
       interface: z.string().describe("Underlying parent interface, e.g. 'bridge' or 'ether1'"),
       vrid: z.number().int().min(1).max(255).default(1).describe("Virtual Router ID (1-255)"),
@@ -52,7 +63,7 @@ export const vrrpTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Creating VRRP interface: name=${a.name}, interface=${a.interface}, vrid=${a.vrid}`);
-      const cmd = new Cmd("/interface vrrp add")
+      const builder = new Cmd("/interface vrrp add")
         .set("name", a.name)
         .set("interface", a.interface)
         .set("vrid", a.vrid)
@@ -69,8 +80,8 @@ export const vrrpTools: ToolModule = [
         .opt("on-backup", a.on_backup)
         .opt("on-fail", a.on_fail)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
+        .flag("disabled", a.disabled);
+      const cmd = vrrpOptions.append(builder, a).build();
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to create VRRP interface: ${result}`;
       const details = await executeMikrotikCommand(
@@ -113,6 +124,7 @@ export const vrrpTools: ToolModule = [
       "Updates an existing VRRP interface (`/interface vrrp set [find name=...]`) — priority, " +
       "preemption, scripts, conntrack sync, or disabled state. Supports `unset`.",
     inputSchema: {
+      ...vrrpOptions.schema,
       name: z.string().describe("Current VRRP interface name"),
       new_name: interfaceName("Optional new name").optional(),
       interface: z.string().optional(),
@@ -136,7 +148,7 @@ export const vrrpTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info(`Updating VRRP interface: name=${a.name}`);
       const base = `/interface vrrp set [find name=${quoted(a.name)}]`;
-      const cmd = new Cmd(base)
+      const builder = new Cmd(base)
         .opt("name", a.new_name)
         .opt("interface", a.interface)
         .opt("vrid", a.vrid)
@@ -153,9 +165,8 @@ export const vrrpTools: ToolModule = [
         .opt("on-backup", a.on_backup)
         .opt("on-fail", a.on_fail)
         .opt("comment", a.comment)
-        .bool("disabled", a.disabled)
-        .unset(a.unset)
-        .build();
+        .bool("disabled", a.disabled);
+      const cmd = vrrpOptions.append(builder, a).unset(a.unset).build();
       if (cmd === base) return "No updates specified.";
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to update VRRP interface: ${result}`;

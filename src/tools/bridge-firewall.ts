@@ -1,24 +1,87 @@
 import { rulePreview, executeRuleCreate, readCreatedRule } from "./_create-rule";
 /** Bridge L2 Filter, NAT, and Multicast Database — `/interface bridge filter|nat|mdb`. */
 import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
+import { cliOptions } from "./_cli-options";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import {
-  Cmd,
-  isEmpty,
-  looksLikeError,
-  parseItemId,
-  quoteValue,
-  quoted,
-  whereClause,
-} from "../core/routeros";
+import { Cmd, isEmpty, looksLikeError, quoteValue, quoted, whereClause } from "../core/routeros";
 import { unsetProperties, vlanId } from "../core/schema";
 import { ruleResolver } from "./_resolve-rule-id";
 
 const resolveFilterId = ruleResolver("/interface bridge filter");
 const resolveNatId = ruleResolver("/interface bridge nat");
+
+// Bridge filter and NAT share the same L2/L3 matchers. A leading ! negates a match.
+const match = z.string().trim().min(1);
+const stpRange = z.union([
+  z.number().int().min(0).max(65535),
+  z
+    .string()
+    .regex(/^!?\d{1,5}(?:-\d{1,5})?$/)
+    .refine((value) => {
+      const [start, end = start] = value.replace(/^!/, "").split("-").map(Number);
+      return start! <= end! && end! <= 65535;
+    }),
+]);
+const bridgeMatches = cliOptions({
+  "in-bridge": match,
+  "out-bridge": match,
+  "in-interface": match,
+  "out-interface": match,
+  "in-interface-list": match,
+  "out-interface-list": match,
+  "in-bridge-list": match,
+  "out-bridge-list": match,
+  "src-mac-address": match,
+  "dst-mac-address": match,
+  "mac-protocol": match.describe("For example ip, ipv6, arp, vlan or 802.2"),
+  "ip-protocol": match,
+  "src-address": match,
+  "dst-address": match,
+  "src-address6": match,
+  "dst-address6": match,
+  "src-port": match,
+  "dst-port": match,
+  "vlan-id": vlanId("IEEE 802.1Q VLAN ID (1–4094)"),
+  "vlan-priority": z.union([z.number().int().min(0).max(7), z.string().regex(/^!?[0-7]$/)]),
+  "vlan-encap": match,
+  "packet-mark": match,
+  "new-packet-mark": match,
+  "jump-target": match,
+  "new-priority": z.union([z.number().int().min(0).max(7), z.literal("from-ingress")]),
+  "ingress-priority": z.union([
+    z.number().int().min(0).max(63),
+    z.string().regex(/^!?(?:[0-9]|[1-5][0-9]|6[0-3])$/),
+  ]),
+  "packet-type": z.string().regex(/^!?(?:host|broadcast|multicast|other-host)$/),
+  limit: match,
+  passthrough: z.boolean(),
+  "802.3-sap": z.union([z.number().int().min(0).max(255), match]),
+  "802.3-type": z.union([z.number().int().min(0).max(65535), match]),
+  "arp-opcode": match,
+  "arp-hardware-type": z.union([z.number().int().min(0).max(65535), match]),
+  "arp-packet-type": z.union([z.number().int().min(0).max(65535), match]),
+  "arp-src-address": match,
+  "arp-dst-address": match,
+  "arp-src-mac-address": match,
+  "arp-dst-mac-address": match,
+  "arp-gratuitous": z.boolean(),
+  "stp-type": match,
+  "stp-flags": match,
+  "stp-root-priority": stpRange,
+  "stp-root-address": match,
+  "stp-root-cost": stpRange,
+  "stp-sender-priority": stpRange,
+  "stp-sender-address": match,
+  "stp-port": stpRange,
+  "stp-msg-age": stpRange,
+  "stp-max-age": stpRange,
+  "stp-hello-time": stpRange,
+  "stp-forward-delay": stpRange,
+  "tls-host": match,
+});
 
 export const bridgeFirewallTools: ToolModule = [
   // ── Bridge Filter — `/interface bridge filter` ───────────────────────────
@@ -36,24 +99,7 @@ export const bridgeFirewallTools: ToolModule = [
         .describe(
           "Action: 'accept', 'drop', 'jump', 'log', 'mark-packet', 'passthrough', 'return'",
         ),
-      in_bridge: z.string().optional(),
-      out_bridge: z.string().optional(),
-      in_interface: z.string().optional(),
-      out_interface: z.string().optional(),
-      in_interface_list: z.string().optional(),
-      out_interface_list: z.string().optional(),
-      src_mac_address: z.string().optional(),
-      dst_mac_address: z.string().optional(),
-      mac_protocol: z.string().optional().describe("e.g. 'ip', 'ipv6', 'arp', 'vlan', '802.2'"),
-      ip_protocol: z.string().optional(),
-      src_address: z.string().optional(),
-      dst_address: z.string().optional(),
-      src_port: z.string().optional(),
-      dst_port: z.string().optional(),
-      vlan_id: vlanId("IEEE 802.1Q VLAN ID (1–4094)").optional(),
-      packet_mark: z.string().optional(),
-      new_packet_mark: z.string().optional(),
-      jump_target: z.string().optional(),
+      ...bridgeMatches.schema,
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
       log: z.boolean().default(false),
@@ -65,25 +111,9 @@ export const bridgeFirewallTools: ToolModule = [
       ctx.info(`Creating bridge filter rule: chain=${a.chain}, action=${a.action}`);
       const cmd = new Cmd("/interface bridge filter add")
         .set("chain", a.chain)
-        .set("action", a.action)
-        .opt("in-bridge", a.in_bridge)
-        .opt("out-bridge", a.out_bridge)
-        .opt("in-interface", a.in_interface)
-        .opt("out-interface", a.out_interface)
-        .opt("in-interface-list", a.in_interface_list)
-        .opt("out-interface-list", a.out_interface_list)
-        .opt("src-mac-address", a.src_mac_address)
-        .opt("dst-mac-address", a.dst_mac_address)
-        .opt("mac-protocol", a.mac_protocol)
-        .opt("ip-protocol", a.ip_protocol)
-        .opt("src-address", a.src_address)
-        .opt("dst-address", a.dst_address)
-        .opt("src-port", a.src_port)
-        .opt("dst-port", a.dst_port)
-        .opt("vlan-id", a.vlan_id)
-        .opt("packet-mark", a.packet_mark)
-        .opt("new-packet-mark", a.new_packet_mark)
-        .opt("jump-target", a.jump_target)
+        .set("action", a.action);
+      bridgeMatches
+        .append(cmd, a)
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)
         .flag("log", a.log)
@@ -137,24 +167,7 @@ export const bridgeFirewallTools: ToolModule = [
       rule_id: z.string().describe("Rule ID from list_bridge_filter_rules, e.g. '*1'"),
       chain: z.string().optional(),
       action: z.string().optional(),
-      in_bridge: z.string().optional(),
-      out_bridge: z.string().optional(),
-      in_interface: z.string().optional(),
-      out_interface: z.string().optional(),
-      in_interface_list: z.string().optional(),
-      out_interface_list: z.string().optional(),
-      src_mac_address: z.string().optional(),
-      dst_mac_address: z.string().optional(),
-      mac_protocol: z.string().optional(),
-      ip_protocol: z.string().optional(),
-      src_address: z.string().optional(),
-      dst_address: z.string().optional(),
-      src_port: z.string().optional(),
-      dst_port: z.string().optional(),
-      vlan_id: vlanId("IEEE 802.1Q VLAN ID (1–4094)").optional(),
-      packet_mark: z.string().optional(),
-      new_packet_mark: z.string().optional(),
-      jump_target: z.string().optional(),
+      ...bridgeMatches.schema,
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
       log: z.boolean().optional(),
@@ -166,27 +179,9 @@ export const bridgeFirewallTools: ToolModule = [
       const id = await resolveFilterId(a.rule_id, ctx);
       if (!id) return `Bridge filter rule '${a.rule_id}' not found.`;
       const base = `/interface bridge filter set ${id}`;
-      const cmd = new Cmd(base)
-        .opt("chain", a.chain)
-        .opt("action", a.action)
-        .opt("in-bridge", a.in_bridge)
-        .opt("out-bridge", a.out_bridge)
-        .opt("in-interface", a.in_interface)
-        .opt("out-interface", a.out_interface)
-        .opt("in-interface-list", a.in_interface_list)
-        .opt("out-interface-list", a.out_interface_list)
-        .opt("src-mac-address", a.src_mac_address)
-        .opt("dst-mac-address", a.dst_mac_address)
-        .opt("mac-protocol", a.mac_protocol)
-        .opt("ip-protocol", a.ip_protocol)
-        .opt("src-address", a.src_address)
-        .opt("dst-address", a.dst_address)
-        .opt("src-port", a.src_port)
-        .opt("dst-port", a.dst_port)
-        .opt("vlan-id", a.vlan_id)
-        .opt("packet-mark", a.packet_mark)
-        .opt("new-packet-mark", a.new_packet_mark)
-        .opt("jump-target", a.jump_target)
+      const builder = new Cmd(base).opt("chain", a.chain).opt("action", a.action);
+      const cmd = bridgeMatches
+        .append(builder, a)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled)
         .bool("log", a.log)
@@ -235,53 +230,36 @@ export const bridgeFirewallTools: ToolModule = [
         .describe(
           "Action: 'src-nat', 'dst-nat', 'redirect', 'accept', 'drop', 'arp-reply', 'mark-packet'",
         ),
-      in_bridge: z.string().optional(),
-      out_bridge: z.string().optional(),
-      in_interface: z.string().optional(),
-      out_interface: z.string().optional(),
-      in_interface_list: z.string().optional(),
-      out_interface_list: z.string().optional(),
-      src_mac_address: z.string().optional(),
-      dst_mac_address: z.string().optional(),
-      mac_protocol: z.string().optional(),
+      ...bridgeMatches.schema,
       to_src_mac_address: z.string().optional(),
       to_dst_mac_address: z.string().optional(),
       to_arp_reply_mac_address: z.string().optional(),
+      log: z.boolean().optional(),
+      log_prefix: z.string().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
+      preview: rulePreview,
+      place_before: z.string().optional().describe("Rule ID (*N) or position to insert before"),
     },
     async handler(a, ctx) {
       ctx.info(`Creating bridge NAT rule: chain=${a.chain}, action=${a.action}`);
       const cmd = new Cmd("/interface bridge nat add")
         .set("chain", a.chain)
-        .set("action", a.action)
-        .opt("in-bridge", a.in_bridge)
-        .opt("out-bridge", a.out_bridge)
-        .opt("in-interface", a.in_interface)
-        .opt("out-interface", a.out_interface)
-        .opt("in-interface-list", a.in_interface_list)
-        .opt("out-interface-list", a.out_interface_list)
-        .opt("src-mac-address", a.src_mac_address)
-        .opt("dst-mac-address", a.dst_mac_address)
-        .opt("mac-protocol", a.mac_protocol)
+        .set("action", a.action);
+      bridgeMatches
+        .append(cmd, a)
         .opt("to-src-mac-address", a.to_src_mac_address)
         .opt("to-dst-mac-address", a.to_dst_mac_address)
         .opt("to-arp-reply-mac-address", a.to_arp_reply_mac_address)
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)
-        .build();
-      const result = await executeMikrotikCommand(`:put [${cmd}]`, ctx);
+        .bool("log", a.log)
+        .opt("log-prefix", a.log_prefix);
+      const scope = "/interface bridge nat";
+      const result = await executeRuleCreate(scope, cmd, ctx, a.place_before, a.preview);
       if (looksLikeError(result)) return `Failed to create bridge NAT rule: ${result}`;
-      const newId = parseItemId(result.trim());
-      if (newId) {
-        const detail = await executeMikrotikCommand(
-          `/interface bridge nat print detail where .id=${newId}`,
-          ctx,
-        );
-        return `Bridge NAT rule created successfully (ID: ${newId}):\n\n${detail}`;
-      }
-      const list = await executeMikrotikCommand("/interface bridge nat print detail show-ids", ctx);
-      return `Bridge NAT rule created successfully:\n\n${list}`;
+      if (a.preview) return result;
+      return readCreatedRule(scope, result, "Bridge NAT rule", ctx, a.place_before);
     },
   }),
 
@@ -320,18 +298,12 @@ export const bridgeFirewallTools: ToolModule = [
       rule_id: z.string(),
       chain: z.string().optional(),
       action: z.string().optional(),
-      in_bridge: z.string().optional(),
-      out_bridge: z.string().optional(),
-      in_interface: z.string().optional(),
-      out_interface: z.string().optional(),
-      in_interface_list: z.string().optional(),
-      out_interface_list: z.string().optional(),
-      src_mac_address: z.string().optional(),
-      dst_mac_address: z.string().optional(),
-      mac_protocol: z.string().optional(),
+      ...bridgeMatches.schema,
       to_src_mac_address: z.string().optional(),
       to_dst_mac_address: z.string().optional(),
       to_arp_reply_mac_address: z.string().optional(),
+      log: z.boolean().optional(),
+      log_prefix: z.string().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
       unset: unsetProperties,
@@ -341,22 +313,15 @@ export const bridgeFirewallTools: ToolModule = [
       const id = await resolveNatId(a.rule_id, ctx);
       if (!id) return `Bridge NAT rule '${a.rule_id}' not found.`;
       const base = `/interface bridge nat set ${id}`;
-      const cmd = new Cmd(base)
-        .opt("chain", a.chain)
-        .opt("action", a.action)
-        .opt("in-bridge", a.in_bridge)
-        .opt("out-bridge", a.out_bridge)
-        .opt("in-interface", a.in_interface)
-        .opt("out-interface", a.out_interface)
-        .opt("in-interface-list", a.in_interface_list)
-        .opt("out-interface-list", a.out_interface_list)
-        .opt("src-mac-address", a.src_mac_address)
-        .opt("dst-mac-address", a.dst_mac_address)
-        .opt("mac-protocol", a.mac_protocol)
+      const builder = new Cmd(base).opt("chain", a.chain).opt("action", a.action);
+      const cmd = bridgeMatches
+        .append(builder, a)
         .opt("to-src-mac-address", a.to_src_mac_address)
         .opt("to-dst-mac-address", a.to_dst_mac_address)
         .opt("to-arp-reply-mac-address", a.to_arp_reply_mac_address)
         .opt("comment", a.comment)
+        .bool("log", a.log)
+        .opt("log-prefix", a.log_prefix)
         .bool("disabled", a.disabled)
         .unset(a.unset)
         .build();

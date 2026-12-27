@@ -83,6 +83,7 @@ export const routingGmpTools: ToolModule = [
     operation: "add",
     description:
       "Add a configured local multicast receiver. Use comma-separated groups, interfaces and optional source addresses",
+    bareSwitches: ["exclude"],
     fields: {
       interfaces: z.string().trim().min(1),
       groups: z.string().trim().min(1),
@@ -99,6 +100,7 @@ export const routingGmpTools: ToolModule = [
     operation: "set",
     description:
       "Update a configured local multicast receiver. Use comma-separated groups, interfaces and optional source addresses",
+    bareSwitches: ["exclude"],
     fields: {
       interfaces: z.string().trim().min(1).optional(),
       groups: z.string().trim().min(1).optional(),

@@ -3,6 +3,94 @@
   "title": "update_bgp_connection",
   "type": "object",
   "properties": {
+    "local_ttl": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 255
+    },
+    "remote_allowed_as": {
+      "type": "string",
+      "minLength": 1
+    },
+    "cisco_vpls_nlri_len_fmt": {
+      "type": "string",
+      "enum": ["auto-bits", "auto-bytes", "bits", "bytes"]
+    },
+    "input_accept_communities": {
+      "type": "string",
+      "minLength": 1
+    },
+    "input_accept_ext_communities": {
+      "type": "string",
+      "minLength": 1
+    },
+    "input_accept_large_communities": {
+      "type": "string",
+      "minLength": 1
+    },
+    "input_add_path": {
+      "type": "string",
+      "enum": ["ip", "ipv6", "ip,ipv6", "ipv6,ip"]
+    },
+    "input_affinity": {
+      "type": "string",
+      "enum": ["main", "alone", "remote-as", "instance", "afi", "vrf"]
+    },
+    "input_attr_error_handling": {
+      "type": "string",
+      "enum": ["default", "revised"]
+    },
+    "input_filter_communities": {
+      "type": "string",
+      "minLength": 1
+    },
+    "input_filter_ext_communities": {
+      "type": "string",
+      "minLength": 1
+    },
+    "input_filter_large_communities": {
+      "type": "string",
+      "minLength": 1
+    },
+    "input_filter_nlri": {
+      "type": "string",
+      "minLength": 1
+    },
+    "input_filter_unknown": {
+      "type": "string",
+      "minLength": 1
+    },
+    "output_add_path": {
+      "type": "string",
+      "enum": ["ip", "ipv6", "ip,ipv6", "ipv6,ip"]
+    },
+    "output_affinity": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": ["main", "alone", "remote-as", "instance", "afi", "vrf"]
+        },
+        {
+          "type": "string",
+          "const": "input"
+        }
+      ]
+    },
+    "output_default_prepend": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+    },
+    "output_filter_select": {
+      "type": "string",
+      "minLength": 1
+    },
+    "output_network_blackhole": {
+      "type": "boolean"
+    },
+    "output_no_early_cut": {
+      "type": "boolean"
+    },
     "templates": {
       "type": "string"
     },
@@ -15,14 +103,12 @@
       "minLength": 1
     },
     "input_limit_process_routes_ipv4": {
-      "type": "integer",
-      "exclusiveMinimum": 0,
-      "maximum": 9007199254740991
+      "type": "number",
+      "enum": [10, 100, 1000, 10000, 100000, 1000000, 10000000]
     },
     "input_limit_process_routes_ipv6": {
-      "type": "integer",
-      "exclusiveMinimum": 0,
-      "maximum": 9007199254740991
+      "type": "number",
+      "enum": [10, 100, 1000, 10000, 100000, 1000000, 10000000]
     },
     "remote_ttl": {
       "type": "integer",
@@ -63,7 +149,17 @@
       "maximum": 4294967295
     },
     "local_role": {
-      "type": "string"
+      "type": "string",
+      "enum": [
+        "ibgp",
+        "ibgp-rr",
+        "ebgp",
+        "ebgp-provider",
+        "ebgp-rs",
+        "ebgp-rs-client",
+        "ebgp-customer",
+        "ebgp-peer"
+      ]
     },
     "local_address": {
       "type": "string"

@@ -3,6 +3,32 @@
   "title": "update_vrrp_interface",
   "type": "object",
   "properties": {
+    "arp": {
+      "type": "string",
+      "enum": ["disabled", "enabled", "local-proxy-arp", "proxy-arp", "reply-only"]
+    },
+    "arp_timeout": {
+      "type": "string",
+      "minLength": 1
+    },
+    "v3_checksum_as_v2": {
+      "type": "boolean",
+      "description": "IPv4 VRRPv3 checksum compatibility."
+    },
+    "remote_address": {
+      "type": "string",
+      "format": "ipv4",
+      "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+    },
+    "connection_tracking_mode": {
+      "type": "string",
+      "enum": ["passive-active", "active-active"]
+    },
+    "connection_tracking_port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
     "name": {
       "type": "string",
       "description": "Current VRRP interface name"

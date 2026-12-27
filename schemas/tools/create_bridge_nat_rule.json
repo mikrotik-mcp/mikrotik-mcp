@@ -19,31 +19,348 @@
       "description": "Action: 'src-nat', 'dst-nat', 'redirect', 'accept', 'drop', 'arp-reply', 'mark-packet'"
     },
     "in_bridge": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "out_bridge": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "in_interface": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "out_interface": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "in_interface_list": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "out_interface_list": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
+    },
+    "in_bridge_list": {
+      "type": "string",
+      "minLength": 1
+    },
+    "out_bridge_list": {
+      "type": "string",
+      "minLength": 1
     },
     "src_mac_address": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "dst_mac_address": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "mac_protocol": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1,
+      "description": "For example ip, ipv6, arp, vlan or 802.2"
+    },
+    "ip_protocol": {
+      "type": "string",
+      "minLength": 1
+    },
+    "src_address": {
+      "type": "string",
+      "minLength": 1
+    },
+    "dst_address": {
+      "type": "string",
+      "minLength": 1
+    },
+    "src_address6": {
+      "type": "string",
+      "minLength": 1
+    },
+    "dst_address6": {
+      "type": "string",
+      "minLength": 1
+    },
+    "src_port": {
+      "type": "string",
+      "minLength": 1
+    },
+    "dst_port": {
+      "type": "string",
+      "minLength": 1
+    },
+    "vlan_id": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4094,
+      "description": "IEEE 802.1Q VLAN ID (1–4094)"
+    },
+    "vlan_priority": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 7
+        },
+        {
+          "type": "string",
+          "pattern": "^!?[0-7]$"
+        }
+      ]
+    },
+    "vlan_encap": {
+      "type": "string",
+      "minLength": 1
+    },
+    "packet_mark": {
+      "type": "string",
+      "minLength": 1
+    },
+    "new_packet_mark": {
+      "type": "string",
+      "minLength": 1
+    },
+    "jump_target": {
+      "type": "string",
+      "minLength": 1
+    },
+    "new_priority": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 7
+        },
+        {
+          "type": "string",
+          "const": "from-ingress"
+        }
+      ]
+    },
+    "ingress_priority": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 63
+        },
+        {
+          "type": "string",
+          "pattern": "^!?(?:[0-9]|[1-5][0-9]|6[0-3])$"
+        }
+      ]
+    },
+    "packet_type": {
+      "type": "string",
+      "pattern": "^!?(?:host|broadcast|multicast|other-host)$"
+    },
+    "limit": {
+      "type": "string",
+      "minLength": 1
+    },
+    "passthrough": {
+      "type": "boolean"
+    },
+    "802_3_sap": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        {
+          "type": "string",
+          "minLength": 1
+        }
+      ]
+    },
+    "802_3_type": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        {
+          "type": "string",
+          "minLength": 1
+        }
+      ]
+    },
+    "arp_opcode": {
+      "type": "string",
+      "minLength": 1
+    },
+    "arp_hardware_type": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        {
+          "type": "string",
+          "minLength": 1
+        }
+      ]
+    },
+    "arp_packet_type": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        {
+          "type": "string",
+          "minLength": 1
+        }
+      ]
+    },
+    "arp_src_address": {
+      "type": "string",
+      "minLength": 1
+    },
+    "arp_dst_address": {
+      "type": "string",
+      "minLength": 1
+    },
+    "arp_src_mac_address": {
+      "type": "string",
+      "minLength": 1
+    },
+    "arp_dst_mac_address": {
+      "type": "string",
+      "minLength": 1
+    },
+    "arp_gratuitous": {
+      "type": "boolean"
+    },
+    "stp_type": {
+      "type": "string",
+      "minLength": 1
+    },
+    "stp_flags": {
+      "type": "string",
+      "minLength": 1
+    },
+    "stp_root_priority": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        {
+          "type": "string",
+          "pattern": "^!?\\d{1,5}(?:-\\d{1,5})?$"
+        }
+      ]
+    },
+    "stp_root_address": {
+      "type": "string",
+      "minLength": 1
+    },
+    "stp_root_cost": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        {
+          "type": "string",
+          "pattern": "^!?\\d{1,5}(?:-\\d{1,5})?$"
+        }
+      ]
+    },
+    "stp_sender_priority": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        {
+          "type": "string",
+          "pattern": "^!?\\d{1,5}(?:-\\d{1,5})?$"
+        }
+      ]
+    },
+    "stp_sender_address": {
+      "type": "string",
+      "minLength": 1
+    },
+    "stp_port": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        {
+          "type": "string",
+          "pattern": "^!?\\d{1,5}(?:-\\d{1,5})?$"
+        }
+      ]
+    },
+    "stp_msg_age": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        {
+          "type": "string",
+          "pattern": "^!?\\d{1,5}(?:-\\d{1,5})?$"
+        }
+      ]
+    },
+    "stp_max_age": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        {
+          "type": "string",
+          "pattern": "^!?\\d{1,5}(?:-\\d{1,5})?$"
+        }
+      ]
+    },
+    "stp_hello_time": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        {
+          "type": "string",
+          "pattern": "^!?\\d{1,5}(?:-\\d{1,5})?$"
+        }
+      ]
+    },
+    "stp_forward_delay": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        {
+          "type": "string",
+          "pattern": "^!?\\d{1,5}(?:-\\d{1,5})?$"
+        }
+      ]
+    },
+    "tls_host": {
+      "type": "string",
+      "minLength": 1
     },
     "to_src_mac_address": {
       "type": "string"
@@ -54,12 +371,26 @@
     "to_arp_reply_mac_address": {
       "type": "string"
     },
+    "log": {
+      "type": "boolean"
+    },
+    "log_prefix": {
+      "type": "string"
+    },
     "comment": {
       "type": "string"
     },
     "disabled": {
       "default": false,
       "type": "boolean"
+    },
+    "preview": {
+      "description": "Resolve place_before and show the exact command without adding a rule. On apply, save the returned stable ID for targeted removal.",
+      "type": "boolean"
+    },
+    "place_before": {
+      "description": "Rule ID (*N) or position to insert before",
+      "type": "string"
     }
   },
   "required": ["chain", "action"]

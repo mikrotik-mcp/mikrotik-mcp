@@ -39,18 +39,21 @@ Fetch full detail for a single policy routing rule (`/routing rule`) by its `.id
 
 Add a policy routing rule (`/routing rule add`) to steer matched packets into a specific routing table. Rules are evaluated top-down: `action=lookup` consults `table` then falls through to lower-priority tables on no match; `lookup-only-in-table` stops at that table; `drop`/`unreachable` discard the packet. Match on `src_address` (e.g. `"192.168.10.0/24"`), `dst_address`, `routing_mark`, or incoming `interface`. Use `place_before` with a rule `.id` to control insertion order. Requires RouterOS v7 with the routing package. For static routes in the main or a named table use `add_route`; for IPv6 static routes use `add_ipv6_route`. Returns the new rule's `.id`.
 
-| Parameter      | Required | Definition                                                                                           |
-| -------------- | -------- | ---------------------------------------------------------------------------------------------------- |
-| `action`       | No       | `{"default":"lookup","type":"string","enum":["lookup","lookup-only-in-table","drop","unreachable"]}` |
-| `table`        | No       | Target routing table for lookup actions `{"type":"string"}`                                          |
-| `src_address`  | No       | Source prefix, e.g. "192.168.10.0/24" `{"type":"string"}`                                            |
-| `dst_address`  | No       | Destination prefix `{"type":"string"}`                                                               |
-| `routing_mark` | No       | Match packets carrying this routing-mark `{"type":"string"}`                                         |
-| `interface`    | No       | Match this incoming interface `{"type":"string"}`                                                    |
-| `min_prefix`   | No       | `{"type":"integer","minimum":0,"maximum":128}`                                                       |
-| `comment`      | No       | `{"type":"string"}`                                                                                  |
-| `disabled`     | No       | `{"default":false,"type":"boolean"}`                                                                 |
-| `place_before` | No       | Insert before this rule id to control ordering `{"type":"string"}`                                   |
+| Parameter      | Required | Definition                                                                                                    |
+| -------------- | -------- | ------------------------------------------------------------------------------------------------------------- |
+| `action`       | No       | `{"default":"lookup","type":"string","enum":["lookup","lookup-only-in-table","drop","unreachable","mangle"]}` |
+| `table`        | No       | Target routing table for lookup actions `{"type":"string"}`                                                   |
+| `src_address`  | No       | Source prefix, e.g. "192.168.10.0/24" `{"type":"string"}`                                                     |
+| `dst_address`  | No       | Destination prefix `{"type":"string"}`                                                                        |
+| `routing_mark` | No       | Match packets carrying this routing-mark `{"type":"string"}`                                                  |
+| `interface`    | No       | Match this incoming interface `{"type":"string"}`                                                             |
+| `chain`        | No       | Decision chain. RouterOS defaults to user. `{"type":"string","minLength":1}`                                  |
+| `vrf`          | No       | `{"type":"boolean"}`                                                                                          |
+| `realm`        | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                   |
+| `min_prefix`   | No       | `{"type":"integer","minimum":0,"maximum":128}`                                                                |
+| `comment`      | No       | `{"type":"string"}`                                                                                           |
+| `disabled`     | No       | `{"default":false,"type":"boolean"}`                                                                          |
+| `place_before` | No       | Insert before this rule id to control ordering `{"type":"string"}`                                            |
 
 ## update_routing_rule
 
@@ -62,12 +65,15 @@ Modify an existing policy routing rule (`/routing rule set`) by its `.id` (obtai
 | -------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `unset`        | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
 | `rule_id`      | Yes      | Rule id, e.g. "*3" `{"type":"string"}`                                                                                                                                                                                                                       |
-| `action`       | No       | `{"type":"string","enum":["lookup","lookup-only-in-table","drop","unreachable"]}`                                                                                                                                                                            |
+| `action`       | No       | `{"type":"string","enum":["lookup","lookup-only-in-table","drop","unreachable","mangle"]}`                                                                                                                                                                   |
 | `table`        | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `src_address`  | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `dst_address`  | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `routing_mark` | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `interface`    | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `chain`        | No       | Decision chain. RouterOS defaults to user. `{"type":"string","minLength":1}`                                                                                                                                                                                 |
+| `vrf`          | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `realm`        | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                                                                                                                                  |
 | `min_prefix`   | No       | `{"type":"integer","minimum":0,"maximum":128}`                                                                                                                                                                                                               |
 | `comment`      | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `disabled`     | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |

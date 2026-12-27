@@ -19,6 +19,7 @@ const cases = [
     scope: "/interface bridge filter",
     tools: bridgeFirewallTools,
   },
+  { name: "create_bridge_nat_rule", scope: "/interface bridge nat", tools: bridgeFirewallTools },
   { name: "create_nat_rule", scope: "/ip firewall nat", tools: firewallNatTools },
   { name: "create_mangle_rule", scope: "/ip firewall mangle", tools: firewallMangleTools },
   {

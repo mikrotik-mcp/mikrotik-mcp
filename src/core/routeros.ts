@@ -228,9 +228,20 @@ export class Cmd {
     return this;
   }
 
+  /** A RouterOS switch is a bare token, with ! for an explicit negative. */
+  switch(key: string, value: boolean | undefined): this {
+    if (!/^[a-z][a-z0-9.-]*$/.test(key)) throw new Error("Invalid RouterOS switch name.");
+    if (value !== undefined) this.parts.push(value ? key : `!${key}`);
+    return this;
+  }
+
   /** Append `!key` for each property to unset (RouterOS "no value"). */
-  unset(keys: string[] | undefined | null): this {
-    this.parts.push(...unsetFragments(keys));
+  unset(keys: string[] | undefined | null, aliases?: ReadonlyMap<string, string>): this {
+    for (const key of keys ?? []) {
+      const field = aliases?.get(key.replaceAll("-", "_"));
+      if (field) this.switch(field, false);
+      else this.parts.push(...unsetFragments([key]));
+    }
     return this;
   }
 

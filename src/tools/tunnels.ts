@@ -5,8 +5,9 @@
  * `/interface vxlan`. Each tunnel type exposes the same create/list/get/remove
  * lifecycle and follows the canonical tool-module pattern (see `vlan.ts`).
  */
+import { cliOptions } from "./_cli-options";
 import { z } from "zod";
-import { interfaceName, mtuBytes, portNumber, unsetProperties } from "../core/schema";
+import { interfaceName, mtuBytes, portNumber, unsetProperties, vlanId } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -15,6 +16,22 @@ import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/route
 const DontFragment = z.enum(["inherit", "no"]);
 const Arp = z.enum(["disabled", "enabled", "local-proxy-arp", "proxy-arp", "reply-only"]);
 const VtepsIpVersion = z.enum(["ipv4", "ipv6"]);
+
+const vxlanOptions = cliOptions({
+  "dont-fragment": z.enum(["disabled", "enabled", "auto", "inherit"]),
+  "vtep-vrf": z.string().trim().min(1),
+  ttl: z.union([z.literal("auto"), z.number().int().min(1).max(255)]),
+  learning: z.boolean(),
+  checksum: z.boolean(),
+  "rem-csum": z.enum(["none", "rx", "tx", "both"]),
+  hw: z.boolean(),
+  bridge: z.string().trim().min(1),
+  "bridge-pvid": vlanId(),
+  "arp-accept": z.boolean(),
+  "loop-protect": z.enum(["default", "off", "on"]),
+  "loop-protect-send-interval": z.string().trim().min(1),
+  "loop-protect-disable-time": z.string().trim().min(1),
+});
 
 export const tunnelTools: ToolModule = [
   // ── GRE — `/interface gre` ────────────────────────────────────────────────
@@ -655,6 +672,7 @@ export const tunnelTools: ToolModule = [
       " UDP port defaults to 8472; VNI must match on all participating VTEPs." +
       " Returns the created interface detail including name, VNI, port, and run-time status.",
     inputSchema: {
+      ...vxlanOptions.schema,
       name: interfaceName("Name for the new VXLAN interface, e.g. 'vxlan1'"),
       vni: z.number().int().min(1).max(16777215).describe("VXLAN Network Identifier (VNI)"),
       port: portNumber().default(8472).describe("UDP port (default 8472)"),
@@ -684,7 +702,7 @@ export const tunnelTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Creating VXLAN tunnel: name=${a.name}, vni=${a.vni}`);
-      const cmd = new Cmd("/interface vxlan add")
+      const builder = new Cmd("/interface vxlan add")
         .set("name", a.name)
         .set("vni", a.vni)
         .opt("port", a.port)
@@ -699,8 +717,8 @@ export const tunnelTools: ToolModule = [
         .bool("allow-fast-path", a.allow_fast_path)
         .opt("mtu", a.mtu)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
+        .flag("disabled", a.disabled);
+      const cmd = vxlanOptions.append(builder, a).build();
 
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to create VXLAN tunnel: ${result}`;
@@ -776,6 +794,7 @@ export const tunnelTools: ToolModule = [
       "change VNI, port, local-address, interface, group, MTU, allow-fast-path, max-fdb-size, " +
       "mac-address, arp, comment, or disabled state.",
     inputSchema: {
+      ...vxlanOptions.schema,
       name: z.string().describe("Current name of the VXLAN interface to update"),
       new_name: interfaceName("Optional new name for the VXLAN interface").optional(),
       vni: z.number().int().min(1).max(16777215).optional(),
@@ -796,7 +815,7 @@ export const tunnelTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Updating VXLAN tunnel: name=${a.name}`);
-      const cmd = new Cmd(`/interface vxlan set [find name=${quoted(a.name)}]`)
+      const builder = new Cmd(`/interface vxlan set [find name=${quoted(a.name)}]`)
         .opt("name", a.new_name)
         .opt("vni", a.vni)
         .opt("port", a.port)
@@ -811,9 +830,8 @@ export const tunnelTools: ToolModule = [
         .bool("allow-fast-path", a.allow_fast_path)
         .opt("mtu", a.mtu)
         .opt("comment", a.comment)
-        .bool("disabled", a.disabled)
-        .unset(a.unset)
-        .build();
+        .bool("disabled", a.disabled);
+      const cmd = vxlanOptions.append(builder, a).unset(a.unset).build();
 
       if (cmd === `/interface vxlan set [find name=${quoted(a.name)}]`) {
         return "No updates specified.";

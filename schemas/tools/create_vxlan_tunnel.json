@@ -3,6 +3,64 @@
   "title": "create_vxlan_tunnel",
   "type": "object",
   "properties": {
+    "dont_fragment": {
+      "type": "string",
+      "enum": ["disabled", "enabled", "auto", "inherit"]
+    },
+    "vtep_vrf": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ttl": {
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "auto"
+        },
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 255
+        }
+      ]
+    },
+    "learning": {
+      "type": "boolean"
+    },
+    "checksum": {
+      "type": "boolean"
+    },
+    "rem_csum": {
+      "type": "string",
+      "enum": ["none", "rx", "tx", "both"]
+    },
+    "hw": {
+      "type": "boolean"
+    },
+    "bridge": {
+      "type": "string",
+      "minLength": 1
+    },
+    "bridge_pvid": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4094
+    },
+    "arp_accept": {
+      "type": "boolean"
+    },
+    "loop_protect": {
+      "type": "string",
+      "enum": ["default", "off", "on"]
+    },
+    "loop_protect_send_interval": {
+      "type": "string",
+      "minLength": 1
+    },
+    "loop_protect_disable_time": {
+      "type": "string",
+      "minLength": 1
+    },
     "name": {
       "type": "string",
       "pattern": "^\\S+$",
