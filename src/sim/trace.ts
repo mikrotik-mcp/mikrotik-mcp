@@ -69,7 +69,6 @@ function applyNat(
   chain: "dstnat" | "srcnat",
   result: TraceResult,
 ): void {
-  const rules = model.nat.filter((r) => r.chain === chain && !r.disabled);
   const traversal = traverseChain(model, model.nat, chain, packet, "nat");
 
   // Reuse the filter traversal for MATCHING, then apply the rewrite of whichever
@@ -103,6 +102,19 @@ function applyNat(
   if (chain === "dstnat" && action === "redirect") {
     // Redirect sends the packet to the router itself, which changes the path
     // from forward to input — a detail that decides which filter chain runs.
+    if (toPorts) {
+      const port = Number(toPorts);
+      if (!/^\d+$/.test(toPorts) || !Number.isInteger(port) || port < 1 || port > 65535) {
+        result.unmodelled.push({
+          section: "/ip/firewall/nat",
+          what: "redirect to-ports",
+          line: decided.line,
+          detail: `cannot determine the translated port from '${toPorts}'`,
+        });
+      } else {
+        packet.dstPort = port;
+      }
+    }
     packet.dstAddress = "(router)";
     result.nat.push({
       stage: "dstnat",
@@ -154,7 +166,6 @@ function applyNat(
     line: decided.line,
     detail: "this NAT action's rewrite is not modelled",
   });
-  void rules;
 }
 
 /**
