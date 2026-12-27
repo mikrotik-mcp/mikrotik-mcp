@@ -1,11 +1,25 @@
 /** IP addresses — `/ip address`. */
 import { unsetProperties } from "../core/schema";
+import ipaddr from "ipaddr.js";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
 import { findAddressConflicts } from "../utils/ip-overlap";
+
+const Netmask = z
+  .ipv4()
+  .refine(
+    (mask) =>
+      ipaddr.IPv4.isValid(mask) && ipaddr.IPv4.parse(mask).prefixLengthFromSubnetMask() !== null,
+    "Expected a contiguous IPv4 netmask",
+  );
+function effectiveCidr(address: string, mask?: string) {
+  if (!mask) return address;
+  if (!z.ipv4().safeParse(address).success) return undefined;
+  return `${address}/${ipaddr.IPv4.parse(mask).prefixLengthFromSubnetMask()}`;
+}
 
 export const ipAddressTools: ToolModule = [
   defineTool({
@@ -22,7 +36,11 @@ export const ipAddressTools: ToolModule = [
       " intentionally add an overlapping/secondary address, set `allow_overlap: true`." +
       " Returns the full detail of the new address entry including its `.id`.",
     inputSchema: {
-      address: z.string().describe("Address with CIDR, e.g. '192.168.1.1/24'"),
+      netmask: Netmask.optional(),
+
+      address: z
+        .string()
+        .describe("IPv4 with a separate netmask, or CIDR such as '192.168.1.1/24'"),
       interface: z.string(),
       network: z.string().optional(),
       broadcast: z.string().optional(),
@@ -37,8 +55,11 @@ export const ipAddressTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Adding IP address: address=${a.address}, interface=${a.interface}`);
+      const cidr = effectiveCidr(a.address, a.netmask);
+      if (!cidr)
+        return "Error: Use a plain IPv4 address with netmask, or supply only a CIDR address.";
       if (!a.allow_overlap) {
-        const conflicts = await findAddressConflicts("/ip address", a.address, ctx);
+        const conflicts = await findAddressConflicts("/ip address", cidr, ctx);
         if (conflicts.length > 0) {
           return (
             `Refused: ${a.address} duplicates or overlaps ${conflicts.length} existing` +
@@ -50,6 +71,7 @@ export const ipAddressTools: ToolModule = [
       const cmd = new Cmd("/ip address add")
         .set("address", a.address)
         .set("interface", a.interface)
+        .opt("netmask", a.netmask)
         .opt("network", a.network)
         .opt("broadcast", a.broadcast)
         .opt("comment", a.comment)
@@ -59,7 +81,7 @@ export const ipAddressTools: ToolModule = [
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to add IP address: ${result}`;
       const details = await executeMikrotikCommand(
-        `/ip address print detail where address=${quoted(a.address)}`,
+        `/ip address print detail where address=${quoted(cidr)}`,
         ctx,
       );
       return `IP address added successfully:\n\n${details}`;
@@ -140,6 +162,10 @@ export const ipAddressTools: ToolModule = [
       "recreating it. Accepts either a RouterOS `.id` (e.g. '*1') or the current CIDR address " +
       "(e.g. '192.168.1.1/24'). Change address, interface, network, comment, or disabled state.",
     inputSchema: {
+      broadcast: z.ipv4().optional(),
+
+      netmask: Netmask.optional(),
+
       address_id: z.string().describe("RouterOS .id (e.g. '*1') or current CIDR address"),
       address: z.string().optional().describe("New CIDR address, e.g. '192.168.1.2/24'"),
       interface: z.string().optional().describe("New interface name"),
@@ -150,6 +176,9 @@ export const ipAddressTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Updating IP address: address_id=${a.address_id}`);
+      const cidr = a.address === undefined ? undefined : effectiveCidr(a.address, a.netmask);
+      if (a.address !== undefined && !cidr)
+        return "Error: Use a plain IPv4 address with netmask, or supply only a CIDR address.";
       let byId = true;
       let count = await executeMikrotikCommand(
         `/ip address print count-only where .id=${quoted(a.address_id)}`,
@@ -168,6 +197,8 @@ export const ipAddressTools: ToolModule = [
       const cmd = new Cmd(base)
         .opt("address", a.address)
         .opt("interface", a.interface)
+        .opt("netmask", a.netmask)
+        .opt("broadcast", a.broadcast)
         .opt("network", a.network)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled)
@@ -176,7 +207,10 @@ export const ipAddressTools: ToolModule = [
       if (cmd === base) return "No updates specified.";
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to update IP address: ${result}`;
-      const lookup = a.address ? `address=${quoted(a.address)}` : selector;
+      const updated =
+        cidr ??
+        (a.netmask && !byId ? effectiveCidr(a.address_id.split("/")[0], a.netmask) : undefined);
+      const lookup = updated ? `address=${quoted(updated)}` : selector;
       const details = await executeMikrotikCommand(`/ip address print detail where ${lookup}`, ctx);
       return `IP address updated successfully:\n\n${details}`;
     },

@@ -31,16 +31,17 @@ description: "Scheduled jobs and scripts (`/system scheduler`, `/system script`)
 
 Creates a scheduler entry (`/system scheduler add`) — time-driven automation that runs an inline script or calls a named script at a fixed interval or date/time. Use this to trigger recurring or one-shot tasks without an interactive session. For storing reusable scripts by name use add_script; to reference a stored script set on_event to its name. interval accepts RouterOS duration strings like '00:05:00' (every 5 minutes); '0' means run once. start_time accepts 'startup' or a wall-clock time like '12:00:00'; start_date accepts 'jan/01/2026'. Returns the created entry's detail. To suspend without deleting use disable_scheduler; to re-activate use enable_scheduler.
 
-| Parameter    | Required | Definition                                                                        |
-| ------------ | -------- | --------------------------------------------------------------------------------- |
-| `name`       | Yes      | Name for the scheduler entry `{"type":"string"}`                                  |
-| `on_event`   | Yes      | Script source to run on event (may contain spaces/semicolons) `{"type":"string"}` |
-| `interval`   | No       | Run interval, e.g. '00:05:00' (0 = run once) `{"type":"string"}`                  |
-| `start_time` | No       | Start time, e.g. '12:00:00' or 'startup' `{"type":"string"}`                      |
-| `start_date` | No       | Start date, e.g. 'jan/01/2026' `{"type":"string"}`                                |
-| `policy`     | No       | Permission policy list, e.g. 'read,write,test,policy' `{"type":"string"}`         |
-| `comment`    | No       | `{"type":"string"}`                                                               |
-| `disabled`   | No       | `{"default":false,"type":"boolean"}`                                              |
+| Parameter    | Required | Definition                                                                                                                                                                                                                       |
+| ------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `days`       | No       | Weekdays such as mon,wed,fri, or always or never. Omit for continuous interval scheduling. `{"type":"string","pattern":"^(?:never\|always\|(?:sun\|mon\|tue\|wed\|thu\|fri\|sat)(?:,(?:sun\|mon\|tue\|wed\|thu\|fri\|sat))*)$"}` |
+| `name`       | Yes      | Name for the scheduler entry `{"type":"string"}`                                                                                                                                                                                 |
+| `on_event`   | Yes      | Script source to run on event (may contain spaces/semicolons) `{"type":"string"}`                                                                                                                                                |
+| `interval`   | No       | Run interval, e.g. '00:05:00' (0 = run once) `{"type":"string"}`                                                                                                                                                                 |
+| `start_time` | No       | Start time, e.g. '12:00:00' or 'startup' `{"type":"string"}`                                                                                                                                                                     |
+| `start_date` | No       | Start date, e.g. 'jan/01/2026' `{"type":"string"}`                                                                                                                                                                               |
+| `policy`     | No       | Permission policy list, e.g. 'read,write,test,policy' `{"type":"string"}`                                                                                                                                                        |
+| `comment`    | No       | `{"type":"string"}`                                                                                                                                                                                                              |
+| `disabled`   | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                                                             |
 
 ## list_schedulers
 
@@ -70,6 +71,7 @@ Modifies an existing scheduler entry (`/system scheduler set [find name=...]`) i
 
 | Parameter    | Required | Definition                                                                                                                                                                                                                                                   |
 | ------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `days`       | No       | Weekdays such as mon,wed,fri, or always or never. Omit for continuous interval scheduling. `{"type":"string","pattern":"^(?:never\|always\|(?:sun\|mon\|tue\|wed\|thu\|fri\|sat)(?:,(?:sun\|mon\|tue\|wed\|thu\|fri\|sat))*)$"}`                             |
 | `unset`      | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
 | `name`       | Yes      | Current name of the scheduler entry to update `{"type":"string"}`                                                                                                                                                                                            |
 | `new_name`   | No       | New name if renaming the scheduler entry `{"type":"string"}`                                                                                                                                                                                                 |

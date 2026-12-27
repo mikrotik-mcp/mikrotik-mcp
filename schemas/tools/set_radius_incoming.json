@@ -3,6 +3,10 @@
   "title": "set_radius_incoming",
   "type": "object",
   "properties": {
+    "vrf": {
+      "type": "string",
+      "minLength": 1
+    },
     "accept": {
       "description": "Whether to accept incoming CoA requests",
       "type": "boolean"

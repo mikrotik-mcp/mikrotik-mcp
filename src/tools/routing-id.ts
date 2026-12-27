@@ -85,6 +85,8 @@ export const routingIdTools: ToolModule = [
       "Requires RouterOS v7 with the routing package. " +
       "Returns the created instance's full detail.",
     inputSchema: {
+      select_from_vrf: z.string().trim().min(1).optional(),
+
       name: z.string().describe("Unique instance name, referenced by OSPF/BGP"),
       id: z.string().optional().describe("Fixed router-id as an IPv4 address, e.g. '10.0.0.1'"),
       select_dynamic_id: z
@@ -99,6 +101,7 @@ export const routingIdTools: ToolModule = [
       const cmd = new Cmd("/routing id add")
         .set("name", a.name)
         .opt("id", a.id)
+        .opt("select-from-vrf", a.select_from_vrf)
         .opt("select-dynamic-id", a.select_dynamic_id)
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)
@@ -129,6 +132,7 @@ export const routingIdTools: ToolModule = [
       "For updating IPv4 routes use `update_route`; for policy routing rules use `update_routing_rule`. " +
       "Returns the updated instance's full detail.",
     inputSchema: {
+      select_from_vrf: z.string().trim().min(1).optional(),
       unset: unsetProperties,
       name: z.string().describe("Existing Router-ID instance name"),
       id: z.string().optional().describe('IPv4 router-id, or "" to clear'),
@@ -139,7 +143,7 @@ export const routingIdTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info(`Updating routing ID: ${a.name}`);
       const base = `/routing id set [find name=${quoted(a.name)}]`;
-      const cmd = new Cmd(base);
+      const cmd = new Cmd(base).opt("select-from-vrf", a.select_from_vrf);
       if (a.id !== undefined) cmd.raw(a.id === "" ? "!id" : `id=${quoteValue(a.id)}`);
       if (a.select_dynamic_id !== undefined) {
         cmd.raw(

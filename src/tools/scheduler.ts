@@ -21,6 +21,16 @@ export const schedulerTools: ToolModule = [
       "start_time accepts 'startup' or a wall-clock time like '12:00:00'; start_date accepts 'jan/01/2026'. " +
       "Returns the created entry's detail. To suspend without deleting use disable_scheduler; to re-activate use enable_scheduler.",
     inputSchema: {
+      days: z
+        .string()
+        .regex(
+          /^(?:never|always|(?:sun|mon|tue|wed|thu|fri|sat)(?:,(?:sun|mon|tue|wed|thu|fri|sat))*)$/,
+        )
+        .describe(
+          "Weekdays such as mon,wed,fri, or always or never. Omit for continuous interval scheduling.",
+        )
+        .optional(),
+
       name: z.string().describe("Name for the scheduler entry"),
       on_event: z
         .string()
@@ -43,6 +53,7 @@ export const schedulerTools: ToolModule = [
         .opt("interval", a.interval)
         .opt("start-time", a.start_time)
         .opt("start-date", a.start_date)
+        .opt("days", a.days)
         .opt("policy", a.policy)
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)
@@ -118,6 +129,16 @@ export const schedulerTools: ToolModule = [
       "Targets the entry by its current `name`; supply `new_name` to rename it. Any combination of `on_event`, `interval`, `start_time`, `start_date`, `policy`, `comment`, or `disabled` can be updated. " +
       "To inspect the current entry first use get_scheduler. To update a stored script in `/system script` use update_script.",
     inputSchema: {
+      days: z
+        .string()
+        .regex(
+          /^(?:never|always|(?:sun|mon|tue|wed|thu|fri|sat)(?:,(?:sun|mon|tue|wed|thu|fri|sat))*)$/,
+        )
+        .describe(
+          "Weekdays such as mon,wed,fri, or always or never. Omit for continuous interval scheduling.",
+        )
+        .optional(),
+
       unset: unsetProperties,
       name: z.string().describe("Current name of the scheduler entry to update"),
       new_name: z.string().optional().describe("New name if renaming the scheduler entry"),
@@ -155,6 +176,7 @@ export const schedulerTools: ToolModule = [
         .opt("interval", a.interval)
         .opt("start-time", a.start_time)
         .opt("start-date", a.start_date)
+        .opt("days", a.days)
         .opt("policy", a.policy)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled)

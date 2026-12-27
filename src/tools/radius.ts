@@ -22,6 +22,9 @@ export const radiusTools: ToolModule = [
       ' `timeout` is a RouterOS duration string, e.g. `"300ms"`;' +
       " default authentication port is 1812 and accounting port is 1813.",
     inputSchema: {
+      radsec_timeout: z.string().trim().min(1).optional(),
+      require_message_auth: z.enum(["no", "yes-for-request-resp"]).optional(),
+
       address: z.string().describe("RADIUS server IP address or hostname"),
       secret: z.string().describe("Shared secret used with the RADIUS server"),
       service: z
@@ -57,6 +60,8 @@ export const radiusTools: ToolModule = [
         .set("service", a.service)
         .opt("authentication-port", a.authentication_port)
         .opt("accounting-port", a.accounting_port)
+        .opt("radsec-timeout", a.radsec_timeout)
+        .opt("require-message-auth", a.require_message_auth)
         .opt("timeout", a.timeout)
         .opt("src-address", a.src_address)
         .opt("realm", a.realm)
@@ -146,6 +151,9 @@ export const radiusTools: ToolModule = [
       " redacted. To create a new entry use `add_radius_server`; to toggle enabled state only" +
       " use `enable_radius_server` or `disable_radius_server`.",
     inputSchema: {
+      radsec_timeout: z.string().trim().min(1).optional(),
+      require_message_auth: z.enum(["no", "yes-for-request-resp"]).optional(),
+
       unset: unsetProperties,
       radius_id: z.string().describe("RADIUS entry internal .id, e.g. '*1'"),
       address: z.string().optional(),
@@ -181,6 +189,8 @@ export const radiusTools: ToolModule = [
         .opt("service", a.service)
         .opt("authentication-port", a.authentication_port)
         .opt("accounting-port", a.accounting_port)
+        .opt("radsec-timeout", a.radsec_timeout)
+        .opt("require-message-auth", a.require_message_auth)
         .opt("timeout", a.timeout)
         .opt("src-address", a.src_address)
         .opt("realm", a.realm)
@@ -317,6 +327,8 @@ export const radiusTools: ToolModule = [
       " port (default 3799). This is a router-wide singleton; no `radius_id` is needed." +
       " To read current CoA settings use `get_radius_incoming`.",
     inputSchema: {
+      vrf: z.string().trim().min(1).optional(),
+
       accept: z.boolean().optional().describe("Whether to accept incoming CoA requests"),
       port: portNumber().optional().describe("UDP port to listen on for CoA requests"),
     },
@@ -324,6 +336,7 @@ export const radiusTools: ToolModule = [
       ctx.info("Setting RADIUS incoming (CoA) settings");
       const cmd = new Cmd("/radius incoming set")
         .bool("accept", a.accept)
+        .opt("vrf", a.vrf)
         .opt("port", a.port)
         .build();
 

@@ -3,6 +3,10 @@
   "title": "update_email_settings",
   "type": "object",
   "properties": {
+    "certificate_verification": {
+      "type": "string",
+      "enum": ["no", "yes", "yes-without-crl"]
+    },
     "server": {
       "description": "SMTP server hostname or IP",
       "type": "string"

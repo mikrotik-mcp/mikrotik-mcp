@@ -3,6 +3,10 @@
   "title": "set_note",
   "type": "object",
   "properties": {
+    "show_at_cli_login": {
+      "description": "Expose the note to unauthenticated clients before the Telnet login prompt. Never include secrets.",
+      "type": "boolean"
+    },
     "note": {
       "description": "The note text to display",
       "type": "string"

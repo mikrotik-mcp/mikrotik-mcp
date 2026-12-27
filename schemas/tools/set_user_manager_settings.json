@@ -3,6 +3,10 @@
   "title": "set_user_manager_settings",
   "type": "object",
   "properties": {
+    "require_message_auth": {
+      "type": "string",
+      "enum": ["no", "yes-access-request"]
+    },
     "enabled": {
       "description": "Enable or disable the User Manager server",
       "type": "boolean"

@@ -33,6 +33,7 @@ Adds a simple-queue graphing rule (`/tool graphing queue add`) so the device rec
 
 | Parameter       | Required | Definition                                                          |
 | --------------- | -------- | ------------------------------------------------------------------- |
+| `allow_target`  | No       | `{"type":"boolean"}`                                                |
 | `simple_queue`  | No       | Simple queue to graph, or 'all' `{"default":"all","type":"string"}` |
 | `allow_address` | No       | `{"type":"string"}`                                                 |
 | `store_on_disk` | No       | `{"type":"boolean"}`                                                |

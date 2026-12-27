@@ -3,6 +3,13 @@
   "title": "add_system_ups",
   "type": "object",
   "properties": {
+    "check_capabilities": {
+      "type": "boolean"
+    },
+    "alarm_setting": {
+      "type": "string",
+      "enum": ["immediate", "delayed", "low-battery", "none"]
+    },
     "name": {
       "type": "string"
     },

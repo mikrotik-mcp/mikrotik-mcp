@@ -40,6 +40,7 @@ Creates a new Router-ID instance (`/routing id add`) that assigns a stable 32-bi
 
 | Parameter           | Required | Definition                                                                                  |
 | ------------------- | -------- | ------------------------------------------------------------------------------------------- |
+| `select_from_vrf`   | No       | `{"type":"string","minLength":1}`                                                           |
 | `name`              | Yes      | Unique instance name, referenced by OSPF/BGP `{"type":"string"}`                            |
 | `id`                | No       | Fixed router-id as an IPv4 address, e.g. '10.0.0.1' `{"type":"string"}`                     |
 | `select_dynamic_id` | No       | Interface/loopback name to auto-derive the id from when `id` is omitted `{"type":"string"}` |
@@ -54,6 +55,7 @@ Modifies an existing Router-ID instance (`/routing id set [find name=...]`). Sup
 
 | Parameter           | Required | Definition                                                                                                                                                                                                                                                   |
 | ------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `select_from_vrf`   | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
 | `unset`             | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
 | `name`              | Yes      | Existing Router-ID instance name `{"type":"string"}`                                                                                                                                                                                                         |
 | `id`                | No       | IPv4 router-id, or "" to clear `{"type":"string"}`                                                                                                                                                                                                           |

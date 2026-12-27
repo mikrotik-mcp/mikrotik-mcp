@@ -3,6 +3,16 @@
   "title": "update_sms_settings",
   "type": "object",
   "properties": {
+    "polling": {
+      "type": "boolean"
+    },
+    "remove_sent_sms_after_send": {
+      "type": "boolean"
+    },
+    "sms_storage": {
+      "type": "string",
+      "enum": ["modem", "sim"]
+    },
     "port": {
       "description": "LTE/modem port, e.g. 'lte1'",
       "type": "string"

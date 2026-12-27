@@ -22,23 +22,25 @@ description: "RADIUS client servers, incoming CoA, counters (`/radius`)."
 
 Adds a RADIUS server entry (`/radius add`) — configures the router as a RADIUS client that authenticates PPP users, hotspot clients, wireless stations, DHCP leases, login sessions, IPsec peers, or dot1x supplicants against an external RADIUS server. For listing existing entries use `list_radius_servers`. Returns the created entry's detail with the shared secret redacted. `service` is a comma-separated list, e.g. `"login,ppp,hotspot,wireless,dhcp,ipsec,dot1x"`; `timeout` is a RouterOS duration string, e.g. `"300ms"`; default authentication port is 1812 and accounting port is 1813.
 
-| Parameter             | Required | Definition                                                                                            |
-| --------------------- | -------- | ----------------------------------------------------------------------------------------------------- |
-| `address`             | Yes      | RADIUS server IP address or hostname `{"type":"string"}`                                              |
-| `secret`              | Yes      | Shared secret used with the RADIUS server `{"type":"string"}`                                         |
-| `service`             | Yes      | Comma-separated services, e.g. "login,ppp,hotspot,wireless,dhcp,ipsec,dot1x" `{"type":"string"}`      |
-| `authentication_port` | No       | `{"default":1812,"type":"integer","minimum":1,"maximum":65535}`                                       |
-| `accounting_port`     | No       | `{"default":1813,"type":"integer","minimum":1,"maximum":65535}`                                       |
-| `timeout`             | No       | Request timeout, e.g. "300ms" `{"type":"string"}`                                                     |
-| `src_address`         | No       | `{"type":"string"}`                                                                                   |
-| `realm`               | No       | `{"type":"string"}`                                                                                   |
-| `called_id`           | No       | `{"type":"string"}`                                                                                   |
-| `domain`              | No       | `{"type":"string"}`                                                                                   |
-| `protocol`            | No       | Transport protocol used to reach the server (default udp) `{"type":"string","enum":["udp","radsec"]}` |
-| `certificate`         | No       | Certificate name to present when protocol is radsec `{"type":"string"}`                               |
-| `accounting_backup`   | No       | Mark this entry as a backup accounting server `{"default":false,"type":"boolean"}`                    |
-| `comment`             | No       | `{"type":"string"}`                                                                                   |
-| `disabled`            | No       | `{"default":false,"type":"boolean"}`                                                                  |
+| Parameter              | Required | Definition                                                                                            |
+| ---------------------- | -------- | ----------------------------------------------------------------------------------------------------- |
+| `radsec_timeout`       | No       | `{"type":"string","minLength":1}`                                                                     |
+| `require_message_auth` | No       | `{"type":"string","enum":["no","yes-for-request-resp"]}`                                              |
+| `address`              | Yes      | RADIUS server IP address or hostname `{"type":"string"}`                                              |
+| `secret`               | Yes      | Shared secret used with the RADIUS server `{"type":"string"}`                                         |
+| `service`              | Yes      | Comma-separated services, e.g. "login,ppp,hotspot,wireless,dhcp,ipsec,dot1x" `{"type":"string"}`      |
+| `authentication_port`  | No       | `{"default":1812,"type":"integer","minimum":1,"maximum":65535}`                                       |
+| `accounting_port`      | No       | `{"default":1813,"type":"integer","minimum":1,"maximum":65535}`                                       |
+| `timeout`              | No       | Request timeout, e.g. "300ms" `{"type":"string"}`                                                     |
+| `src_address`          | No       | `{"type":"string"}`                                                                                   |
+| `realm`                | No       | `{"type":"string"}`                                                                                   |
+| `called_id`            | No       | `{"type":"string"}`                                                                                   |
+| `domain`               | No       | `{"type":"string"}`                                                                                   |
+| `protocol`             | No       | Transport protocol used to reach the server (default udp) `{"type":"string","enum":["udp","radsec"]}` |
+| `certificate`          | No       | Certificate name to present when protocol is radsec `{"type":"string"}`                               |
+| `accounting_backup`    | No       | Mark this entry as a backup accounting server `{"default":false,"type":"boolean"}`                    |
+| `comment`              | No       | `{"type":"string"}`                                                                                   |
+| `disabled`             | No       | `{"default":false,"type":"boolean"}`                                                                  |
 
 ## list_radius_servers
 
@@ -67,25 +69,27 @@ Retrieves full detail of a single RADIUS server entry (`/radius print detail whe
 
 Updates one or more fields on an existing RADIUS server entry (`/radius set <id>`) — use to change the address, shared secret, services, ports, timeout, realm, or enabled state without recreating the entry. The `radius_id` is the `.id` returned by `list_radius_servers`. Returns the updated entry's full detail with the shared secret redacted. To create a new entry use `add_radius_server`; to toggle enabled state only use `enable_radius_server` or `disable_radius_server`.
 
-| Parameter             | Required | Definition                                                                                                                                                                                                                                                   |
-| --------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `unset`               | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
-| `radius_id`           | Yes      | RADIUS entry internal .id, e.g. '*1' `{"type":"string"}`                                                                                                                                                                                                     |
-| `address`             | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `secret`              | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `service`             | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `authentication_port` | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                                                                                                             |
-| `accounting_port`     | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                                                                                                             |
-| `timeout`             | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `src_address`         | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `realm`               | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `called_id`           | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `domain`              | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `protocol`            | No       | Transport protocol used to reach the server (default udp) `{"type":"string","enum":["udp","radsec"]}`                                                                                                                                                        |
-| `certificate`         | No       | Certificate name to present when protocol is radsec `{"type":"string"}`                                                                                                                                                                                      |
-| `accounting_backup`   | No       | Mark this entry as a backup accounting server `{"type":"boolean"}`                                                                                                                                                                                           |
-| `comment`             | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `disabled`            | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| Parameter              | Required | Definition                                                                                                                                                                                                                                                   |
+| ---------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `radsec_timeout`       | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `require_message_auth` | No       | `{"type":"string","enum":["no","yes-for-request-resp"]}`                                                                                                                                                                                                     |
+| `unset`                | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
+| `radius_id`            | Yes      | RADIUS entry internal .id, e.g. '*1' `{"type":"string"}`                                                                                                                                                                                                     |
+| `address`              | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `secret`               | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `service`              | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `authentication_port`  | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                                                                                                             |
+| `accounting_port`      | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                                                                                                             |
+| `timeout`              | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `src_address`          | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `realm`                | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `called_id`            | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `domain`               | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `protocol`             | No       | Transport protocol used to reach the server (default udp) `{"type":"string","enum":["udp","radsec"]}`                                                                                                                                                        |
+| `certificate`          | No       | Certificate name to present when protocol is radsec `{"type":"string"}`                                                                                                                                                                                      |
+| `accounting_backup`    | No       | Mark this entry as a backup accounting server `{"type":"boolean"}`                                                                                                                                                                                           |
+| `comment`              | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `disabled`             | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 
 ## remove_radius_server
 
@@ -133,6 +137,7 @@ Configures the global RADIUS Change of Authorization (CoA) listener (`/radius in
 
 | Parameter | Required | Definition                                                                              |
 | --------- | -------- | --------------------------------------------------------------------------------------- |
+| `vrf`     | No       | `{"type":"string","minLength":1}`                                                       |
 | `accept`  | No       | Whether to accept incoming CoA requests `{"type":"boolean"}`                            |
 | `port`    | No       | UDP port to listen on for CoA requests `{"type":"integer","minimum":1,"maximum":65535}` |
 

@@ -3,6 +3,10 @@
   "title": "add_routing_id",
   "type": "object",
   "properties": {
+    "select_from_vrf": {
+      "type": "string",
+      "minLength": 1
+    },
     "name": {
       "type": "string",
       "description": "Unique instance name, referenced by OSPF/BGP"

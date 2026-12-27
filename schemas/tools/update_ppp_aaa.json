@@ -3,6 +3,9 @@
   "title": "update_ppp_aaa",
   "type": "object",
   "properties": {
+    "enable_ipv6_accounting": {
+      "type": "boolean"
+    },
     "use_radius": {
       "description": "Authenticate PPP users against RADIUS / User Manager",
       "type": "boolean"

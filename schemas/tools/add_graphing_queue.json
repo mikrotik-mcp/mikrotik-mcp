@@ -3,6 +3,9 @@
   "title": "add_graphing_queue",
   "type": "object",
   "properties": {
+    "allow_target": {
+      "type": "boolean"
+    },
     "simple_queue": {
       "default": "all",
       "description": "Simple queue to graph, or 'all'",

@@ -3,6 +3,11 @@
   "title": "create_scheduler",
   "type": "object",
   "properties": {
+    "days": {
+      "type": "string",
+      "pattern": "^(?:never|always|(?:sun|mon|tue|wed|thu|fri|sat)(?:,(?:sun|mon|tue|wed|thu|fri|sat))*)$",
+      "description": "Weekdays such as mon,wed,fri, or always or never. Omit for continuous interval scheduling."
+    },
     "name": {
       "type": "string",
       "description": "Name for the scheduler entry"

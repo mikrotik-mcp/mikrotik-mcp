@@ -34,14 +34,16 @@ description: "Users, groups, active sessions and SSH keys (`/user`)."
 
 Create a local user account (`/user add`) — grants interactive access to the router via SSH, Winbox, web, telnet, or API. The `group` parameter (default: `read`) sets permissions; built-in groups are `read`, `write`, `full`; use `add_user_group` to create custom groups. Use `address` to restrict login to a specific IP/subnet. For PPP/dial-in credentials use `create_ppp_secret` instead. Returns the created account's full detail including its `.id`.
 
-| Parameter  | Required | Definition                           |
-| ---------- | -------- | ------------------------------------ |
-| `name`     | Yes      | `{"type":"string"}`                  |
-| `password` | Yes      | `{"type":"string"}`                  |
-| `group`    | No       | `{"default":"read","type":"string"}` |
-| `address`  | No       | `{"type":"string"}`                  |
-| `comment`  | No       | `{"type":"string"}`                  |
-| `disabled` | No       | `{"default":false,"type":"boolean"}` |
+| Parameter            | Required | Definition                                                |
+| -------------------- | -------- | --------------------------------------------------------- |
+| `inactivity_policy`  | No       | `{"type":"string","enum":["none","logout","lockscreen"]}` |
+| `inactivity_timeout` | No       | `{"type":"string"}`                                       |
+| `name`               | Yes      | `{"type":"string"}`                                       |
+| `password`           | Yes      | `{"type":"string"}`                                       |
+| `group`              | No       | `{"default":"read","type":"string"}`                      |
+| `address`            | No       | `{"type":"string"}`                                       |
+| `comment`            | No       | `{"type":"string"}`                                       |
+| `disabled`           | No       | `{"default":false,"type":"boolean"}`                      |
 
 ## list_users
 
@@ -72,15 +74,17 @@ Fetch full detail for a single local user account (`/user print detail where nam
 
 Modify a local user account (`/user set [find name=...]`). Can change login name (`new_name`), `password`, `group`, allowed source `address` (pass empty string to remove address restriction), `comment`, or `disabled` state. For toggling enabled/disabled state only, prefer `enable_user` or `disable_user`. Returns the updated user detail with passwords redacted.
 
-| Parameter  | Required | Definition           |
-| ---------- | -------- | -------------------- |
-| `name`     | Yes      | `{"type":"string"}`  |
-| `new_name` | No       | `{"type":"string"}`  |
-| `password` | No       | `{"type":"string"}`  |
-| `group`    | No       | `{"type":"string"}`  |
-| `address`  | No       | `{"type":"string"}`  |
-| `comment`  | No       | `{"type":"string"}`  |
-| `disabled` | No       | `{"type":"boolean"}` |
+| Parameter            | Required | Definition                                                |
+| -------------------- | -------- | --------------------------------------------------------- |
+| `inactivity_policy`  | No       | `{"type":"string","enum":["none","logout","lockscreen"]}` |
+| `inactivity_timeout` | No       | `{"type":"string"}`                                       |
+| `name`               | Yes      | `{"type":"string"}`                                       |
+| `new_name`           | No       | `{"type":"string"}`                                       |
+| `password`           | No       | `{"type":"string"}`                                       |
+| `group`              | No       | `{"type":"string"}`                                       |
+| `address`            | No       | `{"type":"string"}`                                       |
+| `comment`            | No       | `{"type":"string"}`                                       |
+| `disabled`           | No       | `{"type":"boolean"}`                                      |
 
 ## remove_user
 

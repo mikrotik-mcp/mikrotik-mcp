@@ -27,6 +27,8 @@ export const pppTools: ToolModule = [
       "For managing VPN user credentials themselves use create_ppp_secret. " +
       "Returns the created profile's full detail including all fields. Rate-limit format example: '10M/10M'.",
     inputSchema: {
+      use_upnp: z.enum(["default", "no", "yes"]).optional(),
+
       interface_list: z.string().trim().min(1).optional(),
       bridge_port_vid: z.number().int().min(1).max(4094).optional(),
       bridge_port_trusted: z.boolean().optional(),
@@ -78,6 +80,7 @@ export const pppTools: ToolModule = [
         .opt("local-address", a.local_address)
         .opt("remote-address", a.remote_address)
         .opt("dns-server", a.dns_server)
+        .opt("use-upnp", a.use_upnp)
         .opt("wins-server", a.wins_server)
         .opt("address-list", a.address_list)
         .opt("incoming-filter", a.incoming_filter)
@@ -190,6 +193,8 @@ export const pppTools: ToolModule = [
       "For updating VPN user credentials use update_ppp_secret instead. " +
       "Returns the profile's updated detail after the change.",
     inputSchema: {
+      use_upnp: z.enum(["default", "no", "yes"]).optional(),
+
       interface_list: z.string().trim().min(1).optional(),
       bridge_port_vid: z.number().int().min(1).max(4094).optional(),
       bridge_port_trusted: z.boolean().optional(),
@@ -243,6 +248,7 @@ export const pppTools: ToolModule = [
         .opt("local-address", a.local_address)
         .opt("remote-address", a.remote_address)
         .opt("dns-server", a.dns_server)
+        .opt("use-upnp", a.use_upnp)
         .opt("wins-server", a.wins_server)
         .opt("address-list", a.address_list)
         .opt("incoming-filter", a.incoming_filter)
@@ -331,6 +337,9 @@ export const pppTools: ToolModule = [
       "For connection template settings shared across users use create_ppp_profile. " +
       "Returns the created secret's detail (password redacted in output).",
     inputSchema: {
+      ipv6_routes: z.string().trim().min(1).optional(),
+      remote_ipv6_prefix: z.cidrv6().optional(),
+
       name: z.string().describe("Username for the secret"),
       password: z.string().describe("Password for the secret"),
       service: Service.default("any").describe("Service this secret applies to"),
@@ -363,6 +372,8 @@ export const pppTools: ToolModule = [
         .opt("profile", a.profile)
         .opt("local-address", a.local_address)
         .opt("remote-address", a.remote_address)
+        .opt("ipv6-routes", a.ipv6_routes)
+        .opt("remote-ipv6-prefix", a.remote_ipv6_prefix)
         .opt("routes", a.routes)
         .opt("caller-id", a.caller_id)
         .opt("limit-bytes-in", a.limit_bytes_in)
@@ -443,6 +454,9 @@ export const pppTools: ToolModule = [
       "For updating connection templates (rate-limit, encryption, DNS) use update_ppp_profile instead. " +
       "Password is redacted in the returned output. Returns the account's updated detail after the change.",
     inputSchema: {
+      ipv6_routes: z.string().trim().min(1).optional(),
+      remote_ipv6_prefix: z.cidrv6().optional(),
+
       unset: unsetProperties,
       name: z.string().describe("Current username of the secret to update"),
       new_name: z.string().optional(),
@@ -477,6 +491,8 @@ export const pppTools: ToolModule = [
         .opt("profile", a.profile)
         .opt("local-address", a.local_address)
         .opt("remote-address", a.remote_address)
+        .opt("ipv6-routes", a.ipv6_routes)
+        .opt("remote-ipv6-prefix", a.remote_ipv6_prefix)
         .opt("routes", a.routes)
         .opt("caller-id", a.caller_id)
         .opt("limit-bytes-in", a.limit_bytes_in)
@@ -592,6 +608,8 @@ export const pppTools: ToolModule = [
       "(`use_radius`), accounting (`accounting`), `interim_update` interval, and " +
       "`use_circuit_id_in_nas_port_id`. Read current state first with get_ppp_aaa.",
     inputSchema: {
+      enable_ipv6_accounting: z.boolean().optional(),
+
       use_radius: z
         .boolean()
         .optional()
@@ -614,6 +632,7 @@ export const pppTools: ToolModule = [
       const cmd = new Cmd("/ppp aaa set")
         .bool("use-radius", a.use_radius)
         .bool("accounting", a.accounting)
+        .bool("enable-ipv6-accounting", a.enable_ipv6_accounting)
         .opt("interim-update", a.interim_update)
         .bool("use-circuit-id-in-nas-port-id", a.use_circuit_id_in_nas_port_id)
         .build();

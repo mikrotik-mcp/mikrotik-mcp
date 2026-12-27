@@ -17,6 +17,7 @@ const SENSITIVE_KEYS = [
   "password",
   "otp-secret",
   "pin",
+  "sim-pin",
   "shared-secret",
   "ipsec-secret",
   "tcp-md5-key",
@@ -61,5 +62,7 @@ const REDACT_RE = new RegExp(
 
 export function redactSecrets(text: string): string {
   if (text.includes(":local dohResult [/tool fetch ")) return "/tool fetch [DoH request omitted]";
-  return text.replace(REDACT_RE, '$1="***"');
+  return text
+    .replace(REDACT_RE, '$1="***"')
+    .replace(/^([ \t]*(?:secret|sim-pin|pin|password):)[ \t]*[^\r\n]*/gm, "$1 ***");
 }

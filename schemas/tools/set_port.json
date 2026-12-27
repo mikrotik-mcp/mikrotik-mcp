@@ -3,6 +3,19 @@
   "title": "set_port",
   "type": "object",
   "properties": {
+    "latency_timer": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "rts": {
+      "type": "string",
+      "enum": ["off", "on"]
+    },
+    "dtr": {
+      "type": "string",
+      "enum": ["off", "on"]
+    },
     "name": {
       "type": "string",
       "description": "Serial port name to update"

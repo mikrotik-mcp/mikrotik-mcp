@@ -3,6 +3,18 @@
   "title": "add_user_manager_profile_limitation",
   "type": "object",
   "properties": {
+    "from_time": {
+      "type": "string",
+      "minLength": 1
+    },
+    "till_time": {
+      "type": "string",
+      "minLength": 1
+    },
+    "weekdays": {
+      "type": "string",
+      "pattern": "^(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)(?:,(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday))*$"
+    },
     "profile": {
       "type": "string",
       "minLength": 1

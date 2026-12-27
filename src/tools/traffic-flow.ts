@@ -236,6 +236,8 @@ export const trafficFlowTools: ToolModule = [
       "`dst_address` continuously, so point it somewhere you control. " +
       "Start the local receiver first with start_flow_collector, or the exports go nowhere.",
     inputSchema: {
+      src_address: z.union([z.ipv4(), z.ipv6()]).optional(),
+
       dst_address: z
         .string()
         .describe("Collector IP — the address of this MCP host as the router sees it"),
@@ -258,6 +260,7 @@ export const trafficFlowTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info(`Adding traffic-flow target ${a.dst_address}:${a.port} (v${a.version})`);
       const cmd = new Cmd("/ip traffic-flow target add")
+        .opt("src-address", a.src_address)
         .set("dst-address", a.dst_address)
         .set("port", a.port)
         .set("version", a.version)

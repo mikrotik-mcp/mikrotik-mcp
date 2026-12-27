@@ -3,6 +3,14 @@
   "title": "set_ntp_server",
   "type": "object",
   "properties": {
+    "auth_key": {
+      "type": "string",
+      "minLength": 1
+    },
+    "vrf": {
+      "type": "string",
+      "minLength": 1
+    },
     "enabled": {
       "description": "Enable or disable the NTP server",
       "type": "boolean"

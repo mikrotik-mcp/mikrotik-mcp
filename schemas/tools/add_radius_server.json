@@ -3,6 +3,14 @@
   "title": "add_radius_server",
   "type": "object",
   "properties": {
+    "radsec_timeout": {
+      "type": "string",
+      "minLength": 1
+    },
+    "require_message_auth": {
+      "type": "string",
+      "enum": ["no", "yes-for-request-resp"]
+    },
     "address": {
       "type": "string",
       "description": "RADIUS server IP address or hostname"

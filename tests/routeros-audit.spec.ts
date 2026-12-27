@@ -1331,3 +1331,69 @@ test("LTE validates passthrough sizes and preserves leading zeroes of operator c
   expect(issued()).toContain("sms-read=no");
   expect(result).not.toContain("4321");
 });
+
+test("dotted netmasks participate in overlap checks and CIDR read-back", async () => {
+  const base = { address: "192.0.2.7", interface: "lan", netmask: "255.255.255.0" };
+  expect(() => parse("add_ip_address", { ...base, netmask: "255.0.255.0" })).toThrow();
+  await run("add_ip_address", { ...base, address: "192.0.2.7/25" });
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0 address=192.0.2.129/25 interface=other");
+  expect(await run("add_ip_address", base)).toContain("overlap");
+  expect(issued()).not.toContain("/ip address add");
+  await run("add_ip_address", base);
+  expect(issued()).toContain("netmask=255.255.255.0");
+  expect(issued()).toContain('print detail where address="192.0.2.7/24"');
+});
+
+test("RouterOS and User Manager use distinct weekday lists", async () => {
+  expect(() => parse("update_scheduler", { name: "daily", days: "monday" })).toThrow();
+  expect(() => parse("update_scheduler", { name: "daily", days: "never,tue" })).toThrow();
+  await run("update_scheduler", { name: "daily", days: "mon,wed,fri" });
+  expect(issued()).toContain("days=mon,wed,fri");
+  const pair = { profile: "lab", limitation: "day" };
+  expect(() =>
+    parse("add_user_manager_profile_limitation", { ...pair, weekdays: "mon" }),
+  ).toThrow();
+  command.mockResolvedValueOnce("0");
+  await run("add_user_manager_profile_limitation", {
+    ...pair,
+    weekdays: "monday,tuesday",
+    from_time: "8h",
+    till_time: "17h",
+  });
+  expect(issued()).toContain("from-time=8h till-time=17h weekdays=monday,tuesday");
+});
+
+test("user inactivity accepts one minute through one day", async () => {
+  for (const value of ["59s", "1d1s", "invalid"])
+    expect(() => parse("update_user", { name: "lab", inactivity_timeout: value })).toThrow();
+  for (const value of ["00:01:00", "1d00:00:00"])
+    await run("update_user", {
+      name: "lab",
+      inactivity_timeout: value,
+      inactivity_policy: "lockscreen",
+    });
+  expect(issued()).toContain("inactivity-timeout=00:01:00");
+  expect(issued()).toContain("inactivity-timeout=1d00:00:00");
+  expect(issued()).toContain("inactivity-policy=lockscreen");
+});
+
+test("single-field system changes bypass the empty-update guard", async () => {
+  await run("set_note", { show_at_cli_login: false });
+  await run("set_watchdog", { send_smtp_server: "192.0.2.1" });
+  await run("set_ntp_server", { vrf: "clock" });
+  await run("set_port", { name: "serial0", dtr: "off" });
+  expect(issued()).toContain("/system note set show-at-cli-login=no");
+  expect(issued()).toContain("/system watchdog set send-smtp-server=192.0.2.1");
+  expect(issued()).toContain("/system ntp server set vrf=clock");
+  expect(issued()).toContain("dtr=off");
+});
+
+test("SMS settings mask both colon-separated and inline modem credentials", async () => {
+  command.mockResolvedValueOnce("secret: sensitive-code\nsim-pin: 1234\nport: lte1");
+  const settings = await run("get_sms_settings", {});
+  expect(settings).toContain("port: lte1");
+  expect(settings).not.toMatch(/sensitive-code|1234/);
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("sim-pin=9876 secret=test-code");
+  expect(await run("update_sms_settings", { polling: false })).not.toMatch(/9876|test-code/);
+});

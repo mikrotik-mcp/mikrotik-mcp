@@ -3,6 +3,10 @@
   "title": "create_ppp_profile",
   "type": "object",
   "properties": {
+    "use_upnp": {
+      "type": "string",
+      "enum": ["default", "no", "yes"]
+    },
     "interface_list": {
       "type": "string",
       "minLength": 1

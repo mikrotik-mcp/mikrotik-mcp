@@ -67,6 +67,8 @@ const userManagerToolsDefs: ToolModule = [
       " global settings entry; returns the full updated settings after applying. For per-user" +
       " changes use update_user_manager_user; for profile creation use add_user_manager_profile.",
     inputSchema: {
+      require_message_auth: z.enum(["no", "yes-access-request"]).optional(),
+
       enabled: z.boolean().optional().describe("Enable or disable the User Manager server"),
       certificate: z.string().optional().describe("TLS certificate name for RADIUS over TLS"),
       radsec_certificate: z
@@ -85,6 +87,7 @@ const userManagerToolsDefs: ToolModule = [
         .opt("radsec-certificate", a.radsec_certificate)
         .opt("accounting-port", a.accounting_port)
         .opt("authentication-port", a.authentication_port)
+        .opt("require-message-auth", a.require_message_auth)
         .bool("use-profiles", a.use_profiles)
         .build();
       if (cmd === "/user-manager set") return "No updates specified.";
@@ -872,8 +875,17 @@ const userManagerToolsDefs: ToolModule = [
     title: "Link a User Manager Limitation to a Profile",
     annotations: WRITE,
     description:
-      "Link an existing profile and limitation in /user-manager profile-limitation with the router's default full schedule. Refuses an existing pair, including a scheduled one. Inspect list_user_manager_profile_limitations first. This can change subscribers' service.",
+      "Link an existing profile and limitation in /user-manager profile-limitation with an optional time window and weekdays. Omit them for the full schedule. Refuses an existing pair, including a scheduled one. Inspect list_user_manager_profile_limitations first. This can change subscribers' service.",
     inputSchema: {
+      from_time: z.string().trim().min(1).optional(),
+      till_time: z.string().trim().min(1).optional(),
+      weekdays: z
+        .string()
+        .regex(
+          /^(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)(?:,(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday))*$/,
+        )
+        .optional(),
+
       profile: z.string().trim().min(1),
       limitation: z.string().trim().min(1),
       comment: z.string().optional(),
@@ -891,6 +903,9 @@ const userManagerToolsDefs: ToolModule = [
       const cmd = new Cmd("/user-manager profile-limitation add")
         .set("profile", a.profile)
         .set("limitation", a.limitation)
+        .opt("from-time", a.from_time)
+        .opt("till-time", a.till_time)
+        .opt("weekdays", a.weekdays)
         .opt("comment", a.comment);
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return "Error: Could not link the limitation. Verify both names.";

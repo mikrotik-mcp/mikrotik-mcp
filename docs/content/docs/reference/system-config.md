@@ -80,10 +80,11 @@ No tool-specific parameters.
 
 Writes the system-wide login banner text (`/system note set`). Use to set or clear the message displayed to users at login. To read the current note use `get_note`. Accepts optional `note` (text string) and `show_at_login` (boolean). Returns the updated note on success.
 
-| Parameter       | Required | Definition                                   |
-| --------------- | -------- | -------------------------------------------- |
-| `note`          | No       | The note text to display `{"type":"string"}` |
-| `show_at_login` | No       | Show the note on login `{"type":"boolean"}`  |
+| Parameter           | Required | Definition                                                                                                             |
+| ------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `show_at_cli_login` | No       | Expose the note to unauthenticated clients before the Telnet login prompt. Never include secrets. `{"type":"boolean"}` |
+| `note`              | No       | The note text to display `{"type":"string"}`                                                                           |
+| `show_at_login`     | No       | Show the note on login `{"type":"boolean"}`                                                                            |
 
 ## get_ntp_server
 
@@ -101,6 +102,8 @@ Writes the device's built-in NTP _server_ settings (`/system ntp server set`, Ro
 
 | Parameter             | Required | Definition                                                                                                                                                                                                         |
 | --------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `auth_key`            | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                  |
+| `vrf`                 | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                  |
 | `enabled`             | No       | Enable or disable the NTP server `{"type":"boolean"}`                                                                                                                                                              |
 | `broadcast`           | No       | `{"type":"boolean"}`                                                                                                                                                                                               |
 | `multicast`           | No       | `{"type":"boolean"}`                                                                                                                                                                                               |
@@ -147,14 +150,17 @@ Reads detailed settings for a named serial port (`/port print detail where name=
 
 Writes line settings for a named serial port (`/port set [find name=...]`). Use to change baud rate, data bits, parity, stop bits, or flow control on a serial port. To read current settings first use `get_port`; for a list of all ports use `list_ports`. Requires `name` (e.g. `serial0`), plus optional `baud_rate` (e.g. `115200` or `auto`), `data_bits`, `parity` (`none`|`odd`|`even`), `stop_bits`, `flow_control` (`none`|`hardware`|`xon-xoff`). Returns the updated port detail on success.
 
-| Parameter      | Required | Definition                                                |
-| -------------- | -------- | --------------------------------------------------------- |
-| `name`         | Yes      | Serial port name to update `{"type":"string"}`            |
-| `baud_rate`    | No       | e.g. '115200' or 'auto' `{"type":"string"}`               |
-| `data_bits`    | No       | `{"type":"integer","minimum":5,"maximum":8}`              |
-| `parity`       | No       | `{"type":"string","enum":["none","odd","even"]}`          |
-| `stop_bits`    | No       | `{"type":"integer","minimum":1,"maximum":2}`              |
-| `flow_control` | No       | `{"type":"string","enum":["none","hardware","xon-xoff"]}` |
+| Parameter       | Required | Definition                                                  |
+| --------------- | -------- | ----------------------------------------------------------- |
+| `latency_timer` | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
+| `rts`           | No       | `{"type":"string","enum":["off","on"]}`                     |
+| `dtr`           | No       | `{"type":"string","enum":["off","on"]}`                     |
+| `name`          | Yes      | Serial port name to update `{"type":"string"}`              |
+| `baud_rate`     | No       | e.g. '115200' or 'auto' `{"type":"string"}`                 |
+| `data_bits`     | No       | `{"type":"integer","minimum":5,"maximum":8}`                |
+| `parity`        | No       | `{"type":"string","enum":["none","odd","even"]}`            |
+| `stop_bits`     | No       | `{"type":"integer","minimum":1,"maximum":2}`                |
+| `flow_control`  | No       | `{"type":"string","enum":["none","hardware","xon-xoff"]}`   |
 
 ## get_regulatory
 
@@ -202,12 +208,15 @@ No tool-specific parameters.
 
 Writes the hardware/software watchdog timer settings (`/system watchdog set`). Use to enable automatic reboots when the device becomes unresponsive (triggered when pings to `watch_address` fail). To read current settings use `get_watchdog`. Accepts `watchdog_timer` (enable HW watchdog), `watch_address` (IP to ping), `ping_timeout` (e.g. `1m`), `no_ping_delay` (e.g. `5m`), `automatic_supout` (generate diagnostic file on crash), `auto_send_supout` (email the diagnostic). Returns the updated watchdog configuration on success.
 
-| Parameter               | Required | Definition                                                     |
-| ----------------------- | -------- | -------------------------------------------------------------- |
-| `watchdog_timer`        | No       | Enable the hardware watchdog timer `{"type":"boolean"}`        |
-| `watch_address`         | No       | Address to ping; reboot if unreachable `{"type":"string"}`     |
-| `ping_timeout`          | No       | e.g. '1m' `{"type":"string"}`                                  |
-| `ping_start_after_boot` | No       | `{"type":"string","minLength":1}`                              |
-| `no_ping_delay`         | No       | e.g. '5m' `{"type":"string"}`                                  |
-| `automatic_supout`      | No       | Generate a supout.rif on software failure `{"type":"boolean"}` |
-| `auto_send_supout`      | No       | Email the generated supout.rif `{"type":"boolean"}`            |
+| Parameter               | Required | Definition                                                                                              |
+| ----------------------- | -------- | ------------------------------------------------------------------------------------------------------- |
+| `send_email_from`       | No       | `{"type":"string","minLength":1}`                                                                       |
+| `send_email_to`         | No       | Trusted recipient for support files when automatic sending is enabled `{"type":"string","minLength":1}` |
+| `send_smtp_server`      | No       | `{"type":"string","minLength":1}`                                                                       |
+| `watchdog_timer`        | No       | Enable the hardware watchdog timer `{"type":"boolean"}`                                                 |
+| `watch_address`         | No       | Address to ping; reboot if unreachable `{"type":"string"}`                                              |
+| `ping_timeout`          | No       | e.g. '1m' `{"type":"string"}`                                                                           |
+| `ping_start_after_boot` | No       | `{"type":"string","minLength":1}`                                                                       |
+| `no_ping_delay`         | No       | e.g. '5m' `{"type":"string"}`                                                                           |
+| `automatic_supout`      | No       | Generate a supout.rif on software failure `{"type":"boolean"}`                                          |
+| `auto_send_supout`      | No       | Email the generated supout.rif `{"type":"boolean"}`                                                     |

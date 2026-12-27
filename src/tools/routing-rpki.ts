@@ -57,6 +57,8 @@ export const routingRpkiTools: ToolModule = [
       '"2h") to control how frequently VRPs are pulled and when stale data is dropped. For BGP peer configuration ' +
       "use `add_bgp_connection`; to inspect existing sessions use `list_rpki_sessions`. Returns the new session `.id`.",
     inputSchema: {
+      preference: z.number().int().min(0).max(4294967295).optional(),
+
       group: z.string().describe("RPKI group name referenced by BGP route filters"),
       address: z.string().describe("Validator (RTR cache) IP address or hostname"),
       port: portNumber().default(8282).describe("RTR port, e.g. 8282 or 323"),
@@ -73,6 +75,7 @@ export const routingRpkiTools: ToolModule = [
         .set("group", a.group)
         .set("address", a.address)
         .set("port", a.port)
+        .opt("preference", a.preference)
         .opt("refresh-interval", a.refresh_interval)
         .opt("expire-interval", a.expire_interval)
         .opt("retry-interval", a.retry_interval)
@@ -102,6 +105,11 @@ export const routingRpkiTools: ToolModule = [
       "`disabled`. To toggle enabled/disabled only, prefer `set_rpki_session_enabled`. Returns the updated session " +
       "detail.",
     inputSchema: {
+      group: z.string().trim().min(1).optional(),
+      vrf: z.string().trim().min(1).optional(),
+
+      preference: z.number().int().min(0).max(4294967295).optional(),
+
       unset: unsetProperties,
       session_id: z.string().describe('Session id, e.g. "*1"'),
       address: z.string().optional(),
@@ -118,6 +126,9 @@ export const routingRpkiTools: ToolModule = [
       const cmd = new Cmd(base)
         .opt("address", a.address)
         .opt("port", a.port)
+        .opt("preference", a.preference)
+        .opt("group", a.group)
+        .opt("vrf", a.vrf)
         .opt("refresh-interval", a.refresh_interval)
         .opt("expire-interval", a.expire_interval)
         .opt("retry-interval", a.retry_interval);

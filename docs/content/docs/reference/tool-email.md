@@ -23,16 +23,17 @@ No tool-specific parameters.
 
 Configures global SMTP settings (`/tool e-mail set`) for router alerts, backups, and script notifications.
 
-| Parameter     | Required | Definition                                                                     |
-| ------------- | -------- | ------------------------------------------------------------------------------ |
-| `server`      | No       | SMTP server hostname or IP `{"type":"string"}`                                 |
-| `port`        | No       | SMTP port (e.g. 587, 465, 25) `{"type":"integer","minimum":1,"maximum":65535}` |
-| `tls_version` | No       | `{"type":"string","enum":["any","only-1.2","only-1.3","min-1.2","min-1.3"]}`   |
-| `tls`         | No       | TLS mode: no, yes, starttls `{"type":"string","enum":["no","yes","starttls"]}` |
-| `from`        | No       | Default sender address `{"type":"string"}`                                     |
-| `user`        | No       | SMTP username `{"type":"string"}`                                              |
-| `password`    | No       | SMTP password `{"type":"string"}`                                              |
-| `vrf`         | No       | Routing VRF name `{"type":"string"}`                                           |
+| Parameter                  | Required | Definition                                                                     |
+| -------------------------- | -------- | ------------------------------------------------------------------------------ |
+| `certificate_verification` | No       | `{"type":"string","enum":["no","yes","yes-without-crl"]}`                      |
+| `server`                   | No       | SMTP server hostname or IP `{"type":"string"}`                                 |
+| `port`                     | No       | SMTP port (e.g. 587, 465, 25) `{"type":"integer","minimum":1,"maximum":65535}` |
+| `tls_version`              | No       | `{"type":"string","enum":["any","only-1.2","only-1.3","min-1.2","min-1.3"]}`   |
+| `tls`                      | No       | TLS mode: no, yes, starttls `{"type":"string","enum":["no","yes","starttls"]}` |
+| `from`                     | No       | Default sender address `{"type":"string"}`                                     |
+| `user`                     | No       | SMTP username `{"type":"string"}`                                              |
+| `password`                 | No       | SMTP password `{"type":"string"}`                                              |
+| `vrf`                      | No       | Routing VRF name `{"type":"string"}`                                           |
 
 ## send_router_email
 

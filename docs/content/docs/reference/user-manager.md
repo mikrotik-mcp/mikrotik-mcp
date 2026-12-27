@@ -50,14 +50,15 @@ No tool-specific parameters.
 
 Updates the global User Manager daemon configuration (`/user-manager set`) — toggle the built-in RADIUS server on/off (`enabled`), set the TLS certificate, or enable the profile/payment subsystem (`use_profiles`). Applies changes idempotently to the single global settings entry; returns the full updated settings after applying. For per-user changes use update_user_manager_user; for profile creation use add_user_manager_profile.
 
-| Parameter             | Required | Definition                                                                          |
-| --------------------- | -------- | ----------------------------------------------------------------------------------- |
-| `enabled`             | No       | Enable or disable the User Manager server `{"type":"boolean"}`                      |
-| `certificate`         | No       | TLS certificate name for RADIUS over TLS `{"type":"string"}`                        |
-| `radsec_certificate`  | No       | Certificate name for RadSec (RADIUS over TLS) `{"type":"string"}`                   |
-| `accounting_port`     | No       | UDP port for RADIUS accounting `{"type":"integer","minimum":1,"maximum":65535}`     |
-| `authentication_port` | No       | UDP port for RADIUS authentication `{"type":"integer","minimum":1,"maximum":65535}` |
-| `use_profiles`        | No       | Enable the profile/payment subsystem `{"type":"boolean"}`                           |
+| Parameter              | Required | Definition                                                                          |
+| ---------------------- | -------- | ----------------------------------------------------------------------------------- |
+| `require_message_auth` | No       | `{"type":"string","enum":["no","yes-access-request"]}`                              |
+| `enabled`              | No       | Enable or disable the User Manager server `{"type":"boolean"}`                      |
+| `certificate`          | No       | TLS certificate name for RADIUS over TLS `{"type":"string"}`                        |
+| `radsec_certificate`   | No       | Certificate name for RadSec (RADIUS over TLS) `{"type":"string"}`                   |
+| `accounting_port`      | No       | UDP port for RADIUS accounting `{"type":"integer","minimum":1,"maximum":65535}`     |
+| `authentication_port`  | No       | UDP port for RADIUS authentication `{"type":"integer","minimum":1,"maximum":65535}` |
+| `use_profiles`         | No       | Enable the profile/payment subsystem `{"type":"boolean"}`                           |
 
 ## list_user_manager_user_groups
 
@@ -343,13 +344,16 @@ List /user-manager profile-limitation links between service profiles and quota o
 
 **Link a User Manager Limitation to a Profile** · Risk: **write**
 
-Link an existing profile and limitation in /user-manager profile-limitation with the router's default full schedule. Refuses an existing pair, including a scheduled one. Inspect list_user_manager_profile_limitations first. This can change subscribers' service.
+Link an existing profile and limitation in /user-manager profile-limitation with an optional time window and weekdays. Omit them for the full schedule. Refuses an existing pair, including a scheduled one. Inspect list_user_manager_profile_limitations first. This can change subscribers' service.
 
-| Parameter    | Required | Definition                        |
-| ------------ | -------- | --------------------------------- |
-| `profile`    | Yes      | `{"type":"string","minLength":1}` |
-| `limitation` | Yes      | `{"type":"string","minLength":1}` |
-| `comment`    | No       | `{"type":"string"}`               |
+| Parameter    | Required | Definition                                                                                                                                                                   |
+| ------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `from_time`  | No       | `{"type":"string","minLength":1}`                                                                                                                                            |
+| `till_time`  | No       | `{"type":"string","minLength":1}`                                                                                                                                            |
+| `weekdays`   | No       | `{"type":"string","pattern":"^(?:sunday\|monday\|tuesday\|wednesday\|thursday\|friday\|saturday)(?:,(?:sunday\|monday\|tuesday\|wednesday\|thursday\|friday\|saturday))*$"}` |
+| `profile`    | Yes      | `{"type":"string","minLength":1}`                                                                                                                                            |
+| `limitation` | Yes      | `{"type":"string","minLength":1}`                                                                                                                                            |
+| `comment`    | No       | `{"type":"string"}`                                                                                                                                                          |
 
 ## save_user_manager_database
 

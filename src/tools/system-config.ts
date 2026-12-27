@@ -149,17 +149,25 @@ export const systemConfigTools: ToolModule = [
       "Accepts optional `note` (text string) and `show_at_login` (boolean). " +
       "Returns the updated note on success.",
     inputSchema: {
+      show_at_cli_login: z
+        .boolean()
+        .optional()
+        .describe(
+          "Expose the note to unauthenticated clients before the Telnet login prompt. Never include secrets.",
+        ),
+
       note: z.string().optional().describe("The note text to display"),
       show_at_login: z.boolean().optional().describe("Show the note on login"),
     },
     async handler(a, ctx) {
       ctx.info("Setting system note");
-      if (a.note === undefined && a.show_at_login === undefined) return "No updates specified.";
-
-      const cmd = new Cmd("/system note set")
+      const base = "/system note set";
+      const cmd = new Cmd(base)
         .opt("note", a.note)
+        .bool("show-at-cli-login", a.show_at_cli_login)
         .bool("show-at-login", a.show_at_login)
         .build();
+      if (cmd === base) return "No updates specified.";
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to set system note: ${result}`;
 
@@ -201,6 +209,9 @@ export const systemConfigTools: ToolModule = [
       "Accepts `enabled`, `broadcast`, `multicast`, `manycast` (booleans) and `broadcast_address` (string). " +
       "Returns the updated server configuration on success.",
     inputSchema: {
+      auth_key: z.string().trim().min(1).optional(),
+      vrf: z.string().trim().min(1).optional(),
+
       enabled: z.boolean().optional().describe("Enable or disable the NTP server"),
       broadcast: z.boolean().optional(),
       multicast: z.boolean().optional(),
@@ -223,28 +234,19 @@ export const systemConfigTools: ToolModule = [
       if (a.broadcast_address !== undefined && a.broadcast_addresses)
         return "Error: Choose one broadcast address input.";
       ctx.info("Setting NTP server configuration");
-      if (
-        a.enabled === undefined &&
-        a.broadcast === undefined &&
-        a.multicast === undefined &&
-        a.manycast === undefined &&
-        a.broadcast_address === undefined &&
-        a.broadcast_addresses === undefined &&
-        a.use_local_clock === undefined &&
-        a.local_clock_stratum === undefined
-      ) {
-        return "No updates specified.";
-      }
-
-      const cmd = new Cmd("/system ntp server set")
+      const base = "/system ntp server set";
+      const cmd = new Cmd(base)
         .bool("enabled", a.enabled)
         .bool("broadcast", a.broadcast)
         .bool("multicast", a.multicast)
         .bool("manycast", a.manycast)
         .opt("broadcast-addresses", a.broadcast_addresses?.join(",") ?? a.broadcast_address)
         .bool("use-local-clock", a.use_local_clock)
+        .opt("auth-key", a.auth_key)
+        .opt("vrf", a.vrf)
         .opt("local-clock-stratum", a.local_clock_stratum)
         .build();
+      if (cmd === base) return "No updates specified.";
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to set NTP server: ${result}`;
 
@@ -347,6 +349,10 @@ export const systemConfigTools: ToolModule = [
       "`flow_control` (`none`|`hardware`|`xon-xoff`). " +
       "Returns the updated port detail on success.",
     inputSchema: {
+      latency_timer: z.number().int().min(0).optional(),
+      rts: z.enum(["off", "on"]).optional(),
+      dtr: z.enum(["off", "on"]).optional(),
+
       name: z.string().describe("Serial port name to update"),
       baud_rate: z.string().optional().describe("e.g. '115200' or 'auto'"),
       data_bits: z.number().int().min(5).max(8).optional(),
@@ -356,23 +362,18 @@ export const systemConfigTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Setting serial port: name=${a.name}`);
-      if (
-        a.baud_rate === undefined &&
-        a.data_bits === undefined &&
-        a.parity === undefined &&
-        a.stop_bits === undefined &&
-        a.flow_control === undefined
-      ) {
-        return "No updates specified.";
-      }
-
-      const cmd = new Cmd(`/port set [find name=${quoted(a.name)}]`)
+      const base = `/port set [find name=${quoted(a.name)}]`;
+      const cmd = new Cmd(base)
         .opt("baud-rate", a.baud_rate)
         .opt("data-bits", a.data_bits)
         .opt("parity", a.parity)
         .opt("stop-bits", a.stop_bits)
+        .opt("latency-timer", a.latency_timer)
+        .opt("rts", a.rts)
+        .opt("dtr", a.dtr)
         .opt("flow-control", a.flow_control)
         .build();
+      if (cmd === base) return "No updates specified.";
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to set serial port: ${result}`;
 
@@ -501,6 +502,15 @@ export const systemConfigTools: ToolModule = [
       "`auto_send_supout` (email the diagnostic). " +
       "Returns the updated watchdog configuration on success.",
     inputSchema: {
+      send_email_from: z.string().trim().min(1).optional(),
+      send_email_to: z
+        .string()
+        .trim()
+        .min(1)
+        .optional()
+        .describe("Trusted recipient for support files when automatic sending is enabled"),
+      send_smtp_server: z.string().trim().min(1).optional(),
+
       watchdog_timer: z.boolean().optional().describe("Enable the hardware watchdog timer"),
       watch_address: z.string().optional().describe("Address to ping; reboot if unreachable"),
       ping_timeout: z.string().optional().describe("e.g. '1m'"),
@@ -516,26 +526,19 @@ export const systemConfigTools: ToolModule = [
       if (a.no_ping_delay !== undefined && a.ping_start_after_boot !== undefined)
         return "Error: Choose one watchdog start delay.";
       ctx.info("Setting watchdog configuration");
-      if (
-        a.watchdog_timer === undefined &&
-        a.watch_address === undefined &&
-        a.ping_timeout === undefined &&
-        a.no_ping_delay === undefined &&
-        a.ping_start_after_boot === undefined &&
-        a.automatic_supout === undefined &&
-        a.auto_send_supout === undefined
-      ) {
-        return "No updates specified.";
-      }
-
-      const cmd = new Cmd("/system watchdog set")
+      const base = "/system watchdog set";
+      const cmd = new Cmd(base)
         .bool("watchdog-timer", a.watchdog_timer)
         .opt("watch-address", a.watch_address)
         .opt("ping-timeout", a.ping_timeout)
         .opt("ping-start-after-boot", a.ping_start_after_boot ?? a.no_ping_delay)
         .bool("automatic-supout", a.automatic_supout)
+        .opt("send-email-from", a.send_email_from)
+        .opt("send-email-to", a.send_email_to)
+        .opt("send-smtp-server", a.send_smtp_server)
         .bool("auto-send-supout", a.auto_send_supout)
         .build();
+      if (cmd === base) return "No updates specified.";
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to set watchdog: ${result}`;
 

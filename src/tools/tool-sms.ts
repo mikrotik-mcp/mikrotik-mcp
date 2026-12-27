@@ -1,4 +1,5 @@
 /** SMS over an LTE/modem channel — `/tool sms`. */
+import { redactSecrets } from "../utils/redact-secrets";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, defineTool } from "../core/registry";
@@ -19,7 +20,9 @@ export const smsTools: ToolModule = [
     async handler(_a, ctx) {
       ctx.info("Getting sms settings");
       const result = await executeMikrotikCommand("/tool sms print", ctx);
-      return isEmpty(result) ? "Unable to read sms settings." : `SMS SETTINGS:\n\n${result}`;
+      return isEmpty(result)
+        ? "Unable to read sms settings."
+        : `SMS SETTINGS:\n\n${redactSecrets(result)}`;
     },
   }),
 
@@ -36,6 +39,10 @@ export const smsTools: ToolModule = [
       "resulting settings via print. To read current settings without modifying them use " +
       "get_sms_settings.",
     inputSchema: {
+      polling: z.boolean().optional(),
+      remove_sent_sms_after_send: z.boolean().optional(),
+      sms_storage: z.enum(["modem", "sim"]).optional(),
+
       port: z.string().optional().describe("LTE/modem port, e.g. 'lte1'"),
       receive_enabled: z.boolean().optional(),
       secret: z.string().optional().describe("Secret for remote SMS commands"),
@@ -52,15 +59,18 @@ export const smsTools: ToolModule = [
         .opt("secret", a.secret)
         .opt("allowed-number", a.allowed_number)
         .opt("channel", a.channel)
+        .bool("polling", a.polling)
+        .bool("remove-sent-sms-after-send", a.remove_sent_sms_after_send)
+        .opt("sms-storage", a.sms_storage)
         .opt("sim-pin", a.sim_pin);
 
       const built = cmd.build();
       if (built === "/tool sms set") return "No updates specified.";
 
       const result = await executeMikrotikCommand(built, ctx);
-      if (looksLikeError(result)) return `Failed to update sms settings: ${result}`;
+      if (looksLikeError(result)) return `Failed to update sms settings: ${redactSecrets(result)}`;
       const details = await executeMikrotikCommand("/tool sms print", ctx);
-      return `SMS settings updated successfully:\n\n${details}`;
+      return `SMS settings updated successfully:\n\n${redactSecrets(details)}`;
     },
   }),
 

@@ -30,6 +30,7 @@ Adds an RPKI RTR session (`/routing rpki add`) connecting to a validator cache f
 
 | Parameter          | Required | Definition                                                                                 |
 | ------------------ | -------- | ------------------------------------------------------------------------------------------ |
+| `preference`       | No       | `{"type":"integer","minimum":0,"maximum":4294967295}`                                      |
 | `group`            | Yes      | RPKI group name referenced by BGP route filters `{"type":"string"}`                        |
 | `address`          | Yes      | Validator (RTR cache) IP address or hostname `{"type":"string"}`                           |
 | `port`             | No       | RTR port, e.g. 8282 or 323 `{"default":8282,"type":"integer","minimum":1,"maximum":65535}` |
@@ -48,6 +49,9 @@ Modifies an existing RPKI RTR session (`/routing rpki set`) by its `.id`. Use `l
 
 | Parameter          | Required | Definition                                                                                                                                                                                                                                                   |
 | ------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `group`            | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `vrf`              | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `preference`       | No       | `{"type":"integer","minimum":0,"maximum":4294967295}`                                                                                                                                                                                                        |
 | `unset`            | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
 | `session_id`       | Yes      | Session id, e.g. "*1" `{"type":"string"}`                                                                                                                                                                                                                    |
 | `address`          | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |

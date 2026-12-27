@@ -28,6 +28,8 @@ export const emailTools: ToolModule = [
     description:
       "Configures global SMTP settings (`/tool e-mail set`) for router alerts, backups, and script notifications.",
     inputSchema: {
+      certificate_verification: z.enum(["no", "yes", "yes-without-crl"]).optional(),
+
       server: z.string().optional().describe("SMTP server hostname or IP"),
       port: z.number().int().min(1).max(65535).optional().describe("SMTP port (e.g. 587, 465, 25)"),
       tls_version: tlsVersion.optional(),
@@ -43,6 +45,7 @@ export const emailTools: ToolModule = [
         .opt("server", a.server)
         .opt("port", a.port)
         .opt("tls", a.tls)
+        .opt("certificate-verification", a.certificate_verification)
         .opt("tls-version", a.tls_version)
         .opt("from", a.from)
         .opt("user", a.user)

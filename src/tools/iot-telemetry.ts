@@ -201,6 +201,8 @@ export const iotTelemetryTools: ToolModule = [
     description:
       "Configures `/system gps set` — enable/disable, port, channel, coordinate-format, set-system-time.",
     inputSchema: {
+      init_channel: z.number().int().min(0).optional(),
+
       enabled: z.boolean().optional(),
       port: z.string().optional(),
       channel: z.number().int().min(0).optional(),
@@ -213,6 +215,7 @@ export const iotTelemetryTools: ToolModule = [
         .bool("enabled", a.enabled)
         .opt("port", a.port)
         .opt("channel", a.channel)
+        .opt("init-channel", a.init_channel)
         .opt("coordinate-format", a.coordinate_format)
         .bool("set-system-time", a.set_system_time)
         .build();
@@ -258,6 +261,9 @@ export const iotTelemetryTools: ToolModule = [
     description:
       "Registers a connected UPS unit (`/system ups add`) for battery monitoring and graceful hibernation.",
     inputSchema: {
+      check_capabilities: z.boolean().optional(),
+      alarm_setting: z.enum(["immediate", "delayed", "low-battery", "none"]).optional(),
+
       name: z.string(),
       port: z.string().describe("Serial/USB port, e.g. 'usbhid1' or 'serial0'"),
       min_runtime: z.string().optional().describe("Hibernate threshold runtime, e.g. '5m'"),
@@ -269,6 +275,8 @@ export const iotTelemetryTools: ToolModule = [
       const cmd = new Cmd("/system ups add")
         .set("name", a.name)
         .set("port", a.port)
+        .bool("check-capabilities", a.check_capabilities)
+        .opt("alarm-setting", a.alarm_setting)
         .opt("min-runtime", a.min_runtime)
         .opt("offline-time", a.offline_time)
         .flag("disabled", a.disabled)

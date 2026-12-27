@@ -3,6 +3,11 @@
   "title": "add_rpki_session",
   "type": "object",
   "properties": {
+    "preference": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+    },
     "group": {
       "type": "string",
       "description": "RPKI group name referenced by BGP route filters"

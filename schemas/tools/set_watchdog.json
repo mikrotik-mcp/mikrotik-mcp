@@ -3,6 +3,19 @@
   "title": "set_watchdog",
   "type": "object",
   "properties": {
+    "send_email_from": {
+      "type": "string",
+      "minLength": 1
+    },
+    "send_email_to": {
+      "description": "Trusted recipient for support files when automatic sending is enabled",
+      "type": "string",
+      "minLength": 1
+    },
+    "send_smtp_server": {
+      "type": "string",
+      "minLength": 1
+    },
     "watchdog_timer": {
       "description": "Enable the hardware watchdog timer",
       "type": "boolean"

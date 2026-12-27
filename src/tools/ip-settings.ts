@@ -205,6 +205,10 @@ export const ipSettingsTools: ToolModule = [
       "update_ipv6_settings.\n\n" +
       "Returns the updated `/ip settings print` output on success.",
     inputSchema: {
+      icmp_errors_use_inbound_interface_address: z.boolean().optional(),
+      ipv4_fragment_time: z.number().int().min(0).optional(),
+      ipv4_high_fragment_thresh: z.number().int().min(0).optional(),
+
       ip_forward: z.boolean().optional().describe("Enable IPv4 packet forwarding (router mode)."),
       send_redirects: z.boolean().optional().describe("Allow sending ICMP redirect messages."),
       accept_source_route: z
@@ -253,6 +257,12 @@ export const ipSettingsTools: ToolModule = [
         return "Error: route_cache requires RouterOS v6.";
       ctx.info("Updating IPv4 settings");
       const cmd = new Cmd("/ip settings set")
+        .bool(
+          "icmp-errors-use-inbound-interface-address",
+          a.icmp_errors_use_inbound_interface_address,
+        )
+        .opt("ipv4-fragment-time", a.ipv4_fragment_time)
+        .opt("ipv4-high-fragment-thresh", a.ipv4_high_fragment_thresh)
         .bool("ip-forward", a.ip_forward)
         .bool("send-redirects", a.send_redirects)
         .bool("accept-source-route", a.accept_source_route)

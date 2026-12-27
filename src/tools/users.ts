@@ -9,6 +9,7 @@ import {
 } from "../core/registry";
 import { parseItemId } from "./_resolve-rule-id";
 import { getDevice } from "../core/runtime";
+import { routerOSDurationSeconds } from "../core/routeros-time";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
@@ -39,7 +40,21 @@ const VALID_POLICIES = [
 
 const BUILTIN_GROUPS = ["read", "write", "full"];
 
+const inactivitySettings = {
+  inactivity_policy: z.enum(["none", "logout", "lockscreen"]).optional(),
+  inactivity_timeout: z
+    .string()
+    .trim()
+    .refine((value) => {
+      const seconds = routerOSDurationSeconds(value);
+      return seconds !== null && seconds >= 60 && seconds <= 86400;
+    }, "Expected an inactivity timeout from 1m through 1d")
+    .optional(),
+};
+
 interface UpdateUserArgs {
+  inactivity_policy?: string;
+  inactivity_timeout?: string;
   name: string;
   new_name?: string;
   password?: string;
@@ -59,6 +74,10 @@ async function runUpdateUser(
   const updates: string[] = [];
   if (a.new_name) updates.push(`name=${quoteValue(a.new_name)}`);
   if (a.password) updates.push(`password=${quoteValue(a.password)}`);
+  if (a.inactivity_policy !== undefined)
+    updates.push(`inactivity-policy=${quoteValue(a.inactivity_policy)}`);
+  if (a.inactivity_timeout !== undefined)
+    updates.push(`inactivity-timeout=${quoteValue(a.inactivity_timeout)}`);
   if (a.group) updates.push(`group=${quoteValue(a.group)}`);
   if (a.address !== undefined)
     updates.push(a.address === "" ? "!address" : `address=${quoteValue(a.address)}`);
@@ -90,6 +109,7 @@ export const userTools: ToolModule = [
       "Use `address` to restrict login to a specific IP/subnet. For PPP/dial-in credentials use `create_ppp_secret` instead. " +
       "Returns the created account's full detail including its `.id`.",
     inputSchema: {
+      ...inactivitySettings,
       name: z.string(),
       password: z.string(),
       group: z.string().default("read"),
@@ -104,6 +124,8 @@ export const userTools: ToolModule = [
         .set("password", a.password)
         .set("group", a.group)
         .opt("address", a.address)
+        .opt("inactivity-policy", a.inactivity_policy)
+        .opt("inactivity-timeout", a.inactivity_timeout)
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)
         .build();
@@ -190,6 +212,7 @@ export const userTools: ToolModule = [
       "For toggling enabled/disabled state only, prefer `enable_user` or `disable_user`. " +
       "Returns the updated user detail with passwords redacted.",
     inputSchema: {
+      ...inactivitySettings,
       name: z.string(),
       new_name: z.string().optional(),
       password: z.string().optional(),

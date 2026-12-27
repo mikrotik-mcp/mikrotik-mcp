@@ -119,6 +119,7 @@ Binds a RouterOS user to a serial port (`/special-login add`) so logging in as t
 
 | Parameter  | Required | Definition                                                     |
 | ---------- | -------- | -------------------------------------------------------------- |
+| `channel`  | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`    |
 | `user`     | Yes      | Existing RouterOS username `{"type":"string"}`                 |
 | `port`     | Yes      | Serial port name, e.g. 'serial0' or 'usb1' `{"type":"string"}` |
 | `disabled` | No       | `{"default":false,"type":"boolean"}`                           |

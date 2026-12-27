@@ -355,6 +355,8 @@ export const specialtyHardwareTools: ToolModule = [
       "Binds a RouterOS user to a serial port (`/special-login add`) so logging in as that user opens " +
       "`/system serial-terminal` directly on the target port.",
     inputSchema: {
+      channel: z.number().int().min(0).optional(),
+
       user: z.string().describe("Existing RouterOS username"),
       port: z.string().describe("Serial port name, e.g. 'serial0' or 'usb1'"),
       disabled: z.boolean().default(false),
@@ -363,6 +365,7 @@ export const specialtyHardwareTools: ToolModule = [
       ctx.info(`Adding special-login: user=${a.user}, port=${a.port}`);
       const cmd = new Cmd("/special-login add")
         .set("user", a.user)
+        .opt("channel", a.channel)
         .set("port", a.port)
         .flag("disabled", a.disabled)
         .build();

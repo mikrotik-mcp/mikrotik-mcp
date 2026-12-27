@@ -3,6 +3,13 @@
   "title": "update_user",
   "type": "object",
   "properties": {
+    "inactivity_policy": {
+      "type": "string",
+      "enum": ["none", "logout", "lockscreen"]
+    },
+    "inactivity_timeout": {
+      "type": "string"
+    },
     "name": {
       "type": "string"
     },

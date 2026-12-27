@@ -59,6 +59,8 @@ export const graphingTools: ToolModule = [
       "Note: this targets simple queues only — for queue-tree entries there is no separate graphing scope. " +
       "Returns a confirmation string on success.",
     inputSchema: {
+      allow_target: z.boolean().optional(),
+
       simple_queue: z.string().default("all").describe("Simple queue to graph, or 'all'"),
       allow_address: z.string().optional(),
       store_on_disk: z.boolean().optional(),
@@ -70,6 +72,7 @@ export const graphingTools: ToolModule = [
       const cmd = new Cmd("/tool graphing queue add")
         .set("simple-queue", a.simple_queue)
         .opt("allow-address", a.allow_address)
+        .bool("allow-target", a.allow_target)
         .bool("store-on-disk", a.store_on_disk)
         .bool("disabled", a.disabled)
         .opt("comment", a.comment)
