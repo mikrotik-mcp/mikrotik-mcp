@@ -366,6 +366,10 @@ export const runtimeCopyNote =
   "These rows reflect runtime state. ARM64 CHR 7.24.8, 7.25.3 and 7.26rc2 rejected add copy-from with a valid source (code 3).";
 
 export const stateMenus = [
+  "/special-login",
+  "/system/console",
+  "/tool/romon/port",
+  "/zerotier/controller/member",
   "/container/envs",
   "/container/mounts",
   "/interface/ppp-client",
@@ -702,6 +706,7 @@ export const globalCounterMenus = [
 ] as const;
 
 export const removableMenus = [
+  "/zerotier",
   "/cmr/alert",
   "/cmr/device",
   "/cmr/layout",
@@ -1257,11 +1262,13 @@ export const dedicatedOperations = new Map<string, string>([
   ["/interface/monitor-traffic", "monitor_interface_traffic"],
   ["/interface/pppoe-client/monitor", "monitor_pppoe_client"],
   ["/interface/wifi/add", "create_wireless_interface"],
+  ["/interface/wifi/remove", "remove_wireless_interface"],
   ["/interface/wifi/dashboard/show", "read_routeros_dashboard"],
   ["/interface/wifi/dashboard/show-clients", "read_routeros_dashboard"],
   ["/interface/wifi/dashboard/show-logs", "read_routeros_dashboard"],
   ["/interface/wifi/set", "update_wireless_interface"],
   ["/interface/wireless/add", "create_wireless_interface"],
+  ["/interface/wireless/remove", "remove_wireless_interface"],
   ["/interface/wireless/set", "update_wireless_interface"],
   ["/interface/wireless/access-list/add", "create_wireless_access_list"],
   ["/interface/wireless/security-profiles/add", "create_wireless_security_profile"],
@@ -1811,6 +1818,8 @@ export const dedicatedOperations = new Map<string, string>([
   ["/user/ssh-keys/print", "list_user_ssh_keys"],
   ["/user/ssh-keys/remove", "remove_user_ssh_key"],
   ["/zerotier/controller/member/print", "list_zerotier_controller"],
+  ["/zerotier/controller/member/add", "manage_zerotier_membership"],
+  ["/zerotier/controller/member/remove", "manage_zerotier_membership"],
   ["/zerotier/interface/add", "add_zerotier_interface"],
   ["/zerotier/interface/print", "list_zerotier"],
   ["/zerotier/interface/remove", "remove_zerotier_interface"],

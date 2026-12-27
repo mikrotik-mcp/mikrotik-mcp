@@ -19,7 +19,7 @@ description: "ZeroTier instances, network interfaces, peers, and self-hosted con
 
 **List ZeroTier Instances, Interfaces & Peers** · Risk: **read**
 
-Inspects ZeroTier SD-WAN configuration and runtime state on RouterOS v7 (`/zerotier print detail`, `/zerotier interface print detail`, and optionally `/zerotier peer print`). Requires the `zerotier` extra package (ARM/ARM64).
+Inspects ZeroTier SD-WAN configuration and runtime state on RouterOS v7 (`/zerotier print` with public fields and row IDs, `/zerotier interface print detail`, and optionally `/zerotier peer print`). Requires the `zerotier` extra package (ARM/ARM64).
 
 | Parameter       | Required | Definition                          |
 | --------------- | -------- | ----------------------------------- |
@@ -31,15 +31,16 @@ Inspects ZeroTier SD-WAN configuration and runtime state on RouterOS v7 (`/zerot
 
 Enables/disables or tunes a ZeroTier instance (`/zerotier set [find name=...]`) — e.g. enable `zt1`, set `port`, `route_distance`, or `interfaces`. Supports `unset`.
 
-| Parameter        | Required | Definition                                                                                                                                                                                                                                                   |
-| ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `name`           | No       | ZeroTier instance name (default: 'zt1') `{"default":"zt1","type":"string"}`                                                                                                                                                                                  |
-| `port`           | No       | UDP port (default 9993) `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                                                                                     |
-| `interfaces`     | No       | Interface list or 'all' `{"type":"string"}`                                                                                                                                                                                                                  |
-| `route_distance` | No       | `{"type":"integer","minimum":1,"maximum":255}`                                                                                                                                                                                                               |
-| `comment`        | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `disabled`       | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
-| `unset`          | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
+| Parameter           | Required | Definition                                                                                                                                                                                                                                                   |
+| ------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`              | No       | ZeroTier instance name (default: 'zt1') `{"default":"zt1","type":"string"}`                                                                                                                                                                                  |
+| `port`              | No       | UDP port (default 9993) `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                                                                                     |
+| `interfaces`        | No       | Interface list or 'all' `{"type":"string"}`                                                                                                                                                                                                                  |
+| `backup_priorities` | No       | RouterOS backup interface priorities for failover `{"type":"string","minLength":1}`                                                                                                                                                                          |
+| `route_distance`    | No       | `{"type":"integer","minimum":1,"maximum":255}`                                                                                                                                                                                                               |
+| `comment`           | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `disabled`          | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `unset`             | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
 
 ## add_zerotier_interface
 
@@ -95,7 +96,7 @@ Leaves and deletes a ZeroTier network interface (`/zerotier interface remove`).
 
 **List ZeroTier Self-Hosted Controller & Members** · Risk: **read**
 
-Lists self-hosted ZeroTier controller networks and authorized members (`/zerotier controller print detail` and `/zerotier controller member print detail`).
+Lists self-hosted ZeroTier controller networks and authorized members with stable member IDs. Filter members by controller name or row ID.
 
 | Parameter        | Required | Definition          |
 | ---------------- | -------- | ------------------- |
@@ -125,8 +126,12 @@ Manage a ZeroTier controller network. Creation requires name and instance. Expli
 | ----------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `instance`        | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
 | `name`            | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `network`         | No       | `{"type":"string","pattern":"^[a-f0-9]{16}$"}`                                                                                                                                    |
 | `ip_range`        | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
 | `ip6_range`       | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `ip6_rfc4193`     | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `ip6_6plane`      | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `routes`          | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
 | `mtu`             | No       | `{"type":"integer","minimum":1280,"maximum":10000}`                                                                                                                               |
 | `broadcast`       | No       | `{"type":"boolean"}`                                                                                                                                                              |
 | `multicast_limit` | No       | `{"type":"integer","minimum":0,"maximum":65535}`                                                                                                                                  |

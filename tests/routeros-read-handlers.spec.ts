@@ -141,8 +141,9 @@ function filteredArgs(shape: z.ZodRawShape): Record<string, unknown> | null {
   };
   for (const [key, prop] of Object.entries(schema.properties ?? {})) {
     if (key in minimal || key === "device") continue;
+    // The fixture detects wifi automatically. Exercise the other menu on mixed systems.
     const candidate =
-      prop.enum?.[0] ??
+      (key === "driver" && prop.enum?.includes("wireless") ? "wireless" : prop.enum?.[0]) ??
       (prop.type === "boolean"
         ? true
         : prop.type === "number" || prop.type === "integer"

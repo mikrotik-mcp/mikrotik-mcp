@@ -3,6 +3,11 @@
   "title": "get_wireless_registration_table",
   "type": "object",
   "properties": {
+    "driver": {
+      "description": "Select a specific installed driver on mixed systems. Omit for automatic detection.",
+      "type": "string",
+      "enum": ["wifi", "wifiwave2", "wireless", "wlan"]
+    },
     "interface": {
       "type": "string"
     },

@@ -12,7 +12,13 @@ export const rowId = z
 
 /** Never replay a name or MAC search inside remove. New matches could join between calls. */
 export async function resolveRemovalId(
-  menu: "/ppp active" | "/ip dhcp-server lease",
+  menu:
+    | "/ppp active"
+    | "/ip dhcp-server lease"
+    | "/interface wifi"
+    | "/interface wifiwave2"
+    | "/interface wireless"
+    | "/interface wlan",
   field: "name" | "mac-address",
   value: string | undefined,
   numbers: string | undefined,

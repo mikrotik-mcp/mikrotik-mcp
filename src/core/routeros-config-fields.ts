@@ -276,6 +276,7 @@ export const rowSetFields: FieldMap = {
     switches: "disabled",
   },
   "/system/resource/irq": { values: "cpu" },
+  "/special-login": { values: "channel port user", switches: "disabled" },
   "/zerotier/controller": {
     values: "comment instance ip-range ip6-range mtu multicast-limit name network routes",
     switches: "broadcast disabled ip6-6plane ip6-rfc4193 private",
@@ -1186,6 +1187,10 @@ export const rowSetFields: FieldMap = {
 };
 
 export const rowAddFields: FieldMap = {
+  "/zerotier": {
+    values: "backup-priorities comment interfaces name port route-distance",
+    switches: "disabled",
+  },
   "/interface/ethernet/switch/acl/policer": {
     values:
       "meter-len meter-unit name new-dei-for-red new-dei-for-yellow new-dscp-for-red new-dscp-for-yellow new-pcp-for-red new-pcp-for-yellow red-action red-burst red-rate yellow-action yellow-burst yellow-rate",

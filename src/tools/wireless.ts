@@ -7,6 +7,7 @@
  * command path the device speaks before issuing its real command.
  */
 import { executeRuleCreate, rulePreview } from "./_create-rule";
+import { resolveRemovalId, rowId } from "./_row-operation";
 import { projectedRows } from "./_projected-rows";
 import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
 import {
@@ -47,10 +48,7 @@ const driver = z
  * Detects the wireless interface command path supported by the device, trying the
  * v7 paths first and falling back to the legacy ones. Returns null if none work.
  */
-async function detectWirelessInterfaceType(
-  ctx: ToolContext,
-  selected?: z.infer<typeof driver>,
-): Promise<string | null> {
+async function detectWirelessInterfaceType(ctx: ToolContext, selected?: z.infer<typeof driver>) {
   ctx.info("Detecting wireless interface type");
 
   const interfaceTypes = [
@@ -58,9 +56,9 @@ async function detectWirelessInterfaceType(
     "/interface wifiwave2", // RouterOS v7.x (alternative)
     "/interface wireless", // Legacy drivers on RouterOS v6 or v7
     "/interface wlan", // Older versions
-  ];
+  ] as const;
 
-  let supportedPath: string | null = null;
+  let supportedPath: (typeof interfaceTypes)[number] | null = null;
   for (const interfaceType of interfaceTypes) {
     if (selected && interfaceType !== `/interface ${selected}`) continue;
     const result = await executeMikrotikCommand(`${interfaceType} print count-only`, ctx);
@@ -288,11 +286,11 @@ NOTE: If you see wireless interfaces above, they might be using a different comm
       "On modern Wi-Fi since RouterOS 7.15 print detail includes inherited values; on older releases also read actual-configuration. " +
       "Allowed authentication types do not prove which method a client negotiated; missing values do not prove an open network. " +
       "For the ACTUAL operating channel use get_wireless_interface_status, not the configured frequency list. Secrets are redacted.",
-    inputSchema: { name: z.string().trim().min(1) },
+    inputSchema: { driver, name: z.string().trim().min(1) },
     async handler(a, ctx) {
       ctx.info(`Getting wireless interface details: name=${a.name}`);
 
-      const interfaceType = await detectWirelessInterfaceType(ctx);
+      const interfaceType = await detectWirelessInterfaceType(ctx, a.driver);
       if (!interfaceType) return "Error: No wireless interface support detected on this device.";
 
       const result = await executeMikrotikCommand(
@@ -333,9 +331,9 @@ NOTE: If you see wireless interfaces above, they might be using a different comm
       "state and radio statistics when reported by the driver; disabled/inactive radios may not have a current channel. " +
       "Does NOT scan, disconnect clients or change settings. Pair with get_wireless_interface and get_wireless_security_profile " +
       "for SSID and configured WPA2/WPA3 security; never invent unavailable runtime fields.",
-    inputSchema: { interface: z.string().trim().min(1) },
+    inputSchema: { driver, interface: z.string().trim().min(1) },
     async handler(a, ctx) {
-      const path = await detectWirelessInterfaceType(ctx);
+      const path = await detectWirelessInterfaceType(ctx, a.driver);
       if (!path) return "Error: No wireless interface support detected on this device.";
       const result = await executeMikrotikCommand(
         new Cmd(`${path} monitor`).raw(quoteValue(a.interface)).raw("once").build(),
@@ -352,30 +350,23 @@ NOTE: If you see wireless interfaces above, they might be using a different comm
     title: "Remove Wireless Interface",
     annotations: DESTRUCTIVE,
     description:
-      "Permanently deletes a named wireless interface (`<auto-detected path> remove [find name=...]`). " +
-      "Verifies the interface exists first (count-only check) and returns an error if not found. " +
-      "This action is irreversible — to keep the interface but stop traffic use disable_wireless_interface; " +
-      "for property changes only use update_wireless_interface.",
-    inputSchema: { name: z.string() },
+      "Permanently remove one wireless interface by name or by driver and stable row ID (numbers). Select the driver on mixed systems. Confirms one match and verifies removal by ID.",
+    inputSchema: { driver, name: z.string().trim().min(1).optional(), numbers: rowId.optional() },
     async handler(a, ctx) {
-      ctx.info(`Removing wireless interface: name=${a.name}`);
-
-      const interfaceType = await detectWirelessInterfaceType(ctx);
-      if (!interfaceType) return "Error: No wireless interface support detected on this device.";
-
-      const count = await executeMikrotikCommand(
-        `${interfaceType} print count-only where name=${quoted(a.name)}`,
-        ctx,
-      );
-      if (count.trim() === "0") return `Wireless interface '${a.name}' not found.`;
-
-      const result = await executeMikrotikCommand(
-        `${interfaceType} remove [find name=${quoted(a.name)}]`,
-        ctx,
-      );
-      if (looksLikeError(result)) return `Failed to remove wireless interface: ${result}`;
-
-      return `Wireless interface '${a.name}' removed successfully.`;
+      if ((a.name === undefined) === (a.numbers === undefined))
+        return "Error: Supply exactly one interface name or stable row ID.";
+      if (a.numbers && !a.driver) return "Error: Select the driver that issued the row ID.";
+      const path = await detectWirelessInterfaceType(ctx, a.driver);
+      if (!path) return "Error: Wireless driver not available.";
+      const id = await resolveRemovalId(path, "name", a.name, a.numbers, ctx);
+      if (!id) return "Error: Wireless interface not found or not uniquely identified.";
+      const cmd = new Cmd(`${path} remove`).set("numbers", id);
+      if (looksLikeError(await executeMikrotikCommand(cmd.build(), ctx)))
+        return "Error: RouterOS rejected wireless interface removal.";
+      const check = new Cmd(`${path} print count-only where`).set(".id", id);
+      if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "0")
+        return "Error: Removal unconfirmed. Refresh the interface list before retrying.";
+      return `Wireless interface '${a.name ?? id}' removed successfully.`;
     },
   }),
 
@@ -388,11 +379,11 @@ NOTE: If you see wireless interfaces above, they might be using a different comm
       "Idempotent — safe to call on an already-enabled interface. " +
       "For the reverse operation use disable_wireless_interface; to change other settings at the same time use update_wireless_interface. " +
       "Obtain the interface name from list_wireless_interfaces.",
-    inputSchema: { name: z.string() },
+    inputSchema: { driver, name: z.string() },
     async handler(a, ctx) {
       ctx.info(`Enabling wireless interface: ${a.name}`);
 
-      const interfaceType = await detectWirelessInterfaceType(ctx);
+      const interfaceType = await detectWirelessInterfaceType(ctx, a.driver);
       if (!interfaceType) return "Error: No wireless interface support detected on this device.";
 
       const result = await executeMikrotikCommand(
@@ -414,11 +405,11 @@ NOTE: If you see wireless interfaces above, they might be using a different comm
       "Idempotent — safe to call on an already-disabled interface. " +
       "For the reverse operation use enable_wireless_interface; to delete the interface permanently use remove_wireless_interface. " +
       "Obtain the interface name from list_wireless_interfaces.",
-    inputSchema: { name: z.string() },
+    inputSchema: { driver, name: z.string() },
     async handler(a, ctx) {
       ctx.info(`Disabling wireless interface: ${a.name}`);
 
-      const interfaceType = await detectWirelessInterfaceType(ctx);
+      const interfaceType = await detectWirelessInterfaceType(ctx, a.driver);
       if (!interfaceType) return "Error: No wireless interface support detected on this device.";
 
       const result = await executeMikrotikCommand(
@@ -511,6 +502,7 @@ NOTE: If you see wireless interfaces above, they might be using a different comm
       "To discover nearby external APs/SSIDs instead use scan_wireless_networks. " +
       "Optionally filter by interface name; omit to return all clients across all wireless interfaces.",
     inputSchema: {
+      driver,
       interface: z.string().optional(),
       stats: z
         .boolean()
@@ -522,7 +514,7 @@ NOTE: If you see wireless interfaces above, they might be using a different comm
     async handler(a, ctx) {
       ctx.info(`Getting wireless registration table for interface: ${a.interface}`);
 
-      const interfaceType = await detectWirelessInterfaceType(ctx);
+      const interfaceType = await detectWirelessInterfaceType(ctx, a.driver);
       if (!interfaceType) return "Error: No wireless interface support detected on this device.";
 
       const mode = a.stats ? "stats" : "detail";
@@ -684,8 +676,9 @@ For legacy systems:
       "Returns authentication-types (allowed WPA2/WPA3 methods), ciphers, management protection, WPS and EAP settings where available. " +
       "Passwords, passphrases and pre-shared keys are redacted. Profiles are presets, not proof of effective interface settings; " +
       "pair with get_wireless_interface to see assigned profiles and overrides. Does not modify the router.",
-    async handler(_a, ctx) {
-      const interfaceType = await detectWirelessInterfaceType(ctx);
+    inputSchema: { driver },
+    async handler(a, ctx) {
+      const interfaceType = await detectWirelessInterfaceType(ctx, a.driver);
       if (!interfaceType) return "Error: No wireless interface support detected on this device.";
       const menu = V7_WIFI.includes(interfaceType) ? "security" : "security-profiles";
       const result = await executeMikrotikCommand(
@@ -709,9 +702,9 @@ For legacy systems:
       "Shows configured WPA2/WPA3 authentication methods, encryption, WPS and management protection where available; secrets are redacted. " +
       "Use the profile name returned by list_wireless_security_profiles or get_wireless_interface. " +
       "An interface override takes precedence over a profile; missing authentication fields do not prove an open network.",
-    inputSchema: { name: z.string().trim().min(1) },
+    inputSchema: { driver, name: z.string().trim().min(1) },
     async handler(a, ctx) {
-      const interfaceType = await detectWirelessInterfaceType(ctx);
+      const interfaceType = await detectWirelessInterfaceType(ctx, a.driver);
       if (!interfaceType) return "Error: No wireless interface support detected on this device.";
       const menu = V7_WIFI.includes(interfaceType) ? "security" : "security-profiles";
       const result = await executeMikrotikCommand(
@@ -731,9 +724,9 @@ For legacy systems:
     annotations: DESTRUCTIVE,
     description:
       "Remove one named modern or legacy Wi-Fi security profile after checking direct interface assignments. Detach it from interfaces and configuration presets first. RouterOS may reject referenced profiles.",
-    inputSchema: { name: z.string().trim().min(1) },
+    inputSchema: { driver, name: z.string().trim().min(1) },
     async handler(a, ctx) {
-      const path = await detectWirelessInterfaceType(ctx);
+      const path = await detectWirelessInterfaceType(ctx, a.driver);
       if (!path) return "Error: No wireless interface support detected on this device.";
       const modern = V7_WIFI.includes(path);
       const menu = modern ? `${path} security` : `${path} security-profiles`;
@@ -771,11 +764,12 @@ For legacy systems:
     description:
       "Assign an existing named security profile to one Wi-Fi or legacy wireless interface. This can disconnect clients. Check effective settings with get_wireless_interface.",
     inputSchema: {
+      driver,
       interface_name: interfaceName(),
       security_profile: z.string().trim().min(1),
     },
     async handler(a, ctx) {
-      const path = await detectWirelessInterfaceType(ctx);
+      const path = await detectWirelessInterfaceType(ctx, a.driver);
       if (!path) return "Error: No wireless interface support detected on this device.";
       const modern = V7_WIFI.includes(path);
       const profiles = modern ? "security" : "security-profiles";
@@ -874,6 +868,7 @@ For legacy systems:
     description:
       "List ordered /interface wifi access-list or legacy wireless client access rules with stable IDs. Optional exact MAC and interface filters. This lists configured rules, not connected clients.",
     inputSchema: {
+      driver,
       mac: z
         .string()
         .regex(/^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$/i)
@@ -885,7 +880,7 @@ For legacy systems:
         .describe("Exact existing interface name, including embedded spaces"),
     },
     async handler(a, ctx) {
-      const path = await detectWirelessInterfaceType(ctx);
+      const path = await detectWirelessInterfaceType(ctx, a.driver);
       if (!path) return "Error: No wireless interface support detected on this device.";
       const fields = V7_WIFI.includes(path)
         ? "action,interface,mac-address,disabled,signal-range,comment"
@@ -916,9 +911,9 @@ For legacy systems:
     annotations: DESTRUCTIVE,
     description:
       "Delete one modern or legacy client access rule by its stable .id from list_wireless_access_list. Numeric display positions are not accepted.",
-    inputSchema: { entry_id: z.string().regex(/^\*[0-9a-f]+$/i) },
+    inputSchema: { driver, entry_id: z.string().regex(/^\*[0-9a-f]+$/i) },
     async handler(a, ctx) {
-      const path = await detectWirelessInterfaceType(ctx);
+      const path = await detectWirelessInterfaceType(ctx, a.driver);
       if (!path) return "Error: No wireless interface support detected on this device.";
       const check = new Cmd(`${path} access-list print count-only where`)
         .set(".id", a.entry_id)

@@ -344,7 +344,7 @@ function fixture(name: string) {
     }
   }
   if (name === "update_ipv6_tunnel") input.type = "eoipv6";
-  if (name === "disconnect_ppp_active") input.name = "lab";
+  if (name === "disconnect_ppp_active" || name === "remove_wireless_interface") input.name = "lab";
   if (name === "add_bfd_configuration") input.interfaces = "ether1";
   if (name === "create_ipv6_pool") input.prefix = "2001:db8::/48";
   if (name === "update_wireless_interface")

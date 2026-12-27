@@ -2,5 +2,11 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "list_wireless_security_profiles",
   "type": "object",
-  "properties": {}
+  "properties": {
+    "driver": {
+      "description": "Select a specific installed driver on mixed systems. Omit for automatic detection.",
+      "type": "string",
+      "enum": ["wifi", "wifiwave2", "wireless", "wlan"]
+    }
+  }
 }

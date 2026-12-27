@@ -28,6 +28,7 @@
         "/user-manager/profile",
         "/user-manager/router",
         "/system/resource/irq",
+        "/special-login",
         "/zerotier/controller",
         "/zerotier/peer/hint",
         "/app",

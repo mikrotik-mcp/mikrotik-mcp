@@ -18,6 +18,11 @@
       "description": "Interface list or 'all'",
       "type": "string"
     },
+    "backup_priorities": {
+      "description": "RouterOS backup interface priorities for failover",
+      "type": "string",
+      "minLength": 1
+    },
     "route_distance": {
       "type": "integer",
       "minimum": 1,

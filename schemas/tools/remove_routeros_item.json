@@ -6,6 +6,7 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/zerotier",
         "/cmr/alert",
         "/cmr/device",
         "/cmr/layout",

@@ -6,6 +6,10 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/special-login",
+        "/system/console",
+        "/tool/romon/port",
+        "/zerotier/controller/member",
         "/container/envs",
         "/container/mounts",
         "/interface/ppp-client",

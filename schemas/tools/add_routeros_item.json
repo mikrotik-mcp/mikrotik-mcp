@@ -6,6 +6,7 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/zerotier",
         "/interface/ethernet/switch/acl/policer",
         "/interface/ethernet/switch/egress-vlan-tag",
         "/interface/ethernet/switch/ingress-port-policer",

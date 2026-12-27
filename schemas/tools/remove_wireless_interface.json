@@ -3,9 +3,19 @@
   "title": "remove_wireless_interface",
   "type": "object",
   "properties": {
+    "driver": {
+      "description": "Select a specific installed driver on mixed systems. Omit for automatic detection.",
+      "type": "string",
+      "enum": ["wifi", "wifiwave2", "wireless", "wlan"]
+    },
     "name": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
+    },
+    "numbers": {
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$",
+      "description": "Stable .id from a fresh listing"
     }
-  },
-  "required": ["name"]
+  }
 }

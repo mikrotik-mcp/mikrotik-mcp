@@ -1,5 +1,6 @@
 /** ZeroTier SD-WAN — `/zerotier` & `/zerotier interface` & `/zerotier controller`. */
 import { rowOperation } from "./_row-operation";
+import { projectedRows } from "./_projected-rows";
 import {
   DANGEROUS,
   DESTRUCTIVE,
@@ -11,8 +12,41 @@ import {
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
-import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
+import { Cmd, isEmpty, looksLikeError, quoted } from "../core/routeros";
 import { interfaceName, portNumber, routeDistance, unsetProperties } from "../core/schema";
+import type { ToolContext } from "../core/context";
+
+// The instance identity includes the private key. Only request its public component.
+async function publicInstances(ctx: ToolContext, name?: string) {
+  const rows = await projectedRows(
+    new Cmd("/zerotier print"),
+    [
+      ".id",
+      "name",
+      "port",
+      "interfaces",
+      "route-distance",
+      "backup-priorities",
+      "disabled",
+      "identity.public",
+      "state",
+      "moons",
+      "online",
+      "tcp-fallback",
+      "comment",
+    ],
+    ctx,
+    name === undefined ? undefined : new Cmd("where").set("name", name),
+  );
+  if (!rows || (name !== undefined && (rows.length !== 1 || rows[0]?.name !== name))) return;
+  return rows
+    .map((row) =>
+      Object.entries(row)
+        .map(([k, v]) => `${k}=${v}`)
+        .join(";"),
+    )
+    .join("\n");
+}
 
 export const zerotierTools: ToolModule = [
   defineTool({
@@ -21,14 +55,15 @@ export const zerotierTools: ToolModule = [
     annotations: READ,
     description:
       "Inspects ZeroTier SD-WAN configuration and runtime state on RouterOS v7 " +
-      "(`/zerotier print detail`, `/zerotier interface print detail`, and optionally `/zerotier peer print`). " +
+      "(`/zerotier print` with public fields and row IDs, `/zerotier interface print detail`, and optionally `/zerotier peer print`). " +
       "Requires the `zerotier` extra package (ARM/ARM64).",
     inputSchema: {
       include_peers: z.boolean().default(true),
     },
     async handler(a, ctx) {
       ctx.info("Listing ZeroTier status");
-      const instances = await executeMikrotikCommand("/zerotier print detail", ctx);
+      const instances = await publicInstances(ctx);
+      if (instances === undefined) return "Error: Could not read public ZeroTier instance fields.";
       const ifaces = await executeMikrotikCommand("/zerotier interface print detail", ctx);
       const parts = [
         `ZEROTIER INSTANCES:\n\n${isEmpty(instances) ? "(none)" : instances}`,
@@ -53,6 +88,12 @@ export const zerotierTools: ToolModule = [
       name: z.string().default("zt1").describe("ZeroTier instance name (default: 'zt1')"),
       port: portNumber().optional().describe("UDP port (default 9993)"),
       interfaces: z.string().optional().describe("Interface list or 'all'"),
+      backup_priorities: z
+        .string()
+        .trim()
+        .min(1)
+        .optional()
+        .describe("RouterOS backup interface priorities for failover"),
       route_distance: routeDistance().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
@@ -64,6 +105,7 @@ export const zerotierTools: ToolModule = [
       const cmd = new Cmd(base)
         .opt("port", a.port)
         .opt("interfaces", a.interfaces)
+        .opt("backup-priorities", a.backup_priorities)
         .opt("route-distance", a.route_distance)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled)
@@ -71,11 +113,9 @@ export const zerotierTools: ToolModule = [
         .build();
       if (cmd === base) return "No updates specified.";
       const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to update ZeroTier instance: ${result}`;
-      const details = await executeMikrotikCommand(
-        `/zerotier print detail where name=${quoted(a.name)}`,
-        ctx,
-      );
+      if (looksLikeError(result)) return "Error: RouterOS rejected the ZeroTier instance update.";
+      const details = await publicInstances(ctx, a.name);
+      if (!details) return "Error: ZeroTier instance update unconfirmed. Refresh before retrying.";
       return `ZeroTier instance updated successfully:\n\n${details}`;
     },
   }),
@@ -205,19 +245,34 @@ export const zerotierTools: ToolModule = [
     annotations: READ,
     description:
       "Lists self-hosted ZeroTier controller networks and authorized members " +
-      "(`/zerotier controller print detail` and `/zerotier controller member print detail`).",
+      "with stable member IDs. Filter members by controller name or row ID.",
     inputSchema: {
       network_filter: z.string().optional(),
     },
     async handler(a, ctx) {
       ctx.info("Listing ZeroTier controller");
-      const filters = a.network_filter ? [`network=${quoted(a.network_filter)}`] : [];
       const ctrl = await executeMikrotikCommand("/zerotier controller print detail", ctx);
-      const members = await executeMikrotikCommand(
-        `/zerotier controller member print detail${whereClause(filters)}`,
+      const members = await projectedRows(
+        new Cmd("/zerotier controller member print"),
+        [
+          ".id",
+          "network",
+          "zt-address",
+          "name",
+          "authorized",
+          "disabled",
+          "bridge",
+          "ip-address",
+          "last-seen",
+          "lost",
+          "comment",
+        ],
         ctx,
+        a.network_filter ? new Cmd("where").set("network", a.network_filter) : undefined,
       );
-      return `ZEROTIER CONTROLLER:\n\n${isEmpty(ctrl) ? "(none)" : ctrl}\n\nMEMBERS:\n\n${isEmpty(members) ? "(none)" : members}`;
+      if (looksLikeError(ctrl) || !members)
+        return "Error: Could not read the ZeroTier controller and its members.";
+      return `ZEROTIER CONTROLLER:\n\n${isEmpty(ctrl) ? "(none)" : ctrl}\n\nMEMBERS:\n\n${members.length ? JSON.stringify(members) : "(none)"}`;
     },
   }),
   defineTool({
@@ -272,8 +327,15 @@ export const zerotierTools: ToolModule = [
     fields: {
       instance: z.string().trim().min(1).optional(),
       name: z.string().trim().min(1).optional(),
+      network: z
+        .string()
+        .regex(/^[a-f0-9]{16}$/i)
+        .optional(),
       ip_range: z.string().trim().min(1).optional(),
       ip6_range: z.string().trim().min(1).optional(),
+      ip6_rfc4193: z.boolean().optional(),
+      ip6_6plane: z.boolean().optional(),
+      routes: z.string().trim().min(1).optional(),
       mtu: z.number().int().min(1280).max(10000).optional(),
       broadcast: z.boolean().optional(),
       multicast_limit: z.number().int().min(0).max(65535).optional(),

@@ -11,11 +11,25 @@
       "type": "string",
       "minLength": 1
     },
+    "network": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{16}$"
+    },
     "ip_range": {
       "type": "string",
       "minLength": 1
     },
     "ip6_range": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ip6_rfc4193": {
+      "type": "boolean"
+    },
+    "ip6_6plane": {
+      "type": "boolean"
+    },
+    "routes": {
       "type": "string",
       "minLength": 1
     },

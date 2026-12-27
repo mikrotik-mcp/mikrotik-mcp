@@ -718,14 +718,14 @@ describe("Priority 2: LTE, MPLS, IS-IS, IPv6 Tunnels, Extra Diagnostics", () => 
 describe("Priorities 3 & 4: ZeroTier, IP Storage, Partitions, IoT/LoRa/GPS/UPS, Enterprise, Specialty", () => {
   test("ZeroTier tools", async () => {
     command
-      .mockResolvedValueOnce("zt1")
+      .mockResolvedValueOnce('[{"name":"zt1"}]')
       .mockResolvedValueOnce("zerotier1")
       .mockResolvedValueOnce("peer1");
     expect(
       await getTool(zerotierTools, "list_zerotier").handler({ include_peers: true } as never, ctx),
     ).toContain("peer1");
 
-    command.mockResolvedValueOnce("").mockResolvedValueOnce("zt1 disabled=no");
+    command.mockResolvedValueOnce("").mockResolvedValueOnce('[{"name":"zt1","disabled":"no"}]');
     expect(
       await getTool(zerotierTools, "update_zerotier_instance").handler(
         { name: "zt1", disabled: false } as never,
@@ -763,7 +763,7 @@ describe("Priorities 3 & 4: ZeroTier, IP Storage, Partitions, IoT/LoRa/GPS/UPS, 
       ),
     ).toContain("removed successfully");
 
-    command.mockResolvedValueOnce("ctrl1").mockResolvedValueOnce("mem1");
+    command.mockResolvedValueOnce("ctrl1").mockResolvedValueOnce('[{"name":"mem1"}]');
     expect(
       await getTool(zerotierTools, "list_zerotier_controller").handler({} as never, ctx),
     ).toContain("mem1");

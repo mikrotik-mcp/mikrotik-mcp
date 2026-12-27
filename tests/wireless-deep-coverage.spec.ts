@@ -96,6 +96,45 @@ test("remove checks existence and does not send delete for absent interface", as
   expect(await run("remove_wireless_interface", { name: "wifi9" })).toContain("not found");
   expect(issued()).toEqual([
     "/interface wifi print count-only",
-    '/interface wifi print count-only where name="wifi9"',
+    ":put [/interface wifi find where name=wifi9]",
+  ]);
+});
+
+test("wireless removal pins the chosen driver and verifies the resolved ID", async () => {
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*ab")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("0");
+  expect(await run("remove_wireless_interface", { driver: "wireless", name: "work ap" })).toContain(
+    "removed successfully",
+  );
+  expect(issued()).toEqual([
+    "/interface wireless print count-only",
+    ':put [/interface wireless find where name="work ap"]',
+    "/interface wireless remove numbers=*ab",
+    "/interface wireless print count-only where .id=*ab",
+  ]);
+});
+
+test("wireless removal rejects ambiguous selectors, wrong IDs and unverified changes", async () => {
+  const tool = "remove_wireless_interface";
+  expect(await run(tool, { name: "lab", numbers: "*A" })).toContain("exactly one");
+  expect(await run(tool)).toContain("exactly one");
+  expect(await run(tool, { numbers: "*A" })).toContain("driver");
+  expect(command).not.toHaveBeenCalled();
+  for (const result of ["*A;*B", "*B", "failure: denied", ""]) {
+    command.mockResolvedValueOnce("2").mockResolvedValueOnce(result);
+    expect(await run(tool, { driver: "wifi", numbers: "*A" })).toMatch(/^Error/);
+  }
+  expect(issued().some((c) => c.includes(" remove "))).toBe(false);
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*A")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1");
+  expect(await run(tool, { driver: "wifi", numbers: "*A" })).toContain("unconfirmed");
+  expect(issued().filter((c) => c.includes(" remove "))).toEqual([
+    "/interface wifi remove numbers=*A",
   ]);
 });

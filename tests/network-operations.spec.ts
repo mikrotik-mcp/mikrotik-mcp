@@ -484,6 +484,37 @@ test("manage_zerotier_membership handles scoped evidence", async () => {
   expect(command.mock.calls[1]?.[0]).toContain("authorized=no");
 });
 
+test("ZeroTier member edits bind the node and controller before changing metadata", async () => {
+  const tool = "manage_zerotier_membership";
+  const input = {
+    action: "set",
+    id: "*C",
+    network: "office",
+    zt_address: "0123456789",
+    ip_address: ["192.0.2.1", "2001:db8::1"],
+    bridge: false,
+    disabled: true,
+    comment: "staff",
+    confirm: true,
+  };
+  expect(await run(tool, { ...input, action: "remove" })).toContain("Removal");
+  expect(command).not.toHaveBeenCalled();
+  const row = [{ ".id": "*C", network: "office", "zt-address": input.zt_address }];
+  command.mockResolvedValueOnce(JSON.stringify([{ ...row[0], network: "other" }]));
+  expect(await run(tool, input)).toContain("identity changed");
+  expect(command).toHaveBeenCalledTimes(1);
+  command
+    .mockResolvedValueOnce(JSON.stringify(row))
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce(JSON.stringify(row));
+  expect((await json(tool, input)).verified).toBe("presence");
+  const write = command.mock.calls[2]?.[0];
+  expect(write).toContain("/zerotier controller member set numbers=*C");
+  expect(write).toContain("192.0.2.1,2001:db8::1");
+  expect(write).toContain("bridge=no disabled=yes comment=staff");
+  expect(write).not.toMatch(/authorized=|network=|zt-address=/);
+});
+
 test("manage_switch_tx_queue handles scoped evidence", async () => {
   const x = { id: "*1", tx_manager: "tx", traffic_class: 2, ecn: false };
   expect((await json("manage_switch_tx_queue", x)).applied).toBe(false);

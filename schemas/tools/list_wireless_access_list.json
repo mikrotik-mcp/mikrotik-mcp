@@ -3,6 +3,11 @@
   "title": "list_wireless_access_list",
   "type": "object",
   "properties": {
+    "driver": {
+      "description": "Select a specific installed driver on mixed systems. Omit for automatic detection.",
+      "type": "string",
+      "enum": ["wifi", "wifiwave2", "wireless", "wlan"]
+    },
     "mac": {
       "type": "string",
       "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"

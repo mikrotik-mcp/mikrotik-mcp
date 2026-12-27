@@ -3,6 +3,11 @@
   "title": "remove_wireless_security_profile",
   "type": "object",
   "properties": {
+    "driver": {
+      "description": "Select a specific installed driver on mixed systems. Omit for automatic detection.",
+      "type": "string",
+      "enum": ["wifi", "wifiwave2", "wireless", "wlan"]
+    },
     "name": {
       "type": "string",
       "minLength": 1

@@ -274,9 +274,10 @@ Lists all wireless interfaces (`/interface wifi`, `/interface wifiwave2`, `/inte
 
 Retrieves the full detail of one named wireless interface (`<auto-detected path> print detail where name=...`), probing `/interface wifi`, `/interface wifiwave2`, `/interface wireless`, and `/interface wlan` in order. Use to inspect SSID, security.authentication-types (allowed WPA2/WPA3 methods), profile references, country and channel settings. On modern Wi-Fi since RouterOS 7.15 print detail includes inherited values; on older releases also read actual-configuration. Allowed authentication types do not prove which method a client negotiated; missing values do not prove an open network. For the ACTUAL operating channel use get_wireless_interface_status, not the configured frequency list. Secrets are redacted.
 
-| Parameter | Required | Definition                        |
-| --------- | -------- | --------------------------------- |
-| `name`    | Yes      | `{"type":"string","minLength":1}` |
+| Parameter | Required | Definition                                                                                                                                           |
+| --------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `driver`  | No       | Select a specific installed driver on mixed systems. Omit for automatic detection. `{"type":"string","enum":["wifi","wifiwave2","wireless","wlan"]}` |
+| `name`    | Yes      | `{"type":"string","minLength":1}`                                                                                                                    |
 
 ## get_wireless_interface_status
 
@@ -284,19 +285,22 @@ Retrieves the full detail of one named wireless interface (`<auto-detected path>
 
 Reads one non-disruptive runtime snapshot (`<auto-detected Wi-Fi path> monitor <interface> once`). Supports modern /interface wifi, older wifiwave2 and legacy wireless. Returns actual channel/frequency/width, state and radio statistics when reported by the driver; disabled/inactive radios may not have a current channel. Does NOT scan, disconnect clients or change settings. Pair with get_wireless_interface and get_wireless_security_profile for SSID and configured WPA2/WPA3 security; never invent unavailable runtime fields.
 
-| Parameter   | Required | Definition                        |
-| ----------- | -------- | --------------------------------- |
-| `interface` | Yes      | `{"type":"string","minLength":1}` |
+| Parameter   | Required | Definition                                                                                                                                           |
+| ----------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `driver`    | No       | Select a specific installed driver on mixed systems. Omit for automatic detection. `{"type":"string","enum":["wifi","wifiwave2","wireless","wlan"]}` |
+| `interface` | Yes      | `{"type":"string","minLength":1}`                                                                                                                    |
 
 ## remove_wireless_interface
 
 **Remove Wireless Interface** · Risk: **destructive**
 
-Permanently deletes a named wireless interface (`<auto-detected path> remove [find name=...]`). Verifies the interface exists first (count-only check) and returns an error if not found. This action is irreversible — to keep the interface but stop traffic use disable_wireless_interface; for property changes only use update_wireless_interface.
+Permanently remove one wireless interface by name or by driver and stable row ID (numbers). Select the driver on mixed systems. Confirms one match and verifies removal by ID.
 
-| Parameter | Required | Definition          |
-| --------- | -------- | ------------------- |
-| `name`    | Yes      | `{"type":"string"}` |
+| Parameter | Required | Definition                                                                                                                                           |
+| --------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `driver`  | No       | Select a specific installed driver on mixed systems. Omit for automatic detection. `{"type":"string","enum":["wifi","wifiwave2","wireless","wlan"]}` |
+| `name`    | No       | `{"type":"string","minLength":1}`                                                                                                                    |
+| `numbers` | No       | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                    |
 
 ## enable_wireless_interface
 
@@ -304,9 +308,10 @@ Permanently deletes a named wireless interface (`<auto-detected path> remove [fi
 
 Enables a named wireless interface that is currently disabled (`<auto-detected path> enable [find name=...]`). Idempotent — safe to call on an already-enabled interface. For the reverse operation use disable_wireless_interface; to change other settings at the same time use update_wireless_interface. Obtain the interface name from list_wireless_interfaces.
 
-| Parameter | Required | Definition          |
-| --------- | -------- | ------------------- |
-| `name`    | Yes      | `{"type":"string"}` |
+| Parameter | Required | Definition                                                                                                                                           |
+| --------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `driver`  | No       | Select a specific installed driver on mixed systems. Omit for automatic detection. `{"type":"string","enum":["wifi","wifiwave2","wireless","wlan"]}` |
+| `name`    | Yes      | `{"type":"string"}`                                                                                                                                  |
 
 ## disable_wireless_interface
 
@@ -314,9 +319,10 @@ Enables a named wireless interface that is currently disabled (`<auto-detected p
 
 Disables a named wireless interface without removing it (`<auto-detected path> disable [find name=...]`). Idempotent — safe to call on an already-disabled interface. For the reverse operation use enable_wireless_interface; to delete the interface permanently use remove_wireless_interface. Obtain the interface name from list_wireless_interfaces.
 
-| Parameter | Required | Definition          |
-| --------- | -------- | ------------------- |
-| `name`    | Yes      | `{"type":"string"}` |
+| Parameter | Required | Definition                                                                                                                                           |
+| --------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `driver`  | No       | Select a specific installed driver on mixed systems. Omit for automatic detection. `{"type":"string","enum":["wifi","wifiwave2","wireless","wlan"]}` |
+| `name`    | Yes      | `{"type":"string"}`                                                                                                                                  |
 
 ## scan_wireless_networks
 
@@ -350,6 +356,7 @@ Retrieves the wireless registration table — the list of client stations curren
 
 | Parameter   | Required | Definition                                                                                                                                                                   |
 | ----------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `driver`    | No       | Select a specific installed driver on mixed systems. Omit for automatic detection. `{"type":"string","enum":["wifi","wifiwave2","wireless","wlan"]}`                         |
 | `interface` | No       | `{"type":"string"}`                                                                                                                                                          |
 | `stats`     | No       | When true, prints live per-client TX/RX rates, packet/byte counters, and throughput (`print stats`); when false, prints `print detail`. `{"default":false,"type":"boolean"}` |
 
@@ -413,7 +420,9 @@ Create a named personal Wi-Fi profile without assigning it. Modern Wi-Fi support
 
 Reads modern /interface wifi security (or wifiwave2 security) and legacy /interface wireless security-profiles, auto-detected. Returns authentication-types (allowed WPA2/WPA3 methods), ciphers, management protection, WPS and EAP settings where available. Passwords, passphrases and pre-shared keys are redacted. Profiles are presets, not proof of effective interface settings; pair with get_wireless_interface to see assigned profiles and overrides. Does not modify the router.
 
-No tool-specific parameters.
+| Parameter | Required | Definition                                                                                                                                           |
+| --------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `driver`  | No       | Select a specific installed driver on mixed systems. Omit for automatic detection. `{"type":"string","enum":["wifi","wifiwave2","wireless","wlan"]}` |
 
 ## get_wireless_security_profile
 
@@ -421,9 +430,10 @@ No tool-specific parameters.
 
 Reads one named modern wifi/wifiwave2 security profile or legacy wireless security-profiles entry. Shows configured WPA2/WPA3 authentication methods, encryption, WPS and management protection where available; secrets are redacted. Use the profile name returned by list_wireless_security_profiles or get_wireless_interface. An interface override takes precedence over a profile; missing authentication fields do not prove an open network.
 
-| Parameter | Required | Definition                        |
-| --------- | -------- | --------------------------------- |
-| `name`    | Yes      | `{"type":"string","minLength":1}` |
+| Parameter | Required | Definition                                                                                                                                           |
+| --------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `driver`  | No       | Select a specific installed driver on mixed systems. Omit for automatic detection. `{"type":"string","enum":["wifi","wifiwave2","wireless","wlan"]}` |
+| `name`    | Yes      | `{"type":"string","minLength":1}`                                                                                                                    |
 
 ## remove_wireless_security_profile
 
@@ -431,9 +441,10 @@ Reads one named modern wifi/wifiwave2 security profile or legacy wireless securi
 
 Remove one named modern or legacy Wi-Fi security profile after checking direct interface assignments. Detach it from interfaces and configuration presets first. RouterOS may reject referenced profiles.
 
-| Parameter | Required | Definition                        |
-| --------- | -------- | --------------------------------- |
-| `name`    | Yes      | `{"type":"string","minLength":1}` |
+| Parameter | Required | Definition                                                                                                                                           |
+| --------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `driver`  | No       | Select a specific installed driver on mixed systems. Omit for automatic detection. `{"type":"string","enum":["wifi","wifiwave2","wireless","wlan"]}` |
+| `name`    | Yes      | `{"type":"string","minLength":1}`                                                                                                                    |
 
 ## set_wireless_security_profile
 
@@ -441,10 +452,11 @@ Remove one named modern or legacy Wi-Fi security profile after checking direct i
 
 Assign an existing named security profile to one Wi-Fi or legacy wireless interface. This can disconnect clients. Check effective settings with get_wireless_interface.
 
-| Parameter          | Required | Definition                             |
-| ------------------ | -------- | -------------------------------------- |
-| `interface_name`   | Yes      | `{"type":"string","pattern":"^\\S+$"}` |
-| `security_profile` | Yes      | `{"type":"string","minLength":1}`      |
+| Parameter          | Required | Definition                                                                                                                                           |
+| ------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `driver`           | No       | Select a specific installed driver on mixed systems. Omit for automatic detection. `{"type":"string","enum":["wifi","wifiwave2","wireless","wlan"]}` |
+| `interface_name`   | Yes      | `{"type":"string","pattern":"^\\S+$"}`                                                                                                               |
+| `security_profile` | Yes      | `{"type":"string","minLength":1}`                                                                                                                    |
 
 ## create_wireless_access_list
 
@@ -482,10 +494,11 @@ Create a MAC-specific accept, reject or modern query-radius rule to /interface w
 
 List ordered /interface wifi access-list or legacy wireless client access rules with stable IDs. Optional exact MAC and interface filters. This lists configured rules, not connected clients.
 
-| Parameter   | Required | Definition                                                                                                 |
-| ----------- | -------- | ---------------------------------------------------------------------------------------------------------- |
-| `mac`       | No       | `{"type":"string","pattern":"^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"}`                                           |
-| `interface` | No       | Exact existing interface name, including embedded spaces `{"type":"string","pattern":"^\\S+(?: +\\S+)*$"}` |
+| Parameter   | Required | Definition                                                                                                                                           |
+| ----------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `driver`    | No       | Select a specific installed driver on mixed systems. Omit for automatic detection. `{"type":"string","enum":["wifi","wifiwave2","wireless","wlan"]}` |
+| `mac`       | No       | `{"type":"string","pattern":"^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"}`                                                                                     |
+| `interface` | No       | Exact existing interface name, including embedded spaces `{"type":"string","pattern":"^\\S+(?: +\\S+)*$"}`                                           |
 
 ## remove_wireless_access_list_entry
 
@@ -493,9 +506,10 @@ List ordered /interface wifi access-list or legacy wireless client access rules 
 
 Delete one modern or legacy client access rule by its stable .id from list_wireless_access_list. Numeric display positions are not accepted.
 
-| Parameter  | Required | Definition                                     |
-| ---------- | -------- | ---------------------------------------------- |
-| `entry_id` | Yes      | `{"type":"string","pattern":"^\\*[0-9a-f]+$"}` |
+| Parameter  | Required | Definition                                                                                                                                           |
+| ---------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `driver`   | No       | Select a specific installed driver on mixed systems. Omit for automatic detection. `{"type":"string","enum":["wifi","wifiwave2","wireless","wlan"]}` |
+| `entry_id` | Yes      | `{"type":"string","pattern":"^\\*[0-9a-f]+$"}`                                                                                                       |
 
 ## update_wireless_interface
 

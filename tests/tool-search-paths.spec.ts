@@ -9,6 +9,10 @@ const index = buildToolIndex(
   ),
 );
 test.each([
+  ["/interface wifi remove numbers=*1", "remove_wireless_interface"],
+  ["/interface/wireless/remove", "remove_wireless_interface"],
+  ["/zerotier/controller/member/add", "manage_zerotier_membership"],
+  ["/zerotier/controller/member/remove", "manage_zerotier_membership"],
   ["/container print where name=web", "list_containers"],
   ["/container/print count-only where file=usb1/app.tar", "count_container_file_references"],
   ["/container get *1 running", "get_container"],
