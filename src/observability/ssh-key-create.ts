@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { inspectPublicKey } from "../ssh/public-key";
 import { lstat, mkdir, open, unlink } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -54,8 +54,8 @@ export async function createSshKey(
     await publicFile.writeFile(`${pair.public}\n`);
     await privateFile.sync();
     await publicFile.sync();
-    const key = utils.parseKey(pair.public);
-    if (key instanceof Error) throw key;
+    const key = inspectPublicKey(pair.public);
+    if (!key) throw new Error("Invalid generated public key");
     complete = true;
     return {
       path,
@@ -63,7 +63,7 @@ export async function createSshKey(
       type: key.type,
       publicKey: pair.public,
       usable: true,
-      fingerprint: `SHA256:${createHash("sha256").update(key.getPublicSSH()).digest("base64").replace(/=+$/, "")}`,
+      fingerprint: key.fingerprint,
     };
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "EEXIST")

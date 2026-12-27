@@ -1,9 +1,8 @@
-import { createHash } from "node:crypto";
+import { inspectPublicKey } from "../ssh/public-key";
 import { constants } from "node:fs";
 import { access, lstat, open, readdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
-import { utils } from "ssh2";
 
 export interface SshKeyOption {
   path: string;
@@ -49,10 +48,8 @@ export async function listSshKeys(
       const { bytesRead } = await file.read(buffer, 0, buffer.length, 0);
       if (bytesRead > 16384) continue;
       const line = buffer.subarray(0, bytesRead).toString("utf8").trim();
-      if (!/^(ssh-(rsa|ed25519)|ecdsa-sha2-nistp\d+) [A-Za-z0-9+/=]+(?: [^\r\n]*)?$/.test(line))
-        continue;
-      const key = utils.parseKey(line);
-      if (key instanceof Error || key.isPrivateKey()) continue;
+      const key = inspectPublicKey(line);
+      if (!key) continue;
       let usable = false;
       try {
         const privateStat = await lstat(path);
@@ -67,7 +64,7 @@ export async function listSshKeys(
         path,
         name: basename(path),
         type: key.type,
-        fingerprint: `SHA256:${createHash("sha256").update(key.getPublicSSH()).digest("base64").replace(/=+$/, "")}`,
+        fingerprint: key.fingerprint,
         publicKey: line,
         usable,
       });

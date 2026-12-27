@@ -443,7 +443,7 @@ async function maintenance({ call, setup, id, q, offline }: Lab) {
   }
   await call(
     "set_user_ssh_keys",
-    { username: "guesty", key_file: "key.pub" },
+    { username: "guesty", key_file: "key.pub", reason: "Verify public key import on isolated CHR" },
     /imported successfully/,
   );
   await call(

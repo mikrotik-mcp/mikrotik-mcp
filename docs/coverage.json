@@ -1,6 +1,6 @@
 {
   "version": "7.21.2",
-  "toolCount": 1474,
+  "toolCount": 1475,
   "moduleCount": 196,
   "dashboardCount": 61,
   "modules": [
@@ -2012,6 +2012,7 @@
         "get_active_users",
         "disconnect_user",
         "export_user_config",
+        "add_user_ssh_key",
         "set_user_ssh_keys",
         "list_user_ssh_keys",
         "remove_user_ssh_key",

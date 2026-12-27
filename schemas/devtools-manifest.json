@@ -2714,6 +2714,7 @@
         "get_active_users",
         "disconnect_user",
         "export_user_config",
+        "add_user_ssh_key",
         "set_user_ssh_keys",
         "list_user_ssh_keys",
         "remove_user_ssh_key",
@@ -15266,6 +15267,14 @@
     },
     {
       "name": "export_user_config",
+      "module": "users",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "add_user_ssh_key",
       "module": "users",
       "group": "System & Ops",
       "noDevice": false,

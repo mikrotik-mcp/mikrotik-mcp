@@ -1,3 +1,5 @@
+import { utils } from "ssh2";
+import { inspectPublicKey } from "../src/ssh/public-key";
 import { primeCapabilities } from "../src/core/capability-cache";
 import { unknownCapabilities } from "../src/core/capability";
 import { parseVersion } from "../src/core/firmware-lifecycle";
@@ -81,6 +83,7 @@ const menus = new Map<string, string>([
 ]);
 
 /** Supply parseable, non-sensitive arguments only; no router connection exists in this suite. */
+const sshKey = utils.generateKeyPairSync("ed25519").public;
 function argsFor(shape: z.ZodRawShape): Record<string, unknown> | null {
   const schema = z.toJSONSchema(z.object(shape)) as {
     required?: string[];
@@ -107,6 +110,14 @@ function argsFor(shape: z.ZodRawShape): Record<string, unknown> | null {
                 ? "fixture-password"
                 : "fixture";
     } else return null;
+  }
+  if ("key" in shape && "username" in shape && "confirm_target" in shape) {
+    input.key = sshKey;
+    input.confirm_target = JSON.stringify([
+      "fixture",
+      input.username,
+      inspectPublicKey(sshKey)!.fingerprint,
+    ]);
   }
   if ("comment" in shape) input.comment = "coverage-contract";
   if ("new_name" in shape && Object.keys(input).length === 1) input.new_name = "fixture-renamed";

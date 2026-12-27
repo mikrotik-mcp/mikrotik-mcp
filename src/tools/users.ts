@@ -7,6 +7,10 @@ import {
   READ,
   DESTRUCTIVE,
 } from "../core/registry";
+import { inspectPublicKey } from "../ssh/public-key";
+import { projectedRecords } from "./_projected-rows";
+import { rowId } from "./_row-operation";
+import type { ToolContext } from "../core/context";
 import { parseItemId } from "./_resolve-rule-id";
 import { getDevice } from "../core/runtime";
 import { routerOSDurationSeconds } from "../core/routeros-time";
@@ -96,6 +100,21 @@ async function runUpdateUser(
     ctx,
   );
   return `User updated successfully:\n\n${redactSecrets(details)}`;
+}
+
+const sshUser = z.string().trim().min(1);
+const keyInfo = z
+  .string()
+  .optional()
+  .describe("Key label. A trailing OpenSSH comment takes precedence.");
+const sshWarning =
+  "Adding a key can disable password login for this user. Verify alternate management access first.";
+function userKeys(username: string, ctx: ToolContext) {
+  return projectedRecords(
+    new Cmd("/user ssh-keys print as-value where").set("user", username),
+    [".id", "user", "key-type", "bits", "fingerprint", "info", "comment"],
+    ctx,
+  );
 }
 
 export const userTools: ToolModule = [
@@ -556,64 +575,120 @@ export const userTools: ToolModule = [
   }),
 
   defineTool({
-    name: "set_user_ssh_keys",
-    title: "Import SSH Public Key for User",
-    annotations: WRITE,
-    description:
-      "Import an SSH public key for a user (`/user ssh-keys import user=... public-key-file=...`), enabling key-based SSH authentication in addition to password login. " +
-      "`key_file` must be the path to a public key file already present on the router's filesystem. " +
-      "To list a user's existing keys use `list_user_ssh_keys`; to remove a key use `remove_user_ssh_key`.",
+    name: "add_user_ssh_key",
+    title: "Assign an OpenSSH Public Key to a User",
+    annotations: DANGEROUS,
+    description: `Use /user ssh-keys add for one OpenSSH public line. Omit confirm_target to preview the device, username and SHA256 fingerprint locally. Verify them independently and repeat the target to apply. Use set_user_ssh_keys for files. ${
+      sshWarning
+    }`,
     inputSchema: {
-      username: z.string(),
-      key_file: z.string(),
+      username: sshUser,
+      key: z
+        .string()
+        .max(16384)
+        .describe("Single public OpenSSH RSA, Ed25519 or ECDSA line. No private keys or PEM."),
+      info: keyInfo,
+      comment: z.string().optional(),
+      confirm_target: z
+        .string()
+        .optional()
+        .describe("Repeat the exact device, username and fingerprint from the preview."),
     },
     async handler(a, ctx) {
-      ctx.info(`Setting SSH keys for user: ${a.username}`);
-      const cmd = `/user ssh-keys import user=${quoted(a.username)} public-key-file=${quoted(a.key_file)}`;
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (!result.trim() || result.toLowerCase().includes("imported")) {
-        return `SSH key imported successfully for user '${a.username}'.`;
-      }
-      return `Failed to import SSH key: ${result}`;
+      const parsed = inspectPublicKey(a.key);
+      if (!parsed) return "Error: Expected a valid single OpenSSH public key.";
+      const target = JSON.stringify([ctx.device ?? "default", a.username, parsed.fingerprint]);
+      const label =
+        parsed.hasLabel && a.info !== undefined
+          ? " The key's trailing comment overrides info."
+          : "";
+      if (a.confirm_target === undefined)
+        return `Preview only. ${sshWarning}${label} Confirm with confirm_target: ${target}`;
+      if (a.confirm_target !== target)
+        return "Error: Confirm the exact device, username and key fingerprint.";
+      const cmd = new Cmd("/user ssh-keys add")
+        .set("user", a.username)
+        .set("key", a.key)
+        .opt("info", a.info)
+        .opt("comment", a.comment);
+      const result = await executeMikrotikCommand(
+        new Cmd(":put").raw(`[${cmd.build()}]`).build(),
+        ctx,
+      );
+      if (looksLikeError(result)) return "Error: RouterOS rejected the public key.";
+      const id = rowId.safeParse(result.trim());
+      const rows = await userKeys(a.username, ctx);
+      const found = rows?.filter(
+        (r) =>
+          r.user === a.username &&
+          r.fingerprint === parsed.fingerprint &&
+          (!id.success || r[".id"] === id.data),
+      );
+      const verified = rowId.safeParse(found?.[0]?.[".id"]);
+      if (found?.length !== 1 || !verified.success || (!id.success && result.trim()))
+        return "Error: Public key assignment unconfirmed. Check list_user_ssh_keys before retrying.";
+      return `SSH public key ${verified.data} verified for ${a.username} (${parsed.fingerprint}).${label}`;
     },
   }),
-
+  defineTool({
+    name: "set_user_ssh_keys",
+    title: "Import SSH Public Key for User",
+    annotations: DANGEROUS,
+    description: `Import a public key file already on the router with /user ssh-keys import. Use add_user_ssh_key for a single OpenSSH line. ${
+      sshWarning
+    }`,
+    inputSchema: {
+      username: sshUser,
+      key_file: z.string().trim().min(1),
+      info: keyInfo,
+    },
+    async handler(a, ctx) {
+      const cmd = new Cmd("/user ssh-keys import")
+        .set("user", a.username)
+        .set("public-key-file", a.key_file)
+        .opt("info", a.info);
+      const result = (await executeMikrotikCommand(cmd.build(), ctx)).trim();
+      if (
+        looksLikeError(result) ||
+        (result && !/^(?:public |ssh )*key imported(?: successfully)?[.!]?$/i.test(result))
+      )
+        return "Failed to import SSH key or confirm the result. Inspect list_user_ssh_keys before retrying.";
+      return `SSH key imported successfully for user '${a.username}'. Verify with list_user_ssh_keys.`;
+    },
+  }),
   defineTool({
     name: "list_user_ssh_keys",
     title: "List User SSH Keys",
     annotations: READ,
     description:
-      "List SSH public keys registered for a specific user (`/user ssh-keys print where user=...`). " +
-      "Returns each key's `.id`, which is required by `remove_user_ssh_key`. To add a key use `set_user_ssh_keys`.",
-    inputSchema: { username: z.string() },
+      "List public SSH key metadata and stable .id values for one username. Use key_id from this listing with remove_user_ssh_key.",
+    inputSchema: { username: sshUser },
     async handler(a, ctx) {
-      ctx.info(`Listing SSH keys for user: ${a.username}`);
-      const result = await executeMikrotikCommand(
-        `/user ssh-keys print where user=${quoted(a.username)}`,
-        ctx,
-      );
-      if (isEmpty(result)) return `No SSH keys found for user '${a.username}'.`;
-      return `SSH KEYS for ${a.username}:\n\n${result}`;
+      const rows = await userKeys(a.username, ctx);
+      if (!rows || rows.some((r) => r.user !== a.username || !rowId.safeParse(r[".id"]).success))
+        return "Error: Could not verify the user's SSH key listing.";
+      if (!rows.length) return `No SSH keys found for user '${a.username}'.`;
+      return `SSH KEYS for ${a.username}:\n\n${JSON.stringify(rows)}`;
     },
   }),
-
   defineTool({
     name: "remove_user_ssh_key",
     title: "Remove User SSH Key",
     annotations: DESTRUCTIVE,
     description:
-      "Delete a specific SSH public key (`/user ssh-keys remove <key_id>`). " +
-      "`key_id` is the `.id` from `list_user_ssh_keys`. " +
-      "Does NOT disable the user's password-based login — to block all logins use `disable_user`; to delete the account use `remove_user`.",
-    inputSchema: { key_id: z.string() },
+      "Remove one public SSH key by stable .id from list_user_ssh_keys. Confirm alternate access before removing the last working key. Checks the ID before and after removal.",
+    inputSchema: { key_id: rowId },
     async handler(a, ctx) {
-      ctx.info(`Removing SSH key: key_id=${a.key_id}`);
-      const result = await executeMikrotikCommand(
-        `/user ssh-keys remove ${quoteValue(a.key_id)}`,
-        ctx,
-      );
-      if (looksLikeError(result)) return `Failed to remove SSH key: ${result}`;
-      return `SSH key ${a.key_id} removed successfully.`;
+      const id = rowId.parse(a.key_id);
+      const check = new Cmd("/user ssh-keys print count-only where").set(".id", id).build();
+      if ((await executeMikrotikCommand(check, ctx)).trim() !== "1")
+        return "Error: Expected one SSH key. Refresh list_user_ssh_keys.";
+      const cmd = new Cmd("/user ssh-keys remove").set("numbers", id);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      if (looksLikeError(result)) return "Failed to remove SSH key.";
+      if ((await executeMikrotikCommand(check, ctx)).trim() !== "0")
+        return "Error: SSH key removal unconfirmed. Refresh list_user_ssh_keys.";
+      return `SSH key ${id} removed successfully.`;
     },
   }),
 

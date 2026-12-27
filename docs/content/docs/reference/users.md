@@ -20,6 +20,7 @@ description: "Users, groups, active sessions and SSH keys (`/user`)."
 - [List Active User Sessions](#get_active_users)
 - [Disconnect Active User Session](#disconnect_user)
 - [Export User Configuration to File](#export_user_config)
+- [Assign an OpenSSH Public Key to a User](#add_user_ssh_key)
 - [Import SSH Public Key for User](#set_user_ssh_keys)
 - [List User SSH Keys](#list_user_ssh_keys)
 - [Remove User SSH Key](#remove_user_ssh_key)
@@ -205,36 +206,53 @@ Export the router's user accounts and user-group configuration as a RouterOS scr
 | ---------- | -------- | ------------------- |
 | `filename` | No       | `{"type":"string"}` |
 
+## add_user_ssh_key
+
+**Assign an OpenSSH Public Key to a User** · Risk: **dangerous**
+
+Use /user ssh-keys add for one OpenSSH public line. Omit confirm_target to preview the device, username and SHA256 fingerprint locally. Verify them independently and repeat the target to apply. Use set_user_ssh_keys for files. Adding a key can disable password login for this user. Verify alternate management access first.
+
+| Parameter        | Required | Definition                                                                                                                                                                        |
+| ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `username`       | Yes      | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `key`            | Yes      | Single public OpenSSH RSA, Ed25519 or ECDSA line. No private keys or PEM. `{"type":"string","maxLength":16384}`                                                                   |
+| `info`           | No       | Key label. A trailing OpenSSH comment takes precedence. `{"type":"string"}`                                                                                                       |
+| `comment`        | No       | `{"type":"string"}`                                                                                                                                                               |
+| `confirm_target` | No       | Repeat the exact device, username and fingerprint from the preview. `{"type":"string"}`                                                                                           |
+| `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
+
 ## set_user_ssh_keys
 
-**Import SSH Public Key for User** · Risk: **write**
+**Import SSH Public Key for User** · Risk: **dangerous**
 
-Import an SSH public key for a user (`/user ssh-keys import user=... public-key-file=...`), enabling key-based SSH authentication in addition to password login. `key_file` must be the path to a public key file already present on the router's filesystem. To list a user's existing keys use `list_user_ssh_keys`; to remove a key use `remove_user_ssh_key`.
+Import a public key file already on the router with /user ssh-keys import. Use add_user_ssh_key for a single OpenSSH line. Adding a key can disable password login for this user. Verify alternate management access first.
 
-| Parameter  | Required | Definition          |
-| ---------- | -------- | ------------------- |
-| `username` | Yes      | `{"type":"string"}` |
-| `key_file` | Yes      | `{"type":"string"}` |
+| Parameter  | Required | Definition                                                                                                                                                                        |
+| ---------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `username` | Yes      | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `key_file` | Yes      | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `info`     | No       | Key label. A trailing OpenSSH comment takes precedence. `{"type":"string"}`                                                                                                       |
+| `reason`   | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## list_user_ssh_keys
 
 **List User SSH Keys** · Risk: **read**
 
-List SSH public keys registered for a specific user (`/user ssh-keys print where user=...`). Returns each key's `.id`, which is required by `remove_user_ssh_key`. To add a key use `set_user_ssh_keys`.
+List public SSH key metadata and stable .id values for one username. Use key_id from this listing with remove_user_ssh_key.
 
-| Parameter  | Required | Definition          |
-| ---------- | -------- | ------------------- |
-| `username` | Yes      | `{"type":"string"}` |
+| Parameter  | Required | Definition                        |
+| ---------- | -------- | --------------------------------- |
+| `username` | Yes      | `{"type":"string","minLength":1}` |
 
 ## remove_user_ssh_key
 
 **Remove User SSH Key** · Risk: **destructive**
 
-Delete a specific SSH public key (`/user ssh-keys remove <key_id>`). `key_id` is the `.id` from `list_user_ssh_keys`. Does NOT disable the user's password-based login — to block all logins use `disable_user`; to delete the account use `remove_user`.
+Remove one public SSH key by stable .id from list_user_ssh_keys. Confirm alternate access before removing the last working key. Checks the ID before and after removal.
 
-| Parameter | Required | Definition          |
-| --------- | -------- | ------------------- |
-| `key_id`  | Yes      | `{"type":"string"}` |
+| Parameter | Required | Definition                                                                        |
+| --------- | -------- | --------------------------------------------------------------------------------- |
+| `key_id`  | Yes      | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
 
 ## get_user_aaa
 

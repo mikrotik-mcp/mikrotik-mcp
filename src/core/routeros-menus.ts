@@ -1343,6 +1343,7 @@ export const dedicatedOperations = new Map<string, string>([
   ["/tool/wol", "wake_on_lan"],
   ["/tr069-client/set", "update_tr069_client"],
   ["/user-manager/router/monitor", "monitor_user_manager_router"],
+  ["/user/ssh-keys/add", "add_user_ssh_key"],
   ["/user/ssh-keys/import", "set_user_ssh_keys"],
   // Standard menu actions handled by dedicated tools.
   ["/certificate/add", "create_certificate"],

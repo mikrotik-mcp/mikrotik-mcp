@@ -4,11 +4,21 @@
   "type": "object",
   "properties": {
     "username": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "key_file": {
+      "type": "string",
+      "minLength": 1
+    },
+    "info": {
+      "description": "Key label. A trailing OpenSSH comment takes precedence.",
       "type": "string"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["username", "key_file"]
+  "required": ["username", "key_file", "reason"]
 }

@@ -4,7 +4,9 @@
   "type": "object",
   "properties": {
     "key_id": {
-      "type": "string"
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$",
+      "description": "Stable .id from a fresh listing"
     }
   },
   "required": ["key_id"]

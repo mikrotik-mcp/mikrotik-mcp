@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.21.2",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1474,
+  "toolCount": 1475,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -62170,26 +62170,77 @@
       }
     },
     {
-      "name": "set_user_ssh_keys",
-      "title": "Import SSH Public Key for User",
-      "risk": "write",
+      "name": "add_user_ssh_key",
+      "title": "Assign an OpenSSH Public Key to a User",
+      "risk": "dangerous",
       "annotations": {
-        "destructiveHint": false,
+        "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Import an SSH public key for a user (`/user ssh-keys import user=... public-key-file=...`), enabling key-based SSH authentication in addition to password login. `key_file` must be the path to a public key file already present on the router's filesystem. To list a user's existing keys use `list_user_ssh_keys`; to remove a key use `remove_user_ssh_key`.",
+      "description": "Use /user ssh-keys add for one OpenSSH public line. Omit confirm_target to preview the device, username and SHA256 fingerprint locally. Verify them independently and repeat the target to apply. Use set_user_ssh_keys for files. Adding a key can disable password login for this user. Verify alternate management access first.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "username": {
+            "type": "string",
+            "minLength": 1
+          },
+          "key": {
+            "type": "string",
+            "maxLength": 16384,
+            "description": "Single public OpenSSH RSA, Ed25519 or ECDSA line. No private keys or PEM."
+          },
+          "info": {
+            "description": "Key label. A trailing OpenSSH comment takes precedence.",
             "type": "string"
           },
-          "key_file": {
+          "comment": {
             "type": "string"
+          },
+          "confirm_target": {
+            "description": "Repeat the exact device, username and fingerprint from the preview.",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
           }
         },
-        "required": ["username", "key_file"]
+        "required": ["username", "key", "reason"]
+      }
+    },
+    {
+      "name": "set_user_ssh_keys",
+      "title": "Import SSH Public Key for User",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Import a public key file already on the router with /user ssh-keys import. Use add_user_ssh_key for a single OpenSSH line. Adding a key can disable password login for this user. Verify alternate management access first.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "minLength": 1
+          },
+          "key_file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "info": {
+            "description": "Key label. A trailing OpenSSH comment takes precedence.",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+          }
+        },
+        "required": ["username", "key_file", "reason"]
       }
     },
     {
@@ -62201,13 +62252,14 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "List SSH public keys registered for a specific user (`/user ssh-keys print where user=...`). Returns each key's `.id`, which is required by `remove_user_ssh_key`. To add a key use `set_user_ssh_keys`.",
+      "description": "List public SSH key metadata and stable .id values for one username. Use key_id from this listing with remove_user_ssh_key.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "username": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           }
         },
         "required": ["username"]
@@ -62222,13 +62274,15 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Delete a specific SSH public key (`/user ssh-keys remove <key_id>`). `key_id` is the `.id` from `list_user_ssh_keys`. Does NOT disable the user's password-based login — to block all logins use `disable_user`; to delete the account use `remove_user`.",
+      "description": "Remove one public SSH key by stable .id from list_user_ssh_keys. Confirm alternate access before removing the last working key. Checks the ID before and after removal.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "key_id": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
           }
         },
         "required": ["key_id"]
