@@ -8499,6 +8499,7 @@
               "/routing/rip/keys",
               "/routing/route",
               "/routing/stats/memory",
+              "/routing/stats/process",
               "/routing/stats/pcap",
               "/system/ntp/key",
               "/tool/netinstall/cache",
@@ -10058,7 +10059,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Operate on a single existing row. Supports task termination, power-line pairing and reset, fixed CMR alert and upgrade operations, package, disk, wireless, certificate, access, DHCP, interface and routing actions. Actions may disrupt service, overwrite configuration or revoke access. Omit confirm_target to check the selected action and ID without executing the action. Verify the device and row before confirming. No bulk selectors.",
+      "description": "Operate on a single existing row. Supports task termination, power-line pairing and reset, fixed CMR alert and upgrade operations, package, disk, wireless, certificate, access, DHCP, interface and routing actions. For /routing/stats/process/kill, use read_routeros_table first. Only an abandoned non-main process is eligible. Actions may disrupt service, overwrite configuration or revoke access. Omit confirm_target to check the selected action and ID without executing the action. Verify the device and row before confirming. No bulk selectors.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -10067,6 +10068,7 @@
             "type": "string",
             "enum": [
               "/task/terminate",
+              "/routing/stats/process/kill",
               "/interface/pwr-line/blink",
               "/interface/pwr-line/join",
               "/interface/pwr-line/leave",
@@ -10122,7 +10124,7 @@
             "description": "Stable .id from a fresh device listing, never a row number"
           },
           "confirm_target": {
-            "description": "Repeat the exact action path, a space and the item ID. Omit for a target preview.",
+            "description": "Repeat the exact preview target. Routing process cleanup also binds the device and OS PID. Omit for a target preview.",
             "type": "string"
           },
           "reason": {

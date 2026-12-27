@@ -222,6 +222,8 @@ export const inventoryFields = {
   "/routing/route":
     "active,afi,blackhole,check-gateway,disabled,distance,dst-address,filtered,gateway,immediate-gw,routing-table,static,comment",
   "/routing/stats/memory": "name,procid,reserved,used,free,fragmentation",
+  "/routing/stats/process":
+    "id,pid,rpid,task-count,abandoned,private-mem-blocks,shared-mem-blocks,pss,rss,vms,process-time,kernel-time",
   "/routing/stats/pcap": "dst,protocol,src,timestamp",
   "/system/ntp/key": "key-id",
   "/tool/netinstall/cache": "path,status",
@@ -1015,6 +1017,7 @@ export function itemSelector(action: string) {
 
 export const itemActions = [
   "/task/terminate",
+  "/routing/stats/process/kill",
   "/interface/pwr-line/blink",
   "/interface/pwr-line/join",
   "/interface/pwr-line/leave",

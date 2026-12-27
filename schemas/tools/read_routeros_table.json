@@ -211,6 +211,7 @@
         "/routing/rip/keys",
         "/routing/route",
         "/routing/stats/memory",
+        "/routing/stats/process",
         "/routing/stats/pcap",
         "/system/ntp/key",
         "/tool/netinstall/cache",

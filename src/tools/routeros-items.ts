@@ -136,8 +136,40 @@ const itemActionInput = {
   confirm_target: z
     .string()
     .optional()
-    .describe("Repeat the exact action path, a space and the item ID. Omit for a target preview."),
+    .describe(
+      "Repeat the exact preview target. Routing process cleanup also binds the device and OS PID. Omit for a target preview.",
+    ),
 };
+async function cleanAbandonedProcess(
+  id: string,
+  confirmation: string | undefined,
+  ctx: ToolContext,
+) {
+  const match = new Cmd("/routing stats process find where")
+    .set(".id", id)
+    .raw("and id!=main and abandoned=yes");
+  const read = new Cmd(
+    `:local hits [${match.build()}]; :if ([:len $hits] = 1) do={ :put [/routing stats process get $hits pid] }`,
+  );
+  const pid = (await executeMikrotikCommand(read.build(), ctx)).trim();
+  if (!/^[1-9]\d{0,9}$/.test(pid) || Number(pid) <= 1)
+    return "Error: Expected one abandoned non-main routing process with a valid PID.";
+  const target = `${ctx.device ?? "default"} /routing/stats/process/kill ${id} pid=${pid}`;
+  if (confirmation === undefined)
+    return `No action performed. Check the abandoned process and recovery access. Confirm ${target}`;
+  if (confirmation !== target)
+    return "Error: Device, row or routing PID changed. Refresh the table.";
+  // The process may restart between the preview and the SSH command.
+  match.raw("and").set("pid", pid);
+  const cleanup = new Cmd(
+    `:local hits [${match.build()}]; :if ([:len $hits] = 1) do={ /routing stats process kill numbers=$hits; :put "accepted" }`,
+  );
+  const reply = await executeMikrotikCommand(cleanup.build(), ctx).catch(() => "");
+  return reply.trim() === "accepted"
+    ? "Cleanup accepted. Refresh /routing/stats/process to check completion."
+    : "Error: Cleanup unconfirmed. Verify process state before retrying.";
+}
+
 const serviceActionInput = {
   download_beta: z.boolean().optional().describe("Local download-all only. Include beta releases."),
   reboot_after_download: z
@@ -878,10 +910,12 @@ export const itemTools: ToolModule = [
     title: "Request one named RouterOS maintenance action",
     annotations: DANGEROUS,
     description:
-      "Operate on a single existing row. Supports task termination, power-line pairing and reset, fixed CMR alert and upgrade operations, package, disk, wireless, certificate, access, DHCP, interface and routing actions. Actions may disrupt service, overwrite configuration or revoke access. Omit confirm_target to check the selected action and ID without executing the action. Verify the device and row before confirming. No bulk selectors.",
+      "Operate on a single existing row. Supports task termination, power-line pairing and reset, fixed CMR alert and upgrade operations, package, disk, wireless, certificate, access, DHCP, interface and routing actions. For /routing/stats/process/kill, use read_routeros_table first. Only an abandoned non-main process is eligible. Actions may disrupt service, overwrite configuration or revoke access. Omit confirm_target to check the selected action and ID without executing the action. Verify the device and row before confirming. No bulk selectors.",
     inputSchema: itemActionInput,
     async handler(input, ctx) {
       const { action, id, confirm_target } = z.object(itemActionInput).parse(input);
+      if (action === "/routing/stats/process/kill")
+        return cleanAbandonedProcess(id, confirm_target, ctx);
       const target = `${action} ${id}`;
       if (confirm_target !== undefined && confirm_target !== target)
         return "Error: Action confirmation does not match the selected target.";

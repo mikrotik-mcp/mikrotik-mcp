@@ -218,6 +218,7 @@ test("every ordered menu is discoverable and rejects cross-row ambiguity", async
 
 test("item actions validate each exact path and restrict the command to the selected ID", async () => {
   for (const action of itemActions) {
+    if (action === "/routing/stats/process/kill") continue; // Device and PID binding checked separately.
     const input = { action, id: "*2" };
     const path = `/${action.slice(1).replaceAll("/", " ")}`;
     expect(cliToolForQuery(action)).toBe("run_routeros_item_action");
@@ -235,6 +236,37 @@ test("item actions validate each exact path and restrict the command to the sele
       `${path} ${action === "/task/terminate" ? "number" : "numbers"}=*2`,
     );
   }
+});
+test("routing cleanup requires a unique abandoned non-main process and rechecks the OS PID on-device", async () => {
+  const action = "/routing/stats/process/kill",
+    name = "run_routeros_item_action";
+  const input = { action, id: "*2" };
+  const confirm_target = `test ${action} *2 pid=127`;
+  expect(cliToolForQuery(action)).toBe(name);
+  for (const pid of ["", "0", "1", "127;128", "failure: inaccessible"]) {
+    command.mockResolvedValueOnce(pid);
+    expect(await run(name, { ...input, confirm_target })).toMatch(/^Error/);
+  }
+  command.mockResolvedValueOnce("127").mockResolvedValueOnce("128").mockResolvedValueOnce("127");
+  expect(await run(name, input)).toContain(confirm_target);
+  expect(await run(name, { ...input, confirm_target })).toContain("changed");
+  expect(
+    await run(name, { ...input, confirm_target: confirm_target.replace("test", "other") }),
+  ).toContain("changed");
+  expect(
+    command.mock.calls.every(
+      ([cmd]) =>
+        cmd ===
+        ":local hits [/routing stats process find where .id=*2 and id!=main and abandoned=yes]; :if ([:len $hits] = 1) do={ :put [/routing stats process get $hits pid] }",
+    ),
+  ).toBe(true);
+  command.mockResolvedValueOnce("127").mockResolvedValueOnce("accepted\r\n");
+  expect(await run(name, { ...input, confirm_target })).toContain("accepted");
+  expect(command.mock.calls.at(-1)?.[0]).toBe(
+    ':local hits [/routing stats process find where .id=*2 and id!=main and abandoned=yes and pid=127]; :if ([:len $hits] = 1) do={ /routing stats process kill numbers=$hits; :put "accepted" }',
+  );
+  command.mockResolvedValueOnce("127").mockResolvedValueOnce("");
+  expect(await run(name, { ...input, confirm_target })).toContain("unconfirmed");
 });
 test("item maintenance rejects changed targets, unknown paths and stale rows", async () => {
   const input = {
