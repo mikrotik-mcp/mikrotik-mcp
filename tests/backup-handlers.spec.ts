@@ -49,6 +49,8 @@ beforeEach(() => {
   command.mockImplementation(async (text) => {
     if (text.includes("count-only")) return "1";
     if (text.startsWith("/file print detail")) return "0 name=fixture.backup size=11";
+    if (text.startsWith("/file print proplist=name,type,size where name="))
+      return "0 name=fixture.rsc size=11";
     return "";
   });
 });
@@ -159,6 +161,67 @@ test("full export and section export use plain RouterOS script commands", async 
   expect(section).toContain("Section export created successfully");
   expect(command.mock.calls.map(([text]) => text)).toContain(
     "/ip address export file=addresses compact",
+  );
+});
+
+test("export_type selects a mode, keeps a single suffix and polls only the exact file", async () => {
+  command
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("name=lab.rsc");
+  const result = await tool("create_export").handler(
+    {
+      name: "lab.rsc",
+      export_type: "verbose",
+      compact: true,
+      terse: true,
+      path: ["ip firewall", "!/ip/firewall/nat"],
+    },
+    ctx,
+  );
+  expect(result).toContain("name=lab.rsc");
+  expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([
+    "/export file=lab verbose terse path=/ip/firewall,!/ip/firewall/nat",
+    "/file print count-only where name=lab.rsc",
+    "/file print count-only where name=lab.rsc",
+    "/file print proplist=name,type,size where name=lab.rsc",
+  ]);
+});
+
+test("export rejects unsupported formats, failed reads and incomplete sensitive output", async () => {
+  const create = tool("create_export");
+  expect(await create.handler({ name: "lab", file_format: "json" }, ctx)).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("failure: denied");
+  expect(await create.handler({ name: "lab", export_type: "compact" }, ctx)).toContain(
+    "unconfirmed",
+  );
+  expect(command.mock.calls[0]?.[0]).toBe("/export file=lab compact");
+  state.low = true;
+  command.mockResolvedValueOnce("/user add password=secret\n#error exporting /system");
+  const result = await create.handler({ name: "lab", hide_sensitive: false }, ctx);
+  expect(result).toContain("Failed");
+  expect(result).not.toContain("secret");
+});
+
+test("section exports use the same options on disk and in the vault", async () => {
+  const input = {
+    name: "lab",
+    section: "ip firewall address-list",
+    where: [{ field: "list", value: "my list" }],
+    verbose: true,
+    terse: true,
+  };
+  await tool("export_section").handler(input, ctx);
+  expect(command.mock.calls[0]?.[0]).toBe(
+    '/ip firewall address-list export file=lab verbose terse where list="my list"',
+  );
+  state.low = true;
+  command.mockResolvedValueOnce("/ip firewall address-list add list=lab");
+  await tool("export_section").handler(input, ctx);
+  expect(command.mock.calls.at(-1)?.[0]).toBe(
+    '/ip firewall address-list export verbose terse where list="my list"',
   );
 });
 

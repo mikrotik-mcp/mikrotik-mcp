@@ -62951,23 +62951,51 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Exports the complete device configuration to a `.rsc` plain-text script file (`/export file=<name>`), re-applicable via `import_configuration`. Unlike `create_backup`, the result is human-readable plain text — not a binary snapshot — and passwords are hidden by default (`hide_sensitive=true`). `file_format` changes only the file extension used when looking up the saved file — no `format=` flag is ever sent to RouterOS, so the content is always RouterOS script text regardless of the chosen extension; selecting `json` or `xml` will also cause the post-export file lookup to fail because RouterOS saves the file as `.rsc`. ALWAYS default to a FULL configuration export: leave `compact` and `verbose` off (the plain full export) unless the user explicitly asks for less or more. Set `compact` ONLY when the user wants a smaller diff that omits default values, or `verbose` ONLY when they want every parameter (including defaults). `export_type` only controls where the `file=` argument is positioned in the command and does not independently drive compactness or verbosity. For a single subsection only use `export_section`. Returns file details of the created export file.",
+      "description": "Export a RouterOS .rsc script. Plain and compact exports omit defaults. Verbose includes defaults and takes precedence over compact. Use path for menu selection and where for exact item matches. Secrets are hidden by default. When storage is low the script is saved to the local vault.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "path": {
+            "description": "Menu paths as a list or comma-separated string. Prefix exclusions with !, e.g. /ip/firewall,!/ip/firewall/nat",
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            ]
+          },
+          "where": {
+            "description": "Exact field matches joined with AND, e.g. list=mylist for an address list",
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string",
+                  "pattern": "^(?:[a-z0-9][a-z0-9.-]*|\\.id)$"
+                },
+                "value": {
+                  "type": ["string", "number", "boolean"]
+                }
+              },
+              "required": ["field", "value"],
+              "additionalProperties": false
+            }
+          },
           "name": {
-            "type": "string"
-          },
-          "file_format": {
-            "default": "rsc",
+            "description": "Destination name, with or without the .rsc extension",
             "type": "string",
-            "enum": ["rsc", "json", "xml"]
-          },
-          "export_type": {
-            "default": "full",
-            "type": "string",
-            "enum": ["full", "compact", "verbose"]
+            "minLength": 1
           },
           "hide_sensitive": {
             "default": true,
@@ -62981,8 +63009,21 @@
             "default": false,
             "type": "boolean"
           },
-          "comment": {
-            "type": "string"
+          "terse": {
+            "default": false,
+            "description": "One command per line with full menu paths",
+            "type": "boolean"
+          },
+          "file_format": {
+            "default": "rsc",
+            "description": "RouterOS exports only .rsc scripts",
+            "type": "string",
+            "const": "rsc"
+          },
+          "export_type": {
+            "default": "full",
+            "type": "string",
+            "enum": ["full", "compact", "verbose"]
           }
         }
       }
@@ -62995,24 +63036,72 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Exports one RouterOS subsection to a `.rsc` script file (`/<section> export file=<name>`). Use when you need only a partial config snapshot rather than the full device export. `section` is the RouterOS command path without a leading slash — e.g. \"ip address\", \"interface vlan\", \"ip firewall filter\", \"ip firewall nat\", \"queue simple\". For the full device configuration use `create_export`; to apply the resulting file use `import_configuration`. Returns file details of the created `.rsc` file.",
+      "description": "Export one menu, such as ip firewall address-list, to a RouterOS .rsc script. Use where for exact matches. Secrets are hidden by default. When storage is low the script is saved to the local vault.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
-          "section": {
-            "type": "string"
+          "path": {
+            "description": "Menu paths as a list or comma-separated string. Prefix exclusions with !, e.g. /ip/firewall,!/ip/firewall/nat",
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            ]
+          },
+          "where": {
+            "description": "Exact field matches joined with AND, e.g. list=mylist for an address list",
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string",
+                  "pattern": "^(?:[a-z0-9][a-z0-9.-]*|\\.id)$"
+                },
+                "value": {
+                  "type": ["string", "number", "boolean"]
+                }
+              },
+              "required": ["field", "value"],
+              "additionalProperties": false
+            }
           },
           "name": {
-            "type": "string"
+            "description": "Destination name, with or without the .rsc extension",
+            "type": "string",
+            "minLength": 1
           },
           "hide_sensitive": {
             "default": true,
             "type": "boolean"
           },
+          "verbose": {
+            "default": false,
+            "type": "boolean"
+          },
           "compact": {
             "default": false,
             "type": "boolean"
+          },
+          "terse": {
+            "default": false,
+            "description": "One command per line with full menu paths",
+            "type": "boolean"
+          },
+          "section": {
+            "type": "string",
+            "minLength": 1
           }
         },
         "required": ["section"]
@@ -64086,11 +64175,47 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Captures the device's full configuration with `/export` and saves it as a timestamped plain-text `.rsc` file in the MCP server's LOCAL backup vault (default `~/.mikrotik-mcp/backups/`, override with the `MIKROTIK_BACKUP_DIR` env var) — NOT on the device and NOT in S3. The filename is `<device-slug>_<date_time>.rsc` — the device name is slugified (spaces/underscores/etc → dash) — stamped in the device's local clock (24-hour; Jalali for the Tehran timezone, Gregorian otherwise). This is a host-side, human-readable, diffable copy you can restore later with restore_local_backup. Compare: create_backup makes a binary `/system backup` file ON the device; capture_config_snapshot stores an export in the local snapshot database; upload_backup_to_s3 pushes to S3. ALWAYS default to a FULL backup of the complete configuration: call this with no option flags (the bare `/export`) unless the user explicitly asks for less or more. Narrow it ONLY on request — set compact to drop default values, or use export_section for a single subsection. Broaden it ONLY on request — set verbose to include every parameter (even defaults), show_sensitive to include secrets (keys/passwords), or use create_backup for a binary full-system snapshot. terse just changes the text to one machine-readable line per item. Returns the saved filename, byte size and vault path.",
+      "description": "Captures the device's full configuration with `/export` and saves it as a timestamped plain-text `.rsc` file in the MCP server's LOCAL backup vault (default `~/.mikrotik-mcp/backups/`, override with the `MIKROTIK_BACKUP_DIR` env var) — NOT on the device and NOT in S3. The filename is `<device-slug>_<date_time>.rsc` — the device name is slugified (spaces/underscores/etc → dash) — stamped in the device's local clock (24-hour; Jalali for the Tehran timezone, Gregorian otherwise). This is a host-side, human-readable, diffable copy you can restore later with restore_local_backup. Compare: create_backup makes a binary `/system backup` file ON the device; capture_config_snapshot stores an export in the local snapshot database; upload_backup_to_s3 pushes to S3. ALWAYS default to a FULL backup of the complete configuration. A plain export omits default values. Use path or where only when the user requests a partial backup. Broaden it ONLY on request — set verbose to include every parameter (even defaults), show_sensitive to include secrets (keys/passwords), or use create_backup for a binary full-system snapshot. terse just changes the text to one machine-readable line per item. Returns the saved filename, byte size and vault path.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "path": {
+            "description": "Menu paths as a list or comma-separated string. Prefix exclusions with !, e.g. /ip/firewall,!/ip/firewall/nat",
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            ]
+          },
+          "where": {
+            "description": "Exact field matches joined with AND, e.g. list=mylist for an address list",
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string",
+                  "pattern": "^(?:[a-z0-9][a-z0-9.-]*|\\.id)$"
+                },
+                "value": {
+                  "type": ["string", "number", "boolean"]
+                }
+              },
+              "required": ["field", "value"],
+              "additionalProperties": false
+            }
+          },
           "label": {
             "description": "Optional label appended to the filename, e.g. \"pre-upgrade\".",
             "type": "string"

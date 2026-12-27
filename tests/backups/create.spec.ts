@@ -38,6 +38,8 @@ describe("buildExportCommand", () => {
   });
   test("show-sensitive maps the secret-reveal flag", () => {
     expect(buildExportCommand({ showSensitive: true })).toBe("/export show-sensitive");
+    expect(buildExportCommand({}, { legacy: true })).toBe("/export hide-sensitive");
+    expect(buildExportCommand({ showSensitive: true }, { legacy: true })).toBe("/export");
   });
   test("verbose and terse flags", () => {
     expect(buildExportCommand({ verbose: true })).toBe("/export verbose");
@@ -51,6 +53,24 @@ describe("buildExportCommand", () => {
     expect(buildExportCommand({ verbose: true, terse: true, showSensitive: true })).toBe(
       "/export verbose terse show-sensitive",
     );
+  });
+  test("filters accept menu exclusions and quote exact matches", () => {
+    expect(buildExportCommand({ path: "/ip/firewall,!/ip/firewall/nat" }, { file: "fw" })).toBe(
+      "/export file=fw path=/ip/firewall,!/ip/firewall/nat",
+    );
+    expect(
+      buildExportCommand(
+        {
+          where: [
+            { field: "list", value: "guest; test" },
+            { field: "disabled", value: false },
+          ],
+        },
+        { section: "ip firewall address-list" },
+      ),
+    ).toBe('/ip firewall address-list export where list="guest; test" and disabled=no');
+    expect(() => buildExportCommand({ path: ["/ip;quit"] })).toThrow();
+    expect(() => buildExportCommand({ where: [{ field: "name;quit", value: "x" }] })).toThrow();
   });
 });
 

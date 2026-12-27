@@ -6,6 +6,9 @@
  */
 import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
 import { z } from "zod";
+import { exportFilters } from "./_export-options";
+import { buildExportCommand } from "../backups/create";
+import type { ToolContext } from "../core/context";
 import { redactSecrets } from "../utils";
 import { checkDiskSpace } from "../backups/disk-check";
 import { backupDir, writeBinaryBackup, writeBackup } from "../backups/vault";
@@ -26,7 +29,6 @@ import {
   looksLikeError,
   quoted,
   quoteValue,
-  menuPath,
   commandUnsupported,
 } from "../core/routeros";
 import { getDevice, resolveDeviceName } from "../core/runtime";
@@ -40,6 +42,71 @@ async function waitForFile(count: () => Promise<string>) {
     if (found !== "0" || attempt === 10) return found === "1";
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
+}
+
+const exportInput = {
+  ...exportFilters,
+  name: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Destination name, with or without the .rsc extension"),
+  hide_sensitive: z.boolean().default(true),
+  verbose: z.boolean().default(false),
+  compact: z.boolean().default(false),
+  terse: z.boolean().default(false).describe("One command per line with full menu paths"),
+};
+const exportSchema = z.object({
+  ...exportInput,
+  section: z.string().optional(),
+  export_type: z.enum(["full", "compact", "verbose"]).optional(),
+});
+
+async function runExport(input: z.input<typeof exportSchema>, ctx: ToolContext) {
+  const a = exportSchema.parse(input);
+  const section = a.section;
+  const prefix = section === undefined ? "export" : `export_${section.replace(/[ /]/g, "_")}`;
+  const name = a.name?.replace(/\.rsc$/i, "") ?? `${prefix}_${await deviceDateStamp(ctx)}`;
+  if (!name) return "Error: Supply a filename before the .rsc extension.";
+  const file = `${name}.rsc`;
+  const disk = await checkDiskSpace(ctx);
+  const legacy = await isRouterOS6(ctx);
+  const cmd = buildExportCommand(
+    {
+      verbose: a.verbose || a.export_type === "verbose",
+      compact: a.compact || a.export_type === "compact",
+      terse: a.terse,
+      showSensitive: !a.hide_sensitive,
+      path: a.path,
+      where: a.where,
+    },
+    { section, file: disk.low ? undefined : name, legacy },
+  );
+  const result = await executeMikrotikCommand(cmd, ctx);
+  const failure = section ? "Failed to export section" : "Failed to create export";
+  if (disk.low) {
+    // A partial export may include secret material. Never echo the body on failure.
+    if (invalidExport(result)) return `${failure}: empty, rejected or incomplete script.`;
+    const device = resolveDeviceName(ctx.device);
+    const vaultName = writeBackup(`${deviceSlug(device)}_${file}`, result);
+    return `[LOW DISK — ${disk.usedPct?.toFixed(0)}% used] Export saved to LOCAL VAULT as '${vaultName}' (${Buffer.byteLength(result)} bytes) at ${backupDir()} — no file was written to the device.`;
+  }
+  if (result.trim() && (invalidExport(result) || looksLikeError(result)))
+    return `${failure}: RouterOS rejected the export.`;
+  const check = new Cmd("/file print count-only where").set("name", file).build();
+  if (!(await waitForFile(async () => (await executeMikrotikCommand(check, ctx)).trim())))
+    return `Error: Export '${file}' unconfirmed. Verify the file before retrying.`;
+  const metadata = legacy
+    ? new Cmd("/file print as-value")
+    : new Cmd("/file print").set("proplist", "name,type,size");
+  const read = metadata.raw("where").set("name", file).build();
+  const details = await executeMikrotikCommand(
+    legacy ? legacyPrint(read, "name,type,size") : read,
+    ctx,
+  );
+  if (looksLikeError(details) || isEmpty(details))
+    return `Error: Could not read back export '${file}'.`;
+  return `${section ? "Section export" : "Export"} created successfully:\n\n${details}`;
 }
 
 const wgFile = z.string().regex(/^[A-Za-z0-9_-]{1,60}\.conf$/);
@@ -282,77 +349,16 @@ export const backupTools: ToolModule = [
     title: "Create Full Configuration Export",
     annotations: WRITE,
     description:
-      "Exports the complete device configuration to a `.rsc` plain-text script file (`/export" +
-      " file=<name>`), re-applicable via `import_configuration`. Unlike `create_backup`, the result" +
-      " is human-readable plain text — not a binary snapshot — and passwords are hidden by default" +
-      " (`hide_sensitive=true`). `file_format` changes only the file extension used when looking up" +
-      " the saved file — no `format=` flag is ever sent to RouterOS, so the content is always" +
-      " RouterOS script text regardless of the chosen extension; selecting `json` or `xml` will also" +
-      " cause the post-export file lookup to fail because RouterOS saves the file as `.rsc`." +
-      " ALWAYS default to a FULL configuration export: leave `compact` and `verbose` off (the plain" +
-      " full export) unless the user explicitly asks for less or more. Set `compact` ONLY when the" +
-      " user wants a smaller diff that omits default values, or `verbose` ONLY when they want every" +
-      " parameter (including defaults). `export_type` only controls where the `file=` argument is" +
-      " positioned in the command and does not independently drive compactness or verbosity. For a" +
-      " single subsection only use `export_section`. Returns file details of the created export file.",
+      "Export a RouterOS .rsc script. Plain and compact exports omit defaults. Verbose includes defaults and takes precedence over compact. Use path for menu selection and where for exact item matches. Secrets are hidden by default. When storage is low the script is saved to the local vault.",
     inputSchema: {
-      name: z.string().optional(),
-      file_format: z.enum(["rsc", "json", "xml"]).default("rsc"),
+      ...exportInput,
+      file_format: z.literal("rsc").default("rsc").describe("RouterOS exports only .rsc scripts"),
       export_type: z.enum(["full", "compact", "verbose"]).default("full"),
-      hide_sensitive: z.boolean().default(true),
-      verbose: z.boolean().default(false),
-      compact: z.boolean().default(false),
-      comment: z.string().optional(),
     },
     async handler(a, ctx) {
-      const name = a.name || `export_${await deviceDateStamp(ctx)}`;
-      ctx.info(`Creating export: name=${name}, format=${a.file_format}`);
-
-      const disk = await checkDiskSpace(ctx);
-
-      // When disk is low, capture stdout (no file= arg) and save to local vault.
-      if (disk.low) {
-        ctx.info(`Low disk (${disk.usedPct?.toFixed(0)}%) — redirecting export to local vault`);
-        const cmd = new Cmd("/export");
-        cmd.raw(a.verbose ? "verbose" : null);
-        cmd.raw(a.compact ? "compact" : null);
-        cmd.raw(!a.hide_sensitive ? "show-sensitive" : null);
-        // No file= parameter — output goes to stdout.
-        const body = await executeMikrotikCommand(cmd.build(), ctx);
-        if (invalidExport(body)) {
-          return `Failed to create export: ${body}`;
-        }
-        const device = resolveDeviceName(ctx.device);
-        const vaultName = writeBackup(`${deviceSlug(device)}_${name}.rsc`, body);
-        return (
-          `[LOW DISK — ${disk.usedPct?.toFixed(0)}% used] Export saved to LOCAL VAULT as '${vaultName}' ` +
-          `(${Buffer.byteLength(body)} bytes) at ${backupDir()} — no file was written to the device.`
-        );
-      }
-
-      // Determine file extension based on format
-      const extension = a.file_format === "json" || a.file_format === "xml" ? a.file_format : "rsc";
-      const fullName = `${name}.${extension}`;
-
-      const cmd = new Cmd("/export");
-      if (a.export_type === "full") cmd.set("file", name);
-      cmd.raw(a.verbose ? "verbose" : null);
-      cmd.raw(a.compact ? "compact" : null);
-      cmd.raw(!a.hide_sensitive ? "show-sensitive" : null);
-      if (a.export_type !== "full") cmd.set("file", name);
-
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
-
-      if (result.trim() === "" || !result.toLowerCase().includes("failure:")) {
-        const fileDetails = await executeMikrotikCommand(
-          `/file print detail where name=${quoteValue(fullName)}`,
-          ctx,
-        );
-        return fileDetails
-          ? `Export created successfully:\n\n${fileDetails}`
-          : `Export '${fullName}' created successfully.`;
-      }
-      return `Failed to create export: ${result}`;
+      if (a.file_format !== undefined && a.file_format !== "rsc")
+        return "Error: RouterOS exports only .rsc scripts.";
+      return runExport(a, ctx);
     },
   }),
 
@@ -361,67 +367,13 @@ export const backupTools: ToolModule = [
     title: "Export Configuration Section",
     annotations: WRITE,
     description:
-      "Exports one RouterOS subsection to a `.rsc` script file (`/<section> export file=<name>`)." +
-      " Use when you need only a partial config snapshot rather than the full device export." +
-      " `section` is the RouterOS command path without a leading slash —" +
-      ' e.g. "ip address", "interface vlan", "ip firewall filter", "ip firewall nat",' +
-      ' "queue simple". For the full device configuration use `create_export`; to apply the' +
-      " resulting file use `import_configuration`. Returns file details of the created `.rsc` file.",
+      "Export one menu, such as ip firewall address-list, to a RouterOS .rsc script. Use where for exact matches. Secrets are hidden by default. When storage is low the script is saved to the local vault.",
     inputSchema: {
-      section: z.string(),
-      name: z.string().optional(),
-      hide_sensitive: z.boolean().default(true),
-      compact: z.boolean().default(false),
+      ...exportInput,
+      section: z.string().trim().min(1),
     },
     async handler(a, ctx) {
-      let name = a.name;
-      if (!name) {
-        const cleanSection = a.section.replace(/ /g, "_").replace(/\//g, "_");
-        name = `export_${cleanSection}_${await deviceDateStamp(ctx)}`;
-      }
-
-      ctx.info(`Exporting section: section=${a.section}, name=${name}`);
-
-      const disk = await checkDiskSpace(ctx);
-
-      // When disk is low, capture stdout (no file= arg) and save to local vault.
-      if (disk.low) {
-        ctx.info(
-          `Low disk (${disk.usedPct?.toFixed(0)}%) — redirecting section export to local vault`,
-        );
-        const cmd = new Cmd(`/${menuPath(a.section)} export`);
-        cmd.raw(!a.hide_sensitive ? "show-sensitive" : null);
-        cmd.raw(a.compact ? "compact" : null);
-        // No file= parameter — output goes to stdout.
-        const body = await executeMikrotikCommand(cmd.build(), ctx);
-        if (invalidExport(body)) {
-          return `Failed to export section: ${body}`;
-        }
-        const device = resolveDeviceName(ctx.device);
-        const vaultName = writeBackup(`${deviceSlug(device)}_${name}.rsc`, body);
-        return (
-          `[LOW DISK — ${disk.usedPct?.toFixed(0)}% used] Section export saved to LOCAL VAULT as ` +
-          `'${vaultName}' (${Buffer.byteLength(body)} bytes) at ${backupDir()} — no file was written ` +
-          "to the device."
-        );
-      }
-
-      const cmd = new Cmd(`/${menuPath(a.section)} export`).set("file", name);
-      cmd.raw(!a.hide_sensitive ? "show-sensitive" : null);
-      cmd.raw(a.compact ? "compact" : null);
-
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
-
-      if (result.trim() === "" || !result.toLowerCase().includes("failure:")) {
-        const fileDetails = await executeMikrotikCommand(
-          `/file print detail where name=${quoteValue(`${name}.rsc`)}`,
-          ctx,
-        );
-        return fileDetails
-          ? `Section export created successfully:\n\n${fileDetails}`
-          : `Section export '${name}.rsc' created successfully.`;
-      }
-      return `Failed to export section: ${result}`;
+      return runExport(a, ctx);
     },
   }),
 

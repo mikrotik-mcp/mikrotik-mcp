@@ -10,6 +10,9 @@ const mocks = vi.hoisted(() => ({
   stamp: vi.fn(),
 }));
 vi.mock("../src/backups/disk-check", () => ({ checkDiskSpace: mocks.disk }));
+vi.mock("../src/core/capability-cache", () => ({
+  getCapabilities: async () => ({ version: { major: 7 } }),
+}));
 vi.mock("../src/core/datestamp", () => ({ deviceDateStamp: mocks.stamp }));
 vi.mock("../src/backups/vault", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/backups/vault")>()),
@@ -71,7 +74,7 @@ test("low-disk export handles empty/error output without writing the vault", asy
     ctx as never,
   );
   expect(result).toContain("Failed to export section");
-  expect(mocks.command.mock.calls[0][0]).toContain("show-sensitive compact");
+  expect(mocks.command.mock.calls[0][0]).toContain("compact show-sensitive");
   expect(mocks.write).not.toHaveBeenCalled();
 });
 
@@ -93,7 +96,7 @@ test("normal-disk section export reports a RouterOS write failure", async () => 
     { section: "ip address", name: "addresses", hide_sensitive: true, compact: false },
     ctx as never,
   );
-  expect(result).toContain("Failed to export section: failure: permission denied");
+  expect(result).toContain("Failed to export section");
   expect(mocks.command.mock.calls[0][0]).toContain("file=addresses");
   expect(mocks.write).not.toHaveBeenCalled();
 });

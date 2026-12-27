@@ -825,11 +825,14 @@ export function cliToolForQuery(query: string): string | undefined {
       "reset-counters",
       "reset-counters-all",
       "fetch",
+      "export",
       "export-certificate",
       "inspect",
     ].includes(w),
   );
   if (action < 0) return undefined;
+  if (words[action] === "export" && words.slice(0, action).every((w) => /^[a-z0-9-]+$/.test(w)))
+    return "export_section";
   const path = words.slice(0, action + 1).join(" ");
   const args = words.slice(action + 1);
   const where = args.indexOf("where");

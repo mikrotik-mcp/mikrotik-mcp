@@ -1239,6 +1239,7 @@ export const dedicatedOperations = new Map<string, string>([
   ["/disk/format", "format_disk"],
   ["/disk/set", "set_disk"],
   ["/import", "import_configuration"],
+  ["/export", "create_export"],
   ["/interface/bonding/add", "create_bonding_interface"],
   ["/interface/bonding/monitor", "monitor_bonding_interface"],
   ["/interface/bonding/print", "list_bonding_interfaces"],

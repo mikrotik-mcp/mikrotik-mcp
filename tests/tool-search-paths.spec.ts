@@ -9,6 +9,8 @@ const index = buildToolIndex(
   ),
 );
 test.each([
+  ["/export file=site", "create_export"],
+  ["/ip/firewall/address-list/export where list=guest", "export_section"],
   ["/interface wifi remove numbers=*1", "remove_wireless_interface"],
   ["/interface/wireless/remove", "remove_wireless_interface"],
   ["/zerotier/controller/member/add", "manage_zerotier_membership"],

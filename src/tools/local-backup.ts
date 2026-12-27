@@ -7,6 +7,7 @@
  * vault is managed by the observability dashboard's Backups page.
  */
 import { z } from "zod";
+import { exportFilters } from "./_export-options";
 import {
   DANGEROUS,
   DESTRUCTIVE,
@@ -36,14 +37,14 @@ export const localBackupTools: ToolModule = [
       "diffable copy you can restore later with restore_local_backup. Compare: create_backup makes " +
       "a binary `/system backup` file ON the device; capture_config_snapshot stores an export in " +
       "the local snapshot database; upload_backup_to_s3 pushes to S3. ALWAYS default to a FULL " +
-      "backup of the complete configuration: call this with no option flags (the bare `/export`) " +
-      "unless the user explicitly asks for less or more. Narrow it ONLY on request — set compact to " +
-      "drop default values, or use export_section for a single subsection. Broaden it ONLY on " +
+      "backup of the complete configuration. A plain export omits default values. Use path or where " +
+      "only when the user requests a partial backup. Broaden it ONLY on " +
       "request — set verbose to include every parameter (even defaults), show_sensitive to include " +
       "secrets (keys/passwords), or use create_backup for a binary full-system snapshot. terse just " +
       "changes the text to one machine-readable line per item. Returns the saved filename, byte size " +
       "and vault path.",
     inputSchema: {
+      ...exportFilters,
       label: z
         .string()
         .optional()
@@ -72,6 +73,8 @@ export const localBackupTools: ToolModule = [
         verbose: a.verbose,
         compact: a.compact,
         terse: a.terse,
+        path: a.path,
+        where: a.where,
       });
       if (!r.ok) return `Failed to capture export for a local backup: ${r.error}`;
       return (

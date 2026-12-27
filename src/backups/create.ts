@@ -6,7 +6,8 @@
 import type { ToolContext } from "../core/context";
 import { executeMikrotikCommand } from "../core/connector";
 import { deviceDateStamp } from "../core/datestamp";
-import { Cmd, invalidExport } from "../core/routeros";
+import { Cmd, invalidExport, menuPath } from "../core/routeros";
+import { isRouterOS6 } from "../core/routeros-v6";
 import { resolveDeviceName } from "../core/runtime";
 import { deviceSlug } from "../core/slug";
 import { writeBackup } from "./vault";
@@ -40,18 +41,53 @@ export interface ExportOptions {
   compact?: boolean;
   /** One self-contained line per item (machine-readable). RouterOS `terse`. */
   terse?: boolean;
+  /** RouterOS menu paths. Prefix exclusions with !. */
+  path?: string | string[];
+  /** Exact matches joined with and, never a raw RouterOS expression. */
+  where?: { field: string; value: string | number | boolean }[];
 }
 
 /** Build the `/export` command from {@link ExportOptions} (pure, unit-tested). */
-export function buildExportCommand(opts: ExportOptions = {}): string {
-  return (
-    new Cmd("/export")
-      // `verbose` wins over `compact` — RouterOS rejects both together.
-      .raw(opts.verbose ? "verbose" : opts.compact ? "compact" : undefined)
-      .raw(opts.terse ? "terse" : undefined)
-      .raw(opts.showSensitive ? "show-sensitive" : undefined)
-      .build()
-  );
+export function buildExportCommand(
+  opts: ExportOptions = {},
+  target: { section?: string; file?: string; legacy?: boolean } = {},
+): string {
+  const base = target.section === undefined ? "/export" : `/${menuPath(target.section)} export`;
+  const cmd = new Cmd(base)
+    .opt("file", target.file)
+    // RouterOS rejects verbose and compact together.
+    .raw(opts.verbose ? "verbose" : opts.compact ? "compact" : undefined)
+    .raw(opts.terse ? "terse" : undefined)
+    .raw(
+      target.legacy
+        ? opts.showSensitive
+          ? undefined
+          : "hide-sensitive"
+        : opts.showSensitive
+          ? "show-sensitive"
+          : undefined,
+    );
+  if (opts.path !== undefined) {
+    const paths = typeof opts.path === "string" ? opts.path.split(",") : opts.path;
+    if (!paths.length) throw new Error("Specify at least one export path.");
+    cmd.set(
+      "path",
+      paths
+        .map((value) => {
+          const item = value.trim();
+          const exclude = item.startsWith("!");
+          const path = menuPath(exclude ? item.slice(1) : item).replaceAll(" ", "/");
+          return `${exclude ? "!" : ""}/${path}`;
+        })
+        .join(","),
+    );
+  }
+  for (const [i, { field, value }] of (opts.where ?? []).entries()) {
+    cmd.raw(i === 0 ? "where" : "and");
+    if (typeof value === "boolean") cmd.bool(field, value);
+    else cmd.set(field, value);
+  }
+  return cmd.build();
 }
 
 /**
@@ -64,9 +100,12 @@ export async function createLocalBackup(
   opts: ExportOptions = {},
 ): Promise<CreateResult> {
   const device = resolveDeviceName(ctx.device);
-  const body = await executeMikrotikCommand(buildExportCommand(opts), ctx);
+  const body = await executeMikrotikCommand(
+    buildExportCommand(opts, { legacy: await isRouterOS6(ctx) }),
+    ctx,
+  );
   if (invalidExport(body)) {
-    return { ok: false, device, error: body.trim() || "(empty export)" };
+    return { ok: false, device, error: "Empty, rejected or incomplete RouterOS export." };
   }
   const stamp = await deviceDateStamp(ctx);
   const name = `${deviceSlug(device)}_${stamp}${labelSlug(opts.label)}.rsc`;

@@ -3,19 +3,67 @@
   "title": "export_section",
   "type": "object",
   "properties": {
-    "section": {
-      "type": "string"
+    "path": {
+      "description": "Menu paths as a list or comma-separated string. Prefix exclusions with !, e.g. /ip/firewall,!/ip/firewall/nat",
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ]
+    },
+    "where": {
+      "description": "Exact field matches joined with AND, e.g. list=mylist for an address list",
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "pattern": "^(?:[a-z0-9][a-z0-9.-]*|\\.id)$"
+          },
+          "value": {
+            "type": ["string", "number", "boolean"]
+          }
+        },
+        "required": ["field", "value"],
+        "additionalProperties": false
+      }
     },
     "name": {
-      "type": "string"
+      "description": "Destination name, with or without the .rsc extension",
+      "type": "string",
+      "minLength": 1
     },
     "hide_sensitive": {
       "default": true,
       "type": "boolean"
     },
+    "verbose": {
+      "default": false,
+      "type": "boolean"
+    },
     "compact": {
       "default": false,
       "type": "boolean"
+    },
+    "terse": {
+      "default": false,
+      "description": "One command per line with full menu paths",
+      "type": "boolean"
+    },
+    "section": {
+      "type": "string",
+      "minLength": 1
     }
   },
   "required": ["section"]

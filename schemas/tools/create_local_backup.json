@@ -3,6 +3,42 @@
   "title": "create_local_backup",
   "type": "object",
   "properties": {
+    "path": {
+      "description": "Menu paths as a list or comma-separated string. Prefix exclusions with !, e.g. /ip/firewall,!/ip/firewall/nat",
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ]
+    },
+    "where": {
+      "description": "Exact field matches joined with AND, e.g. list=mylist for an address list",
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "pattern": "^(?:[a-z0-9][a-z0-9.-]*|\\.id)$"
+          },
+          "value": {
+            "type": ["string", "number", "boolean"]
+          }
+        },
+        "required": ["field", "value"],
+        "additionalProperties": false
+      }
+    },
     "label": {
       "description": "Optional label appended to the filename, e.g. \"pre-upgrade\".",
       "type": "string"
