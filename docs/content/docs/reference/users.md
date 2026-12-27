@@ -186,13 +186,14 @@ No tool-specific parameters.
 
 **Disconnect Active User Session** · Risk: **destructive**
 
-Request logout of an active user session (`/user active request-logout`). Supply .id, address and when from get_active_users. Skips changed sessions and protects all sessions of the MCP management account. Does NOT delete the user account — to delete the account use `remove_user`. To prevent future logins without deleting use `disable_user`.
+End one active session. Use method=remove for /user active remove, or omit it for request-logout. Supply .id, address and when from get_active_users. Skips changed sessions and protects all sessions of the MCP management account. Does NOT delete the user account — to delete the account use `remove_user`. To prevent future logins without deleting use `disable_user`.
 
-| Parameter          | Required | Definition                                     |
-| ------------------ | -------- | ---------------------------------------------- |
-| `user_id`          | Yes      | `{"type":"string","pattern":"^\\*[0-9a-f]+$"}` |
-| `expected_address` | Yes      | `{"type":"string","minLength":1}`              |
-| `expected_when`    | Yes      | `{"type":"string","minLength":1}`              |
+| Parameter          | Required | Definition                                                                        |
+| ------------------ | -------- | --------------------------------------------------------------------------------- |
+| `user_id`          | Yes      | `{"type":"string","pattern":"^\\*[0-9a-f]+$"}`                                    |
+| `method`           | No       | `{"default":"request-logout","type":"string","enum":["request-logout","remove"]}` |
+| `expected_address` | Yes      | `{"type":"string","minLength":1}`                                                 |
+| `expected_when`    | Yes      | `{"type":"string","minLength":1}`                                                 |
 
 ## export_user_config
 

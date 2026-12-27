@@ -9,6 +9,8 @@ const index = buildToolIndex(
   ),
 );
 test.each([
+  ["/ip cloud set back-to-home-vpn=enabled", "set_back_to_home_vpn"],
+  ["/user/active/remove numbers=*A", "disconnect_user"],
   ["/export file=site", "create_export"],
   ["/ip/firewall/address-list/export where list=guest", "export_section"],
   ["/interface wifi remove numbers=*1", "remove_wireless_interface"],

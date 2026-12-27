@@ -355,16 +355,16 @@ describe("IP VRF, IPv4 DHCP Relay, Back to Home, E-mail, User AAA, MACVLAN & Det
   });
 
   test("Back to Home uses /ip cloud back-to-home-user", async () => {
-    command.mockResolvedValueOnce('name="phone"').mockResolvedValueOnce("ddns-enabled: auto");
+    command.mockResolvedValueOnce('[{".id":"*1","name":"phone"}]').mockResolvedValueOnce("");
     const list = await getTool(backToHomeTools, "list_back_to_home_users").handler(
       { include_vpn_status: true } as never,
       ctx,
     );
     expect(list).toContain("phone");
-    expect(command.mock.calls[0]?.[0]).toBe("/ip cloud back-to-home-user print detail");
-    expect(command.mock.calls[1]?.[0]).toBe("/ip cloud print");
+    expect(command.mock.calls[0]?.[0]).toContain("/ip cloud back-to-home-user print as-value");
+    expect(command.mock.calls[1]?.[0]).toContain("/ip cloud print as-value");
 
-    command.mockResolvedValueOnce("").mockResolvedValueOnce('name="laptop"');
+    command.mockResolvedValueOnce("*F").mockResolvedValueOnce('[{".id":"*F","name":"laptop"}]');
     expect(
       await getTool(backToHomeTools, "add_back_to_home_user").handler(
         { name: "laptop", allow_lan: true, disabled: false } as never,
@@ -372,7 +372,10 @@ describe("IP VRF, IPv4 DHCP Relay, Back to Home, E-mail, User AAA, MACVLAN & Det
       ),
     ).toContain("laptop");
 
-    command.mockResolvedValueOnce("").mockResolvedValueOnce('name="laptop" allow-lan=no');
+    command
+      .mockResolvedValueOnce("*F")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce('[{".id":"*F","name":"laptop","allow-lan":"no"}]');
     expect(
       await getTool(backToHomeTools, "update_back_to_home_user").handler(
         { name: "laptop", allow_lan: false } as never,
@@ -380,7 +383,7 @@ describe("IP VRF, IPv4 DHCP Relay, Back to Home, E-mail, User AAA, MACVLAN & Det
       ),
     ).toContain("allow-lan=no");
 
-    command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("0");
+    command.mockResolvedValueOnce("*F").mockResolvedValueOnce("").mockResolvedValueOnce("0");
     expect(
       await getTool(backToHomeTools, "remove_back_to_home_user").handler(
         { name: "laptop" } as never,

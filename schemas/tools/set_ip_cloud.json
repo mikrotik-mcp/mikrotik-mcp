@@ -4,8 +4,20 @@
   "type": "object",
   "properties": {
     "ddns_enabled": {
-      "description": "Enable (true) or disable (false) the DDNS name",
-      "type": "boolean"
+      "description": "yes enables DDNS, auto follows Back To Home on 7.17+, no is for older releases",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string",
+          "enum": ["yes", "auto", "no"]
+        }
+      ]
+    },
+    "vpn_prefer_relay_code": {
+      "description": "Relay region code from vpn-relay-regions. Empty selects the fastest relay.",
+      "type": "string"
     },
     "update_time": {
       "description": "Also sync the router clock from the cloud",

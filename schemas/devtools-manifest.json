@@ -648,9 +648,10 @@
       "slug": "back-to-home",
       "label": "Back to Home VPN",
       "group": "VPN",
-      "description": "MikroTik RouterOS v7 Back to Home WireGuard VPN users and status (`/interface back-to-home-vpn`, `/interface back-to-home-user`).",
+      "description": "RouterOS v7 Back To Home VPN state, users and file shares (`/ip cloud`, `/ip cloud back-to-home-user`, `/ip cloud back-to-home-file`).",
       "alwaysOn": false,
       "tools": [
+        "set_back_to_home_vpn",
         "list_back_to_home_users",
         "add_back_to_home_user",
         "update_back_to_home_user",
@@ -5946,6 +5947,14 @@
       "name": "remove_pppoe_server",
       "module": "pppoe",
       "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "set_back_to_home_vpn",
+      "module": "back-to-home",
+      "group": "VPN",
       "noDevice": false,
       "requires": null,
       "ui": null

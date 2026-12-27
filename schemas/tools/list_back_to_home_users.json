@@ -4,12 +4,11 @@
   "type": "object",
   "properties": {
     "name_filter": {
-      "description": "Partial username match",
+      "description": "Username regular expression",
       "type": "string"
     },
     "include_vpn_status": {
       "default": true,
-      "description": "Also print `/ip cloud print` (includes back-to-home-vpn state)",
       "type": "boolean"
     }
   }

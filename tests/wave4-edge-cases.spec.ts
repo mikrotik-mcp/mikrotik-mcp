@@ -191,7 +191,11 @@ describe("Worst-case: remove_* on non-existent item aborts before calling remove
       const out = await getTool(mod, name).handler(args as never, ctx);
       expect(String(out).toLowerCase()).toContain("not found");
       expect(command).toHaveBeenCalledTimes(1);
-      expect(command.mock.calls[0]?.[0]).toContain("count-only");
+      expect(command.mock.calls[0]?.[0]).toContain(
+        name === "remove_back_to_home_user"
+          ? "back-to-home-user find where name=ghost"
+          : "count-only",
+      );
     },
   );
 });
@@ -319,7 +323,8 @@ describe("Worst-case: RouterOS error strings surface as explicit failures", () =
       command.mockResolvedValueOnce("failure: already have interface with such name");
       const out = await getTool(mod, name).handler(args as never, ctx);
       expect(out, `${name} must report failure`).toContain("Failed to");
-      expect(out).toContain("already have");
+      if (name === "add_back_to_home_user") expect(out).not.toContain("already have");
+      else expect(out).toContain("already have");
       expect(command).toHaveBeenCalledTimes(1); // Must NOT issue follow-up print on failure
     }
   });

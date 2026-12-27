@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "set_back_to_home_vpn",
+  "type": "object",
+  "properties": {
+    "back_to_home_vpn": {
+      "type": "string",
+      "enum": ["enabled", "revoked-and-disabled"]
+    },
+    "confirm_mode": {
+      "type": "string",
+      "enum": ["enabled", "revoked-and-disabled"]
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+    }
+  },
+  "required": ["back_to_home_vpn", "reason"]
+}

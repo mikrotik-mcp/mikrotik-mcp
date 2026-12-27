@@ -1,6 +1,6 @@
 {
   "version": "7.21.2",
-  "toolCount": 1472,
+  "toolCount": 1473,
   "moduleCount": 196,
   "dashboardCount": 61,
   "modules": [
@@ -489,6 +489,7 @@
     {
       "slug": "back-to-home",
       "tools": [
+        "set_back_to_home_vpn",
         "list_back_to_home_users",
         "add_back_to_home_user",
         "update_back_to_home_user",

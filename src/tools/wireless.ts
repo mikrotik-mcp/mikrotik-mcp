@@ -7,7 +7,7 @@
  * command path the device speaks before issuing its real command.
  */
 import { executeRuleCreate, rulePreview } from "./_create-rule";
-import { resolveRemovalId, rowId } from "./_row-operation";
+import { resolveSingleRowId, rowId } from "./_row-operation";
 import { projectedRows } from "./_projected-rows";
 import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
 import {
@@ -358,7 +358,7 @@ NOTE: If you see wireless interfaces above, they might be using a different comm
       if (a.numbers && !a.driver) return "Error: Select the driver that issued the row ID.";
       const path = await detectWirelessInterfaceType(ctx, a.driver);
       if (!path) return "Error: Wireless driver not available.";
-      const id = await resolveRemovalId(path, "name", a.name, a.numbers, ctx);
+      const id = await resolveSingleRowId(path, "name", a.name, a.numbers, ctx);
       if (!id) return "Error: Wireless interface not found or not uniquely identified.";
       const cmd = new Cmd(`${path} remove`).set("numbers", id);
       if (looksLikeError(await executeMikrotikCommand(cmd.build(), ctx)))

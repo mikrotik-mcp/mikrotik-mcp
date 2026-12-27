@@ -1105,6 +1105,76 @@ test("remove_media_share refuses unconfirmed writes", async () => {
   expect(command).not.toHaveBeenCalled();
 });
 
+test("Back To Home never replays a duplicate name in a write", async () => {
+  for (const name of ["update_back_to_home_user", "remove_back_to_home_user"]) {
+    for (const reply of ["", "*A;*B", "failure: denied"]) {
+      command.mockResolvedValueOnce(reply);
+      expect(await run(name, { name: "phone", disabled: true })).toMatch(/^Error/);
+    }
+    expect(await run(name, { name: "phone", numbers: "*A", disabled: true })).toMatch(/^Error/);
+  }
+  expect(command.mock.calls).toHaveLength(6);
+  expect(issued()).not.toMatch(/ (?:set|remove) /);
+});
+
+test("Back To Home targets one stable ID and never returns client keys or file tokens", async () => {
+  const key = `${"a".repeat(43)}=`;
+  const reply = JSON.stringify([
+    { ".id": "*C", name: "phone", "private-key": key, "file-access-token": "private-token" },
+  ]);
+  command.mockResolvedValueOnce("*C").mockResolvedValueOnce("").mockResolvedValueOnce(reply);
+  const result = await run("update_back_to_home_user", {
+    numbers: "*C",
+    client_dns: "192.0.2.1",
+    client_allowed_address: "192.0.2.0/24,2001:db8::/32",
+    private_key: key,
+    file_access: "read-only",
+    file_access_path: "usb1/photos",
+  });
+  expect(result).toContain(".id=*C");
+  expect(result).not.toContain(key);
+  expect(result).not.toContain("private-token");
+  expect(command.mock.calls[1]?.[0]).toContain(
+    "set numbers=*C client-dns=192.0.2.1 client-allowed-address=192.0.2.0/24,2001:db8::/32",
+  );
+  expect(command.mock.calls[1]?.[0]).toContain(
+    "file-access=read-only file-access-path=usb1/photos",
+  );
+  expect(command.mock.calls[2]?.[0]).not.toMatch(/private-key|file-access-token/);
+  command.mockResolvedValueOnce("*C").mockResolvedValueOnce("").mockResolvedValueOnce("0");
+  expect(await run("remove_back_to_home_user", { numbers: "*C" })).toContain(
+    "removed successfully",
+  );
+  expect(command.mock.calls[4]?.[0]).toBe("/ip cloud back-to-home-user remove numbers=*C");
+});
+
+test("Back To Home validates the share directory and hides failed key writes", async () => {
+  const key = `${"a".repeat(43)}=`;
+  const args = { name: "phone", file_access: "full", private_key: key };
+  expect(await run("add_back_to_home_user", args)).toMatch(/^Error/);
+  expect(() => parse("add_back_to_home_user", { ...args, file_access_path: "../usb1" })).toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockRejectedValueOnce(new Error(`private-key=${key}`));
+  const error = await run("add_back_to_home_user", { ...args, file_access_path: "usb1/files" });
+  expect(error).toMatch(/^Error/);
+  expect(error).not.toContain(key);
+});
+
+test("Back To Home mode has a local preview, exact confirmation and post-check", async () => {
+  const tool = "set_back_to_home_vpn";
+  const input = { back_to_home_vpn: "revoked-and-disabled" };
+  expect(await run(tool, input)).toContain("Preview");
+  expect(await run(tool, { ...input, confirm_mode: "enabled" })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("enabled");
+  expect(await run(tool, { ...input, confirm_mode: input.back_to_home_vpn })).toContain(
+    "unconfirmed",
+  );
+  expect(issued()).toBe(
+    "/ip cloud set back-to-home-vpn=revoked-and-disabled\n:put [/ip cloud get back-to-home-vpn]",
+  );
+});
+
 test("manage_back_to_home_file builds the requested command", async () => {
   command.mockResolvedValueOnce("*F");
   await run("manage_back_to_home_file", {

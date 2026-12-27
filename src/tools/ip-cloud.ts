@@ -5,10 +5,49 @@
  * address` toggle and a force-update action.
  */
 import { z } from "zod";
+import { projectedRecords } from "./_projected-rows";
+import { routerOSVersion } from "../core/routeros-v6";
+import type { ToolContext } from "../core/context";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE, WRITE_IDEMPOTENT, READ, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { looksLikeError, isEmpty, Cmd } from "../core/routeros";
+
+// Cloud also contains WireGuard private keys, a complete client configuration and a QR code.
+export async function publicCloudStatus(ctx: ToolContext) {
+  const rows = await projectedRecords(
+    new Cmd("/ip cloud print as-value"),
+    [
+      "ddns-enabled",
+      "ddns-update-interval",
+      "update-time",
+      "dns-name",
+      "public-address",
+      "public-address-ipv6",
+      "status",
+      "warning",
+      "back-to-home-vpn",
+      "vpn-status",
+      "vpn-interface",
+      "vpn-port",
+      "vpn-dns-name",
+      "vpn-prefer-relay-code",
+      "vpn-relay-regions",
+      "vpn-relay-rtts",
+      "vpn-relay-ipv4-status",
+      "vpn-relay-ipv6-status",
+      "vpn-relay-addresses",
+      "vpn-relay-addresses-ipv6",
+    ],
+    ctx,
+    true,
+  );
+  if (!rows || rows.length > 1) return "Error: Could not read IP Cloud status.";
+  return Object.entries(rows[0] ?? {})
+    .filter(([, v]) => v !== "")
+    .map(([k, v]) => `${k}: ${v === "true" ? "yes" : v === "false" ? "no" : v}`)
+    .join("\n");
+}
 
 export const ipCloudTools: ToolModule = [
   defineTool({
@@ -20,10 +59,11 @@ export const ipCloudTools: ToolModule = [
       "assigned `dns-name` (`<serial>.sn.mynetname.net`), the detected public IPv4/IPv6 address, the " +
       "last `update-time`, and the service `status`/warnings. Use this to find the router's stable cloud " +
       "hostname or check why DDNS isn't updating. To change it use set_ip_cloud; to push an update now " +
-      "use force_cloud_update. Returns the full cloud status block.",
+      "use force_cloud_update. Omits client configurations and keys.",
     async handler(_a, ctx) {
       ctx.info("Reading IP cloud status");
-      const result = await executeMikrotikCommand("/ip cloud print", ctx);
+      const result = await publicCloudStatus(ctx);
+      if (result.startsWith("Error:")) return result;
       return isEmpty(result) ? "No IP cloud information returned." : `IP CLOUD:\n\n${result}`;
     },
   }),
@@ -33,7 +73,7 @@ export const ipCloudTools: ToolModule = [
     title: "Configure IP Cloud (DDNS)",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Configures RouterOS cloud DDNS (`/ip cloud set`). Enable/disable the dynamic DNS name with " +
+      "Configures RouterOS cloud DDNS (`/ip cloud set`). On 7.17+ false means auto, which still registers a name while Back To Home runs. Use set_back_to_home_vpn separately for VPN changes. Set the DDNS mode with " +
       "`ddns_enabled`, optionally also sync the router clock from the cloud with `update_time`. When " +
       "enabled the router registers a `<serial>.sn.mynetname.net` name that follows its public IP. To " +
       "read the resulting name/status use get_ip_cloud; to force an immediate refresh use " +
@@ -41,9 +81,14 @@ export const ipCloudTools: ToolModule = [
       "the updated cloud status.",
     inputSchema: {
       ddns_enabled: z
-        .boolean()
+        .union([z.boolean(), z.enum(["yes", "auto", "no"])])
         .optional()
-        .describe("Enable (true) or disable (false) the DDNS name"),
+        .describe("yes enables DDNS, auto follows Back To Home on 7.17+, no is for older releases"),
+      vpn_prefer_relay_code: z
+        .string()
+        .trim()
+        .optional()
+        .describe("Relay region code from vpn-relay-regions. Empty selects the fastest relay."),
       update_time: z.boolean().optional().describe("Also sync the router clock from the cloud"),
       ddns_update_interval: z
         .string()
@@ -52,15 +97,26 @@ export const ipCloudTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info("Configuring IP cloud");
+      let mode = a.ddns_enabled;
+      if (mode === false || mode === "no") {
+        const v = await routerOSVersion(ctx.device);
+        const modern = v && (v.major > 7 || (v.major === 7 && v.minor >= 17));
+        if (modern && mode === "no")
+          return "Error: This version accepts auto or yes. Auto keeps DDNS active while Back To Home runs.";
+        mode = modern ? "auto" : "no";
+      }
       const cmd = new Cmd("/ip cloud set")
-        .bool("ddns-enabled", a.ddns_enabled)
+        .opt("ddns-enabled", mode === true ? "yes" : mode)
         .bool("update-time", a.update_time)
         .opt("ddns-update-interval", a.ddns_update_interval)
+        .opt("vpn-prefer-relay-code", a.vpn_prefer_relay_code)
         .build();
       if (cmd === "/ip cloud set") return "No updates specified.";
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to configure IP cloud: ${result}`;
-      const status = await executeMikrotikCommand("/ip cloud print", ctx);
+      const status = await publicCloudStatus(ctx);
+      if (!status || status.startsWith("Error:"))
+        return "Error: IP Cloud change unconfirmed. Verify settings before retrying.";
       return `IP cloud updated:\n\n${status}`;
     },
   }),
@@ -78,7 +134,9 @@ export const ipCloudTools: ToolModule = [
       ctx.info("Forcing IP cloud update");
       const result = await executeMikrotikCommand("/ip cloud force-update", ctx);
       if (looksLikeError(result)) return `Failed to force cloud update: ${result}`;
-      const status = await executeMikrotikCommand("/ip cloud print", ctx);
+      const status = await publicCloudStatus(ctx);
+      if (!status || status.startsWith("Error:"))
+        return "Error: Cloud status unavailable after update request.";
       return `Cloud update requested:\n\n${status}`;
     },
   }),
@@ -104,7 +162,9 @@ export const ipCloudTools: ToolModule = [
         .build();
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to set IP cloud advanced: ${result}`;
-      const status = await executeMikrotikCommand("/ip cloud print", ctx);
+      const status = await publicCloudStatus(ctx);
+      if (!status || status.startsWith("Error:"))
+        return "Error: Advanced setting write unconfirmed. Verify before retrying.";
       return `IP cloud advanced updated:\n\n${status}`;
     },
   }),

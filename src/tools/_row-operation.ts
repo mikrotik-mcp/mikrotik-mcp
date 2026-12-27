@@ -10,9 +10,10 @@ export const rowId = z
   .regex(/^\*[0-9a-fA-F]+$/)
   .describe("Stable .id from a fresh listing");
 
-/** Never replay a name or MAC search inside remove. New matches could join between calls. */
-export async function resolveRemovalId(
+/** Never replay a name or MAC search inside a write. New matches could join between calls. */
+export async function resolveSingleRowId(
   menu:
+    | "/ip cloud back-to-home-user"
     | "/ppp active"
     | "/ip dhcp-server lease"
     | "/interface wifi"

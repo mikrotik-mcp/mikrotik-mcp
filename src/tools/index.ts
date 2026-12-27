@@ -551,7 +551,7 @@ export const moduleCatalog: ModuleInfo[] = [
     slug: "back-to-home",
     group: "VPN",
     description:
-      "MikroTik RouterOS v7 Back to Home WireGuard VPN users and status (`/interface back-to-home-vpn`, `/interface back-to-home-user`).",
+      "RouterOS v7 Back To Home VPN state, users and file shares (`/ip cloud`, `/ip cloud back-to-home-user`, `/ip cloud back-to-home-file`).",
     tools: backToHomeTools,
   },
   {

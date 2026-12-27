@@ -85,6 +85,14 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/system/resource/hardware/power-reset": "bus duration",
   "/system/swos/load-config": "file",
   "/system/swos/save-config": "file",
+  "/user/active/remove": "numbers",
+  "/user/active/request-logout": "numbers",
+  "/ip/cloud/set": "ddns-enabled ddns-update-interval update-time vpn-prefer-relay-code",
+  "/ip/cloud/back-to-home-user/add":
+    "name allow-lan expires disabled comment client-dns client-allowed-address file-access file-access-path private-key public-key",
+  "/ip/cloud/back-to-home-user/set":
+    "numbers name allow-lan expires disabled comment client-dns client-allowed-address file-access file-access-path private-key public-key",
+  "/ip/cloud/back-to-home-user/remove": "numbers",
 };
 
 export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
@@ -95,6 +103,7 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
   const add = (tool: string, fields: string[] = []) =>
     result.push({ path, tool, fields, source: "generic" });
   const dedicated = dedicatedOperations.get(path);
+  if (path === "/ip/cloud/set") add("set_back_to_home_vpn", ["back-to-home-vpn"]);
   if (dedicated)
     result.push({
       path,

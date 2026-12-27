@@ -4,8 +4,14 @@
   "type": "object",
   "properties": {
     "name": {
-      "type": "string"
+      "description": "Exact name. Must be unique if used instead of numbers.",
+      "type": "string",
+      "minLength": 1
+    },
+    "numbers": {
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$",
+      "description": "Stable .id from a fresh listing"
     }
-  },
-  "required": ["name"]
+  }
 }

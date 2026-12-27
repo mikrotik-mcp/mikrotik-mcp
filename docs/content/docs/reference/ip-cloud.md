@@ -14,7 +14,7 @@ description: "RouterOS cloud DDNS — stable <serial>.sn.mynetname.net name that
 
 **Get IP Cloud (DDNS) Status** · Risk: **read**
 
-Reads the RouterOS cloud DDNS status (`/ip cloud print`) — whether `ddns-enabled` is on, the assigned `dns-name` (`<serial>.sn.mynetname.net`), the detected public IPv4/IPv6 address, the last `update-time`, and the service `status`/warnings. Use this to find the router's stable cloud hostname or check why DDNS isn't updating. To change it use set_ip_cloud; to push an update now use force_cloud_update. Returns the full cloud status block.
+Reads the RouterOS cloud DDNS status (`/ip cloud print`) — whether `ddns-enabled` is on, the assigned `dns-name` (`<serial>.sn.mynetname.net`), the detected public IPv4/IPv6 address, the last `update-time`, and the service `status`/warnings. Use this to find the router's stable cloud hostname or check why DDNS isn't updating. To change it use set_ip_cloud; to push an update now use force_cloud_update. Omits client configurations and keys.
 
 No tool-specific parameters.
 
@@ -22,13 +22,14 @@ No tool-specific parameters.
 
 **Configure IP Cloud (DDNS)** · Risk: **write-idempotent**
 
-Configures RouterOS cloud DDNS (`/ip cloud set`). Enable/disable the dynamic DNS name with `ddns_enabled`, optionally also sync the router clock from the cloud with `update_time`. When enabled the router registers a `<serial>.sn.mynetname.net` name that follows its public IP. To read the resulting name/status use get_ip_cloud; to force an immediate refresh use force_cloud_update; for the local-vs-public address behaviour use set_ip_cloud_advanced. Returns the updated cloud status.
+Configures RouterOS cloud DDNS (`/ip cloud set`). On 7.17+ false means auto, which still registers a name while Back To Home runs. Use set_back_to_home_vpn separately for VPN changes. Set the DDNS mode with `ddns_enabled`, optionally also sync the router clock from the cloud with `update_time`. When enabled the router registers a `<serial>.sn.mynetname.net` name that follows its public IP. To read the resulting name/status use get_ip_cloud; to force an immediate refresh use force_cloud_update; for the local-vs-public address behaviour use set_ip_cloud_advanced. Returns the updated cloud status.
 
-| Parameter              | Required | Definition                                                                                     |
-| ---------------------- | -------- | ---------------------------------------------------------------------------------------------- |
-| `ddns_enabled`         | No       | Enable (true) or disable (false) the DDNS name `{"type":"boolean"}`                            |
-| `update_time`          | No       | Also sync the router clock from the cloud `{"type":"boolean"}`                                 |
-| `ddns_update_interval` | No       | How often to push DDNS updates (e.g. '1m', '1h') or 'none' for the default `{"type":"string"}` |
+| Parameter               | Required | Definition                                                                                                                                                   |
+| ----------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ddns_enabled`          | No       | yes enables DDNS, auto follows Back To Home on 7.17+, no is for older releases `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","auto","no"]}]}` |
+| `vpn_prefer_relay_code` | No       | Relay region code from vpn-relay-regions. Empty selects the fastest relay. `{"type":"string"}`                                                               |
+| `update_time`           | No       | Also sync the router clock from the cloud `{"type":"boolean"}`                                                                                               |
+| `ddns_update_interval`  | No       | How often to push DDNS updates (e.g. '1m', '1h') or 'none' for the default `{"type":"string"}`                                                               |
 
 ## force_cloud_update
 

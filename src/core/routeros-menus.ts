@@ -1808,6 +1808,8 @@ export const dedicatedOperations = new Map<string, string>([
   ["/user/aaa/print", "get_user_aaa"],
   ["/user/aaa/set", "update_user_aaa"],
   ["/user/active/print", "get_active_users"],
+  ["/user/active/remove", "disconnect_user"],
+  ["/user/active/request-logout", "disconnect_user"],
   ["/user/add", "add_user"],
   ["/user/group/add", "add_user_group"],
   ["/user/group/print", "list_user_groups"],

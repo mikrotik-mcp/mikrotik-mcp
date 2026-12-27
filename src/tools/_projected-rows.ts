@@ -5,7 +5,7 @@ import type { Cmd } from "../core/routeros";
 import { legacyProjection, legacyRows } from "../core/routeros-v6";
 
 // Length-prefixed values work on v6 and v7, including singleton menus without proplist.
-export async function projectedText(
+export async function projectedRecords(
   read: Cmd,
   fields: string[],
   ctx: ToolContext,
@@ -17,12 +17,21 @@ export async function projectedText(
     : `:foreach row in=[${read.build()}] do={ ${select} }`;
   try {
     const raw = await executeMikrotikCommand(command, ctx);
-    const rows = legacyRows(raw, fields);
-    return rows.map((row) => fields.map((k) => `${k}=${row[k]}`).join(";")).join("\n");
+    return legacyRows(raw, fields);
   } catch {
     // Do not surface malformed rows, command echoes or transport exceptions.
     return undefined;
   }
+}
+
+export async function projectedText(
+  read: Cmd,
+  fields: string[],
+  ctx: ToolContext,
+  singleton = false,
+) {
+  const rows = await projectedRecords(read, fields, ctx, singleton);
+  return rows?.map((row) => fields.map((k) => `${k}=${row[k]}`).join(";")).join("\n");
 }
 
 // RouterOS can add implicit properties (including .id) even with proplist.

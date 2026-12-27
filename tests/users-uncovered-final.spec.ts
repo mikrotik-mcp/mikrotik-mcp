@@ -70,6 +70,20 @@ test("active sessions, disconnection and export report router responses", async 
     '/user active request-logout numbers=($row->".id")',
   ])
     expect(script).toContain(value);
+  command.mockResolvedValueOnce("removed").mockResolvedValueOnce("0");
+  expect(await run("disconnect_user", { ...args, method: "remove" })).toContain("no longer active");
+  const remove = command.mock.calls.at(-2)![0];
+  for (const value of [
+    ...Object.values(args),
+    "admin",
+    '/user active remove numbers=($row->".id")',
+  ])
+    expect(remove).toContain(value);
+  expect(remove).not.toContain("request-logout");
+  command.mockResolvedValueOnce("removed").mockResolvedValueOnce("1");
+  expect(await run("disconnect_user", { ...args, method: "remove" })).toMatchObject({
+    isError: true,
+  });
   command.mockResolvedValueOnce("").mockResolvedValueOnce("0");
   expect(await run("disconnect_user", args)).toContain("no longer active");
   expect(command.mock.calls.at(-1)?.[0]).toBe("/user active print count-only where .id=*A");

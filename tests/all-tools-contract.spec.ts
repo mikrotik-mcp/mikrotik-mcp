@@ -345,6 +345,10 @@ function fixture(name: string) {
   }
   if (name === "update_ipv6_tunnel") input.type = "eoipv6";
   if (name === "disconnect_ppp_active" || name === "remove_wireless_interface") input.name = "lab";
+  if (name === "remove_back_to_home_user" || name === "update_back_to_home_user") {
+    input.name = "lab";
+    delete input.numbers;
+  }
   if (name === "add_bfd_configuration") input.interfaces = "ether1";
   if (name === "create_ipv6_pool") input.prefix = "2001:db8::/48";
   if (name === "update_wireless_interface")
@@ -517,7 +521,9 @@ update_script update_wireguard_peer
   command.mockResolvedValue("0");
   expect(await reply(name)).toMatch(/not found|does not exist|not exist|no such/i);
   expect(command).toHaveBeenCalledOnce();
-  expect(command.mock.calls[0][0]).toContain("count-only");
+  expect(command.mock.calls[0][0]).toContain(
+    name === "remove_back_to_home_user" ? "find where name=lab" : "count-only",
+  );
 });
 
 test.each(

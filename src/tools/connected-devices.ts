@@ -16,7 +16,7 @@
  * so both the MCP tools here AND the observability dashboard's REST endpoints
  * share one implementation (no behaviour drift).
  */
-import { resolveRemovalId, rowId } from "./_row-operation";
+import { resolveSingleRowId, rowId } from "./_row-operation";
 import { z } from "zod";
 import { isIP } from "node:net";
 import { executeMikrotikCommand } from "../core/connector";
@@ -656,7 +656,7 @@ export async function removeDeviceLease(
   numbers?: string,
 ): Promise<OpResult> {
   const mac = macRaw === undefined ? undefined : normalizeMac(macRaw);
-  const id = await resolveRemovalId("/ip dhcp-server lease", "mac-address", mac, numbers, ctx);
+  const id = await resolveSingleRowId("/ip dhcp-server lease", "mac-address", mac, numbers, ctx);
   if (!id)
     return {
       ok: false,

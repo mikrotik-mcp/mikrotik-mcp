@@ -800,6 +800,8 @@ export function cliToolForQuery(query: string): string | undefined {
   const q = query.trim().toLowerCase();
   if (!q.startsWith("/") || /[;\r\n]/.test(q)) return undefined;
   const words = q.slice(1).split(/[ /\t]+/, 16);
+  if (words.slice(0, 3).join(" ") === "ip cloud set" && words[3]?.startsWith("back-to-home-vpn="))
+    return "set_back_to_home_vpn";
   const menu = menuDefaults.get(words.join(" "));
   if (menu) return menu;
   for (let n = words.length; n >= 1; n--) {

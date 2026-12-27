@@ -1,7 +1,7 @@
 /** PPP profiles, secrets, and active sessions — `/ppp`. The shared backend for L2TP/PPTP/SSTP/OpenVPN. */
 import { unsetProperties } from "../core/schema";
 import { readScriptField } from "./_script-source";
-import { resolveRemovalId, rowId } from "./_row-operation";
+import { resolveSingleRowId, rowId } from "./_row-operation";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -664,7 +664,7 @@ export const pppTools: ToolModule = [
       numbers: rowId.optional(),
     },
     async handler(a, ctx) {
-      const id = await resolveRemovalId("/ppp active", "name", a.name, a.numbers, ctx);
+      const id = await resolveSingleRowId("/ppp active", "name", a.name, a.numbers, ctx);
       if (!id)
         return "Error: Expected exactly one active PPP session. Supply one username or one stable .id. No changes made.";
       ctx.info(`Disconnecting PPP session: id=${id}`);
