@@ -20,9 +20,29 @@
       "enum": ["first-auth", "assigned"]
     },
     "override_shared_users": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 4294967295
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4294967295
+            },
+            {
+              "type": "string",
+              "const": "unlimited"
+            }
+          ]
+        },
+        {
+          "type": "string",
+          "const": "off"
+        },
+        {
+          "type": "string",
+          "pattern": "^[1-9]\\d{0,9}$"
+        }
+      ]
     },
     "price": {
       "type": "string",

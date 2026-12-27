@@ -53,6 +53,11 @@ const reads = new Map(
 // Only mark arguments wired to a handler. Do not infer fields from a matching path.
 const wifiFilters = "address bssid event time time-start time-end";
 const dedicatedFields: Readonly<Record<string, string>> = {
+  "/user-manager/user/add-batch-users":
+    "username-prefix number-of-users username-length username-characters password-length password-characters profile group caller-id shared-users comment disabled",
+  "/user-manager/user/generate-voucher": "numbers voucher-template",
+  "/user-manager/generate-report": "columns report-template",
+  "/user-manager/database/save": "name overwrite",
   "/app/check-update": "numbers check-certificate",
   "/beep": "frequency length",
   "/blink": "duration",

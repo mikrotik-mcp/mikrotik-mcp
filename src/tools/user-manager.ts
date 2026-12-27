@@ -34,6 +34,45 @@ import { provisionUserManagerRouter } from "./user-manager-nas";
 
 const NOT_AVAILABLE = "User Manager is not available on this device (package not installed).";
 
+const sessionLimit = z.union([z.number().int().min(1).max(4294967295), z.literal("unlimited")]);
+const profileLimit = z.union([
+  sessionLimit,
+  z.literal("off"),
+  z
+    .string()
+    .regex(/^[1-9]\d{0,9}$/)
+    .refine((v) => Number(v) <= 4294967295),
+]);
+const characterSets = z
+  .array(z.enum(["uppercase", "lowercase", "numbers"]))
+  .min(1)
+  .max(3)
+  .refine((v) => new Set(v).size === v.length);
+const templateFile = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,119}\.(?:html?|xml|csv)$/i);
+const reportColumns = z
+  .array(
+    z.enum([
+      "username",
+      "session-start",
+      "session-end",
+      "user-ip",
+      "calling-station-id",
+      "uptime",
+      "download",
+      "upload",
+      "acct-session-id",
+      "nas-ip-address",
+      "nas-port-type",
+      "nas-port-id",
+      "terminate-cause",
+      "nas-identifier",
+    ]),
+  )
+  .min(1)
+  .max(14)
+  .refine((v) => new Set(v).size === v.length);
+// RouterOS does not accept .id in the User Manager proplist.
+const publicUserFields = "name,disabled,group,shared-users,caller-id,attributes,comment";
 const userManagerToolsDefs: ToolModule = [
   // ── SETTINGS `/user-manager` ──────────────────────────────────────────────
   defineTool({
@@ -134,7 +173,7 @@ const userManagerToolsDefs: ToolModule = [
       name: z.string().describe("Login name for the user"),
       password: z.string().describe("Login password for the user"),
       group: z.string().optional(),
-      shared_users: z.number().int().min(1).optional().describe("Max simultaneous sessions"),
+      shared_users: sessionLimit.optional().describe("Max simultaneous sessions"),
       attributes: z.string().optional().describe("Custom RADIUS attributes"),
       caller_id: z.string().optional().describe("Caller ID the user is restricted to (e.g. MAC)"),
       otp_secret: z.string().optional().describe("Base32 OTP shared secret for two-factor auth"),
@@ -157,10 +196,11 @@ const userManagerToolsDefs: ToolModule = [
 
       const result = await executeMikrotikCommand(cmd, ctx);
       if (commandUnsupported(result)) return NOT_AVAILABLE;
-      if (looksLikeError(result)) return `Failed to add User Manager user: ${result}`;
+      if (looksLikeError(result))
+        return `Failed to add User Manager user: ${redactSecrets(result)}`;
 
       const details = await executeMikrotikCommand(
-        `/user-manager user print detail where name=${quoted(a.name)}`,
+        `/user-manager user print detail proplist=${publicUserFields} where name=${quoted(a.name)}`,
         ctx,
       );
       return details.trim()
@@ -188,7 +228,7 @@ const userManagerToolsDefs: ToolModule = [
       if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
 
       const result = await executeMikrotikCommand(
-        `/user-manager user print${whereClause(filters)}`,
+        `/user-manager user print detail proplist=${publicUserFields}${whereClause(filters)}`,
         ctx,
       );
       if (commandUnsupported(result)) return NOT_AVAILABLE;
@@ -227,7 +267,7 @@ const userManagerToolsDefs: ToolModule = [
         };
       }
       const result = await executeMikrotikCommand(
-        `/user-manager user print detail where name=${quoted(a.name)}`,
+        `/user-manager user print detail proplist=${publicUserFields} where name=${quoted(a.name)}`,
         ctx,
       );
       if (commandUnsupported(result)) return NOT_AVAILABLE;
@@ -253,7 +293,7 @@ const userManagerToolsDefs: ToolModule = [
       new_name: z.string().optional(),
       password: z.string().optional(),
       group: z.string().optional(),
-      shared_users: z.number().int().min(1).optional(),
+      shared_users: sessionLimit.optional(),
       attributes: z.string().optional(),
       caller_id: z.string().optional().describe("Caller ID the user is restricted to (e.g. MAC)"),
       otp_secret: z.string().optional().describe("Base32 OTP shared secret for two-factor auth"),
@@ -278,11 +318,12 @@ const userManagerToolsDefs: ToolModule = [
 
       const result = await executeMikrotikCommand(cmd, ctx);
       if (commandUnsupported(result)) return NOT_AVAILABLE;
-      if (looksLikeError(result)) return `Failed to update User Manager user: ${result}`;
+      if (looksLikeError(result))
+        return `Failed to update User Manager user: ${redactSecrets(result)}`;
 
       const target = a.new_name ?? a.name;
       const details = await executeMikrotikCommand(
-        `/user-manager user print detail where name=${quoted(target)}`,
+        `/user-manager user print detail proplist=${publicUserFields} where name=${quoted(target)}`,
         ctx,
       );
       return `User Manager user updated successfully:\n\n${redactSecrets(details)}`;
@@ -338,7 +379,7 @@ const userManagerToolsDefs: ToolModule = [
         .describe("Validity period, e.g. '30d'. Defaults to unlimited."),
       price: z.number().min(0).optional(),
       starts_when: z.enum(["assigned", "first-auth"]).optional(),
-      override_shared_users: z.string().optional(),
+      override_shared_users: profileLimit.optional(),
       comment: z.string().optional(),
     },
     async handler(a, ctx) {
@@ -958,29 +999,71 @@ const userManagerToolsDefs: ToolModule = [
   defineTool({
     name: "prepare_user_manager_output",
 
-    title: "Prepare a User Manager report, voucher or disabled accounts",
+    title: "Prepare a User Manager report, voucher or batch of accounts",
     annotations: DANGEROUS,
     description:
-      "Generate a local report with uptime and traffic columns, one printable voucher for a verified user, or a batch of up to 20 disabled accounts with generated passwords. A voucher file contains credentials. Keep generated files private. No account activation or file content returned.",
+      "Generate a local report, a voucher for one verified user or up to 20 RADIUS accounts. Keep generated files private. Defaults to disabled accounts with generated passwords. Enabled accounts require explicit confirmation and random passwords. Results omit credentials and file contents.",
     inputSchema: {
       request: z.discriminatedUnion("action", [
-        z.strictObject({ action: z.literal("report") }),
+        z.strictObject({
+          action: z.literal("report"),
+          columns: reportColumns.optional(),
+          report_template: templateFile
+            .optional()
+            .describe("Trusted filename under um5files/PRIVATE/TEMPLATES/reports."),
+        }),
         z.strictObject({
           action: z.literal("voucher"),
           id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
           user: z.string().min(1).max(64),
           private_storage: z.literal(true),
+          voucher_template: templateFile
+            .optional()
+            .describe(
+              "Trusted filename under um5files/PRIVATE/TEMPLATES/vouchers, e.g. export.csv.",
+            ),
         }),
         z.strictObject({
           action: z.literal("batch"),
           prefix: z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,15}$/),
           count: z.number().int().min(1).max(20),
+          username_length: z
+            .number()
+            .int()
+            .min(3)
+            .max(32)
+            .optional()
+            .describe("Random characters, excluding the prefix. Total at most 32."),
+          username_characters: characterSets.optional(),
+          password_length: z
+            .union([z.number().int().min(3).max(32), z.enum(["empty", "same-as-username"])])
+            .optional()
+            .describe(
+              "Defaults to 16. Nonrandom passwords are restricted to disabled accounts. Replace them before activation.",
+            ),
+          password_characters: characterSets.optional(),
+          profile: z.string().trim().min(1).optional(),
+          group: z.string().trim().min(1).optional(),
+          caller_id: z
+            .string()
+            .trim()
+            .min(1)
+            .optional()
+            .describe("Calling-Station-Id restriction or bind for first login."),
+          shared_users: sessionLimit.optional(),
+          comment: z.string().optional(),
+          disabled: z
+            .boolean()
+            .optional()
+            .describe(
+              "Defaults to true. To activate immediately append enabled to confirm_target.",
+            ),
         }),
       ]),
       confirm_target: z
         .string()
         .describe(
-          "Repeat report, voucher ID username, or batch prefix count, separated by spaces.",
+          "Repeat report, voucher ID username, or batch prefix count, separated by spaces. Append enabled for an active batch.",
         ),
     },
     async handler(a, ctx) {
@@ -990,7 +1073,9 @@ const userManagerToolsDefs: ToolModule = [
           ? "report"
           : r.action === "voucher"
             ? ["voucher", r.id, r.user].join(" ")
-            : ["batch", r.prefix, r.count].join(" ");
+            : ["batch", r.prefix, r.count, r.disabled === false ? "enabled" : undefined]
+                .filter(Boolean)
+                .join(" ");
       if (a.confirm_target !== approval) return "Error: Confirm action and target.";
       let cmd: Cmd;
       if (r.action === "voucher") {
@@ -1002,19 +1087,38 @@ const userManagerToolsDefs: ToolModule = [
           return "Error: Verify the user and ID.";
         cmd = new Cmd("/user-manager user generate-voucher")
           .set("numbers", r.id)
-          .set("voucher-template", "printable_vouchers.html");
+          .set("voucher-template", r.voucher_template ?? "printable_vouchers.html");
       } else if (r.action === "batch") {
+        const usernameLength = r.username_length ?? 10;
+        const passwordLength = r.password_length ?? 16;
+        if (r.prefix.length + usernameLength > 32)
+          return "Error: Username length including prefix exceeds 32.";
+        if (typeof passwordLength !== "number" && r.password_characters)
+          return "Error: Character sets require generated passwords.";
+        if (r.disabled === false && (typeof passwordLength !== "number" || passwordLength < 16))
+          return "Error: Enabled accounts require generated passwords of at least 16 characters.";
         cmd = new Cmd("/user-manager user add-batch-users")
           .set("username-prefix", r.prefix)
           .set("number-of-users", r.count)
-          .set("username-length", 10)
-          .set("password-length", 16)
-          .set("password-characters", "uppercase,lowercase,numbers")
-          .bool("disabled", true);
+          .set("username-length", usernameLength)
+          .opt("username-characters", r.username_characters?.join(","))
+          .set("password-length", passwordLength)
+          .opt(
+            "password-characters",
+            typeof passwordLength === "number"
+              ? (r.password_characters?.join(",") ?? "uppercase,lowercase,numbers")
+              : undefined,
+          )
+          .opt("profile", r.profile)
+          .opt("group", r.group)
+          .opt("caller-id", r.caller_id)
+          .opt("shared-users", r.shared_users)
+          .opt("comment", r.comment)
+          .bool("disabled", r.disabled ?? true);
       } else {
         cmd = new Cmd("/user-manager generate-report")
-          .set("columns", "uptime,download,upload")
-          .set("report-template", "report_default.html");
+          .set("columns", r.columns?.join(",") ?? "uptime,download,upload")
+          .set("report-template", r.report_template ?? "report_default.html");
       }
       try {
         const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 30000 });
@@ -1036,7 +1140,7 @@ const userManagerToolsDefs: ToolModule = [
       name_for_users: z.string().trim().min(1).optional(),
       validity: z.string().trim().min(1).optional(),
       starts_when: z.enum(["first-auth", "assigned"]).optional(),
-      override_shared_users: z.number().int().min(1).max(4294967295).optional(),
+      override_shared_users: profileLimit.optional(),
       price: z.string().trim().min(1).optional(),
       comment: z.string().optional(),
     },

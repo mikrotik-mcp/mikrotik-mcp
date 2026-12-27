@@ -11,6 +11,35 @@
             "action": {
               "type": "string",
               "const": "report"
+            },
+            "columns": {
+              "minItems": 1,
+              "maxItems": 14,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "username",
+                  "session-start",
+                  "session-end",
+                  "user-ip",
+                  "calling-station-id",
+                  "uptime",
+                  "download",
+                  "upload",
+                  "acct-session-id",
+                  "nas-ip-address",
+                  "nas-port-type",
+                  "nas-port-id",
+                  "terminate-cause",
+                  "nas-identifier"
+                ]
+              }
+            },
+            "report_template": {
+              "description": "Trusted filename under um5files/PRIVATE/TEMPLATES/reports.",
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,119}\\.(?:html?|xml|csv)$"
             }
           },
           "required": ["action"],
@@ -35,6 +64,11 @@
             "private_storage": {
               "type": "boolean",
               "const": true
+            },
+            "voucher_template": {
+              "description": "Trusted filename under um5files/PRIVATE/TEMPLATES/vouchers, e.g. export.csv.",
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,119}\\.(?:html?|xml|csv)$"
             }
           },
           "required": ["action", "id", "user", "private_storage"],
@@ -55,6 +89,77 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 20
+            },
+            "username_length": {
+              "description": "Random characters, excluding the prefix. Total at most 32.",
+              "type": "integer",
+              "minimum": 3,
+              "maximum": 32
+            },
+            "username_characters": {
+              "minItems": 1,
+              "maxItems": 3,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["uppercase", "lowercase", "numbers"]
+              }
+            },
+            "password_length": {
+              "description": "Defaults to 16. Nonrandom passwords are restricted to disabled accounts. Replace them before activation.",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 3,
+                  "maximum": 32
+                },
+                {
+                  "type": "string",
+                  "enum": ["empty", "same-as-username"]
+                }
+              ]
+            },
+            "password_characters": {
+              "minItems": 1,
+              "maxItems": 3,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["uppercase", "lowercase", "numbers"]
+              }
+            },
+            "profile": {
+              "type": "string",
+              "minLength": 1
+            },
+            "group": {
+              "type": "string",
+              "minLength": 1
+            },
+            "caller_id": {
+              "description": "Calling-Station-Id restriction or bind for first login.",
+              "type": "string",
+              "minLength": 1
+            },
+            "shared_users": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 4294967295
+                },
+                {
+                  "type": "string",
+                  "const": "unlimited"
+                }
+              ]
+            },
+            "comment": {
+              "type": "string"
+            },
+            "disabled": {
+              "description": "Defaults to true. To activate immediately append enabled to confirm_target.",
+              "type": "boolean"
             }
           },
           "required": ["action", "prefix", "count"],
@@ -64,7 +169,7 @@
     },
     "confirm_target": {
       "type": "string",
-      "description": "Repeat report, voucher ID username, or batch prefix count, separated by spaces."
+      "description": "Repeat report, voucher ID username, or batch prefix count, separated by spaces. Append enabled for an active batch."
     },
     "reason": {
       "type": "string",

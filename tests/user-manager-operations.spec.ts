@@ -90,3 +90,109 @@ test("replacing one backup requires its exact filename and cannot verify an old 
   expect(command.mock.calls[2]?.[0]).toBe("/user-manager database save name=lab overwrite=yes");
   expect(command).toHaveBeenCalledTimes(3);
 });
+
+test("User Manager reports and vouchers support selected columns and trusted templates", async () => {
+  const tool = "prepare_user_manager_output";
+  const report = {
+    action: "report",
+    columns: ["username", "session-start", "uptime"],
+    report_template: "monthly.html",
+  };
+  const voucher = {
+    action: "voucher",
+    id: "*A",
+    user: "alice",
+    private_storage: true,
+    voucher_template: "export.csv",
+  };
+  await expect(
+    run(tool, {
+      request: { ...report, report_template: "../private.html" },
+      confirm_target: "report",
+    }),
+  ).rejects.toThrow();
+  await expect(
+    run(tool, {
+      request: { ...report, columns: ["username", "username"] },
+      confirm_target: "report",
+    }),
+  ).rejects.toThrow();
+  await expect(
+    run(tool, {
+      request: { ...voucher, private_storage: false },
+      confirm_target: "voucher *A alice",
+    }),
+  ).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("sensitive content");
+  await run(tool, { request: report, confirm_target: "report" });
+  expect(command.mock.calls[0]?.[0]).toBe(
+    "/user-manager generate-report columns=username,session-start,uptime report-template=monthly.html",
+  );
+  expect(await run(tool, { request: voucher, confirm_target: "voucher *A alice" })).not.toContain(
+    "sensitive content",
+  );
+  expect(command.mock.calls[2]?.[0]).toBe(
+    "/user-manager user generate-voucher numbers=*A voucher-template=export.csv",
+  );
+});
+test("batch length includes the prefix and activation requires explicit approval", async () => {
+  const batch = (opts: Record<string, unknown>, confirm_target = "batch lab 2") =>
+    run("prepare_user_manager_output", {
+      request: { action: "batch", prefix: "lab", count: 2, ...opts },
+      confirm_target,
+    });
+  for (const invalid of [
+    { username_length: 30 },
+    { password_length: "same-as-username", password_characters: ["numbers"] },
+    { disabled: false },
+  ]) {
+    expect(await batch(invalid)).toMatch(/^Error/);
+  }
+  for (const password_length of ["empty", "same-as-username", 10])
+    expect(await batch({ disabled: false, password_length }, "batch lab 2 enabled")).toMatch(
+      /^Error/,
+    );
+  await expect(batch({ password_length: 33 })).rejects.toThrow();
+  await expect(batch({ username_characters: ["uppercase", "uppercase"] })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValue("account material");
+  expect(
+    await batch({
+      username_length: 29,
+      username_characters: ["numbers", "uppercase"],
+      password_length: 24,
+      password_characters: ["lowercase", "numbers"],
+      profile: "basic",
+      group: "default",
+      caller_id: "bind",
+      shared_users: "unlimited",
+      comment: "lab only",
+    }),
+  ).not.toContain("account material");
+  expect(command.mock.calls[0]?.[0]).toBe(
+    '/user-manager user add-batch-users username-prefix=lab number-of-users=2 username-length=29 username-characters=numbers,uppercase password-length=24 password-characters=lowercase,numbers profile=basic group=default caller-id=bind shared-users=unlimited comment="lab only" disabled=yes',
+  );
+  await batch({ disabled: false }, "batch lab 2 enabled");
+  expect(command.mock.calls[1]?.[0]).toContain(
+    "password-length=16 password-characters=uppercase,lowercase,numbers disabled=no",
+  );
+});
+test("session limits include RouterOS named modes and user reads exclude credentials", async () => {
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("name=lab");
+  await run("add_user_manager_profile", { name: "lab", override_shared_users: "off" });
+  expect(command.mock.calls[0]?.[0]).toContain("validity=unlimited override-shared-users=off");
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("name=test");
+  await run("update_user_manager_user", { name: "test", shared_users: "unlimited" });
+  expect(command.mock.calls[2]?.[0]).toContain("shared-users=unlimited");
+  command.mockResolvedValueOnce("name=test").mockResolvedValueOnce("name=test");
+  await run("list_user_manager_users", {});
+  await run("get_user_manager_user", { name: "test" });
+  for (const [text] of command.mock.calls.slice(3)) {
+    expect(text).toContain("print detail proplist=name,disabled,group,shared-users");
+    expect(text).not.toMatch(/password|otp-secret/);
+  }
+});

@@ -25,9 +25,17 @@
       "type": "string"
     },
     "shared_users": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 9007199254740991
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4294967295
+        },
+        {
+          "type": "string",
+          "const": "unlimited"
+        }
+      ]
     },
     "attributes": {
       "type": "string"
