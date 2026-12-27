@@ -29,11 +29,16 @@ No tool-specific parameters.
 
 **Add RIP Instance** · Risk: **write**
 
-Create a RIP process instance (`/routing rip instance add`) — the top-level RIPv2 process object that governs route redistribution and filter chains. Required before attaching interfaces with add_rip_interface_template. `redistribute` is a comma-separated list (e.g. "connected,static,ospf,bgp"); `originate_default` accepts never, if-installed, or always; `router_id` accepts an IPv4 address, 'main', or a /routing id name; filter chains reference /routing filter. For OSPF use the OSPF tools; for BGP use add_bgp_connection. Returns the created instance's detail including its name. Requires RouterOS v7 with the routing package.
+Create a RIP process instance (`/routing rip instance add`) — the top-level RIPv2 process object that governs route redistribution and filter chains. Required before attaching interfaces with add_rip_interface_template. `redistribute` is a comma-separated list (e.g. "connected,static,ospf,bgp"); `originate_default` accepts never, if-installed, or always; `afi` selects IPv4 or IPv6. Filter chains reference /routing filter. For OSPF use the OSPF tools; for BGP use add_bgp_connection. Returns the created instance's detail including its name. Requires RouterOS v7 with the routing package.
 
 | Parameter           | Required | Definition                                                      |
 | ------------------- | -------- | --------------------------------------------------------------- |
 | `name`              | Yes      | Unique instance name `{"type":"string"}`                        |
+| `afi`               | No       | `{"type":"string","enum":["ip","ipv6"]}`                        |
+| `route_timeout`     | No       | `{"type":"string","minLength":1}`                               |
+| `route_gc_timeout`  | No       | `{"type":"string","minLength":1}`                               |
+| `update_interval`   | No       | `{"type":"string","minLength":1}`                               |
+| `out_filter_select` | No       | `{"type":"string","minLength":1}`                               |
 | `router_id`         | No       | IPv4 address, 'main', or a /routing id name `{"type":"string"}` |
 | `vrf`               | No       | `{"type":"string"}`                                             |
 | `routing_table`     | No       | Routing table to install routes into `{"type":"string"}`        |
@@ -48,12 +53,17 @@ Create a RIP process instance (`/routing rip instance add`) — the top-level RI
 
 **Update RIP Instance** · Risk: **write-idempotent**
 
-Modify an existing RIP process instance (`/routing rip instance set`) identified by its name. Use to change redistribution policy, filter chains, router-id, or enabled/disabled state without recreating the instance. Obtain the name from list_rip_instances. For creating a new instance use add_rip_instance; for removing one use remove_rip_instance. Returns the updated instance's detail. Requires RouterOS v7 with the routing package.
+Modify an existing RIP process instance (`/routing rip instance set`) identified by its name. Use to change redistribution policy, filter chains, address family, or enabled/disabled state without recreating the instance. Obtain the name from list_rip_instances. For creating a new instance use add_rip_instance; for removing one use remove_rip_instance. Returns the updated instance's detail. Requires RouterOS v7 with the routing package.
 
 | Parameter           | Required | Definition                                                                                                                                                                                                                                                   |
 | ------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `unset`             | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
 | `name`              | Yes      | Existing RIP instance name `{"type":"string"}`                                                                                                                                                                                                               |
+| `afi`               | No       | `{"type":"string","enum":["ip","ipv6"]}`                                                                                                                                                                                                                     |
+| `route_timeout`     | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `route_gc_timeout`  | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `update_interval`   | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `out_filter_select` | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
 | `router_id`         | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `routing_table`     | No       | Routing table to install routes into `{"type":"string"}`                                                                                                                                                                                                     |
 | `redistribute`      | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |

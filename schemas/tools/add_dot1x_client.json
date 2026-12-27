@@ -17,6 +17,10 @@
     "anonymous_identity": {
       "type": "string"
     },
+    "check_certificate": {
+      "type": "string",
+      "enum": ["no", "yes", "yes-without-crl"]
+    },
     "certificate": {
       "description": "Client certificate name (required for eap-tls)",
       "type": "string"

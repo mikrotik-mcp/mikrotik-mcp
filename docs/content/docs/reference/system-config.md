@@ -99,15 +99,16 @@ No tool-specific parameters.
 
 Writes the device's built-in NTP _server_ settings (`/system ntp server set`, RouterOS 7+). Use to enable the router as a time server for LAN clients via broadcast, multicast, or manycast. This tool configures the local NTP _server_ role; to set upstream NTP _client_ sources use the NTP client tools in the system module. Accepts `enabled`, `broadcast`, `multicast`, `manycast` (booleans) and `broadcast_address` (string). Returns the updated server configuration on success.
 
-| Parameter             | Required | Definition                                                                                         |
-| --------------------- | -------- | -------------------------------------------------------------------------------------------------- |
-| `enabled`             | No       | Enable or disable the NTP server `{"type":"boolean"}`                                              |
-| `broadcast`           | No       | `{"type":"boolean"}`                                                                               |
-| `multicast`           | No       | `{"type":"boolean"}`                                                                               |
-| `manycast`            | No       | `{"type":"boolean"}`                                                                               |
-| `broadcast_address`   | No       | Broadcast address for NTP broadcasts `{"type":"string"}`                                           |
-| `use_local_clock`     | No       | Serve time from the device's local clock as reference `{"type":"boolean"}`                         |
-| `local_clock_stratum` | No       | Stratum advertised when using the local clock (1-15) `{"type":"integer","minimum":1,"maximum":16}` |
+| Parameter             | Required | Definition                                                                                                                                                                                                         |
+| --------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `enabled`             | No       | Enable or disable the NTP server `{"type":"boolean"}`                                                                                                                                                              |
+| `broadcast`           | No       | `{"type":"boolean"}`                                                                                                                                                                                               |
+| `multicast`           | No       | `{"type":"boolean"}`                                                                                                                                                                                               |
+| `manycast`            | No       | `{"type":"boolean"}`                                                                                                                                                                                               |
+| `broadcast_addresses` | No       | `{"minItems":1,"type":"array","items":{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}}` |
+| `broadcast_address`   | No       | Broadcast address for NTP broadcasts `{"type":"string"}`                                                                                                                                                           |
+| `use_local_clock`     | No       | Serve time from the device's local clock as reference `{"type":"boolean"}`                                                                                                                                         |
+| `local_clock_stratum` | No       | Stratum advertised when using the local clock (1-15) `{"type":"integer","minimum":1,"maximum":16}`                                                                                                                 |
 
 ## change_password
 
@@ -201,11 +202,12 @@ No tool-specific parameters.
 
 Writes the hardware/software watchdog timer settings (`/system watchdog set`). Use to enable automatic reboots when the device becomes unresponsive (triggered when pings to `watch_address` fail). To read current settings use `get_watchdog`. Accepts `watchdog_timer` (enable HW watchdog), `watch_address` (IP to ping), `ping_timeout` (e.g. `1m`), `no_ping_delay` (e.g. `5m`), `automatic_supout` (generate diagnostic file on crash), `auto_send_supout` (email the diagnostic). Returns the updated watchdog configuration on success.
 
-| Parameter          | Required | Definition                                                     |
-| ------------------ | -------- | -------------------------------------------------------------- |
-| `watchdog_timer`   | No       | Enable the hardware watchdog timer `{"type":"boolean"}`        |
-| `watch_address`    | No       | Address to ping; reboot if unreachable `{"type":"string"}`     |
-| `ping_timeout`     | No       | e.g. '1m' `{"type":"string"}`                                  |
-| `no_ping_delay`    | No       | e.g. '5m' `{"type":"string"}`                                  |
-| `automatic_supout` | No       | Generate a supout.rif on software failure `{"type":"boolean"}` |
-| `auto_send_supout` | No       | Email the generated supout.rif `{"type":"boolean"}`            |
+| Parameter               | Required | Definition                                                     |
+| ----------------------- | -------- | -------------------------------------------------------------- |
+| `watchdog_timer`        | No       | Enable the hardware watchdog timer `{"type":"boolean"}`        |
+| `watch_address`         | No       | Address to ping; reboot if unreachable `{"type":"string"}`     |
+| `ping_timeout`          | No       | e.g. '1m' `{"type":"string"}`                                  |
+| `ping_start_after_boot` | No       | `{"type":"string","minLength":1}`                              |
+| `no_ping_delay`         | No       | e.g. '5m' `{"type":"string"}`                                  |
+| `automatic_supout`      | No       | Generate a supout.rif on software failure `{"type":"boolean"}` |
+| `auto_send_supout`      | No       | Email the generated supout.rif `{"type":"boolean"}`            |

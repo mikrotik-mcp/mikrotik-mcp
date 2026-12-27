@@ -13,15 +13,21 @@
     },
     "af": {
       "default": "ip",
-      "description": "Address family",
+      "description": "LDP address families (afi)",
       "type": "string",
-      "enum": ["ip", "ipv6"]
+      "enum": ["ip", "ipv6", "ip,ipv6", "ipv6,ip"]
     },
     "vrf": {
       "type": "string"
     },
+    "preferred_afi": {
+      "type": "string",
+      "enum": ["ip", "ipv6"]
+    },
     "preferred_path": {
-      "type": "string"
+      "description": "Alias for preferred_afi",
+      "type": "string",
+      "enum": ["ip", "ipv6"]
     },
     "comment": {
       "type": "string"

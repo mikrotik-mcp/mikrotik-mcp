@@ -42,6 +42,9 @@
     "rapid_commit": {
       "type": "boolean"
     },
+    "dns_none": {
+      "type": "boolean"
+    },
     "add_dns_entries": {
       "description": "RouterOS 7.25+ create AAAA DNS entries for client FQDNs",
       "type": "boolean"

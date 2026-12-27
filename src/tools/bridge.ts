@@ -26,6 +26,18 @@ const PortEdge = z.enum(["auto", "no", "yes", "no-discover", "yes-discover"]);
 const PortPointToPoint = z.enum(["auto", "yes", "no"]);
 const MulticastRouter = z.enum(["disabled", "permanent", "temporary-query"]);
 
+const snoopingVlans = z
+  .string()
+  .regex(/^\d{1,4}(?:-\d{1,4})?(?:,\d{1,4}(?:-\d{1,4})?)*$/)
+  .refine(
+    (value) =>
+      value.split(",").every((range) => {
+        const [start, end = start] = range.split("-").map(Number);
+        return start! >= 1 && end! <= 4094 && start! <= end!;
+      }),
+    "Use VLAN IDs or ascending ranges in 1-4094, e.g. 10,20-30",
+  );
+
 export const bridgeTools: ToolModule = [
   defineTool({
     name: "create_bridge",
@@ -88,6 +100,8 @@ export const bridgeTools: ToolModule = [
         .boolean()
         .optional()
         .describe("Default ingress VLAN filtering for ports"),
+      dhcp_snooping_option82_policy: z.enum(["drop", "keep", "replace"]).optional(),
+      dhcp_snooping_vlan_ids: snoopingVlans.optional(),
       dhcp_snooping: z.boolean().optional().describe("Enable DHCP snooping"),
       arp_inspection: z
         .boolean()
@@ -148,6 +162,8 @@ export const bridgeTools: ToolModule = [
         .opt("frame-types", a.frame_types)
         .bool("ingress-filtering", a.ingress_filtering)
         .bool("dhcp-snooping", a.dhcp_snooping)
+        .opt("dhcp-snooping-option82-policy", a.dhcp_snooping_option82_policy)
+        .opt("dhcp-snooping-vlan-ids", a.dhcp_snooping_vlan_ids)
         .bool("arp-inspection", a.arp_inspection)
         .bool("ip-source-guard", a.ip_source_guard)
         .opt("mlag-init-delay", a.mlag_init_delay)
@@ -298,6 +314,8 @@ export const bridgeTools: ToolModule = [
         .boolean()
         .optional()
         .describe("Default ingress VLAN filtering for ports"),
+      dhcp_snooping_option82_policy: z.enum(["drop", "keep", "replace"]).optional(),
+      dhcp_snooping_vlan_ids: snoopingVlans.optional(),
       dhcp_snooping: z.boolean().optional().describe("Enable DHCP snooping"),
       arp_inspection: z
         .boolean()
@@ -359,6 +377,8 @@ export const bridgeTools: ToolModule = [
         .opt("frame-types", a.frame_types)
         .bool("ingress-filtering", a.ingress_filtering)
         .bool("dhcp-snooping", a.dhcp_snooping)
+        .opt("dhcp-snooping-option82-policy", a.dhcp_snooping_option82_policy)
+        .opt("dhcp-snooping-vlan-ids", a.dhcp_snooping_vlan_ids)
         .bool("arp-inspection", a.arp_inspection)
         .bool("ip-source-guard", a.ip_source_guard)
         .opt("mlag-init-delay", a.mlag_init_delay)
@@ -442,6 +462,7 @@ export const bridgeTools: ToolModule = [
       "Returns the new port entry's detail.",
     inputSchema: {
       trusted_dhcpv6: z.boolean().optional(),
+      trusted_ipsg: z.boolean().optional(),
       trusted_ra: z.boolean().optional(),
       mvrp_applicant_state: z.string().trim().min(1).optional(),
       mvrp_registrar_state: z.string().trim().min(1).optional(),
@@ -530,6 +551,7 @@ export const bridgeTools: ToolModule = [
         .bool("restricted-role", a.restricted_role)
         .bool("restricted-tcn", a.restricted_tcn)
         .bool("trusted-dhcpv6", a.trusted_dhcpv6)
+        .bool("trusted-ipsg", a.trusted_ipsg)
         .bool("trusted-ra", a.trusted_ra)
         .opt("mvrp-applicant-state", a.mvrp_applicant_state)
         .opt("mvrp-registrar-state", a.mvrp_registrar_state)

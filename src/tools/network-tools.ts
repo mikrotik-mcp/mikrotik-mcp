@@ -6,7 +6,7 @@
  * `count`/`duration` so they terminate instead of streaming indefinitely.
  */
 import { z } from "zod";
-import { portNumber, unsetProperties } from "../core/schema";
+import { portNumber, tlsVersion, unsetProperties } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { dnsResolveCommand } from "../core/dns-resolve";
 import { WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -32,6 +32,20 @@ const probeOptions = {
   name: z.string().trim().min(1).optional(),
   dns_server: z.union([z.ipv4(), z.ipv6()]).optional(),
   record_type: z.enum(["A", "AAAA", "MX", "NS"]).optional(),
+  http_host: z
+    .string()
+    .regex(/^[^\s/]+$/)
+    .optional(),
+  http_path: z
+    .string()
+    .regex(/^\/[^\s]*$/)
+    .optional(),
+  sni: z
+    .string()
+    .regex(/^[^\s/:]+$/)
+    .optional(),
+  thr_fail_count: z.number().int().nonnegative().optional(),
+  thr_resolve_time: z.string().trim().min(1).optional(),
   http_codes: z.string().trim().min(1).optional(),
   check_certificate: z.boolean().optional(),
   certificate: z.string().trim().min(1).optional(),
@@ -57,10 +71,15 @@ const probeOptions = {
 };
 type ProbeOptions = { [K in keyof typeof probeOptions]?: z.infer<(typeof probeOptions)[K]> };
 function probeError(a: ProbeOptions) {
-  if ((a.dns_server || a.record_type) && a.type !== "dns")
+  if ((a.dns_server || a.record_type || a.thr_resolve_time) && a.type !== "dns")
     return "Error: DNS settings require type=dns.";
-  if ((a.http_codes || a.thr_http_time) && a.type !== "http-get" && a.type !== "https-get")
+  if (
+    (a.http_codes || a.thr_http_time || a.http_host || a.http_path) &&
+    a.type !== "http-get" &&
+    a.type !== "https-get"
+  )
     return "Error: HTTP settings require an HTTP probe type.";
+  if (a.sni && a.type !== "https-get") return "Error: SNI requires type=https-get.";
   if ((a.certificate || a.check_certificate !== undefined) && a.type !== "https-get")
     return "Error: Certificate settings require type=https-get.";
   if (
@@ -82,6 +101,11 @@ function applyProbe(cmd: Cmd, a: ProbeOptions) {
     .opt("dns-server", a.dns_server)
     .opt("record-type", a.record_type)
     .opt("http-codes", a.http_codes)
+    .opt("http-host", a.http_host)
+    .opt("http-path", a.http_path)
+    .opt("sni", a.sni)
+    .opt("thr-fail-count", a.thr_fail_count)
+    .opt("thr-resolve-time", a.thr_resolve_time)
     .bool("check-certificate", a.check_certificate)
     .opt("certificate", a.certificate)
     .opt("packet-count", a.packet_count)
@@ -504,6 +528,7 @@ export const networkToolTools: ToolModule = [
         .url()
         .max(2048)
         .describe("HTTP or HTTPS endpoint without embedded credentials, query or fragment"),
+      tls_version: tlsVersion.optional(),
       method: z.enum(["get", "head"]).default("get"),
       src_address: z.ipv4().optional().describe("Optional local IPv4 source address"),
     },
@@ -518,6 +543,7 @@ export const networkToolTools: ToolModule = [
         /[\s\\]/.test(a.url)
       )
         return "Error: Expected a plain HTTP(S) endpoint without credentials, query or fragment.";
+      if (a.tls_version && url.protocol !== "https:") return "Error: tls_version requires HTTPS.";
       const cmd = new Cmd("/tool fetch")
         .set("url", url.href)
         .set("http-method", a.method)
@@ -526,7 +552,8 @@ export const networkToolTools: ToolModule = [
         .set("idle-timeout", "5s")
         .set("output", "none")
         .opt("src-address", a.src_address);
-      if (url.protocol === "https:") cmd.set("check-certificate", "yes");
+      if (url.protocol === "https:")
+        cmd.set("check-certificate", "yes").opt("tls-version", a.tls_version);
       const result = flattenLiveOutput(
         await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 15000 }),
       );

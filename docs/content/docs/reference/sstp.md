@@ -38,6 +38,7 @@ Configure the global SSTP server listener (`/interface sstp-server server set`) 
 | `tls_version`               | No       | `{"type":"string","enum":["any","only-1.2"]}`                                                                    |
 | `verify_client_certificate` | No       | `{"type":"boolean"}`                                                                                             |
 | `pfs`                       | No       | Enable Perfect Forward Secrecy `{"type":"boolean"}`                                                              |
+| `ciphers`                   | No       | `{"minItems":1,"maxItems":2,"type":"array","items":{"type":"string","enum":["aes256-sha","aes256-gcm-sha384"]}}` |
 | `force_aes`                 | No       | Require clients to use AES ciphers `{"type":"boolean"}`                                                          |
 | `max_mtu`                   | No       | Maximum transmission unit `{"type":"integer","minimum":68,"maximum":65535}`                                      |
 | `max_mru`                   | No       | Maximum receive unit `{"type":"integer","minimum":68,"maximum":65535}`                                           |

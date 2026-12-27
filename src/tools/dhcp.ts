@@ -1,5 +1,5 @@
-import { rowOperation } from "./_row-operation";
 /** DHCP servers, networks, and address pools — `/ip dhcp-server` and `/ip pool`. */
+import { rowOperation } from "./_row-operation";
 import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
 import { DANGEROUS, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import { z } from "zod";
@@ -205,6 +205,8 @@ export const dhcpTools: ToolModule = [
         .string()
         .optional()
         .describe("Named option set (`/ip dhcp-server option sets`) to append"),
+      cmr_none: z.boolean().optional(),
+      cmr_server: z.ipv4().optional(),
       dns_none: z
         .boolean()
         .optional()
@@ -234,6 +236,8 @@ export const dhcpTools: ToolModule = [
         .opt("dhcp-option", a.dhcp_option?.length ? a.dhcp_option.join(",") : undefined)
         .opt("dhcp-option-set", a.dhcp_option_set)
         .bool("dns-none", a.dns_none)
+        .bool("cmr-none", a.cmr_none)
+        .opt("cmr-server", a.cmr_server)
         .opt("next-server", a.next_server)
         .opt("boot-file-name", a.boot_file_name)
         .opt("caps-manager", a.caps_manager?.length ? a.caps_manager.join(",") : undefined)

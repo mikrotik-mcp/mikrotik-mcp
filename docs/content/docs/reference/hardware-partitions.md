@@ -21,20 +21,22 @@ No tool-specific parameters.
 
 ## activate_partition
 
-**Activate RouterOS Boot Partition** · Risk: **write-idempotent**
+**Activate RouterOS Boot Partition** · Risk: **dangerous**
 
-Marks a flash partition as active for the next reboot (`/partitions activate <name>`) or copies the active partition to another partition when `copy_from` is specified.
+Select a boot partition for the next reboot. Optional copy_from must name the currently running partition. Copying erases the destination and replaces it with the running OS and configuration before activation. Verify a separate backup before confirming an overwrite.
 
-| Parameter   | Required | Definition                                                                                       |
-| ----------- | -------- | ------------------------------------------------------------------------------------------------ |
-| `name`      | Yes      | Target partition name, e.g. 'part1' `{"type":"string"}`                                          |
-| `copy_from` | No       | If set, runs `/partitions copy-to <name> from=<copy_from>` before activating `{"type":"string"}` |
+| Parameter           | Required | Definition                                                                                                                                                                        |
+| ------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`              | Yes      | Target partition name `{"type":"string","minLength":1}`                                                                                                                           |
+| `copy_from`         | No       | Expected running partition name `{"type":"string","minLength":1}`                                                                                                                 |
+| `confirm_overwrite` | No       | Repeat the destination name to erase it when copying. `{"type":"string"}`                                                                                                         |
+| `reason`            | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## repartition_flash
 
 **Repartition RouterOS Flash** · Risk: **destructive**
 
-Splits or merges RouterOS flash into `partitions` count (`/partitions repartition partitions=<n>`). Destructive operation requiring a reboot — always back up configuration first.
+Splits or merges RouterOS flash into `partitions` count (`/partitions repartition partitions=<n>`). Reformats storage, keeps only the active partition and reboots the router. Verify a separate backup first.
 
 | Parameter    | Required | Definition                                                                            |
 | ------------ | -------- | ------------------------------------------------------------------------------------- |

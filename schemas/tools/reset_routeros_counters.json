@@ -6,6 +6,10 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/interface/ethernet/switch/qos/port",
+        "/interface/pwr-line",
+        "/interface/macsec",
+        "/interface/ethernet/switch",
         "/interface/ethernet/switch/port",
         "/interface/ethernet/switch/rule",
         "/disk",

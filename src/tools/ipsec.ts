@@ -5,6 +5,7 @@
  * (auth), proposals (phase 2), and policies, each with CRUD, plus monitoring
  * (active-peers, installed-sa, flush, statistics).
  */
+import { isRouterOS725OrLater } from "../core/routeros-v6";
 import {
   DANGEROUS,
   WRITE_IDEMPOTENT,
@@ -793,6 +794,8 @@ export const ipsecTools: ToolModule = [
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
+      if (a.priority !== undefined && (await isRouterOS725OrLater(ctx)))
+        return "Error: IPsec policies use ordered rows, not a priority property.";
       ctx.info(`Creating IPsec policy: peer=${a.peer ?? "(none)"}`);
       const cmd = new Cmd("/ip ipsec policy add")
         .opt("peer", a.peer)

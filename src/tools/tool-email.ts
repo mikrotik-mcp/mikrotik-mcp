@@ -1,6 +1,6 @@
 /** E-mail SMTP client — `/tool e-mail`. */
 import { z } from "zod";
-import { portNumber } from "../core/schema";
+import { portNumber, tlsVersion } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -30,6 +30,7 @@ export const emailTools: ToolModule = [
     inputSchema: {
       server: z.string().optional().describe("SMTP server hostname or IP"),
       port: z.number().int().min(1).max(65535).optional().describe("SMTP port (e.g. 587, 465, 25)"),
+      tls_version: tlsVersion.optional(),
       tls: z.enum(["no", "yes", "starttls"]).optional().describe("TLS mode: no, yes, starttls"),
       from: z.string().optional().describe("Default sender address"),
       user: z.string().optional().describe("SMTP username"),
@@ -42,6 +43,7 @@ export const emailTools: ToolModule = [
         .opt("server", a.server)
         .opt("port", a.port)
         .opt("tls", a.tls)
+        .opt("tls-version", a.tls_version)
         .opt("from", a.from)
         .opt("user", a.user)
         .opt("password", a.password)
@@ -71,6 +73,7 @@ export const emailTools: ToolModule = [
       from: z.string().optional(),
       server: z.string().optional(),
       port: portNumber().optional(),
+      tls_version: tlsVersion.optional(),
       tls: z.enum(["no", "yes", "starttls"]).optional(),
     },
     async handler(a, ctx) {
@@ -85,6 +88,7 @@ export const emailTools: ToolModule = [
         .opt("server", a.server)
         .opt("port", a.port)
         .opt("tls", a.tls)
+        .opt("tls-version", a.tls_version)
         .build();
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to send e-mail: ${result}`;

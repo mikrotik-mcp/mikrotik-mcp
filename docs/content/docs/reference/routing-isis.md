@@ -10,6 +10,7 @@ description: "IS-IS routing instances, interface templates, neighbors, LSPs, and
 - [Update IS-IS Instance](#update_isis_instance)
 - [Remove IS-IS Instance](#remove_isis_instance)
 - [Add IS-IS Interface Template](#add_isis_interface_template)
+- [Read a RouterOS routing discourse](#get_routing_discourse)
 - [Get Routing Engine Statistics](#get_routing_stats)
 
 ## list_isis_instances
@@ -28,16 +29,16 @@ Inspects RouterOS v7 IS-IS routing instances (`/routing isis instance print deta
 
 Creates a RouterOS v7 IS-IS routing instance (`/routing isis instance add`) with `system_id` and `areas` (NET/area IDs).
 
-| Parameter    | Required | Definition                                                        |
-| ------------ | -------- | ----------------------------------------------------------------- |
-| `name`       | Yes      | `{"type":"string"}`                                               |
-| `system_id`  | Yes      | 6-byte IS-IS system ID, e.g. '1921.6800.1001' `{"type":"string"}` |
-| `areas`      | Yes      | Comma-separated area IDs, e.g. '49.0001' `{"type":"string"}`      |
-| `af`         | No       | Address families, e.g. 'ip,ipv6' `{"type":"string"}`              |
-| `l1_l2_type` | No       | IS-IS level `{"type":"string","enum":["l1","l2","l1-l2"]}`        |
-| `vrf`        | No       | `{"type":"string"}`                                               |
-| `comment`    | No       | `{"type":"string"}`                                               |
-| `disabled`   | No       | `{"default":false,"type":"boolean"}`                              |
+| Parameter    | Required | Definition                                                                                                          |
+| ------------ | -------- | ------------------------------------------------------------------------------------------------------------------- |
+| `name`       | Yes      | `{"type":"string"}`                                                                                                 |
+| `system_id`  | Yes      | 6-byte IS-IS system ID, e.g. '1921.6800.1001' `{"type":"string"}`                                                   |
+| `areas`      | Yes      | Comma-separated area IDs, e.g. '49.0001' `{"type":"string"}`                                                        |
+| `af`         | No       | Address families, e.g. 'ip,ipv6' `{"type":"string"}`                                                                |
+| `l1_l2_type` | No       | Unsupported on instances. Set levels on add_isis_interface_template. `{"type":"string","enum":["l1","l2","l1-l2"]}` |
+| `vrf`        | No       | `{"type":"string"}`                                                                                                 |
+| `comment`    | No       | `{"type":"string"}`                                                                                                 |
+| `disabled`   | No       | `{"default":false,"type":"boolean"}`                                                                                |
 
 ## update_isis_instance
 
@@ -72,15 +73,29 @@ Deletes an IS-IS instance (`/routing isis instance remove [find name=...]`).
 
 Adds an interface template to an IS-IS instance (`/routing isis interface-template add`).
 
-| Parameter        | Required | Definition                                          |
-| ---------------- | -------- | --------------------------------------------------- |
-| `instance`       | Yes      | IS-IS instance name `{"type":"string"}`             |
-| `interfaces`     | Yes      | Comma-separated interface names `{"type":"string"}` |
-| `levels`         | No       | `{"type":"string","enum":["l1","l2","l1,l2"]}`      |
-| `passive`        | No       | `{"default":false,"type":"boolean"}`                |
-| `hello_interval` | No       | `{"type":"string"}`                                 |
-| `comment`        | No       | `{"type":"string"}`                                 |
-| `disabled`       | No       | `{"default":false,"type":"boolean"}`                |
+| Parameter        | Required | Definition                                                                                                                                                                                            |
+| ---------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `instance`       | Yes      | IS-IS instance name `{"type":"string"}`                                                                                                                                                               |
+| `interfaces`     | Yes      | Comma-separated interface names `{"type":"string"}`                                                                                                                                                   |
+| `levels`         | No       | `{"type":"string","enum":["l1","l2","l1,l2"]}`                                                                                                                                                        |
+| `passive`        | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                                  |
+| `ptp`            | No       | `{"type":"boolean"}`                                                                                                                                                                                  |
+| `hello_interval` | No       | Hello interval in seconds for the selected levels or point-to-point link `{"anyOf":[{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991},{"type":"string","pattern":"^[1-9]\\d*s?$"}]}` |
+| `comment`        | No       | `{"type":"string"}`                                                                                                                                                                                   |
+| `disabled`       | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                                  |
+
+## get_routing_discourse
+
+**Read a RouterOS routing discourse** · Risk: **read**
+
+Request /routing discourse for a single IPv4 or IPv6 destination or prefix. Only use select and chain names supported by this router. Output is limited to 8192 characters.
+
+| Parameter | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| --------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dsts`    | Yes      | `{"anyOf":[{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"},{"type":"string","format":"ipv6","pattern":"^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}\|([0-9a-fA-F]{1,4}:){1,7}:\|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}\|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}\|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}\|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}\|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}\|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})\|:((:[0-9a-fA-F]{1,4}){1,7}\|:))$"},{"type":"string","format":"cidrv4","pattern":"^((25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\/([0-9]\|[1-2][0-9]\|3[0-2])$"},{"type":"string","format":"cidrv6","pattern":"^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}\|([0-9a-fA-F]{1,4}:){1,7}:\|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}\|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}\|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}\|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}\|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}\|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})\|:((:[0-9a-fA-F]{1,4}){1,7}\|:))\\/(12[0-8]\|1[01][0-9]\|[1-9]?[0-9])$"}]}` |
+| `select`  | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `chain`   | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `raw`     | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 ## get_routing_stats
 

@@ -6,6 +6,7 @@
     "action": {
       "type": "string",
       "enum": [
+        "/system/ups/beep",
         "/disk/blink",
         "/disk/check",
         "/disk/repair",

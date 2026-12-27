@@ -19,7 +19,7 @@
       "type": "string"
     },
     "l1_l2_type": {
-      "description": "IS-IS level",
+      "description": "Unsupported on instances. Set levels on add_isis_interface_template.",
       "type": "string",
       "enum": ["l1", "l2", "l1-l2"]
     },

@@ -1,6 +1,6 @@
 {
   "version": "7.21.2",
-  "toolCount": 1464,
+  "toolCount": 1472,
   "moduleCount": 196,
   "dashboardCount": 61,
   "modules": [
@@ -256,6 +256,9 @@
     {
       "slug": "routeros-items",
       "tools": [
+        "manage_cmr_operation",
+        "read_routeros_dashboard",
+        "check_routeros_image_update",
         "set_routeros_item_enabled",
         "move_routeros_item",
         "monitor_routeros_item",
@@ -629,6 +632,7 @@
         "update_isis_instance",
         "remove_isis_instance",
         "add_isis_interface_template",
+        "get_routing_discourse",
         "get_routing_stats"
       ]
     },
@@ -1724,6 +1728,9 @@
     {
       "slug": "specialty-hardware",
       "tools": [
+        "maintain_swos",
+        "configure_powerline_coordinator",
+        "control_routerboard_panel",
         "list_w60g_interfaces",
         "list_mesh_interfaces",
         "list_serial_ppp",
@@ -2140,6 +2147,7 @@
         "update_container",
         "start_container",
         "stop_container",
+        "restart_container",
         "remove_container",
         "get_container_config",
         "set_container_config",

@@ -33,6 +33,15 @@
       "description": "Enable Perfect Forward Secrecy",
       "type": "boolean"
     },
+    "ciphers": {
+      "minItems": 1,
+      "maxItems": 2,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["aes256-sha", "aes256-gcm-sha384"]
+      }
+    },
     "force_aes": {
       "description": "Require clients to use AES ciphers",
       "type": "boolean"

@@ -15,6 +15,12 @@ export async function isRouterOS6(ctx: { device?: string }) {
   return (await routerOSVersion(ctx.device))?.major === 6;
 }
 
+// Verified against the 7.25.3 and 7.26rc4 command trees. Keep the existing dialect on older or unknown devices.
+export async function isRouterOS725OrLater(ctx: { device?: string }) {
+  const v = await routerOSVersion(ctx.device);
+  return !!v && (v.major > 7 || (v.major === 7 && v.minor >= 25));
+}
+
 // Only use with generated print commands and fixed, allowlisted fields.
 // v6 has as-value but no proplist or show-ids. Project on the device so
 // file contents and wireless credentials never cross the SSH channel.

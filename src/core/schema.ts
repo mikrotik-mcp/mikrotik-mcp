@@ -8,6 +8,8 @@
  */
 import { z } from "zod";
 
+export const tlsVersion = z.enum(["any", "only-1.2", "only-1.3", "min-1.2", "min-1.3"]);
+
 /** RouterOS object names may not contain whitespace. */
 const NO_WHITESPACE = /^\S+$/;
 

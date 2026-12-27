@@ -1,4 +1,5 @@
 /** Firewall NAT rules — `/ip firewall nat`. */
+import { isRouterOS725OrLater } from "../core/routeros-v6";
 import { unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
@@ -95,6 +96,13 @@ async function updateNatRule(
   },
   ctx: ToolContext,
 ): Promise<string> {
+  if (
+    (a.connection_state !== undefined ||
+      a.connection_nat_state !== undefined ||
+      a.tcp_flags !== undefined) &&
+    (await isRouterOS725OrLater(ctx))
+  )
+    return "Error: NAT does not accept connection-state, connection-nat-state or tcp-flags.";
   ctx.info(`Updating NAT rule: rule_id=${a.rule_id}`);
 
   const updates: string[] = unsetFragments(a.unset);
@@ -339,6 +347,13 @@ export const firewallNatTools: ToolModule = [
         .describe('Rule number or ID (*N) to insert before e.g. "0" or "*3"'),
     },
     async handler(a, ctx) {
+      if (
+        (a.connection_state !== undefined ||
+          a.connection_nat_state !== undefined ||
+          a.tcp_flags !== undefined) &&
+        (await isRouterOS725OrLater(ctx))
+      )
+        return "Error: NAT does not accept connection-state, connection-nat-state or tcp-flags.";
       ctx.info(`Creating NAT rule: chain=${a.chain}, action=${a.action}`);
 
       if (a.same_not_by_dst !== undefined && a.action !== "same")

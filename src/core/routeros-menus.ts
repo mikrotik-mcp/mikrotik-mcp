@@ -1,5 +1,113 @@
 /** Static menu allowlists shared by tool schemas and CLI discovery. */
 export const inventoryFields = {
+  "/caps-man/access-list":
+    "action,allow-signal-out-of-range,ap-tx-limit,client-to-client-forwarding,client-tx-limit,interface,mac-address,mac-address-mask,radius-accounting,signal-range,ssid-regexp,time,vlan-id,vlan-mode",
+  "/caps-man/radio": "interface,radio-mac,remote-cap-identity,remote-cap-name",
+  "/caps-man/registration-table":
+    "bytes,eap-identity,interface,last-ip,mac-address,packets,radio-name,rx-rate,rx-signal,ssid,tx-rate,tx-rate-set,tx-signal,uptime,vlan-id",
+  "/caps-man/remote-cap": "address,base-mac,board,identity,name,radios,state,version",
+  "/interface/ethernet/switch/acl":
+    "action,customer-vid,dscp,dst-l3-port,dst-ports,invert-match,ip-dst,ip-protocol,ip-src,ipv6-dst,ipv6-src,mac-protocol,new-dst-ports,priority,service-vid,src-l3-port,src-ports,table",
+  "/interface/ethernet/switch/acl/policer":
+    "bucket-coupling,color-awareness,green-counter,meter-len,meter-unit,name,new-dei-for-red,new-dei-for-yellow,new-dscp-for-red,new-dscp-for-yellow,new-pcp-for-red,new-pcp-for-yellow,red-action,red-burst,red-counter,red-rate,yellow-action,yellow-burst,yellow-counter,yellow-rate",
+  "/interface/ethernet/switch/dscp-qos-map": "dei,drop-precedence,dscp,hex,pcp,priority",
+  "/interface/ethernet/switch/dscp-to-dscp": "hex,new-dscp,original-dscp",
+  "/interface/ethernet/switch/egress-vlan-tag": "tagged-ports,vlan-id",
+  "/interface/ethernet/switch/ingress-port-policer":
+    "burst,meter-len,meter-unit,new-dei-for-yellow,new-dscp-for-yellow,new-pcp-for-yellow,packet-types,port,rate,yellow-action",
+  "/interface/ethernet/switch/mac-based-vlan": "new-customer-vid,new-service-vid,src-mac-address",
+  "/interface/ethernet/switch/multicast-fdb":
+    "address,bypass-vlan-filter,ports,qos-group,svl,vlan-id",
+  "/interface/ethernet/switch/one2one-vlan-switching": "customer-vid,dst-port,service-vid",
+  "/interface/ethernet/switch/policer-qos-map":
+    "dei-for-red,dei-for-yellow,dscp-for-red,dscp-for-yellow,pcp-for-red,pcp-for-yellow,priority",
+  "/interface/ethernet/switch/port-leakage":
+    "flow-id,forwarding-type,mac-profile,port-profile,ports,protocol-type,registration-status,traffic-type,type,vlan-profile",
+  "/interface/ethernet/switch/protocol-based-vlan":
+    "frame-type,new-customer-vid,new-service-vid,ports,protocol,qos-group,set-customer-vid-for,set-qos-for,set-service-vid-for",
+  "/interface/ethernet/switch/qos-group": "dei,drop-precedence,dscp,name,pcp,priority",
+  "/interface/ethernet/switch/qos/profile": "name,pcp,dscp,traffic-class,automap,hw-id",
+  "/interface/ethernet/switch/qos/port": "profile,map,trust-l2,trust-l3,tx-manager",
+  "/interface/ethernet/switch/qos/map/ip": "dscp,map,profile",
+  "/interface/ethernet/switch/qos/map": "hw-id,name",
+  "/interface/ethernet/switch/qos/map/vlan": "dei-only,map,pcp,profile",
+  "/interface/ethernet/switch/qos/priority-flow-control":
+    "hw-id,name,pause-threshold,resume-threshold,rx,traffic-class,tx",
+  "/interface/ethernet/switch/qos/tx-manager/queue":
+    "ecn,ecn-actual,queue-buffers,schedule,traffic-class,tx-manager,use-shared-buffers,weight,wred,wred-actual",
+  "/interface/ethernet/switch/qos/tx-manager": "hw-id,name,queue-buffers",
+  "/interface/ethernet/switch/reserved-fdb":
+    "action,bypass-ingress-port-policing,bypass-ingress-vlan-filter,mac-address,qos-group",
+  "/interface/ethernet/switch/unicast-fdb":
+    "action,age,isolation-profile,mac-address,mirror,port,qos-group,svl,vlan-id",
+  "/interface/l2tp-server": "client-address,encoding,mru,mtu,name,uptime",
+  "/interface/pptp-server": "client-address,encoding,mru,mtu,name,uptime",
+  "/interface/sstp-server": "client-address,encoding,mtu,name,uptime",
+  "/interface/w60g/station":
+    "arp,arp-timeout,beamforming-event,default-name,mac-address,mtu,name,parent,put-in-bridge,remote-address",
+  "/interface/w60g":
+    "arp,arp-timeout,beamforming-event,default-name,default-scan-list,frequency,isolate-stations,l2mtu,mac-address,mdmg-fix,mode,mtu,name,put-stations-in-bridge,region,scan-list,ssid,tx-sector",
+  "/interface/wireless/registration-table":
+    "ap,bridge,bytes,frame-bytes,frames,hw-frame-bytes,hw-frames,interface,last-activity,mac-address,packed-bytes,packed-frames,packets,radio-name,rx-ccq,rx-rate,signal-strength,signal-to-noise,tx-ccq,tx-frames-timed-out,tx-rate,uptime,wds",
+  "/iot/gpio/analog": "name,offset,value",
+  "/iot/gpio/digital": "direction,input,name,output",
+  "/ip/hotspot":
+    "address-pool,addresses-per-mac,idle-timeout,interface,ip-of-dns-name,keepalive-timeout,login-timeout,name,profile,proxy-status",
+  "/ip/hotspot/profile":
+    "dns-name,hotspot-address,html-directory,html-directory-override,http-proxy,install-hotspot-queue,login-by,mac-auth-mode,name,nas-port-type,radius-accounting,radius-default-domain,radius-interim-update,radius-location-id,radius-location-name,radius-mac-format,rate-limit,smtp-server,split-user-domain,ssl-certificate,trial-uptime-limit,trial-uptime-reset,trial-user-profile,use-radius",
+  "/ip/hotspot/walled-garden":
+    "action,dst-address,dst-host,dst-port,hits,method,path,server,src-address",
+  "/ip/kid-control":
+    "fri,mon,name,pause-left,pause-till,rate-limit,sat,sun,thu,tue,tur-fri,tur-mon,tur-sat,tur-sun,tur-thu,tur-tue,tur-wed,wed",
+  "/lcd/screen": "name,timeout",
+  "/routing/fantasy":
+    "count,dealer-id,dst-address,gateway,instance-id,name,offset,prefix-length,priv-offs,priv-size,scope,seed,target-scope,use-hold",
+  "/routing/rule":
+    "action,chain,dst-address,interface,min-prefix,realm,routing-mark,src-address,table,vrf",
+  "/task": "name,task-id",
+  "/lcd/interface": "interface,timeout,max-speed,disabled,displayed,default-wireless",
+  "/lcd/interface/pages": "interfaces",
+  "/cmr/alert":
+    "action.log,action.log-prefix,action.log-topics,category,comment,connected,cpu-above,cpu-below,disabled,disconnected-more-than,hdd-above,hdd-below,health-above,health-below,health-value,interface-change,interface-type,labels,log-regex,log-topics,mem-above,mem-below,name,rebooted,reset-on-disconnect,severity,unpaired-device-connected,upgrade-available,upgrade-done,upgrade-job-done",
+  "/cmr/device":
+    "address,available-version,board,comment,connected,identity,ids,labels,pairing-requirement,port-labels,state,version",
+  "/cmr/layout": "comment,file,name,scale",
+  "/cmr/layout/node": "comment,device,layout,name,target-layout,x,y",
+  "/cmr/layout/link": "comment,layout,node1,node2",
+  "/cmr/upgrade": "channel,comment,disabled,fail-policy,labels,name,order,schedule-time,strategy",
+  "/cmr/vlan": "comment,disabled,labels,port-labels,role,vlan-ids",
+  "/cmr/wifi":
+    "beacon-interval,comment,disabled,dtim-period,hide-ssid,hw-protection-mode,labels,max-clients,mlo,mode,multicast-enhance,qos-classifier,security.authentication-types,security.beacon-protection,security.connect-group,security.connect-priority,security.dh-groups,security.disable-pmkid,security.eap-accounting,security.eap-certificate-mode,security.eap-methods,security.eap-tls-certificate,security.encryption,security.ft,security.ft-mobility-domain,security.ft-nas-identifier,security.ft-over-ds,security.ft-preserve-vlanid,security.ft-r0-key-lifetime,security.ft-reassociation-deadline,security.group-encryption,security.group-key-update,security.management-encryption,security.management-protection,security.owe-transition-interface,security.sae-anti-clogging-threshold,security.sae-max-failure-rate,security.sae-pwe,security.wps,ssid,station-roaming,vlan-id",
+  "/cmr/wifi/radio":
+    "channel.afc,channel.band,channel.deprioritize-unii-3-4,channel.frequency,channel.preamble-puncturing,channel.reselect-interval,channel.reselect-time,channel.secondary-frequency,channel.skip-dfs-channels,channel.width,comment,configuration.antenna-gain,configuration.chains,configuration.country,configuration.distance,configuration.installation,configuration.tx-chains,configuration.tx-power,disabled,labels,security.authentication-types",
+  "/routing/gmp": "comment,disabled,exclude,groups,interfaces,sources",
+  "/cmr/upgrade/job":
+    "rule,state,success,channel,labels,strategy,schedule-time,start-time,end-time,starts-in",
+  "/interface/wifi/easymesh/topology": "almac",
+  "/interface/wifi/easymesh/bss":
+    "almac,active,bssid,ssid,backhaul,fronthaul,radio-mac,sta-count,uptime,utilization,width",
+  "/interface/wifi/easymesh/sta":
+    "almac,bssid,ssid,mac-address,rx-rate,tx-rate,signal,uptime,last-activity",
+  "/interface/wifi/configuration":
+    "name,mode,ssid,country,datapath,channel,security,datapath.batman-adv",
+  "/interface/wifi/datapath": "name,bridge,interface-list,vlan-id,batman-adv",
+  "/interface/wifi/provisioning":
+    "action,radio-mac,supported-bands,master-configuration,slave-configurations,disabled",
+  "/interface/wifi/capsman/remote-cap": "identity,address,version,board-name",
+  "/ip/proxy/access": "src-address,dst-address,dst-host,dst-port,method,action,disabled,hits",
+  "/tool/apptraffic/stats":
+    "application,category,bytes-in,bytes-out,percent-in,percent-out,bytes-in-hour,bytes-out-hour",
+  "/interface/6to4": "name,mtu,local-address,remote-address,disabled,running",
+  "/interface/gre6": "name,mtu,local-address,remote-address,disabled,running",
+  "/interface/eoipv6": "name,mtu,local-address,remote-address,tunnel-id,disabled,running",
+  "/interface/ipipv6": "name,mtu,local-address,remote-address,disabled,running",
+  "/routing/bfd/configuration": "interfaces,addresses,min-rx,min-tx,multiplier,disabled",
+  "/system/ntp/client/servers": "address,resolved-address,min-poll,max-poll,iburst,disabled",
+  "/ip/firewall/service-port": "name,ports,disabled",
+  "/ip/kid-control/device": "name,user,mac-address,disabled",
+  "/tool/graphing/interface": "interface,allow-address,store-on-disk,disabled",
+  "/tool/graphing/queue": "simple-queue,allow-address,store-on-disk,disabled",
+  "/tool/graphing/resource": "allow-address,store-on-disk,disabled",
   "/tool/apptraffic/stats/categories":
     "category,bytes-in,bytes-out,percent-in,percent-out,bytes-in-hour,bytes-out-hour",
   "/zerotier/peer/hint": "instance,identity,addresses,disabled",
@@ -24,8 +132,6 @@ export const inventoryFields = {
   "/interface/ethernet/switch/shaper": "port,target,meter-unit,rate,burst",
   "/interface/ethernet/switch/trunk": "name,member-ports",
   "/interface/ethernet/switch/vlan": "vlan-id,ports",
-  "/interface/ethernet/switch/qos/profile": "name,pcp,dscp,traffic-class,automap,hw-id",
-  "/interface/ethernet/switch/qos/port": "profile,map,trust-l2,trust-l3,tx-manager",
   "/interface/pwr-line": "name,mtu,mac-address,loop-protect-status,rx-bytes,tx-bytes",
   "/ip/cloud/back-to-home-file": "path,allow-uploads,expires,downloads",
   "/routing/bfd/authentication": "keyring,key-id,type,transmit-after,accept-before",
@@ -84,7 +190,7 @@ export const inventoryFields = {
   "/routing/rip/keys": "chain,disabled,valid-from,valid-till",
   "/routing/route":
     "active,afi,blackhole,check-gateway,disabled,distance,dst-address,filtered,gateway,immediate-gw,routing-table",
-  "/routing/stats/memory": "name,object-size,objects,pages,procid,unused,used",
+  "/routing/stats/memory": "name,procid,reserved,used,free,fragmentation",
   "/routing/stats/pcap": "dst,protocol,src,timestamp",
   "/system/ntp/key": "key-id",
   "/tool/netinstall/cache": "path,status",
@@ -108,7 +214,8 @@ export const inventoryFields = {
   "/interface/bridge/vlan/mvrp": "bridge,port,vlan-id",
   "/interface/dot1x/server/active": "interface,session-id,vlan-id",
   "/interface/dot1x/server/state": "interface,status",
-  "/interface/ethernet/pon": "name,status",
+  "/interface/ethernet/pon":
+    "name,disabled,equipment-id,vendor-id,hw-version,sw-version,omcc-version",
   "/interface/l2tp-ether":
     "actual-mtu,connect-to,disabled,dynamic,local-address,mac-address,mtu,name,running",
   "/interface/lte/esim": "active,interface,name",
@@ -119,7 +226,7 @@ export const inventoryFields = {
   "/interface/vxlan/vteps": "disabled,dynamic,interface,remote-ip",
   "/interface/wifi/aaa": "disabled,name",
   "/interface/wifi/interworking": "authentication-types,disabled,name",
-  "/interface/wifi/network": "disabled,max-clients,mode,ssid",
+  "/interface/wifi/network": "disabled,max-clients,mode,ssid,datapath.batman-adv",
   "/interface/wifi/steering": "disabled,name",
   "/interface/wireless/channels": "band,disabled,frequency,list,name,width",
   "/interface/wireless/connect-list": "disabled,interface,mac-address,ssid",
@@ -160,7 +267,8 @@ export const inventoryFields = {
   "/ip/hotspot/user/profile": "address-list,address-pool,default,name,queue-type,rate-limit",
   "/ip/hotspot/walled-garden/ip":
     "action,disabled,dst-address,dst-address-list,dst-port,invalid,protocol,server,src-address,src-address-list",
-  "/ip/ipsec/mode-config": "address,address-pool,connection-mark,default,name,src-address-list",
+  "/ip/ipsec/mode-config":
+    "address,address-pool,connection-mark,default,name,src-address-list,address6,address6-pool",
   "/ip/ipsec/policy/group": "default,interface,name",
   "/ip/nat-pmp/interfaces": "disabled,dynamic,interface,type",
   "/ip/neighbor/lldp": "address,interface,lldp-chassis-id,lldp-port-id,mac-address",
@@ -211,7 +319,8 @@ export const inventoryFields = {
   "/system/keymat-provider": "disabled,name,type",
   "/system/package/local-update": "name,status,version",
   "/system/package/local-update/update-package-source": "address,user",
-  "/system/resource/hardware": "name,owner,speed,type",
+  "/system/resource/hardware":
+    "name,owner,speed,type,category,device-name,location,parent,ports,usb-version,vendor,overcurrent",
   "/tool/calea": "action,bytes,disabled,packets",
   "/tool/netinstall": "disabled,interface,invalid,mac-address,version",
   "/tool/netinstall/devices": "interface,mac-address,state,version",
@@ -231,6 +340,16 @@ export const runtimeCopyNote =
   "These rows reflect runtime state. ARM64 CHR 7.24.8, 7.25.3 and 7.26rc2 rejected add copy-from with a valid source (code 3).";
 
 export const stateMenus = [
+  "/cmr/alert",
+  "/cmr/upgrade",
+  "/cmr/vlan",
+  "/cmr/wifi",
+  "/cmr/wifi/radio",
+  "/routing/gmp",
+  "/routing/igmp-proxy/mfc",
+  "/ip/media",
+  "/ip/proxy/access",
+  "/interface/ethernet/pon",
   "/app",
   "/caps-man/actual-interface-configuration",
   "/certificate/scep-server",
@@ -315,6 +434,8 @@ export const stateMenus = [
   "/system/logging",
 ] as const;
 export const moveMenus = [
+  "/cmr/upgrade",
+  "/ip/proxy/access",
   "/interface/ethernet/switch/rule",
   "/interface/bridge/calea",
   "/ip/firewall/calea",
@@ -360,6 +481,12 @@ export const moveMenus = [
   "/routing/rule",
 ] as const;
 export const monitorMenus = [
+  "/interface/ethernet/switch/l3hw-settings/advanced",
+  "/interface/pwr-line",
+  "/interface/w60g/station",
+  "/system/ptp",
+  "/interface/ethernet/pon",
+  "/system/ups",
   "/interface/ethernet/switch/l3hw-settings",
   "/interface/ethernet/switch/qos",
   "/interface/bridge",
@@ -393,6 +520,10 @@ export const monitorMenus = [
 ] as const;
 
 export const counterMenus = [
+  "/interface/ethernet/switch/qos/port",
+  "/interface/pwr-line",
+  "/interface/macsec",
+  "/interface/ethernet/switch",
   "/interface/ethernet/switch/port",
   "/interface/ethernet/switch/rule",
   "/disk",
@@ -417,6 +548,7 @@ export const counterMenus = [
   "/user-manager/router",
 ] as const;
 export const allCounterMenus = [
+  "/interface/ethernet/switch/rule",
   "/interface/bridge/calea",
   "/interface/bridge/filter",
   "/interface/bridge/nat",
@@ -436,6 +568,20 @@ export const globalCounterMenus = [
 ] as const;
 
 export const removableMenus = [
+  "/cmr/alert",
+  "/cmr/device",
+  "/cmr/layout",
+  "/cmr/layout/node",
+  "/cmr/layout/link",
+  "/cmr/upgrade",
+  "/cmr/vlan",
+  "/cmr/wifi",
+  "/cmr/wifi/radio",
+  "/routing/gmp",
+  "/routing/igmp-proxy/mfc",
+  "/ip/media",
+  "/ip/proxy/access",
+  "/cmr/upgrade/job",
   "/app",
   "/caps-man/access-list",
   "/caps-man/channel",
@@ -610,15 +756,44 @@ export const removableMenus = [
 ] as const;
 
 export const settingsFields = {
+  "/interface/ethernet/switch/l3hw-settings/advanced":
+    "neigh-discovery-burst-delay,neigh-discovery-burst-limit,neigh-discovery-interval,neigh-dump-retries,neigh-keepalive-interval,partial-offload-chunk,route-index-delay-max,route-index-delay-min,route-queue-limit-high,route-queue-limit-low,shwp-reset-counter",
+  "/interface/ethernet/switch/qos/settings":
+    "cut-through,cut-through-pcp,lossless-buffers,lossless-traffic-class,mirror-buffers,mirror-profile,multicast-buffers,shared-buffers,wred-threshold",
+  "/interface/ethernet/switch/stats":
+    "driver-rx-byte,driver-rx-packet,driver-tx-byte,driver-tx-packet,rx-broadcast,rx-bytes,rx-drop,rx-fcs-error,rx-multicast,rx-packet,tx-bytes,tx-packet",
+  "/interface/wifi/capsman":
+    "ca-certificate,certificate,enabled,generated-ca-certificate,generated-certificate,interfaces,package-path,require-peer-certificate,upgrade-policy",
+  "/safe-mode": "current,enabled",
+  "/system/regulatory": "fcc",
+  "/user/settings": "minimum-categories",
+  "/cmr/client":
+    "controller-addresses,controller-identity,enabled,local-id,pairing-requirement,pairing-status,peer-id,status,vrf",
+  "/interface/wifi/dashboard/settings": "wifi-log-bytes,wifi-log-time",
+  "/system/dashboard/settings": "uplink-interfaces",
+  "/tool/apptraffic": "enabled",
+  "/routing/settings":
+    "check-gateway-ping-count,check-gateway-ping-interval,check-gateway-ping-timeout,connected-in-chain,dynamic-in-chain,policy-rules,single-process",
+  "/ip/cloud/back-to-home-file/settings": "prefer-relay-code",
+  "/system/package/update": "channel,installed-version,latest-version,status,vrf,ip-version,mode",
+  "/ip/neighbor/discovery-settings":
+    "protocol,discover-interface-list,discover-interval,mode,cdp-version",
+  "/ip/cloud/advanced": "use-local-address",
+  "/tool/graphing": "page-refresh,store-every",
+  "/interface/wifi/cap": "enabled,discovery-interfaces,caps-man-addresses,caps-man-names",
+  "/ip/upnp": "enabled,allow-disable-external-interface,show-dummy-rule",
+  "/mpls/settings": "allow-fast-path",
   "/system/swos":
     "identity,address-acquisition-mode,static-ip-address,allow-from,allow-from-ports,allow-from-vlan",
   // Optional model-specific settings. Never return button scripts.
 
-  "/cmr": "enabled",
+  "/cmr":
+    "apptraffic-devices,auto-labels,controller-addresses,enabled,fetch-comments,local-id,packages-cache-limit,packages-cache-type,packages-directory,pairing-requirement,track-topology,upgrade-check-interval",
   "/interface/ethernet/poe/settings":
     "version,routerboard-max-self-power,routerboard-max-total-power,poe-out-limit-power",
   "/interface/ethernet/switch/l3hw-settings": "ipv6-hw,icmp-reply-on-error,hw-supports-fasttrack",
-  "/interface/wifi/easymesh": "enabled,network",
+  "/interface/wifi/easymesh":
+    "agent-state,bhaul-configuration,bhaul-ssid,bridge,dpp-onboarding,enabled,fhaul-configurations,role",
   "/system/health/settings":
     "fan-full-speed-temp,fan-target-temp,fan-min-speed-percent,fan-control-interval,fan-mode",
   "/system/routerboard/settings":
@@ -635,7 +810,7 @@ export const settingsFields = {
   "/file/rsync-daemon": "enabled",
   "/interface/lte/settings":
     "esim-channel,firmware-path,info-polling-interval,link-recovery-timer,mode",
-  "/interface/wifi/radio/settings": "external-antenna,wifi-band",
+  "/interface/wifi/radio/settings": "external-antenna,wifi-band,default-country",
   "/interface/wireless/align":
     "active-mode,audio-max,audio-min,audio-monitor,filter-mac,frame-size,frames-per-second,receive-all,ssid-all",
   "/interface/wireless/sniffer":
@@ -655,7 +830,7 @@ export const settingsFields = {
     "acme-plain,crl-plain,graphs-plain,graphs-secure,index-plain,index-secure,rest-plain,rest-secure,scep-plain,webfig-plain,webfig-secure",
   "/ip/tftp/settings": "max-block-size,vrf",
   "/ip/traffic-flow/ipfix":
-    "bytes,dst-address,dst-address-mask,dst-mac-address,dst-port,first-forwarded,gateway,icmp-code,icmp-type,igmp-type,in-interface,ip-header-length,ip-total-length,ipv6-flow-label,is-multicast,last-forwarded,nat-dst-address,nat-dst-port,nat-events,nat-src-address,nat-src-port,out-interface,packets,protocol,src-address,src-address-mask,src-mac-address,src-port,sys-init-time,tcp-ack-num,tcp-flags,tcp-seq-num,tcp-window-size,tos,ttl,udp-length",
+    "bytes,dst-address,dst-address-mask,dst-mac-address,dst-port,first-forwarded,gateway,icmp-code,icmp-type,igmp-type,in-interface,ip-header-length,ip-total-length,ipv6-flow-label,is-multicast,last-forwarded,nat-dst-address,nat-dst-port,nat-events,nat-src-address,nat-src-port,out-interface,packets,protocol,src-address,src-address-mask,src-mac-address,src-port,sys-init-time,tcp-ack-num,tcp-flags,tcp-seq-num,tcp-window-size,tos,ttl,udp-length,nat-src-address6,nat-dst-address6",
   "/ipv6/nd/prefix/default": "autonomous,dhcp6-pd-preferred,preferred-lifetime,valid-lifetime",
   "/ipv6/nd/settings": "router-advertisement-ignored-options,router-advertisement-route-distance",
   "/system/clock/manual": "dst-delta,dst-end,dst-start,time-zone",
@@ -671,7 +846,19 @@ export const settingsFields = {
   "/user-manager/database": "db-path,db-size,found-legacy-db-path,free-disk-space",
 } as const;
 
+export function itemSelector(action: string) {
+  return action === "/task/terminate" ? "number" : "numbers";
+}
+
 export const itemActions = [
+  "/task/terminate",
+  "/interface/pwr-line/blink",
+  "/interface/pwr-line/join",
+  "/interface/pwr-line/leave",
+  "/interface/pwr-line/reset-mac-address",
+  "/cmr/alert/test",
+  "/cmr/upgrade/trigger",
+  "/user-manager/user-profile/activate-user-profile",
   "/app/cleanup",
   "/app/restart",
   "/app/update",
@@ -714,6 +901,15 @@ export const itemActions = [
 ] as const;
 
 export const serviceActions = [
+  "/interface/ethernet/switch/qos/reset-counters",
+  "/interface/wifi/easymesh/dpp-trigger",
+  "/interface/wifi/easymesh/wps-push-button",
+  "/app/settings/remove-certificate",
+  "/cmr/client/forget",
+  "/cmr/upgrade/version-check",
+  "/ip/cloud/back-to-home-file/settings/remove-certificate",
+  "/system/health/settings/detect-fans",
+  "/tool/apptraffic/stats/clear",
   "/dude/vacuum-db",
   "/iot/wiliot/disable",
   "/iot/wiliot/enable",
@@ -745,3 +941,202 @@ export const serviceActions = [
   "/tr069-client/reset-tr069-config",
   "/user-manager/database/optimize-db",
 ] as const;
+
+export const snapshotCommands = {
+  "/cmr/device/dashboard": ["numbers", "once"],
+  "/cmr/device/apptraffic": ["numbers", "once"],
+  "/interface/wifi/meshpoint-paths": ["number", "duration=3s"],
+  "/disk/monitor-traffic": ["numbers", "once"],
+  "/disk/smart-info": ["numbers", "duration=2s"],
+  "/file/sync/monitor": ["numbers", "once"],
+  "/interface/bonding/monitor-slaves": ["bond", "duration=1s"],
+  "/caps-man/radio/hw-info": ["number", ""],
+  "/caps-man/interface/hw-info": ["interface", ""],
+  "/caps-man/interface/possible-channels": ["interface", ""],
+  "/interface/lte/show-capabilities": ["number", ""],
+  "/interface/ppp-client/info": ["number", "once proplist=manufacturer,model,revision"],
+  "/interface/lte/cell-monitor": ["number", "duration=3s proplist=band,rsrp,rsrq,rssi"],
+  "/interface/wireless/align/monitor": [
+    "interface",
+    "duration=3s proplist=avg-rxq,last-rx,last-tx,rxq,txq",
+  ],
+} as const;
+
+// Exact action bindings are shared by CLI discovery and the offline coverage audit.
+export const dedicatedOperations = new Map<string, string>([
+  ["/routing/discourse", "get_routing_discourse"],
+  ["/interface/ethernet/switch/host/add", "manage_switch_host"],
+  ["/interface/ethernet/switch/host/remove", "manage_switch_host"],
+  ["/interface/ethernet/switch/host/set", "manage_switch_host"],
+  ["/interface/ethernet/switch/qos/map/ip/add", "manage_switch_qos_map"],
+  ["/interface/ethernet/switch/qos/map/ip/remove", "manage_switch_qos_map"],
+  ["/interface/ethernet/switch/qos/map/ip/set", "manage_switch_qos_map"],
+  ["/interface/ethernet/switch/qos/map/vlan/add", "manage_switch_qos_map"],
+  ["/interface/ethernet/switch/qos/map/vlan/remove", "manage_switch_qos_map"],
+  ["/interface/ethernet/switch/qos/map/vlan/set", "manage_switch_qos_map"],
+  ["/interface/ethernet/switch/qos/tx-manager/queue/set", "manage_switch_tx_queue"],
+  ["/interface/ethernet/switch/vlan/add", "manage_switch_vlan"],
+  ["/interface/ethernet/switch/vlan/remove", "manage_switch_vlan"],
+  ["/interface/ethernet/switch/vlan/set", "manage_switch_vlan"],
+  ["/interface/pwr-line/configure", "configure_powerline_coordinator"],
+  ["/iot/bluetooth/print", "get_iot_status"],
+  ["/iot/modbus/print", "get_iot_status"],
+  ["/ip/cloud/back-to-home-file/add", "manage_back_to_home_file"],
+  ["/ip/cloud/back-to-home-file/remove", "manage_back_to_home_file"],
+  ["/ip/cloud/back-to-home-file/set", "manage_back_to_home_file"],
+  ["/ip/dhcp-server/lease/set", "update_dhcp_lease"],
+  ["/ip/hotspot/user/add", "add_hotspot_user"],
+  ["/mpls/ldp/local-mapping/add", "manage_ldp_mapping"],
+  ["/mpls/ldp/local-mapping/remove", "manage_ldp_mapping"],
+  ["/mpls/ldp/local-mapping/set", "manage_ldp_mapping"],
+  ["/mpls/ldp/neighbor/add", "manage_ldp_neighbor"],
+  ["/mpls/ldp/neighbor/remove", "manage_ldp_neighbor"],
+  ["/mpls/ldp/neighbor/set", "manage_ldp_neighbor"],
+  ["/mpls/ldp/remote-mapping/add", "manage_ldp_mapping"],
+  ["/mpls/ldp/remote-mapping/remove", "manage_ldp_mapping"],
+  ["/mpls/ldp/remote-mapping/set", "manage_ldp_mapping"],
+  ["/system/routerboard/usb/print", "get_routerboard_usb_mode"],
+  ["/system/swos/load-config", "maintain_swos"],
+  ["/system/swos/reset-config", "maintain_swos"],
+  ["/system/swos/save-config", "maintain_swos"],
+  ["/system/swos/upgrade", "maintain_swos"],
+  ["/zerotier/controller/add", "manage_zerotier_controller"],
+  ["/zerotier/controller/remove", "manage_zerotier_controller"],
+  ["/zerotier/peer/hint/add", "manage_zerotier_peer_hint"],
+  ["/zerotier/peer/hint/remove", "manage_zerotier_peer_hint"],
+  ["/zerotier/print", "list_zerotier"],
+  ["/zerotier/set", "update_zerotier_instance"],
+  ["/interface/ethernet/poe/print", "list_poe"],
+  ["/system/resource/hardware/power-reset", "cycle_usb_bus_power"],
+  ["/cmr/client/push-button", "manage_cmr_operation"],
+  ["/cmr/push-button", "manage_cmr_operation"],
+  ["/cmr/layout/add-devices", "manage_cmr_operation"],
+  ["/cmr/layout/rebuild-links", "manage_cmr_operation"],
+  ["/cmr/device/reboot", "manage_cmr_operation"],
+  ["/cmr/device/upgrade", "manage_cmr_operation"],
+  ["/cmr/upgrade/job/run-next", "manage_cmr_operation"],
+  ["/beep", "control_routerboard_panel"],
+  ["/blink", "control_routerboard_panel"],
+  ["/interface/w60g/monitor", "list_w60g_interfaces"],
+  ["/ip/firewall/connection/tracking/set", "update_connection_tracking_settings"],
+  ["/ip/settings/set", "update_ip_settings"],
+  ["/ipv6/dhcp-relay/add", "add_ipv6_dhcp_relay"],
+  ["/ipv6/dhcp-server/binding/add", "add_ipv6_dhcp_binding"],
+  ["/lcd/backlight", "control_routerboard_panel"],
+  ["/lcd/interface/default-wireless", "control_routerboard_panel"],
+  ["/lcd/interface/display", "control_routerboard_panel"],
+  ["/lcd/pin/set", "update_system_lcd"],
+  ["/lcd/print", "get_system_lcd"],
+  ["/lcd/recalibrate", "control_routerboard_panel"],
+  ["/lcd/set", "update_system_lcd"],
+  ["/lcd/show", "control_routerboard_panel"],
+  ["/lcd/take-screenshot", "control_routerboard_panel"],
+  ["/mpls/ldp/add", "create_mpls_ldp_instance"],
+  ["/password", "change_password"],
+  ["/routing/isis/instance/add", "create_isis_instance"],
+  ["/routing/isis/instance/set", "update_isis_instance"],
+  ["/routing/isis/interface-template/add", "add_isis_interface_template"],
+  ["/system/ntp/server/set", "set_ntp_server"],
+  ["/system/reset-configuration", "reset_configuration"],
+  ["/system/watchdog/set", "set_watchdog"],
+  ["/app/check-update", "check_routeros_image_update"],
+  ["/certificate/enable-ssl-certificate", "request_letsencrypt_certificate"],
+  ["/certificate/import", "import_certificate"],
+  ["/certificate/sign", "sign_certificate"],
+  ["/cmr/alert/show-devices", "read_routeros_dashboard"],
+  ["/cmr/device/wifi-logs", "read_routeros_dashboard"],
+  ["/cmr/upgrade/job/show-devices", "read_routeros_dashboard"],
+  ["/cmr/upgrade/show-devices", "read_routeros_dashboard"],
+  ["/container/check-update", "check_routeros_image_update"],
+  ["/container/repull", "upgrade_container_image"],
+  ["/container/restart", "restart_container"],
+  ["/disk/eject", "eject_disk"],
+  ["/disk/format", "format_disk"],
+  ["/import", "import_configuration"],
+  ["/interface/bonding/add", "create_bonding_interface"],
+  ["/interface/bonding/monitor", "monitor_bonding_interface"],
+  ["/interface/bonding/print", "list_bonding_interfaces"],
+  ["/interface/bonding/remove", "remove_bonding_interface"],
+  ["/interface/bonding/set", "update_bonding_interface"],
+  ["/interface/bridge/add", "create_bridge"],
+  ["/interface/bridge/port/add", "add_bridge_port"],
+  ["/interface/bridge/port/remove", "remove_bridge_port"],
+  ["/interface/bridge/print", "list_bridges"],
+  ["/interface/bridge/remove", "remove_bridge"],
+  ["/interface/bridge/set", "update_bridge"],
+  ["/interface/dot1x/client/add", "add_dot1x_client"],
+  ["/interface/dot1x/client/print", "list_dot1x_clients"],
+  ["/interface/dot1x/client/set", "update_dot1x_client"],
+  ["/interface/ethernet/poe/monitor", "get_poe_monitor"],
+  ["/interface/ethernet/switch/port/print", "list_switch_ports"],
+  ["/interface/ethernet/switch/port/set", "update_switch_port"],
+  ["/interface/lte/monitor", "monitor_lte_interface"],
+  ["/interface/lte/print", "list_lte_interfaces"],
+  ["/interface/lte/set", "update_lte_interface"],
+  ["/interface/monitor-traffic", "monitor_interface_traffic"],
+  ["/interface/pppoe-client/monitor", "monitor_pppoe_client"],
+  ["/interface/wifi/add", "create_wireless_interface"],
+  ["/interface/wifi/dashboard/show", "read_routeros_dashboard"],
+  ["/interface/wifi/dashboard/show-clients", "read_routeros_dashboard"],
+  ["/interface/wifi/dashboard/show-logs", "read_routeros_dashboard"],
+  ["/interface/wifi/set", "update_wireless_interface"],
+  ["/iot/mqtt/publish", "publish_iot_mqtt"],
+  ["/ip/address/add", "add_ip_address"],
+  ["/ip/address/remove", "remove_ip_address"],
+  ["/ip/address/set", "update_ip_address"],
+  ["/ip/cloud/force-update", "force_cloud_update"],
+  ["/ip/dhcp-client/renew", "renew_dhcp_client"],
+  ["/ip/dhcp-server/lease/make-static", "make_device_static"],
+  ["/ip/dhcp-server/network/add", "create_dhcp_network"],
+  ["/ip/dns/cache/flush", "flush_dns_cache"],
+  ["/ip/ipsec/installed-sa/flush", "flush_ipsec_installed_sa"],
+  ["/ip/neighbor/discovery-settings/set", "set_neighbor_discovery_settings"],
+  ["/ip/proxy/monitor", "monitor_web_proxy"],
+  ["/ip/route/check", "check_ip_route"],
+  ["/ip/ssh/import-host-key", "import_ssh_host_key"],
+  ["/ip/ssh/regenerate-host-key", "regenerate_ssh_host_key"],
+  ["/ipv6/dhcp-client/release", "release_ipv6_dhcp_client"],
+  ["/ipv6/dhcp-client/renew", "renew_ipv6_dhcp_client"],
+  ["/ipv6/dhcp-server/add", "create_ipv6_dhcp_server"],
+  ["/ipv6/pool/add", "create_ipv6_pool"],
+  ["/ipv6/pool/print", "list_ipv6_pools"],
+  ["/ipv6/pool/remove", "remove_ipv6_pool"],
+  ["/ipv6/pool/set", "update_ipv6_pool"],
+  ["/partitions/print", "list_partitions"],
+  ["/partitions/copy-to", "activate_partition"],
+  ["/partitions/activate", "activate_partition"],
+  ["/partitions/repartition", "repartition_flash"],
+  ["/radius/reset-counters", "reset_radius_counters"],
+  ["/system/backup/load", "restore_backup"],
+  ["/system/backup/save", "create_backup"],
+  ["/system/dashboard/show", "read_routeros_dashboard"],
+  ["/system/device-mode/update", "update_device_mode_features"],
+  ["/system/gps/monitor", "get_system_gps"],
+  ["/system/package/update/check-for-updates", "check_for_updates"],
+  ["/system/package/update/download", "firmware_stage"],
+  ["/system/package/update/install", "firmware_upgrade"],
+  ["/system/reboot", "reboot_system"],
+  ["/system/routerboard/upgrade", "firmware_post_upgrade"],
+  ["/system/shutdown", "shutdown_system"],
+  ["/system/ups/beep", "run_routeros_hardware_task"],
+  ["/tool/bandwidth-test", "bandwidth_test"],
+  ["/tool/dns-update", "dns_update"],
+  ["/tool/e-mail/print", "get_email_settings"],
+  ["/tool/e-mail/send", "send_router_email"],
+  ["/tool/e-mail/set", "update_email_settings"],
+  ["/tool/netwatch/add", "add_netwatch"],
+  ["/tool/netwatch/print", "list_netwatch"],
+  ["/tool/netwatch/remove", "remove_netwatch"],
+  ["/tool/ping", "ping"],
+  ["/tool/ping-speed", "ping_speed"],
+  ["/tool/profile", "profile_cpu"],
+  ["/tool/sms/send", "send_sms"],
+  ["/tool/sniffer/save", "save_sniffer"],
+  ["/tool/speed-test", "speed_test"],
+  ["/tool/torch", "torch_interface"],
+  ["/tool/traceroute", "traceroute"],
+  ["/tool/wol", "wake_on_lan"],
+  ["/tr069-client/set", "update_tr069_client"],
+  ["/user-manager/router/monitor", "monitor_user_manager_router"],
+  ["/user/ssh-keys/import", "set_user_ssh_keys"],
+]);

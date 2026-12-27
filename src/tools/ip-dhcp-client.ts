@@ -1,4 +1,5 @@
 /** IPv4 DHCP client — `/ip dhcp-client` (get an address/gateway/DNS on an interface). */
+import { isRouterOS725OrLater } from "../core/routeros-v6";
 import { z } from "zod";
 import { routeDistance } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
@@ -90,6 +91,11 @@ export const ipDhcpClientTools: ToolModule = [
       comment: z.string().optional(),
     },
     async handler(a, ctx) {
+      if (
+        (a.host_name !== undefined || a.client_id !== undefined) &&
+        (await isRouterOS725OrLater(ctx))
+      )
+        return "Error: Use dhcp_options with configured DHCP options 12 and 61 instead of host_name or client_id.";
       ctx.info(`Adding DHCP client on ${a.interface}`);
       const cmd = new Cmd("/ip dhcp-client add")
         .set("interface", a.interface)
@@ -157,6 +163,11 @@ export const ipDhcpClientTools: ToolModule = [
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
+      if (
+        (a.host_name !== undefined || a.client_id !== undefined) &&
+        (await isRouterOS725OrLater(ctx))
+      )
+        return "Error: Use dhcp_options with configured DHCP options 12 and 61 instead of host_name or client_id.";
       ctx.info(`Updating DHCP client on ${a.interface}`);
       const base = `/ip dhcp-client set [find interface=${quoted(a.interface)}]`;
       const cmd = new Cmd(base)

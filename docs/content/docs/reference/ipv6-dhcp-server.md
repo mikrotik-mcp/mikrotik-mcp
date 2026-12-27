@@ -42,6 +42,7 @@ dhcp_option: list of custom DHCPv6 option names defined via add_ipv6_dhcp_option
 | `lease_time`             | No       | Lease duration e.g. '1d', '12h', '30m' `{"default":"3d","type":"string"}`    |
 | `binding_script`         | No       | `{"type":"string"}`                                                          |
 | `rapid_commit`           | No       | `{"type":"boolean"}`                                                         |
+| `dns_none`               | No       | `{"type":"boolean"}`                                                         |
 | `add_dns_entries`        | No       | RouterOS 7.25+ create AAAA DNS entries for client FQDNs `{"type":"boolean"}` |
 | `add_dns_entries_suffix` | No       | Suffix for dynamically created DHCPv6 DNS entries `{"type":"string"}`        |
 | `preference`             | No       | `{"type":"integer","minimum":0,"maximum":255}`                               |
@@ -95,21 +96,23 @@ Creates a static IPv6 DHCPv6 server binding (`/ipv6 dhcp-server binding add`) th
 Argument notes:
 duid: client DHCP Unique Identifier (required) — the binding matches on this.
 prefix: delegated prefix e.g. '2001:db8:1::/64'.
-address: specific IPv6 address to assign (alternative or complement to prefix).
+address: specific IPv6 address to assign (alternative to prefix).
 iaid: Identity Association ID.
 server: target DHCPv6 server name, or 'all' to match any server.
 life_time: RouterOS duration string e.g. '1d', '12h'.
 
-| Parameter   | Required | Definition                                                   |
-| ----------- | -------- | ------------------------------------------------------------ |
-| `address`   | No       | Assigned IPv6 address, if any `{"type":"string"}`            |
-| `prefix`    | No       | Delegated prefix, e.g. '2001:db8:1::/64' `{"type":"string"}` |
-| `duid`      | Yes      | Client DUID the binding matches `{"type":"string"}`          |
-| `iaid`      | No       | Identity Association ID `{"type":"string"}`                  |
-| `server`    | No       | DHCPv6 server name, or 'all' `{"type":"string"}`             |
-| `life_time` | No       | `{"type":"string"}`                                          |
-| `comment`   | No       | `{"type":"string"}`                                          |
-| `disabled`  | No       | `{"default":false,"type":"boolean"}`                         |
+| Parameter     | Required | Definition                                                   |
+| ------------- | -------- | ------------------------------------------------------------ |
+| `address`     | No       | Assigned IPv6 address, if any `{"type":"string"}`            |
+| `ia_type`     | No       | `{"type":"string","enum":["na","pd"]}`                       |
+| `prefix_pool` | No       | `{"type":"string","minLength":1}`                            |
+| `prefix`      | No       | Delegated prefix, e.g. '2001:db8:1::/64' `{"type":"string"}` |
+| `duid`        | Yes      | Client DUID the binding matches `{"type":"string"}`          |
+| `iaid`        | No       | Identity Association ID `{"type":"string"}`                  |
+| `server`      | No       | DHCPv6 server name, or 'all' `{"type":"string"}`             |
+| `life_time`   | No       | `{"type":"string"}`                                          |
+| `comment`     | No       | `{"type":"string"}`                                          |
+| `disabled`    | No       | `{"default":false,"type":"boolean"}`                         |
 
 ## list_ipv6_dhcp_bindings
 

@@ -29,6 +29,27 @@
       "type": "string",
       "enum": ["A", "AAAA", "MX", "NS"]
     },
+    "http_host": {
+      "type": "string",
+      "pattern": "^[^\\s/]+$"
+    },
+    "http_path": {
+      "type": "string",
+      "pattern": "^\\/[^\\s]*$"
+    },
+    "sni": {
+      "type": "string",
+      "pattern": "^[^\\s/:]+$"
+    },
+    "thr_fail_count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "thr_resolve_time": {
+      "type": "string",
+      "minLength": 1
+    },
     "http_codes": {
       "type": "string",
       "minLength": 1

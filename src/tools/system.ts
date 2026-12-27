@@ -16,6 +16,12 @@ import { looksLikeError, isEmpty, Cmd } from "../core/routeros";
 
 import { projectedRows } from "./_projected-rows";
 
+const powerResetMenu = z.enum([
+  "/system/resource/hardware/usb-power-reset",
+  "/system/resource/hardware/power-reset",
+  "/system/routerboard/usb/power-reset",
+]);
+
 const resourceCounts = {
   dns_entries: "/ip dns cache",
   ipv6_allocations: "/ipv6 pool used",
@@ -483,15 +489,12 @@ export const systemTools: ToolModule = [
   defineTool({
     name: "cycle_usb_bus_power",
 
-    title: "Power-cycle one USB bus",
+    title: "Power-cycle one hardware bus",
     annotations: DANGEROUS,
     description:
-      "Reset power to one selected USB bus on supported hardware. All attached storage and modems on the bus can lose power. Verify an independent management route and unmount disks first. Select the supported menu explicitly. No fallback or automatic retry.",
+      "Reset power to one selected bus on supported hardware. All attached storage and modems on the bus can lose power. Verify an independent management route and unmount disks first. Select the supported menu explicitly. No fallback or automatic retry.",
     inputSchema: {
-      menu: z.enum([
-        "/system/resource/hardware/usb-power-reset",
-        "/system/routerboard/usb/power-reset",
-      ]),
+      menu: powerResetMenu,
       bus: z.number().int().min(0).max(255),
       seconds: z.number().int().min(1).max(10),
       confirm_target: z
@@ -502,14 +505,11 @@ export const systemTools: ToolModule = [
     async handler(a, ctx) {
       if (!a.disks_safe || a.confirm_target !== [a.menu, a.bus, a.seconds].join(" "))
         return "Error: Confirm bus, duration and safe storage state.";
-      const path =
-        a.menu === "/system/resource/hardware/usb-power-reset"
-          ? "/system resource hardware usb-power-reset"
-          : "/system routerboard usb power-reset";
+      const path = `/${powerResetMenu.parse(a.menu).slice(1).replaceAll("/", " ")}`;
       const cmd = new Cmd(path).set("bus", a.bus).set("duration", `${a.seconds}s`);
       const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 20000 });
-      if (looksLikeError(result)) return "Error: USB power request rejected. Verify board and bus.";
-      return "Power cycle requested. Recheck USB devices before retrying.";
+      if (looksLikeError(result)) return "Error: Bus power request rejected. Verify board and bus.";
+      return "Power cycle requested. Recheck attached devices before retrying.";
     },
   }),
   defineTool({

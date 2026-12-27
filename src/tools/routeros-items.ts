@@ -1,6 +1,9 @@
+/** Fixed RouterOS table operations. No arbitrary menus, selectors or CLI fragments. */
 import {
+  snapshotCommands,
   serviceActions,
   itemActions,
+  itemSelector,
   removableMenus,
   counterMenus,
   allCounterMenus,
@@ -11,11 +14,10 @@ import {
 } from "../core/routeros-menus";
 import { redactSecrets } from "../utils";
 import { listItemIds } from "./_resolve-rule-id";
-/** Fixed RouterOS table operations. No arbitrary menus, selectors or CLI fragments. */
 import { z } from "zod";
 import { Cmd, looksLikeError } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
-import { READ, DANGEROUS, DESTRUCTIVE, defineTool } from "../core/registry";
+import { READ, WRITE, DANGEROUS, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import type { ToolContext } from "../core/context";
 
@@ -51,6 +53,7 @@ const monitorInput = {
   id: stableId.optional(),
 };
 const singletonMenus = new Set<string>([
+  "/interface/ethernet/switch/l3hw-settings/advanced",
   "/interface/ethernet/switch/l3hw-settings",
   "/interface/ethernet/switch/qos",
   "/ip/traffic-flow",
@@ -104,39 +107,17 @@ const serviceActionInput = {
     .optional()
     .describe("Repeat the exact operation after operator approval. Omit for a local preview."),
 };
-const snapshotCommands = {
-  "/disk/monitor-traffic": ["numbers", "once"],
-  "/disk/smart-info": ["numbers", "duration=2s"],
-  "/file/sync/monitor": ["numbers", "once"],
-  "/interface/bonding/monitor-slaves": ["bond", "duration=1s"],
-  "/caps-man/radio/hw-info": ["number", ""],
-  "/caps-man/interface/hw-info": ["interface", ""],
-  "/caps-man/interface/possible-channels": ["interface", ""],
-  "/interface/lte/show-capabilities": ["number", ""],
-  "/interface/ppp-client/info": ["number", "once proplist=manufacturer,model,revision"],
-  "/interface/lte/cell-monitor": ["number", "duration=3s proplist=band,rsrp,rsrq,rssi"],
-  "/interface/wireless/align/monitor": [
-    "interface",
-    "duration=3s proplist=avg-rxq,last-rx,last-tx,rxq,txq",
-  ],
-} as const;
 const snapshotInput = {
-  action: z.enum([
-    "/disk/monitor-traffic",
-    "/disk/smart-info",
-    "/file/sync/monitor",
-    "/interface/bonding/monitor-slaves",
-    "/caps-man/radio/hw-info",
-    "/caps-man/interface/hw-info",
-    "/caps-man/interface/possible-channels",
-    "/interface/lte/show-capabilities",
-    "/interface/ppp-client/info",
-    "/interface/lte/cell-monitor",
-    "/interface/wireless/align/monitor",
-  ]),
+  action: z.enum(
+    Object.keys(snapshotCommands) as [
+      keyof typeof snapshotCommands,
+      ...(keyof typeof snapshotCommands)[],
+    ],
+  ),
   id: stableId,
 };
 const hardwareCommands = {
+  "/system/ups/beep": ["number", ""],
   "/disk/blink": ["slots", "duration=5s"],
   "/disk/check": ["numbers", ""],
   "/disk/repair": ["numbers", ""],
@@ -149,18 +130,12 @@ const hardwareCommands = {
   "/interface/lte/firmware-upgrade": ["number", "upgrade=yes update-channel=stable"],
 } as const;
 const hardwareInput = {
-  action: z.enum([
-    "/disk/blink",
-    "/disk/check",
-    "/disk/repair",
-    "/disk/test",
-    "/system/ups/self-test",
-    "/system/ups/rtc",
-    "/interface/ethernet/cable-test",
-    "/caps-man/interface/reselect-channel",
-    "/interface/ppp-client/firmware-upgrade",
-    "/interface/lte/firmware-upgrade",
-  ]),
+  action: z.enum(
+    Object.keys(hardwareCommands) as [
+      keyof typeof hardwareCommands,
+      ...(keyof typeof hardwareCommands)[],
+    ],
+  ),
   id: stableId,
   confirm_target: z
     .string()
@@ -271,7 +246,209 @@ const linkCheckInput = {
   ]),
   authorized_network: z.literal(true),
 };
+const imageUpdateInput = { menu: z.enum(["/app", "/container"]), id: stableId };
+const wifiLogFilters = {
+  authorized_network: z.literal(true),
+  address: z.mac().optional(),
+  bssid: z.mac().optional(),
+  event: z.enum(["connected", "disconnected", "failed"]).optional(),
+  time: z.string().trim().min(1).max(32).optional(),
+  time_start: z.string().trim().min(1).max(40).optional(),
+  time_end: z.string().trim().min(1).max(40).optional(),
+};
+const dashboardInput = {
+  request: z.discriminatedUnion("action", [
+    z.strictObject({ action: z.literal("/system/dashboard/show") }),
+    z.strictObject({ action: z.literal("/interface/wifi/dashboard/show"), id: stableId }),
+    z.strictObject({
+      action: z.literal("/interface/wifi/dashboard/show-logs"),
+      id: stableId,
+      ...wifiLogFilters,
+    }),
+    z.strictObject({
+      action: z.literal("/interface/wifi/dashboard/show-clients"),
+      id: stableId,
+      ...wifiLogFilters,
+    }),
+    z.strictObject({ action: z.literal("/cmr/device/wifi-logs"), id: stableId, ...wifiLogFilters }),
+    z.strictObject({
+      action: z.literal("/cmr/upgrade/show-devices"),
+      id: stableId,
+      only_upgradable: z.boolean().optional(),
+    }),
+    z.strictObject({ action: z.literal("/cmr/upgrade/job/show-devices"), id: stableId }),
+    z.strictObject({
+      action: z.literal("/cmr/alert/show-devices"),
+      id: stableId,
+      on_only: z.boolean().optional(),
+    }),
+  ]),
+};
+
+const cmrInput = {
+  request: z.discriminatedUnion("action", [
+    z.strictObject({
+      action: z.enum(["/cmr/push-button", "/cmr/client/push-button"]),
+      interface: z.string().regex(/^[A-Za-z0-9._-]{1,63}$/),
+    }),
+    z.strictObject({
+      action: z.enum(["/cmr/layout/add-devices", "/cmr/layout/rebuild-links"]),
+      id: stableId,
+      device_id: stableId,
+    }),
+    z.strictObject({
+      action: z.enum(["/cmr/device/reboot", "/cmr/upgrade/job/run-next"]),
+      id: stableId,
+    }),
+    z.strictObject({
+      action: z.literal("/cmr/device/upgrade"),
+      id: stableId,
+      channel: z
+        .enum(["long-term", "stable", "testing", "development"])
+        .or(z.string().regex(/^7\.\d+(?:\.\d+)?$/))
+        .optional(),
+      schedule_time: z
+        .string()
+        .regex(/^(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:@(sun|mon|tue|wed|thu|fri|sat))?$/)
+        .optional(),
+      strategy: z.enum(["parallel", "sequential"]).optional(),
+      fail_policy: z.enum(["stop", "continue", "continue-order"]).optional(),
+      packages: z
+        .array(z.string().regex(/^[a-z0-9-]{1,64}$/))
+        .min(1)
+        .max(64)
+        .optional(),
+    }),
+  ]),
+  confirm_target: z
+    .string()
+    .optional()
+    .describe("Repeat the exact target from the preview after reviewing the operation."),
+};
+
 export const itemTools: ToolModule = [
+  defineTool({
+    name: "manage_cmr_operation",
+    title: "Pair through a physical button, edit a layout or maintain a CMR device",
+    annotations: DANGEROUS,
+    description:
+      "Use the CMR package to open physical pairing on one interface, add or relink one device on a layout, reboot or upgrade one device, or advance an upgrade job. A job may cover multiple devices. Review membership, backups and recovery before confirming. Omit confirm_target to preview. No scripts, passwords or bulk selectors.",
+    inputSchema: cmrInput,
+    async handler(input, ctx) {
+      const { request: r, confirm_target } = z.object(cmrInput).parse(input);
+      const cmd = new Cmd(cliMenu(r.action));
+      const target = [
+        r.action,
+        "id" in r ? r.id : r.interface,
+        "device_id" in r ? r.device_id : undefined,
+      ]
+        .filter(Boolean)
+        .join(" ");
+      if (confirm_target !== undefined && confirm_target !== target)
+        return "Error: Confirm the exact CMR target.";
+      if ("id" in r) {
+        const path = cliMenu(r.action.slice(0, r.action.lastIndexOf("/")));
+        if ((await countById(path, r.id, ctx)) !== 1) return "Error: Expected one CMR row.";
+        cmd.set(r.action === "/cmr/upgrade/job/run-next" ? "number" : "numbers", r.id);
+        if ("device_id" in r) {
+          if ((await countById("/cmr device", r.device_id, ctx)) !== 1)
+            return "Error: Expected one layout device.";
+          cmd.set("devices", r.device_id);
+        }
+        if (r.action === "/cmr/device/upgrade")
+          cmd
+            .opt("channel", r.channel)
+            .opt("schedule-time", r.schedule_time)
+            .opt("strategy", r.strategy)
+            .opt("fail-policy", r.fail_policy)
+            .opt("packages", r.packages?.join(","));
+      } else {
+        const check = new Cmd("/interface print count-only where").set("name", r.interface);
+        if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+          return "Error: Expected one named interface.";
+        cmd.set("interface", r.interface).raw("once");
+      }
+      if (!confirm_target) return `Preview only. ${cmd.build()}. Confirm ${target}`;
+      const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 30000 });
+      return looksLikeError(result)
+        ? "Error: CMR command rejected. Verify package, target and permissions."
+        : "Request accepted. Verify CMR status before retrying.";
+    },
+  }),
+  defineTool({
+    name: "read_routeros_dashboard",
+    title: "Read a RouterOS dashboard or CMR device list",
+    annotations: READ,
+    description:
+      "Read one system or Wi-Fi snapshot, Wi-Fi events or clients, or devices covered by one CMR alert, upgrade rule or job. Except for the system dashboard, supply a fresh stable ID of the Wi-Fi interface or CMR row. Wi-Fi logs and client statistics require authorized_network=true. CMR logs may include client addresses. Output is capped at 8192 characters.",
+    inputSchema: dashboardInput,
+    async handler(input, ctx) {
+      const { request: r } = z.object(dashboardInput).parse(input);
+      const cmd = new Cmd(cliMenu(r.action));
+      if ("id" in r) {
+        const wifi = r.action.startsWith("/interface/wifi/");
+        const path = wifi
+          ? "/interface wifi"
+          : cliMenu(r.action.slice(0, r.action.lastIndexOf("/")));
+        if ((await countById(path, r.id, ctx)) !== 1)
+          return "Error: Expected one dashboard target.";
+        cmd.set(
+          wifi ? "interface" : r.action === "/cmr/device/wifi-logs" ? "numbers" : "number",
+          r.id,
+        );
+      }
+      switch (r.action) {
+        case "/cmr/alert/show-devices":
+          cmd.bool("on-only", r.on_only);
+          break;
+        case "/cmr/upgrade/show-devices":
+          cmd.bool("only-upgradable", r.only_upgradable);
+          break;
+        case "/cmr/device/wifi-logs":
+        case "/interface/wifi/dashboard/show-logs":
+        case "/interface/wifi/dashboard/show-clients":
+          cmd
+            .opt("address", r.address)
+            .opt("bssid", r.bssid)
+            .opt("event", r.event)
+            .opt("time", r.time)
+            .opt("time-start", r.time_start)
+            .opt("time-end", r.time_end);
+          break;
+      }
+      if (r.action === "/interface/wifi/dashboard/show-clients")
+        cmd.set("proplist", "conn,disconn,fail");
+      if (r.action === "/interface/wifi/dashboard/show-logs")
+        cmd.set("proplist", "time,event,reason,signal,rx-bytes,tx-bytes");
+      if (r.action.endsWith("/show") || r.action === "/cmr/device/wifi-logs") cmd.raw("once");
+      else cmd.raw("without-paging");
+      const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 10000 });
+      return !raw.trim() || looksLikeError(raw)
+        ? "Error: Dashboard unavailable. Verify package and target."
+        : redactSecrets(raw).slice(0, 8192);
+    },
+  }),
+  defineTool({
+    name: "check_routeros_image_update",
+    title: "Check for an app or container update",
+    annotations: WRITE,
+    description:
+      "Ask the configured registry about one app or container by stable ID. Always validates the TLS certificate. Does not install or restart the image.",
+    inputSchema: imageUpdateInput,
+    async handler(input, ctx) {
+      const { menu, id } = z.object(imageUpdateInput).parse(input);
+      if ((await countById(menu, id, ctx)) !== 1) return "Error: Expected one app or container.";
+      const cmd = new Cmd(`${menu} check-update`)
+        .set(menu === "/app" ? "numbers" : "number", id)
+        .bool("check-certificate", true);
+      const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 30000 });
+      if (looksLikeError(raw))
+        return "Error: Update check rejected. Verify image source, version and registry trust.";
+      return raw.trim()
+        ? redactSecrets(raw).slice(0, 4096)
+        : "Update check requested. Refresh the image status.";
+    },
+  }),
   defineTool({
     name: "set_routeros_item_enabled",
 
@@ -315,7 +492,7 @@ export const itemTools: ToolModule = [
     title: "Read one RouterOS monitor snapshot",
     annotations: READ,
     description:
-      "Read one bounded monitor once sample. Omit id for /interface/ethernet/switch/l3hw-settings, /interface/ethernet/switch/qos, /ip/traffic-flow, /queue, /radius/incoming, /system/resource, /user-manager. For all other supported menus provide exactly one .id. For an OpenVPN client use monitor_ovpn_client.",
+      "Read one bounded monitor once sample. Omit id for /interface/ethernet/switch/l3hw-settings and its advanced submenu, /interface/ethernet/switch/qos, /ip/traffic-flow, /queue, /radius/incoming, /system/resource, /user-manager. For all other supported menus provide exactly one .id. For an OpenVPN client use monitor_ovpn_client.",
     inputSchema: monitorInput,
     async handler({ menu, id }, ctx) {
       const path = cliMenu(menu);
@@ -392,7 +569,7 @@ export const itemTools: ToolModule = [
     title: "Request one named RouterOS maintenance action",
     annotations: DANGEROUS,
     description:
-      "Operate on a single existing row. Supports fixed package, disk, wireless, certificate, access, DHCP, interface and routing actions. Actions may disrupt service, overwrite configuration or revoke access. Omit confirm_target to check the selected action and ID without executing the action. Verify the device and row before confirming. No bulk selectors.",
+      "Operate on a single existing row. Supports task termination, power-line pairing and reset, fixed CMR alert and upgrade operations, package, disk, wireless, certificate, access, DHCP, interface and routing actions. Actions may disrupt service, overwrite configuration or revoke access. Omit confirm_target to check the selected action and ID without executing the action. Verify the device and row before confirming. No bulk selectors.",
     inputSchema: itemActionInput,
     async handler(input, ctx) {
       const { action, id, confirm_target } = z.object(itemActionInput).parse(input);
@@ -404,7 +581,7 @@ export const itemTools: ToolModule = [
         return "Error: Expected one accessible row. Refresh the table.";
       if (confirm_target === undefined)
         return `Target present. No action performed. Review the effect before confirming ${target}.`;
-      const cmd = new Cmd(cliMenu(action)).set("numbers", id);
+      const cmd = new Cmd(cliMenu(action)).set(itemSelector(action), id);
       const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 30000 });
       if (looksLikeError(raw)) return "Error: RouterOS rejected the item action.";
       return `Request accepted for ${target}. Refresh the affected menu to verify completion. Do not retry an uncertain action automatically.`;
@@ -415,7 +592,7 @@ export const itemTools: ToolModule = [
     title: "Request a router-wide service operation",
     annotations: DANGEROUS,
     description:
-      "Run one fixed global operation for package sources, NTP, tracing, CRLs, MPLS, DNS, routing, proxy, TR-069, Dude database vacuum, User Manager, Netinstall or IoT (including Wiliot). Local package downloads exclude beta and never request a reboot. No filters. Clear, flush and reset can discard all entries or settings. Tracing may collect sensitive diagnostics until stopped. Review service impact and backup first. Omit confirm_action for preview.",
+      "Run one fixed global operation for EasyMesh pairing, switch QoS counters, CMR, app certificates, application traffic counters, fan detection, package sources, NTP, tracing, CRLs, MPLS, DNS, routing, proxy, TR-069, Dude database vacuum, User Manager, Netinstall or IoT (including Wiliot). Local package downloads exclude beta and never request a reboot. No filters. Clear, flush and reset can discard all entries or settings. Tracing may collect sensitive diagnostics until stopped. Review service impact and backup first. Omit confirm_action for preview.",
     inputSchema: serviceActionInput,
     async handler(input, ctx) {
       const { action, confirm_action } = z.object(serviceActionInput).parse(input);
@@ -439,7 +616,7 @@ export const itemTools: ToolModule = [
     title: "Read one device diagnostic sample",
     annotations: READ,
     description:
-      "Read bounded disk traffic or SMART, file sync status, bonding slave status, CAPsMAN hardware or available channels, LTE capabilities or signal levels, wireless alignment quality or PPP modem model. Use a fresh .id from the corresponding menu. No modem commands or scans. May require specific drivers.",
+      "Read one bounded CMR device dashboard or traffic sample, Wi-Fi meshpoint paths, disk traffic or SMART, file sync status, bonding slave status, CAPsMAN hardware or available channels, LTE capabilities or signal levels, wireless alignment quality or PPP modem model. Use a fresh .id from the corresponding menu. No modem commands or scans. May require specific drivers.",
     inputSchema: snapshotInput,
     async handler(input, ctx) {
       const { action, id } = z.object(snapshotInput).parse(input);

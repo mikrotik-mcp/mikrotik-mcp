@@ -92,6 +92,8 @@ export const switchPortTools: ToolModule = [
     inputSchema: {
       unset: unsetProperties,
       port_id: z.string().describe("Port name (e.g. 'ether1') or RouterOS '.id'"),
+      ingress_rate: z.string().trim().min(1).optional(),
+      egress_rate: z.string().trim().min(1).optional(),
       default_vlan_id: z.string().optional().describe("PVID: 'auto', 'none', or a VLAN id number"),
       vlan_mode: VlanMode.optional(),
       vlan_header: VlanHeader.optional(),
@@ -105,6 +107,8 @@ export const switchPortTools: ToolModule = [
       const base = `/interface ethernet switch port set [find ${selector}]`;
       const cmd = new Cmd(base)
         .opt("default-vlan-id", a.default_vlan_id)
+        .opt("ingress-rate", a.ingress_rate)
+        .opt("egress-rate", a.egress_rate)
         .opt("vlan-mode", a.vlan_mode)
         .opt("vlan-header", a.vlan_header)
         .bool("force-vlan-id", a.force_vlan_id);

@@ -1,3 +1,4 @@
+/** ZeroTier SD-WAN — `/zerotier` & `/zerotier interface` & `/zerotier controller`. */
 import { rowOperation } from "./_row-operation";
 import {
   DANGEROUS,
@@ -7,7 +8,6 @@ import {
   WRITE_IDEMPOTENT,
   defineTool,
 } from "../core/registry";
-/** ZeroTier SD-WAN — `/zerotier` & `/zerotier interface` & `/zerotier controller`. */
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
@@ -48,7 +48,7 @@ export const zerotierTools: ToolModule = [
     annotations: WRITE_IDEMPOTENT,
     description:
       "Enables/disables or tunes a ZeroTier instance (`/zerotier set [find name=...]`) — e.g. " +
-      "enable `zt1`, set `port`, `identity`, `route_distance`, or `interfaces`. Supports `unset`.",
+      "enable `zt1`, set `port`, `route_distance`, or `interfaces`. Supports `unset`.",
     inputSchema: {
       name: z.string().default("zt1").describe("ZeroTier instance name (default: 'zt1')"),
       port: portNumber().optional().describe("UDP port (default 9993)"),

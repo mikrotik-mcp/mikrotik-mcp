@@ -79,7 +79,7 @@ test.each([
     expect(result).toContain("visible");
     expect(result).not.toContain("private-value");
     expect(command.mock.calls[0]?.[0]).toContain(
-      `proplist=${inventoryFields[menu as keyof typeof inventoryFields]} from=$page`,
+      `proplist=${inventoryFields[menu as keyof typeof inventoryFields]} ${menu === "/routing/stats/pcap" ? "where .id in $page" : "from=$page"}`,
     );
   },
 );
@@ -168,6 +168,7 @@ test("proxy cache pages select the requested IDs and omit cached URIs", async ()
 test.each([
   ["/routing/route", "dst-address", "192.0.2.0/24"],
   ["/routing/stats/memory", "name", "Forwarding path"],
+  ["/routing/stats/pcap", "protocol", "tcp"],
   ["/tool/traffic-generator/stats/latency-distribution", "latency", "16.0ns-32.0ns"],
 ])("pages %s by ID because CHR rejects or interrupts from=", async (menu, field, value) => {
   const row = { ".id": "*1", [field]: value };

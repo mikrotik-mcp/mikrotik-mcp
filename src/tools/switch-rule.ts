@@ -1,6 +1,6 @@
+/** Switch chip ACL/redirect rules — `/interface ethernet switch rule`. */
 import { stableId, moveBefore } from "./routeros-items";
 import { rowOperation } from "./_row-operation";
-/** Switch chip ACL/redirect rules — `/interface ethernet switch rule`. */
 import { unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
@@ -403,6 +403,7 @@ export const switchRuleTools: ToolModule = [
       mirror: z.boolean().optional(),
       copy_to_cpu: z.boolean().optional(),
       redirect_to_cpu: z.boolean().optional(),
+      share_vlan_learned: z.boolean().optional(),
     },
     required: ["switch", "ports", "mac_address"],
   }),

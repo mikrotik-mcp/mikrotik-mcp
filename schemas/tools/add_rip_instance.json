@@ -7,6 +7,26 @@
       "type": "string",
       "description": "Unique instance name"
     },
+    "afi": {
+      "type": "string",
+      "enum": ["ip", "ipv6"]
+    },
+    "route_timeout": {
+      "type": "string",
+      "minLength": 1
+    },
+    "route_gc_timeout": {
+      "type": "string",
+      "minLength": 1
+    },
+    "update_interval": {
+      "type": "string",
+      "minLength": 1
+    },
+    "out_filter_select": {
+      "type": "string",
+      "minLength": 1
+    },
     "router_id": {
       "description": "IPv4 address, 'main', or a /routing id name",
       "type": "string"

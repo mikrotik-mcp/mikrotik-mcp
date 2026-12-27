@@ -1,5 +1,5 @@
 /**
- * Literal per-operation properties from RouterOS 7.25.3 /console/inspect
+ * Literal per-operation properties from the RouterOS 7.26 CLI reference and 7.25.3 / 7.26rc4 /console/inspect
  * (base and extra packages). Keep selectors and executable hooks out of the
  * property lists. Only arguments whose complete choices are yes/no go in switches.
  */
@@ -10,13 +10,36 @@ export interface FieldList {
 export type FieldMap = Readonly<Record<string, FieldList>>;
 
 export const globalSetFields: FieldMap = {
+  "/cmr": {
+    values:
+      "apptraffic-devices auto-labels controller-addresses local-id packages-cache-limit packages-cache-type packages-directory pairing-requirement upgrade-check-interval",
+    switches: "enabled fetch-comments track-topology",
+  },
+  "/cmr/client": {
+    values: "controller-addresses local-id pairing-requirement peer-id vrf",
+    switches: "enabled",
+  },
+  "/interface/wifi/dashboard/settings": { values: "wifi-log-bytes wifi-log-time" },
+  "/interface/wifi/easymesh": {
+    values: "bhaul-configuration bridge fhaul-configurations role",
+    switches: "dpp-onboarding enabled",
+  },
+  "/system/dashboard/settings": { values: "uplink-interfaces" },
+  "/tool/apptraffic": { switches: "enabled" },
+  "/routing/settings": {
+    values:
+      "check-gateway-ping-count check-gateway-ping-interval check-gateway-ping-timeout connected-in-chain dynamic-in-chain policy-rules",
+    switches: "single-process",
+  },
+  "/ip/cloud/back-to-home-file/settings": { values: "prefer-relay-code" },
+  "/system/package/update": { values: "vrf ip-version" },
   "/interface/wireless/sniffer": {
     values: "channel-time memory-limit",
     switches: "receive-errors",
   },
   "/interface/wireless/snooper": {
     values: "channel-time",
-    switches: "receive-errors",
+    switches: "multiple-channels receive-errors",
   },
   "/tool/netinstall/settings": {
     values: "cache-directory",
@@ -32,12 +55,9 @@ export const globalSetFields: FieldMap = {
     values: "ca-certificate certificate package-path upgrade-policy",
     switches: "enabled require-peer-certificate",
   },
-  "/console/settings": {
-    values: "tab-width",
-    switches: "sanitize-names",
-  },
+  "/console/settings": { values: "tab-width", switches: "log-script-errors sanitize-names" },
   "/disk/settings": {
-    values: "auto-media-interface auto-smb-user",
+    values: "auto-media-interface auto-smb-user default-mount-point-template",
     switches: "auto-media-sharing auto-smb-sharing",
   },
   "/file/rsync-daemon": {
@@ -59,7 +79,7 @@ export const globalSetFields: FieldMap = {
     switches: "enabled require-peer-certificate",
   },
   "/interface/wifi/radio/settings": {
-    values: "wifi-band",
+    values: "default-country wifi-band",
     switches: "external-antenna",
   },
   "/interface/wireless/align": {
@@ -105,7 +125,7 @@ export const globalSetFields: FieldMap = {
   },
   "/ip/traffic-flow/ipfix": {
     switches:
-      "bytes dst-address dst-address-mask dst-mac-address dst-port first-forwarded gateway icmp-code icmp-type igmp-type in-interface ip-header-length ip-total-length ipv6-flow-label is-multicast last-forwarded nat-dst-address nat-dst-port nat-events nat-src-address nat-src-port out-interface packets protocol src-address src-address-mask src-mac-address src-port sys-init-time tcp-ack-num tcp-flags tcp-seq-num tcp-window-size tos ttl udp-length",
+      "bytes dst-address dst-address-mask dst-mac-address dst-port first-forwarded gateway icmp-code icmp-type igmp-type in-interface ip-header-length ip-total-length ipv6-flow-label is-multicast last-forwarded nat-dst-address nat-dst-address6 nat-dst-port nat-events nat-src-address nat-src-address6 nat-src-port out-interface packets protocol src-address src-address-mask src-mac-address src-port sys-init-time tcp-ack-num tcp-flags tcp-seq-num tcp-window-size tos ttl udp-length",
   },
   "/ip/upnp": {
     switches: "allow-disable-external-interface enabled show-dummy-rule",
@@ -158,6 +178,75 @@ export const globalSetFields: FieldMap = {
 };
 
 export const rowSetFields: FieldMap = {
+  "/cmr/alert": {
+    values:
+      "action.log action.log-prefix action.log-topics category comment cpu-above cpu-below disconnected-more-than hdd-above hdd-below health-above health-below health-value interface-change interface-type labels log-regex log-topics mem-above mem-below name severity upgrade-done upgrade-job-done",
+    switches:
+      "connected disabled rebooted reset-on-disconnect unpaired-device-connected upgrade-available",
+  },
+  "/cmr/device": { values: "comment identity ids labels pairing-requirement port-labels" },
+  "/cmr/layout": { values: "comment file name scale" },
+  "/cmr/layout/node": { values: "comment device layout name target-layout x y" },
+  "/cmr/layout/link": { values: "comment layout node1 node2" },
+  "/cmr/upgrade": {
+    values: "channel comment fail-policy labels name order schedule-time strategy",
+    switches: "disabled",
+  },
+  "/cmr/vlan": { values: "comment labels port-labels role vlan-ids", switches: "disabled" },
+  "/cmr/wifi": {
+    values:
+      "beacon-interval comment dtim-period hw-protection-mode labels max-clients mode multicast-enhance qos-classifier security.authentication-types security.beacon-protection security.connect-group security.connect-priority security.dh-groups security.eap-certificate-mode security.eap-methods security.eap-tls-certificate security.encryption security.ft-mobility-domain security.ft-nas-identifier security.ft-r0-key-lifetime security.ft-reassociation-deadline security.group-encryption security.group-key-update security.management-encryption security.management-protection security.owe-transition-interface security.sae-anti-clogging-threshold security.sae-max-failure-rate security.sae-pwe security.wps ssid vlan-id",
+    switches:
+      "disabled hide-ssid mlo security.disable-pmkid security.eap-accounting security.ft security.ft-over-ds security.ft-preserve-vlanid station-roaming",
+  },
+  "/cmr/wifi/radio": {
+    values:
+      "channel.band channel.frequency channel.reselect-interval channel.reselect-time channel.secondary-frequency channel.skip-dfs-channels channel.width comment configuration.antenna-gain configuration.chains configuration.country configuration.distance configuration.installation configuration.tx-chains configuration.tx-power labels security.authentication-types",
+    switches: "channel.afc channel.deprioritize-unii-3-4 channel.preamble-puncturing disabled",
+  },
+  "/routing/gmp": { values: "comment exclude groups interfaces sources", switches: "disabled" },
+  "/routing/igmp-proxy/mfc": {
+    values: "downstream-interfaces group source upstream-interface",
+    switches: "disabled",
+  },
+  "/ip/media": {
+    values: "allowed-hostname allowed-ip friendly-name interface path",
+    switches: "disabled",
+  },
+  "/interface/6to4": {
+    values: "comment dont-fragment dscp keepalive local-address mtu name remote-address",
+    switches: "clamp-tcp-mss disabled",
+  },
+  "/interface/gre6": {
+    values: "comment dscp keepalive local-address mtu name remote-address",
+    switches: "clamp-tcp-mss disabled dont-fragment",
+  },
+  "/interface/eoipv6": {
+    values:
+      "arp arp-timeout comment dscp keepalive local-address loop-protect loop-protect-disable-time loop-protect-send-interval mac-address mtu name remote-address tunnel-id",
+    switches: "arp-accept clamp-tcp-mss disabled dont-fragment",
+  },
+  "/interface/ipipv6": {
+    values: "comment dscp keepalive local-address mtu name remote-address",
+    switches: "clamp-tcp-mss disabled dont-fragment",
+  },
+  "/routing/pimsm/static-rp": { values: "address comment group instance", switches: "disabled" },
+  "/user-manager/limitation": {
+    values:
+      "comment download-limit name rate-limit-burst-rx rate-limit-burst-threshold-rx rate-limit-burst-threshold-tx rate-limit-burst-time-rx rate-limit-burst-time-tx rate-limit-burst-tx rate-limit-min-rx rate-limit-min-tx rate-limit-priority rate-limit-rx rate-limit-tx reset-counters-interval reset-counters-start-time transfer-limit upload-limit uptime-limit",
+  },
+  "/user-manager/profile": {
+    values: "comment name name-for-users override-shared-users price starts-when validity",
+  },
+  "/user-manager/router": {
+    values: "address coa-port comment name protocol",
+    switches: "disabled",
+  },
+  "/system/resource/irq": { values: "cpu" },
+  "/zerotier/controller": {
+    values: "comment instance ip-range ip6-range mtu multicast-limit name network routes",
+    switches: "broadcast disabled ip6-6plane ip6-rfc4193 private",
+  },
   "/zerotier/peer/hint": { values: "addresses", switches: "disabled" },
   // Restricted metadata and non-secret settings. No packet data or credential changes.
 
@@ -208,7 +297,7 @@ export const rowSetFields: FieldMap = {
     values: "user-message",
   },
   "/iot/modbus/security-rules": {
-    values: "comment ip-range",
+    values: "allowed-function-codes comment ip-range",
     switches: "disabled",
   },
   "/tool/netinstall": {
@@ -383,7 +472,7 @@ export const rowSetFields: FieldMap = {
     values:
       "bridge comment edge frame-types horizon interface internal-path-cost learn multicast-router mvrp-applicant-state mvrp-registrar-state path-cost point-to-point priority pvid",
     switches:
-      "auto-isolate bpdu-guard broadcast-flood disabled fast-leave hw ingress-filtering restricted-role restricted-tcn tag-stacking trusted trusted-arp trusted-dhcpv6 trusted-ra unknown-multicast-flood unknown-unicast-flood",
+      "auto-isolate bpdu-guard broadcast-flood disabled fast-leave hw ingress-filtering restricted-role restricted-tcn tag-stacking trusted trusted-arp trusted-dhcpv6 trusted-ipsg trusted-ra unknown-multicast-flood unknown-unicast-flood",
   },
   "/interface/bridge/port/mst-override": {
     values: "comment identifier interface internal-path-cost priority",
@@ -400,7 +489,8 @@ export const rowSetFields: FieldMap = {
       "arp-accept auto-negotiation disable-running-check disabled mdix-enable sfp-ignore-rx-los",
   },
   "/interface/ethernet/pon": {
-    values: "name olt-max-mtu status",
+    values: "equipment-id hw-version name omcc-version sw-version vendor-id",
+    switches: "disabled",
   },
   "/interface/l2tp-client": {
     values:
@@ -500,7 +590,7 @@ export const rowSetFields: FieldMap = {
   },
   "/interface/wifi/access-list": {
     values:
-      "action allow-signal-out-of-range comment days interface mac-address mac-address-mask signal-range ssid-regexp time vlan-id",
+      "action allow-signal-out-of-range comment days interface mac-address mac-address-mask multi-passphrase-group signal-range ssid-regexp time vlan-id",
     switches: "client-isolation disabled radius-accounting",
   },
   "/interface/wifi/channel": {
@@ -510,13 +600,13 @@ export const rowSetFields: FieldMap = {
   },
   "/interface/wifi/configuration": {
     values:
-      "aaa aaa.called-format aaa.calling-format aaa.interim-update aaa.mac-caching aaa.nas-identifier aaa.username-format antenna-gain beacon-interval chains channel channel.band channel.frequency channel.reselect-interval channel.reselect-time channel.secondary-frequency channel.skip-dfs-channels channel.width comment country datapath datapath.bridge datapath.bridge-cost datapath.bridge-horizon datapath.interface-list datapath.openflow-switch datapath.traffic-processing datapath.vlan-id distance dtim-period hw-protection-mode installation interworking interworking.3gpp-info interworking.3gpp-info-raw interworking.authentication-types interworking.connection-capabilities interworking.domain-names interworking.hessid interworking.ipv4-availability interworking.ipv6-availability interworking.network-type interworking.operational-classes interworking.operator-names interworking.realms interworking.realms-raw interworking.roaming-ois interworking.venue interworking.venue-names interworking.wan-downlink interworking.wan-downlink-load interworking.wan-measurement-duration interworking.wan-status interworking.wan-uplink interworking.wan-uplink-load manager max-clients mode multicast-enhance name qos-classifier security security.authentication-types security.beacon-protection security.connect-group security.connect-priority security.dh-groups security.eap-anonymous-identity security.eap-certificate-mode security.eap-methods security.eap-tls-certificate security.eap-username security.encryption security.ft-mobility-domain security.ft-nas-identifier security.ft-r0-key-lifetime security.ft-reassociation-deadline security.group-encryption security.group-key-update security.management-encryption security.management-protection security.owe-transition-interface security.sae-anti-clogging-threshold security.sae-max-failure-rate security.sae-pwe security.wps ssid steering steering.neighbor-group steering.transition-request-count steering.transition-request-period steering.transition-threshold steering.transition-threshold-time steering.transition-time tx-chains tx-power",
+      "aaa aaa.called-format aaa.calling-format aaa.interim-update aaa.mac-caching aaa.nas-identifier aaa.username-format antenna-gain beacon-interval chains channel channel.band channel.frequency channel.reselect-interval channel.reselect-time channel.secondary-frequency channel.skip-dfs-channels channel.width comment country datapath datapath.batman-adv datapath.bridge datapath.bridge-cost datapath.bridge-horizon datapath.interface-list datapath.openflow-switch datapath.traffic-processing datapath.vlan-id distance dtim-period hw-protection-mode installation interworking interworking.3gpp-info interworking.3gpp-info-raw interworking.authentication-types interworking.connection-capabilities interworking.domain-names interworking.hessid interworking.ipv4-availability interworking.ipv6-availability interworking.network-type interworking.operational-classes interworking.operator-names interworking.realms interworking.realms-raw interworking.roaming-ois interworking.venue interworking.venue-names interworking.wan-downlink interworking.wan-downlink-load interworking.wan-measurement-duration interworking.wan-status interworking.wan-uplink interworking.wan-uplink-load manager max-clients mode multicast-enhance name qos-classifier security security.authentication-types security.beacon-protection security.connect-group security.connect-priority security.dh-groups security.eap-anonymous-identity security.eap-certificate-mode security.eap-methods security.eap-tls-certificate security.eap-username security.encryption security.ft-mobility-domain security.ft-nas-identifier security.ft-r0-key-lifetime security.ft-reassociation-deadline security.group-encryption security.group-key-update security.management-encryption security.management-protection security.owe-transition-interface security.sae-anti-clogging-threshold security.sae-max-failure-rate security.sae-pwe security.wps ssid steering steering.neighbor-group steering.transition-request-count steering.transition-request-period steering.transition-threshold steering.transition-threshold-time steering.transition-time tx-chains tx-power",
     switches:
       "channel.afc channel.deprioritize-unii-3-4 channel.preamble-puncturing datapath.client-isolation disabled hide-ssid interworking.esr interworking.hotspot20 interworking.hotspot20-dgaf interworking.internet interworking.uesa interworking.wan-at-capacity interworking.wan-symmetric security.disable-pmkid security.eap-accounting security.ft security.ft-over-ds security.ft-preserve-vlanid station-roaming steering.2g-probe-delay steering.rrm steering.wnm",
   },
   "/interface/wifi/datapath": {
     values:
-      "bridge bridge-cost bridge-horizon comment interface-list name openflow-switch traffic-processing vlan-id",
+      "batman-adv bridge bridge-cost bridge-horizon comment interface-list name openflow-switch traffic-processing vlan-id",
     switches: "client-isolation disabled",
   },
   "/interface/wifi/interworking": {
@@ -526,7 +616,7 @@ export const rowSetFields: FieldMap = {
   },
   "/interface/wifi/network": {
     values:
-      "aaa.called-format aaa.calling-format aaa.interim-update aaa.mac-caching aaa.nas-identifier aaa.username-format beacon-interval comment datapath.bridge datapath.bridge-cost datapath.bridge-horizon datapath.interface-list datapath.openflow-switch datapath.traffic-processing datapath.vlan-id dtim-period hw-protection-mode interworking.3gpp-info interworking.3gpp-info-raw interworking.authentication-types interworking.connection-capabilities interworking.domain-names interworking.hessid interworking.ipv4-availability interworking.ipv6-availability interworking.network-type interworking.operational-classes interworking.operator-names interworking.realms interworking.realms-raw interworking.roaming-ois interworking.venue interworking.venue-names interworking.wan-downlink interworking.wan-downlink-load interworking.wan-measurement-duration interworking.wan-status interworking.wan-uplink interworking.wan-uplink-load labels max-clients mode multicast-enhance qos-classifier security.authentication-types security.beacon-protection security.connect-group security.connect-priority security.dh-groups security.eap-anonymous-identity security.eap-certificate-mode security.eap-methods security.eap-tls-certificate security.eap-username security.encryption security.ft-mobility-domain security.ft-nas-identifier security.ft-r0-key-lifetime security.ft-reassociation-deadline security.group-encryption security.group-key-update security.management-encryption security.management-protection security.owe-transition-interface security.sae-anti-clogging-threshold security.sae-max-failure-rate security.sae-pwe security.wps ssid steering.neighbor-group steering.transition-request-count steering.transition-request-period steering.transition-threshold steering.transition-threshold-time steering.transition-time",
+      "aaa.called-format aaa.calling-format aaa.interim-update aaa.mac-caching aaa.nas-identifier aaa.username-format beacon-interval comment datapath.batman-adv datapath.bridge datapath.bridge-cost datapath.bridge-horizon datapath.interface-list datapath.openflow-switch datapath.traffic-processing datapath.vlan-id dtim-period hw-protection-mode interworking.3gpp-info interworking.3gpp-info-raw interworking.authentication-types interworking.connection-capabilities interworking.domain-names interworking.hessid interworking.ipv4-availability interworking.ipv6-availability interworking.network-type interworking.operational-classes interworking.operator-names interworking.realms interworking.realms-raw interworking.roaming-ois interworking.venue interworking.venue-names interworking.wan-downlink interworking.wan-downlink-load interworking.wan-measurement-duration interworking.wan-status interworking.wan-uplink interworking.wan-uplink-load labels max-clients mode multicast-enhance qos-classifier security.authentication-types security.beacon-protection security.connect-group security.connect-priority security.dh-groups security.eap-anonymous-identity security.eap-certificate-mode security.eap-methods security.eap-tls-certificate security.eap-username security.encryption security.ft-mobility-domain security.ft-nas-identifier security.ft-r0-key-lifetime security.ft-reassociation-deadline security.group-encryption security.group-key-update security.management-encryption security.management-protection security.owe-transition-interface security.sae-anti-clogging-threshold security.sae-max-failure-rate security.sae-pwe security.wps ssid steering.neighbor-group steering.transition-request-count steering.transition-request-period steering.transition-threshold steering.transition-threshold-time steering.transition-time",
     switches:
       "datapath.client-isolation disabled hide-ssid interworking.esr interworking.hotspot20 interworking.hotspot20-dgaf interworking.internet interworking.uesa interworking.wan-at-capacity interworking.wan-symmetric mlo security.disable-pmkid security.eap-accounting security.ft security.ft-over-ds security.ft-preserve-vlanid station-roaming steering.2g-probe-delay steering.rrm steering.wnm",
   },
@@ -542,7 +632,7 @@ export const rowSetFields: FieldMap = {
   },
   "/interface/wifi/security": {
     values:
-      "authentication-types beacon-protection comment connect-group connect-priority dh-groups eap-anonymous-identity eap-certificate-mode eap-methods eap-tls-certificate eap-username encryption ft-mobility-domain ft-nas-identifier ft-r0-key-lifetime ft-reassociation-deadline group-encryption group-key-update management-encryption management-protection name owe-transition-interface sae-anti-clogging-threshold sae-max-failure-rate sae-pwe wps",
+      "authentication-types beacon-protection comment connect-group connect-priority dh-groups eap-anonymous-identity eap-certificate-mode eap-methods eap-tls-certificate eap-username encryption ft-mobility-domain ft-nas-identifier ft-r0-key-lifetime ft-reassociation-deadline group-encryption group-key-update management-encryption management-protection multi-passphrase-group name owe-transition-interface sae-anti-clogging-threshold sae-max-failure-rate sae-pwe wps",
     switches: "disable-pmkid disabled eap-accounting ft ft-over-ds ft-preserve-vlanid",
   },
   "/interface/wifi/steering": {
@@ -618,7 +708,7 @@ export const rowSetFields: FieldMap = {
   },
   "/iot/lora": {
     values:
-      "alt antenna antenna-gain channel-plan forward gateway-id lat listen-time long name network rssi-threshold servers tx-immediate-delay-us",
+      "alt antenna antenna-gain channel-plan forward ftime-mode gateway-id lat listen-time long name network rssi-threshold servers tx-immediate-delay-us",
     switches: "disabled lbt-enabled",
   },
   "/iot/lora/channels": {
@@ -671,8 +761,8 @@ export const rowSetFields: FieldMap = {
   },
   "/ip/dhcp-server/network": {
     values:
-      "address boot-file-name caps-manager comment dhcp-option dhcp-option-set dns-server domain gateway netmask next-server ntp-server wins-server",
-    switches: "dns-none ntp-none",
+      "address boot-file-name caps-manager cmr-server comment dhcp-option dhcp-option-set dns-server domain gateway netmask next-server ntp-server wins-server",
+    switches: "cmr-none dns-none ntp-none",
   },
   "/ip/dhcp-server/option": {
     values: "code comment name value",
@@ -737,7 +827,7 @@ export const rowSetFields: FieldMap = {
   },
   "/ip/ipsec/mode-config": {
     values:
-      "address address-pool address-prefix-length connection-mark name split-dns split-include src-address-list static-dns use-responder-dns",
+      "address address-pool address-prefix-length address6 address6-pool connection-mark name split-dns split-include src-address-list static-dns use-responder-dns",
     switches: "responder system-dns",
   },
   "/ip/ipsec/policy/group": {
@@ -829,7 +919,7 @@ export const rowSetFields: FieldMap = {
     values:
       "add-dns-entries-suffix address-lists address-pool comment dhcp-option insert-queue-before interface lease-time name parent-queue preference prefix-pool route-distance use-radius",
     switches:
-      "add-dns-entries allow-dual-stack-queue disabled ignore-ia-na-bindings rapid-commit use-reconfigure",
+      "add-dns-entries allow-dual-stack-queue disabled dns-none ignore-ia-na-bindings rapid-commit use-reconfigure",
   },
   "/ipv6/dhcp-server/binding": {
     values:
@@ -1059,11 +1149,33 @@ export const rowSetFields: FieldMap = {
     values: "comment from-time limitation profile till-time weekdays",
   },
   "/user-manager/user/group": {
-    values: "attributes comment inner-auths name outer-auths",
+    values:
+      "allowed-auth-methods attributes comment inner-auths name offered-eap-methods outer-auths",
   },
 };
 
 export const rowAddFields: FieldMap = {
+  "/cmr/alert": rowSetFields["/cmr/alert"]!,
+  "/cmr/device": rowSetFields["/cmr/device"]!,
+  "/cmr/layout": rowSetFields["/cmr/layout"]!,
+  "/cmr/layout/node": rowSetFields["/cmr/layout/node"]!,
+  "/cmr/layout/link": rowSetFields["/cmr/layout/link"]!,
+  "/cmr/upgrade": rowSetFields["/cmr/upgrade"]!,
+  "/cmr/vlan": rowSetFields["/cmr/vlan"]!,
+  "/cmr/wifi": rowSetFields["/cmr/wifi"]!,
+  "/cmr/wifi/radio": rowSetFields["/cmr/wifi/radio"]!,
+  "/routing/gmp": rowSetFields["/routing/gmp"]!,
+  "/routing/igmp-proxy/mfc": rowSetFields["/routing/igmp-proxy/mfc"]!,
+  "/ip/media": rowSetFields["/ip/media"]!,
+  "/interface/lte": {
+    values:
+      "apn-profile apn-profiles band comment master mtu name network-mode nr-band operator sms-protocol",
+    switches: "allow-roaming disabled sms-read",
+  },
+  "/ip/proxy/access": {
+    values: "action comment dst-address dst-host dst-port local-port method path src-address",
+    switches: "disabled",
+  },
   "/interface/macsec/profile": {
     values: "name ciphers server-priority",
   },
@@ -1274,13 +1386,13 @@ export const rowAddFields: FieldMap = {
   },
   "/interface/wifi/configuration": {
     values:
-      "aaa aaa.called-format aaa.calling-format aaa.interim-update aaa.mac-caching aaa.nas-identifier aaa.username-format antenna-gain beacon-interval chains channel channel.band channel.frequency channel.reselect-interval channel.reselect-time channel.secondary-frequency channel.skip-dfs-channels channel.width comment country datapath datapath.bridge datapath.bridge-cost datapath.bridge-horizon datapath.interface-list datapath.openflow-switch datapath.traffic-processing datapath.vlan-id distance dtim-period hw-protection-mode installation interworking interworking.3gpp-info interworking.3gpp-info-raw interworking.authentication-types interworking.connection-capabilities interworking.domain-names interworking.hessid interworking.ipv4-availability interworking.ipv6-availability interworking.network-type interworking.operational-classes interworking.operator-names interworking.realms interworking.realms-raw interworking.roaming-ois interworking.venue interworking.venue-names interworking.wan-downlink interworking.wan-downlink-load interworking.wan-measurement-duration interworking.wan-status interworking.wan-uplink interworking.wan-uplink-load manager max-clients mode multicast-enhance name qos-classifier security security.authentication-types security.beacon-protection security.connect-group security.connect-priority security.dh-groups security.eap-anonymous-identity security.eap-certificate-mode security.eap-methods security.eap-tls-certificate security.eap-username security.encryption security.ft-mobility-domain security.ft-nas-identifier security.ft-r0-key-lifetime security.ft-reassociation-deadline security.group-encryption security.group-key-update security.management-encryption security.management-protection security.owe-transition-interface security.sae-anti-clogging-threshold security.sae-max-failure-rate security.sae-pwe security.wps ssid steering steering.neighbor-group steering.transition-request-count steering.transition-request-period steering.transition-threshold steering.transition-threshold-time steering.transition-time tx-chains tx-power",
+      "aaa aaa.called-format aaa.calling-format aaa.interim-update aaa.mac-caching aaa.nas-identifier aaa.username-format antenna-gain beacon-interval chains channel channel.band channel.frequency channel.reselect-interval channel.reselect-time channel.secondary-frequency channel.skip-dfs-channels channel.width comment country datapath datapath.batman-adv datapath.bridge datapath.bridge-cost datapath.bridge-horizon datapath.interface-list datapath.openflow-switch datapath.traffic-processing datapath.vlan-id distance dtim-period hw-protection-mode installation interworking interworking.3gpp-info interworking.3gpp-info-raw interworking.authentication-types interworking.connection-capabilities interworking.domain-names interworking.hessid interworking.ipv4-availability interworking.ipv6-availability interworking.network-type interworking.operational-classes interworking.operator-names interworking.realms interworking.realms-raw interworking.roaming-ois interworking.venue interworking.venue-names interworking.wan-downlink interworking.wan-downlink-load interworking.wan-measurement-duration interworking.wan-status interworking.wan-uplink interworking.wan-uplink-load manager max-clients mode multicast-enhance name qos-classifier security security.authentication-types security.beacon-protection security.connect-group security.connect-priority security.dh-groups security.eap-anonymous-identity security.eap-certificate-mode security.eap-methods security.eap-tls-certificate security.eap-username security.encryption security.ft-mobility-domain security.ft-nas-identifier security.ft-r0-key-lifetime security.ft-reassociation-deadline security.group-encryption security.group-key-update security.management-encryption security.management-protection security.owe-transition-interface security.sae-anti-clogging-threshold security.sae-max-failure-rate security.sae-pwe security.wps ssid steering steering.neighbor-group steering.transition-request-count steering.transition-request-period steering.transition-threshold steering.transition-threshold-time steering.transition-time tx-chains tx-power",
     switches:
       "channel.afc channel.deprioritize-unii-3-4 channel.preamble-puncturing datapath.client-isolation disabled hide-ssid interworking.esr interworking.hotspot20 interworking.hotspot20-dgaf interworking.internet interworking.uesa interworking.wan-at-capacity interworking.wan-symmetric security.disable-pmkid security.eap-accounting security.ft security.ft-over-ds security.ft-preserve-vlanid station-roaming steering.2g-probe-delay steering.rrm steering.wnm",
   },
   "/interface/wifi/datapath": {
     values:
-      "bridge bridge-cost bridge-horizon comment interface-list name openflow-switch traffic-processing vlan-id",
+      "batman-adv bridge bridge-cost bridge-horizon comment interface-list name openflow-switch traffic-processing vlan-id",
     switches: "client-isolation disabled",
   },
   "/interface/wifi/interworking": {
@@ -1290,7 +1402,7 @@ export const rowAddFields: FieldMap = {
   },
   "/interface/wifi/network": {
     values:
-      "aaa.called-format aaa.calling-format aaa.interim-update aaa.mac-caching aaa.nas-identifier aaa.username-format beacon-interval comment datapath.bridge datapath.bridge-cost datapath.bridge-horizon datapath.interface-list datapath.openflow-switch datapath.traffic-processing datapath.vlan-id dtim-period hw-protection-mode interworking.3gpp-info interworking.3gpp-info-raw interworking.authentication-types interworking.connection-capabilities interworking.domain-names interworking.hessid interworking.ipv4-availability interworking.ipv6-availability interworking.network-type interworking.operational-classes interworking.operator-names interworking.realms interworking.realms-raw interworking.roaming-ois interworking.venue interworking.venue-names interworking.wan-downlink interworking.wan-downlink-load interworking.wan-measurement-duration interworking.wan-status interworking.wan-uplink interworking.wan-uplink-load labels max-clients mode multicast-enhance qos-classifier security.authentication-types security.beacon-protection security.connect-group security.connect-priority security.dh-groups security.eap-anonymous-identity security.eap-certificate-mode security.eap-methods security.eap-tls-certificate security.eap-username security.encryption security.ft-mobility-domain security.ft-nas-identifier security.ft-r0-key-lifetime security.ft-reassociation-deadline security.group-encryption security.group-key-update security.management-encryption security.management-protection security.owe-transition-interface security.sae-anti-clogging-threshold security.sae-max-failure-rate security.sae-pwe security.wps ssid steering.neighbor-group steering.transition-request-count steering.transition-request-period steering.transition-threshold steering.transition-threshold-time steering.transition-time",
+      "aaa.called-format aaa.calling-format aaa.interim-update aaa.mac-caching aaa.nas-identifier aaa.username-format beacon-interval comment datapath.batman-adv datapath.bridge datapath.bridge-cost datapath.bridge-horizon datapath.interface-list datapath.openflow-switch datapath.traffic-processing datapath.vlan-id dtim-period hw-protection-mode interworking.3gpp-info interworking.3gpp-info-raw interworking.authentication-types interworking.connection-capabilities interworking.domain-names interworking.hessid interworking.ipv4-availability interworking.ipv6-availability interworking.network-type interworking.operational-classes interworking.operator-names interworking.realms interworking.realms-raw interworking.roaming-ois interworking.venue interworking.venue-names interworking.wan-downlink interworking.wan-downlink-load interworking.wan-measurement-duration interworking.wan-status interworking.wan-uplink interworking.wan-uplink-load labels max-clients mode multicast-enhance qos-classifier security.authentication-types security.beacon-protection security.connect-group security.connect-priority security.dh-groups security.eap-anonymous-identity security.eap-certificate-mode security.eap-methods security.eap-tls-certificate security.eap-username security.encryption security.ft-mobility-domain security.ft-nas-identifier security.ft-r0-key-lifetime security.ft-reassociation-deadline security.group-encryption security.group-key-update security.management-encryption security.management-protection security.owe-transition-interface security.sae-anti-clogging-threshold security.sae-max-failure-rate security.sae-pwe security.wps ssid steering.neighbor-group steering.transition-request-count steering.transition-request-period steering.transition-threshold steering.transition-threshold-time steering.transition-time",
     switches:
       "datapath.client-isolation disabled hide-ssid interworking.esr interworking.hotspot20 interworking.hotspot20-dgaf interworking.internet interworking.uesa interworking.wan-at-capacity interworking.wan-symmetric mlo security.disable-pmkid security.eap-accounting security.ft security.ft-over-ds security.ft-preserve-vlanid station-roaming steering.2g-probe-delay steering.rrm steering.wnm",
   },
@@ -1404,7 +1516,7 @@ export const rowAddFields: FieldMap = {
   },
   "/ip/ipsec/mode-config": {
     values:
-      "address address-pool address-prefix-length connection-mark name split-dns split-include src-address-list static-dns use-responder-dns",
+      "address address-pool address-prefix-length address6 address6-pool connection-mark name split-dns split-include src-address-list static-dns use-responder-dns",
     switches: "responder system-dns",
   },
   "/ip/ipsec/policy/group": {
@@ -1577,6 +1689,7 @@ export const rowAddFields: FieldMap = {
     values: "name packet-types type-id value-type vendor-id",
   },
   "/user-manager/user/group": {
-    values: "attributes comment inner-auths name outer-auths",
+    values:
+      "allowed-auth-methods attributes comment inner-auths name offered-eap-methods outer-auths",
   },
 };

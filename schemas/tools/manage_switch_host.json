@@ -33,6 +33,9 @@
     "redirect_to_cpu": {
       "type": "boolean"
     },
+    "share_vlan_learned": {
+      "type": "boolean"
+    },
     "action": {
       "type": "string",
       "enum": ["add", "set", "remove"]

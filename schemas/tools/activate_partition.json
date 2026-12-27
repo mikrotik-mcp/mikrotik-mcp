@@ -5,12 +5,22 @@
   "properties": {
     "name": {
       "type": "string",
-      "description": "Target partition name, e.g. 'part1'"
+      "minLength": 1,
+      "description": "Target partition name"
     },
     "copy_from": {
-      "description": "If set, runs `/partitions copy-to <name> from=<copy_from>` before activating",
+      "description": "Expected running partition name",
+      "type": "string",
+      "minLength": 1
+    },
+    "confirm_overwrite": {
+      "description": "Repeat the destination name to erase it when copying.",
       "type": "string"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["name"]
+  "required": ["name", "reason"]
 }

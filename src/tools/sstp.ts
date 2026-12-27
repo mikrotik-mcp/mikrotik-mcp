@@ -1,4 +1,5 @@
 /** SSTP VPN (TLS) — `/interface sstp-server` + `/interface sstp-client`. */
+import { isRouterOS725OrLater } from "../core/routeros-v6";
 import { z } from "zod";
 import { interfaceName, mtuBytes, portNumber, routeDistance } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
@@ -45,6 +46,11 @@ export const sstpTools: ToolModule = [
       tls_version: z.enum(["any", "only-1.2"]).optional(),
       verify_client_certificate: z.boolean().optional(),
       pfs: z.boolean().optional().describe("Enable Perfect Forward Secrecy"),
+      ciphers: z
+        .array(z.enum(["aes256-sha", "aes256-gcm-sha384"]))
+        .min(1)
+        .max(2)
+        .optional(),
       force_aes: z.boolean().optional().describe("Require clients to use AES ciphers"),
       max_mtu: mtuBytes().optional().describe("Maximum transmission unit"),
       max_mru: mtuBytes().optional().describe("Maximum receive unit"),
@@ -63,6 +69,8 @@ export const sstpTools: ToolModule = [
         .describe("Seconds before an idle connection is considered down"),
     },
     async handler(a, ctx) {
+      if (a.force_aes !== undefined && (await isRouterOS725OrLater(ctx)))
+        return "Error: Use ciphers to select SSTP server suites on this version.";
       ctx.info("Configuring SSTP server");
       const cmd = new Cmd("/interface sstp-server server set")
         .bool("enabled", a.enabled)
@@ -73,6 +81,7 @@ export const sstpTools: ToolModule = [
         .opt("tls-version", a.tls_version)
         .bool("verify-client-certificate", a.verify_client_certificate)
         .bool("pfs", a.pfs)
+        .opt("ciphers", a.ciphers?.join(","))
         .bool("force-aes", a.force_aes)
         .opt("max-mtu", a.max_mtu)
         .opt("max-mru", a.max_mru)

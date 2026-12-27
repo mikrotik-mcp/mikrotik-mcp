@@ -281,6 +281,9 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
   if (args && (tool.name === "add_dot1x_server" || tool.name === "update_dot1x_server"))
     delete args.reauth_timeout; // RouterOS accepts either legacy timeout or the 7.25 period, not both.
   if (args) {
+    if (tool.name === "add_logging_action") delete args.bsd_syslog;
+    if (tool.name === "add_ipv6_dhcp_binding") delete args.prefix;
+    if (tool.name === "add_ipv6_dhcp_relay") delete args.delay_time;
     if (tool.name.endsWith("_bgp_connection")) delete args.instance; // 7.17 has no explicit instance
     if (tool.name.endsWith("_ipv6_raw_rule")) {
       args.action = "jump";

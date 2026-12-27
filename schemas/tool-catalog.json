@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.21.2",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1464,
+  "toolCount": 1472,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -8291,6 +8291,82 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/caps-man/access-list",
+              "/caps-man/radio",
+              "/caps-man/registration-table",
+              "/caps-man/remote-cap",
+              "/interface/ethernet/switch/acl",
+              "/interface/ethernet/switch/acl/policer",
+              "/interface/ethernet/switch/dscp-qos-map",
+              "/interface/ethernet/switch/dscp-to-dscp",
+              "/interface/ethernet/switch/egress-vlan-tag",
+              "/interface/ethernet/switch/ingress-port-policer",
+              "/interface/ethernet/switch/mac-based-vlan",
+              "/interface/ethernet/switch/multicast-fdb",
+              "/interface/ethernet/switch/one2one-vlan-switching",
+              "/interface/ethernet/switch/policer-qos-map",
+              "/interface/ethernet/switch/port-leakage",
+              "/interface/ethernet/switch/protocol-based-vlan",
+              "/interface/ethernet/switch/qos-group",
+              "/interface/ethernet/switch/qos/profile",
+              "/interface/ethernet/switch/qos/port",
+              "/interface/ethernet/switch/qos/map/ip",
+              "/interface/ethernet/switch/qos/map",
+              "/interface/ethernet/switch/qos/map/vlan",
+              "/interface/ethernet/switch/qos/priority-flow-control",
+              "/interface/ethernet/switch/qos/tx-manager/queue",
+              "/interface/ethernet/switch/qos/tx-manager",
+              "/interface/ethernet/switch/reserved-fdb",
+              "/interface/ethernet/switch/unicast-fdb",
+              "/interface/l2tp-server",
+              "/interface/pptp-server",
+              "/interface/sstp-server",
+              "/interface/w60g/station",
+              "/interface/w60g",
+              "/interface/wireless/registration-table",
+              "/iot/gpio/analog",
+              "/iot/gpio/digital",
+              "/ip/hotspot",
+              "/ip/hotspot/profile",
+              "/ip/hotspot/walled-garden",
+              "/ip/kid-control",
+              "/lcd/screen",
+              "/routing/fantasy",
+              "/routing/rule",
+              "/task",
+              "/lcd/interface",
+              "/lcd/interface/pages",
+              "/cmr/alert",
+              "/cmr/device",
+              "/cmr/layout",
+              "/cmr/layout/node",
+              "/cmr/layout/link",
+              "/cmr/upgrade",
+              "/cmr/vlan",
+              "/cmr/wifi",
+              "/cmr/wifi/radio",
+              "/routing/gmp",
+              "/cmr/upgrade/job",
+              "/interface/wifi/easymesh/topology",
+              "/interface/wifi/easymesh/bss",
+              "/interface/wifi/easymesh/sta",
+              "/interface/wifi/configuration",
+              "/interface/wifi/datapath",
+              "/interface/wifi/provisioning",
+              "/interface/wifi/capsman/remote-cap",
+              "/ip/proxy/access",
+              "/tool/apptraffic/stats",
+              "/interface/6to4",
+              "/interface/gre6",
+              "/interface/eoipv6",
+              "/interface/ipipv6",
+              "/routing/bfd/configuration",
+              "/system/ntp/client/servers",
+              "/ip/firewall/service-port",
+              "/ip/kid-control/device",
+              "/tool/graphing/interface",
+              "/tool/graphing/queue",
+              "/tool/graphing/resource",
               "/tool/apptraffic/stats/categories",
               "/zerotier/peer/hint",
               "/interface/ethernet/switch/rule",
@@ -8309,8 +8385,6 @@
               "/interface/ethernet/switch/shaper",
               "/interface/ethernet/switch/trunk",
               "/interface/ethernet/switch/vlan",
-              "/interface/ethernet/switch/qos/profile",
-              "/interface/ethernet/switch/qos/port",
               "/interface/pwr-line",
               "/ip/cloud/back-to-home-file",
               "/routing/bfd/authentication",
@@ -8541,6 +8615,26 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/interface/ethernet/switch/l3hw-settings/advanced",
+              "/interface/ethernet/switch/qos/settings",
+              "/interface/ethernet/switch/stats",
+              "/interface/wifi/capsman",
+              "/safe-mode",
+              "/system/regulatory",
+              "/user/settings",
+              "/cmr/client",
+              "/interface/wifi/dashboard/settings",
+              "/system/dashboard/settings",
+              "/tool/apptraffic",
+              "/routing/settings",
+              "/ip/cloud/back-to-home-file/settings",
+              "/system/package/update",
+              "/ip/neighbor/discovery-settings",
+              "/ip/cloud/advanced",
+              "/tool/graphing",
+              "/interface/wifi/cap",
+              "/ip/upnp",
+              "/mpls/settings",
               "/system/swos",
               "/cmr",
               "/interface/ethernet/poe/settings",
@@ -8651,6 +8745,412 @@
       }
     },
     {
+      "name": "manage_cmr_operation",
+      "title": "Pair through a physical button, edit a layout or maintain a CMR device",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Use the CMR package to open physical pairing on one interface, add or relink one device on a layout, reboot or upgrade one device, or advance an upgrade job. A job may cover multiple devices. Review membership, backups and recovery before confirming. Omit confirm_target to preview. No scripts, passwords or bulk selectors.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "request": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": ["/cmr/push-button", "/cmr/client/push-button"]
+                  },
+                  "interface": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9._-]{1,63}$"
+                  }
+                },
+                "required": ["action", "interface"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": ["/cmr/layout/add-devices", "/cmr/layout/rebuild-links"]
+                  },
+                  "id": {
+                    "type": "string",
+                    "pattern": "^\\*[0-9A-Fa-f]+$",
+                    "description": "Stable .id from a fresh device listing, never a row number"
+                  },
+                  "device_id": {
+                    "type": "string",
+                    "pattern": "^\\*[0-9A-Fa-f]+$",
+                    "description": "Stable .id from a fresh device listing, never a row number"
+                  }
+                },
+                "required": ["action", "id", "device_id"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": ["/cmr/device/reboot", "/cmr/upgrade/job/run-next"]
+                  },
+                  "id": {
+                    "type": "string",
+                    "pattern": "^\\*[0-9A-Fa-f]+$",
+                    "description": "Stable .id from a fresh device listing, never a row number"
+                  }
+                },
+                "required": ["action", "id"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "/cmr/device/upgrade"
+                  },
+                  "id": {
+                    "type": "string",
+                    "pattern": "^\\*[0-9A-Fa-f]+$",
+                    "description": "Stable .id from a fresh device listing, never a row number"
+                  },
+                  "channel": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": ["long-term", "stable", "testing", "development"]
+                      },
+                      {
+                        "type": "string",
+                        "pattern": "^7\\.\\d+(?:\\.\\d+)?$"
+                      }
+                    ]
+                  },
+                  "schedule_time": {
+                    "type": "string",
+                    "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:@(sun|mon|tue|wed|thu|fri|sat))?$"
+                  },
+                  "strategy": {
+                    "type": "string",
+                    "enum": ["parallel", "sequential"]
+                  },
+                  "fail_policy": {
+                    "type": "string",
+                    "enum": ["stop", "continue", "continue-order"]
+                  },
+                  "packages": {
+                    "minItems": 1,
+                    "maxItems": 64,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9-]{1,64}$"
+                    }
+                  }
+                },
+                "required": ["action", "id"],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "confirm_target": {
+            "description": "Repeat the exact target from the preview after reviewing the operation.",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+          }
+        },
+        "required": ["request", "reason"]
+      }
+    },
+    {
+      "name": "read_routeros_dashboard",
+      "title": "Read a RouterOS dashboard or CMR device list",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Read one system or Wi-Fi snapshot, Wi-Fi events or clients, or devices covered by one CMR alert, upgrade rule or job. Except for the system dashboard, supply a fresh stable ID of the Wi-Fi interface or CMR row. Wi-Fi logs and client statistics require authorized_network=true. CMR logs may include client addresses. Output is capped at 8192 characters.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "request": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "/system/dashboard/show"
+                  }
+                },
+                "required": ["action"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "/interface/wifi/dashboard/show"
+                  },
+                  "id": {
+                    "type": "string",
+                    "pattern": "^\\*[0-9A-Fa-f]+$",
+                    "description": "Stable .id from a fresh device listing, never a row number"
+                  }
+                },
+                "required": ["action", "id"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "/interface/wifi/dashboard/show-logs"
+                  },
+                  "id": {
+                    "type": "string",
+                    "pattern": "^\\*[0-9A-Fa-f]+$",
+                    "description": "Stable .id from a fresh device listing, never a row number"
+                  },
+                  "authorized_network": {
+                    "type": "boolean",
+                    "const": true
+                  },
+                  "address": {
+                    "type": "string",
+                    "format": "mac",
+                    "pattern": "^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+                  },
+                  "bssid": {
+                    "type": "string",
+                    "format": "mac",
+                    "pattern": "^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+                  },
+                  "event": {
+                    "type": "string",
+                    "enum": ["connected", "disconnected", "failed"]
+                  },
+                  "time": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32
+                  },
+                  "time_start": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "time_end": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                },
+                "required": ["action", "id", "authorized_network"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "/interface/wifi/dashboard/show-clients"
+                  },
+                  "id": {
+                    "type": "string",
+                    "pattern": "^\\*[0-9A-Fa-f]+$",
+                    "description": "Stable .id from a fresh device listing, never a row number"
+                  },
+                  "authorized_network": {
+                    "type": "boolean",
+                    "const": true
+                  },
+                  "address": {
+                    "type": "string",
+                    "format": "mac",
+                    "pattern": "^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+                  },
+                  "bssid": {
+                    "type": "string",
+                    "format": "mac",
+                    "pattern": "^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+                  },
+                  "event": {
+                    "type": "string",
+                    "enum": ["connected", "disconnected", "failed"]
+                  },
+                  "time": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32
+                  },
+                  "time_start": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "time_end": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                },
+                "required": ["action", "id", "authorized_network"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "/cmr/device/wifi-logs"
+                  },
+                  "id": {
+                    "type": "string",
+                    "pattern": "^\\*[0-9A-Fa-f]+$",
+                    "description": "Stable .id from a fresh device listing, never a row number"
+                  },
+                  "authorized_network": {
+                    "type": "boolean",
+                    "const": true
+                  },
+                  "address": {
+                    "type": "string",
+                    "format": "mac",
+                    "pattern": "^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+                  },
+                  "bssid": {
+                    "type": "string",
+                    "format": "mac",
+                    "pattern": "^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+                  },
+                  "event": {
+                    "type": "string",
+                    "enum": ["connected", "disconnected", "failed"]
+                  },
+                  "time": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32
+                  },
+                  "time_start": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "time_end": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                },
+                "required": ["action", "id", "authorized_network"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "/cmr/upgrade/show-devices"
+                  },
+                  "id": {
+                    "type": "string",
+                    "pattern": "^\\*[0-9A-Fa-f]+$",
+                    "description": "Stable .id from a fresh device listing, never a row number"
+                  },
+                  "only_upgradable": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["action", "id"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "/cmr/upgrade/job/show-devices"
+                  },
+                  "id": {
+                    "type": "string",
+                    "pattern": "^\\*[0-9A-Fa-f]+$",
+                    "description": "Stable .id from a fresh device listing, never a row number"
+                  }
+                },
+                "required": ["action", "id"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "/cmr/alert/show-devices"
+                  },
+                  "id": {
+                    "type": "string",
+                    "pattern": "^\\*[0-9A-Fa-f]+$",
+                    "description": "Stable .id from a fresh device listing, never a row number"
+                  },
+                  "on_only": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["action", "id"],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": ["request"]
+      }
+    },
+    {
+      "name": "check_routeros_image_update",
+      "title": "Check for an app or container update",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Ask the configured registry about one app or container by stable ID. Always validates the TLS certificate. Does not install or restart the image.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "menu": {
+            "type": "string",
+            "enum": ["/app", "/container"]
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9A-Fa-f]+$",
+            "description": "Stable .id from a fresh device listing, never a row number"
+          }
+        },
+        "required": ["menu", "id"]
+      }
+    },
+    {
       "name": "set_routeros_item_enabled",
       "title": "Enable or Disable a RouterOS Table Entry",
       "risk": "destructive",
@@ -8667,6 +9167,16 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/cmr/alert",
+              "/cmr/upgrade",
+              "/cmr/vlan",
+              "/cmr/wifi",
+              "/cmr/wifi/radio",
+              "/routing/gmp",
+              "/routing/igmp-proxy/mfc",
+              "/ip/media",
+              "/ip/proxy/access",
+              "/interface/ethernet/pon",
               "/app",
               "/caps-man/actual-interface-configuration",
               "/certificate/scep-server",
@@ -8783,6 +9293,8 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/cmr/upgrade",
+              "/ip/proxy/access",
               "/interface/ethernet/switch/rule",
               "/interface/bridge/calea",
               "/ip/firewall/calea",
@@ -8854,7 +9366,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read one bounded monitor once sample. Omit id for /interface/ethernet/switch/l3hw-settings, /interface/ethernet/switch/qos, /ip/traffic-flow, /queue, /radius/incoming, /system/resource, /user-manager. For all other supported menus provide exactly one .id. For an OpenVPN client use monitor_ovpn_client.",
+      "description": "Read one bounded monitor once sample. Omit id for /interface/ethernet/switch/l3hw-settings and its advanced submenu, /interface/ethernet/switch/qos, /ip/traffic-flow, /queue, /radius/incoming, /system/resource, /user-manager. For all other supported menus provide exactly one .id. For an OpenVPN client use monitor_ovpn_client.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -8862,6 +9374,12 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/interface/ethernet/switch/l3hw-settings/advanced",
+              "/interface/pwr-line",
+              "/interface/w60g/station",
+              "/system/ptp",
+              "/interface/ethernet/pon",
+              "/system/ups",
               "/interface/ethernet/switch/l3hw-settings",
               "/interface/ethernet/switch/qos",
               "/interface/bridge",
@@ -8920,6 +9438,10 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/interface/ethernet/switch/qos/port",
+              "/interface/pwr-line",
+              "/interface/macsec",
+              "/interface/ethernet/switch",
               "/interface/ethernet/switch/port",
               "/interface/ethernet/switch/rule",
               "/disk",
@@ -8980,6 +9502,20 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/cmr/alert",
+              "/cmr/device",
+              "/cmr/layout",
+              "/cmr/layout/node",
+              "/cmr/layout/link",
+              "/cmr/upgrade",
+              "/cmr/vlan",
+              "/cmr/wifi",
+              "/cmr/wifi/radio",
+              "/routing/gmp",
+              "/routing/igmp-proxy/mfc",
+              "/ip/media",
+              "/ip/proxy/access",
+              "/cmr/upgrade/job",
               "/app",
               "/caps-man/access-list",
               "/caps-man/channel",
@@ -9180,7 +9716,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Operate on a single existing row. Supports fixed package, disk, wireless, certificate, access, DHCP, interface and routing actions. Actions may disrupt service, overwrite configuration or revoke access. Omit confirm_target to check the selected action and ID without executing the action. Verify the device and row before confirming. No bulk selectors.",
+      "description": "Operate on a single existing row. Supports task termination, power-line pairing and reset, fixed CMR alert and upgrade operations, package, disk, wireless, certificate, access, DHCP, interface and routing actions. Actions may disrupt service, overwrite configuration or revoke access. Omit confirm_target to check the selected action and ID without executing the action. Verify the device and row before confirming. No bulk selectors.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -9188,6 +9724,14 @@
           "action": {
             "type": "string",
             "enum": [
+              "/task/terminate",
+              "/interface/pwr-line/blink",
+              "/interface/pwr-line/join",
+              "/interface/pwr-line/leave",
+              "/interface/pwr-line/reset-mac-address",
+              "/cmr/alert/test",
+              "/cmr/upgrade/trigger",
+              "/user-manager/user-profile/activate-user-profile",
               "/app/cleanup",
               "/app/restart",
               "/app/update",
@@ -9255,7 +9799,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Run one fixed global operation for package sources, NTP, tracing, CRLs, MPLS, DNS, routing, proxy, TR-069, Dude database vacuum, User Manager, Netinstall or IoT (including Wiliot). Local package downloads exclude beta and never request a reboot. No filters. Clear, flush and reset can discard all entries or settings. Tracing may collect sensitive diagnostics until stopped. Review service impact and backup first. Omit confirm_action for preview.",
+      "description": "Run one fixed global operation for EasyMesh pairing, switch QoS counters, CMR, app certificates, application traffic counters, fan detection, package sources, NTP, tracing, CRLs, MPLS, DNS, routing, proxy, TR-069, Dude database vacuum, User Manager, Netinstall or IoT (including Wiliot). Local package downloads exclude beta and never request a reboot. No filters. Clear, flush and reset can discard all entries or settings. Tracing may collect sensitive diagnostics until stopped. Review service impact and backup first. Omit confirm_action for preview.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -9263,6 +9807,15 @@
           "action": {
             "type": "string",
             "enum": [
+              "/interface/ethernet/switch/qos/reset-counters",
+              "/interface/wifi/easymesh/dpp-trigger",
+              "/interface/wifi/easymesh/wps-push-button",
+              "/app/settings/remove-certificate",
+              "/cmr/client/forget",
+              "/cmr/upgrade/version-check",
+              "/ip/cloud/back-to-home-file/settings/remove-certificate",
+              "/system/health/settings/detect-fans",
+              "/tool/apptraffic/stats/clear",
               "/dude/vacuum-db",
               "/iot/wiliot/disable",
               "/iot/wiliot/enable",
@@ -9317,7 +9870,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read bounded disk traffic or SMART, file sync status, bonding slave status, CAPsMAN hardware or available channels, LTE capabilities or signal levels, wireless alignment quality or PPP modem model. Use a fresh .id from the corresponding menu. No modem commands or scans. May require specific drivers.",
+      "description": "Read one bounded CMR device dashboard or traffic sample, Wi-Fi meshpoint paths, disk traffic or SMART, file sync status, bonding slave status, CAPsMAN hardware or available channels, LTE capabilities or signal levels, wireless alignment quality or PPP modem model. Use a fresh .id from the corresponding menu. No modem commands or scans. May require specific drivers.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -9325,6 +9878,9 @@
           "action": {
             "type": "string",
             "enum": [
+              "/cmr/device/dashboard",
+              "/cmr/device/apptraffic",
+              "/interface/wifi/meshpoint-paths",
               "/disk/monitor-traffic",
               "/disk/smart-info",
               "/file/sync/monitor",
@@ -9363,6 +9919,7 @@
           "action": {
             "type": "string",
             "enum": [
+              "/system/ups/beep",
               "/disk/blink",
               "/disk/check",
               "/disk/repair",
@@ -9937,6 +10494,15 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/cmr",
+              "/cmr/client",
+              "/interface/wifi/dashboard/settings",
+              "/interface/wifi/easymesh",
+              "/system/dashboard/settings",
+              "/tool/apptraffic",
+              "/routing/settings",
+              "/ip/cloud/back-to-home-file/settings",
+              "/system/package/update",
               "/interface/wireless/sniffer",
               "/interface/wireless/snooper",
               "/tool/netinstall/settings",
@@ -10029,6 +10595,28 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/cmr/alert",
+              "/cmr/device",
+              "/cmr/layout",
+              "/cmr/layout/node",
+              "/cmr/layout/link",
+              "/cmr/upgrade",
+              "/cmr/vlan",
+              "/cmr/wifi",
+              "/cmr/wifi/radio",
+              "/routing/gmp",
+              "/routing/igmp-proxy/mfc",
+              "/ip/media",
+              "/interface/6to4",
+              "/interface/gre6",
+              "/interface/eoipv6",
+              "/interface/ipipv6",
+              "/routing/pimsm/static-rp",
+              "/user-manager/limitation",
+              "/user-manager/profile",
+              "/user-manager/router",
+              "/system/resource/irq",
+              "/zerotier/controller",
               "/zerotier/peer/hint",
               "/app",
               "/file/sync",
@@ -10302,6 +10890,20 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/cmr/alert",
+              "/cmr/device",
+              "/cmr/layout",
+              "/cmr/layout/node",
+              "/cmr/layout/link",
+              "/cmr/upgrade",
+              "/cmr/vlan",
+              "/cmr/wifi",
+              "/cmr/wifi/radio",
+              "/routing/gmp",
+              "/routing/igmp-proxy/mfc",
+              "/ip/media",
+              "/interface/lte",
+              "/ip/proxy/access",
               "/interface/macsec/profile",
               "/system/keymat-provider",
               "/user-manager/payment",
@@ -10929,6 +11531,15 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/cmr",
+              "/cmr/client",
+              "/interface/wifi/dashboard/settings",
+              "/interface/wifi/easymesh",
+              "/system/dashboard/settings",
+              "/tool/apptraffic",
+              "/routing/settings",
+              "/ip/cloud/back-to-home-file/settings",
+              "/system/package/update",
               "/interface/wireless/sniffer",
               "/interface/wireless/snooper",
               "/tool/netinstall/settings",
@@ -10969,6 +11580,20 @@
               "/user-manager/advanced",
               "/user-manager/database",
               "/user/settings",
+              "/cmr/alert",
+              "/cmr/device",
+              "/cmr/layout",
+              "/cmr/layout/node",
+              "/cmr/layout/link",
+              "/cmr/upgrade",
+              "/cmr/vlan",
+              "/cmr/wifi",
+              "/cmr/wifi/radio",
+              "/routing/gmp",
+              "/routing/igmp-proxy/mfc",
+              "/ip/media",
+              "/interface/lte",
+              "/ip/proxy/access",
               "/interface/macsec/profile",
               "/system/keymat-provider",
               "/user-manager/payment",
@@ -11091,6 +11716,16 @@
               "/system/ntp/client/servers",
               "/user-manager/attribute",
               "/user-manager/user/group",
+              "/interface/6to4",
+              "/interface/gre6",
+              "/interface/eoipv6",
+              "/interface/ipipv6",
+              "/routing/pimsm/static-rp",
+              "/user-manager/limitation",
+              "/user-manager/profile",
+              "/user-manager/router",
+              "/system/resource/irq",
+              "/zerotier/controller",
               "/zerotier/peer/hint",
               "/app",
               "/file/sync",
@@ -11152,7 +11787,6 @@
               "/ip/hotspot/service-port",
               "/ip/hotspot/walled-garden",
               "/ip/ipsec/key/rsa",
-              "/ip/proxy/access",
               "/ip/smb/shares",
               "/ip/socks/connections",
               "/ip/tftp",
@@ -12094,6 +12728,15 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "esi": {
+            "description": "Ten-byte EVPN Ethernet segment identifier for 802.3ad",
+            "type": "string",
+            "pattern": "^(?:[0-9a-f]{2}:){9}[0-9a-f]{2}$"
+          },
+          "lacp_strict": {
+            "description": "Count only collecting and distributing slaves towards min-links",
+            "type": "boolean"
+          },
           "lacp_mode": {
             "type": "string",
             "enum": ["passive", "active"]
@@ -12258,6 +12901,15 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "esi": {
+            "description": "Ten-byte EVPN Ethernet segment identifier for 802.3ad",
+            "type": "string",
+            "pattern": "^(?:[0-9a-f]{2}:){9}[0-9a-f]{2}$"
+          },
+          "lacp_strict": {
+            "description": "Count only collecting and distributing slaves towards min-links",
+            "type": "boolean"
+          },
           "lacp_mode": {
             "type": "string",
             "enum": ["passive", "active"]
@@ -12865,6 +13517,14 @@
           "name": {
             "type": "string"
           },
+          "master": {
+            "type": "string",
+            "minLength": 1
+          },
+          "apn_profile": {
+            "type": "string",
+            "minLength": 1
+          },
           "apn_profiles": {
             "description": "APN profile name",
             "type": "string"
@@ -13436,6 +14096,14 @@
             "description": "Default ingress VLAN filtering for ports",
             "type": "boolean"
           },
+          "dhcp_snooping_option82_policy": {
+            "type": "string",
+            "enum": ["drop", "keep", "replace"]
+          },
+          "dhcp_snooping_vlan_ids": {
+            "type": "string",
+            "pattern": "^\\d{1,4}(?:-\\d{1,4})?(?:,\\d{1,4}(?:-\\d{1,4})?)*$"
+          },
           "dhcp_snooping": {
             "description": "Enable DHCP snooping",
             "type": "boolean"
@@ -13684,6 +14352,14 @@
             "description": "Default ingress VLAN filtering for ports",
             "type": "boolean"
           },
+          "dhcp_snooping_option82_policy": {
+            "type": "string",
+            "enum": ["drop", "keep", "replace"]
+          },
+          "dhcp_snooping_vlan_ids": {
+            "type": "string",
+            "pattern": "^\\d{1,4}(?:-\\d{1,4})?(?:,\\d{1,4}(?:-\\d{1,4})?)*$"
+          },
           "dhcp_snooping": {
             "description": "Enable DHCP snooping",
             "type": "boolean"
@@ -13774,6 +14450,9 @@
         "type": "object",
         "properties": {
           "trusted_dhcpv6": {
+            "type": "boolean"
+          },
+          "trusted_ipsg": {
             "type": "boolean"
           },
           "trusted_ra": {
@@ -14589,6 +15268,10 @@
           "ssid": {
             "type": "string"
           },
+          "datapath_batman_adv": {
+            "type": "string",
+            "minLength": 1
+          },
           "disabled": {
             "default": false,
             "type": "boolean"
@@ -15222,6 +15905,10 @@
           },
           "ssid": {
             "type": "string"
+          },
+          "datapath_batman_adv": {
+            "type": "string",
+            "minLength": 1
           },
           "disabled": {
             "type": "boolean"
@@ -16859,7 +17546,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Enables/disables or tunes a ZeroTier instance (`/zerotier set [find name=...]`) — e.g. enable `zt1`, set `port`, `identity`, `route_distance`, or `interfaces`. Supports `unset`.",
+      "description": "Enables/disables or tunes a ZeroTier instance (`/zerotier set [find name=...]`) — e.g. enable `zt1`, set `port`, `route_distance`, or `interfaces`. Supports `unset`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -17378,6 +18065,14 @@
           "port_id": {
             "type": "string",
             "description": "Port name (e.g. 'ether1') or RouterOS '.id'"
+          },
+          "ingress_rate": {
+            "type": "string",
+            "minLength": 1
+          },
+          "egress_rate": {
+            "type": "string",
+            "minLength": 1
           },
           "default_vlan_id": {
             "description": "PVID: 'auto', 'none', or a VLAN id number",
@@ -17958,6 +18653,9 @@
             "type": "boolean"
           },
           "redirect_to_cpu": {
+            "type": "boolean"
+          },
+          "share_vlan_learned": {
             "type": "boolean"
           },
           "action": {
@@ -18541,7 +19239,7 @@
             "type": "boolean"
           },
           "loose_tcp_tracking": {
-            "description": "Use loose TCP connection tracking state checks.",
+            "description": "Use update_connection_tracking_settings for this field.",
             "type": "boolean"
           }
         }
@@ -18572,7 +19270,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Modify IPv4 firewall connection-tracking settings (`/ip firewall connection tracking set`) — enable/disable/auto mode, `loose_tcp_tracking`, `max_entries`, and TCP/UDP/ICMP/generic timeouts. Read current settings first with get_connection_tracking_settings.",
+      "description": "Modify IPv4 firewall connection-tracking settings (`/ip firewall connection tracking set`) — enable/disable/auto mode, `loose_tcp_tracking`, `liberal_tcp_tracking`, and TCP/UDP/ICMP/generic timeouts. Read current settings first with get_connection_tracking_settings.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -18587,10 +19285,29 @@
             "type": "boolean"
           },
           "max_entries": {
-            "description": "Maximum tracked connections",
+            "description": "Read-only. Query get_connection_tracking_settings instead.",
             "type": "integer",
             "minimum": 1,
             "maximum": 9007199254740991
+          },
+          "liberal_tcp_tracking": {
+            "type": "boolean"
+          },
+          "tcp_close_wait_timeout": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tcp_last_ack_timeout": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tcp_max_retrans_timeout": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tcp_unacked_timeout": {
+            "type": "string",
+            "minLength": 1
           },
           "tcp_established_timeout": {
             "description": "e.g. '1d' or '1h'",
@@ -19186,7 +19903,15 @@
             "default": false,
             "type": "boolean"
           },
+          "require_encryption": {
+            "type": "boolean"
+          },
+          "invalid_users": {
+            "type": "string",
+            "minLength": 1
+          },
           "max_sessions": {
+            "description": "Legacy SMB shares only",
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
@@ -19607,15 +20332,21 @@
           },
           "af": {
             "default": "ip",
-            "description": "Address family",
+            "description": "LDP address families (afi)",
             "type": "string",
-            "enum": ["ip", "ipv6"]
+            "enum": ["ip", "ipv6", "ip,ipv6", "ipv6,ip"]
           },
           "vrf": {
             "type": "string"
           },
+          "preferred_afi": {
+            "type": "string",
+            "enum": ["ip", "ipv6"]
+          },
           "preferred_path": {
-            "type": "string"
+            "description": "Alias for preferred_afi",
+            "type": "string",
+            "enum": ["ip", "ipv6"]
           },
           "comment": {
             "type": "string"
@@ -19902,7 +20633,7 @@
             "type": "string"
           },
           "l1_l2_type": {
-            "description": "IS-IS level",
+            "description": "Unsupported on instances. Set levels on add_isis_interface_template.",
             "type": "string",
             "enum": ["l1", "l2", "l1-l2"]
           },
@@ -20017,8 +20748,22 @@
             "default": false,
             "type": "boolean"
           },
+          "ptp": {
+            "type": "boolean"
+          },
           "hello_interval": {
-            "type": "string"
+            "description": "Hello interval in seconds for the selected levels or point-to-point link",
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string",
+                "pattern": "^[1-9]\\d*s?$"
+              }
+            ]
           },
           "comment": {
             "type": "string"
@@ -20029,6 +20774,61 @@
           }
         },
         "required": ["instance", "interfaces"]
+      }
+    },
+    {
+      "name": "get_routing_discourse",
+      "title": "Read a RouterOS routing discourse",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Request /routing discourse for a single IPv4 or IPv6 destination or prefix. Only use select and chain names supported by this router. Output is limited to 8192 characters.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "dsts": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "ipv4",
+                "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+              },
+              {
+                "type": "string",
+                "format": "ipv6",
+                "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+              },
+              {
+                "type": "string",
+                "format": "cidrv4",
+                "pattern": "^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\/([0-9]|[1-2][0-9]|3[0-2])$"
+              },
+              {
+                "type": "string",
+                "format": "cidrv6",
+                "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))\\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$"
+              }
+            ]
+          },
+          "select": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "chain": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "raw": {
+            "type": "boolean"
+          }
+        },
+        "required": ["dsts"]
       }
     },
     {
@@ -20890,6 +21690,14 @@
           "dhcp_option_set": {
             "description": "Named option set (`/ip dhcp-server option sets`) to append",
             "type": "string"
+          },
+          "cmr_none": {
+            "type": "boolean"
+          },
+          "cmr_server": {
+            "type": "string",
+            "format": "ipv4",
+            "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
           },
           "dns_none": {
             "description": "Do not send any DNS server to clients (overrides dns_servers)",
@@ -23088,8 +23896,14 @@
             "type": "string",
             "description": "Comma-separated upstream DHCPv6 server IPv6 address(es)"
           },
+          "delay_threshold": {
+            "type": "string",
+            "minLength": 1
+          },
           "delay_time": {
-            "type": "string"
+            "description": "Alias for delay_threshold",
+            "type": "string",
+            "minLength": 1
           },
           "comment": {
             "type": "string"
@@ -23265,6 +24079,9 @@
           "rapid_commit": {
             "type": "boolean"
           },
+          "dns_none": {
+            "type": "boolean"
+          },
           "add_dns_entries": {
             "description": "RouterOS 7.25+ create AAAA DNS entries for client FQDNs",
             "type": "boolean"
@@ -23394,7 +24211,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates a static IPv6 DHCPv6 server binding (`/ipv6 dhcp-server binding add`) that pins a delegated prefix or specific IPv6 address to a client identified by its DUID. Use to ensure a known client always receives the same prefix/address assignment. The binding references a server created by create_ipv6_dhcp_server; for viewing all bindings use list_ipv6_dhcp_bindings. Returns the created binding's detail or a completion notice.\n\nArgument notes:\n    duid: client DHCP Unique Identifier (required) — the binding matches on this.\n    prefix: delegated prefix e.g. '2001:db8:1::/64'.\n    address: specific IPv6 address to assign (alternative or complement to prefix).\n    iaid: Identity Association ID.\n    server: target DHCPv6 server name, or 'all' to match any server.\n    life_time: RouterOS duration string e.g. '1d', '12h'.",
+      "description": "Creates a static IPv6 DHCPv6 server binding (`/ipv6 dhcp-server binding add`) that pins a delegated prefix or specific IPv6 address to a client identified by its DUID. Use to ensure a known client always receives the same prefix/address assignment. The binding references a server created by create_ipv6_dhcp_server; for viewing all bindings use list_ipv6_dhcp_bindings. Returns the created binding's detail or a completion notice.\n\nArgument notes:\n    duid: client DHCP Unique Identifier (required) — the binding matches on this.\n    prefix: delegated prefix e.g. '2001:db8:1::/64'.\n    address: specific IPv6 address to assign (alternative to prefix).\n    iaid: Identity Association ID.\n    server: target DHCPv6 server name, or 'all' to match any server.\n    life_time: RouterOS duration string e.g. '1d', '12h'.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -23402,6 +24219,14 @@
           "address": {
             "description": "Assigned IPv6 address, if any",
             "type": "string"
+          },
+          "ia_type": {
+            "type": "string",
+            "enum": ["na", "pd"]
+          },
+          "prefix_pool": {
+            "type": "string",
+            "minLength": 1
           },
           "prefix": {
             "description": "Delegated prefix, e.g. '2001:db8:1::/64'",
@@ -26554,6 +27379,10 @@
             "type": "string",
             "description": "Overall block, e.g. '2001:db8::/48'"
           },
+          "address_lists": {
+            "type": "string",
+            "minLength": 1
+          },
           "prefix_length": {
             "type": "integer",
             "minimum": 1,
@@ -26662,6 +27491,10 @@
           },
           "prefix": {
             "type": "string"
+          },
+          "address_lists": {
+            "type": "string",
+            "minLength": 1
           },
           "prefix_length": {
             "type": "integer",
@@ -29532,7 +30365,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Create a RIP process instance (`/routing rip instance add`) — the top-level RIPv2 process object that governs route redistribution and filter chains. Required before attaching interfaces with add_rip_interface_template. `redistribute` is a comma-separated list (e.g. \"connected,static,ospf,bgp\"); `originate_default` accepts never, if-installed, or always; `router_id` accepts an IPv4 address, 'main', or a /routing id name; filter chains reference /routing filter. For OSPF use the OSPF tools; for BGP use add_bgp_connection. Returns the created instance's detail including its name. Requires RouterOS v7 with the routing package.",
+      "description": "Create a RIP process instance (`/routing rip instance add`) — the top-level RIPv2 process object that governs route redistribution and filter chains. Required before attaching interfaces with add_rip_interface_template. `redistribute` is a comma-separated list (e.g. \"connected,static,ospf,bgp\"); `originate_default` accepts never, if-installed, or always; `afi` selects IPv4 or IPv6. Filter chains reference /routing filter. For OSPF use the OSPF tools; for BGP use add_bgp_connection. Returns the created instance's detail including its name. Requires RouterOS v7 with the routing package.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -29540,6 +30373,26 @@
           "name": {
             "type": "string",
             "description": "Unique instance name"
+          },
+          "afi": {
+            "type": "string",
+            "enum": ["ip", "ipv6"]
+          },
+          "route_timeout": {
+            "type": "string",
+            "minLength": 1
+          },
+          "route_gc_timeout": {
+            "type": "string",
+            "minLength": 1
+          },
+          "update_interval": {
+            "type": "string",
+            "minLength": 1
+          },
+          "out_filter_select": {
+            "type": "string",
+            "minLength": 1
           },
           "router_id": {
             "description": "IPv4 address, 'main', or a /routing id name",
@@ -29586,7 +30439,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Modify an existing RIP process instance (`/routing rip instance set`) identified by its name. Use to change redistribution policy, filter chains, router-id, or enabled/disabled state without recreating the instance. Obtain the name from list_rip_instances. For creating a new instance use add_rip_instance; for removing one use remove_rip_instance. Returns the updated instance's detail. Requires RouterOS v7 with the routing package.",
+      "description": "Modify an existing RIP process instance (`/routing rip instance set`) identified by its name. Use to change redistribution policy, filter chains, address family, or enabled/disabled state without recreating the instance. Obtain the name from list_rip_instances. For creating a new instance use add_rip_instance; for removing one use remove_rip_instance. Returns the updated instance's detail. Requires RouterOS v7 with the routing package.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -29602,6 +30455,26 @@
           "name": {
             "type": "string",
             "description": "Existing RIP instance name"
+          },
+          "afi": {
+            "type": "string",
+            "enum": ["ip", "ipv6"]
+          },
+          "route_timeout": {
+            "type": "string",
+            "minLength": 1
+          },
+          "route_gc_timeout": {
+            "type": "string",
+            "minLength": 1
+          },
+          "update_interval": {
+            "type": "string",
+            "minLength": 1
+          },
+          "out_filter_select": {
+            "type": "string",
+            "minLength": 1
           },
           "router_id": {
             "type": "string"
@@ -37971,7 +38844,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Update the RouterOS SSH **server** settings (`/ip ssh set`). Covers every option of the `/ip ssh` submenu — pass only what you want to change:\n• `forwarding_enabled` — TCP forwarding policy: `no` | `local` | `remote` | `both`. **Set to `local` (or `both`) to let this router act as an SSH jump host / bastion** for ProxyJump (`jumpVia`); `remote` allows reverse forwarding.\n• `strong_crypto` — use stronger crypto: prefer 256-bit+ ciphers, bigger DH primes, stronger HMACs, and disable weak/legacy algorithms (recommended for hardening).\n• `always_allow_password_login` — allow password auth even when the user has an SSH public key set.\n• `allow_none_crypto` — allow connecting with NO encryption (insecure; almost always keep off).\n• `host_key_type` — host key algorithm: `rsa` or `ed25519`. Changing it regenerates the host key, so existing clients will see a changed key and must re-trust it.\n• `host_key_size` — RSA host-key size in bits (e.g. 2048 or 4096); applies to `rsa` host keys.\nNote: this is NOT the SSH port/ACL — for that use set_ip_service on the `ssh` service.",
+      "description": "Update the RouterOS SSH **server** settings (`/ip ssh set`). Configure the `/ip ssh` submenu — pass only what you want to change:\n• `forwarding_enabled` — TCP forwarding policy: `no` | `local` | `remote` | `both`. **Set to `local` (or `both`) to let this router act as an SSH jump host / bastion** for ProxyJump (`jumpVia`); `remote` allows reverse forwarding.\n• `strong_crypto` — use stronger crypto: prefer 256-bit+ ciphers, bigger DH primes, stronger HMACs, and disable weak/legacy algorithms (recommended for hardening).\n• `always_allow_password_login` — allow password auth even when the user has an SSH public key set.\n• `password_authentication` — yes, no or yes-if-no-key. Verify key access first.\n• `host_key_type` — RSA, Ed25519 or an available ECDSA curve. Changing it regenerates the host key, so existing clients will see a changed key and must re-trust it.\n• `host_key_size` — RSA host-key size in bits (e.g. 2048 or 4096); applies to `rsa` host keys.\nNote: this is NOT the SSH port/ACL — for that use set_ip_service on the `ssh` service.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -37985,18 +38858,34 @@
             "description": "Prefer strong ciphers/MACs/DH and disable weak ones (hardening).",
             "type": "boolean"
           },
+          "password_authentication": {
+            "description": "Verify key access before disabling password logins.",
+            "type": "string",
+            "enum": ["yes", "no", "yes-if-no-key"]
+          },
+          "publickey_authentication_options": {
+            "type": "string",
+            "enum": ["none", "touch-required", "verify-required"]
+          },
+          "known_hosts_validation": {
+            "type": "boolean"
+          },
+          "known_hosts_trusted_subnets": {
+            "type": "string",
+            "minLength": 1
+          },
           "always_allow_password_login": {
             "description": "Allow password login even when the user has an SSH public key configured.",
             "type": "boolean"
           },
           "allow_none_crypto": {
-            "description": "Allow unencrypted connections (insecure — keep off unless you must).",
+            "description": "Legacy setting, rejected on RouterOS 7.25+. Keep encryption enabled.",
             "type": "boolean"
           },
           "host_key_type": {
             "description": "Host key algorithm. Changing it regenerates the host key (clients must re-trust).",
             "type": "string",
-            "enum": ["rsa", "ed25519"]
+            "enum": ["rsa", "ed25519", "secp256r1", "secp384r1", "secp521r1"]
           },
           "host_key_size": {
             "description": "RSA host-key size in bits (e.g. 2048, 4096). Applies to rsa host keys.",
@@ -38387,6 +39276,10 @@
           "anonymous_identity": {
             "type": "string"
           },
+          "check_certificate": {
+            "type": "string",
+            "enum": ["no", "yes", "yes-without-crl"]
+          },
           "certificate": {
             "description": "Client certificate name (required for eap-tls)",
             "type": "string"
@@ -38490,6 +39383,10 @@
           },
           "anonymous_identity": {
             "type": "string"
+          },
+          "check_certificate": {
+            "type": "string",
+            "enum": ["no", "yes", "yes-without-crl"]
           },
           "certificate": {
             "type": "string"
@@ -41809,6 +42706,15 @@
           "pfs": {
             "description": "Enable Perfect Forward Secrecy",
             "type": "boolean"
+          },
+          "ciphers": {
+            "minItems": 1,
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["aes256-sha", "aes256-gcm-sha384"]
+            }
           },
           "force_aes": {
             "description": "Require clients to use AES ciphers",
@@ -47298,13 +48204,13 @@
     },
     {
       "name": "cycle_usb_bus_power",
-      "title": "Power-cycle one USB bus",
+      "title": "Power-cycle one hardware bus",
       "risk": "dangerous",
       "annotations": {
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Reset power to one selected USB bus on supported hardware. All attached storage and modems on the bus can lose power. Verify an independent management route and unmount disks first. Select the supported menu explicitly. No fallback or automatic retry.",
+      "description": "Reset power to one selected bus on supported hardware. All attached storage and modems on the bus can lose power. Verify an independent management route and unmount disks first. Select the supported menu explicitly. No fallback or automatic retry.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -47313,6 +48219,7 @@
             "type": "string",
             "enum": [
               "/system/resource/hardware/usb-power-reset",
+              "/system/resource/hardware/power-reset",
               "/system/routerboard/usb/power-reset"
             ]
           },
@@ -47907,6 +48814,15 @@
           "manycast": {
             "type": "boolean"
           },
+          "broadcast_addresses": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "ipv4",
+              "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+            }
+          },
           "broadcast_address": {
             "description": "Broadcast address for NTP broadcasts",
             "type": "string"
@@ -48155,6 +49071,10 @@
             "description": "e.g. '1m'",
             "type": "string"
           },
+          "ping_start_after_boot": {
+            "type": "string",
+            "minLength": 1
+          },
           "no_ping_delay": {
             "description": "e.g. '5m'",
             "type": "string"
@@ -48189,27 +49109,36 @@
     {
       "name": "activate_partition",
       "title": "Activate RouterOS Boot Partition",
-      "risk": "write-idempotent",
+      "risk": "dangerous",
       "annotations": {
-        "destructiveHint": false,
-        "idempotentHint": true,
+        "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Marks a flash partition as active for the next reboot (`/partitions activate <name>`) or copies the active partition to another partition when `copy_from` is specified.",
+      "description": "Select a boot partition for the next reboot. Optional copy_from must name the currently running partition. Copying erases the destination and replaces it with the running OS and configuration before activation. Verify a separate backup before confirming an overwrite.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "name": {
             "type": "string",
-            "description": "Target partition name, e.g. 'part1'"
+            "minLength": 1,
+            "description": "Target partition name"
           },
           "copy_from": {
-            "description": "If set, runs `/partitions copy-to <name> from=<copy_from>` before activating",
+            "description": "Expected running partition name",
+            "type": "string",
+            "minLength": 1
+          },
+          "confirm_overwrite": {
+            "description": "Repeat the destination name to erase it when copying.",
             "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
           }
         },
-        "required": ["name"]
+        "required": ["name", "reason"]
       }
     },
     {
@@ -48221,7 +49150,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Splits or merges RouterOS flash into `partitions` count (`/partitions repartition partitions=<n>`). Destructive operation requiring a reboot — always back up configuration first.",
+      "description": "Splits or merges RouterOS flash into `partitions` count (`/partitions repartition partitions=<n>`). Reformats storage, keeps only the active partition and reboots the router. Verify a separate backup first.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -48857,6 +49786,10 @@
           "enabled": {
             "type": "boolean"
           },
+          "vrf": {
+            "type": "string",
+            "minLength": 1
+          },
           "acs_url": {
             "description": "ACS server URL",
             "type": "string"
@@ -48896,6 +49829,278 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {}
+      }
+    },
+    {
+      "name": "maintain_swos",
+      "title": "Back up or maintain SwOS from RouterOS",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "On a supported dual-boot switch, save SwOS configuration to an unused .config file, load one trusted local backup, reset SwOS configuration or install the primary SwOS upgrade over the Internet. Download backups before reboot. Load and reset replace settings. Verify a separate backup and recovery access before changes. Omit confirm_target to preview.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "request": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "save-config"
+                  },
+                  "file": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,60}\\.config$"
+                  }
+                },
+                "required": ["action", "file"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "load-config"
+                  },
+                  "file": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,60}\\.config$"
+                  },
+                  "recovery_verified": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                },
+                "required": ["action", "file", "recovery_verified"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "reset-config"
+                  },
+                  "recovery_verified": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                },
+                "required": ["action", "recovery_verified"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "upgrade"
+                  },
+                  "recovery_verified": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                },
+                "required": ["action", "recovery_verified"],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "confirm_target": {
+            "description": "Repeat the preview target exactly to proceed.",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+          }
+        },
+        "required": ["request", "reason"]
+      }
+    },
+    {
+      "name": "configure_powerline_coordinator",
+      "title": "Set PWR-LINE coordinator selection",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Change coordinator selection on one PWR-LINE interface by stable ID. A change can interrupt the powerline link. Verify an independent management route first.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9A-Fa-f]+$"
+          },
+          "plc_cco_selection_mode": {
+            "type": "string",
+            "enum": ["auto", "always", "never"]
+          },
+          "confirm_target": {
+            "type": "string",
+            "description": "Repeat the stable ID and selection mode separated by a space."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+          }
+        },
+        "required": ["id", "plc_cco_selection_mode", "confirm_target", "reason"]
+      }
+    },
+    {
+      "name": "control_routerboard_panel",
+      "title": "Identify a RouterBOARD or control its LCD",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Blink a device LED for up to a minute, beep for up to five seconds, switch the LCD screen or backlight, select an LCD interface by ID, start touchscreen calibration or save a new LCD screenshot. Verify local access and privacy. Omit confirm_action for a preview.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "request": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "/beep"
+                  },
+                  "frequency": {
+                    "type": "integer",
+                    "minimum": 20,
+                    "maximum": 20000
+                  },
+                  "length_ms": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5000
+                  }
+                },
+                "required": ["action", "frequency", "length_ms"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "/blink"
+                  },
+                  "duration_seconds": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 60
+                  }
+                },
+                "required": ["action", "duration_seconds"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "/lcd/backlight"
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": ["on", "off"]
+                  }
+                },
+                "required": ["action", "state"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "/lcd/recalibrate"
+                  }
+                },
+                "required": ["action"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "/lcd/show"
+                  },
+                  "screen": {
+                    "type": "string",
+                    "enum": [
+                      "main-menu",
+                      "interfaces",
+                      "stats",
+                      "stat-slideshow",
+                      "informative-slideshow",
+                      "log",
+                      "stats-all",
+                      "wireless-info"
+                    ]
+                  }
+                },
+                "required": ["action", "screen"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "/lcd/take-screenshot"
+                  },
+                  "file_name": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,60}\\.bmp$"
+                  }
+                },
+                "required": ["action", "file_name"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": ["/lcd/interface/default-wireless", "/lcd/interface/display"]
+                  },
+                  "id": {
+                    "type": "string",
+                    "pattern": "^\\*[0-9A-Fa-f]+$"
+                  }
+                },
+                "required": ["action", "id"],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "confirm_action": {
+            "description": "Repeat the action path after checking the physical device and displayed information.",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+          }
+        },
+        "required": ["request", "reason"]
       }
     },
     {
@@ -49666,6 +50871,27 @@
             "type": "string",
             "enum": ["A", "AAAA", "MX", "NS"]
           },
+          "http_host": {
+            "type": "string",
+            "pattern": "^[^\\s/]+$"
+          },
+          "http_path": {
+            "type": "string",
+            "pattern": "^\\/[^\\s]*$"
+          },
+          "sni": {
+            "type": "string",
+            "pattern": "^[^\\s/:]+$"
+          },
+          "thr_fail_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "thr_resolve_time": {
+            "type": "string",
+            "minLength": 1
+          },
           "http_codes": {
             "type": "string",
             "minLength": 1
@@ -49872,6 +51098,10 @@
             "format": "uri",
             "description": "HTTP or HTTPS endpoint without embedded credentials, query or fragment"
           },
+          "tls_version": {
+            "type": "string",
+            "enum": ["any", "only-1.2", "only-1.3", "min-1.2", "min-1.3"]
+          },
           "method": {
             "default": "get",
             "type": "string",
@@ -49925,6 +51155,27 @@
           "record_type": {
             "type": "string",
             "enum": ["A", "AAAA", "MX", "NS"]
+          },
+          "http_host": {
+            "type": "string",
+            "pattern": "^[^\\s/]+$"
+          },
+          "http_path": {
+            "type": "string",
+            "pattern": "^\\/[^\\s]*$"
+          },
+          "sni": {
+            "type": "string",
+            "pattern": "^[^\\s/:]+$"
+          },
+          "thr_fail_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "thr_resolve_time": {
+            "type": "string",
+            "minLength": 1
           },
           "http_codes": {
             "type": "string",
@@ -50461,6 +51712,10 @@
             "type": "string",
             "enum": ["tx-only", "rx-only", "tx-and-rx"]
           },
+          "cdp_version": {
+            "type": "string",
+            "enum": ["1", "2", "auto"]
+          },
           "protocol": {
             "description": "Comma-separated protocols, e.g. \"mndp,cdp,lldp\".",
             "type": "string"
@@ -50950,6 +52205,10 @@
             "minimum": 1,
             "maximum": 65535
           },
+          "tls_version": {
+            "type": "string",
+            "enum": ["any", "only-1.2", "only-1.3", "min-1.2", "min-1.3"]
+          },
           "tls": {
             "description": "TLS mode: no, yes, starttls",
             "type": "string",
@@ -51016,6 +52275,10 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 65535
+          },
+          "tls_version": {
+            "type": "string",
+            "enum": ["any", "only-1.2", "only-1.3", "min-1.2", "min-1.3"]
           },
           "tls": {
             "type": "string",
@@ -57692,6 +58955,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "labels": {
+            "description": "RouterOS key=value container labels, without secrets",
+            "type": "string",
+            "minLength": 1
+          },
           "restart_policy": {
             "type": "string",
             "enum": ["no", "on-failure", "always"]
@@ -57863,6 +59131,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "labels": {
+            "description": "RouterOS key=value container labels, without secrets",
+            "type": "string",
+            "minLength": 1
+          },
           "restart_policy": {
             "type": "string",
             "enum": ["no", "on-failure", "always"]
@@ -58059,6 +59332,37 @@
         "openWorldHint": false
       },
       "description": "stop exactly one container by stable id, exact unique name or tag. Start requires positive stopped evidence. Asynchronous: inspect state with bounded polling; accepted does not mean healthy/completed.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Stable .id from fresh discovery; never a row number",
+            "type": "string",
+            "pattern": "^\\*[\\da-fA-F]+$"
+          },
+          "name": {
+            "description": "Exact unique container name",
+            "type": "string",
+            "minLength": 1
+          },
+          "tag": {
+            "description": "Exact unique image tag, not a regex; prefer id when images are shared",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "restart_container",
+      "title": "Restart Container",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "restart exactly one container by stable id, exact unique name or tag. Start requires positive stopped evidence. Asynchronous: inspect state with bounded polling; accepted does not mean healthy/completed.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

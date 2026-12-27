@@ -29,7 +29,7 @@ Inspects ZeroTier SD-WAN configuration and runtime state on RouterOS v7 (`/zerot
 
 **Update ZeroTier Instance** · Risk: **write-idempotent**
 
-Enables/disables or tunes a ZeroTier instance (`/zerotier set [find name=...]`) — e.g. enable `zt1`, set `port`, `identity`, `route_distance`, or `interfaces`. Supports `unset`.
+Enables/disables or tunes a ZeroTier instance (`/zerotier set [find name=...]`) — e.g. enable `zt1`, set `port`, `route_distance`, or `interfaces`. Supports `unset`.
 
 | Parameter        | Required | Definition                                                                                                                                                                                                                                                   |
 | ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

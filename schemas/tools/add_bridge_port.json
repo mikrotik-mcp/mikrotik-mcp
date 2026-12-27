@@ -6,6 +6,9 @@
     "trusted_dhcpv6": {
       "type": "boolean"
     },
+    "trusted_ipsg": {
+      "type": "boolean"
+    },
     "trusted_ra": {
       "type": "boolean"
     },

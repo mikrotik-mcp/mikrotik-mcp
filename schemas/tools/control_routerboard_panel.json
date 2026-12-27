@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "control_routerboard_panel",
+  "type": "object",
+  "properties": {
+    "request": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "/beep"
+            },
+            "frequency": {
+              "type": "integer",
+              "minimum": 20,
+              "maximum": 20000
+            },
+            "length_ms": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5000
+            }
+          },
+          "required": ["action", "frequency", "length_ms"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "/blink"
+            },
+            "duration_seconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60
+            }
+          },
+          "required": ["action", "duration_seconds"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "/lcd/backlight"
+            },
+            "state": {
+              "type": "string",
+              "enum": ["on", "off"]
+            }
+          },
+          "required": ["action", "state"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "/lcd/recalibrate"
+            }
+          },
+          "required": ["action"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "/lcd/show"
+            },
+            "screen": {
+              "type": "string",
+              "enum": [
+                "main-menu",
+                "interfaces",
+                "stats",
+                "stat-slideshow",
+                "informative-slideshow",
+                "log",
+                "stats-all",
+                "wireless-info"
+              ]
+            }
+          },
+          "required": ["action", "screen"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "/lcd/take-screenshot"
+            },
+            "file_name": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,60}\\.bmp$"
+            }
+          },
+          "required": ["action", "file_name"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": ["/lcd/interface/default-wireless", "/lcd/interface/display"]
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^\\*[0-9A-Fa-f]+$"
+            }
+          },
+          "required": ["action", "id"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "confirm_action": {
+      "description": "Repeat the action path after checking the physical device and displayed information.",
+      "type": "string"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+    }
+  },
+  "required": ["request", "reason"]
+}

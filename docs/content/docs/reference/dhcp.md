@@ -89,22 +89,24 @@ Fetches full detail for a single IPv4 DHCP server (`/ip dhcp-server print detail
 
 Creates an IPv4 DHCP network entry (`/ip dhcp-server network`) that defines the subnet parameters pushed to DHCP clients — including gateway, DNS servers, domain, WINS servers, NTP servers, and DHCP options for a given address prefix. This is the network/scope record, NOT the server process; to create the server process itself use `create_dhcp_server`. To define the IP range the server assigns use `create_dhcp_pool`. dns_servers, wins_servers, and ntp_servers accept arrays of IP address strings; dhcp_option accepts an array of DHCP option names. Returns the created network entry's full detail.
 
-| Parameter         | Required | Definition                                                                                   |
-| ----------------- | -------- | -------------------------------------------------------------------------------------------- |
-| `network`         | Yes      | `{"type":"string"}`                                                                          |
-| `gateway`         | Yes      | `{"type":"string"}`                                                                          |
-| `netmask`         | No       | `{"type":"string"}`                                                                          |
-| `dns_servers`     | No       | `{"type":"array","items":{"type":"string"}}`                                                 |
-| `domain`          | No       | `{"type":"string"}`                                                                          |
-| `wins_servers`    | No       | `{"type":"array","items":{"type":"string"}}`                                                 |
-| `ntp_servers`     | No       | `{"type":"array","items":{"type":"string"}}`                                                 |
-| `dhcp_option`     | No       | `{"type":"array","items":{"type":"string"}}`                                                 |
-| `dhcp_option_set` | No       | Named option set (`/ip dhcp-server option sets`) to append `{"type":"string"}`               |
-| `dns_none`        | No       | Do not send any DNS server to clients (overrides dns_servers) `{"type":"boolean"}`           |
-| `next_server`     | No       | Next-server (siaddr) address for PXE/TFTP boot `{"type":"string"}`                           |
-| `boot_file_name`  | No       | Boot file name (option 67) for PXE/TFTP boot `{"type":"string"}`                             |
-| `caps_manager`    | No       | CAPsMAN address(es) advertised to CAPs via DHCP `{"type":"array","items":{"type":"string"}}` |
-| `comment`         | No       | `{"type":"string"}`                                                                          |
+| Parameter         | Required | Definition                                                                                                                                                                   |
+| ----------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `network`         | Yes      | `{"type":"string"}`                                                                                                                                                          |
+| `gateway`         | Yes      | `{"type":"string"}`                                                                                                                                                          |
+| `netmask`         | No       | `{"type":"string"}`                                                                                                                                                          |
+| `dns_servers`     | No       | `{"type":"array","items":{"type":"string"}}`                                                                                                                                 |
+| `domain`          | No       | `{"type":"string"}`                                                                                                                                                          |
+| `wins_servers`    | No       | `{"type":"array","items":{"type":"string"}}`                                                                                                                                 |
+| `ntp_servers`     | No       | `{"type":"array","items":{"type":"string"}}`                                                                                                                                 |
+| `dhcp_option`     | No       | `{"type":"array","items":{"type":"string"}}`                                                                                                                                 |
+| `dhcp_option_set` | No       | Named option set (`/ip dhcp-server option sets`) to append `{"type":"string"}`                                                                                               |
+| `cmr_none`        | No       | `{"type":"boolean"}`                                                                                                                                                         |
+| `cmr_server`      | No       | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}` |
+| `dns_none`        | No       | Do not send any DNS server to clients (overrides dns_servers) `{"type":"boolean"}`                                                                                           |
+| `next_server`     | No       | Next-server (siaddr) address for PXE/TFTP boot `{"type":"string"}`                                                                                                           |
+| `boot_file_name`  | No       | Boot file name (option 67) for PXE/TFTP boot `{"type":"string"}`                                                                                                             |
+| `caps_manager`    | No       | CAPsMAN address(es) advertised to CAPs via DHCP `{"type":"array","items":{"type":"string"}}`                                                                                 |
+| `comment`         | No       | `{"type":"string"}`                                                                                                                                                          |
 
 ## create_dhcp_pool
 

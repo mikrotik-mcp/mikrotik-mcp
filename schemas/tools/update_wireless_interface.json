@@ -22,6 +22,10 @@
     "ssid": {
       "type": "string"
     },
+    "datapath_batman_adv": {
+      "type": "string",
+      "minLength": 1
+    },
     "disabled": {
       "type": "boolean"
     },

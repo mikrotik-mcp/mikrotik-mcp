@@ -854,12 +854,14 @@ describe("Priorities 3 & 4: ZeroTier, IP Storage, Partitions, IoT/LoRa/GPS/UPS, 
     ).toContain("part0");
 
     command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("1")
       .mockResolvedValueOnce("")
       .mockResolvedValueOnce("")
       .mockResolvedValueOnce("part1 active");
     expect(
       await getTool(hardwarePartitionsTools, "activate_partition").handler(
-        { name: "part1", copy_from: "part0" } as never,
+        { name: "part1", copy_from: "part0", confirm_overwrite: "part1" } as never,
         ctx,
       ),
     ).toContain("part1");
@@ -912,10 +914,14 @@ describe("Priorities 3 & 4: ZeroTier, IP Storage, Partitions, IoT/LoRa/GPS/UPS, 
       ),
     ).toContain("mt/stat");
 
-    command.mockResolvedValueOnce("bt0").mockResolvedValueOnce("pin0").mockResolvedValueOnce("mb0");
-    expect(await getTool(iotTelemetryTools, "get_iot_status").handler({} as never, ctx)).toContain(
-      "mb0",
-    );
+    command
+      .mockResolvedValueOnce("bt0")
+      .mockResolvedValueOnce("pin0")
+      .mockResolvedValueOnce("analog0")
+      .mockResolvedValueOnce("mb0");
+    const status = await getTool(iotTelemetryTools, "get_iot_status").handler({} as never, ctx);
+    expect(status).toContain("analog0");
+    expect(status).toContain("mb0");
 
     command
       .mockResolvedValueOnce("gw0")

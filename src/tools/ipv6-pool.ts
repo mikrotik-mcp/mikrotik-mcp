@@ -23,6 +23,7 @@ export const ipv6PoolTools: ToolModule = [
     inputSchema: {
       name: z.string(),
       prefix: z.string().describe("Overall block, e.g. '2001:db8::/48'"),
+      address_lists: z.string().trim().min(1).optional(),
       prefix_length: z
         .number()
         .int()
@@ -37,6 +38,7 @@ export const ipv6PoolTools: ToolModule = [
         .set("name", a.name)
         .set("prefix", a.prefix)
         .set("prefix-length", a.prefix_length)
+        .opt("address-lists", a.address_lists)
         .opt("comment", a.comment)
         .build();
 
@@ -145,6 +147,7 @@ export const ipv6PoolTools: ToolModule = [
       name: z.string(),
       new_name: z.string().optional(),
       prefix: z.string().optional(),
+      address_lists: z.string().trim().min(1).optional(),
       prefix_length: z.number().int().min(1).max(128).optional(),
       comment: z.string().optional(),
     },
@@ -155,6 +158,7 @@ export const ipv6PoolTools: ToolModule = [
       if (a.new_name) cmd.set("name", a.new_name);
       if (a.prefix) cmd.set("prefix", a.prefix);
       if (a.prefix_length !== undefined) cmd.set("prefix-length", a.prefix_length);
+      cmd.opt("address-lists", a.address_lists);
       if (a.comment !== undefined) cmd.raw(`comment=${quoteValue(a.comment)}`);
 
       const built = cmd.unset(a.unset).build();

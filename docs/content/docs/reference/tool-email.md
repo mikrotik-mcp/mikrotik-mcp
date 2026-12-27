@@ -23,15 +23,16 @@ No tool-specific parameters.
 
 Configures global SMTP settings (`/tool e-mail set`) for router alerts, backups, and script notifications.
 
-| Parameter  | Required | Definition                                                                     |
-| ---------- | -------- | ------------------------------------------------------------------------------ |
-| `server`   | No       | SMTP server hostname or IP `{"type":"string"}`                                 |
-| `port`     | No       | SMTP port (e.g. 587, 465, 25) `{"type":"integer","minimum":1,"maximum":65535}` |
-| `tls`      | No       | TLS mode: no, yes, starttls `{"type":"string","enum":["no","yes","starttls"]}` |
-| `from`     | No       | Default sender address `{"type":"string"}`                                     |
-| `user`     | No       | SMTP username `{"type":"string"}`                                              |
-| `password` | No       | SMTP password `{"type":"string"}`                                              |
-| `vrf`      | No       | Routing VRF name `{"type":"string"}`                                           |
+| Parameter     | Required | Definition                                                                     |
+| ------------- | -------- | ------------------------------------------------------------------------------ |
+| `server`      | No       | SMTP server hostname or IP `{"type":"string"}`                                 |
+| `port`        | No       | SMTP port (e.g. 587, 465, 25) `{"type":"integer","minimum":1,"maximum":65535}` |
+| `tls_version` | No       | `{"type":"string","enum":["any","only-1.2","only-1.3","min-1.2","min-1.3"]}`   |
+| `tls`         | No       | TLS mode: no, yes, starttls `{"type":"string","enum":["no","yes","starttls"]}` |
+| `from`        | No       | Default sender address `{"type":"string"}`                                     |
+| `user`        | No       | SMTP username `{"type":"string"}`                                              |
+| `password`    | No       | SMTP password `{"type":"string"}`                                              |
+| `vrf`         | No       | Routing VRF name `{"type":"string"}`                                           |
 
 ## send_router_email
 
@@ -39,14 +40,15 @@ Configures global SMTP settings (`/tool e-mail set`) for router alerts, backups,
 
 Sends an e-mail directly from the MikroTik router (`/tool e-mail send`) using configured or overridden SMTP settings, optionally attaching a file from the router flash (e.g. backup/export).
 
-| Parameter | Required | Definition                                                     |
-| --------- | -------- | -------------------------------------------------------------- |
-| `to`      | Yes      | Recipient e-mail address `{"type":"string"}`                   |
-| `subject` | Yes      | E-mail subject `{"type":"string"}`                             |
-| `body`    | No       | Message body `{"type":"string"}`                               |
-| `cc`      | No       | `{"type":"string"}`                                            |
-| `file`    | No       | Comma-separated router filenames to attach `{"type":"string"}` |
-| `from`    | No       | `{"type":"string"}`                                            |
-| `server`  | No       | `{"type":"string"}`                                            |
-| `port`    | No       | `{"type":"integer","minimum":1,"maximum":65535}`               |
-| `tls`     | No       | `{"type":"string","enum":["no","yes","starttls"]}`             |
+| Parameter     | Required | Definition                                                                   |
+| ------------- | -------- | ---------------------------------------------------------------------------- |
+| `to`          | Yes      | Recipient e-mail address `{"type":"string"}`                                 |
+| `subject`     | Yes      | E-mail subject `{"type":"string"}`                                           |
+| `body`        | No       | Message body `{"type":"string"}`                                             |
+| `cc`          | No       | `{"type":"string"}`                                                          |
+| `file`        | No       | Comma-separated router filenames to attach `{"type":"string"}`               |
+| `from`        | No       | `{"type":"string"}`                                                          |
+| `server`      | No       | `{"type":"string"}`                                                          |
+| `port`        | No       | `{"type":"integer","minimum":1,"maximum":65535}`                             |
+| `tls_version` | No       | `{"type":"string","enum":["any","only-1.2","only-1.3","min-1.2","min-1.3"]}` |
+| `tls`         | No       | `{"type":"string","enum":["no","yes","starttls"]}`                           |

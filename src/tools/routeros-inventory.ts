@@ -1,7 +1,7 @@
-/** Fixed read projections from the RouterOS 7.25.3 extra tree and model-specific CLI reference.
+/** Fixed read projections from the RouterOS 7.25.3 and 7.26 trees and model-specific CLI reference.
  * Keep CLI fields and scope local. Do not select secrets, scripts or payloads.
  */
-import { isRouterOS6, legacyProjection, legacyRows } from "../core/routeros-v6";
+import { routerOSVersion, isRouterOS6, legacyProjection, legacyRows } from "../core/routeros-v6";
 import { z } from "zod";
 import { Cmd, looksLikeError, quoted } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
@@ -17,9 +17,16 @@ const filterById = new Set<string>([
   "/ip/proxy/cache-contents",
   "/routing/route",
   "/routing/stats/memory",
+  "/routing/stats/pcap",
   "/tool/traffic-generator/stats/latency-distribution",
 ]);
 type Menu = keyof typeof inventoryFields;
+const legacyFields: Partial<Record<Menu, string>> = {
+  "/system/resource/hardware": "name,owner,speed,type",
+  "/interface/ethernet/pon": "name,status",
+  "/routing/stats/memory": "name,object-size,objects,pages,procid,unused,used",
+};
+
 const menus = Object.keys(inventoryFields) as [Menu, ...Menu[]];
 
 const selection = z
@@ -89,7 +96,10 @@ export const inventoryTools: ToolModule = [
     inputSchema: inventoryInput,
     async handler(input, ctx) {
       const a = z.object(inventoryInput).parse(input);
-      const available = inventoryFields[a.menu].split(",");
+      const previous = legacyFields[a.menu];
+      const version = previous ? await routerOSVersion(ctx.device) : null;
+      const older = version && (version.major < 7 || (version.major === 7 && version.minor < 26));
+      const available = (previous && older ? previous : inventoryFields[a.menu]).split(",");
       const selected = [...new Set(a.fields ?? available)];
       if (
         selected.some((k) => !available.includes(k)) ||

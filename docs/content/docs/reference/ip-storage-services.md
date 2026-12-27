@@ -45,15 +45,17 @@ Configures global SMB server settings (`/ip smb set`) — enable/disable, domain
 
 Creates an SMB network share (`/ip smb shares add`) exposing a router disk/directory.
 
-| Parameter      | Required | Definition                                                               |
-| -------------- | -------- | ------------------------------------------------------------------------ |
-| `name`         | Yes      | Share name `{"type":"string"}`                                           |
-| `directory`    | Yes      | Directory path on router/USB disk, e.g. 'usb1/share' `{"type":"string"}` |
-| `valid_users`  | No       | Comma-separated allowed SMB users `{"type":"string"}`                    |
-| `read_only`    | No       | `{"default":false,"type":"boolean"}`                                     |
-| `max_sessions` | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`              |
-| `comment`      | No       | `{"type":"string"}`                                                      |
-| `disabled`     | No       | `{"default":false,"type":"boolean"}`                                     |
+| Parameter            | Required | Definition                                                                         |
+| -------------------- | -------- | ---------------------------------------------------------------------------------- |
+| `name`               | Yes      | Share name `{"type":"string"}`                                                     |
+| `directory`          | Yes      | Directory path on router/USB disk, e.g. 'usb1/share' `{"type":"string"}`           |
+| `valid_users`        | No       | Comma-separated allowed SMB users `{"type":"string"}`                              |
+| `read_only`          | No       | `{"default":false,"type":"boolean"}`                                               |
+| `require_encryption` | No       | `{"type":"boolean"}`                                                               |
+| `invalid_users`      | No       | `{"type":"string","minLength":1}`                                                  |
+| `max_sessions`       | No       | Legacy SMB shares only `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
+| `comment`            | No       | `{"type":"string"}`                                                                |
+| `disabled`           | No       | `{"default":false,"type":"boolean"}`                                               |
 
 ## remove_smb_share
 

@@ -1,9 +1,9 @@
-import { DANGEROUS, DESTRUCTIVE, READ, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 /** Flash Partitions & Hardware Resources — `/partitions` & `/system resource usb|pci|irq`. */
+import { DANGEROUS, DESTRUCTIVE, READ, defineTool } from "../core/registry";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
-import { Cmd, isEmpty, looksLikeError, quoted } from "../core/routeros";
+import { Cmd, isEmpty, looksLikeError } from "../core/routeros";
 
 export const hardwarePartitionsTools: ToolModule = [
   // ── Flash Partitions — `/partitions` ─────────────────────────────────────
@@ -26,28 +26,43 @@ export const hardwarePartitionsTools: ToolModule = [
   defineTool({
     name: "activate_partition",
     title: "Activate RouterOS Boot Partition",
-    annotations: WRITE_IDEMPOTENT,
+    annotations: DANGEROUS,
     description:
-      "Marks a flash partition as active for the next reboot (`/partitions activate <name>`) " +
-      "or copies the active partition to another partition when `copy_from` is specified.",
+      "Select a boot partition for the next reboot. Optional copy_from must name the currently running partition. Copying erases the destination and replaces it with the running OS and configuration before activation. Verify a separate backup before confirming an overwrite.",
     inputSchema: {
-      name: z.string().describe("Target partition name, e.g. 'part1'"),
-      copy_from: z
+      name: z.string().trim().min(1).describe("Target partition name"),
+      copy_from: z.string().trim().min(1).optional().describe("Expected running partition name"),
+      confirm_overwrite: z
         .string()
         .optional()
-        .describe("If set, runs `/partitions copy-to <name> from=<copy_from>` before activating"),
+        .describe("Repeat the destination name to erase it when copying."),
     },
     async handler(a, ctx) {
-      ctx.info(`Activating partition: name=${a.name}`);
+      if (a.copy_from !== undefined) {
+        if (!a.copy_from || a.name === a.copy_from || a.confirm_overwrite !== a.name)
+          return "Error: Confirm overwriting a different destination partition.";
+        const source = new Cmd("/partitions print count-only where")
+          .set("name", a.copy_from)
+          .raw("and running=yes");
+        if ((await executeMikrotikCommand(source.build(), ctx)).trim() !== "1")
+          return "Error: Only the running partition can be copied.";
+      } else if (a.confirm_overwrite !== undefined)
+        return "Error: Provide copy_from to request an overwrite.";
+      const filter = new Cmd("where").set("name", a.name);
+      if (a.copy_from) filter.raw("and running=no");
+      const check = new Cmd("/partitions print count-only").raw(filter.build());
+      if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+        return "Error: Could not verify a unique target partition.";
+      const selector = `[find ${filter.build()}]`;
       if (a.copy_from) {
         const cp = await executeMikrotikCommand(
-          `/partitions copy-to [find name=${quoted(a.name)}] from=${quoted(a.copy_from)}`,
+          new Cmd("/partitions copy-to").raw(selector).build(),
           ctx,
         );
         if (looksLikeError(cp)) return `Failed to copy partition: ${cp}`;
       }
       const result = await executeMikrotikCommand(
-        `/partitions activate [find name=${quoted(a.name)}]`,
+        new Cmd("/partitions activate").raw(selector).build(),
         ctx,
       );
       if (looksLikeError(result)) return `Failed to activate partition: ${result}`;
@@ -62,7 +77,7 @@ export const hardwarePartitionsTools: ToolModule = [
     annotations: DESTRUCTIVE,
     description:
       "Splits or merges RouterOS flash into `partitions` count (`/partitions repartition partitions=<n>`). " +
-      "Destructive operation requiring a reboot — always back up configuration first.",
+      "Reformats storage, keeps only the active partition and reboots the router. Verify a separate backup first.",
     inputSchema: {
       partitions: z
         .number()
@@ -74,11 +89,11 @@ export const hardwarePartitionsTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info(`Repartitioning flash to ${a.partitions} partitions`);
       const result = await executeMikrotikCommand(
-        `/partitions repartition partitions=${a.partitions}`,
+        new Cmd("/partitions repartition").set("partitions", a.partitions).build(),
         ctx,
       );
       if (looksLikeError(result)) return `Failed to repartition flash: ${result}`;
-      return `Flash repartition scheduled for ${a.partitions} partition(s). Reboot required to apply.`;
+      return `Repartition request accepted for ${a.partitions} partition(s). The router reboots during repartitioning. Verify after reconnecting.`;
     },
   }),
 

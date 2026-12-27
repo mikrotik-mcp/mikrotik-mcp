@@ -1,5 +1,6 @@
-import { DANGEROUS, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 /** System logging rules and actions — `/system logging`. */
+import { isRouterOS725OrLater } from "../core/routeros-v6";
+import { DANGEROUS, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import { z } from "zod";
 import { portNumber } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
@@ -175,12 +176,20 @@ export const systemLoggingTools: ToolModule = [
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
+      if (a.bsd_syslog !== undefined && a.remote_log_format !== undefined)
+        return "Error: Choose one syslog format input.";
+      const modern =
+        (a.disabled || a.bsd_syslog !== undefined) && (await isRouterOS725OrLater(ctx));
+      if (modern && a.disabled) return "Error: Disable the logging rule, not its action.";
       ctx.info(`Adding logging action: name=${a.name}, target=${a.target}`);
       const cmd = new Cmd("/system logging action add")
         .set("name", a.name)
         .set("target", a.target)
         .opt("remote-protocol", a.remote_protocol)
-        .opt("remote-log-format", a.remote_log_format)
+        .opt(
+          "remote-log-format",
+          modern ? (a.bsd_syslog ? "syslog" : "default") : a.remote_log_format,
+        )
         .bool("check-certificate", a.check_certificate)
         .opt("vrf", a.vrf)
         .opt("email-cc", a.email_cc)
@@ -190,7 +199,7 @@ export const systemLoggingTools: ToolModule = [
         .opt("remote", a.remote)
         .opt("remote-port", a.remote_port)
         .opt("src-address", a.src_address)
-        .bool("bsd-syslog", a.bsd_syslog)
+        .bool("bsd-syslog", modern ? undefined : a.bsd_syslog)
         .opt("syslog-facility", a.syslog_facility)
         .opt("syslog-severity", a.syslog_severity)
         .opt("syslog-time-format", a.syslog_time_format)

@@ -344,6 +344,11 @@ function fixture(name: string) {
     }
   }
   if (name === "set_ip_service") delete input.available_from;
+  if (name === "update_ip_settings") {
+    delete input.loose_tcp_tracking;
+    delete input.route_cache;
+  }
+  if (name === "update_connection_tracking_settings") delete input.max_entries;
   if (name === "update_system_lcd") {
     delete input.pin;
     delete input.hide_pin_number;

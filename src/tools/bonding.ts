@@ -16,6 +16,18 @@ const BondingMode = z.enum([
   "broadcast",
 ]);
 
+const lacpOptions = {
+  esi: z
+    .string()
+    .regex(/^(?:[0-9a-f]{2}:){9}[0-9a-f]{2}$/i)
+    .optional()
+    .describe("Ten-byte EVPN Ethernet segment identifier for 802.3ad"),
+  lacp_strict: z
+    .boolean()
+    .optional()
+    .describe("Count only collecting and distributing slaves towards min-links"),
+};
+
 const LinkMonitoring = z.enum(["mii", "arp", "none"]);
 
 export const bondingTools: ToolModule = [
@@ -27,6 +39,7 @@ export const bondingTools: ToolModule = [
       "Creates an Ethernet link-aggregation / bonding interface (`/interface bonding add`) — " +
       "supports 802.3ad (LACP), active-backup, balance-rr, balance-xor, broadcast, balance-tlb, and balance-alb.",
     inputSchema: {
+      ...lacpOptions,
       lacp_mode: z.enum(["passive", "active"]).optional(),
       lacp_system_id: z.mac().optional(),
       lacp_system_priority: z.number().int().min(0).max(65535).optional(),
@@ -54,6 +67,8 @@ export const bondingTools: ToolModule = [
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
+      if (a.mode && a.mode !== "802.3ad" && (a.esi || a.lacp_strict !== undefined))
+        return "Error: ESI and lacp_strict require 802.3ad.";
       ctx.info(`Creating bonding interface: name=${a.name}, slaves=${a.slaves}, mode=${a.mode}`);
       const cmd = new Cmd("/interface bonding add")
         .set("name", a.name)
@@ -66,6 +81,8 @@ export const bondingTools: ToolModule = [
         .opt("arp-ip-targets", a.arp_ip_targets)
         .opt("primary", a.primary)
         .opt("lacp-mode", a.lacp_mode)
+        .opt("esi", a.esi)
+        .bool("lacp-strict", a.lacp_strict)
         .opt("lacp-system-id", a.lacp_system_id)
         .opt("lacp-system-priority", a.lacp_system_priority)
         .opt("min-links", a.min_links)
@@ -137,6 +154,7 @@ export const bondingTools: ToolModule = [
     description:
       "Modifies an existing bonding interface (`/interface bonding set [find name=...]`). Supports `unset`.",
     inputSchema: {
+      ...lacpOptions,
       lacp_mode: z.enum(["passive", "active"]).optional(),
       lacp_system_id: z.mac().optional(),
       lacp_system_priority: z.number().int().min(0).max(65535).optional(),
@@ -165,6 +183,8 @@ export const bondingTools: ToolModule = [
       unset: unsetProperties,
     },
     async handler(a, ctx) {
+      if (a.mode && a.mode !== "802.3ad" && (a.esi || a.lacp_strict !== undefined))
+        return "Error: ESI and lacp_strict require 802.3ad.";
       ctx.info(`Updating bonding interface: name=${a.name}`);
       const base = `/interface bonding set [find name=${quoted(a.name)}]`;
       const cmd = new Cmd(base)
@@ -178,6 +198,8 @@ export const bondingTools: ToolModule = [
         .opt("arp-ip-targets", a.arp_ip_targets)
         .opt("primary", a.primary)
         .opt("lacp-mode", a.lacp_mode)
+        .opt("esi", a.esi)
+        .bool("lacp-strict", a.lacp_strict)
         .opt("lacp-system-id", a.lacp_system_id)
         .opt("lacp-system-priority", a.lacp_system_priority)
         .opt("min-links", a.min_links)

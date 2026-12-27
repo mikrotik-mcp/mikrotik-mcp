@@ -6,6 +6,9 @@
     "action": {
       "type": "string",
       "enum": [
+        "/cmr/device/dashboard",
+        "/cmr/device/apptraffic",
+        "/interface/wifi/meshpoint-paths",
         "/disk/monitor-traffic",
         "/disk/smart-info",
         "/file/sync/monitor",

@@ -196,7 +196,9 @@ test("item actions validate each exact path and restrict the command to the sele
     expect(command.mock.calls[0]?.[0]).toBe(
       `${path.slice(0, path.lastIndexOf(" "))} print count-only where .id=*2`,
     );
-    expect(command.mock.calls[2]?.[0]).toBe(`${path} numbers=*2`);
+    expect(command.mock.calls[2]?.[0]).toBe(
+      `${path} ${action === "/task/terminate" ? "number" : "numbers"}=*2`,
+    );
   }
 });
 test("item maintenance rejects changed targets, unknown paths and stale rows", async () => {

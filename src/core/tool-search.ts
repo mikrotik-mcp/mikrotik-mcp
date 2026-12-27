@@ -19,6 +19,8 @@ import { catalogTerms } from "./tool-vocabulary";
 import { rowAddFields, rowSetFields, globalSetFields } from "./routeros-config-fields";
 import {
   serviceActions,
+  dedicatedOperations,
+  snapshotCommands,
   itemActions,
   removableMenus,
   counterMenus,
@@ -521,6 +523,10 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+for (const [path, tool] of dedicatedOperations)
+  tableRoutes.set(path.slice(1).replaceAll("/", " "), tool);
+for (const path of Object.keys(snapshotCommands))
+  tableRoutes.set(path.slice(1).replaceAll("/", " "), "diagnose_routeros_item");
 tableRoutes.set("certificate builtin print", "list_builtin_certificates");
 tableRoutes.set("certificate settings print", "get_certificate_settings");
 tableRoutes.set("tool traffic-generator quick", "test_local_generator_fixture");
@@ -567,7 +573,6 @@ tableRoutes.set("interface w60g reset-configuration", "maintain_routerboard_stat
 tableRoutes.set("interface ethernet switch unicast-fdb flush", "maintain_routerboard_state");
 tableRoutes.set("partitions save-config-to", "maintain_routerboard_state");
 tableRoutes.set("partitions restore-config-from", "maintain_routerboard_state");
-tableRoutes.set("interface wifi dashboard show-clients", "check_local_link_health");
 tableRoutes.set("interface w60g scan", "check_local_link_health");
 tableRoutes.set("interface pppoe-client scan", "check_local_link_health");
 tableRoutes.set("interface mesh traceroute", "check_local_link_health");
@@ -734,17 +739,6 @@ tableRoutes.set("disk blink", "run_routeros_hardware_task");
 tableRoutes.set("ip hotspot user set", "update_hotspot_user");
 tableRoutes.set("ip ipsec identity set", "update_ipsec_identity");
 tableRoutes.set("ip dhcp-server alert set", "update_dhcp_alert");
-tableRoutes.set("interface wireless align monitor", "diagnose_routeros_item");
-tableRoutes.set("interface lte cell-monitor", "diagnose_routeros_item");
-tableRoutes.set("interface ppp-client info", "diagnose_routeros_item");
-tableRoutes.set("interface lte show-capabilities", "diagnose_routeros_item");
-tableRoutes.set("caps-man interface possible-channels", "diagnose_routeros_item");
-tableRoutes.set("caps-man interface hw-info", "diagnose_routeros_item");
-tableRoutes.set("caps-man radio hw-info", "diagnose_routeros_item");
-tableRoutes.set("interface bonding monitor-slaves", "diagnose_routeros_item");
-tableRoutes.set("file sync monitor", "diagnose_routeros_item");
-tableRoutes.set("disk smart-info", "diagnose_routeros_item");
-tableRoutes.set("disk monitor-traffic", "diagnose_routeros_item");
 tableRoutes.set("container shell", "exec_container_command");
 tableRoutes.set("tool sniffer quick", "quick_sniffer");
 tableRoutes.set("ip ipsec active-peers kill-connections", "disconnect_all_ipsec_peers");

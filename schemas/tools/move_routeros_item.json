@@ -6,6 +6,8 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/cmr/upgrade",
+        "/ip/proxy/access",
         "/interface/ethernet/switch/rule",
         "/interface/bridge/calea",
         "/ip/firewall/calea",

@@ -20,6 +20,10 @@
     "prefix": {
       "type": "string"
     },
+    "address_lists": {
+      "type": "string",
+      "minLength": 1
+    },
     "prefix_length": {
       "type": "integer",
       "minimum": 1,

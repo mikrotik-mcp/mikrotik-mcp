@@ -14,8 +14,14 @@
       "type": "string",
       "description": "Comma-separated upstream DHCPv6 server IPv6 address(es)"
     },
+    "delay_threshold": {
+      "type": "string",
+      "minLength": 1
+    },
     "delay_time": {
-      "type": "string"
+      "description": "Alias for delay_threshold",
+      "type": "string",
+      "minLength": 1
     },
     "comment": {
       "type": "string"

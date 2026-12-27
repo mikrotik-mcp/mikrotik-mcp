@@ -128,6 +128,14 @@
       "description": "Default ingress VLAN filtering for ports",
       "type": "boolean"
     },
+    "dhcp_snooping_option82_policy": {
+      "type": "string",
+      "enum": ["drop", "keep", "replace"]
+    },
+    "dhcp_snooping_vlan_ids": {
+      "type": "string",
+      "pattern": "^\\d{1,4}(?:-\\d{1,4})?(?:,\\d{1,4}(?:-\\d{1,4})?)*$"
+    },
     "dhcp_snooping": {
       "description": "Enable DHCP snooping",
       "type": "boolean"

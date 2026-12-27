@@ -342,6 +342,9 @@
       "description": "Operate on explicitly supported RouterOS tables using stable device IDs and scoped validation.",
       "alwaysOn": false,
       "tools": [
+        "manage_cmr_operation",
+        "read_routeros_dashboard",
+        "check_routeros_image_update",
         "set_routeros_item_enabled",
         "move_routeros_item",
         "monitor_routeros_item",
@@ -843,6 +846,7 @@
         "update_isis_instance",
         "remove_isis_instance",
         "add_isis_interface_template",
+        "get_routing_discourse",
         "get_routing_stats"
       ]
     },
@@ -2298,6 +2302,9 @@
       "description": "60 GHz wireless (w60g), HWMP+ mesh, serial PPP, LCD, special-login console server, and IP packing (`/interface w60g|mesh|ppp-client|ppp-server`, `/system lcd`, `/special-login`, `/ip packing`).",
       "alwaysOn": false,
       "tools": [
+        "maintain_swos",
+        "configure_powerline_coordinator",
+        "control_routerboard_panel",
         "list_w60g_interfaces",
         "list_mesh_interfaces",
         "list_serial_ppp",
@@ -2878,6 +2885,7 @@
         "update_container",
         "start_container",
         "stop_container",
+        "restart_container",
         "remove_container",
         "get_container_config",
         "set_container_config",
@@ -4494,6 +4502,30 @@
       "name": "inspect_routeros_metadata",
       "module": "routeros-inventory",
       "group": "Discovery & Meta",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "manage_cmr_operation",
+      "module": "routeros-items",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "read_routeros_dashboard",
+      "module": "routeros-items",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "check_routeros_image_update",
+      "module": "routeros-items",
+      "group": "System & Ops",
       "noDevice": false,
       "requires": null,
       "ui": null
@@ -6765,6 +6797,18 @@
       "noDevice": false,
       "requires": null,
       "ui": null
+    },
+    {
+      "name": "get_routing_discourse",
+      "module": "routing-isis",
+      "group": "Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
     },
     {
       "name": "get_routing_stats",
@@ -13575,6 +13619,30 @@
       }
     },
     {
+      "name": "maintain_swos",
+      "module": "specialty-hardware",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "configure_powerline_coordinator",
+      "module": "specialty-hardware",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "control_routerboard_panel",
+      "module": "specialty-hardware",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
       "name": "list_w60g_interfaces",
       "module": "specialty-hardware",
       "group": "System & Ops",
@@ -16072,6 +16140,18 @@
     },
     {
       "name": "stop_container",
+      "module": "container",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": {
+        "packages": ["container"],
+        "deviceMode": "container",
+        "minVersion": "7.0"
+      },
+      "ui": null
+    },
+    {
+      "name": "restart_container",
       "module": "container",
       "group": "System & Ops",
       "noDevice": false,

@@ -1,3 +1,5 @@
+/** IPv6 routing table — `/ipv6 route`. */
+import { isRouterOS725OrLater } from "../core/routeros-v6";
 import {
   DANGEROUS,
   WRITE_IDEMPOTENT,
@@ -6,7 +8,6 @@ import {
   DESTRUCTIVE,
   defineTool,
 } from "../core/registry";
-/** IPv6 routing table — `/ipv6 route`. */
 import { parseItemId } from "./_resolve-rule-id";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
@@ -45,6 +46,8 @@ interface AddIpv6RouteArgs {
 
 /** Shared `add_ipv6_route` body, reused by `add_ipv6_default_route`. */
 async function addIpv6Route(a: AddIpv6RouteArgs, ctx: ToolContext): Promise<string> {
+  if (a.route_tag !== undefined && (await isRouterOS725OrLater(ctx)))
+    return "Error: Static IPv6 routes do not accept route-tag.";
   ctx.info(`Adding IPv6 route: dst=${a.dst_address}, gateway=${a.gateway}`);
   const cmd = new Cmd("/ipv6 route add")
     .set("dst-address", a.dst_address)

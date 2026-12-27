@@ -1,6 +1,6 @@
-import { rowOperation } from "./_row-operation";
 /** PIM-SM — `/routing pimsm` (instance, interface-template, rp, neighbor) — RouterOS v7. */
-import { isRouterOS6 } from "../core/routeros-v6";
+import { rowOperation } from "./_row-operation";
+import { isRouterOS6, isRouterOS725OrLater } from "../core/routeros-v6";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -96,10 +96,12 @@ export const routingPimsmTools: ToolModule = [
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
+      if ((a.rp_set !== undefined || a.comment !== undefined) && (await isRouterOS725OrLater(ctx)))
+        return "Error: PIM-SM instances do not accept rp-set or comment. Configure static RPs with add_pimsm_rp.";
       ctx.info(`Adding PIM-SM instance: ${a.name}`);
       const cmd = new Cmd("/routing pimsm instance add")
         .set("name", a.name)
-        .opt("afi", a.afi === "ip" ? "ipv4" : a.afi)
+        .opt("afi", a.afi === "ipv4" ? "ip" : a.afi)
         .opt("vrf", a.vrf)
         .opt("rp-set", a.rp_set)
         .opt("ssm-range", a.ssm_range)

@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "manage_cmr_operation",
+  "type": "object",
+  "properties": {
+    "request": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": ["/cmr/push-button", "/cmr/client/push-button"]
+            },
+            "interface": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]{1,63}$"
+            }
+          },
+          "required": ["action", "interface"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": ["/cmr/layout/add-devices", "/cmr/layout/rebuild-links"]
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^\\*[0-9A-Fa-f]+$",
+              "description": "Stable .id from a fresh device listing, never a row number"
+            },
+            "device_id": {
+              "type": "string",
+              "pattern": "^\\*[0-9A-Fa-f]+$",
+              "description": "Stable .id from a fresh device listing, never a row number"
+            }
+          },
+          "required": ["action", "id", "device_id"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": ["/cmr/device/reboot", "/cmr/upgrade/job/run-next"]
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^\\*[0-9A-Fa-f]+$",
+              "description": "Stable .id from a fresh device listing, never a row number"
+            }
+          },
+          "required": ["action", "id"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "/cmr/device/upgrade"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^\\*[0-9A-Fa-f]+$",
+              "description": "Stable .id from a fresh device listing, never a row number"
+            },
+            "channel": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": ["long-term", "stable", "testing", "development"]
+                },
+                {
+                  "type": "string",
+                  "pattern": "^7\\.\\d+(?:\\.\\d+)?$"
+                }
+              ]
+            },
+            "schedule_time": {
+              "type": "string",
+              "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:@(sun|mon|tue|wed|thu|fri|sat))?$"
+            },
+            "strategy": {
+              "type": "string",
+              "enum": ["parallel", "sequential"]
+            },
+            "fail_policy": {
+              "type": "string",
+              "enum": ["stop", "continue", "continue-order"]
+            },
+            "packages": {
+              "minItems": 1,
+              "maxItems": 64,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]{1,64}$"
+              }
+            }
+          },
+          "required": ["action", "id"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "confirm_target": {
+      "description": "Repeat the exact target from the preview after reviewing the operation.",
+      "type": "string"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+    }
+  },
+  "required": ["request", "reason"]
+}

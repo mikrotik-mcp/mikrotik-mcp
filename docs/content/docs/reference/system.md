@@ -23,7 +23,7 @@ description: "Identity, resources, health, clock/NTP, packages, reboot/shutdown.
 - [Shutdown System](#shutdown_system)
 - [Schedule or cancel one RouterOS package change](#schedule_routeros_package)
 - [Apply pending RouterOS package changes and reboot](#apply_routeros_package_changes)
-- [Power-cycle one USB bus](#cycle_usb_bus_power)
+- [Power-cycle one hardware bus](#cycle_usb_bus_power)
 - [Review or apply one RouterOS history step](#apply_routeros_history_step)
 - [Request an installation, disk or routing diagnostic](#run_routeros_health_check)
 - [Renew a CHR license or initialize a cloned free CHR ID](#manage_chr_license)
@@ -206,13 +206,13 @@ Apply pending package changes and REBOOT. Read get_installed_packages first. Con
 
 ## cycle_usb_bus_power
 
-**Power-cycle one USB bus** · Risk: **dangerous**
+**Power-cycle one hardware bus** · Risk: **dangerous**
 
-Reset power to one selected USB bus on supported hardware. All attached storage and modems on the bus can lose power. Verify an independent management route and unmount disks first. Select the supported menu explicitly. No fallback or automatic retry.
+Reset power to one selected bus on supported hardware. All attached storage and modems on the bus can lose power. Verify an independent management route and unmount disks first. Select the supported menu explicitly. No fallback or automatic retry.
 
 | Parameter        | Required | Definition                                                                                                                                                                        |
 | ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `menu`           | Yes      | `{"type":"string","enum":["/system/resource/hardware/usb-power-reset","/system/routerboard/usb/power-reset"]}`                                                                    |
+| `menu`           | Yes      | `{"type":"string","enum":["/system/resource/hardware/usb-power-reset","/system/resource/hardware/power-reset","/system/routerboard/usb/power-reset"]}`                            |
 | `bus`            | Yes      | `{"type":"integer","minimum":0,"maximum":255}`                                                                                                                                    |
 | `seconds`        | Yes      | `{"type":"integer","minimum":1,"maximum":10}`                                                                                                                                     |
 | `confirm_target` | Yes      | Repeat full menu path, bus and seconds separated by spaces. `{"type":"string"}`                                                                                                   |

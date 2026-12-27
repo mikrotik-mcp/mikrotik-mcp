@@ -37,6 +37,7 @@ export const ipv6DhcpServerTools: ToolModule = [
       lease_time: z.string().default("3d").describe("Lease duration e.g. '1d', '12h', '30m'"),
       binding_script: z.string().optional(),
       rapid_commit: z.boolean().optional(),
+      dns_none: z.boolean().optional(),
       add_dns_entries: z
         .boolean()
         .optional()
@@ -70,6 +71,7 @@ export const ipv6DhcpServerTools: ToolModule = [
         .opt("binding-script", a.binding_script)
         .bool("rapid-commit", a.rapid_commit)
         .bool("add-dns-entries", a.add_dns_entries)
+        .bool("dns-none", a.dns_none)
         .opt("add-dns-entries-suffix", a.add_dns_entries_suffix)
         .opt("preference", a.preference)
         .opt("route-distance", a.route_distance)
@@ -192,12 +194,14 @@ export const ipv6DhcpServerTools: ToolModule = [
       "Argument notes:\n" +
       "    duid: client DHCP Unique Identifier (required) — the binding matches on this.\n" +
       "    prefix: delegated prefix e.g. '2001:db8:1::/64'.\n" +
-      "    address: specific IPv6 address to assign (alternative or complement to prefix).\n" +
+      "    address: specific IPv6 address to assign (alternative to prefix).\n" +
       "    iaid: Identity Association ID.\n" +
       "    server: target DHCPv6 server name, or 'all' to match any server.\n" +
       "    life_time: RouterOS duration string e.g. '1d', '12h'.",
     inputSchema: {
       address: z.string().optional().describe("Assigned IPv6 address, if any"),
+      ia_type: z.enum(["na", "pd"]).optional(),
+      prefix_pool: z.string().trim().min(1).optional(),
       prefix: z.string().optional().describe("Delegated prefix, e.g. '2001:db8:1::/64'"),
       duid: z.string().describe("Client DUID the binding matches"),
       iaid: z.string().optional().describe("Identity Association ID"),
@@ -207,10 +211,13 @@ export const ipv6DhcpServerTools: ToolModule = [
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
+      if (a.prefix !== undefined && (a.address !== undefined || a.ia_type === "na"))
+        return "Error: Use prefix for prefix delegation or address for an address binding.";
       ctx.info(`Adding DHCPv6 binding: duid=${a.duid}`);
       const cmd = new Cmd("/ipv6 dhcp-server binding add")
-        .opt("address", a.address)
-        .opt("prefix", a.prefix)
+        .opt("address", a.prefix ?? a.address)
+        .opt("ia-type", a.prefix !== undefined ? "pd" : a.ia_type)
+        .opt("prefix-pool", a.prefix_pool)
         .set("duid", a.duid)
         .opt("iaid", a.iaid)
         .opt("server", a.server)

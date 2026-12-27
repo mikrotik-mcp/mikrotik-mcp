@@ -102,7 +102,16 @@ describe("find_tools", () => {
     [
       "/interface ethernet switch qos",
       "read_routeros_table",
-      ["/interface/ethernet/switch/qos/profile", "/interface/ethernet/switch/qos/port"],
+      [
+        "/interface/ethernet/switch/qos/profile",
+        "/interface/ethernet/switch/qos/port",
+        "/interface/ethernet/switch/qos/map/ip",
+        "/interface/ethernet/switch/qos/map",
+        "/interface/ethernet/switch/qos/map/vlan",
+        "/interface/ethernet/switch/qos/priority-flow-control",
+        "/interface/ethernet/switch/qos/tx-manager/queue",
+        "/interface/ethernet/switch/qos/tx-manager",
+      ],
     ],
     [
       "/interface/ethernet/switch/qos/port/print",

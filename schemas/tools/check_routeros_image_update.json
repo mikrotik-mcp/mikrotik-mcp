@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "check_routeros_image_update",
+  "type": "object",
+  "properties": {
+    "menu": {
+      "type": "string",
+      "enum": ["/app", "/container"]
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^\\*[0-9A-Fa-f]+$",
+      "description": "Stable .id from a fresh device listing, never a row number"
+    }
+  },
+  "required": ["menu", "id"]
+}

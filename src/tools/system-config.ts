@@ -205,6 +205,7 @@ export const systemConfigTools: ToolModule = [
       broadcast: z.boolean().optional(),
       multicast: z.boolean().optional(),
       manycast: z.boolean().optional(),
+      broadcast_addresses: z.array(z.ipv4()).min(1).optional(),
       broadcast_address: z.string().optional().describe("Broadcast address for NTP broadcasts"),
       use_local_clock: z
         .boolean()
@@ -219,6 +220,8 @@ export const systemConfigTools: ToolModule = [
         .describe("Stratum advertised when using the local clock (1-15)"),
     },
     async handler(a, ctx) {
+      if (a.broadcast_address !== undefined && a.broadcast_addresses)
+        return "Error: Choose one broadcast address input.";
       ctx.info("Setting NTP server configuration");
       if (
         a.enabled === undefined &&
@@ -226,6 +229,7 @@ export const systemConfigTools: ToolModule = [
         a.multicast === undefined &&
         a.manycast === undefined &&
         a.broadcast_address === undefined &&
+        a.broadcast_addresses === undefined &&
         a.use_local_clock === undefined &&
         a.local_clock_stratum === undefined
       ) {
@@ -237,7 +241,7 @@ export const systemConfigTools: ToolModule = [
         .bool("broadcast", a.broadcast)
         .bool("multicast", a.multicast)
         .bool("manycast", a.manycast)
-        .opt("broadcast-address", a.broadcast_address)
+        .opt("broadcast-addresses", a.broadcast_addresses?.join(",") ?? a.broadcast_address)
         .bool("use-local-clock", a.use_local_clock)
         .opt("local-clock-stratum", a.local_clock_stratum)
         .build();
@@ -500,6 +504,7 @@ export const systemConfigTools: ToolModule = [
       watchdog_timer: z.boolean().optional().describe("Enable the hardware watchdog timer"),
       watch_address: z.string().optional().describe("Address to ping; reboot if unreachable"),
       ping_timeout: z.string().optional().describe("e.g. '1m'"),
+      ping_start_after_boot: z.string().trim().min(1).optional(),
       no_ping_delay: z.string().optional().describe("e.g. '5m'"),
       automatic_supout: z
         .boolean()
@@ -508,12 +513,15 @@ export const systemConfigTools: ToolModule = [
       auto_send_supout: z.boolean().optional().describe("Email the generated supout.rif"),
     },
     async handler(a, ctx) {
+      if (a.no_ping_delay !== undefined && a.ping_start_after_boot !== undefined)
+        return "Error: Choose one watchdog start delay.";
       ctx.info("Setting watchdog configuration");
       if (
         a.watchdog_timer === undefined &&
         a.watch_address === undefined &&
         a.ping_timeout === undefined &&
         a.no_ping_delay === undefined &&
+        a.ping_start_after_boot === undefined &&
         a.automatic_supout === undefined &&
         a.auto_send_supout === undefined
       ) {
@@ -524,7 +532,7 @@ export const systemConfigTools: ToolModule = [
         .bool("watchdog-timer", a.watchdog_timer)
         .opt("watch-address", a.watch_address)
         .opt("ping-timeout", a.ping_timeout)
-        .opt("no-ping-delay", a.no_ping_delay)
+        .opt("ping-start-after-boot", a.ping_start_after_boot ?? a.no_ping_delay)
         .bool("automatic-supout", a.automatic_supout)
         .bool("auto-send-supout", a.auto_send_supout)
         .build();

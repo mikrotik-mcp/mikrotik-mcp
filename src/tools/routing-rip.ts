@@ -1,5 +1,5 @@
 /** RIP — `/routing rip` (instance, interface-template, static-neighbor, neighbor) — RouterOS v7. */
-import { isRouterOS6 } from "../core/routeros-v6";
+import { isRouterOS6, isRouterOS725OrLater } from "../core/routeros-v6";
 import { unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
@@ -48,12 +48,17 @@ export const routingRipTools: ToolModule = [
       "Create a RIP process instance (`/routing rip instance add`) — the top-level RIPv2 process object that " +
       "governs route redistribution and filter chains. Required before attaching interfaces with " +
       'add_rip_interface_template. `redistribute` is a comma-separated list (e.g. "connected,static,ospf,bgp"); ' +
-      "`originate_default` accepts never, if-installed, or always; `router_id` accepts an IPv4 address, 'main', " +
-      "or a /routing id name; filter chains reference /routing filter. For OSPF use the OSPF tools; for BGP use " +
+      "`originate_default` accepts never, if-installed, or always; `afi` selects IPv4 or IPv6. " +
+      "Filter chains reference /routing filter. For OSPF use the OSPF tools; for BGP use " +
       "add_bgp_connection. Returns the created instance's detail including its name. Requires RouterOS v7 with " +
       "the routing package.",
     inputSchema: {
       name: z.string().describe("Unique instance name"),
+      afi: z.enum(["ip", "ipv6"]).optional(),
+      route_timeout: z.string().trim().min(1).optional(),
+      route_gc_timeout: z.string().trim().min(1).optional(),
+      update_interval: z.string().trim().min(1).optional(),
+      out_filter_select: z.string().trim().min(1).optional(),
       router_id: z.string().optional().describe("IPv4 address, 'main', or a /routing id name"),
       vrf: z.string().optional(),
       routing_table: z.string().optional().describe("Routing table to install routes into"),
@@ -65,9 +70,19 @@ export const routingRipTools: ToolModule = [
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
+      if (
+        (a.router_id !== undefined || a.comment !== undefined) &&
+        (await isRouterOS725OrLater(ctx))
+      )
+        return "Error: RIP instances do not accept router-id or comment on this version.";
       ctx.info(`Adding RIP instance: ${a.name}`);
       const cmd = new Cmd("/routing rip instance add")
         .set("name", a.name)
+        .opt("afi", a.afi)
+        .opt("route-timeout", a.route_timeout)
+        .opt("route-gc-timeout", a.route_gc_timeout)
+        .opt("update-interval", a.update_interval)
+        .opt("out-filter-select", a.out_filter_select)
         .opt("router-id", a.router_id)
         .opt("vrf", a.vrf)
         .opt("routing-table", a.routing_table)
@@ -96,13 +111,18 @@ export const routingRipTools: ToolModule = [
     annotations: WRITE_IDEMPOTENT,
     description:
       "Modify an existing RIP process instance (`/routing rip instance set`) identified by its name. Use to " +
-      "change redistribution policy, filter chains, router-id, or enabled/disabled state without recreating the " +
+      "change redistribution policy, filter chains, address family, or enabled/disabled state without recreating the " +
       "instance. Obtain the name from list_rip_instances. For creating a new instance use add_rip_instance; for " +
       "removing one use remove_rip_instance. Returns the updated instance's detail. Requires RouterOS v7 with " +
       "the routing package.",
     inputSchema: {
       unset: unsetProperties,
       name: z.string().describe("Existing RIP instance name"),
+      afi: z.enum(["ip", "ipv6"]).optional(),
+      route_timeout: z.string().trim().min(1).optional(),
+      route_gc_timeout: z.string().trim().min(1).optional(),
+      update_interval: z.string().trim().min(1).optional(),
+      out_filter_select: z.string().trim().min(1).optional(),
       router_id: z.string().optional(),
       routing_table: z.string().optional().describe("Routing table to install routes into"),
       redistribute: z.string().optional(),
@@ -113,9 +133,19 @@ export const routingRipTools: ToolModule = [
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
+      if (
+        (a.router_id !== undefined || a.comment !== undefined) &&
+        (await isRouterOS725OrLater(ctx))
+      )
+        return "Error: RIP instances do not accept router-id or comment on this version.";
       ctx.info(`Updating RIP instance: ${a.name}`);
       const base = `/routing rip instance set [find name=${quoted(a.name)}]`;
       const cmd = new Cmd(base)
+        .opt("afi", a.afi)
+        .opt("route-timeout", a.route_timeout)
+        .opt("route-gc-timeout", a.route_gc_timeout)
+        .opt("update-interval", a.update_interval)
+        .opt("out-filter-select", a.out_filter_select)
         .opt("router-id", a.router_id)
         .opt("routing-table", a.routing_table)
         .opt("redistribute", a.redistribute)

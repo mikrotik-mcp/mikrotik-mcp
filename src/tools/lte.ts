@@ -1,12 +1,12 @@
+/** Cellular LTE / 5G — `/interface lte` & `/interface lte apn`. */
 import {
+  defineTool,
   DANGEROUS,
   DESTRUCTIVE,
   READ,
   WRITE,
   WRITE_IDEMPOTENT,
-  defineTool,
 } from "../core/registry";
-/** Cellular LTE / 5G — `/interface lte` & `/interface lte apn`. */
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
@@ -66,6 +66,8 @@ export const lteTools: ToolModule = [
       "(3g/lte/5g), band lock, PIN, allow-roaming, MTU, or disabled state. Supports `unset`.",
     inputSchema: {
       name: z.string(),
+      master: z.string().trim().min(1).optional(),
+      apn_profile: z.string().trim().min(1).optional(),
       apn_profiles: z.string().optional().describe("APN profile name"),
       network_mode: z.string().optional().describe("Comma-separated modes: gsm,3g,lte,5g"),
       band: z.string().optional().describe("Comma-separated LTE bands to lock, e.g. '3,7,20'"),
@@ -81,6 +83,8 @@ export const lteTools: ToolModule = [
       const base = `/interface lte set [find name=${quoted(a.name)}]`;
       const cmd = new Cmd(base)
         .opt("apn-profiles", a.apn_profiles)
+        .opt("master", a.master)
+        .opt("apn-profile", a.apn_profile)
         .opt("network-mode", a.network_mode)
         .opt("band", a.band)
         .opt("pin", a.pin)

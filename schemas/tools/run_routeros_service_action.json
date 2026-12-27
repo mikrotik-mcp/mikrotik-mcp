@@ -6,6 +6,15 @@
     "action": {
       "type": "string",
       "enum": [
+        "/interface/ethernet/switch/qos/reset-counters",
+        "/interface/wifi/easymesh/dpp-trigger",
+        "/interface/wifi/easymesh/wps-push-button",
+        "/app/settings/remove-certificate",
+        "/cmr/client/forget",
+        "/cmr/upgrade/version-check",
+        "/ip/cloud/back-to-home-file/settings/remove-certificate",
+        "/system/health/settings/detect-fans",
+        "/tool/apptraffic/stats/clear",
         "/dude/vacuum-db",
         "/iot/wiliot/disable",
         "/iot/wiliot/enable",

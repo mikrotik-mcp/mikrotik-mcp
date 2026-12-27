@@ -69,7 +69,7 @@ Returns the updated `/ip settings print` output on success.
 | `icmp_rate_mask`             | No       | Bitmask of ICMP types subject to rate limit. `{"type":"string"}`                                                          |
 | `route_cache`                | No       | Enable route cache (RouterOS v6 / legacy). `{"type":"boolean"}`                                                           |
 | `allow_fast_path`            | No       | Allow IPv4 FastPath processing. `{"type":"boolean"}`                                                                      |
-| `loose_tcp_tracking`         | No       | Use loose TCP connection tracking state checks. `{"type":"boolean"}`                                                      |
+| `loose_tcp_tracking`         | No       | Use update_connection_tracking_settings for this field. `{"type":"boolean"}`                                              |
 
 ## get_connection_tracking_settings
 
@@ -83,23 +83,28 @@ No tool-specific parameters.
 
 **Update Firewall Connection Tracking Settings** · Risk: **write-idempotent**
 
-Modify IPv4 firewall connection-tracking settings (`/ip firewall connection tracking set`) — enable/disable/auto mode, `loose_tcp_tracking`, `max_entries`, and TCP/UDP/ICMP/generic timeouts. Read current settings first with get_connection_tracking_settings.
+Modify IPv4 firewall connection-tracking settings (`/ip firewall connection tracking set`) — enable/disable/auto mode, `loose_tcp_tracking`, `liberal_tcp_tracking`, and TCP/UDP/ICMP/generic timeouts. Read current settings first with get_connection_tracking_settings.
 
-| Parameter                  | Required | Definition                                                                              |
-| -------------------------- | -------- | --------------------------------------------------------------------------------------- |
-| `enabled`                  | No       | Connection tracking mode `{"type":"string","enum":["auto","yes","no"]}`                 |
-| `loose_tcp_tracking`       | No       | Allow TCP connections without SYN `{"type":"boolean"}`                                  |
-| `max_entries`              | No       | Maximum tracked connections `{"type":"integer","minimum":1,"maximum":9007199254740991}` |
-| `tcp_established_timeout`  | No       | e.g. '1d' or '1h' `{"type":"string"}`                                                   |
-| `tcp_syn_sent_timeout`     | No       | e.g. '5s' `{"type":"string"}`                                                           |
-| `tcp_syn_received_timeout` | No       | e.g. '5s' `{"type":"string"}`                                                           |
-| `tcp_fin_wait_timeout`     | No       | e.g. '10s' `{"type":"string"}`                                                          |
-| `tcp_time_wait_timeout`    | No       | e.g. '10s' `{"type":"string"}`                                                          |
-| `tcp_close_timeout`        | No       | e.g. '10s' `{"type":"string"}`                                                          |
-| `udp_timeout`              | No       | e.g. '10s' `{"type":"string"}`                                                          |
-| `udp_stream_timeout`       | No       | e.g. '3m' `{"type":"string"}`                                                           |
-| `icmp_timeout`             | No       | e.g. '10s' `{"type":"string"}`                                                          |
-| `generic_timeout`          | No       | e.g. '10m' `{"type":"string"}`                                                          |
+| Parameter                  | Required | Definition                                                                                                             |
+| -------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `enabled`                  | No       | Connection tracking mode `{"type":"string","enum":["auto","yes","no"]}`                                                |
+| `loose_tcp_tracking`       | No       | Allow TCP connections without SYN `{"type":"boolean"}`                                                                 |
+| `max_entries`              | No       | Read-only. Query get_connection_tracking_settings instead. `{"type":"integer","minimum":1,"maximum":9007199254740991}` |
+| `liberal_tcp_tracking`     | No       | `{"type":"boolean"}`                                                                                                   |
+| `tcp_close_wait_timeout`   | No       | `{"type":"string","minLength":1}`                                                                                      |
+| `tcp_last_ack_timeout`     | No       | `{"type":"string","minLength":1}`                                                                                      |
+| `tcp_max_retrans_timeout`  | No       | `{"type":"string","minLength":1}`                                                                                      |
+| `tcp_unacked_timeout`      | No       | `{"type":"string","minLength":1}`                                                                                      |
+| `tcp_established_timeout`  | No       | e.g. '1d' or '1h' `{"type":"string"}`                                                                                  |
+| `tcp_syn_sent_timeout`     | No       | e.g. '5s' `{"type":"string"}`                                                                                          |
+| `tcp_syn_received_timeout` | No       | e.g. '5s' `{"type":"string"}`                                                                                          |
+| `tcp_fin_wait_timeout`     | No       | e.g. '10s' `{"type":"string"}`                                                                                         |
+| `tcp_time_wait_timeout`    | No       | e.g. '10s' `{"type":"string"}`                                                                                         |
+| `tcp_close_timeout`        | No       | e.g. '10s' `{"type":"string"}`                                                                                         |
+| `udp_timeout`              | No       | e.g. '10s' `{"type":"string"}`                                                                                         |
+| `udp_stream_timeout`       | No       | e.g. '3m' `{"type":"string"}`                                                                                          |
+| `icmp_timeout`             | No       | e.g. '10s' `{"type":"string"}`                                                                                         |
+| `generic_timeout`          | No       | e.g. '10m' `{"type":"string"}`                                                                                         |
 
 ## list_firewall_connections
 

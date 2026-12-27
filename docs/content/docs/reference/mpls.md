@@ -64,15 +64,16 @@ Inspects MPLS LDP configuration and live neighbor state (`/mpls ldp print detail
 
 Creates an MPLS LDP instance (`/mpls ldp add`) on RouterOS v7 with LSR ID and transport addresses.
 
-| Parameter             | Required | Definition                                                             |
-| --------------------- | -------- | ---------------------------------------------------------------------- |
-| `lsr_id`              | Yes      | LDP Router ID (typically loopback IPv4) `{"type":"string"}`            |
-| `transport_addresses` | Yes      | Transport IP address(es), e.g. loopback IP `{"type":"string"}`         |
-| `af`                  | No       | Address family `{"default":"ip","type":"string","enum":["ip","ipv6"]}` |
-| `vrf`                 | No       | `{"type":"string"}`                                                    |
-| `preferred_path`      | No       | `{"type":"string"}`                                                    |
-| `comment`             | No       | `{"type":"string"}`                                                    |
-| `disabled`            | No       | `{"default":false,"type":"boolean"}`                                   |
+| Parameter             | Required | Definition                                                                                             |
+| --------------------- | -------- | ------------------------------------------------------------------------------------------------------ |
+| `lsr_id`              | Yes      | LDP Router ID (typically loopback IPv4) `{"type":"string"}`                                            |
+| `transport_addresses` | Yes      | Transport IP address(es), e.g. loopback IP `{"type":"string"}`                                         |
+| `af`                  | No       | LDP address families (afi) `{"default":"ip","type":"string","enum":["ip","ipv6","ip,ipv6","ipv6,ip"]}` |
+| `vrf`                 | No       | `{"type":"string"}`                                                                                    |
+| `preferred_afi`       | No       | `{"type":"string","enum":["ip","ipv6"]}`                                                               |
+| `preferred_path`      | No       | Alias for preferred_afi `{"type":"string","enum":["ip","ipv6"]}`                                       |
+| `comment`             | No       | `{"type":"string"}`                                                                                    |
+| `disabled`            | No       | `{"default":false,"type":"boolean"}`                                                                   |
 
 ## add_mpls_ldp_interface
 

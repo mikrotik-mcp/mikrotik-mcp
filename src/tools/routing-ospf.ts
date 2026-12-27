@@ -1,5 +1,5 @@
 /** OSPF — `/routing ospf` (instance, area, area-range, interface-template, neighbor, lsa) — RouterOS v7. */
-import { isRouterOS6 } from "../core/routeros-v6";
+import { isRouterOS6, isRouterOS725OrLater } from "../core/routeros-v6";
 import { unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
@@ -475,6 +475,13 @@ export const routingOspfTools: ToolModule = [
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
+      if (
+        (a.type === "virtual-link" ||
+          a.vlink_neighbor_id !== undefined ||
+          a.vlink_transit_area !== undefined) &&
+        (await isRouterOS725OrLater(ctx))
+      )
+        return "Error: This RouterOS version does not support virtual links in OSPF interface templates.";
       ctx.info(`Adding OSPF interface template for area ${a.area}`);
       const cmd = new Cmd("/routing ospf interface-template add")
         .set("area", a.area)

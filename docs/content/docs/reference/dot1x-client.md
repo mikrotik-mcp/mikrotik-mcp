@@ -23,6 +23,7 @@ Adds an 802.1X supplicant client entry on a specific interface (`/interface dot1
 | `eap_methods`        | Yes      | Comma-separated EAP methods, e.g. 'eap-tls' or 'eap-peap,eap-mschapv2' `{"type":"string"}` |
 | `identity`           | No       | EAP identity (username) `{"type":"string"}`                                                |
 | `anonymous_identity` | No       | `{"type":"string"}`                                                                        |
+| `check_certificate`  | No       | `{"type":"string","enum":["no","yes","yes-without-crl"]}`                                  |
 | `certificate`        | No       | Client certificate name (required for eap-tls) `{"type":"string"}`                         |
 | `password`           | No       | EAP password (password methods) `{"type":"string"}`                                        |
 | `comment`            | No       | `{"type":"string"}`                                                                        |
@@ -63,6 +64,7 @@ Modifies an existing 802.1X supplicant client entry (`/interface dot1x client se
 | `eap_methods`        | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `identity`           | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `anonymous_identity` | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `check_certificate`  | No       | `{"type":"string","enum":["no","yes","yes-without-crl"]}`                                                                                                                                                                                                    |
 | `certificate`        | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `password`           | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `comment`            | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |

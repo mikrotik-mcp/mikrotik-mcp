@@ -1,4 +1,3 @@
-import { projectedRows } from "./_projected-rows";
 /**
  * Wireless — `/interface wifi` · `/interface wifiwave2` · `/interface wireless` · `/interface wlan`.
  *
@@ -7,6 +6,7 @@ import { projectedRows } from "./_projected-rows";
  * around a lot between v6 and v7, so every tool first auto-detects which wireless
  * command path the device speaks before issuing its real command.
  */
+import { projectedRows } from "./_projected-rows";
 import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
 import {
   DANGEROUS,
@@ -149,6 +149,7 @@ export const wirelessTools: ToolModule = [
 
       name: interfaceName("Name for the new wireless interface (no spaces)."),
       ssid: z.string().optional(),
+      datapath_batman_adv: z.string().trim().min(1).optional(),
       disabled: z.boolean().default(false),
       comment: z.string().optional(),
       radio_name: z
@@ -287,6 +288,7 @@ export const wirelessTools: ToolModule = [
           .set("name", a.name)
           .opt("master-interface", a.master_interface)
           .opt("configuration.ssid", a.ssid)
+          .opt("datapath.batman-adv", a.datapath_batman_adv)
           .opt("configuration.mode", a.mode === "ap-bridge" ? "ap" : a.mode)
           .opt("configuration.country", a.country)
           .opt("configuration.tx-power", a.tx_power)
@@ -304,7 +306,12 @@ export const wirelessTools: ToolModule = [
           .build();
       } else {
         // Legacy wireless syntax (RouterOS v6.x and older).
-        if (a.master_interface || a.mode === "ap" || a.band?.match(/-(ax|be)$/))
+        if (
+          a.datapath_batman_adv ||
+          a.master_interface ||
+          a.mode === "ap" ||
+          a.band?.match(/-(ax|be)$/)
+        )
           return "Error: Modern Wi-Fi options require the Wi-Fi driver.";
         if (!a.radio_name) {
           return "Error: radio_name is required for legacy wireless systems. Please specify the radio interface (e.g., 'wlan1').";
@@ -1066,6 +1073,7 @@ For legacy systems:
       name: z.string(),
       new_name: interfaceName().optional().describe("Rename the interface to this (no spaces)."),
       ssid: z.string().optional(),
+      datapath_batman_adv: z.string().trim().min(1).optional(),
       disabled: z.boolean().optional(),
       comment: z.string().optional(),
       mtu: mtuBytes().optional().describe("Interface MTU in bytes"),
@@ -1247,6 +1255,7 @@ For legacy systems:
       if (isV7Wifi) {
         builder
           .opt("configuration.ssid", a.ssid)
+          .opt("datapath.batman-adv", a.datapath_batman_adv)
           .bool("configuration.hide-ssid", a.hide_ssid)
           .opt("configuration.country", a.country)
           .opt("configuration.chains", a.chains)
@@ -1267,6 +1276,7 @@ For legacy systems:
           .bool("steering.rrm", a.rrm)
           .bool("steering.wnm", a.wnm);
       } else {
+        if (a.datapath_batman_adv) return "Error: BATMAN-adv requires the Wi-Fi driver.";
         builder
           .opt("ssid", a.ssid)
           .bool("hide-ssid", a.hide_ssid)

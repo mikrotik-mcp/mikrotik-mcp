@@ -71,7 +71,7 @@
       "type": "boolean"
     },
     "loose_tcp_tracking": {
-      "description": "Use loose TCP connection tracking state checks.",
+      "description": "Use update_connection_tracking_settings for this field.",
       "type": "boolean"
     }
   }

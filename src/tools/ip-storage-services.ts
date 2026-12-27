@@ -1,6 +1,6 @@
-import { rowOperation } from "./_row-operation";
 /** IP Storage & Media Services — `/ip smb`, `/ip tftp`, and `/ip media`. */
-import { isRouterOS6 } from "../core/routeros-v6";
+import { rowOperation } from "./_row-operation";
+import { isRouterOS6, isRouterOS725OrLater } from "../core/routeros-v6";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
@@ -68,11 +68,15 @@ export const ipStorageServicesTools: ToolModule = [
       directory: z.string().describe("Directory path on router/USB disk, e.g. 'usb1/share'"),
       valid_users: z.string().optional().describe("Comma-separated allowed SMB users"),
       read_only: z.boolean().default(false),
-      max_sessions: z.number().int().min(0).optional(),
+      require_encryption: z.boolean().optional(),
+      invalid_users: z.string().trim().min(1).optional(),
+      max_sessions: z.number().int().min(0).optional().describe("Legacy SMB shares only"),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
+      if (a.max_sessions !== undefined && (await isRouterOS725OrLater(ctx)))
+        return "Error: SMB shares do not accept max-sessions on this version.";
       ctx.info(`Adding SMB share: name=${a.name}, dir=${a.directory}`);
       const legacy = await isRouterOS6(ctx);
       if (legacy && a.read_only)
@@ -81,6 +85,8 @@ export const ipStorageServicesTools: ToolModule = [
         .set("name", a.name)
         .set("directory", a.directory)
         .opt("valid-users", a.valid_users)
+        .opt("invalid-users", a.invalid_users)
+        .bool("require-encryption", a.require_encryption)
         .bool("read-only", legacy ? undefined : a.read_only)
         .opt("max-sessions", a.max_sessions)
         .opt("comment", a.comment)

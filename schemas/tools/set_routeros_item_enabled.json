@@ -6,6 +6,16 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/cmr/alert",
+        "/cmr/upgrade",
+        "/cmr/vlan",
+        "/cmr/wifi",
+        "/cmr/wifi/radio",
+        "/routing/gmp",
+        "/routing/igmp-proxy/mfc",
+        "/ip/media",
+        "/ip/proxy/access",
+        "/interface/ethernet/pon",
         "/app",
         "/caps-man/actual-interface-configuration",
         "/certificate/scep-server",

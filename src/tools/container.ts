@@ -59,6 +59,7 @@ async function target(a: Identity, ctx: ToolContext): Promise<string> {
 }
 
 const runtimeSettings = {
+  labels: textValue.optional().describe("RouterOS key=value container labels, without secrets"),
   restart_policy: z.enum(["no", "on-failure", "always"]).optional(),
   restart_interval: z.string().trim().min(1).optional(),
   restart_max_count: z.number().int().min(0).max(4294967295).optional(),
@@ -565,7 +566,7 @@ const deviceTools: ToolModule = [
       return `Container update accepted. Observed read-back:\n\n${await containerReadBack(detailCommand(id), ctx)}`;
     },
   }),
-  ...(["start", "stop", "remove"] as const).map((operation) =>
+  ...(["start", "stop", "restart", "remove"] as const).map((operation) =>
     defineTool({
       name: `${operation}_container`,
       title: `${operation[0].toUpperCase()}${operation.slice(1)} Container`,
@@ -577,8 +578,14 @@ const deviceTools: ToolModule = [
       inputSchema: IDENTITY,
       async handler(a, ctx) {
         const id = await target(a, ctx);
-        if (operation !== "stop") await requireStopped(id, ctx, operation === "remove");
-        await containerWrite(new Cmd(`/container ${operation}`).set("numbers", id).build(), ctx);
+        if (operation === "start" || operation === "remove")
+          await requireStopped(id, ctx, operation === "remove");
+        await containerWrite(
+          new Cmd(`/container ${operation}`)
+            .set(operation === "restart" ? "number" : "numbers", id)
+            .build(),
+          ctx,
+        );
         if (operation === "remove") {
           const count = await containerReadBack(
             new Cmd("/container print count-only where").set(".id", id).build(),

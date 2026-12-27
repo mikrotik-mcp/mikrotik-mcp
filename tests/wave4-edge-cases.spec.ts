@@ -378,13 +378,16 @@ describe("Worst-case: RouterOS error strings surface as explicit failures", () =
 // ── 5. Specific behavioral corner cases ──
 describe("Corner-cases: specialized logic, quoting, unset, renames, and short-circuits", () => {
   test("activate_partition aborts activation when copy_from fails", async () => {
-    command.mockResolvedValueOnce("failure: source partition corrupted");
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("failure: source partition corrupted");
     const out = await getTool(hardwarePartitionsTools, "activate_partition").handler(
-      { name: "part1", copy_from: "part0" } as never,
+      { name: "part1", copy_from: "part0", confirm_overwrite: "part1" } as never,
       ctx,
     );
     expect(out).toContain("Failed to copy partition");
-    expect(command).toHaveBeenCalledTimes(1); // MUST NOT proceed to /partitions activate
+    expect(command).toHaveBeenCalledTimes(3); // MUST NOT proceed to /partitions activate
   });
 
   test("ipv6-tunnels only emits tunnel-id for eoipv6, never for gre6/ipipv6/6to4", async () => {

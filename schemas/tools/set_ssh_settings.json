@@ -12,18 +12,34 @@
       "description": "Prefer strong ciphers/MACs/DH and disable weak ones (hardening).",
       "type": "boolean"
     },
+    "password_authentication": {
+      "description": "Verify key access before disabling password logins.",
+      "type": "string",
+      "enum": ["yes", "no", "yes-if-no-key"]
+    },
+    "publickey_authentication_options": {
+      "type": "string",
+      "enum": ["none", "touch-required", "verify-required"]
+    },
+    "known_hosts_validation": {
+      "type": "boolean"
+    },
+    "known_hosts_trusted_subnets": {
+      "type": "string",
+      "minLength": 1
+    },
     "always_allow_password_login": {
       "description": "Allow password login even when the user has an SSH public key configured.",
       "type": "boolean"
     },
     "allow_none_crypto": {
-      "description": "Allow unencrypted connections (insecure — keep off unless you must).",
+      "description": "Legacy setting, rejected on RouterOS 7.25+. Keep encryption enabled.",
       "type": "boolean"
     },
     "host_key_type": {
       "description": "Host key algorithm. Changing it regenerates the host key (clients must re-trust).",
       "type": "string",
-      "enum": ["rsa", "ed25519"]
+      "enum": ["rsa", "ed25519", "secp256r1", "secp384r1", "secp521r1"]
     },
     "host_key_size": {
       "description": "RSA host-key size in bits (e.g. 2048, 4096). Applies to rsa host keys.",

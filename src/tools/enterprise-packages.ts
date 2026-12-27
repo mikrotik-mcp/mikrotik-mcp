@@ -67,6 +67,7 @@ export const enterprisePackagesTools: ToolModule = [
       "Configures `/tr069-client set` — ACS URL, credentials, periodic inform interval, and enabled state.",
     inputSchema: {
       enabled: z.boolean().optional(),
+      vrf: z.string().trim().min(1).optional(),
       acs_url: z.string().optional().describe("ACS server URL"),
       username: z.string().optional(),
       password: z.string().optional(),
@@ -79,6 +80,7 @@ export const enterprisePackagesTools: ToolModule = [
       const cmd = new Cmd("/tr069-client set")
         .bool("enabled", a.enabled)
         .opt("acs-url", a.acs_url)
+        .opt("vrf", a.vrf)
         .opt("username", a.username)
         .opt("password", a.password)
         .bool("periodic-inform-enabled", a.periodic_inform_enabled)

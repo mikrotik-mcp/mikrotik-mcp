@@ -22,14 +22,15 @@ Args:
 dhcp_server: comma-separated IPv6 address(es) of upstream DHCPv6 servers.
 interface: the interface facing the DHCPv6 clients.
 
-| Parameter     | Required | Definition                                                                  |
-| ------------- | -------- | --------------------------------------------------------------------------- |
-| `name`        | Yes      | `{"type":"string"}`                                                         |
-| `interface`   | Yes      | Interface facing the DHCPv6 clients `{"type":"string"}`                     |
-| `dhcp_server` | Yes      | Comma-separated upstream DHCPv6 server IPv6 address(es) `{"type":"string"}` |
-| `delay_time`  | No       | `{"type":"string"}`                                                         |
-| `comment`     | No       | `{"type":"string"}`                                                         |
-| `disabled`    | No       | `{"default":false,"type":"boolean"}`                                        |
+| Parameter         | Required | Definition                                                                  |
+| ----------------- | -------- | --------------------------------------------------------------------------- |
+| `name`            | Yes      | `{"type":"string"}`                                                         |
+| `interface`       | Yes      | Interface facing the DHCPv6 clients `{"type":"string"}`                     |
+| `dhcp_server`     | Yes      | Comma-separated upstream DHCPv6 server IPv6 address(es) `{"type":"string"}` |
+| `delay_threshold` | No       | `{"type":"string","minLength":1}`                                           |
+| `delay_time`      | No       | Alias for delay_threshold `{"type":"string","minLength":1}`                 |
+| `comment`         | No       | `{"type":"string"}`                                                         |
+| `disabled`        | No       | `{"default":false,"type":"boolean"}`                                        |
 
 ## list_ipv6_dhcp_relays
 

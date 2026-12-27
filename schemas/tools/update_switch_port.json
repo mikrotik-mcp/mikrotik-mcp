@@ -15,6 +15,14 @@
       "type": "string",
       "description": "Port name (e.g. 'ether1') or RouterOS '.id'"
     },
+    "ingress_rate": {
+      "type": "string",
+      "minLength": 1
+    },
+    "egress_rate": {
+      "type": "string",
+      "minLength": 1
+    },
     "default_vlan_id": {
       "description": "PVID: 'auto', 'none', or a VLAN id number",
       "type": "string"

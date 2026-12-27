@@ -42,6 +42,7 @@ Updates the global neighbor-discovery configuration (`/ip neighbor discovery-set
 | -------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `discover_interface_list`  | No       | Interface-list to run discovery on, e.g. "all", "LAN", "none". `{"type":"string"}`                                          |
 | `mode`                     | No       | Whether the router transmits and/or receives discovery frames. `{"type":"string","enum":["tx-only","rx-only","tx-and-rx"]}` |
+| `cdp_version`              | No       | `{"type":"string","enum":["1","2","auto"]}`                                                                                 |
 | `protocol`                 | No       | Comma-separated protocols, e.g. "mndp,cdp,lldp". `{"type":"string"}`                                                        |
 | `lldp_med_net_policy_vlan` | No       | LLDP-MED network-policy VLAN, e.g. "auto" or a VLAN id. `{"type":"string"}`                                                 |
 | `lldp_mac_phy_config`      | No       | Include the IEEE 802.3 MAC/PHY Configuration/Status TLV in LLDP frames. `{"type":"boolean"}`                                |

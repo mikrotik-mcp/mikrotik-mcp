@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "maintain_swos",
+  "type": "object",
+  "properties": {
+    "request": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "save-config"
+            },
+            "file": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,60}\\.config$"
+            }
+          },
+          "required": ["action", "file"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "load-config"
+            },
+            "file": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,60}\\.config$"
+            },
+            "recovery_verified": {
+              "type": "boolean",
+              "const": true
+            }
+          },
+          "required": ["action", "file", "recovery_verified"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "reset-config"
+            },
+            "recovery_verified": {
+              "type": "boolean",
+              "const": true
+            }
+          },
+          "required": ["action", "recovery_verified"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "upgrade"
+            },
+            "recovery_verified": {
+              "type": "boolean",
+              "const": true
+            }
+          },
+          "required": ["action", "recovery_verified"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "confirm_target": {
+      "description": "Repeat the preview target exactly to proceed.",
+      "type": "string"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+    }
+  },
+  "required": ["request", "reason"]
+}

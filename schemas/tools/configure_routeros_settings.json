@@ -6,6 +6,15 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/cmr",
+        "/cmr/client",
+        "/interface/wifi/dashboard/settings",
+        "/interface/wifi/easymesh",
+        "/system/dashboard/settings",
+        "/tool/apptraffic",
+        "/routing/settings",
+        "/ip/cloud/back-to-home-file/settings",
+        "/system/package/update",
         "/interface/wireless/sniffer",
         "/interface/wireless/snooper",
         "/tool/netinstall/settings",

@@ -36,6 +36,7 @@ export const dot1xClientTools: ToolModule = [
         .describe("Comma-separated EAP methods, e.g. 'eap-tls' or 'eap-peap,eap-mschapv2'"),
       identity: z.string().optional().describe("EAP identity (username)"),
       anonymous_identity: z.string().optional(),
+      check_certificate: z.enum(["no", "yes", "yes-without-crl"]).optional(),
       certificate: z.string().optional().describe("Client certificate name (required for eap-tls)"),
       password: z.string().optional().describe("EAP password (password methods)"),
       comment: z.string().optional(),
@@ -48,8 +49,9 @@ export const dot1xClientTools: ToolModule = [
         .set("interface", a.interface)
         .set("eap-methods", a.eap_methods)
         .opt("identity", a.identity)
-        .opt("anonymous-identity", a.anonymous_identity)
+        .opt("anon-identity", a.anonymous_identity)
         .opt("certificate", a.certificate)
+        .opt("check-certificate", a.check_certificate)
         .opt("password", a.password)
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)
@@ -150,6 +152,7 @@ export const dot1xClientTools: ToolModule = [
       eap_methods: z.string().optional(),
       identity: z.string().optional(),
       anonymous_identity: z.string().optional(),
+      check_certificate: z.enum(["no", "yes", "yes-without-crl"]).optional(),
       certificate: z.string().optional(),
       password: z.string().optional(),
       comment: z.string().optional(),
@@ -164,8 +167,9 @@ export const dot1xClientTools: ToolModule = [
       const cmd = new Cmd(base)
         .opt("eap-methods", a.eap_methods)
         .opt("identity", a.identity)
-        .opt("anonymous-identity", a.anonymous_identity)
+        .opt("anon-identity", a.anonymous_identity)
         .opt("certificate", a.certificate)
+        .opt("check-certificate", a.check_certificate)
         .opt("password", a.password);
       if (a.comment !== undefined) cmd.raw(`comment=${quoteValue(a.comment)}`);
       if (a.disabled !== undefined) cmd.raw(`disabled=${yesno(a.disabled)}`);

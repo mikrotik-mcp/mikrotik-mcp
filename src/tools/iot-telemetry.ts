@@ -1,3 +1,4 @@
+/** IoT, LoRa, GPS & UPS — `/iot`, `/lora`, `/system gps`, `/system ups`. */
 import {
   DANGEROUS,
   DESTRUCTIVE,
@@ -6,8 +7,7 @@ import {
   WRITE_IDEMPOTENT,
   defineTool,
 } from "../core/registry";
-/** IoT, LoRa, GPS & UPS — `/iot`, `/lora`, `/system gps`, `/system ups`. */
-import { isRouterOS6 } from "../core/routeros-v6";
+import { isRouterOS6, isRouterOS725OrLater } from "../core/routeros-v6";
 import { z } from "zod";
 import { portNumber } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
@@ -47,6 +47,8 @@ export const iotTelemetryTools: ToolModule = [
       comment: z.string().optional(),
     },
     async handler(a, ctx) {
+      if (a.comment !== undefined && (await isRouterOS725OrLater(ctx)))
+        return "Error: MQTT brokers do not accept comment on this version.";
       ctx.info(`Adding MQTT broker: name=${a.name}, address=${a.address}`);
       const cmd = new Cmd("/iot mqtt brokers add")
         .set("name", a.name)
@@ -107,11 +109,19 @@ export const iotTelemetryTools: ToolModule = [
     async handler(_a, ctx) {
       ctx.info("Getting /iot subsystem status");
       const bt = await executeMikrotikCommand("/iot bluetooth print detail", ctx);
-      const gpio = await executeMikrotikCommand("/iot gpio digital print", ctx);
+      const gpio = await executeMikrotikCommand(
+        "/iot gpio digital print proplist=name,direction,input,output",
+        ctx,
+      );
+      const analog = await executeMikrotikCommand(
+        "/iot gpio analog print proplist=name,offset,value",
+        ctx,
+      );
       const modbus = await executeMikrotikCommand("/iot modbus print", ctx);
       return [
         `IOT BLUETOOTH:\n\n${isEmpty(bt) ? "(none)" : bt}`,
         `IOT GPIO DIGITAL:\n\n${commandUnsupported(gpio) ? "(GPIO unsupported)" : isEmpty(gpio) ? "(none)" : gpio}`,
+        `IOT GPIO ANALOG:\n\n${commandUnsupported(analog) ? "(GPIO unsupported)" : isEmpty(analog) ? "(none)" : analog}`,
         `IOT MODBUS:\n\n${isEmpty(modbus) ? "(none)" : modbus}`,
       ].join("\n\n");
     },

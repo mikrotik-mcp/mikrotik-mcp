@@ -6,6 +6,14 @@
     "name": {
       "type": "string"
     },
+    "master": {
+      "type": "string",
+      "minLength": 1
+    },
+    "apn_profile": {
+      "type": "string",
+      "minLength": 1
+    },
     "apn_profiles": {
       "description": "APN profile name",
       "type": "string"

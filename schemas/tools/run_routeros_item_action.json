@@ -6,6 +6,14 @@
     "action": {
       "type": "string",
       "enum": [
+        "/task/terminate",
+        "/interface/pwr-line/blink",
+        "/interface/pwr-line/join",
+        "/interface/pwr-line/leave",
+        "/interface/pwr-line/reset-mac-address",
+        "/cmr/alert/test",
+        "/cmr/upgrade/trigger",
+        "/user-manager/user-profile/activate-user-profile",
         "/app/cleanup",
         "/app/restart",
         "/app/update",

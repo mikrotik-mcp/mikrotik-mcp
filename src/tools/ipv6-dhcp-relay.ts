@@ -23,17 +23,19 @@ export const ipv6DhcpRelayTools: ToolModule = [
       name: z.string(),
       interface: z.string().describe("Interface facing the DHCPv6 clients"),
       dhcp_server: z.string().describe("Comma-separated upstream DHCPv6 server IPv6 address(es)"),
-      delay_time: z.string().optional(),
+      delay_threshold: z.string().trim().min(1).optional(),
+      delay_time: z.string().trim().min(1).optional().describe("Alias for delay_threshold"),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
+      if (a.delay_threshold && a.delay_time) return "Error: Supply only one delay threshold.";
       ctx.info(`Adding DHCPv6 relay: name=${a.name}`);
       const cmd = new Cmd("/ipv6 dhcp-relay add")
         .set("name", a.name)
         .set("interface", a.interface)
         .set("dhcp-server", a.dhcp_server)
-        .opt("delay-time", a.delay_time)
+        .opt("delay-threshold", a.delay_threshold ?? a.delay_time)
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)
         .build();

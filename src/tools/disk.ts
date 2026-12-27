@@ -9,6 +9,7 @@
  * with `commandUnsupported` so a device without disk support degrades to a
  * friendly message instead of a raw error.
  */
+import { isRouterOS725OrLater } from "../core/routeros-v6";
 import { z } from "zod";
 import { executeMikrotikCommand, withDeviceSftp } from "../core/connector";
 import { resolveDeviceName } from "../core/runtime";
@@ -208,6 +209,8 @@ export const diskTools: ToolModule = [
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
+      if (a.label !== undefined && (await isRouterOS725OrLater(ctx)))
+        return "Error: Disk labels cannot be modified with disk set.";
       ctx.info(`Setting disk properties: slot=${a.slot}`);
       const selector = `slot=${quoted(a.slot)}`;
       if (a.mount_filesystem !== undefined) {
@@ -269,6 +272,11 @@ export const diskTools: ToolModule = [
       nfs_sharing: z.boolean().optional().describe("Enable/disable NFS sharing"),
     },
     async handler(a, ctx) {
+      if (
+        (a.smb_share_name !== undefined || a.smb_users !== undefined) &&
+        (await isRouterOS725OrLater(ctx))
+      )
+        return "Error: Use /ip/smb/shares to specify the share name and valid users.";
       ctx.info(`Configuring disk sharing: slot=${a.slot}`);
       const cmd = new Cmd(`/disk set [find slot=${quoted(a.slot)}]`)
         .bool("smb-sharing", a.smb_sharing)

@@ -5,7 +5,11 @@
   "properties": {
     "menu": {
       "type": "string",
-      "enum": ["/system/resource/hardware/usb-power-reset", "/system/routerboard/usb/power-reset"]
+      "enum": [
+        "/system/resource/hardware/usb-power-reset",
+        "/system/resource/hardware/power-reset",
+        "/system/routerboard/usb/power-reset"
+      ]
     },
     "bus": {
       "type": "integer",

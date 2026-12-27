@@ -1,5 +1,5 @@
-import { rowOperation } from "./_row-operation";
 /** MPLS & LDP & Traffic Engineering — `/mpls`. */
+import { rowOperation } from "./_row-operation";
 import { isRouterOS6 } from "../core/routeros-v6";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
@@ -110,20 +110,26 @@ export const mplsTools: ToolModule = [
     inputSchema: {
       lsr_id: z.string().describe("LDP Router ID (typically loopback IPv4)"),
       transport_addresses: z.string().describe("Transport IP address(es), e.g. loopback IP"),
-      af: z.enum(["ip", "ipv6"]).default("ip").describe("Address family"),
+      af: z
+        .enum(["ip", "ipv6", "ip,ipv6", "ipv6,ip"])
+        .default("ip")
+        .describe("LDP address families (afi)"),
       vrf: z.string().optional(),
-      preferred_path: z.string().optional(),
+      preferred_afi: z.enum(["ip", "ipv6"]).optional(),
+      preferred_path: z.enum(["ip", "ipv6"]).optional().describe("Alias for preferred_afi"),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
+      if (a.preferred_path && a.preferred_afi)
+        return "Error: Supply only one preferred address family.";
       ctx.info(`Creating MPLS LDP instance: lsr_id=${a.lsr_id}`);
       const cmd = new Cmd("/mpls ldp add")
         .set("lsr-id", a.lsr_id)
         .set("transport-addresses", a.transport_addresses)
-        .set("af", a.af)
+        .set("afi", a.af)
         .opt("vrf", a.vrf)
-        .opt("preferred-path", a.preferred_path)
+        .opt("preferred-afi", a.preferred_afi ?? a.preferred_path)
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)
         .build();

@@ -135,6 +135,7 @@ export const neighborTools: ToolModule = [
         .enum(["tx-only", "rx-only", "tx-and-rx"])
         .optional()
         .describe("Whether the router transmits and/or receives discovery frames."),
+      cdp_version: z.enum(["auto", "1", "2"]).optional(),
       protocol: z.string().optional().describe('Comma-separated protocols, e.g. "mndp,cdp,lldp".'),
       lldp_med_net_policy_vlan: z
         .string()
@@ -159,6 +160,7 @@ export const neighborTools: ToolModule = [
         .opt("discover-interface-list", a.discover_interface_list)
         .opt("mode", a.mode)
         .opt("protocol", a.protocol)
+        .opt("cdp-version", a.cdp_version)
         .opt("lldp-med-net-policy-vlan", a.lldp_med_net_policy_vlan)
         .bool("lldp-mac-phy-config", a.lldp_mac_phy_config)
         .bool("lldp-max-frame-size", a.lldp_max_frame_size)

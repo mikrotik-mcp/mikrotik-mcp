@@ -1,5 +1,6 @@
 /** Global IPv4 settings — `/ip settings`. */
 import { projectedRows } from "./_projected-rows";
+import { isRouterOS6 } from "../core/routeros-v6";
 import { portNumber } from "../core/schema";
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
@@ -243,9 +244,13 @@ export const ipSettingsTools: ToolModule = [
       loose_tcp_tracking: z
         .boolean()
         .optional()
-        .describe("Use loose TCP connection tracking state checks."),
+        .describe("Use update_connection_tracking_settings for this field."),
     },
     async handler(a, ctx) {
+      if (a.loose_tcp_tracking !== undefined)
+        return "Error: Supply loose_tcp_tracking to update_connection_tracking_settings.";
+      if (a.route_cache !== undefined && !(await isRouterOS6(ctx)))
+        return "Error: route_cache requires RouterOS v6.";
       ctx.info("Updating IPv4 settings");
       const cmd = new Cmd("/ip settings set")
         .bool("ip-forward", a.ip_forward)
@@ -263,7 +268,6 @@ export const ipSettingsTools: ToolModule = [
         .opt("icmp-rate-mask", a.icmp_rate_mask)
         .bool("route-cache", a.route_cache)
         .bool("allow-fast-path", a.allow_fast_path)
-        .bool("loose-tcp-tracking", a.loose_tcp_tracking)
         .build();
 
       if (cmd === "/ip settings set") return "No updates specified.";
@@ -300,12 +304,22 @@ export const ipSettingsTools: ToolModule = [
     annotations: WRITE_IDEMPOTENT,
     description:
       "Modify IPv4 firewall connection-tracking settings (`/ip firewall connection tracking set`) — " +
-      "enable/disable/auto mode, `loose_tcp_tracking`, `max_entries`, and TCP/UDP/ICMP/generic timeouts. " +
+      "enable/disable/auto mode, `loose_tcp_tracking`, `liberal_tcp_tracking`, and TCP/UDP/ICMP/generic timeouts. " +
       "Read current settings first with get_connection_tracking_settings.",
     inputSchema: {
       enabled: z.enum(["auto", "yes", "no"]).optional().describe("Connection tracking mode"),
       loose_tcp_tracking: z.boolean().optional().describe("Allow TCP connections without SYN"),
-      max_entries: z.number().int().min(1).optional().describe("Maximum tracked connections"),
+      max_entries: z
+        .number()
+        .int()
+        .min(1)
+        .optional()
+        .describe("Read-only. Query get_connection_tracking_settings instead."),
+      liberal_tcp_tracking: z.boolean().optional(),
+      tcp_close_wait_timeout: z.string().trim().min(1).optional(),
+      tcp_last_ack_timeout: z.string().trim().min(1).optional(),
+      tcp_max_retrans_timeout: z.string().trim().min(1).optional(),
+      tcp_unacked_timeout: z.string().trim().min(1).optional(),
       tcp_established_timeout: z.string().optional().describe("e.g. '1d' or '1h'"),
       tcp_syn_sent_timeout: z.string().optional().describe("e.g. '5s'"),
       tcp_syn_received_timeout: z.string().optional().describe("e.g. '5s'"),
@@ -318,11 +332,16 @@ export const ipSettingsTools: ToolModule = [
       generic_timeout: z.string().optional().describe("e.g. '10m'"),
     },
     async handler(a, ctx) {
+      if (a.max_entries !== undefined) return "Error: max-entries is read-only.";
       ctx.info("Updating connection tracking settings");
       const cmd = new Cmd("/ip firewall connection tracking set")
         .opt("enabled", a.enabled)
         .bool("loose-tcp-tracking", a.loose_tcp_tracking)
-        .opt("max-entries", a.max_entries)
+        .bool("liberal-tcp-tracking", a.liberal_tcp_tracking)
+        .opt("tcp-close-wait-timeout", a.tcp_close_wait_timeout)
+        .opt("tcp-last-ack-timeout", a.tcp_last_ack_timeout)
+        .opt("tcp-max-retrans-timeout", a.tcp_max_retrans_timeout)
+        .opt("tcp-unacked-timeout", a.tcp_unacked_timeout)
         .opt("tcp-established-timeout", a.tcp_established_timeout)
         .opt("tcp-syn-sent-timeout", a.tcp_syn_sent_timeout)
         .opt("tcp-syn-received-timeout", a.tcp_syn_received_timeout)

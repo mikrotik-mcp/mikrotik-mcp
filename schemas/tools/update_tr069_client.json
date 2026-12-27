@@ -6,6 +6,10 @@
     "enabled": {
       "type": "boolean"
     },
+    "vrf": {
+      "type": "string",
+      "minLength": 1
+    },
     "acs_url": {
       "description": "ACS server URL",
       "type": "string"

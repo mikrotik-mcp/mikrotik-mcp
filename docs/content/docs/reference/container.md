@@ -19,6 +19,7 @@ description: "Shared container safety knowledge and exact-target OCI lifecycle (
 - [Update Container](#update_container)
 - [Start Container](#start_container)
 - [Stop Container](#stop_container)
+- [Restart Container](#restart_container)
 - [Remove Container](#remove_container)
 - [Get Container Global Config](#get_container_config)
 - [Set Container Global Config](#set_container_config)
@@ -168,6 +169,7 @@ Create one container after approved prerequisite, image/storage and network revi
 
 | Parameter                    | Required | Definition                                                                                           |
 | ---------------------------- | -------- | ---------------------------------------------------------------------------------------------------- |
+| `labels`                     | No       | RouterOS key=value container labels, without secrets `{"type":"string","minLength":1}`               |
 | `restart_policy`             | No       | `{"type":"string","enum":["no","on-failure","always"]}`                                              |
 | `restart_interval`           | No       | `{"type":"string","minLength":1}`                                                                    |
 | `restart_max_count`          | No       | `{"type":"integer","minimum":0,"maximum":4294967295}`                                                |
@@ -216,6 +218,7 @@ Update exactly one container. Runtime settings require positive fully-stopped ev
 
 | Parameter                    | Required | Definition                                                                                              |
 | ---------------------------- | -------- | ------------------------------------------------------------------------------------------------------- |
+| `labels`                     | No       | RouterOS key=value container labels, without secrets `{"type":"string","minLength":1}`                  |
 | `restart_policy`             | No       | `{"type":"string","enum":["no","on-failure","always"]}`                                                 |
 | `restart_interval`           | No       | `{"type":"string","minLength":1}`                                                                       |
 | `restart_max_count`          | No       | `{"type":"integer","minimum":0,"maximum":4294967295}`                                                   |
@@ -273,6 +276,18 @@ start exactly one container by stable id, exact unique name or tag. Start requir
 **Stop Container** · Risk: **write**
 
 stop exactly one container by stable id, exact unique name or tag. Start requires positive stopped evidence. Asynchronous: inspect state with bounded polling; accepted does not mean healthy/completed.
+
+| Parameter | Required | Definition                                                                                              |
+| --------- | -------- | ------------------------------------------------------------------------------------------------------- |
+| `id`      | No       | Stable .id from fresh discovery; never a row number `{"type":"string","pattern":"^\\*[\\da-fA-F]+$"}`   |
+| `name`    | No       | Exact unique container name `{"type":"string","minLength":1}`                                           |
+| `tag`     | No       | Exact unique image tag, not a regex; prefer id when images are shared `{"type":"string","minLength":1}` |
+
+## restart_container
+
+**Restart Container** · Risk: **write**
+
+restart exactly one container by stable id, exact unique name or tag. Start requires positive stopped evidence. Asynchronous: inspect state with bounded polling; accepted does not mean healthy/completed.
 
 | Parameter | Required | Definition                                                                                              |
 | --------- | -------- | ------------------------------------------------------------------------------------------------------- |

@@ -12,6 +12,10 @@
       "type": "string",
       "enum": ["tx-only", "rx-only", "tx-and-rx"]
     },
+    "cdp_version": {
+      "type": "string",
+      "enum": ["1", "2", "auto"]
+    },
     "protocol": {
       "description": "Comma-separated protocols, e.g. \"mndp,cdp,lldp\".",
       "type": "string"

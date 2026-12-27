@@ -5,6 +5,7 @@ import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted } from "../core/routeros";
 import { unsetProperties } from "../core/schema";
+import { redactSecrets } from "../utils";
 
 export const routingIsisTools: ToolModule = [
   defineTool({
@@ -50,19 +51,23 @@ export const routingIsisTools: ToolModule = [
       system_id: z.string().describe("6-byte IS-IS system ID, e.g. '1921.6800.1001'"),
       areas: z.string().describe("Comma-separated area IDs, e.g. '49.0001'"),
       af: z.string().optional().describe("Address families, e.g. 'ip,ipv6'"),
-      l1_l2_type: z.enum(["l1", "l2", "l1-l2"]).optional().describe("IS-IS level"),
+      l1_l2_type: z
+        .enum(["l1", "l2", "l1-l2"])
+        .optional()
+        .describe("Unsupported on instances. Set levels on add_isis_interface_template."),
       vrf: z.string().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
+      if (a.l1_l2_type)
+        return "Error: Set levels on add_isis_interface_template instead of the instance.";
       ctx.info(`Creating IS-IS instance: name=${a.name}`);
       const cmd = new Cmd("/routing isis instance add")
         .set("name", a.name)
         .set("system-id", a.system_id)
         .set("areas", a.areas)
-        .opt("af", a.af)
-        .opt("l1.l2-type", a.l1_l2_type)
+        .opt("afi", a.af)
         .opt("vrf", a.vrf)
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)
@@ -100,7 +105,7 @@ export const routingIsisTools: ToolModule = [
         .opt("name", a.new_name)
         .opt("system-id", a.system_id)
         .opt("areas", a.areas)
-        .opt("af", a.af)
+        .opt("afi", a.af)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled)
         .unset(a.unset)
@@ -151,7 +156,11 @@ export const routingIsisTools: ToolModule = [
       interfaces: z.string().describe("Comma-separated interface names"),
       levels: z.enum(["l1", "l2", "l1,l2"]).optional(),
       passive: z.boolean().default(false),
-      hello_interval: z.string().optional(),
+      ptp: z.boolean().optional(),
+      hello_interval: z
+        .union([z.number().int().positive(), z.string().regex(/^[1-9]\d*s?$/)])
+        .optional()
+        .describe("Hello interval in seconds for the selected levels or point-to-point link"),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
     },
@@ -159,12 +168,16 @@ export const routingIsisTools: ToolModule = [
       ctx.info(
         `Adding IS-IS interface template: instance=${a.instance}, interfaces=${a.interfaces}`,
       );
+      const hello = a.hello_interval?.toString().replace(/s$/, "");
       const cmd = new Cmd("/routing isis interface-template add")
         .set("instance", a.instance)
         .set("interfaces", a.interfaces)
         .opt("levels", a.levels)
         .flag("passive", a.passive)
-        .opt("hello-interval", a.hello_interval)
+        .raw(a.ptp ? "ptp" : "")
+        .opt("ptp.hello-interval", a.ptp ? hello : undefined)
+        .opt("bcast.l1.hello-interval", !a.ptp && a.levels !== "l2" ? hello : undefined)
+        .opt("bcast.l2.hello-interval", !a.ptp && a.levels !== "l1" ? hello : undefined)
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)
         .build();
@@ -178,6 +191,30 @@ export const routingIsisTools: ToolModule = [
     },
   }),
 
+  defineTool({
+    name: "get_routing_discourse",
+    title: "Read a RouterOS routing discourse",
+    annotations: READ,
+    description:
+      "Request /routing discourse for a single IPv4 or IPv6 destination or prefix. Only use select and chain names supported by this router. Output is limited to 8192 characters.",
+    inputSchema: {
+      dsts: z.union([z.ipv4(), z.ipv6(), z.cidrv4(), z.cidrv6()]),
+      select: z.string().trim().min(1).max(128).optional(),
+      chain: z.string().trim().min(1).max(128).optional(),
+      raw: z.boolean().optional(),
+    },
+    async handler(a, ctx) {
+      const cmd = new Cmd("/routing discourse")
+        .set("dsts", a.dsts)
+        .opt("select", a.select)
+        .opt("chain", a.chain);
+      if (a.raw) cmd.raw("raw");
+      const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 10000 });
+      if (looksLikeError(result) || !result.trim())
+        return "Error: No routing discourse available. Verify destination, chain and selector.";
+      return redactSecrets(result).slice(0, 8192);
+    },
+  }),
   // ── Routing Engine Stats — `/routing stats` ──────────────────────────────
   defineTool({
     name: "get_routing_stats",

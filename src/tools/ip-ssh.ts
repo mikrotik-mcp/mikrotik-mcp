@@ -8,6 +8,7 @@
  * SSH ProxyJump (`jumpVia`) to work. Full coverage: every `/ip ssh` property
  * plus its host-key commands (regenerate / export / import).
  */
+import { isRouterOS725OrLater } from "../core/routeros-v6";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { DANGEROUS, READ, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
@@ -40,7 +41,7 @@ export const ipSshTools: ToolModule = [
     title: "Configure SSH Server Settings",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Update the RouterOS SSH **server** settings (`/ip ssh set`). Covers every option of the `/ip ssh` " +
+      "Update the RouterOS SSH **server** settings (`/ip ssh set`). Configure the `/ip ssh` " +
       "submenu — pass only what you want to change:\n" +
       "• `forwarding_enabled` — TCP forwarding policy: `no` | `local` | `remote` | `both`. **Set to " +
       "`local` (or `both`) to let this router act as an SSH jump host / bastion** for ProxyJump " +
@@ -48,8 +49,8 @@ export const ipSshTools: ToolModule = [
       "• `strong_crypto` — use stronger crypto: prefer 256-bit+ ciphers, bigger DH primes, stronger HMACs, " +
       "and disable weak/legacy algorithms (recommended for hardening).\n" +
       "• `always_allow_password_login` — allow password auth even when the user has an SSH public key set.\n" +
-      "• `allow_none_crypto` — allow connecting with NO encryption (insecure; almost always keep off).\n" +
-      "• `host_key_type` — host key algorithm: `rsa` or `ed25519`. Changing it regenerates the host key, so " +
+      "• `password_authentication` — yes, no or yes-if-no-key. Verify key access first.\n" +
+      "• `host_key_type` — RSA, Ed25519 or an available ECDSA curve. Changing it regenerates the host key, so " +
       "existing clients will see a changed key and must re-trust it.\n" +
       "• `host_key_size` — RSA host-key size in bits (e.g. 2048 or 4096); applies to `rsa` host keys.\n" +
       "Note: this is NOT the SSH port/ACL — for that use set_ip_service on the `ssh` service.",
@@ -64,6 +65,15 @@ export const ipSshTools: ToolModule = [
         .boolean()
         .optional()
         .describe("Prefer strong ciphers/MACs/DH and disable weak ones (hardening)."),
+      password_authentication: z
+        .enum(["yes", "no", "yes-if-no-key"])
+        .optional()
+        .describe("Verify key access before disabling password logins."),
+      publickey_authentication_options: z
+        .enum(["none", "touch-required", "verify-required"])
+        .optional(),
+      known_hosts_validation: z.boolean().optional(),
+      known_hosts_trusted_subnets: z.string().trim().min(1).optional(),
       always_allow_password_login: z
         .boolean()
         .optional()
@@ -71,9 +81,9 @@ export const ipSshTools: ToolModule = [
       allow_none_crypto: z
         .boolean()
         .optional()
-        .describe("Allow unencrypted connections (insecure — keep off unless you must)."),
+        .describe("Legacy setting, rejected on RouterOS 7.25+. Keep encryption enabled."),
       host_key_type: z
-        .enum(["rsa", "ed25519"])
+        .enum(["rsa", "ed25519", "secp256r1", "secp384r1", "secp521r1"])
         .optional()
         .describe(
           "Host key algorithm. Changing it regenerates the host key (clients must re-trust).",
@@ -89,6 +99,10 @@ export const ipSshTools: ToolModule = [
       const provided = [
         a.forwarding_enabled,
         a.strong_crypto,
+        a.password_authentication,
+        a.publickey_authentication_options,
+        a.known_hosts_validation,
+        a.known_hosts_trusted_subnets,
         a.always_allow_password_login,
         a.allow_none_crypto,
         a.host_key_type,
@@ -97,15 +111,34 @@ export const ipSshTools: ToolModule = [
       if (!provided) {
         return (
           "No settings specified. Provide at least one of: forwarding_enabled, strong_crypto, " +
-          "always_allow_password_login, allow_none_crypto, host_key_type, host_key_size."
+          "password_authentication, publickey_authentication_options, known_hosts_validation, " +
+          "known_hosts_trusted_subnets, always_allow_password_login, allow_none_crypto, host_key_type, host_key_size."
         );
       }
 
+      if (a.always_allow_password_login !== undefined && a.password_authentication !== undefined)
+        return "Error: Supply one password login policy.";
+      const modern =
+        (a.allow_none_crypto !== undefined || a.always_allow_password_login !== undefined) &&
+        (await isRouterOS725OrLater(ctx));
+      if (modern && a.allow_none_crypto !== undefined)
+        return "Error: allow-none-crypto is unavailable on this version.";
       ctx.info("Updating /ip ssh settings");
       const cmd = new Cmd("/ip ssh set")
         .opt("forwarding-enabled", a.forwarding_enabled)
         .bool("strong-crypto", a.strong_crypto)
-        .bool("always-allow-password-login", a.always_allow_password_login)
+        .opt(
+          "password-authentication",
+          modern
+            ? a.always_allow_password_login
+              ? "yes"
+              : "yes-if-no-key"
+            : a.password_authentication,
+        )
+        .opt("publickey-authentication-options", a.publickey_authentication_options)
+        .bool("known-hosts-validation", a.known_hosts_validation)
+        .opt("known-hosts-trusted-subnets", a.known_hosts_trusted_subnets)
+        .bool("always-allow-password-login", modern ? undefined : a.always_allow_password_login)
         .bool("allow-none-crypto", a.allow_none_crypto)
         .opt("host-key-type", a.host_key_type)
         .opt("host-key-size", a.host_key_size)

@@ -1,5 +1,6 @@
-import { filterDetailBlocks } from "../core/routeros-parse";
 /** Firewall mangle rules — `/ip firewall mangle`. */
+import { isRouterOS725OrLater } from "../core/routeros-v6";
+import { filterDetailBlocks } from "../core/routeros-parse";
 import { unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
@@ -104,6 +105,8 @@ async function updateMangleRule(
   },
   ctx: ToolContext,
 ): Promise<string> {
+  if (a.routing_table !== undefined && (await isRouterOS725OrLater(ctx)))
+    return "Error: Mangle does not accept routing-table. For mark-routing use new_routing_mark.";
   ctx.info(`Updating mangle rule: rule_id=${a.rule_id}`);
 
   const updates: string[] = unsetFragments(a.unset);
@@ -356,6 +359,8 @@ export const firewallMangleTools: ToolModule = [
       place_before: z.string().optional().describe("Rule number or ID (*N) to insert before"),
     },
     async handler(a, ctx) {
+      if (a.routing_table !== undefined && (await isRouterOS725OrLater(ctx)))
+        return "Error: Mangle does not accept routing-table. For mark-routing use new_routing_mark.";
       ctx.info(`Creating mangle rule: chain=${a.chain}, action=${a.action}`);
 
       const cmd = new Cmd("/ip firewall mangle add")

@@ -1,11 +1,192 @@
 /** Specialty Interfaces & System Menus — w60g, mesh, ppp-client/server, lcd, serial-terminal, special-login, ip packing. */
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
-import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
+import {
+  DANGEROUS,
+  DESTRUCTIVE,
+  READ,
+  WRITE,
+  WRITE_IDEMPOTENT,
+  defineTool,
+} from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, commandUnsupported, isEmpty, looksLikeError, quoted } from "../core/routeros";
 
+const panelInput = {
+  request: z.discriminatedUnion("action", [
+    z.strictObject({
+      action: z.literal("/beep"),
+      frequency: z.number().int().min(20).max(20000),
+      length_ms: z.number().int().min(1).max(5000),
+    }),
+    z.strictObject({
+      action: z.literal("/blink"),
+      duration_seconds: z.number().int().min(1).max(60),
+    }),
+    z.strictObject({ action: z.literal("/lcd/backlight"), state: z.enum(["on", "off"]) }),
+    z.strictObject({ action: z.literal("/lcd/recalibrate") }),
+    z.strictObject({
+      action: z.literal("/lcd/show"),
+      screen: z.enum([
+        "main-menu",
+        "interfaces",
+        "stats",
+        "stat-slideshow",
+        "informative-slideshow",
+        "log",
+        "stats-all",
+        "wireless-info",
+      ]),
+    }),
+    z.strictObject({
+      action: z.literal("/lcd/take-screenshot"),
+      file_name: z.string().regex(/^[A-Za-z0-9_-]{1,60}\.bmp$/),
+    }),
+    z.strictObject({
+      action: z.enum(["/lcd/interface/default-wireless", "/lcd/interface/display"]),
+      id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
+    }),
+  ]),
+  confirm_action: z
+    .string()
+    .optional()
+    .describe(
+      "Repeat the action path after checking the physical device and displayed information.",
+    ),
+};
+
+const configFile = z.string().regex(/^[A-Za-z0-9_-]{1,60}\.config$/);
+const swosInput = {
+  request: z.discriminatedUnion("action", [
+    z.strictObject({ action: z.literal("save-config"), file: configFile }),
+    z.strictObject({
+      action: z.literal("load-config"),
+      file: configFile,
+      recovery_verified: z.literal(true),
+    }),
+    z.strictObject({ action: z.literal("reset-config"), recovery_verified: z.literal(true) }),
+    z.strictObject({ action: z.literal("upgrade"), recovery_verified: z.literal(true) }),
+  ]),
+  confirm_target: z.string().optional().describe("Repeat the preview target exactly to proceed."),
+};
+
+const coordinatorInput = {
+  id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
+  plc_cco_selection_mode: z.enum(["auto", "always", "never"]),
+  confirm_target: z
+    .string()
+    .describe("Repeat the stable ID and selection mode separated by a space."),
+};
+
 export const specialtyHardwareTools: ToolModule = [
+  defineTool({
+    name: "maintain_swos",
+    title: "Back up or maintain SwOS from RouterOS",
+    annotations: DANGEROUS,
+    description:
+      "On a supported dual-boot switch, save SwOS configuration to an unused .config file, load one trusted local backup, reset SwOS configuration or install the primary SwOS upgrade over the Internet. Download backups before reboot. Load and reset replace settings. Verify a separate backup and recovery access before changes. Omit confirm_target to preview.",
+    inputSchema: swosInput,
+    async handler(input, ctx) {
+      const { request, confirm_target } = z.object(swosInput).parse(input);
+      const target = `/system/swos/${request.action}${"file" in request ? ` ${request.file}` : ""}`;
+      if (confirm_target !== target) return `Preview only. Confirm target: ${target}`;
+      const cmd = new Cmd(`/system swos ${request.action}`);
+      if ("file" in request) {
+        const check = new Cmd("/file print count-only where").set("name", request.file).build();
+        const save = request.action === "save-config";
+        const count = async () => (await executeMikrotikCommand(check, ctx)).trim();
+        if ((await count()) !== (save ? "0" : "1"))
+          return "Error: Saving requires an unused filename and loading requires one existing backup.";
+        cmd.set("file", request.file);
+        const result = await executeMikrotikCommand(cmd.build(), ctx);
+        if (looksLikeError(result)) return "Error: SwOS file operation rejected.";
+        if (save && (await count()) !== "1")
+          return "Error: Backup unverified. Check files before retrying.";
+        return save
+          ? "SwOS file created. Download it before reboot."
+          : "Load requested. Verify SwOS settings.";
+      }
+      const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 60000 });
+      return looksLikeError(result)
+        ? "Error: SwOS maintenance rejected. Verify board support and device mode."
+        : "SwOS maintenance requested. Verify the switch before retrying.";
+    },
+  }),
+  defineTool({
+    name: "configure_powerline_coordinator",
+    title: "Set PWR-LINE coordinator selection",
+    annotations: DANGEROUS,
+    description:
+      "Change coordinator selection on one PWR-LINE interface by stable ID. A change can interrupt the powerline link. Verify an independent management route first.",
+    inputSchema: coordinatorInput,
+    async handler(input, ctx) {
+      const {
+        id,
+        plc_cco_selection_mode: mode,
+        confirm_target,
+      } = z.object(coordinatorInput).parse(input);
+      if (confirm_target !== `${id} ${mode}`) return "Error: Confirm the exact interface and mode.";
+      const check = new Cmd("/interface pwr-line print count-only where").set(".id", id);
+      if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+        return "Error: Expected one PWR-LINE interface.";
+      const cmd = new Cmd("/interface pwr-line configure")
+        .raw(id)
+        .set("plc-cco-selection-mode", mode);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      return looksLikeError(result)
+        ? "Error: Coordinator selection rejected."
+        : "Coordinator selection requested. Verify link status.";
+    },
+  }),
+  defineTool({
+    name: "control_routerboard_panel",
+    title: "Identify a RouterBOARD or control its LCD",
+    annotations: DANGEROUS,
+    description:
+      "Blink a device LED for up to a minute, beep for up to five seconds, switch the LCD screen or backlight, select an LCD interface by ID, start touchscreen calibration or save a new LCD screenshot. Verify local access and privacy. Omit confirm_action for a preview.",
+    inputSchema: panelInput,
+    async handler(input, ctx) {
+      const { request: r, confirm_action } = z.object(panelInput).parse(input);
+      const cmd = new Cmd(`/${r.action.slice(1).replaceAll("/", " ")}`);
+      switch (r.action) {
+        case "/beep":
+          cmd.set("frequency", r.frequency).set("length", `${r.length_ms}ms`);
+          break;
+        case "/blink":
+          cmd.set("duration", `${r.duration_seconds}s`);
+          break;
+        case "/lcd/backlight":
+          cmd.set("state", r.state);
+          break;
+        case "/lcd/show":
+          cmd.set("screen", r.screen);
+          break;
+        case "/lcd/take-screenshot":
+          cmd.set("file-name", r.file_name);
+          break;
+        case "/lcd/interface/default-wireless":
+        case "/lcd/interface/display":
+          cmd.raw(r.id);
+          break;
+      }
+      if (confirm_action === undefined) return `Preview only. ${cmd.build()}`;
+      if (confirm_action !== r.action) return "Error: Confirm the requested panel operation.";
+      if ("id" in r) {
+        const check = new Cmd("/lcd interface print count-only where").set(".id", r.id);
+        if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+          return "Error: Verify the selected LCD interface.";
+      }
+      if ("file_name" in r) {
+        const check = new Cmd("/file print count-only where").set("name", r.file_name);
+        if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "0")
+          return "Error: Cannot verify an unused screenshot filename.";
+      }
+      const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 10000 });
+      return looksLikeError(result)
+        ? "Error: Panel action rejected. Verify hardware support."
+        : "Panel action accepted. Check the physical device or file list.";
+    },
+  }),
   // ── 60 GHz Wireless — `/interface w60g` ──────────────────────────────────
   defineTool({
     name: "list_w60g_interfaces",

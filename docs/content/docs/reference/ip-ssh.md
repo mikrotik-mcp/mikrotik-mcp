@@ -23,23 +23,27 @@ No tool-specific parameters.
 
 **Configure SSH Server Settings** · Risk: **write-idempotent**
 
-Update the RouterOS SSH **server** settings (`/ip ssh set`). Covers every option of the `/ip ssh` submenu — pass only what you want to change:
+Update the RouterOS SSH **server** settings (`/ip ssh set`). Configure the `/ip ssh` submenu — pass only what you want to change:
 • `forwarding_enabled` — TCP forwarding policy: `no` | `local` | `remote` | `both`. **Set to `local` (or `both`) to let this router act as an SSH jump host / bastion** for ProxyJump (`jumpVia`); `remote` allows reverse forwarding.
 • `strong_crypto` — use stronger crypto: prefer 256-bit+ ciphers, bigger DH primes, stronger HMACs, and disable weak/legacy algorithms (recommended for hardening).
 • `always_allow_password_login` — allow password auth even when the user has an SSH public key set.
-• `allow_none_crypto` — allow connecting with NO encryption (insecure; almost always keep off).
-• `host_key_type` — host key algorithm: `rsa` or `ed25519`. Changing it regenerates the host key, so existing clients will see a changed key and must re-trust it.
+• `password_authentication` — yes, no or yes-if-no-key. Verify key access first.
+• `host_key_type` — RSA, Ed25519 or an available ECDSA curve. Changing it regenerates the host key, so existing clients will see a changed key and must re-trust it.
 • `host_key_size` — RSA host-key size in bits (e.g. 2048 or 4096); applies to `rsa` host keys.
 Note: this is NOT the SSH port/ACL — for that use set_ip_service on the `ssh` service.
 
-| Parameter                     | Required | Definition                                                                                                                                      |
-| ----------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `forwarding_enabled`          | No       | TCP forwarding policy. `local`/`both` are required for this router to be a jump host. `{"type":"string","enum":["no","local","remote","both"]}` |
-| `strong_crypto`               | No       | Prefer strong ciphers/MACs/DH and disable weak ones (hardening). `{"type":"boolean"}`                                                           |
-| `always_allow_password_login` | No       | Allow password login even when the user has an SSH public key configured. `{"type":"boolean"}`                                                  |
-| `allow_none_crypto`           | No       | Allow unencrypted connections (insecure — keep off unless you must). `{"type":"boolean"}`                                                       |
-| `host_key_type`               | No       | Host key algorithm. Changing it regenerates the host key (clients must re-trust). `{"type":"string","enum":["rsa","ed25519"]}`                  |
-| `host_key_size`               | No       | RSA host-key size in bits (e.g. 2048, 4096). Applies to rsa host keys. `{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}`     |
+| Parameter                          | Required | Definition                                                                                                                                                         |
+| ---------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `forwarding_enabled`               | No       | TCP forwarding policy. `local`/`both` are required for this router to be a jump host. `{"type":"string","enum":["no","local","remote","both"]}`                    |
+| `strong_crypto`                    | No       | Prefer strong ciphers/MACs/DH and disable weak ones (hardening). `{"type":"boolean"}`                                                                              |
+| `password_authentication`          | No       | Verify key access before disabling password logins. `{"type":"string","enum":["yes","no","yes-if-no-key"]}`                                                        |
+| `publickey_authentication_options` | No       | `{"type":"string","enum":["none","touch-required","verify-required"]}`                                                                                             |
+| `known_hosts_validation`           | No       | `{"type":"boolean"}`                                                                                                                                               |
+| `known_hosts_trusted_subnets`      | No       | `{"type":"string","minLength":1}`                                                                                                                                  |
+| `always_allow_password_login`      | No       | Allow password login even when the user has an SSH public key configured. `{"type":"boolean"}`                                                                     |
+| `allow_none_crypto`                | No       | Legacy setting, rejected on RouterOS 7.25+. Keep encryption enabled. `{"type":"boolean"}`                                                                          |
+| `host_key_type`                    | No       | Host key algorithm. Changing it regenerates the host key (clients must re-trust). `{"type":"string","enum":["rsa","ed25519","secp256r1","secp384r1","secp521r1"]}` |
+| `host_key_size`                    | No       | RSA host-key size in bits (e.g. 2048, 4096). Applies to rsa host keys. `{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}`                        |
 
 ## regenerate_ssh_host_key
 

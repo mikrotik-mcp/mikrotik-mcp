@@ -19,8 +19,22 @@
       "default": false,
       "type": "boolean"
     },
+    "ptp": {
+      "type": "boolean"
+    },
     "hello_interval": {
-      "type": "string"
+      "description": "Hello interval in seconds for the selected levels or point-to-point link",
+      "anyOf": [
+        {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "string",
+          "pattern": "^[1-9]\\d*s?$"
+        }
+      ]
     },
     "comment": {
       "type": "string"

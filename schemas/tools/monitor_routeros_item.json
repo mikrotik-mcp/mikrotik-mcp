@@ -6,6 +6,12 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/interface/ethernet/switch/l3hw-settings/advanced",
+        "/interface/pwr-line",
+        "/interface/w60g/station",
+        "/system/ptp",
+        "/interface/ethernet/pon",
+        "/system/ups",
         "/interface/ethernet/switch/l3hw-settings",
         "/interface/ethernet/switch/qos",
         "/interface/bridge",

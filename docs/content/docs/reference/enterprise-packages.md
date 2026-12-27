@@ -47,6 +47,7 @@ Configures `/tr069-client set` — ACS URL, credentials, periodic inform interva
 | Parameter                  | Required | Definition                                       |
 | -------------------------- | -------- | ------------------------------------------------ |
 | `enabled`                  | No       | `{"type":"boolean"}`                             |
+| `vrf`                      | No       | `{"type":"string","minLength":1}`                |
 | `acs_url`                  | No       | ACS server URL `{"type":"string"}`               |
 | `username`                 | No       | `{"type":"string"}`                              |
 | `password`                 | No       | `{"type":"string"}`                              |

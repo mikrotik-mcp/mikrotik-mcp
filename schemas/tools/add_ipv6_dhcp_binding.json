@@ -7,6 +7,14 @@
       "description": "Assigned IPv6 address, if any",
       "type": "string"
     },
+    "ia_type": {
+      "type": "string",
+      "enum": ["na", "pd"]
+    },
+    "prefix_pool": {
+      "type": "string",
+      "minLength": 1
+    },
     "prefix": {
       "description": "Delegated prefix, e.g. '2001:db8:1::/64'",
       "type": "string"

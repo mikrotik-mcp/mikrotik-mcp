@@ -741,7 +741,7 @@ export const routingBgpTools: ToolModule = [
       const cmd = new Cmd(`/routing bgp session ${action}`)
         .set("numbers", a.id)
         .opt("flag", a.flag)
-        .opt("address-family", a.afi)
+        .opt("afi", a.afi)
         .opt("save-to", a.save_to);
       const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 30000 });
       if (looksLikeError(result)) return "Error: RouterOS rejected the BGP session operation.";

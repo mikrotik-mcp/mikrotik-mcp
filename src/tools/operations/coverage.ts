@@ -6,6 +6,14 @@ import {
   moveMenus,
   monitorMenus,
   stateMenus,
+  allCounterMenus,
+  counterMenus,
+  globalCounterMenus,
+  itemActions,
+  itemSelector,
+  serviceActions,
+  dedicatedOperations,
+  snapshotCommands,
 } from "../../core/routeros-menus";
 import { rowAddFields, rowSetFields, globalSetFields } from "../../core/routeros-config-fields";
 export const pathName = z
@@ -41,6 +49,39 @@ const reads = new Map(
     "/routing/ospf/neighbor": "list_ospf_neighbors",
   }),
 );
+// Only mark arguments wired to a handler. Do not infer fields from a matching path.
+const wifiFilters = "address bssid event time time-start time-end";
+const dedicatedFields: Readonly<Record<string, string>> = {
+  "/app/check-update": "numbers check-certificate",
+  "/beep": "frequency length",
+  "/blink": "duration",
+  "/cmr/alert/show-devices": "number on-only",
+  "/cmr/client/push-button": "interface once",
+  "/cmr/device/reboot": "numbers",
+  "/cmr/device/upgrade": "numbers channel schedule-time strategy fail-policy packages",
+  "/cmr/device/wifi-logs": `numbers once ${wifiFilters}`,
+  "/cmr/layout/add-devices": "numbers devices",
+  "/cmr/layout/rebuild-links": "numbers devices",
+  "/cmr/push-button": "interface once",
+  "/cmr/upgrade/job/run-next": "number",
+  "/cmr/upgrade/job/show-devices": "number",
+  "/cmr/upgrade/show-devices": "number only-upgradable",
+  "/container/check-update": "number check-certificate",
+  "/container/restart": "number",
+  "/interface/pwr-line/configure": "plc-cco-selection-mode",
+  "/interface/wifi/dashboard/show": "interface once",
+  "/interface/wifi/dashboard/show-clients": `interface ${wifiFilters}`,
+  "/interface/wifi/dashboard/show-logs": `interface ${wifiFilters}`,
+  "/lcd/backlight": "state",
+  "/lcd/show": "screen",
+  "/lcd/take-screenshot": "file-name",
+  "/routing/discourse": "dsts select chain raw",
+  "/system/dashboard/show": "once",
+  "/system/resource/hardware/power-reset": "bus duration",
+  "/system/swos/load-config": "file",
+  "/system/swos/save-config": "file",
+};
+
 export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
   const pos = path.lastIndexOf("/"),
     menu = path.slice(0, pos),
@@ -48,9 +89,28 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
   const result = supplied.filter((b) => b.path === path).map((b) => ({ ...b, source: "declared" }));
   const add = (tool: string, fields: string[] = []) =>
     result.push({ path, tool, fields, source: "generic" });
+  const dedicated = dedicatedOperations.get(path);
+  if (dedicated)
+    result.push({
+      path,
+      tool: dedicated,
+      source: "dedicated",
+      fields: dedicatedFields[path]?.split(" ") ?? [],
+    });
+  if (itemActions.some((a) => a === path)) add("run_routeros_item_action", [itemSelector(path)]);
+  if (serviceActions.some((a) => a === path)) add("run_routeros_service_action");
+  if (Object.hasOwn(snapshotCommands, path))
+    add("diagnose_routeros_item", [snapshotCommands[path as keyof typeof snapshotCommands][0]]);
+  if (op === "reset-counters" && counterMenus.some((m) => m === menu))
+    add("reset_routeros_counters", ["numbers"]);
+  if (
+    (op === "reset-counters" && globalCounterMenus.some((m) => m === menu)) ||
+    (op === "reset-counters-all" && allCounterMenus.some((m) => m === menu))
+  )
+    add("reset_routeros_counters");
   if (op === "print") {
     const tool = reads.get(menu);
-    if (tool) result.push({ path, tool, source: "dedicated", fields: [] });
+    if (tool && tool !== dedicated) result.push({ path, tool, source: "dedicated", fields: [] });
     if (Object.hasOwn(inventoryFields, menu))
       add("read_routeros_table", ["count-only", "proplist"]);
     if (Object.hasOwn(settingsFields, menu)) add("read_routeros_settings");
@@ -68,7 +128,11 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
         : rowSetFields[menu]
           ? "edit_routeros_item"
           : "configure_routeros_settings",
-      [spec.values, spec.switches].filter(Boolean).join(" ").split(" ").filter(Boolean),
+      [op === "set" && rowSetFields[menu] ? "numbers" : "", spec.values, spec.switches]
+        .filter(Boolean)
+        .join(" ")
+        .split(" ")
+        .filter(Boolean),
     );
   for (const [verb, menus, tool] of [
     ["remove", removableMenus, "remove_routeros_item"],
@@ -77,7 +141,11 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
     ["disable", stateMenus, "set_routeros_item_enabled"],
     ["enable", stateMenus, "set_routeros_item_enabled"],
   ] as const) {
-    if (op === verb && menus.some((m) => m === menu)) add(tool);
+    if (op === verb && menus.some((m) => m === menu))
+      add(
+        tool,
+        verb === "move" ? ["numbers", "destination"] : verb === "monitor" ? ["once"] : ["numbers"],
+      );
   }
   return result;
 }

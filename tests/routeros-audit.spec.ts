@@ -117,7 +117,7 @@ test("add_bgp_template builds the requested command", async () => {
 test("add_pimsm_instance builds the requested command", async () => {
   await run("add_pimsm_instance", { name: "edge", afi: "ipv4" });
   await run("add_pimsm_instance", { name: "default" });
-  expect(issued().match(/afi=ipv4\b/g)).toHaveLength(2);
+  expect(issued().match(/afi=ip\b/g)).toHaveLength(2);
 });
 
 test("list_pimsm_rps builds the requested command", async () => {
@@ -909,8 +909,10 @@ test("manage_switch_host builds the requested command", async () => {
     switch: "switch1",
     ports: "ether2",
     mac_address: "02:11:22:33:44:55",
+    share_vlan_learned: false,
   });
   expect(issued()).toContain("ports=ether2");
+  expect(issued()).toContain("share-vlan-learned=no");
 });
 
 test("manage_switch_host requires a stable ID for removal", async () => {

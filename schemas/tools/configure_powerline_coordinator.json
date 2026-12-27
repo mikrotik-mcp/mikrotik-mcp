@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "configure_powerline_coordinator",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^\\*[0-9A-Fa-f]+$"
+    },
+    "plc_cco_selection_mode": {
+      "type": "string",
+      "enum": ["auto", "always", "never"]
+    },
+    "confirm_target": {
+      "type": "string",
+      "description": "Repeat the stable ID and selection mode separated by a space."
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+    }
+  },
+  "required": ["id", "plc_cco_selection_mode", "confirm_target", "reason"]
+}

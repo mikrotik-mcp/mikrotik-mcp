@@ -22,6 +22,7 @@ Creates an IPv6 prefix pool (`/ipv6 pool`) — defines a large address block fro
 | --------------- | -------- | -------------------------------------------------------------------------------------- |
 | `name`          | Yes      | `{"type":"string"}`                                                                    |
 | `prefix`        | Yes      | Overall block, e.g. '2001:db8::/48' `{"type":"string"}`                                |
+| `address_lists` | No       | `{"type":"string","minLength":1}`                                                      |
 | `prefix_length` | Yes      | Size of each carved delegation, e.g. 64 `{"type":"integer","minimum":1,"maximum":128}` |
 | `comment`       | No       | `{"type":"string"}`                                                                    |
 
@@ -68,6 +69,7 @@ Updates an existing IPv6 prefix pool (`/ipv6 pool set`) — modifies the pool's 
 | `name`          | Yes      | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `new_name`      | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `prefix`        | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `address_lists` | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
 | `prefix_length` | No       | `{"type":"integer","minimum":1,"maximum":128}`                                                                                                                                                                                                               |
 | `comment`       | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 
