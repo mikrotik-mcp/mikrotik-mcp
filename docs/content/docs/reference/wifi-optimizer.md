@@ -5,7 +5,35 @@ description: "Survey RF channel usage and tune a wireless radio to the least-con
 
 ## Tools
 
+- [Check WiFi channel rollback](#get_wifi_channel_trial_status)
+- [Temporarily switch a WiFi channel profile](#trial_wifi_channel)
 - [Survey & Tune Wi-Fi Channel](#tune_wifi_channel)
+
+## get_wifi_channel_trial_status
+
+**Check WiFi channel rollback** · Risk: **read**
+
+Read the current direct channel override (null means inherited) and optionally check a rollback job ID from trial_wifi_channel. A finished job alone does not prove restoration. Compare the override to the previous value.
+
+| Parameter   | Required | Definition                                     |
+| ----------- | -------- | ---------------------------------------------- |
+| `interface` | Yes      | `{"type":"string","minLength":1}`              |
+| `job_id`    | No       | `{"type":"string","pattern":"^\\*[0-9a-f]+$"}` |
+
+## trial_wifi_channel
+
+**Temporarily switch a WiFi channel profile** · Risk: **dangerous**
+
+RouterOS 7.15+ wifi. Preview a temporary channel profile change. With confirm=true, sample latency, arm a background rollback on the router before switching, and sample again. Clients may disconnect. Use wired management. Do not overlap trials. Rollback survives SSH loss, but not a router reboot or job cancellation. Check get_wifi_channel_trial_status after expiry.
+
+| Parameter     | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `interface`   | Yes      | `{"type":"string","minLength":1}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `profile`     | Yes      | `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `seconds`     | No       | `{"default":60,"type":"integer","minimum":30,"maximum":300}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `ping_target` | Yes      | A host reached over the tested radio `{"anyOf":[{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"},{"type":"string","format":"ipv6","pattern":"^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}\|([0-9a-fA-F]{1,4}:){1,7}:\|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}\|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}\|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}\|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}\|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}\|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})\|:((:[0-9a-fA-F]{1,4}){1,7}\|:))$"}]}` |
+| `confirm`     | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `reason`      | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 ## tune_wifi_channel
 

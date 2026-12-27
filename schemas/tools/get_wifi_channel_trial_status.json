@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "get_wifi_channel_trial_status",
+  "type": "object",
+  "properties": {
+    "interface": {
+      "type": "string",
+      "minLength": 1
+    },
+    "job_id": {
+      "type": "string",
+      "pattern": "^\\*[0-9a-f]+$"
+    }
+  },
+  "required": ["interface"]
+}

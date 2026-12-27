@@ -1,3 +1,4 @@
+import { wifiOptimizerTools } from "../src/tools/wifi-optimizer";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { z } from "zod";
 import type { ToolContext } from "../src/core/context";
@@ -422,3 +423,58 @@ test("radio inspection distinguishes missing telemetry from zero registrations",
     '"radio":"unavailable","registrations":[]',
   );
 });
+
+const trialInput = {
+  interface: "wifi1",
+  profile: "test5",
+  ping_target: "192.0.2.1",
+  confirm: true,
+};
+const direct = '[{".id":"*A","name":"wifi1","channel":"old"}]';
+const inherited = '[{".id":"*A","name":"wifi1"}]';
+test.each([
+  [direct, "channel=old"],
+  [inherited, "!channel"],
+])("trial arms rollback before switching %s", async (row, restore) => {
+  run
+    .mockResolvedValueOnce(row)
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce('[{"time":"2ms"}]')
+    .mockResolvedValueOnce("*F")
+    .mockRejectedValueOnce(new Error("disconnected"));
+  const out = await invokeOptimizer("trial_wifi_channel", trialInput);
+  expect(JSON.parse(out as string)).toMatchObject({
+    job_id: "*F",
+    before: ["2ms"],
+    trial_latency: "unavailable",
+  });
+  const launch = run.mock.calls[3][0] as string;
+  expect(launch).toContain(":execute");
+  expect(launch).toContain(":delay 60s");
+  expect(launch).toContain(restore);
+  expect(launch.indexOf("script job find")).toBeGreaterThan(launch.indexOf(restore));
+  expect(launch.indexOf("script job find")).toBeLessThan(launch.lastIndexOf("channel=test5"));
+  expect(run.mock.calls[2][0]).toContain("count=4 interval=500ms");
+});
+test("channel preview is read only and lost acknowledgement never retries", async () => {
+  run.mockResolvedValueOnce(direct).mockResolvedValueOnce("1");
+  expect(await invokeOptimizer("trial_wifi_channel", { ...trialInput, confirm: false })).toContain(
+    '"preview":true',
+  );
+  expect(run).toHaveBeenCalledTimes(2);
+  run
+    .mockResolvedValueOnce(direct)
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("[]")
+    .mockRejectedValueOnce(new Error("lost"));
+  expect(await invokeOptimizer("trial_wifi_channel", trialInput)).toContain("unconfirmed");
+  expect(run).toHaveBeenCalledTimes(6);
+  run.mockResolvedValueOnce(inherited).mockResolvedValueOnce("0");
+  expect(
+    await invokeOptimizer("get_wifi_channel_trial_status", { interface: "wifi1", job_id: "*F" }),
+  ).toContain('"channel":null,"job":"absent"');
+});
+async function invokeOptimizer(name: string, input: Record<string, unknown>) {
+  const tool = wifiOptimizerTools.find((t) => t.name === name)!;
+  return tool.handler(z.object(tool.inputSchema ?? {}).parse(input), ctx);
+}

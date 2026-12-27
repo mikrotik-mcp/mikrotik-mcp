@@ -584,7 +584,7 @@
       "group": "Interfaces",
       "description": "Survey RF channel usage and tune a wireless radio to the least-congested frequency, with preview-before-apply (legacy `/interface wireless`).",
       "alwaysOn": false,
-      "tools": ["tune_wifi_channel"]
+      "tools": ["get_wifi_channel_trial_status", "trial_wifi_channel", "tune_wifi_channel"]
     },
     {
       "slug": "wifi-migration",
@@ -5611,6 +5611,26 @@
     {
       "name": "save_lab_radio_headers",
       "module": "wireless",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "get_wifi_channel_trial_status",
+      "module": "wifi-optimizer",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "trial_wifi_channel",
+      "module": "wifi-optimizer",
       "group": "Interfaces",
       "noDevice": false,
       "requires": null,

@@ -1,6 +1,6 @@
 {
   "version": "7.20.0",
-  "toolCount": 1456,
+  "toolCount": 1458,
   "moduleCount": 196,
   "dashboardCount": 61,
   "modules": [
@@ -442,7 +442,7 @@
     },
     {
       "slug": "wifi-optimizer",
-      "tools": ["tune_wifi_channel"]
+      "tools": ["get_wifi_channel_trial_status", "trial_wifi_channel", "tune_wifi_channel"]
     },
     {
       "slug": "wifi-migration",
