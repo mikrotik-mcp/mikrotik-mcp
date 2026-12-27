@@ -209,11 +209,12 @@ Executes a named script from the system script repository immediately (`/system 
 
 **List Global Script Environment Variables** · Risk: **read**
 
-Lists live RouterOS global script variables (`/system script environment print detail`) — inspect runtime state, locks, counters, or cached alert text stored in `:global` variables by scripts and schedulers. Optional `name_filter` matches variable names by substring/regex.
+Lists live RouterOS global script variables (`/system script environment print detail`) — inspect runtime state, locks, counters, or cached alert text stored in `:global` variables by scripts and schedulers. Use format=environment for /environment print with native values. name_filter is only available in detail mode. If the output may contain credentials, only variable names are shown.
 
-| Parameter     | Required | Definition                                      |
-| ------------- | -------- | ----------------------------------------------- |
-| `name_filter` | No       | Partial variable name match `{"type":"string"}` |
+| Parameter     | Required | Definition                                          |
+| ------------- | -------- | --------------------------------------------------- |
+| `name_filter` | No       | Partial variable name match `{"type":"string"}`     |
+| `format`      | No       | `{"type":"string","enum":["detail","environment"]}` |
 
 ## remove_script_environment
 

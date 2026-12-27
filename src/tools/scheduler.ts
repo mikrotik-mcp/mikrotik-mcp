@@ -1,5 +1,6 @@
 /** Scheduler & scripts — `/system scheduler` and `/system script`. */
 import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
+import { redactSecrets } from "../utils/redact-secrets";
 import { readScriptField } from "./_script-source";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
@@ -566,21 +567,38 @@ export const schedulerTools: ToolModule = [
     description:
       "Lists live RouterOS global script variables (`/system script environment print detail`) — " +
       "inspect runtime state, locks, counters, or cached alert text stored in `:global` variables " +
-      "by scripts and schedulers. Optional `name_filter` matches variable names by substring/regex.",
+      "by scripts and schedulers. Use format=environment for /environment print with native values. name_filter is only available in detail mode. If the output may contain credentials, only variable names are shown.",
     inputSchema: {
       name_filter: z.string().optional().describe("Partial variable name match"),
+      format: z.enum(["detail", "environment"]).optional(),
     },
     async handler(a, ctx) {
       ctx.info("Listing script environment variables");
-      const filters: string[] = [];
-      if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
-      const result = await executeMikrotikCommand(
-        `/system script environment print detail${whereClause(filters)}`,
-        ctx,
+      const compact = a.format === "environment";
+      if (compact && a.name_filter !== undefined)
+        return "Error: name_filter requires format=detail.";
+      const where = a.name_filter ? whereClause([`name~${quoted(a.name_filter)}`]) : "";
+      const cmd = new Cmd(
+        compact ? "/environment print" : `/system script environment print detail${where}`,
       );
-      return isEmpty(result)
-        ? "No script environment variables found."
-        : `SCRIPT ENVIRONMENT:\n\n${result}`;
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      if (looksLikeError(result)) return "Error: Script environment unavailable.";
+      if (isEmpty(result)) return "No script environment variables found.";
+      // Native strings can contain literal newlines, so line-based masking is unsafe here.
+      if (
+        /password|passwd|passphrase|secret|token|key|credential|cookie|authorization|(?:^|[^a-z])(?:pin|pwd|pass)(?:[^a-z]|$)/i.test(
+          result,
+        )
+      ) {
+        const names = await executeMikrotikCommand(
+          new Cmd(`/system script environment print terse proplist=name${where}`).build(),
+          ctx,
+        );
+        if (looksLikeError(names) || isEmpty(names) || /\bvalue=/.test(names))
+          return "Error: Unable to retrieve script variable names safely.";
+        return `SCRIPT ENVIRONMENT (values omitted):\n\n${names}`;
+      }
+      return `SCRIPT ENVIRONMENT:\n\n${redactSecrets(result)}`;
     },
   }),
 

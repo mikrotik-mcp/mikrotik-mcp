@@ -15,6 +15,9 @@ import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
 import { Cmd, commandUnsupported, isEmpty, looksLikeError, quoted } from "../core/routeros";
 
+const defaultSections = ["bluetooth", "gpio_digital", "gpio_analog", "modbus"] as const;
+const iotSection = z.enum([...defaultSections, "mqtt"]);
+
 export const iotTelemetryTools: ToolModule = [
   // ── IoT (MQTT, Bluetooth, GPIO, Modbus) — `/iot` ─────────────────────────
   defineTool({
@@ -123,29 +126,37 @@ export const iotTelemetryTools: ToolModule = [
 
   defineTool({
     name: "get_iot_status",
-    title: "Get IoT Bluetooth, GPIO & Modbus Status",
+    title: "Read IoT subsystem status or MQTT settings",
     annotations: READ,
     description:
-      "Inspects `/iot bluetooth print detail`, `/iot gpio digital print`, `/iot gpio analog print`, " +
-      "and `/iot modbus print`.",
-    async handler(_a, ctx) {
-      ctx.info("Getting /iot subsystem status");
-      const bt = await executeMikrotikCommand("/iot bluetooth print detail", ctx);
-      const gpio = await executeMikrotikCommand(
-        "/iot gpio digital print proplist=name,direction,input,output",
-        ctx,
-      );
-      const analog = await executeMikrotikCommand(
-        "/iot gpio analog print proplist=name,offset,value",
-        ctx,
-      );
-      const modbus = await executeMikrotikCommand("/iot modbus print", ctx);
-      return [
-        `IOT BLUETOOTH:\n\n${isEmpty(bt) ? "(none)" : bt}`,
-        `IOT GPIO DIGITAL:\n\n${commandUnsupported(gpio) ? "(GPIO unsupported)" : isEmpty(gpio) ? "(none)" : gpio}`,
-        `IOT GPIO ANALOG:\n\n${commandUnsupported(analog) ? "(GPIO unsupported)" : isEmpty(analog) ? "(none)" : analog}`,
-        `IOT MODBUS:\n\n${isEmpty(modbus) ? "(none)" : modbus}`,
-      ].join("\n\n");
+      "Read Bluetooth, digital and analog GPIO and Modbus by default. Select one section for an independent read. Use mqtt for /iot mqtt print, which may have no fields. Use list_iot_mqtt_brokers to list brokers.",
+    inputSchema: {
+      section: iotSection.optional(),
+    },
+    async handler(a, ctx) {
+      const sections = {
+        bluetooth: "/iot bluetooth print detail",
+        gpio_digital: "/iot gpio digital print proplist=name,direction,input,output",
+        gpio_analog: "/iot gpio analog print proplist=name,offset,value",
+        modbus: "/iot modbus print",
+        mqtt: "/iot mqtt print",
+      };
+      const selected = a.section ? [iotSection.parse(a.section)] : defaultSections;
+      const output: string[] = [];
+      for (const section of selected) {
+        const result = await executeMikrotikCommand(new Cmd(sections[section]).build(), ctx);
+        const label = section.replaceAll("_", " ").toUpperCase();
+        if (commandUnsupported(result) || looksLikeError(result)) {
+          if (a.section)
+            return `Error: ${label} unavailable. Check the IoT package, device and permissions.`;
+          output.push(`IOT ${label}: (unavailable)`);
+          continue;
+        }
+        if (section === "mqtt" && isEmpty(result))
+          return "No fields returned by /iot mqtt print. Use list_iot_mqtt_brokers for broker settings.";
+        output.push(`IOT ${label}:\n\n${isEmpty(result) ? "(none)" : redactSecrets(result)}`);
+      }
+      return output.join("\n\n");
     },
   }),
 

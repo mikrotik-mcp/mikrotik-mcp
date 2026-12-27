@@ -1891,3 +1891,51 @@ test("certificate arguments are masked in structured and text audit records", ()
     ),
   ).not.toMatch(/QUJD|tenant|YWJjZA|YmFzZQ|hidden/);
 });
+
+test.each([
+  ["get_iot_status", { section: "mqtt" }, "/iot mqtt print"],
+  ["get_dude_status", { section: "settings" }, "/dude settings print"],
+] as const)(
+  "package settings distinguish an empty %s menu from unavailable commands",
+  async (name, args, path) => {
+    command
+      .mockResolvedValueOnce("\r\n")
+      .mockResolvedValueOnce("bad command name mqtt")
+      .mockResolvedValueOnce("password=sample");
+    expect(await run(name, args)).toContain("No fields returned");
+    expect(issued()).toBe(path);
+    expect(await run(name, args)).toMatch(/^Error/);
+    expect(await run(name, args)).not.toContain("sample");
+  },
+);
+
+test("IoT section reads only the requested subsystem", async () => {
+  command.mockResolvedValueOnce("tcp-port: 502");
+  expect(await run("get_iot_status", { section: "modbus" })).toContain("502");
+  expect(issued()).toBe("/iot modbus print");
+});
+
+test("native environment preserves RouterOS types, excludes secrets and omits activity output", async () => {
+  const { auditOutput } = await import("../src/observability/event");
+  const name = "list_script_environment";
+  const input = { format: "environment" };
+  expect(await run(name, { ...input, name_filter: "name" })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce('counter=2\r\nlabels={"a"; "b"}\r\n');
+  expect(await run(name, input)).toContain('labels={"a"; "b"}');
+  expect(issued()).toBe("/environment print");
+  command
+    .mockResolvedValueOnce('labPassword="first\r\nsecond"\r\n')
+    .mockResolvedValueOnce("0 name=labPassword");
+  const result = await run(name, input);
+  expect(result).toContain("name=labPassword");
+  expect(result).not.toMatch(/first|second/);
+  expect(command.mock.calls.at(-1)?.[0]).toBe(
+    "/system script environment print terse proplist=name",
+  );
+  command
+    .mockResolvedValueOnce('0 name="apiKey" value="sensitive"')
+    .mockResolvedValueOnce("0 name=apiKey value=sensitive");
+  expect(await run(name, {})).toMatch(/^Error/);
+  expect(auditOutput("invoke_tool", { name }, "counter=12345", false)).not.toContain("12345");
+});

@@ -214,6 +214,8 @@ export function auditOutput(tool: string, args: unknown, output: string, isError
     return "History retrieved. Evidence is not duplicated in lookup history; inspect the requested call_id with get_tool_call to apply current access checks.";
   if (name === "manage_bluetooth_peripheral" || name === "decode_bluetooth_sensor_sample")
     return "Peripheral response omitted from activity history.";
+  if (name === "list_script_environment")
+    return "Script environment omitted from activity history.";
   if (name === "preview_router_file") return "File preview omitted from activity history.";
   if ((name === "get_script" || name === "get_ppp_profile") && !isError)
     return "Script contents omitted from activity history.";

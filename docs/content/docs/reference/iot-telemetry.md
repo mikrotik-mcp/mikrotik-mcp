@@ -8,7 +8,7 @@ description: "MQTT/Bluetooth/GPIO/Modbus IoT, LoRaWAN gateways, GPS coordinates,
 - [List IoT MQTT Brokers](#list_iot_mqtt_brokers)
 - [Add IoT MQTT Broker](#add_iot_mqtt_broker)
 - [Publish IoT MQTT Message](#publish_iot_mqtt)
-- [Get IoT Bluetooth, GPIO & Modbus Status](#get_iot_status)
+- [Read IoT subsystem status or MQTT settings](#get_iot_status)
 - [List LoRaWAN Gateways, Servers & Traffic](#list_lora)
 - [Get System GPS Settings & Live Coordinates](#get_system_gps)
 - [Update System GPS Settings](#update_system_gps)
@@ -72,11 +72,13 @@ Publishes a payload to an MQTT topic via a configured broker (`/iot mqtt publish
 
 ## get_iot_status
 
-**Get IoT Bluetooth, GPIO & Modbus Status** · Risk: **read**
+**Read IoT subsystem status or MQTT settings** · Risk: **read**
 
-Inspects `/iot bluetooth print detail`, `/iot gpio digital print`, `/iot gpio analog print`, and `/iot modbus print`.
+Read Bluetooth, digital and analog GPIO and Modbus by default. Select one section for an independent read. Use mqtt for /iot mqtt print, which may have no fields. Use list_iot_mqtt_brokers to list brokers.
 
-No tool-specific parameters.
+| Parameter | Required | Definition                                                                            |
+| --------- | -------- | ------------------------------------------------------------------------------------- |
+| `section` | No       | `{"type":"string","enum":["bluetooth","gpio_digital","gpio_analog","modbus","mqtt"]}` |
 
 ## list_lora
 

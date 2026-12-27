@@ -6,6 +6,10 @@
     "name_filter": {
       "description": "Partial variable name match",
       "type": "string"
+    },
+    "format": {
+      "type": "string",
+      "enum": ["detail", "environment"]
     }
   }
 }

@@ -15,11 +15,19 @@ export const enterprisePackagesTools: ToolModule = [
     annotations: READ,
     description:
       "Reads The Dude network-monitoring server configuration and status (`/dude print`). " +
-      "Requires the `dude` extra package.",
-    async handler(_a, ctx) {
-      ctx.info("Getting /dude status");
-      const result = await executeMikrotikCommand("/dude print", ctx);
-      return isEmpty(result) ? "The Dude server not configured." : `THE DUDE SERVER:\n\n${result}`;
+      "Use section=settings for /dude settings print, which can return no fields. Requires the dude package.",
+    inputSchema: { section: z.enum(["server", "settings"]).optional() },
+    async handler(a, ctx) {
+      const settings = a.section === "settings";
+      const cmd = new Cmd(settings ? "/dude settings print" : "/dude print");
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      if (looksLikeError(result))
+        return "Error: Dude menu unavailable. Check the package and permissions.";
+      if (isEmpty(result))
+        return settings
+          ? "No fields returned by /dude settings print. Use section=server for service status."
+          : "The Dude server not configured.";
+      return `THE DUDE ${settings ? "SETTINGS" : "SERVER"}:\n\n${redactSecrets(result)}`;
     },
   }),
 

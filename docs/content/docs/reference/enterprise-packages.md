@@ -15,9 +15,11 @@ description: "The Dude server, TR-069 CWMP client, and IP/Bridge CALEA rules (`/
 
 **Get The Dude Server Status** · Risk: **read**
 
-Reads The Dude network-monitoring server configuration and status (`/dude print`). Requires the `dude` extra package.
+Reads The Dude network-monitoring server configuration and status (`/dude print`). Use section=settings for /dude settings print, which can return no fields. Requires the dude package.
 
-No tool-specific parameters.
+| Parameter | Required | Definition                                       |
+| --------- | -------- | ------------------------------------------------ |
+| `section` | No       | `{"type":"string","enum":["server","settings"]}` |
 
 ## update_dude_settings
 

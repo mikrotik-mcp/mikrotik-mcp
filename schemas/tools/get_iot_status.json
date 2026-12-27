@@ -2,5 +2,10 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "get_iot_status",
   "type": "object",
-  "properties": {}
+  "properties": {
+    "section": {
+      "type": "string",
+      "enum": ["bluetooth", "gpio_digital", "gpio_analog", "modbus", "mqtt"]
+    }
+  }
 }
