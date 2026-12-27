@@ -282,17 +282,17 @@ export const backToHomeTools: ToolModule = [
         return `Preview only. Supply confirm_target: ${confirmation}`;
       if (a.confirm_target !== confirmation) return "Error: Confirm the exact file share change.";
       const count = (disabled: boolean) => {
-        const check = new Cmd(`${fileMenu} print count-only where`)
+        const check = new Cmd(`${fileMenu} find where`)
           .set(".id", a.id)
           .raw("and")
           .set("path", path)
           .raw("and")
           .bool("disabled", disabled);
         if (a.enabled) check.raw("and").bool("allow-uploads", a.expected_allow_uploads);
-        return check.build();
+        return `[:len [${check.build()}]]`;
       };
-      // Check the row and update its expiry in the same request as reactivation.
-      const cmd = new Cmd(`:if ([${count(a.enabled)}] = 1) do={`);
+      // Inline print count-only echoes an extra line on CHR. Count find results silently.
+      const cmd = new Cmd(`:if (${count(a.enabled)} = 1) do={`);
       if (a.enabled)
         cmd
           .raw(new Cmd(`${fileMenu} set`).set("numbers", a.id).set("expires", a.expires!).build())
@@ -305,7 +305,7 @@ export const backToHomeTools: ToolModule = [
         return "Skipped. Share missing, already in requested state or details changed. Refresh the share list.";
       if (
         result !== "changed" ||
-        (await executeMikrotikCommand(count(!a.enabled), ctx)).trim() !== "1"
+        (await executeMikrotikCommand(`:put ${count(!a.enabled)}`, ctx)).trim() !== "1"
       )
         return "Error: Share state unconfirmed. Refresh the share list before retrying.";
       return `Share ${a.id} ${action}d. State verified.`;

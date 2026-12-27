@@ -1690,7 +1690,9 @@ test("re-enabling one file share binds its path, upload permission and expiry", 
   command.mockResolvedValueOnce("changed").mockResolvedValueOnce("1");
   expect(await run(name, { ...args, confirm_target })).toContain("enabled. State verified");
   const write = command.mock.calls[0]![0];
-  expect(write).toContain(".id=*A and path=/usb1/photos and disabled=yes and allow-uploads=no");
+  expect(write).toContain(
+    "[:len [/ip cloud back-to-home-file find where .id=*A and path=/usb1/photos and disabled=yes and allow-uploads=no]]",
+  );
   expect(write).toMatch(
     /set numbers=\*A expires=1h30m\s*; \/ip cloud back-to-home-file enable numbers=\*A/,
   );
@@ -1719,4 +1721,97 @@ test("disabling a file share never renews it, retries or returns unexpected outp
   expect(issued()).toContain('path="/disk/My files"');
   expect(issued()).toContain("disable numbers=*B");
   expect(issued()).not.toContain("expires");
+});
+
+test("Fantasy rules are created disabled with explicit route capacity and stable IDs", async () => {
+  const tool = "manage_fantasy_routes";
+  const input = {
+    action: "add",
+    name: "lab",
+    dst_address: "192.0.2.0/24",
+    prefix_length: "28-30",
+    gateway: "ether1",
+    scope: "40-50",
+    target_scope: 30,
+    instance_id: 0,
+    dealer_id: 0,
+    count: 2,
+    offset: 0,
+    priv_offs: 0,
+    priv_size: 0,
+    use_hold: false,
+    seed: "test",
+    comment: "only a test",
+  };
+  for (const bad of [
+    { scope: "70-20" },
+    { count: -1 },
+    { dealer_id: 4294967296 },
+    { prefix_length: 129 },
+  ])
+    expect(() => parse(tool, { ...input, ...bad })).toThrow();
+  for (const bad of [
+    { count: undefined },
+    { id: "*1" },
+    { prefix_length: 23 },
+    { prefix_length: "26-33" },
+    { action: "enable", id: "*2", expected_count: 2 },
+  ])
+    expect(await run(tool, { ...input, ...bad })).toMatch(/^Error:/);
+  const preview = z.string().parse(await run(tool, input));
+  expect(preview).toContain("capacity needed: 3.");
+  const confirm_target = preview.split("confirm_target: ")[1];
+  expect(await run(tool, { ...input, count: 3, confirm_target })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("*F");
+  expect(await run(tool, { ...input, confirm_target })).toContain("*F is disabled");
+  expect(command.mock.calls[0]?.[0]).toBe(
+    ':put [/routing fantasy add disabled=yes name=lab dst-address=192.0.2.0/24 prefix-length=28-30 gateway=ether1 scope=40-50 target-scope=30 instance-id=0 dealer-id=0 seed=test count=2 offset=0 priv-offs=0 priv-size=0 use-hold=no comment="only a test"]',
+  );
+  expect(command.mock.calls[1]?.[0]).toContain("where .id=*F and disabled=yes and count=2");
+});
+
+test.each([
+  [{ action: "enable", expected_count: 0 }, "disabled=yes and count=0", "enabled"],
+  [{ action: "disable" }, "disabled=no", "disabled"],
+  [{ action: "remove" }, "disabled=yes", "Removed"],
+  [{ action: "set", count: 0 }, "disabled=yes", "disabled"],
+] as const)("Fantasy guard and readback for %o", async (input, guard, expected) => {
+  const tool = "manage_fantasy_routes";
+  const args = { ...input, id: "*C" };
+  const confirm_target = z
+    .string()
+    .parse(await run(tool, args))
+    .split("confirm_target: ")[1];
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("skipped")
+    .mockResolvedValueOnce("changed")
+    .mockResolvedValueOnce(input.action === "remove" ? "0" : "1");
+  expect(await run(tool, { ...args, confirm_target })).toContain("Skipped");
+  expect(command).toHaveBeenCalledTimes(1);
+  expect(await run(tool, { ...args, confirm_target })).toContain(expected);
+  expect(command.mock.calls[0]?.[0]).toContain(
+    `[:len [/routing fantasy find where .id=*C and ${guard}]]`,
+  );
+  expect(command.mock.calls[0]?.[0]).toContain(`/routing fantasy ${input.action} numbers=*C`);
+  expect(command.mock.calls[2]?.[0]).toContain(":put [:len [/routing fantasy find where .id=*C");
+});
+
+test("Fantasy activation rejects absent count and fails closed on uncertain outcomes", async () => {
+  const tool = "manage_fantasy_routes";
+  const args = { action: "enable", id: "*3" };
+  expect(await run(tool, args)).toMatch(/^Error:/);
+  const data = { ...args, expected_count: 3 };
+  const confirm_target = z
+    .string()
+    .parse(await run(tool, data))
+    .split("confirm_target: ")[1];
+  command
+    .mockResolvedValueOnce("changed")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("ambiguous");
+  expect(await run(tool, { ...data, confirm_target })).toContain("unconfirmed");
+  expect(await run(tool, { ...data, confirm_target })).toContain("Unconfirmed");
+  expect(command).toHaveBeenCalledTimes(3);
 });

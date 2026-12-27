@@ -131,6 +131,7 @@
     "ipv6-settings",
     "---Dynamic Routing---",
     "routing-id",
+    "routing-fantasy",
     "routing-settings",
     "routing-table",
     "routing-rule",

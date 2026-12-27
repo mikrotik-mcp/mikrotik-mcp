@@ -1,6 +1,6 @@
 ---
 title: "Tool reference"
-description: "1476 tools across 196 modules, generated from the release catalog."
+description: "1477 tools across 197 modules, generated from the release catalog."
 ---
 
 Select a module for its supported operations, input constraints and risk annotations. The optional `device` argument selects a configured router; omitting it uses the configured default.

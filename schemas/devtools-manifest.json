@@ -1205,6 +1205,14 @@
       ]
     },
     {
+      "slug": "routing-fantasy",
+      "label": "Routing Fantasy",
+      "group": "Dynamic Routing",
+      "description": "Manage test route generators on an isolated RouterOS lab device (`/routing fantasy`).",
+      "alwaysOn": false,
+      "tools": ["manage_fantasy_routes"]
+    },
+    {
       "slug": "routing-settings",
       "label": "Routing Settings",
       "group": "Dynamic Routing",
@@ -8325,6 +8333,14 @@
     {
       "name": "set_routing_id_enabled",
       "module": "routing-id",
+      "group": "Dynamic Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "manage_fantasy_routes",
+      "module": "routing-fantasy",
       "group": "Dynamic Routing",
       "noDevice": false,
       "requires": null,

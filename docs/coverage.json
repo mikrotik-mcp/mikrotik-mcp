@@ -1,7 +1,7 @@
 {
   "version": "7.21.2",
-  "toolCount": 1476,
-  "moduleCount": 196,
+  "toolCount": 1477,
+  "moduleCount": 197,
   "dashboardCount": 61,
   "modules": [
     {
@@ -897,6 +897,10 @@
         "remove_routing_id",
         "set_routing_id_enabled"
       ]
+    },
+    {
+      "slug": "routing-fantasy",
+      "tools": ["manage_fantasy_routes"]
     },
     {
       "slug": "routing-settings",

@@ -157,6 +157,7 @@ import { multiwanTools } from "./multiwan";
 import { routeTools } from "./routes";
 import { routingBfdTools } from "./routing-bfd";
 import { routingBgpTools } from "./routing-bgp";
+import { routingFantasyTools } from "./routing-fantasy";
 import { routingFilterTools } from "./routing-filter";
 import { routingGmpTools } from "./routing-gmp";
 import { routingIdTools } from "./routing-id";
@@ -829,6 +830,14 @@ export const moduleCatalog: ModuleInfo[] = [
     group: "Dynamic Routing",
     description: "Router-ID instances for OSPF/BGP (`/routing id`).",
     tools: routingIdTools,
+  },
+  {
+    label: "Routing Fantasy",
+    slug: "routing-fantasy",
+    group: "Dynamic Routing",
+    description:
+      "Manage test route generators on an isolated RouterOS lab device (`/routing fantasy`).",
+    tools: routingFantasyTools,
   },
   {
     label: "Routing Settings",

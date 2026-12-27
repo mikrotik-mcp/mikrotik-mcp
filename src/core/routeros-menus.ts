@@ -90,7 +90,7 @@ export const inventoryFields = {
     "fri,mon,name,pause-left,pause-till,rate-limit,sat,sun,thu,tue,tur-fri,tur-mon,tur-sat,tur-sun,tur-thu,tur-tue,tur-wed,wed",
   "/lcd/screen": "name,timeout",
   "/routing/fantasy":
-    "count,dealer-id,dst-address,gateway,instance-id,name,offset,prefix-length,priv-offs,priv-size,scope,seed,target-scope,use-hold",
+    "count,dealer-id,dst-address,gateway,instance-id,name,offset,prefix-length,priv-offs,priv-size,scope,seed,target-scope,use-hold,disabled,invalid,comment",
   "/routing/rule":
     "action,chain,dst-address,interface,min-prefix,realm,routing-mark,src-address,table,vrf",
   "/task": "name,task-id",
@@ -1871,6 +1871,11 @@ export const dedicatedOperations = new Map<string, string>([
   ["/routing/bgp/connection/enable", "set_bgp_connection_enabled"],
   ["/routing/filter/rule/disable", "set_routing_filter_rule_enabled"],
   ["/routing/filter/rule/enable", "set_routing_filter_rule_enabled"],
+  ["/routing/fantasy/add", "manage_fantasy_routes"],
+  ["/routing/fantasy/set", "manage_fantasy_routes"],
+  ["/routing/fantasy/enable", "manage_fantasy_routes"],
+  ["/routing/fantasy/disable", "manage_fantasy_routes"],
+  ["/routing/fantasy/remove", "manage_fantasy_routes"],
   ["/routing/filter/rule/print", "list_routing_filter_rules"],
   ["/routing/id/disable", "set_routing_id_enabled"],
   ["/routing/id/enable", "set_routing_id_enabled"],

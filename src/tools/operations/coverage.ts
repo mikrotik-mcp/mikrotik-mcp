@@ -81,6 +81,13 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/lcd/backlight": "state",
   "/lcd/show": "screen",
   "/lcd/take-screenshot": "file-name",
+  "/routing/fantasy/add":
+    "name dst-address prefix-length gateway scope target-scope instance-id dealer-id seed count offset priv-offs priv-size use-hold comment",
+  "/routing/fantasy/set":
+    "numbers name dst-address prefix-length gateway scope target-scope instance-id dealer-id seed count offset priv-offs priv-size use-hold comment",
+  "/routing/fantasy/enable": "numbers",
+  "/routing/fantasy/disable": "numbers",
+  "/routing/fantasy/remove": "numbers",
   "/routing/discourse": "dsts select chain raw",
   "/system/dashboard/show": "once",
   "/system/resource/hardware/power-reset": "bus duration",
