@@ -43,6 +43,11 @@ test("exact CLI routes and audit bindings resolve to registered tools", () => {
   }
   for (const path of Object.keys(snapshotCommands))
     expect(cliToolForQuery(path)).toBe("diagnose_routeros_item");
+  expect(bindings("/disk/test", [])[0]?.fields).toEqual(
+    expect.arrayContaining(["disk", "block-size", "thread-count", "pattern", "entries-to-show"]),
+  );
+  expect(bindings("/interface/lte/cell-monitor", [])[0]?.fields).toContain("max-age");
+  expect(bindings("/tool/ping-speed", [])[0]?.fields).toContain("time-between-pings");
   expect(bindings("/cmr/vlan/set", [])[0]?.fields).toEqual(
     expect.arrayContaining(["numbers", "vlan-ids", "disabled"]),
   );
@@ -1043,6 +1048,7 @@ test("USB hub metadata degrades only the default projection on hardware without 
 });
 
 test.each([
+  ["/interface/w60g/align", "interface"],
   ["/system/resource/hardware/power-cycle", "numbers"],
   ["/system/resource/hardware/reset-overcurrent", "number"],
   ["/interface/lte/run-modem-update", "interface"],
@@ -1052,6 +1058,7 @@ test.each([
     const name = "run_routeros_hardware_task";
     expect(cliToolForQuery(action)).toBe(name);
     const power = action.endsWith("/power-cycle"),
+      align = action.endsWith("/align"),
       modem = action.includes("/lte/");
     const input = {
       action,
@@ -1059,13 +1066,21 @@ test.each([
       ...(power ? { duration_seconds: 3, disks_safe: true } : {}),
       backup_verified: true,
     };
-    const confirm_target = `${action} *A${power ? " 3" : ""}`;
+    const confirm_target = `${action} *A${power ? " 3" : align ? " interrupt-link" : ""}`;
+    if (align) {
+      expect(await run(name, { ...input, confirm_target: `${action} *A` })).toMatch(/^Error/);
+      expect(command).not.toHaveBeenCalled();
+    }
     const node = { type: "self", name: action.split("/").at(-1), "node-type": "cmd" };
     const arg = (name: string) => ({ type: "child", name, "node-type": "arg" });
-    const args = JSON.stringify([node, arg(selector), ...(power ? [arg("duration")] : [])]);
+    const args = JSON.stringify([
+      node,
+      arg(selector),
+      ...(power || align ? [arg("duration")] : []),
+    ]);
     for (const reply of [
       "null",
-      JSON.stringify([node]),
+      JSON.stringify(align ? [node, arg("interface")] : [node]),
       JSON.stringify([node, arg("number"), arg("numbers"), arg("duration")]),
     ]) {
       command.mockResolvedValueOnce(reply);
@@ -1088,17 +1103,21 @@ test.each([
     expect(await run(name, input)).toMatch(/^Error/);
     for (const confirmed of [false, true]) {
       command.mockResolvedValueOnce(args).mockResolvedValueOnce("1").mockResolvedValueOnce("code");
-      if (confirmed) command.mockResolvedValueOnce("");
+      if (confirmed) command.mockResolvedValueOnce(align ? "rssi=-57" : "");
       expect(
         await run(name, { ...input, confirm_target: confirmed ? confirm_target : undefined }),
-      ).toContain(confirmed ? "accepted" : confirm_target);
+      ).toContain(confirmed ? (align ? "rssi=-57" : "accepted") : confirm_target);
     }
     const path = `/${action.slice(1).replaceAll("/", " ")}`;
     expect(command.mock.calls.at(-1)?.[0]).toBe(
-      `${path} ${selector}=*A${power ? " duration=3s" : ""}`,
+      `${path} ${selector}=*A${power ? " duration=3s" : align ? " duration=10s" : ""}`,
     );
     expect(command.mock.calls.at(-3)?.[0]).toContain(
-      modem ? "/interface lte print count-only where .id=*A" : "and type=usb",
+      modem
+        ? "/interface lte print count-only where .id=*A"
+        : align
+          ? "/interface w60g print count-only where .id=*A"
+          : "and type=usb",
     );
   },
 );

@@ -199,7 +199,11 @@ async function deviceSelector(action: string, ctx: ToolContext) {
     const args = rows
       .filter((r) => r.type === "child" && r["node-type"] === "arg")
       .map((r) => r.name);
-    if (action.endsWith("/power-cycle") && !args.includes("duration")) return;
+    if (
+      (action.endsWith("/power-cycle") || action === "/interface/w60g/align") &&
+      !args.includes("duration")
+    )
+      return;
     const selectors = args.filter(
       (name) =>
         name === "number" ||
@@ -213,6 +217,7 @@ async function deviceSelector(action: string, ctx: ToolContext) {
 }
 
 const hardwareCommands = {
+  "/interface/w60g/align": [null, "duration=10s"],
   "/system/resource/hardware/power-cycle": [null, ""],
   "/system/resource/hardware/reset-overcurrent": [null, ""],
   "/interface/lte/run-modem-update": [null, ""],
@@ -968,7 +973,7 @@ export const itemTools: ToolModule = [
     title: "Request maintenance on a specific device component",
     annotations: DANGEROUS,
     description:
-      "Operate on one disk, UPS, Ethernet port, CAPsMAN interface, modem or USB hardware item. For USB hub actions and run-modem-update, the router must advertise a single-item selector. Check the physical USB fault before reset-overcurrent. Preview by omitting confirm_target. Cable tests and channel changes can disrupt service. Disk benchmark uses reads only. Unmount before repair. Modem firmware changes interrupt connectivity. Use upgrade=false to check only. Verify image integrity and compatibility before installation. Deep UPS tests may affect battery capacity. Verify power, backups and independent recovery first.",
+      "Operate on one disk, UPS, Ethernet port, CAPsMAN interface, modem or USB hardware item. 60 GHz alignment briefly drops the link. Use independent management and confirm the interruption for a 10-second sample. For alignment, USB hub actions and run-modem-update, the router must advertise a single-item selector. Check the physical USB fault before reset-overcurrent. Preview by omitting confirm_target. Cable tests and channel changes can disrupt service. Disk benchmark uses reads only. Unmount before repair. Modem firmware changes interrupt connectivity. Use upgrade=false to check only. Verify image integrity and compatibility before installation. Deep UPS tests may affect battery capacity. Verify power, backups and independent recovery first.",
     inputSchema: hardwareInput,
     async handler(input, ctx) {
       const {
@@ -1016,6 +1021,7 @@ export const itemTools: ToolModule = [
       const target = [
         action,
         id,
+        action === "/interface/w60g/align" ? "interrupt-link" : undefined,
         disk_test ? readOptions : duration_seconds,
         hid_test_type,
         custom ? (install ? "upgrade" : "check") : undefined,
@@ -1073,10 +1079,10 @@ export const itemTools: ToolModule = [
       const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 60000 });
       if (looksLikeError(raw) || /status[:=]\s*"?(?:failed|error|interrupted)\b/i.test(raw))
         return "Error: Hardware task rejected. Inspect status and prerequisites.";
-      if (modem && !install)
+      if ((modem && !install) || action === "/interface/w60g/align")
         return raw.trim()
           ? redactSecrets(raw).slice(0, 4096)
-          : "Error: No firmware version information returned.";
+          : "Error: No diagnostic output returned.";
       return `Request accepted. Verify completion before retrying. ${redactSecrets(raw).slice(0, 4096)}`;
     },
   }),

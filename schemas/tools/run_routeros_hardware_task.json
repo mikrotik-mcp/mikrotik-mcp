@@ -6,6 +6,7 @@
     "action": {
       "type": "string",
       "enum": [
+        "/interface/w60g/align",
         "/system/resource/hardware/power-cycle",
         "/system/resource/hardware/reset-overcurrent",
         "/interface/lte/run-modem-update",

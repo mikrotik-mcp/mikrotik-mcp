@@ -10273,7 +10273,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Operate on one disk, UPS, Ethernet port, CAPsMAN interface, modem or USB hardware item. For USB hub actions and run-modem-update, the router must advertise a single-item selector. Check the physical USB fault before reset-overcurrent. Preview by omitting confirm_target. Cable tests and channel changes can disrupt service. Disk benchmark uses reads only. Unmount before repair. Modem firmware changes interrupt connectivity. Use upgrade=false to check only. Verify image integrity and compatibility before installation. Deep UPS tests may affect battery capacity. Verify power, backups and independent recovery first.",
+      "description": "Operate on one disk, UPS, Ethernet port, CAPsMAN interface, modem or USB hardware item. 60 GHz alignment briefly drops the link. Use independent management and confirm the interruption for a 10-second sample. For alignment, USB hub actions and run-modem-update, the router must advertise a single-item selector. Check the physical USB fault before reset-overcurrent. Preview by omitting confirm_target. Cable tests and channel changes can disrupt service. Disk benchmark uses reads only. Unmount before repair. Modem firmware changes interrupt connectivity. Use upgrade=false to check only. Verify image integrity and compatibility before installation. Deep UPS tests may affect battery capacity. Verify power, backups and independent recovery first.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -10281,6 +10281,7 @@
           "action": {
             "type": "string",
             "enum": [
+              "/interface/w60g/align",
               "/system/resource/hardware/power-cycle",
               "/system/resource/hardware/reset-overcurrent",
               "/interface/lte/run-modem-update",

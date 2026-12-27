@@ -89,9 +89,19 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/system/backup/save": "name password dont-encrypt encryption",
   "/console/inspect": "request path input",
   "/system/resource/hardware/power-cycle": "duration",
+  "/interface/w60g/align": "duration",
+  "/tool/ping-speed":
+    "address first-ping-size second-ping-size time-between-pings duration interval",
   "/interface/lte/firmware-upgrade": "number upgrade firmware-file update-channel",
   "/interface/ppp-client/firmware-upgrade": "number upgrade firmware-file update-channel",
   "/system/ups/self-test": "number hid-test-type",
+  "/disk/test": "disk block-size thread-count direction type pattern entries-to-show duration",
+  "/disk/repair": "numbers",
+  "/disk/check": "numbers",
+  "/disk/blink": "slots duration",
+  "/system/ups/rtc": "number",
+  "/interface/ethernet/cable-test": "numbers once",
+  "/caps-man/interface/reselect-channel": "interface",
   "/app/check-update": "numbers check-certificate",
   "/beep": "frequency length",
   "/blink": "duration",
@@ -190,6 +200,7 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
   if (Object.hasOwn(snapshotCommands, path))
     add("diagnose_routeros_item", [
       snapshotCommands[path as keyof typeof snapshotCommands][0],
+      ...(path === "/interface/lte/cell-monitor" ? ["max-age"] : []),
       ...(path === "/cmr/device/dashboard" || path === "/cmr/device/apptraffic" ? ["labels"] : []),
     ]);
   if (op === "reset-counters" && counterMenus.some((m) => m === menu))
