@@ -348,6 +348,11 @@ export function readBackUnavailable(details: string): boolean {
   return isEmpty(details) || /no such item/i.test(details) || looksLikeError(details);
 }
 
+// CHR can return a runtime diagnostic on stdout, with or without a command path.
+// Require the whole line so log records and exported comments stay data.
+const RUNTIME_DIAGNOSTIC =
+  /^[ \t]*(?:(?:missing values|no such item|error - contact MikroTik support and send a supout file|item referred by '[\w.-]+' does not exist) \(\d+\)|value of [\w.-]+ (?:is )?out of range \([^()\r\n]+\))(?: \(\/[^;\r\n]+; line \d+\))?[ \t]*$/im;
+
 /**
  * Heuristic: did the device reject the command? Covers RouterOS console parser
  * and value errors that would otherwise be wrapped in a success message — value
@@ -358,6 +363,7 @@ export function readBackUnavailable(details: string): boolean {
 export function looksLikeError(result: string): boolean {
   const t = result.toLowerCase();
   return (
+    RUNTIME_DIAGNOSTIC.test(result) ||
     t.includes("failure:") ||
     t.includes("syntax error") ||
     t.includes("bad command") ||
@@ -489,10 +495,7 @@ export function hasConsoleError(output: string): boolean {
     return (
       PARSER_ERROR_HEAD.test(text) ||
       /^(?:failure:|error:|invalid command name\b)/i.test(text) ||
-      // Runtime failures observed on CHR 7.25.3 have no parser coordinates.
-      /^(?:error - contact MikroTik support and send a supout file|no such item) \(\d+\)\s*$/i.test(
-        text,
-      )
+      RUNTIME_DIAGNOSTIC.test(text)
     );
   });
 }
@@ -533,7 +536,11 @@ export function containsRawParserError(text: string): boolean {
  */
 export function indicatesFailure(text: string): boolean {
   const firstLine = text.trimStart().split("\n", 1)[0] ?? "";
-  return /^(?:Failed\b|Error:)/.test(firstLine) || /\(line \d+ column \d+\)/.test(text);
+  return (
+    RUNTIME_DIAGNOSTIC.test(text) ||
+    /^(?:Failed\b|Error:)/.test(firstLine) ||
+    /\(line \d+ column \d+\)/.test(text)
+  );
 }
 
 /** Match diagnostics on their own lines, never words inside an exported property. */

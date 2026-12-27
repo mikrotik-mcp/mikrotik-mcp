@@ -9,6 +9,8 @@ import {
   containsRawParserError,
   extractCreatedId,
   indicatesFailure,
+  hasConsoleError,
+  looksLikeError,
   parseItemId,
   placeBeforeError,
   portConflictError,
@@ -58,6 +60,20 @@ describe("indicatesFailure", () => {
   });
 });
 
+test.each([
+  "missing values (5) (/task/add; line 1)",
+  "missing values (5)",
+  "no such item (4) (/interface/lte/cell-monitor; line 1)",
+  "value of thread-count out of range (1..4294967295) (/disk/test (thread-count); line 1)",
+  "value of save-interval is out of range (00:00:10 .. 01:00:00) (/task/add (save-interval); line 1)",
+  "item referred by 'place-before' does not exist (11) (/ip/firewall/filter/add; line 1)",
+])("runtime value rejection stays an error through wrappers: %s", (line) => {
+  for (const detect of [looksLikeError, hasConsoleError, indicatesFailure]) {
+    expect(detect(`RESULT:\n\n  ${line}\r\n`)).toBe(true);
+    expect(detect(`12:31:00 script,info ${line}\r\n`)).toBe(false);
+    expect(detect(`0 name=router comment="${line}"`)).toBe(false);
+  }
+});
 describe("containsRawParserError", () => {
   test("still catches a bare parser error under a success header", () => {
     expect(containsRawParserError("POE:\n\nbad command name poe (line 1 column 21)")).toBe(true);

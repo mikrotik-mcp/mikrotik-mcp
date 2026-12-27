@@ -130,6 +130,11 @@ test.each([
   ],
   ["/ip proxy cache-contents add", "error - contact MikroTik support and send a supout file (3)"],
   ["/interface dot1x server active add copy-from=*1", "no such item (4)"],
+  ["/task next", "missing values (5) (/task/next; line 1)"],
+  [
+    "/disk test disk=*A direction=read thread-count=0 duration=1s",
+    "value of thread-count out of range (1..4294967295) (/disk/test (thread-count); line 1)",
+  ],
 ])("reports the CHR runtime rejection of %s as an MCP error", async (cmd, diagnostic) => {
   const run = tool("run_routeros_command").handler;
   command.mockResolvedValueOnce(`  ${diagnostic}\r\n`);
