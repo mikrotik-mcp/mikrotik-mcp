@@ -1,3 +1,4 @@
+import type { ToolContext } from "../core/context";
 import { z } from "zod";
 import { unsetProperties } from "../core/schema";
 import { Cmd, looksLikeError } from "../core/routeros";
@@ -8,6 +9,26 @@ export const rowId = z
   .string()
   .regex(/^\*[0-9a-fA-F]+$/)
   .describe("Stable .id from a fresh listing");
+
+/** Never replay a name or MAC search inside remove. New matches could join between calls. */
+export async function resolveRemovalId(
+  menu: "/ppp active" | "/ip dhcp-server lease",
+  field: "name" | "mac-address",
+  value: string | undefined,
+  numbers: string | undefined,
+  ctx: ToolContext,
+) {
+  if ((value === undefined) === (numbers === undefined)) return undefined;
+  const find = new Cmd(`${menu} find where`);
+  if (numbers !== undefined) find.set(".id", rowId.parse(numbers));
+  else if (value?.trim()) find.set(field, value);
+  else return undefined;
+  const result = await executeMikrotikCommand(`:put [${find.build()}]`, ctx);
+  const parsed = rowId.safeParse(result.trim());
+  if (!parsed.success || (numbers && parsed.data.toLowerCase() !== numbers.toLowerCase()))
+    return undefined;
+  return parsed.data;
+}
 
 export function rowOperation({
   name,

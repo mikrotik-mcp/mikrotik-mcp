@@ -1486,3 +1486,25 @@ test("IPsec and TR-069 mask credential values on read-back", async () => {
   command.mockResolvedValueOnce("connection-request-password: private-credential");
   expect(await run("get_tr069_client", {})).not.toContain("private-credential");
 });
+
+test.each([
+  ["remove_device_lease", { mac: "aa-bb-cc-dd-ee-ff" }, "/ip dhcp-server lease"],
+  ["disconnect_ppp_active", { name: "alice" }, "/ppp active"],
+] as const)(
+  "%s removes only one stable target and rejects ambiguous matches",
+  async (name, selector, menu) => {
+    await run(name, { ...selector, numbers: "*1" });
+    await run(name, {});
+    expect(command).not.toHaveBeenCalled();
+    for (const reply of ["", "1", "*1;*2", "*1\n*2", "failure: denied"]) {
+      command.mockResolvedValueOnce(reply);
+      await run(name, selector);
+    }
+    command.mockResolvedValueOnce("*F");
+    await run(name, { numbers: "*B" });
+    expect(issued()).not.toContain(" remove ");
+    command.mockResolvedValueOnce("*a").mockResolvedValueOnce("");
+    await run(name, { numbers: "*A" });
+    expect(command.mock.calls.at(-1)?.[0]).toBe(`${menu} remove numbers=*a`);
+  },
+);

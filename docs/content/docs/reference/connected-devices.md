@@ -120,8 +120,9 @@ Restore network access for a previously blocked device — removes the tagged `m
 
 **Remove a Device's DHCP Lease** · Risk: **destructive**
 
-Delete a device's DHCP lease (`/ip dhcp-server lease remove`) — forgets a static reservation or clears a stale dynamic lease. Does NOT block the device (use block_device for that). Identify by MAC. Verifies the lease exists first.
+Delete a device's DHCP lease (`/ip dhcp-server lease remove`) — forgets a static reservation or clears a stale dynamic lease. Does NOT block the device (use block_device for that). Supply exactly one MAC or stable lease ID (numbers). Verifies the lease exists first.
 
-| Parameter | Required | Definition                             |
-| --------- | -------- | -------------------------------------- |
-| `mac`     | Yes      | Device MAC address `{"type":"string"}` |
+| Parameter | Required | Definition                                                                        |
+| --------- | -------- | --------------------------------------------------------------------------------- |
+| `numbers` | No       | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `mac`     | No       | Device MAC address `{"type":"string","minLength":1}`                              |

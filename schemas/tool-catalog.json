@@ -41019,17 +41019,22 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Delete a device's DHCP lease (`/ip dhcp-server lease remove`) — forgets a static reservation or clears a stale dynamic lease. Does NOT block the device (use block_device for that). Identify by MAC. Verifies the lease exists first.",
+      "description": "Delete a device's DHCP lease (`/ip dhcp-server lease remove`) — forgets a static reservation or clears a stale dynamic lease. Does NOT block the device (use block_device for that). Supply exactly one MAC or stable lease ID (numbers). Verifies the lease exists first.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
-          "mac": {
+          "numbers": {
             "type": "string",
-            "description": "Device MAC address"
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
+          },
+          "mac": {
+            "description": "Device MAC address",
+            "type": "string",
+            "minLength": 1
           }
-        },
-        "required": ["mac"]
+        }
       }
     },
     {
@@ -47242,17 +47247,22 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Force-disconnects a currently active PPP session by username (`/ppp active remove [find name=...]`). Use get_ppp_active to find the exact username of a live session before calling this. This terminates the live connection only — it does NOT delete the underlying user account; use remove_ppp_secret for that. The client may immediately reconnect if its credentials remain valid in /ppp secret.",
+      "description": "Force-disconnects a currently active PPP session by unique username or stable ID (`/ppp active remove`). Use get_ppp_active to find the exact username of a live session before calling this. This terminates the live connection only — it does NOT delete the underlying user account; use remove_ppp_secret for that. The client may immediately reconnect if its credentials remain valid in /ppp secret.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "name": {
+            "description": "Unique active session username, exclusive with numbers",
             "type": "string",
-            "description": "Username of the active session to disconnect"
+            "minLength": 1
+          },
+          "numbers": {
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
           }
-        },
-        "required": ["name"]
+        }
       }
     },
     {

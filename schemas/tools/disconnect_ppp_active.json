@@ -4,9 +4,14 @@
   "type": "object",
   "properties": {
     "name": {
+      "description": "Unique active session username, exclusive with numbers",
       "type": "string",
-      "description": "Username of the active session to disconnect"
+      "minLength": 1
+    },
+    "numbers": {
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$",
+      "description": "Stable .id from a fresh listing"
     }
-  },
-  "required": ["name"]
+  }
 }

@@ -1,6 +1,7 @@
 /** PPP profiles, secrets, and active sessions — `/ppp`. The shared backend for L2TP/PPTP/SSTP/OpenVPN. */
 import { unsetProperties } from "../core/schema";
 import { readScriptField } from "./_script-source";
+import { resolveRemovalId, rowId } from "./_row-operation";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -649,21 +650,30 @@ export const pppTools: ToolModule = [
     title: "Disconnect Active PPP Session",
     annotations: DESTRUCTIVE,
     description:
-      "Force-disconnects a currently active PPP session by username (`/ppp active remove [find name=...]`). " +
+      "Force-disconnects a currently active PPP session by unique username or stable ID (`/ppp active remove`). " +
       "Use get_ppp_active to find the exact username of a live session before calling this. " +
       "This terminates the live connection only — it does NOT delete the underlying user account; use remove_ppp_secret for that. " +
       "The client may immediately reconnect if its credentials remain valid in /ppp secret.",
     inputSchema: {
-      name: z.string().describe("Username of the active session to disconnect"),
+      name: z
+        .string()
+        .trim()
+        .min(1)
+        .optional()
+        .describe("Unique active session username, exclusive with numbers"),
+      numbers: rowId.optional(),
     },
     async handler(a, ctx) {
-      ctx.info(`Disconnecting PPP session: name=${a.name}`);
+      const id = await resolveRemovalId("/ppp active", "name", a.name, a.numbers, ctx);
+      if (!id)
+        return "Error: Expected exactly one active PPP session. Supply one username or one stable .id. No changes made.";
+      ctx.info(`Disconnecting PPP session: id=${id}`);
       const result = await executeMikrotikCommand(
-        `/ppp active remove [find name=${quoted(a.name)}]`,
+        new Cmd("/ppp active remove").set("numbers", id).build(),
         ctx,
       );
       if (looksLikeError(result)) return `Failed to disconnect PPP session: ${result}`;
-      return `PPP session '${a.name}' disconnected.`;
+      return `PPP session '${a.name ?? id}' disconnected.`;
     },
   }),
 ];

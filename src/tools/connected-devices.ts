@@ -16,6 +16,7 @@
  * so both the MCP tools here AND the observability dashboard's REST endpoints
  * share one implementation (no behaviour drift).
  */
+import { resolveRemovalId, rowId } from "./_row-operation";
 import { z } from "zod";
 import { isIP } from "node:net";
 import { executeMikrotikCommand } from "../core/connector";
@@ -649,19 +650,25 @@ export async function setDeviceLabel(
   return { ok: true, message: `Device ${mac} labelled '${label}'.` };
 }
 
-export async function removeDeviceLease(ctx: ToolContext, macRaw: string): Promise<OpResult> {
-  const mac = normalizeMac(macRaw);
-  const count = await executeMikrotikCommand(
-    `/ip dhcp-server lease print count-only where mac-address=${quoted(mac)}`,
-    ctx,
-  );
-  if (count.trim() === "0") return { ok: false, message: `No DHCP lease found for ${mac}.` };
+export async function removeDeviceLease(
+  ctx: ToolContext,
+  macRaw?: string,
+  numbers?: string,
+): Promise<OpResult> {
+  const mac = macRaw === undefined ? undefined : normalizeMac(macRaw);
+  const id = await resolveRemovalId("/ip dhcp-server lease", "mac-address", mac, numbers, ctx);
+  if (!id)
+    return {
+      ok: false,
+      message:
+        "Failed to identify exactly one DHCP lease. Supply one MAC or one stable .id. No changes made.",
+    };
   const out = await executeMikrotikCommand(
-    `/ip dhcp-server lease remove [find mac-address=${quoted(mac)}]`,
+    new Cmd("/ip dhcp-server lease remove").set("numbers", id).build(),
     ctx,
   );
   if (looksLikeError(out)) return { ok: false, message: `Failed to remove lease: ${out}` };
-  return { ok: true, message: `DHCP lease for ${mac} removed.` };
+  return { ok: true, message: `DHCP lease for ${mac ?? id} removed.` };
 }
 
 /** The `structuredContent` payload the connected-devices MCP App view renders. */
@@ -921,11 +928,14 @@ export const connectedDeviceTools: ToolModule = [
     annotations: DESTRUCTIVE,
     description:
       "Delete a device's DHCP lease (`/ip dhcp-server lease remove`) — forgets a static reservation or clears " +
-      "a stale dynamic lease. Does NOT block the device (use block_device for that). Identify by MAC. " +
+      "a stale dynamic lease. Does NOT block the device (use block_device for that). Supply exactly one MAC or stable lease ID (numbers). " +
       "Verifies the lease exists first.",
-    inputSchema: { mac: z.string().describe("Device MAC address") },
+    inputSchema: {
+      numbers: rowId.optional(),
+      mac: z.string().trim().min(1).optional().describe("Device MAC address"),
+    },
     async handler(a, ctx) {
-      return (await removeDeviceLease(ctx, a.mac)).message;
+      return (await removeDeviceLease(ctx, a.mac, a.numbers)).message;
     },
   }),
 ];

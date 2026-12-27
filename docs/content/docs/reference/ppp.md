@@ -262,8 +262,9 @@ Update global PPP AAA / RADIUS settings (`/ppp aaa set`) — toggle RADIUS authe
 
 **Disconnect Active PPP Session** · Risk: **destructive**
 
-Force-disconnects a currently active PPP session by username (`/ppp active remove [find name=...]`). Use get_ppp_active to find the exact username of a live session before calling this. This terminates the live connection only — it does NOT delete the underlying user account; use remove_ppp_secret for that. The client may immediately reconnect if its credentials remain valid in /ppp secret.
+Force-disconnects a currently active PPP session by unique username or stable ID (`/ppp active remove`). Use get_ppp_active to find the exact username of a live session before calling this. This terminates the live connection only — it does NOT delete the underlying user account; use remove_ppp_secret for that. The client may immediately reconnect if its credentials remain valid in /ppp secret.
 
-| Parameter | Required | Definition                                                       |
-| --------- | -------- | ---------------------------------------------------------------- |
-| `name`    | Yes      | Username of the active session to disconnect `{"type":"string"}` |
+| Parameter | Required | Definition                                                                               |
+| --------- | -------- | ---------------------------------------------------------------------------------------- |
+| `name`    | No       | Unique active session username, exclusive with numbers `{"type":"string","minLength":1}` |
+| `numbers` | No       | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`        |

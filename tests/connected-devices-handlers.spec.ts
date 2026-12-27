@@ -127,8 +127,9 @@ test("lease mutations verify existence and keep MAC scoping", async () => {
 
   command.mockResolvedValueOnce("0");
   expect((await removeDeviceLease(ctx, "aa-bb-cc-dd-ee-ff")).ok).toBe(false);
-  command.mockResolvedValueOnce("1");
+  command.mockResolvedValueOnce("*B");
   expect((await removeDeviceLease(ctx, "aa-bb-cc-dd-ee-ff")).ok).toBe(true);
+  expect(command.mock.calls.at(-1)?.[0]).toBe("/ip dhcp-server lease remove numbers=*B");
 
   command.mockResolvedValueOnce("");
   expect((await setDeviceIp(ctx, "aa-bb-cc-dd-ee-ff", "10.0.0.10")).ok).toBe(false);
