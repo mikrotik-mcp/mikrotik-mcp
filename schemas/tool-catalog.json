@@ -8019,23 +8019,36 @@
     },
     {
       "name": "inspect_routeros_command",
-      "title": "Inspect RouterOS Menu Children",
+      "title": "Inspect RouterOS menus and command syntax",
       "risk": "read",
       "annotations": {
         "readOnlyHint": true,
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Discover child menus, commands and argument names from RouterOS v7 /console inspect request=child. Pass a path such as /ip/dns or /ip firewall filter add. Empty path lists root menus. Never executes the inspected command or requests argument completions.",
+      "description": "Use RouterOS v7 /console inspect to list child menus and arguments or analyze a command fragment without executing it. Empty path selects the root. Set request to a comma-separated combination of self, child, completion, highlight and syntax. Provide input for the last three. Use menu, command and argument names only, never secrets. Child alone returns the original table. Other requests return typed rows in structuredContent.rows.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "request": {
+            "default": "child",
+            "type": "string",
+            "pattern": "^(?:self|child|completion|highlight|syntax)(?:,(?:self|child|completion|highlight|syntax)){0,4}$"
+          },
+          "input": {
+            "description": "Absolute or relative command fragment, e.g. /ip/address/pr or add disabled=. Preserve a trailing space for the next argument. Omit argument values and scripts.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "^[A-Za-z0-9_./ !-]+=?$"
+          },
           "path": {
             "default": "",
+            "description": "Menu path, e.g. /ip/dns, ip dns or ip,dns.",
             "type": "string",
             "maxLength": 180,
-            "pattern": "^\\/?(?:[a-zA-Z0-9.-]+(?:[ /][a-zA-Z0-9.-]+)*)?$"
+            "pattern": "^\\/?(?:[a-zA-Z0-9.-]+(?:[ ,/][a-zA-Z0-9.-]+)*)?$"
           }
         }
       }

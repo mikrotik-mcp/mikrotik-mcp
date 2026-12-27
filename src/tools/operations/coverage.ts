@@ -87,6 +87,7 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/system/backup/cloud/remove-file": "number",
   "/system/backup/load": "name password force-v6-to-v7-configuration-upgrade",
   "/system/backup/save": "name password dont-encrypt encryption",
+  "/console/inspect": "request path input",
   "/app/check-update": "numbers check-certificate",
   "/beep": "frequency length",
   "/blink": "duration",

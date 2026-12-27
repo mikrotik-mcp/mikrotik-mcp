@@ -7,7 +7,7 @@ description: "What a device can actually do: RouterOS version and channel, board
 
 - [Get Device Capabilities](#get_device_capabilities)
 - [Refresh Device Capabilities](#refresh_device_capabilities)
-- [Inspect RouterOS Menu Children](#inspect_routeros_command)
+- [Inspect RouterOS menus and command syntax](#inspect_routeros_command)
 
 ## get_device_capabilities
 
@@ -27,10 +27,12 @@ No tool-specific parameters.
 
 ## inspect_routeros_command
 
-**Inspect RouterOS Menu Children** · Risk: **read**
+**Inspect RouterOS menus and command syntax** · Risk: **read**
 
-Discover child menus, commands and argument names from RouterOS v7 /console inspect request=child. Pass a path such as /ip/dns or /ip firewall filter add. Empty path lists root menus. Never executes the inspected command or requests argument completions.
+Use RouterOS v7 /console inspect to list child menus and arguments or analyze a command fragment without executing it. Empty path selects the root. Set request to a comma-separated combination of self, child, completion, highlight and syntax. Provide input for the last three. Use menu, command and argument names only, never secrets. Child alone returns the original table. Other requests return typed rows in structuredContent.rows.
 
-| Parameter | Required | Definition                                                                                                    |
-| --------- | -------- | ------------------------------------------------------------------------------------------------------------- |
-| `path`    | No       | `{"default":"","type":"string","maxLength":180,"pattern":"^\\/?(?:[a-zA-Z0-9.-]+(?:[ /][a-zA-Z0-9.-]+)*)?$"}` |
+| Parameter | Required | Definition                                                                                                                                                                                                                                           |
+| --------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `request` | No       | `{"default":"child","type":"string","pattern":"^(?:self\|child\|completion\|highlight\|syntax)(?:,(?:self\|child\|completion\|highlight\|syntax)){0,4}$"}`                                                                                           |
+| `input`   | No       | Absolute or relative command fragment, e.g. /ip/address/pr or add disabled=. Preserve a trailing space for the next argument. Omit argument values and scripts. `{"type":"string","minLength":1,"maxLength":512,"pattern":"^[A-Za-z0-9_./ !-]+=?$"}` |
+| `path`    | No       | Menu path, e.g. /ip/dns, ip dns or ip,dns. `{"default":"","type":"string","maxLength":180,"pattern":"^\\/?(?:[a-zA-Z0-9.-]+(?:[ ,/][a-zA-Z0-9.-]+)*)?$"}`                                                                                            |

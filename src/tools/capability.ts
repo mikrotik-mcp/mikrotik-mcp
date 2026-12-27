@@ -155,27 +155,73 @@ export const capabilityTools: ToolModule = [
   }),
   defineTool({
     name: "inspect_routeros_command",
-    title: "Inspect RouterOS Menu Children",
+    title: "Inspect RouterOS menus and command syntax",
     annotations: READ,
     description:
-      "Discover child menus, commands and argument names from RouterOS v7 /console inspect request=child. Pass a path such as /ip/dns or /ip firewall filter add. Empty path lists root menus. Never executes the inspected command or requests argument completions.",
+      "Use RouterOS v7 /console inspect to list child menus and arguments or analyze a command fragment without executing it. Empty path selects the root. Set request to a comma-separated combination of self, child, completion, highlight and syntax. Provide input for the last three. Use menu, command and argument names only, never secrets. Child alone returns the original table. Other requests return typed rows in structuredContent.rows.",
     inputSchema: {
+      request: z
+        .string()
+        .regex(
+          /^(?:self|child|completion|highlight|syntax)(?:,(?:self|child|completion|highlight|syntax)){0,4}$/,
+        )
+        .default("child"),
+      input: z
+        .string()
+        .min(1)
+        .max(512)
+        .regex(/^[A-Za-z0-9_./ !-]+=?$/)
+        .optional()
+        .describe(
+          "Absolute or relative command fragment, e.g. /ip/address/pr or add disabled=. Preserve a trailing space for the next argument. Omit argument values and scripts.",
+        ),
       path: z
         .string()
         .trim()
         .max(180)
-        .regex(/^\/?(?:[a-zA-Z0-9.-]+(?:[ /][a-zA-Z0-9.-]+)*)?$/)
-        .default(""),
+        .regex(/^\/?(?:[a-zA-Z0-9.-]+(?:[ ,/][a-zA-Z0-9.-]+)*)?$/)
+        .default("")
+        .describe("Menu path, e.g. /ip/dns, ip dns or ip,dns."),
     },
     async handler(a, ctx) {
-      const parts = a.path.split(/[ /]/).filter(Boolean);
+      const parts = a.path.split(/[ ,/]/).filter(Boolean);
+      const requests = new Set(a.request.split(","));
+      const analyze =
+        requests.has("completion") || requests.has("highlight") || requests.has("syntax");
+      if (analyze !== (a.input !== undefined))
+        return "Error: Supply input only when requesting completion, highlight or syntax.";
       if (parts.some((p: string) => !/^([a-z0-9][a-z0-9-]*|\.id)$/i.test(p)))
         return "Error: Invalid menu segment.";
       const cmd = new Cmd("/console inspect")
-        .set("request", "child")
-        .set("path", parts.join(","))
-        .raw("without-paging");
-      const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 10000 });
+        .set("request", [...requests].join(","))
+        .opt("path", parts.join(","))
+        .opt("input", a.input);
+      if (a.request !== "child") {
+        // Terminal tables truncate combined columns. RouterOS serializes a single row as an object.
+        try {
+          const raw = await executeMikrotikCommand(cmd.raw("as-value").jsonResult(true), ctx, {
+            maxMs: 10000,
+          });
+          const value: unknown = JSON.parse(raw);
+          const rows = z
+            .array(
+              z.looseObject({
+                type: z.enum(["child", "self", "completion", "highlight", "syntax"]),
+              }),
+            )
+            .parse(value === null ? [] : Array.isArray(value) ? value : [value])
+            .filter((row) => requests.has(row.type));
+          const output = JSON.stringify(rows);
+          return output.length > 65536
+            ? "Error: Too many results. Inspect a narrower path or input."
+            : { text: output, structuredContent: { rows } };
+        } catch {
+          return "Error: Could not inspect this command. Check version, packages and access.";
+        }
+      }
+      const result = await executeMikrotikCommand(cmd.raw("without-paging").build(), ctx, {
+        maxMs: 10000,
+      });
       if (looksLikeError(result))
         return "Error: Could not inspect this path. Check version, packages and access.";
       if (isEmpty(result)) return "No child items returned for this path.";

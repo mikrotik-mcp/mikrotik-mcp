@@ -3,11 +3,24 @@
   "title": "inspect_routeros_command",
   "type": "object",
   "properties": {
+    "request": {
+      "default": "child",
+      "type": "string",
+      "pattern": "^(?:self|child|completion|highlight|syntax)(?:,(?:self|child|completion|highlight|syntax)){0,4}$"
+    },
+    "input": {
+      "description": "Absolute or relative command fragment, e.g. /ip/address/pr or add disabled=. Preserve a trailing space for the next argument. Omit argument values and scripts.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "pattern": "^[A-Za-z0-9_./ !-]+=?$"
+    },
     "path": {
       "default": "",
+      "description": "Menu path, e.g. /ip/dns, ip dns or ip,dns.",
       "type": "string",
       "maxLength": 180,
-      "pattern": "^\\/?(?:[a-zA-Z0-9.-]+(?:[ /][a-zA-Z0-9.-]+)*)?$"
+      "pattern": "^\\/?(?:[a-zA-Z0-9.-]+(?:[ ,/][a-zA-Z0-9.-]+)*)?$"
     }
   }
 }

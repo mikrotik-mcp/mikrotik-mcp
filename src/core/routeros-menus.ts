@@ -1174,6 +1174,7 @@ export const dedicatedOperations = new Map<string, string>([
   ["/interface/ethernet/switch/vlan/add", "manage_switch_vlan"],
   ["/interface/ethernet/switch/vlan/remove", "manage_switch_vlan"],
   ["/interface/ethernet/switch/vlan/set", "manage_switch_vlan"],
+  ["/console/inspect", "inspect_routeros_command"],
   ["/interface/pwr-line/upgrade-firmware", "upgrade_powerline_firmware"],
   ["/interface/pwr-line/configure", "configure_powerline_coordinator"],
   ["/iot/bluetooth/print", "get_iot_status"],
