@@ -12,7 +12,7 @@
  * never drop. Enforcement of the tagged list is deliberately out of scope.
  */
 import { Cmd } from "./routeros";
-import { findFinalUnconditionalDrop } from "./firewall-chain";
+import { findFirstUnconditionalDrop } from "./firewall-chain";
 import type { FirewallRule } from "./firewall-audit";
 
 /** The dedicated detection sub-chain all six signatures live in. */
@@ -307,7 +307,7 @@ export function planPortScanDetection(state: DeviceScanState, args: PlanArgs): P
   }
 
   // ── Passed validation → build the plan ────────────────────────────────────
-  const defaultDeny = findFinalUnconditionalDrop(state.inputRules);
+  const defaultDeny = findFirstUnconditionalDrop(state.inputRules);
   const missingDefaultDeny = defaultDeny === null;
   // Array position aligns with the ordered `find chain=input` id list the handler
   // fetches; the printed `#` is kept only for human-readable reporting.

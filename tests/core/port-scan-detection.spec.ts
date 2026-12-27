@@ -11,7 +11,7 @@
 import { describe, expect, test } from "vite-plus/test";
 import { rulesFromRows } from "../../src/core/firewall-audit";
 import type { FirewallRule } from "../../src/core/firewall-audit";
-import { findFinalUnconditionalDrop, ruleMatchesAll } from "../../src/core/firewall-chain";
+import { findFirstUnconditionalDrop, ruleMatchesAll } from "../../src/core/firewall-chain";
 import { parseRecords } from "../../src/core/routeros-parse";
 import {
   DETECT_CHAIN,
@@ -151,6 +151,20 @@ describe("planPortScanDetection — jump-gate positioning", () => {
     expect(plan.jump.placeBeforeIndex).toBe(2); // the drop is the 3rd input rule
     expect(plan.defaultDenyIndex).toBe(2);
     expect(plan.missingDefaultDeny).toBe(false);
+  });
+
+  test("places the jump before the first active catch-all drop, not a shadowed later one", () => {
+    const inputRules = fw(`
+ 0 X  chain=input action=drop
+ 1    chain=input action=accept connection-state=established,related
+ 2    chain=input action=drop protocol=tcp dst-port=23
+ 3    chain=input action=reject
+ 4    chain=input action=drop
+`);
+    const plan = planPortScanDetection(state({ inputRules }), args(["psd_generic"]));
+    expect(plan.error).toBeUndefined();
+    expect(plan.jump.placeBeforeIndex).toBe(3);
+    expect(plan.defaultDenyIndex).toBe(3);
   });
 
   test("appends the jump after management accepts when no default-deny exists", () => {
@@ -298,7 +312,7 @@ describe("buildJumpCommand", () => {
 
 // ── Shared chain-drop finder ────────────────────────────────────────────────
 
-describe("findFinalUnconditionalDrop / ruleMatchesAll", () => {
+describe("findFirstUnconditionalDrop / ruleMatchesAll", () => {
   test("treats an unconditional drop as matching all traffic", () => {
     const [r] = fw(` 0  chain=input action=drop`);
     expect(ruleMatchesAll(r)).toBe(true);
@@ -309,13 +323,13 @@ describe("findFinalUnconditionalDrop / ruleMatchesAll", () => {
     expect(ruleMatchesAll(r)).toBe(false);
   });
 
-  test("returns the last unconditional drop/reject in the chain", () => {
-    const found = findFinalUnconditionalDrop(INPUT_WITH_DEFAULT_DENY);
+  test("returns the first active unconditional drop/reject in the chain", () => {
+    const found = findFirstUnconditionalDrop(INPUT_WITH_DEFAULT_DENY);
     expect(found?.index).toBe(2);
   });
 
   test("returns null when the chain has no unconditional drop", () => {
-    expect(findFinalUnconditionalDrop(INPUT_NO_DEFAULT_DENY)).toBeNull();
+    expect(findFirstUnconditionalDrop(INPUT_NO_DEFAULT_DENY)).toBeNull();
   });
 
   test("ignores a disabled catch-all drop when finding the default-deny", () => {
@@ -324,7 +338,7 @@ Flags: X - disabled
  0    chain=input action=accept
  1 X  chain=input action=drop
 `);
-    expect(findFinalUnconditionalDrop(rules)).toBeNull();
+    expect(findFirstUnconditionalDrop(rules)).toBeNull();
   });
 });
 
