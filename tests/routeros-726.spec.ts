@@ -21,6 +21,17 @@ beforeEach(() => {
   command.mockReset().mockResolvedValue("1");
 });
 
+test.each([
+  ["/ip dns static add name=example.org type=NS", "add_dns_static"],
+  ["/ip/firewall/filter/add chain=forward", "create_filter_rule"],
+  ["/ip cloud print", "get_ip_cloud"],
+  ["/ipv6/firewall/filter/set numbers=*A", "update_ipv6_filter_rule"],
+  ["/routing ospf instance add name=lab", "add_ospf_instance"],
+  ["/interface wireless add master-interface=wlan1", "create_wireless_interface"],
+  ["/disk set usb1 mount-read-only=yes", "set_disk"],
+])("routes %s to the dedicated operation", (query, name) => {
+  expect(cliToolForQuery(query)).toBe(name);
+});
 test("exact CLI routes and audit bindings resolve to registered tools", () => {
   for (const [path, tool] of dedicatedOperations) {
     expect(tools.has(tool), path).toBe(true);
