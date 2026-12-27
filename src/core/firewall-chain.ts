@@ -24,20 +24,15 @@ export function ruleMatchesAll(rule: FirewallRule): boolean {
 }
 
 /**
- * Find the chain's final unconditional `drop`/`reject` — its default-deny, if
- * any. Scans active (non-disabled, non-dynamic) rules and returns the LAST one
- * whose action is a terminal drop and which matches all traffic. Returns `null`
- * when the chain has no such catch-all drop.
- *
- * "Final" is by printed order: a later catch-all drop shadows an earlier one, so
- * the last is the operative default-deny and the correct anchor to insert BEFORE
- * (anything placed after it is dead code — the packet is already gone).
+ * Find the first active unconditional drop/reject in chain order. Anything
+ * reaching this rule is dropped, so a later catch-all cannot serve as the
+ * insertion anchor: a rule placed there would never be reached. Returns
+ * null if no active, non-dynamic catch-all drop/reject exists.
  */
-export function findFinalUnconditionalDrop(rules: FirewallRule[]): FirewallRule | null {
-  let found: FirewallRule | null = null;
+export function findFirstUnconditionalDrop(rules: FirewallRule[]): FirewallRule | null {
   for (const r of rules) {
     if (r.disabled || r.dynamic) continue;
-    if (TERMINAL_DROP.has(r.action) && ruleMatchesAll(r)) found = r;
+    if (TERMINAL_DROP.has(r.action) && ruleMatchesAll(r)) return r;
   }
-  return found;
+  return null;
 }

@@ -48,7 +48,7 @@ All six are `/ip firewall filter` rules with `action=add-src-to-address-list`,
 chain=input
   … management-access accepts (SSH/Winbox/…) …
   action=jump  jump-target=detect-portscan  src-address-list=!<trusted_list>   ← the ONE exclusion
-  … (before the final default-deny, if any) …
+  … (before the first active default-deny, if any) …
   action=drop            ← default-deny (if present)
 
 chain=detect-portscan
@@ -67,11 +67,11 @@ future edit. Defensive by construction.
 
 ### Positioning
 
-The jump is placed **before** the input chain's final unconditional `drop`/`reject`
+The jump is placed **before** the input chain's first active unconditional `drop`/`reject`
 (a rule after a default-deny is dead code). If there is no default-deny, the jump is
 appended after the existing management-access accepts so ordering stays predictable,
 and the missing default-deny is reported as an out-of-scope observation (not fixed
-here). The default-deny is located with the shared `findFinalUnconditionalDrop`
+here). The default-deny is located with the shared `findFirstUnconditionalDrop`
 helper (reused elsewhere). Because a chain-filtered `print` renumbers rows, the tool
 resolves the jump's `place-before` to the rule's actual `.id`, never the filtered
 ordinal.
