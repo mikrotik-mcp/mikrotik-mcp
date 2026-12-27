@@ -1,9 +1,11 @@
 /** Certificates — `/certificate`. */
+import { projectedRows } from "./_projected-rows";
+import type { ToolContext } from "../core/context";
 import { DANGEROUS, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
-import { whereClause, looksLikeError, isEmpty, Cmd, quoted, quoteValue } from "../core/routeros";
+import { looksLikeError, Cmd, quoted, quoteValue } from "../core/routeros";
 
 const certLabel = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$/);
 const enrollmentInput = {
@@ -47,6 +49,27 @@ const enrollmentInput = {
       "Repeat action and target separated by spaces. Targets: ACME name and domain, SCEP name and host, create template, sign CA and file, grant ID and fingerprint.",
     ),
 };
+const publicFields = [".id", "common-name", "issuer", "invalid-before", "invalid-after"];
+async function installedCertificates(ctx: ToolContext, where?: Cmd) {
+  const rows = await projectedRows(
+    new Cmd("/certificate print"),
+    [
+      ...publicFields,
+      "name",
+      "serial-number",
+      "fingerprint",
+      "trusted",
+      "key-usage",
+      "subject-alt-name",
+    ],
+    ctx,
+    where,
+  );
+  if (!rows || rows.some((row) => !/^\*[0-9a-f]+$/i.test(row[".id"] ?? "")))
+    return "Error: Cannot read public certificate metadata with stable IDs on this device.";
+  return rows.length ? JSON.stringify(rows) : "No certificates found matching the criteria.";
+}
+
 export const certificateTools: ToolModule = [
   defineTool({
     name: "list_certificates",
@@ -57,19 +80,69 @@ export const certificateTools: ToolModule = [
       "Use to browse all installed certificates — CA, TLS server, client, and self-signed — " +
       "along with their validity, fingerprint, and key-usage flags. " +
       "Returns all entries or those matching an optional partial `name_filter` on the certificate name. " +
-      "For full detail on a single certificate use `get_certificate`.",
+      "Includes stable .id values. For public details on a single certificate use `get_certificate`.",
     inputSchema: {
       name_filter: z.string().optional().describe("Partial name match"),
     },
     async handler(a, ctx) {
-      ctx.info("Listing certificates");
-      const filters: string[] = [];
-      if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
-
-      const result = await executeMikrotikCommand(`/certificate print${whereClause(filters)}`, ctx);
-      return isEmpty(result)
-        ? "No certificates found matching the criteria."
-        : `CERTIFICATES:\n\n${result}`;
+      return installedCertificates(
+        ctx,
+        a.name_filter ? new Cmd("where").raw(`name~${quoted(a.name_filter)}`) : undefined,
+      );
+    },
+  }),
+  defineTool({
+    name: "get_certificate_settings",
+    title: "Get Certificate Trust Settings",
+    annotations: READ,
+    description:
+      "Read global built-in trust store defaults and CRL settings (/certificate settings print).",
+    inputSchema: {},
+    async handler(_a, ctx) {
+      const unavailable =
+        "Error: Certificate settings are unsupported or unavailable on this device.";
+      try {
+        const settings = JSON.parse(
+          await executeMikrotikCommand(
+            new Cmd("/certificate settings print as-value").jsonResult(true),
+            ctx,
+          ),
+        );
+        const result = JSON.stringify(settings, [
+          "builtin-trust-store",
+          "current-defaults",
+          "crl-download",
+          "crl-store",
+          "crl-use",
+        ]);
+        return settings &&
+          typeof settings === "object" &&
+          !Array.isArray(settings) &&
+          result !== "{}"
+          ? result
+          : unavailable;
+      } catch {
+        return unavailable;
+      }
+    },
+  }),
+  defineTool({
+    name: "list_builtin_certificates",
+    title: "List Built-in CA Certificates",
+    annotations: READ,
+    description:
+      "Read public built-in trust anchors (/certificate builtin print), optionally filtered by common name. Use list_certificates for installed IDs.",
+    inputSchema: { name_filter: z.string().optional().describe("Partial common name match") },
+    async handler(a, ctx) {
+      const rows = await projectedRows(
+        new Cmd("/certificate builtin print"),
+        [...publicFields, "organization", "skid"],
+        ctx,
+        a.name_filter ? new Cmd("where").raw(`common-name~${quoted(a.name_filter)}`) : undefined,
+      );
+      if (!rows)
+        return "Error: Built-in certificate menu unsupported or unavailable on this device.";
+      return rows.length ? JSON.stringify(rows) : "No matching built-in certificates.";
     },
   }),
 
@@ -78,20 +151,13 @@ export const certificateTools: ToolModule = [
     title: "Get Certificate Details",
     annotations: READ,
     description:
-      "Retrieves full detail for a single named certificate (`/certificate print detail where name=...`). " +
+      "Retrieves public metadata and the stable .id for a single named certificate. " +
       "Use to inspect a certificate's subject, issuer, expiry date, fingerprint, key-usage flags, and trust status. " +
       "Takes the certificate `name` as a string — use `list_certificates` to find available names. " +
       "For bulk browsing of all certificates use `list_certificates`.",
     inputSchema: { name: z.string() },
     async handler(a, ctx) {
-      ctx.info(`Getting certificate details: name=${a.name}`);
-      const result = await executeMikrotikCommand(
-        `/certificate print detail where name=${quoted(a.name)}`,
-        ctx,
-      );
-      return isEmpty(result)
-        ? `Certificate '${a.name}' not found.`
-        : `CERTIFICATE DETAILS:\n\n${result}`;
+      return installedCertificates(ctx, new Cmd("where").raw(`name=${quoted(a.name)}`));
     },
   }),
 

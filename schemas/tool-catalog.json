@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.21.1",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1461,
+  "toolCount": 1463,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -36437,13 +36437,50 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Lists certificates from the device certificate store (`/certificate`). Use to browse all installed certificates — CA, TLS server, client, and self-signed — along with their validity, fingerprint, and key-usage flags. Returns all entries or those matching an optional partial `name_filter` on the certificate name. For full detail on a single certificate use `get_certificate`.",
+      "description": "Lists certificates from the device certificate store (`/certificate`). Use to browse all installed certificates — CA, TLS server, client, and self-signed — along with their validity, fingerprint, and key-usage flags. Returns all entries or those matching an optional partial `name_filter` on the certificate name. Includes stable .id values. For public details on a single certificate use `get_certificate`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "name_filter": {
             "description": "Partial name match",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "get_certificate_settings",
+      "title": "Get Certificate Trust Settings",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Read global built-in trust store defaults and CRL settings (/certificate settings print).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "list_builtin_certificates",
+      "title": "List Built-in CA Certificates",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Read public built-in trust anchors (/certificate builtin print), optionally filtered by common name. Use list_certificates for installed IDs.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name_filter": {
+            "description": "Partial common name match",
             "type": "string"
           }
         }
@@ -36458,7 +36495,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Retrieves full detail for a single named certificate (`/certificate print detail where name=...`). Use to inspect a certificate's subject, issuer, expiry date, fingerprint, key-usage flags, and trust status. Takes the certificate `name` as a string — use `list_certificates` to find available names. For bulk browsing of all certificates use `list_certificates`.",
+      "description": "Retrieves public metadata and the stable .id for a single named certificate. Use to inspect a certificate's subject, issuer, expiry date, fingerprint, key-usage flags, and trust status. Takes the certificate `name` as a string — use `list_certificates` to find available names. For bulk browsing of all certificates use `list_certificates`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

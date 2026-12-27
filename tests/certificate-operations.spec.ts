@@ -11,6 +11,10 @@ const run = async (name: string, input: Record<string, unknown> = {}) => {
   return tool.handler(z.object(tool.inputSchema ?? {}).parse(input) as never, ctx);
 };
 beforeEach(() => command.mockReset());
+function publicRows(value: unknown) {
+  if (typeof value !== "string") throw new TypeError("Expected JSON text");
+  return JSON.parse(value);
+}
 
 test("exports a public PEM only and checks the destination", async () => {
   for (const value of ["1", "0", "certificates-exported: 1", "1"])
@@ -122,4 +126,37 @@ test("SCEP challenge returns only a local issuance acknowledgement", async () =>
   expect(command.mock.calls[0]?.[0]).toContain("otp generate minutes-valid=5");
   expect(command.mock.calls[0]?.[0]).toContain("as-string");
   expect(await run("manage_local_certificate_access", input)).toMatch(/^Error/);
+});
+test("installed public details keep stable IDs across reordering and exact lookup", async () => {
+  const rows = [
+    { ".id": "*A", name: "site CA", "private-key": "hidden", passphrase: "hidden" },
+    { ".id": "*B", name: "other" },
+  ];
+  for (const values of [rows, [...rows].reverse(), [rows[0]]])
+    command.mockResolvedValueOnce(JSON.stringify(values));
+  for (const name of ["list_certificates", "list_certificates", "get_certificate"]) {
+    const result = await run(name, { name: "site CA" });
+    expect(publicRows(result).find((row: { name: string }) => row.name === "site CA")).toEqual({
+      ".id": "*A",
+      name: "site CA",
+    });
+  }
+  expect(command.mock.calls[2]?.[0]).toContain('where name="site CA"');
+});
+test("trust settings and filtered built-ins expose only public fields and distinguish missing menus", async () => {
+  command
+    .mockResolvedValueOnce('{"crl-use":false,"current-defaults":["dns"],"secret":"hidden"}')
+    .mockResolvedValueOnce('[{"common-name":"site CA","private-key":"hidden"}]')
+    .mockResolvedValueOnce("[]")
+    .mockRejectedValueOnce(new Error("bad command name builtin"));
+  expect(publicRows(await run("get_certificate_settings"))).toEqual({
+    "crl-use": false,
+    "current-defaults": ["dns"],
+  });
+  expect(publicRows(await run("list_builtin_certificates", { name_filter: "site CA" }))).toEqual([
+    { "common-name": "site CA" },
+  ]);
+  expect(command.mock.calls[1]?.[0]).toContain('where common-name~"site CA"');
+  expect(await run("list_builtin_certificates")).toMatch(/^No matching/);
+  expect(await run("list_builtin_certificates")).toContain("unsupported");
 });

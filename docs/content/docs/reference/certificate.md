@@ -6,6 +6,8 @@ description: "X.509 certificate management (`/certificate`)."
 ## Tools
 
 - [List Certificates](#list_certificates)
+- [Get Certificate Trust Settings](#get_certificate_settings)
+- [List Built-in CA Certificates](#list_builtin_certificates)
 - [Get Certificate Details](#get_certificate)
 - [Create Certificate Template](#create_certificate)
 - [Sign Certificate](#sign_certificate)
@@ -19,17 +21,35 @@ description: "X.509 certificate management (`/certificate`)."
 
 **List Certificates** · Risk: **read**
 
-Lists certificates from the device certificate store (`/certificate`). Use to browse all installed certificates — CA, TLS server, client, and self-signed — along with their validity, fingerprint, and key-usage flags. Returns all entries or those matching an optional partial `name_filter` on the certificate name. For full detail on a single certificate use `get_certificate`.
+Lists certificates from the device certificate store (`/certificate`). Use to browse all installed certificates — CA, TLS server, client, and self-signed — along with their validity, fingerprint, and key-usage flags. Returns all entries or those matching an optional partial `name_filter` on the certificate name. Includes stable .id values. For public details on a single certificate use `get_certificate`.
 
 | Parameter     | Required | Definition                             |
 | ------------- | -------- | -------------------------------------- |
 | `name_filter` | No       | Partial name match `{"type":"string"}` |
 
+## get_certificate_settings
+
+**Get Certificate Trust Settings** · Risk: **read**
+
+Read global built-in trust store defaults and CRL settings (/certificate settings print).
+
+No tool-specific parameters.
+
+## list_builtin_certificates
+
+**List Built-in CA Certificates** · Risk: **read**
+
+Read public built-in trust anchors (/certificate builtin print), optionally filtered by common name. Use list_certificates for installed IDs.
+
+| Parameter     | Required | Definition                                    |
+| ------------- | -------- | --------------------------------------------- |
+| `name_filter` | No       | Partial common name match `{"type":"string"}` |
+
 ## get_certificate
 
 **Get Certificate Details** · Risk: **read**
 
-Retrieves full detail for a single named certificate (`/certificate print detail where name=...`). Use to inspect a certificate's subject, issuer, expiry date, fingerprint, key-usage flags, and trust status. Takes the certificate `name` as a string — use `list_certificates` to find available names. For bulk browsing of all certificates use `list_certificates`.
+Retrieves public metadata and the stable .id for a single named certificate. Use to inspect a certificate's subject, issuer, expiry date, fingerprint, key-usage flags, and trust status. Takes the certificate `name` as a string — use `list_certificates` to find available names. For bulk browsing of all certificates use `list_certificates`.
 
 | Parameter | Required | Definition          |
 | --------- | -------- | ------------------- |

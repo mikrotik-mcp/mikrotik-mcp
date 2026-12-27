@@ -521,6 +521,8 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("certificate builtin print", "list_builtin_certificates");
+tableRoutes.set("certificate settings print", "get_certificate_settings");
 tableRoutes.set("tool traffic-generator quick", "test_local_generator_fixture");
 tableRoutes.set("tool traffic-generator raw-packet-template add", "copy_lab_traffic_template");
 tableRoutes.set("tool traffic-generator packet-template add", "copy_lab_traffic_template");

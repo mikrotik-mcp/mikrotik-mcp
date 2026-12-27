@@ -1708,6 +1708,8 @@
       "alwaysOn": false,
       "tools": [
         "list_certificates",
+        "get_certificate_settings",
+        "list_builtin_certificates",
         "get_certificate",
         "create_certificate",
         "sign_certificate",
@@ -10437,6 +10439,30 @@
     },
     {
       "name": "list_certificates",
+      "module": "certificate",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "get_certificate_settings",
+      "module": "certificate",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "list_builtin_certificates",
       "module": "certificate",
       "group": "Security",
       "noDevice": false,

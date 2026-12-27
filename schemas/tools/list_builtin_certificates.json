@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "list_builtin_certificates",
+  "type": "object",
+  "properties": {
+    "name_filter": {
+      "description": "Partial common name match",
+      "type": "string"
+    }
+  }
+}
