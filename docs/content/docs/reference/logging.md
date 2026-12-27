@@ -58,35 +58,35 @@ Permanently removes a system logging rule (`/system logging remove`) by its `.id
 
 Creates a system logging action (`/system logging action add`) defining a physical log destination — the named target referenced by logging rules. `target` selects the destination type: `memory` (in-RAM buffer), `disk` (file), `echo` (terminal), `remote` (remote log server), `cmr`, or `email`. Target-specific parameters: `remote`/`remote_port`/`bsd_syslog`/`syslog_facility`/`syslog_severity` for remote syslog; `disk_file_name`/`disk_lines_per_file` for disk; `memory_lines` for memory; `email_to` for email. Once created, reference this action by name in `add_logging_rule`. To list existing actions use `list_logging_actions`. Returns the created action's detail.
 
-| Parameter             | Required | Definition                                                                                                                         |
-| --------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `comment`             | No       | `{"type":"string"}`                                                                                                                |
-| `remote_protocol`     | No       | `{"type":"string","enum":["udp","tcp","tls"]}`                                                                                     |
-| `remote_log_format`   | No       | `{"type":"string","enum":["default","syslog","cef"]}`                                                                              |
-| `check_certificate`   | No       | `{"type":"boolean"}`                                                                                                               |
-| `vrf`                 | No       | `{"type":"string","minLength":1}`                                                                                                  |
-| `email_cc`            | No       | `{"type":"string","minLength":1}`                                                                                                  |
-| `email_start_tls`     | No       | `{"type":"boolean"}`                                                                                                               |
-| `add_topics_string`   | No       | `{"type":"boolean"}`                                                                                                               |
-| `cef_event_delimiter` | No       | `{"type":"string","minLength":1}`                                                                                                  |
-| `name`                | Yes      | Name for the new logging action `{"type":"string"}`                                                                                |
-| `target`              | Yes      | Where log messages are written `{"type":"string","enum":["memory","disk","echo","remote","email","cmr"]}`                          |
-| `remote`              | No       | Remote syslog server address (target=remote) `{"type":"string"}`                                                                   |
-| `remote_port`         | No       | Remote log server port `{"type":"integer","minimum":1,"maximum":65535}`                                                            |
-| `src_address`         | No       | Source address used when sending to remote syslog (target=remote) `{"type":"string"}`                                              |
-| `bsd_syslog`          | No       | Use BSD-style syslog format `{"type":"boolean"}`                                                                                   |
-| `syslog_facility`     | No       | `{"type":"string"}`                                                                                                                |
-| `syslog_severity`     | No       | `{"type":"string"}`                                                                                                                |
-| `syslog_time_format`  | No       | Syslog timestamp format, bsd-syslog or iso8601. Accepts bsd as an alias. `{"type":"string","enum":["bsd","bsd-syslog","iso8601"]}` |
-| `disk_file_name`      | No       | File name for target=disk `{"type":"string"}`                                                                                      |
-| `disk_lines_per_file` | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                                                        |
-| `disk_file_count`     | No       | Number of files used to store log (target=disk) `{"type":"integer","minimum":1,"maximum":9007199254740991}`                        |
-| `disk_stop_on_full`   | No       | Stop saving once disk-lines-per-file is reached (target=disk) `{"type":"boolean"}`                                                 |
-| `memory_lines`        | No       | Lines kept for target=memory `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                           |
-| `memory_stop_on_full` | No       | Stop saving once memory-lines is reached (target=memory) `{"type":"boolean"}`                                                      |
-| `remember`            | No       | Keep messages not yet displayed in console (target=memory) `{"type":"boolean"}`                                                    |
-| `email_to`            | No       | Recipient address for target=email `{"type":"string"}`                                                                             |
-| `disabled`            | No       | `{"default":false,"type":"boolean"}`                                                                                               |
+| Parameter             | Required | Definition                                                                                                                                                                                           |
+| --------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `comment`             | No       | `{"type":"string"}`                                                                                                                                                                                  |
+| `remote_protocol`     | No       | `{"type":"string","enum":["udp","tcp","tls"]}`                                                                                                                                                       |
+| `remote_log_format`   | No       | `{"type":"string","enum":["default","syslog","cef"]}`                                                                                                                                                |
+| `check_certificate`   | No       | `{"type":"boolean"}`                                                                                                                                                                                 |
+| `vrf`                 | No       | `{"type":"string","minLength":1}`                                                                                                                                                                    |
+| `email_cc`            | No       | `{"type":"string","minLength":1}`                                                                                                                                                                    |
+| `email_start_tls`     | No       | `{"type":"boolean"}`                                                                                                                                                                                 |
+| `add_topics_string`   | No       | `{"type":"boolean"}`                                                                                                                                                                                 |
+| `cef_event_delimiter` | No       | `{"type":"string","minLength":1}`                                                                                                                                                                    |
+| `name`                | Yes      | Name for the new logging action `{"type":"string"}`                                                                                                                                                  |
+| `target`              | Yes      | Where log messages are written `{"type":"string","enum":["memory","disk","echo","remote","email","cmr"]}`                                                                                            |
+| `remote`              | No       | Remote syslog server address (target=remote) `{"type":"string"}`                                                                                                                                     |
+| `remote_port`         | No       | Remote log server port. Zero clears the explicit port. `{"type":"integer","minimum":0,"maximum":65535}`                                                                                              |
+| `src_address`         | No       | Source address used when sending to remote syslog (target=remote) `{"type":"string"}`                                                                                                                |
+| `bsd_syslog`          | No       | Use BSD-style syslog format `{"type":"boolean"}`                                                                                                                                                     |
+| `syslog_facility`     | No       | `{"type":"string","enum":["kern","user","mail","daemon","auth","syslog","lpr","news","uucp","cron","authpriv","ftp","ntp","local0","local1","local2","local3","local4","local5","local6","local7"]}` |
+| `syslog_severity`     | No       | `{"type":"string","enum":["auto","emergency","alert","critical","error","warning","notice","info","debug","emerg","crit","err","warn"]}`                                                             |
+| `syslog_time_format`  | No       | Syslog timestamp format, bsd-syslog or iso8601. Accepts bsd as an alias. `{"type":"string","enum":["bsd","bsd-syslog","iso8601"]}`                                                                   |
+| `disk_file_name`      | No       | File name for target=disk `{"type":"string"}`                                                                                                                                                        |
+| `disk_lines_per_file` | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                                                     |
+| `disk_file_count`     | No       | Number of files used to store log (target=disk) `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                     |
+| `disk_stop_on_full`   | No       | Stop saving once disk-lines-per-file is reached (target=disk) `{"type":"boolean"}`                                                                                                                   |
+| `memory_lines`        | No       | Lines kept for target=memory `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                        |
+| `memory_stop_on_full` | No       | Stop saving once memory-lines is reached (target=memory) `{"type":"boolean"}`                                                                                                                        |
+| `remember`            | No       | Keep messages not yet displayed in console (target=memory) `{"type":"boolean"}`                                                                                                                      |
+| `email_to`            | No       | Recipient address for target=email `{"type":"string"}`                                                                                                                                               |
+| `disabled`            | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                                 |
 
 ## list_logging_actions
 

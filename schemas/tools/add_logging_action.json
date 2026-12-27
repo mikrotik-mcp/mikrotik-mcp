@@ -49,9 +49,9 @@
       "type": "string"
     },
     "remote_port": {
-      "description": "Remote log server port",
+      "description": "Remote log server port. Zero clears the explicit port.",
       "type": "integer",
-      "minimum": 1,
+      "minimum": 0,
       "maximum": 65535
     },
     "src_address": {
@@ -63,10 +63,48 @@
       "type": "boolean"
     },
     "syslog_facility": {
-      "type": "string"
+      "type": "string",
+      "enum": [
+        "kern",
+        "user",
+        "mail",
+        "daemon",
+        "auth",
+        "syslog",
+        "lpr",
+        "news",
+        "uucp",
+        "cron",
+        "authpriv",
+        "ftp",
+        "ntp",
+        "local0",
+        "local1",
+        "local2",
+        "local3",
+        "local4",
+        "local5",
+        "local6",
+        "local7"
+      ]
     },
     "syslog_severity": {
-      "type": "string"
+      "type": "string",
+      "enum": [
+        "auto",
+        "emergency",
+        "alert",
+        "critical",
+        "error",
+        "warning",
+        "notice",
+        "info",
+        "debug",
+        "emerg",
+        "crit",
+        "err",
+        "warn"
+      ]
     },
     "syslog_time_format": {
       "description": "Syslog timestamp format, bsd-syslog or iso8601. Accepts bsd as an alias.",
@@ -80,13 +118,13 @@
     "disk_lines_per_file": {
       "type": "integer",
       "minimum": 1,
-      "maximum": 9007199254740991
+      "maximum": 65535
     },
     "disk_file_count": {
       "description": "Number of files used to store log (target=disk)",
       "type": "integer",
       "minimum": 1,
-      "maximum": 9007199254740991
+      "maximum": 65535
     },
     "disk_stop_on_full": {
       "description": "Stop saving once disk-lines-per-file is reached (target=disk)",
@@ -96,7 +134,7 @@
       "description": "Lines kept for target=memory",
       "type": "integer",
       "minimum": 1,
-      "maximum": 9007199254740991
+      "maximum": 65535
     },
     "memory_stop_on_full": {
       "description": "Stop saving once memory-lines is reached (target=memory)",

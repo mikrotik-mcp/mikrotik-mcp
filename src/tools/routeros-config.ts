@@ -7,6 +7,13 @@ import {
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
 import {
+  logCount,
+  logPort,
+  logProtocol,
+  logFormat,
+  syslogTime,
+  syslogFacility,
+  syslogSeverity,
   bridgePortPriority,
   mvrpApplicantState,
   mvrpRegistrarState,
@@ -43,6 +50,13 @@ const properties = z
   );
 // The CLI labels dont-fragment as bool on some tunnels but accepts only no or inherit.
 function editEnum(menu: string, key: string) {
+  if (menu === "/system/logging/action") {
+    if (key === "syslog-facility") return syslogFacility;
+    if (key === "syslog-severity") return syslogSeverity;
+    if (key === "syslog-time-format") return syslogTime;
+    if (key === "remote-protocol") return logProtocol;
+    if (key === "remote-log-format") return logFormat;
+  }
   if (menu === "/interface/bridge/port") {
     if (key === "priority") return bridgePortPriority;
     if (key === "mvrp-applicant-state") return mvrpApplicantState;
@@ -87,6 +101,14 @@ const fan = z.enum(["main", "auxiliary"]);
 const numericField = (schema: z.ZodType) =>
   z.preprocess((v) => (typeof v === "string" && /^\d+$/.test(v) ? Number(v) : v), schema);
 const fieldChecks: Readonly<Record<string, z.ZodType>> = {
+  "/system/logging/action": z
+    .object({
+      "memory-lines": numericField(logCount),
+      "disk-file-count": numericField(logCount),
+      "disk-lines-per-file": numericField(logCount),
+      "remote-port": numericField(logPort),
+    })
+    .partial(),
   "/iot/mqtt/brokers": z
     .object({
       port: numericField(portNumber()),

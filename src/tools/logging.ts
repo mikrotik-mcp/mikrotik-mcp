@@ -2,7 +2,15 @@
 import { isRouterOS725OrLater } from "../core/routeros-v6";
 import { DANGEROUS, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import { z } from "zod";
-import { portNumber } from "../core/schema";
+import {
+  logCount,
+  logPort,
+  logProtocol,
+  logFormat,
+  syslogTime,
+  syslogFacility,
+  syslogSeverity,
+} from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
 import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
@@ -132,45 +140,44 @@ export const systemLoggingTools: ToolModule = [
     inputSchema: {
       comment: z.string().optional(),
 
-      remote_protocol: z.enum(["udp", "tcp", "tls"]).optional(),
-      remote_log_format: z.enum(["default", "syslog", "cef"]).optional(),
+      remote_protocol: logProtocol.optional(),
+      remote_log_format: logFormat.optional(),
       check_certificate: z.boolean().optional(),
       vrf: z.string().trim().min(1).optional(),
       email_cc: z.string().trim().min(1).optional(),
       email_start_tls: z.boolean().optional(),
       add_topics_string: z.boolean().optional(),
-      cef_event_delimiter: z.string().trim().min(1).optional(),
+      cef_event_delimiter: z.string().min(1).optional(),
 
       name: z.string().describe("Name for the new logging action"),
       target: z
         .enum(["memory", "disk", "echo", "remote", "email", "cmr"])
         .describe("Where log messages are written"),
       remote: z.string().optional().describe("Remote syslog server address (target=remote)"),
-      remote_port: portNumber().optional().describe("Remote log server port"),
+      remote_port: logPort
+        .optional()
+        .describe("Remote log server port. Zero clears the explicit port."),
       src_address: z
         .string()
         .optional()
         .describe("Source address used when sending to remote syslog (target=remote)"),
       bsd_syslog: z.boolean().optional().describe("Use BSD-style syslog format"),
-      syslog_facility: z.string().optional(),
-      syslog_severity: z.string().optional(),
+      syslog_facility: syslogFacility.optional(),
+      syslog_severity: syslogSeverity.optional(),
       syslog_time_format: z
-        .enum(["bsd", "bsd-syslog", "iso8601"])
+        .enum(["bsd", ...syslogTime.options])
         .optional()
         .describe("Syslog timestamp format, bsd-syslog or iso8601. Accepts bsd as an alias."),
       disk_file_name: z.string().optional().describe("File name for target=disk"),
-      disk_lines_per_file: z.number().int().min(1).optional(),
-      disk_file_count: z
-        .number()
-        .int()
-        .min(1)
+      disk_lines_per_file: logCount.optional(),
+      disk_file_count: logCount
         .optional()
         .describe("Number of files used to store log (target=disk)"),
       disk_stop_on_full: z
         .boolean()
         .optional()
         .describe("Stop saving once disk-lines-per-file is reached (target=disk)"),
-      memory_lines: z.number().int().min(1).optional().describe("Lines kept for target=memory"),
+      memory_lines: logCount.optional().describe("Lines kept for target=memory"),
       memory_stop_on_full: z
         .boolean()
         .optional()

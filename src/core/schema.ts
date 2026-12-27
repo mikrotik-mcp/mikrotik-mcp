@@ -35,6 +35,50 @@ export const bridgePortPriority = z.enum([
 ]);
 export const radiusProtocol = z.enum(["udp", "radsec"]);
 
+export const logCount = z.number().int().min(1).max(65535);
+export const logPort = z.number().int().min(0).max(65535);
+export const logProtocol = z.enum(["udp", "tcp", "tls"]);
+export const logFormat = z.enum(["default", "syslog", "cef"]);
+export const syslogTime = z.enum(["bsd-syslog", "iso8601"]);
+export const syslogFacility = z.enum([
+  "kern",
+  "user",
+  "mail",
+  "daemon",
+  "auth",
+  "syslog",
+  "lpr",
+  "news",
+  "uucp",
+  "cron",
+  "authpriv",
+  "ftp",
+  "ntp",
+  "local0",
+  "local1",
+  "local2",
+  "local3",
+  "local4",
+  "local5",
+  "local6",
+  "local7",
+]);
+export const syslogSeverity = z.enum([
+  "auto",
+  "emergency",
+  "alert",
+  "critical",
+  "error",
+  "warning",
+  "notice",
+  "info",
+  "debug",
+  "emerg",
+  "crit",
+  "err",
+  "warn",
+]);
+
 export const mqttKeepAlive = z.number().int().min(30).max(64800);
 export const mqttQos = z.number().int().min(0).max(2);
 export const mqttScriptLimit = z.union([z.number().int().min(3).max(1000), z.literal("off")]);

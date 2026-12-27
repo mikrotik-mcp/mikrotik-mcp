@@ -1569,3 +1569,51 @@ test("User Manager router errors do not echo the shared secret", async () => {
     expect(result).not.toContain(input.shared_secret);
   }
 });
+
+test.each([
+  ["syslog-facility", "local7", "local8"],
+  ["syslog-severity", "warning", "fatal"],
+  ["syslog-time-format", "iso8601", "rfc3339"],
+  ["remote-protocol", "tls", "https"],
+  ["remote-log-format", "cef", "json"],
+  ["remote-port", 0, 65536],
+  ["memory-lines", 65535, 65536],
+  ["disk-file-count", 65535, 0],
+  ["disk-lines-per-file", 1, 65536],
+] as const)("logging creation and editing agree on %s", async (key, valid, invalid) => {
+  const schema = tools.get("add_logging_action")!.inputSchema![key.replaceAll("-", "_")]!;
+  expect(z.safeParse(schema, valid).success).toBe(true);
+  expect(z.safeParse(schema, invalid).success).toBe(false);
+  const menu = "/system/logging/action";
+  const edit = (value: string | number) =>
+    run("edit_routeros_item", {
+      menu,
+      id: "*A",
+      confirm_target: `${menu} *A`,
+      properties: { [key]: value },
+    });
+  expect(await edit(String(invalid))).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+  await edit(valid);
+  expect(command.mock.calls.some(([cmd]) => cmd.includes(`${key}=${valid}`))).toBe(true);
+});
+
+test("logging preserves zero, severity abbreviations and CEF delimiter whitespace", async () => {
+  await run("add_logging_action", {
+    name: "lab",
+    target: "remote",
+    remote_port: 0,
+    syslog_severity: "warn",
+    syslog_time_format: "bsd",
+  });
+  expect(command.mock.calls[0]?.[0]).toContain(
+    "remote-port=0 syslog-severity=warn syslog-time-format=bsd-syslog",
+  );
+  await run("add_logging_action", {
+    name: "lab2",
+    target: "remote",
+    remote_log_format: "cef",
+    cef_event_delimiter: " ",
+  });
+  expect(command.mock.calls.some(([cmd]) => cmd.includes('cef-event-delimiter=" "'))).toBe(true);
+});
