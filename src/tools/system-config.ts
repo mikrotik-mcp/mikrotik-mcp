@@ -9,6 +9,7 @@
  * message when `commandUnsupported(result)`.
  */
 import { z } from "zod";
+import { ntpKeyReference } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, defineTool, DANGEROUS } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -209,7 +210,7 @@ export const systemConfigTools: ToolModule = [
       "Accepts `enabled`, `broadcast`, `multicast`, `manycast` (booleans) and `broadcast_address` (string). " +
       "Returns the updated server configuration on success.",
     inputSchema: {
-      auth_key: z.string().trim().min(1).optional(),
+      auth_key: ntpKeyReference.optional(),
       vrf: z.string().trim().min(1).optional(),
 
       enabled: z.boolean().optional().describe("Enable or disable the NTP server"),
@@ -228,7 +229,7 @@ export const systemConfigTools: ToolModule = [
         .min(1)
         .max(16)
         .optional()
-        .describe("Stratum advertised when using the local clock (1-15)"),
+        .describe("Stratum advertised when using the local clock (1-16)"),
     },
     async handler(a, ctx) {
       if (a.broadcast_address !== undefined && a.broadcast_addresses)

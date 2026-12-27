@@ -181,9 +181,11 @@ test("all creation menus discover their own fields and check the returned stable
     const { properties, expected } =
       menu === "/ip/hotspot"
         ? { properties: { interface: "bridge1" }, expected: "interface=bridge1" }
-        : menu === "/ip/hotspot/walled-garden"
-          ? { properties: { "dst-host": "portal.test" }, expected: "dst-host=portal.test" }
-          : sample(spec);
+        : menu === "/system/ntp/client/servers"
+          ? { properties: { address: "192.0.2.1" }, expected: "address=192.0.2.1" }
+          : menu === "/ip/hotspot/walled-garden"
+            ? { properties: { "dst-host": "portal.test" }, expected: "dst-host=portal.test" }
+            : sample(spec);
     expect(cliToolForQuery(`${menu}/add`)).toBe("add_routeros_item");
     command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
     expect(await run("add_routeros_item", { menu, confirm_menu: menu, properties })).toContain(

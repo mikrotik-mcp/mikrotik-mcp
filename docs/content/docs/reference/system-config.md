@@ -102,7 +102,7 @@ Writes the device's built-in NTP _server_ settings (`/system ntp server set`, Ro
 
 | Parameter             | Required | Definition                                                                                                                                                                                                         |
 | --------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `auth_key`            | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                  |
+| `auth_key`            | No       | Existing NTP key ID (1-65535) or none. Never supply the secret value. `{"anyOf":[{"type":"string","const":"none"},{"type":"integer","minimum":1,"maximum":65535},{"type":"string","pattern":"^[1-9]\\d{0,4}$"}]}`  |
 | `vrf`                 | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                  |
 | `enabled`             | No       | Enable or disable the NTP server `{"type":"boolean"}`                                                                                                                                                              |
 | `broadcast`           | No       | `{"type":"boolean"}`                                                                                                                                                                                               |
@@ -111,7 +111,7 @@ Writes the device's built-in NTP _server_ settings (`/system ntp server set`, Ro
 | `broadcast_addresses` | No       | `{"minItems":1,"type":"array","items":{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}}` |
 | `broadcast_address`   | No       | Broadcast address for NTP broadcasts `{"type":"string"}`                                                                                                                                                           |
 | `use_local_clock`     | No       | Serve time from the device's local clock as reference `{"type":"boolean"}`                                                                                                                                         |
-| `local_clock_stratum` | No       | Stratum advertised when using the local clock (1-15) `{"type":"integer","minimum":1,"maximum":16}`                                                                                                                 |
+| `local_clock_stratum` | No       | Stratum advertised when using the local clock (1-16) `{"type":"integer","minimum":1,"maximum":16}`                                                                                                                 |
 
 ## change_password
 

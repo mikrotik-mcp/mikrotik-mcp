@@ -133,7 +133,9 @@ export const inventoryFields = {
   "/interface/eoipv6": "name,mtu,local-address,remote-address,tunnel-id,disabled,running",
   "/interface/ipipv6": "name,mtu,local-address,remote-address,disabled,running",
   "/routing/bfd/configuration": "interfaces,addresses,min-rx,min-tx,multiplier,disabled",
-  "/system/ntp/client/servers": "address,resolved-address,min-poll,max-poll,iburst,disabled",
+  // For NTP servers auth-key is a public numeric reference, never key-val.
+  "/system/ntp/client/servers":
+    "address,resolved-address,min-poll,max-poll,iburst,auth-key,disabled",
   "/ip/firewall/service-port": "name,ports,disabled",
   "/ip/kid-control/device": "name,user,mac-address,disabled",
   "/tool/graphing/interface": "interface,allow-address,store-on-disk,disabled",

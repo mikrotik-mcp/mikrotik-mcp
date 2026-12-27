@@ -56723,8 +56723,22 @@
         "type": "object",
         "properties": {
           "auth_key": {
-            "type": "string",
-            "minLength": 1
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "none"
+              },
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              {
+                "type": "string",
+                "pattern": "^[1-9]\\d{0,4}$"
+              }
+            ],
+            "description": "Existing NTP key ID (1-65535) or none. Never supply the secret value."
           },
           "vrf": {
             "type": "string",
@@ -56761,7 +56775,7 @@
             "type": "boolean"
           },
           "local_clock_stratum": {
-            "description": "Stratum advertised when using the local clock (1-15)",
+            "description": "Stratum advertised when using the local clock (1-16)",
             "type": "integer",
             "minimum": 1,
             "maximum": 16

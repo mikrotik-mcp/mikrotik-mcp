@@ -10,6 +10,18 @@ import { z } from "zod";
 
 export const tlsVersion = z.enum(["any", "only-1.2", "only-1.3", "min-1.2", "min-1.3"]);
 
+export const keyId = z.number().int().min(1).max(65535);
+export const ntpKeyReference = z
+  .union([
+    z.literal("none"),
+    keyId,
+    z
+      .string()
+      .regex(/^[1-9]\d{0,4}$/)
+      .refine((v) => keyId.safeParse(Number(v)).success),
+  ])
+  .describe("Existing NTP key ID (1-65535) or none. Never supply the secret value.");
+
 /** RouterOS object names may not contain whitespace. */
 const NO_WHITESPACE = /^\S+$/;
 

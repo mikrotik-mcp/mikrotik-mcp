@@ -1160,7 +1160,7 @@ export const rowSetFields: FieldMap = {
       "add-topics-string check-certificate disk-stop-on-full email-start-tls memory-stop-on-full remember",
   },
   "/system/ntp/client/servers": {
-    values: "address comment max-poll min-poll",
+    values: "address auth-key comment max-poll min-poll",
     switches: "disabled iburst",
   },
   "/system/package/local-update/update-package-source": {
@@ -1771,7 +1771,7 @@ export const rowAddFields: FieldMap = {
     switches: "disabled",
   },
   "/system/ntp/client/servers": {
-    values: "address comment max-poll min-poll",
+    values: "address auth-key comment max-poll min-poll",
     switches: "disabled iburst",
   },
   "/user-manager/attribute": {

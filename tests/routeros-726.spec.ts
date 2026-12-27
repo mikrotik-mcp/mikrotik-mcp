@@ -1323,3 +1323,64 @@ test.each([true, false, undefined])(
     }
   },
 );
+
+test("NTP sources reference numeric key IDs on creation, read and partial edits", async () => {
+  const menu = "/system/ntp/client/servers";
+  const properties = {
+    address: "192.0.2.1",
+    "auth-key": 17,
+    "min-poll": "3",
+    "max-poll": 17,
+    disabled: true,
+  };
+  command.mockResolvedValueOnce("*F");
+  expect(await run("add_routeros_item", { menu, confirm_menu: menu, properties })).toContain(
+    "verified *F",
+  );
+  expect(command.mock.calls[0]?.[0]).toContain("auth-key=17 min-poll=3 max-poll=17 disabled=yes");
+  const edit = { menu, id: "*F", confirm_target: `${menu} *F` };
+  await run("edit_routeros_item", { ...edit, properties: { "auth-key": "none" } });
+  expect(command.mock.calls[3]?.[0]).toBe(
+    "/system ntp client servers set numbers=*F auth-key=none",
+  );
+  await run("read_routeros_table", { menu, fields: ["auth-key"] });
+  expect(command.mock.calls[5]?.[0]).toContain("proplist=auth-key");
+  expect(await run("read_routeros_table", { menu, fields: ["key-val"] })).toMatch(/^Error:/);
+  await run("set_ntp_server", { auth_key: "65535", local_clock_stratum: 16 });
+  expect(command.mock.calls[6]?.[0]).toContain("auth-key=65535 local-clock-stratum=16");
+});
+
+test("NTP sources reject invalid addresses, key references and polling intervals before I/O", async () => {
+  const menu = "/system/ntp/client/servers";
+  const create = (properties: Record<string, unknown>) =>
+    run("add_routeros_item", { menu, confirm_menu: menu, properties });
+  expect(await create({ disabled: true })).toContain("address");
+  for (const bad of [0, 65536, "secret", "1.5", "", false]) {
+    expect(await create({ address: "192.0.2.1", "auth-key": bad })).toContain("key ID");
+    await expect(run("set_ntp_server", { auth_key: bad })).rejects.toThrow(z.ZodError);
+  }
+  for (const fields of [
+    { "min-poll": 2 },
+    { "max-poll": 18 },
+    { "min-poll": "3.5" },
+    { "min-poll": 11 },
+    { "max-poll": 5 },
+    { "min-poll": 7, "max-poll": "7" },
+  ]) {
+    expect(await create({ address: "192.0.2.1", ...fields })).toMatch(/^Error:/);
+  }
+  expect(
+    await run("edit_routeros_item", {
+      menu,
+      id: "*F",
+      confirm_target: `${menu} *F`,
+      properties: { "min-poll": 8, "max-poll": 7 },
+    }),
+  ).toContain("smaller");
+  expect(command).not.toHaveBeenCalled();
+  version.minor = 25;
+  command.mockResolvedValueOnce("*2");
+  expect(await create({ address: "192.0.2.1", "min-poll": 7, "max-poll": "7" })).toContain(
+    "verified *2",
+  );
+});

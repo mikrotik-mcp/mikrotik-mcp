@@ -6,8 +6,8 @@ import {
 } from "../core/routeros-config-fields";
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
-import { portNumber, tlsVersion } from "../core/schema";
-import { tlsVersionError } from "../core/routeros-v6";
+import { keyId, ntpKeyReference, portNumber, tlsVersion } from "../core/schema";
+import { routerOSVersion, tlsVersionError } from "../core/routeros-v6";
 import { DontFragment, SstpPfs } from "./_interface-options";
 import { Cmd, looksLikeError } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
@@ -156,7 +156,33 @@ const createInput = {
 };
 
 const label = z.string().trim().min(1).max(128);
-const keyId = z.number().int().min(1).max(65535);
+async function ntpSourceError(
+  changes: NonNullable<z.infer<typeof properties>>,
+  creating: boolean,
+  ctx: ToolContext,
+) {
+  if (
+    (creating || changes.address !== undefined) &&
+    (typeof changes.address !== "string" || !changes.address.trim())
+  )
+    return "Error: Supply an NTP server address.";
+  if (changes["auth-key"] !== undefined && !ntpKeyReference.safeParse(changes["auth-key"]).success)
+    return "Error: Use an existing NTP key ID (1-65535) or none.";
+  const min = changes["min-poll"] ?? (creating ? 6 : undefined);
+  const max = changes["max-poll"] ?? (creating ? 10 : undefined);
+  for (const v of [min, max]) {
+    if (v !== undefined && !/^(?:[3-9]|1[0-7])$/.test(String(v)))
+      return "Error: NTP poll values must be integers from 3 to 17.";
+  }
+  if (min === undefined || max === undefined || Number(min) < Number(max)) return;
+  // 7.25.3 accepts equal intervals. The 7.26 reference requires strict ordering.
+  if (Number(min) === Number(max)) {
+    const version = await routerOSVersion(ctx.device);
+    if (version && version.major === 7 && version.minor < 26) return;
+  }
+  return "Error: min-poll must be smaller than max-poll.";
+}
+
 const provisionInput = {
   target: z.discriminatedUnion("kind", [
     z.strictObject({ kind: z.literal("ipsec"), peer: label, id: label }),
@@ -262,6 +288,10 @@ export const routerConfigTools: ToolModule = [
       if (changes === undefined) return preview(menu, spec);
       if (!id || confirm_target !== `${menu} ${id}`)
         return "Error: Confirm the exact menu and row ID.";
+      if (menu === "/system/ntp/client/servers") {
+        const error = await ntpSourceError(changes, false, ctx);
+        if (error) return error;
+      }
       const path = cli(menu);
       for (const [key, value] of Object.entries(changes)) {
         const schema = editEnum(menu, key);
@@ -313,6 +343,10 @@ export const routerConfigTools: ToolModule = [
       const spec = rowAddFields[menu]!;
       if (changes === undefined) return preview(menu, spec, true);
       if (confirm_menu !== menu) return "Error: Confirm the exact menu before adding a row.";
+      if (menu === "/system/ntp/client/servers") {
+        const error = await ntpSourceError(changes, true, ctx);
+        if (error) return error;
+      }
       const path = cli(menu);
       const cmd = new Cmd(`${path} add`);
       const problem = applyFields(cmd, spec, changes);
