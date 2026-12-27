@@ -178,7 +178,12 @@ test("all creation menus discover their own fields and check the returned stable
     const preview = await run("add_routeros_item", { menu });
     expect(JSON.parse(preview as string).menu).toBe(menu);
     expect(command).not.toHaveBeenCalled();
-    const { properties, expected } = sample(spec);
+    const { properties, expected } =
+      menu === "/ip/hotspot"
+        ? { properties: { interface: "bridge1" }, expected: "interface=bridge1" }
+        : menu === "/ip/hotspot/walled-garden"
+          ? { properties: { "dst-host": "portal.test" }, expected: "dst-host=portal.test" }
+          : sample(spec);
     expect(cliToolForQuery(`${menu}/add`)).toBe("add_routeros_item");
     command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
     expect(await run("add_routeros_item", { menu, confirm_menu: menu, properties })).toContain(
@@ -190,6 +195,37 @@ test("all creation menus discover their own fields and check the returned stable
       `${path} print count-only where .id=*F`,
     ]);
   }
+});
+test("HotSpot creation rejects missing matches, blank interfaces and MAC authentication secrets", async () => {
+  const menu = "/ip/hotspot";
+  const preview = JSON.parse((await run("add_routeros_item", { menu })) as string);
+  expect(preview.required_on_create_7_26).toEqual(["interface"]);
+  const add = (path: string, properties: Record<string, unknown>) =>
+    run("add_routeros_item", { menu: path, confirm_menu: path, properties });
+  expect(await add(menu, { interface: " " })).toContain("interface");
+  expect(await add("/ip/hotspot/profile", { "mac-auth-password": "secret" })).toContain(
+    "unavailable",
+  );
+  expect(await add("/ip/hotspot/walled-garden", { action: "allow", comment: "test" })).toContain(
+    "match condition",
+  );
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  expect(await add("/ip/hotspot/walled-garden", { disabled: true })).toContain("verified");
+});
+
+test("RouterBOARD buttons exclude scripts and certificate settings exclude trust overrides", async () => {
+  for (const button of ["mode", "reset", "wps"]) {
+    const menu = `/system/routerboard/${button}-button`;
+    const preview = JSON.parse((await run("configure_routeros_settings", { menu })) as string);
+    expect(preview.values).toEqual(["hold-time"]);
+    expect(preview.switches).toEqual(["enabled"]);
+  }
+  const menu = "/certificate/settings";
+  const preview = JSON.parse((await run("configure_routeros_settings", { menu })) as string);
+  expect(preview.values).toEqual(["crl-store"]);
+  expect(preview.switches).toEqual(["crl-download", "crl-use"]);
+  expect(command).not.toHaveBeenCalled();
 });
 test("no creation on missing confirmation or foreign selectors, no retry after unexpected output", async () => {
   const menu = "/ip/dns/forwarders";

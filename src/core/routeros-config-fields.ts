@@ -11,6 +11,10 @@ export interface FieldList {
 export type FieldMap = Readonly<Record<string, FieldList>>;
 
 export const globalSetFields: FieldMap = {
+  "/certificate/settings": {
+    values: "crl-store",
+    switches: "crl-download crl-use",
+  },
   "/interface/ethernet/switch/l3hw-settings": {
     switches: "autorestart fasttrack-hw icmp-reply-on-error ipv6-hw",
   },
@@ -175,6 +179,10 @@ export const globalSetFields: FieldMap = {
   "/system/resource/hardware/usb-settings": {
     switches: "authorization",
   },
+  "/system/routerboard/mode-button": { values: "hold-time", switches: "enabled" },
+  "/system/routerboard/reset-button": { values: "hold-time", switches: "enabled" },
+  "/system/routerboard/usb": { values: "type usb-mode" },
+  "/system/routerboard/wps-button": { values: "hold-time", switches: "enabled" },
   "/tool/graphing": {
     values: "page-refresh store-every",
   },
@@ -712,6 +720,7 @@ export const rowSetFields: FieldMap = {
     values: "comment mtu name",
     switches: "disabled",
   },
+  "/iot/bluetooth": { values: "antenna name random-static-address" },
   "/iot/bluetooth/advertisers": {
     values: "ad-structures channel-map max-interval min-interval own-address-type phy",
     switches: "disabled legacy",
@@ -1225,6 +1234,9 @@ export const rowAddFields: FieldMap = {
   "/cmr/wifi/radio": rowSetFields["/cmr/wifi/radio"]!,
   "/routing/gmp": rowSetFields["/routing/gmp"]!,
   "/routing/igmp-proxy/mfc": rowSetFields["/routing/igmp-proxy/mfc"]!,
+  "/ip/hotspot": rowSetFields["/ip/hotspot"]!,
+  "/ip/hotspot/profile": rowSetFields["/ip/hotspot/profile"]!,
+  "/ip/hotspot/walled-garden": rowSetFields["/ip/hotspot/walled-garden"]!,
   "/ip/media": rowSetFields["/ip/media"]!,
   "/interface/lte": {
     values:
@@ -1830,6 +1842,7 @@ export const requiredOnCreate: Readonly<Record<string, string>> = {
   "/ip/dhcp-server/matcher": "name server code value matching-type",
   "/ip/dhcp-server/option": "name code",
   "/ip/dhcp-server/option/sets": "name options",
+  "/ip/hotspot": "interface",
   "/ip/ipsec/mode-config": "name",
   "/ip/ipsec/policy/group": "name",
   "/ip/kid-control/device": "mac-address user",

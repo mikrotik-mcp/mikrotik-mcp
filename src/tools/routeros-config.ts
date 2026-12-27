@@ -211,7 +211,7 @@ export const routerConfigTools: ToolModule = [
     title: "Create a single RouterOS configuration row",
     annotations: DANGEROUS,
     description:
-      "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Does not accept command text, copy-from or arbitrary selectors.",
+      "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Scope active HotSpot walled garden rules with a match condition. Does not accept command text, copy-from or arbitrary selectors.",
     inputSchema: createInput,
     async handler(input, ctx) {
       const { menu, properties: changes, confirm_menu } = z.object(createInput).parse(input);
@@ -222,6 +222,16 @@ export const routerConfigTools: ToolModule = [
       const cmd = new Cmd(`${path} add`);
       const problem = applyFields(cmd, spec, changes);
       if (problem) return problem;
+      if (menu === "/ip/hotspot" && !String(changes.interface ?? "").trim())
+        return "Error: Supply the HotSpot interface.";
+      if (
+        menu === "/ip/hotspot/walled-garden" &&
+        changes.disabled !== true &&
+        !["dst-host", "dst-port", "method", "path", "src-address"].some((key) =>
+          String(changes[key] ?? "").trim(),
+        )
+      )
+        return "Error: Supply a match condition or create the HotSpot rule disabled.";
       const reply = (
         await executeMikrotikCommand(new Cmd(":put").raw(`[${cmd.build()}]`).build(), ctx)
       ).trim();

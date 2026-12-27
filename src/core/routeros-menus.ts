@@ -366,6 +366,20 @@ export const runtimeCopyNote =
   "These rows reflect runtime state. ARM64 CHR 7.24.8, 7.25.3 and 7.26rc2 rejected add copy-from with a valid source (code 3).";
 
 export const stateMenus = [
+  "/container/envs",
+  "/container/mounts",
+  "/interface/ppp-client",
+  "/interface/ppp-server",
+  "/interface/pptp-client",
+  "/interface/pptp-server",
+  "/ip/kid-control",
+  "/ip/kid-control/device",
+  "/ip/tftp",
+  "/mpls/ldp/neighbor",
+  "/mpls/ldp/remote-mapping",
+  "/user-manager/router",
+  "/zerotier/controller",
+  "/zerotier/peer/hint",
   "/cmr/alert",
   "/cmr/upgrade",
   "/cmr/vlan",

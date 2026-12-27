@@ -133,6 +133,7 @@
         "/interface/wireless/security-profiles",
         "/interface/wireless/wds",
         "/interface/xfrm",
+        "/iot/bluetooth",
         "/iot/bluetooth/advertisers",
         "/iot/bluetooth/advertisers/ad-structures",
         "/iot/bluetooth/peripheral-devices",

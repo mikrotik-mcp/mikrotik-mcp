@@ -6,6 +6,7 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/certificate/settings",
         "/interface/ethernet/switch/l3hw-settings",
         "/interface/ethernet/switch/l3hw-settings/advanced",
         "/interface/ethernet/switch/qos/settings",
@@ -54,6 +55,10 @@
         "/system/health",
         "/system/package/local-update/mirror",
         "/system/resource/hardware/usb-settings",
+        "/system/routerboard/mode-button",
+        "/system/routerboard/reset-button",
+        "/system/routerboard/usb",
+        "/system/routerboard/wps-button",
         "/tool/graphing",
         "/tool/traffic-generator",
         "/user-manager/advanced",
