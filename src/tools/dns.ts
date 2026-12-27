@@ -1,4 +1,5 @@
 /** DNS server, static records, cache, and regexp — `/ip dns`. */
+import * as dnsPacket from "dns-packet";
 import { isRouterOS6 } from "../core/routeros-v6";
 import { parseItemId } from "./_resolve-rule-id";
 import { portNumber, unsetProperties } from "../core/schema";
@@ -623,6 +624,136 @@ export const dnsTools: ToolModule = [
       ),
   }),
 
+  defineTool({
+    name: "test_doh_endpoint",
+    title: "Test a DNS-over-HTTPS Resolver From the Router",
+    annotations: WRITE,
+    description:
+      "Send one in-memory DNS wire POST to an approved HTTPS resolver using RouterOS fetch with certificate verification, no redirects and no DNS configuration changes. Reports elapsed milliseconds including SSH, HTTP status, DNS response code and answer count. Requires RouterOS fetch status codes and :convert.",
+    inputSchema: {
+      url: z
+        .string()
+        .url()
+        .max(2048)
+        .describe(
+          "HTTPS endpoint without credentials, query or fragment, e.g. https://resolver.example/dns-query",
+        ),
+      name: z.hostname().max(253).describe("DNS name to query"),
+      type: z.enum(["A", "AAAA"]).default("A"),
+      destination_ip: z
+        .union([z.ipv4(), z.ipv6()])
+        .optional()
+        .describe(
+          "Connect to this address while preserving the URL hostname for SNI and verification",
+        ),
+      timeout_seconds: z.number().int().min(1).max(10).default(5),
+    },
+    async handler(a, ctx) {
+      const url = new URL(a.url);
+      if (
+        url.protocol !== "https:" ||
+        url.username ||
+        url.password ||
+        /[?#\\\s@]/.test(a.url) ||
+        !z.hostname().safeParse(url.hostname).success ||
+        z.ipv4().safeParse(url.hostname).success
+      )
+        return "Error: Use an approved HTTPS hostname without credentials, query or fragment.";
+      const wire = dnsPacket
+        .encode({
+          id: 0,
+          type: "query",
+          flags: dnsPacket.RECURSION_DESIRED,
+          questions: [{ name: a.name, type: a.type }],
+        })
+        .toString("hex");
+      const timeout = `${a.timeout_seconds}s`;
+      const fetch = new Cmd("/tool fetch")
+        .set("url", url.href)
+        .opt("address", a.destination_ip)
+        .set("check-certificate", "yes")
+        .set("http-max-redirect-count", 0)
+        .set("duration", timeout)
+        .set("idle-timeout", timeout)
+        .set("output", "user")
+        .raw("as-value")
+        .set("http-method", "post")
+        .set(
+          "http-header-field",
+          "Content-Type:application/dns-message,Accept:application/dns-message",
+        )
+        .raw(`http-data=[:convert "${wire}" from=hex to=raw]`)
+        .build();
+      const command = `:local dohResult [${fetch}]; :put (($dohResult->"status")."|".($dohResult->"code")."|".[:convert ($dohResult->"data") to=hex])`;
+      const start = performance.now();
+      let reply: string;
+      try {
+        reply = // Keep the WRITE permission gate for outbound traffic. This fileless request
+          // needs the one-shot channel timeout and must not stall a Safe Mode session.
+          (
+            await executeMikrotikCommand(
+              command,
+              { ...ctx, risk: "READ" },
+              { maxMs: a.timeout_seconds * 1000 + 2000 },
+            )
+          ).trim();
+      } catch (error) {
+        reply = error instanceof Error ? error.message : "failed";
+      }
+      const elapsed_ms = Math.round(performance.now() - start);
+      const [status, code, data] = reply.split("|");
+      const http_status =
+        Number(status === "finished" ? code : reply.match(/\bstatus (\d{3})\b/i)?.[1]) || null;
+      const fail = (reason: string) =>
+        `Error: ${reason} (elapsed_ms=${elapsed_ms}, http_status=${http_status ?? "unavailable"})`;
+      if (status !== "finished") {
+        if (/certificate|name verification|SSL:|TLS handshake/i.test(reply))
+          return fail("TLS verification failed");
+        if (
+          /timeout|timed out|^(requesting|connecting|downloading|resolving)\|/i.test(reply) ||
+          (!reply && elapsed_ms >= a.timeout_seconds * 1000)
+        )
+          return fail("DoH timeout");
+        return fail("DoH transfer failed or unsupported");
+      }
+      if (!http_status || http_status < 200 || http_status >= 300)
+        return fail("Missing or unsuccessful HTTP status");
+      try {
+        if (
+          !data ||
+          data.length < 24 ||
+          data.length > 131070 ||
+          data.length % 2 ||
+          !/^[a-f0-9]+$/i.test(data)
+        )
+          return fail("Malformed DNS response");
+        const buf = Buffer.from(data, "hex");
+        const packet = dnsPacket.decode(buf);
+        const q = packet.questions?.[0];
+        if (
+          dnsPacket.decode.bytes !== buf.length ||
+          packet.id !== 0 ||
+          !packet.flag_qr ||
+          packet.flag_tc ||
+          buf[2]! & 0x78 ||
+          packet.questions?.length !== 1 ||
+          !q ||
+          q.name.toLowerCase() !== a.name.toLowerCase() ||
+          q.type !== a.type ||
+          q.class !== "IN"
+        )
+          return fail("Malformed or mismatched DNS response");
+        return JSON.stringify({
+          elapsed_ms,
+          http_status,
+          rcode: buf[3]! & 15,
+          answer_count: packet.answers?.length,
+        });
+      } catch {
+        return fail("Malformed DNS response");
+      }
+    },
+  }),
   defineTool({
     name: "test_dns_query",
     title: "Test DNS Resolution From Router",

@@ -202,6 +202,17 @@ afterEach(async () => {
 });
 
 describe("timeout during a step", () => {
+  test("keeps request payloads out of timeout errors and later session status", async () => {
+    const manager = getSafeModeManager("home");
+    await settle(manager.enable());
+    home.hang = "step";
+    const error = await settle(
+      manager.execute('/certificate import file-name=ca.crt passphrase="private-value"'),
+    ).catch(String);
+    expect(error).toContain("did not return a recognized prompt");
+    expect(error).not.toContain("private-value");
+    expect(manager.status()).not.toContain("private-value");
+  });
   test("reads and other devices keep working while the step hangs", async () => {
     home.hang = "step";
     const pending = apply({ commands: [UNSET], confirm: true }).catch(String);

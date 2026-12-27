@@ -308,14 +308,14 @@ export class SafeModeManager {
       this.channel.write(`${command}\r`);
       const { text, timedOut } = await response;
       if (timedOut) {
-        this.closeAfterFailure(`command timeout (${command})`);
+        this.closeAfterFailure("command timeout");
         throw new Error(
-          `Safe Mode command did not return a recognized prompt before the timeout (command: ${command}). ` +
+          `Safe Mode command did not return a recognized prompt before the timeout. ` +
             `Execution may have occurred; do not retry the write blindly. ${SESSION_CLOSED}`,
         );
       }
       if (classifyPrompt(text) !== "safe") {
-        this.closeAfterFailure(`Safe Mode protection lost (${command})`);
+        this.closeAfterFailure("Safe Mode protection lost");
         throw new Error(
           `Safe Mode protection was lost or could not be confirmed. Changes may already be permanent. ${SESSION_CLOSED}`,
         );

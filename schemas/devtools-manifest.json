@@ -951,6 +951,7 @@
         "flush_dns_cache",
         "get_dns_cache_statistics",
         "add_dns_regexp",
+        "test_doh_endpoint",
         "test_dns_query",
         "export_dns_config"
       ]
@@ -7287,6 +7288,14 @@
     },
     {
       "name": "add_dns_regexp",
+      "module": "dns",
+      "group": "Addressing & Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "test_doh_endpoint",
       "module": "dns",
       "group": "Addressing & Routing",
       "noDevice": false,

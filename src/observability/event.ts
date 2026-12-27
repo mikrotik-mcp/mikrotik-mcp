@@ -167,6 +167,7 @@ function auditInputFor(tool: string, args: unknown): unknown {
     return { ...args, data_hex: REDACTED };
   if (tool === "upload_file" && args && typeof args === "object" && "content_base64" in args)
     return { ...args, content_base64: REDACTED };
+  if (tool === "test_doh_endpoint") return { url: REDACTED, name: REDACTED };
   if (tool === "fetch_from_router" && args && typeof args === "object" && "url" in args)
     return { ...args, url: REDACTED };
   return redactContainerInput(tool, args);
@@ -220,7 +221,7 @@ export function auditOutput(tool: string, args: unknown, output: string, isError
     return isError
       ? "File transfer failed. Details omitted from activity history."
       : "File transfer response omitted from activity history.";
-  if (name === "fetch_from_router" && isError)
+  if ((name === "fetch_from_router" || name === "test_doh_endpoint") && isError)
     return "Endpoint check failed. Details omitted from activity history.";
   if (name === "create_client_check")
     return "Client check created. Private invitation omitted from activity history.";

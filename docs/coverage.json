@@ -1,6 +1,6 @@
 {
   "version": "7.21.1",
-  "toolCount": 1463,
+  "toolCount": 1464,
   "moduleCount": 196,
   "dashboardCount": 61,
   "modules": [
@@ -713,6 +713,7 @@
         "flush_dns_cache",
         "get_dns_cache_statistics",
         "add_dns_regexp",
+        "test_doh_endpoint",
         "test_dns_query",
         "export_dns_config"
       ]
