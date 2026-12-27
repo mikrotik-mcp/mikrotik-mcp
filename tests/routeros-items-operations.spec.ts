@@ -327,6 +327,30 @@ test.each(["romon-count", "romon-ping", "mesh-status", "pppoe-count", "w60g-coun
   },
 );
 
+test("RoMON ping and mesh status use only bounded options for one known peer", async () => {
+  const name = "check_local_link_health";
+  const mac = "02:11:22:33:44:55";
+  const request = { action: "romon-ping", mac, count: 5, interval_ms: 5000, size: 64 };
+  const input = { request, authorized_network: true };
+  for (const invalid of [{ count: 6 }, { interval_ms: 9 }, { size: 0 }, { hoplimit: 2 }])
+    await expect(run(name, { ...input, request: { ...request, ...invalid } })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("sent=5 received=5")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("time=1ms");
+  expect(await run(name, input)).toContain("received=5");
+  expect(command).toHaveBeenCalledWith(
+    expect.stringContaining("count=5 size=64 interval=5000ms"),
+    expect.anything(),
+    { maxMs: 28000 },
+  );
+  expect(
+    await run(name, { ...input, request: { action: "mesh-status", id: "*A", mac, hoplimit: 2 } }),
+  ).toContain("time=1ms");
+  expect(command.mock.calls.at(-1)?.[0]).toContain("hoplimit=2 duration=3s");
+});
+
 test("Kid Control till is bounded by the router clock and excludes other duration fields", async () => {
   const action = "/ip/kid-control/pause";
   const till = "2026-12-28 00:30:00";

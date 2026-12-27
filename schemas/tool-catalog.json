@@ -10715,7 +10715,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "On an authorized local network only. Count RoMON responses, PPPoE concentrator responses, WiFi dashboard clients or 60 GHz observations. Check three RoMON pings or mesh status to one known MAC. Returns counts or timing and status fields only, never peer lists. 60 GHz measurement can briefly interrupt the link.",
+      "description": "On an authorized local network only. Count RoMON responses, PPPoE concentrator responses, WiFi dashboard clients or 60 GHz observations. Check up to five RoMON pings (default three) or mesh status to one known MAC. Returns counts or timing and status fields only, never peer lists. 60 GHz measurement can briefly interrupt the link.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -10743,6 +10743,22 @@
                   "mac": {
                     "type": "string",
                     "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+                  },
+                  "count": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5
+                  },
+                  "size": {
+                    "description": "Payload bytes.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1400
+                  },
+                  "interval_ms": {
+                    "type": "integer",
+                    "minimum": 10,
+                    "maximum": 5000
                   }
                 },
                 "required": ["action", "mac"],
@@ -10763,6 +10779,11 @@
                   "mac": {
                     "type": "string",
                     "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+                  },
+                  "hoplimit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 255
                   }
                 },
                 "required": ["action", "id", "mac"],
@@ -57199,7 +57220,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Read 1 to 8 known holding registers on one authorized instrument. Use the instrument register map. Native TCP on port 502 or serial RTU with fixed function 3. No broadcast, arbitrary function, discovery or write. Confirm the transport and exact address range before reading.",
+      "description": "Read 1 to 8 known holding registers on one authorized instrument. Use the instrument register map. Native TCP (default port 502) or serial RTU with fixed function 3. No broadcast, arbitrary function, discovery or write. Confirm the transport and exact address range before reading.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -57212,6 +57233,24 @@
             "type": "string",
             "format": "ipv4",
             "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+          },
+          "port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535,
+            "description": "TCP only. Defaults to 502."
+          },
+          "timeout_ms": {
+            "description": "TCP response timeout in milliseconds.",
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 10000
+          },
+          "rx_switch_offset_us": {
+            "description": "RTU only. Transmit to receive switch offset in microseconds.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
           },
           "unit": {
             "type": "integer",
@@ -57230,7 +57269,7 @@
           },
           "confirm_target": {
             "type": "string",
-            "description": "Repeat transport, IP if TCP, unit, start register and count separated by spaces."
+            "description": "Repeat transport, IP if TCP (append :port for a non-default port), unit, start register and count separated by spaces."
           },
           "reason": {
             "type": "string",

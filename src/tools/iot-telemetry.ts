@@ -460,33 +460,56 @@ export const iotTelemetryTools: ToolModule = [
     title: "Read holding registers on an authorized Modbus instrument",
     annotations: DANGEROUS,
     description:
-      "Read 1 to 8 known holding registers on one authorized instrument. Use the instrument register map. Native TCP on port 502 or serial RTU with fixed function 3. No broadcast, arbitrary function, discovery or write. Confirm the transport and exact address range before reading.",
+      "Read 1 to 8 known holding registers on one authorized instrument. Use the instrument register map. Native TCP (default port 502) or serial RTU with fixed function 3. No broadcast, arbitrary function, discovery or write. Confirm the transport and exact address range before reading.",
     inputSchema: {
       transport: z.enum(["tcp", "rtu"]),
       ip: z.ipv4().optional(),
+      port: portNumber("TCP only. Defaults to 502.").optional(),
+      timeout_ms: z
+        .int()
+        .min(10)
+        .max(10000)
+        .optional()
+        .describe("TCP response timeout in milliseconds."),
+      rx_switch_offset_us: z
+        .int()
+        .nonnegative()
+        .optional()
+        .describe("RTU only. Transmit to receive switch offset in microseconds."),
       unit: z.number().int().min(1).max(247),
       register: z.number().int().min(0).max(65535),
       count: z.number().int().min(1).max(8),
       confirm_target: z
         .string()
         .describe(
-          "Repeat transport, IP if TCP, unit, start register and count separated by spaces.",
+          "Repeat transport, IP if TCP (append :port for a non-default port), unit, start register and count separated by spaces.",
         ),
     },
     async handler(a, ctx) {
       const tcp = a.transport === "tcp";
+      if (
+        tcp
+          ? a.rx_switch_offset_us !== undefined
+          : a.port !== undefined || a.timeout_ms !== undefined
+      )
+        return "Error: port and timeout_ms require TCP. rx_switch_offset_us requires RTU.";
       if (tcp !== (a.ip !== undefined) || a.register + a.count > 65536)
         return "Error: Verify the transport and register range.";
+      const port = a.port ?? 502;
+      const endpoint = port === 502 ? a.ip : `${a.ip}:${port}`;
       if (
         a.confirm_target !==
-        [a.transport, a.ip, a.unit, a.register, a.count].filter((v) => v !== undefined).join(" ")
+        [a.transport, endpoint, a.unit, a.register, a.count]
+          .filter((v) => v !== undefined)
+          .join(" ")
       )
         return "Error: Confirm the exact instrument and registers.";
       const word = (n: number) => n.toString(16).padStart(4, "0").toUpperCase();
       const cmd = tcp
         ? new Cmd("/iot modbus read-holding-registers")
             .set("ip", a.ip)
-            .set("port", 502)
+            .set("port", port)
+            .opt("timeout", a.timeout_ms)
             .set("slave-id", a.unit)
             .set("reg-addr", a.register)
             .set("num-regs", a.count)
@@ -494,8 +517,11 @@ export const iotTelemetryTools: ToolModule = [
         : new Cmd("/iot modbus transceive")
             .set("address", a.unit)
             .set("function", 3)
-            .set("data", word(a.register) + word(a.count));
-      const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 8000 });
+            .set("data", word(a.register) + word(a.count))
+            .opt("rx-switch-offset", a.rx_switch_offset_us);
+      const raw = await executeMikrotikCommand(cmd.build(), ctx, {
+        maxMs: Math.max(8000, (a.timeout_ms ?? 0) + 2000),
+      });
       if (looksLikeError(raw) || !raw.trim() || /status[:=]\s*error/i.test(raw))
         return "Error: No valid holding registers returned.";
       return raw.slice(0, 512);

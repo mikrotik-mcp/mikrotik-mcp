@@ -290,8 +290,19 @@ const linkMac = z.string().regex(/^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$/i);
 const linkCheckInput = {
   request: z.discriminatedUnion("action", [
     z.strictObject({ action: z.literal("romon-count") }),
-    z.strictObject({ action: z.literal("romon-ping"), mac: linkMac }),
-    z.strictObject({ action: z.literal("mesh-status"), id: stableId, mac: linkMac }),
+    z.strictObject({
+      action: z.literal("romon-ping"),
+      mac: linkMac,
+      count: z.int().min(1).max(5).optional(),
+      size: z.int().min(1).max(1400).optional().describe("Payload bytes."),
+      interval_ms: z.int().min(10).max(5000).optional(),
+    }),
+    z.strictObject({
+      action: z.literal("mesh-status"),
+      id: stableId,
+      mac: linkMac,
+      hoplimit: z.int().min(1).max(255).optional(),
+    }),
     z.strictObject({ action: z.literal("pppoe-count"), id: stableId }),
     z.strictObject({ action: z.literal("w60g-count"), id: stableId }),
     z.strictObject({ action: z.literal("wifi-count"), id: stableId }),
@@ -1235,7 +1246,7 @@ export const itemTools: ToolModule = [
     title: "Check local link health using aggregate results",
     annotations: DANGEROUS,
     description:
-      "On an authorized local network only. Count RoMON responses, PPPoE concentrator responses, WiFi dashboard clients or 60 GHz observations. Check three RoMON pings or mesh status to one known MAC. Returns counts or timing and status fields only, never peer lists. 60 GHz measurement can briefly interrupt the link.",
+      "On an authorized local network only. Count RoMON responses, PPPoE concentrator responses, WiFi dashboard clients or 60 GHz observations. Check up to five RoMON pings (default three) or mesh status to one known MAC. Returns counts or timing and status fields only, never peer lists. 60 GHz measurement can briefly interrupt the link.",
     inputSchema: linkCheckInput,
     async handler(input, ctx) {
       const { request: r } = z.object(linkCheckInput).parse(input);
@@ -1258,13 +1269,16 @@ export const itemTools: ToolModule = [
         case "romon-ping":
           cmd = new Cmd("/tool romon ping")
             .set("id", r.mac)
-            .set("count", 3)
+            .set("count", r.count ?? 3)
+            .opt("size", r.size)
+            .opt("interval", r.interval_ms === undefined ? undefined : `${r.interval_ms}ms`)
             .set("proplist", "sent,received,packet-loss,avg-rtt");
           break;
         case "mesh-status":
           cmd = new Cmd("/interface mesh traceroute")
             .set("mesh", r.id)
             .set("address", r.mac)
+            .opt("hoplimit", r.hoplimit)
             .set("duration", "3s")
             .set("proplist", "status,time");
           break;
@@ -1284,7 +1298,11 @@ export const itemTools: ToolModule = [
       const aggregate = r.action.endsWith("-count");
       if (aggregate)
         cmd = new Cmd(`:local sample [${cmd.raw("as-value").build()}]; :put [:len $sample]`);
-      const raw = (await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 10000 })).trim();
+      const maxMs =
+        r.action === "romon-ping"
+          ? Math.max(10000, (r.count ?? 3) * (r.interval_ms ?? 1000) + 3000)
+          : 10000;
+      const raw = (await executeMikrotikCommand(cmd.build(), ctx, { maxMs })).trim();
       if (looksLikeError(raw) || !raw || /(?:[A-F0-9]{2}:){5}[A-F0-9]{2}/i.test(raw))
         return "Error: No suitable link metric.";
       if (aggregate)

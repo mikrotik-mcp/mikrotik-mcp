@@ -12,6 +12,24 @@
       "format": "ipv4",
       "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
     },
+    "port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535,
+      "description": "TCP only. Defaults to 502."
+    },
+    "timeout_ms": {
+      "description": "TCP response timeout in milliseconds.",
+      "type": "integer",
+      "minimum": 10,
+      "maximum": 10000
+    },
+    "rx_switch_offset_us": {
+      "description": "RTU only. Transmit to receive switch offset in microseconds.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
     "unit": {
       "type": "integer",
       "minimum": 1,
@@ -29,7 +47,7 @@
     },
     "confirm_target": {
       "type": "string",
-      "description": "Repeat transport, IP if TCP, unit, start register and count separated by spaces."
+      "description": "Repeat transport, IP if TCP (append :port for a non-default port), unit, start register and count separated by spaces."
     },
     "reason": {
       "type": "string",

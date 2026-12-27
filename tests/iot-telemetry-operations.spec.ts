@@ -98,6 +98,44 @@ test.each(["tcp", "rtu"])(
   },
 );
 
+test("Modbus confirms custom TCP ports and keeps timing parameters on the right transport", async () => {
+  const name = "read_modbus_holding_registers";
+  const tcp = {
+    transport: "tcp",
+    ip: "192.0.2.1",
+    unit: 1,
+    register: 1,
+    count: 2,
+    port: 1502,
+    timeout_ms: 10000,
+    confirm_target: "tcp 192.0.2.1:1502 1 1 2",
+  };
+  const rtu = {
+    transport: "rtu",
+    unit: 1,
+    register: 1,
+    count: 2,
+    rx_switch_offset_us: 0,
+    confirm_target: "rtu 1 1 2",
+  };
+  expect(await run(name, { ...tcp, confirm_target: "tcp 192.0.2.1 1 1 2" })).toMatch(/^Error/);
+  expect(await run(name, { ...tcp, rx_switch_offset_us: 0 })).toMatch(/^Error/);
+  expect(await run(name, { ...rtu, timeout_ms: 1000 })).toMatch(/^Error/);
+  await expect(run(name, { ...tcp, timeout_ms: 10001 })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValue("values: 23,24");
+  expect(await run(name, tcp)).toContain("23,24");
+  expect(command).toHaveBeenCalledWith(
+    "/iot modbus read-holding-registers ip=192.0.2.1 port=1502 timeout=10000 slave-id=1 reg-addr=1 num-regs=2 once",
+    expect.anything(),
+    { maxMs: 12000 },
+  );
+  expect(await run(name, rtu)).toContain("23,24");
+  expect(command.mock.calls.at(-1)?.[0]).toBe(
+    "/iot modbus transceive address=1 function=3 data=00010002 rx-switch-offset=0",
+  );
+});
+
 test("Bluetooth decoding projects numeric values only and omits the original advertisement from audit", async () => {
   const name = "decode_bluetooth_sensor_sample";
   const input = { data_hex: "020106" };
