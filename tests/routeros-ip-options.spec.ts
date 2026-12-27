@@ -130,3 +130,73 @@ test("static DNS supports a regexp without a name and placement by stable ID", a
   expect(issued()).toContain("regexp=example");
   expect(issued()).not.toContain(" name=");
 });
+
+test.each([
+  [{ type: "MX", mx_exchange: "mail.test" }, "type=MX mx-exchange=mail.test"],
+  [{ type: "SRV", srv_target: "sip.test", srv_port: 0 }, "type=SRV srv-port=0 srv-target=sip.test"],
+  [{ type: "SRV", srv_target: "sip.test" }, "type=SRV srv-target=sip.test"],
+  [{ type: "TXT", text: "" }, 'type=TXT text=""'],
+  [{ type: "NXDOMAIN" }, "type=NXDOMAIN"],
+  [{ copy_from: "*B", mx_preference: 0 }, "mx-preference=0"],
+] as const)("static DNS preserves supplied fields %j", async (fields, expected) => {
+  command.mockResolvedValueOnce("*F");
+  const result = await run("add_dns_static", { name: "example.test", ...fields });
+  expect(command.mock.calls[0]?.[0]).toContain(expected);
+  expect(command.mock.calls[1]?.[0]).toContain("where .id=*F");
+  expect(result).toContain("*F");
+});
+
+test("static DNS validates types, payloads, selectors and stable IDs before writing", async () => {
+  for (const fields of [
+    {},
+    { type: "MX" },
+    { type: "SRV", srv_port: 0 },
+    { type: "A", address: "2001:db8::1" },
+    { type: "NXDOMAIN", text: "other" },
+    { regexp: "test", address: "192.0.2.1" },
+  ])
+    expect(await run("add_dns_static", { name: "example.test", ...fields })).toContain("Error:");
+  for (const fields of [{ type: "a" }, { srv_port: 65536 }, { address: "" }, { unset: ["ttl"] }])
+    expect(() => parse("update_dns_static", { entry_id: "*B", ...fields })).toThrow();
+  for (const op of ["get", "remove", "enable", "disable", "update"])
+    expect(() => parse(`${op}_dns_static`, { entry_id: "0,1" })).toThrow();
+  for (const fields of [{ name: "" }, { regexp: "" }, { unset: ["text"], text: "new" }])
+    expect(await run("update_dns_static", { entry_id: "*B", ...fields })).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+});
+
+test("static DNS updates use RouterOS reset values and preserve zero", async () => {
+  await run("update_dns_static", {
+    entry_id: "*B",
+    unset: ["address-list", "forward-to"],
+    disabled: false,
+  });
+  expect(issued()).toContain('numbers=*B forward-to=0.0.0.0 address-list="" disabled=no');
+  await run("update_dns_static", { entry_id: "*A", name: "", regexp: "example", srv_port: 0 });
+  expect(issued()).toContain('numbers=*A name="" regexp=example srv-port=0');
+});
+
+test("static DNS listing requests stable IDs and matches only nonempty patterns", async () => {
+  await run("list_dns_static", { regexp_only: true, disabled_only: true });
+  expect(issued()).toContain('/ip dns static print detail show-ids where disabled=yes regexp~"."');
+});
+
+test("static DNS never reads an ordinal and retains the created ID if verification fails", async () => {
+  const args = { name: "example.test", type: "NXDOMAIN" };
+  command.mockResolvedValueOnce("1");
+  expect(await run("add_dns_static", args)).toContain("no stable ID");
+  expect(command).toHaveBeenCalledTimes(1);
+  command.mockResolvedValueOnce("*F\nwarning").mockRejectedValueOnce(new Error("offline"));
+  expect(await run("add_dns_static", args)).toContain("ID *F. Details unavailable.");
+  expect(command.mock.calls[2]?.[0]).toContain("where .id=*F");
+});
+
+test("static DNS declines an unverified delete and flags a missing update read-back", async () => {
+  command.mockResolvedValueOnce("failure: no response");
+  expect(await run("remove_dns_static", { entry_id: "*E" })).toContain("Nothing removed");
+  expect(command).toHaveBeenCalledTimes(1);
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("no such item");
+  expect(await run("update_dns_static", { entry_id: "*E", comment: "x" })).toContain(
+    "Read-back unavailable",
+  );
+});

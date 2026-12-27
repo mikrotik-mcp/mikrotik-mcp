@@ -21,7 +21,7 @@ test("a device warning mentioning an ID is not a DNS read-back selector", async 
     type: "A",
     address: "192.0.2.1",
   });
-  expect(result).toContain("Failed to add static DNS entry");
+  expect(result).toContain("Error: DNS creation returned no stable ID");
   expect(command).toHaveBeenCalledTimes(1);
 });
 

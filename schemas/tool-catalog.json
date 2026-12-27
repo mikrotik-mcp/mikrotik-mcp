@@ -28061,7 +28061,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates a static DNS record in `/ip dns static` — the local override table that answers DNS queries before upstream resolvers are consulted. Supports A (address), CNAME (cname), MX (mx_preference + mx_exchange), TXT (text), and SRV (srv_priority + srv_weight + srv_port + srv_target) record types; provide exactly one record type's fields per call. A regexp replaces the name for wildcard hostname matching — for a simpler regexp-only interface use add_dns_regexp instead. To inspect existing records use list_dns_static. Returns the created entry's full detail including its `.id`.",
+      "description": "Creates a static DNS record in `/ip dns static` — the local override table that answers DNS queries before upstream resolvers are consulted. Use address for A or AAAA, cname for CNAME, ns for NS, mx_exchange for MX, text for TXT, srv_target for SRV or forward_to for FWD. NXDOMAIN needs no data. MX preference and SRV priority, weight and port may be omitted or set to zero. A regexp replaces the name for wildcard hostname matching — for a simpler regexp-only interface use add_dns_regexp instead. To inspect existing records use list_dns_static. Returns the created entry's full detail including its `.id`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -28070,32 +28070,39 @@
             "type": "string",
             "minLength": 1
           },
-          "copy_from": {
+          "regexp": {
             "type": "string",
-            "pattern": "^\\*[0-9a-fA-F]+$",
-            "description": "Stable .id from a fresh listing"
-          },
-          "place_before": {
-            "type": "string",
-            "pattern": "^\\*[0-9a-fA-F]+$",
-            "description": "Stable .id from a fresh listing"
+            "minLength": 1
           },
           "type": {
-            "description": "Record type, e.g. \"A\", \"AAAA\", \"CNAME\", \"NS\", \"FWD\", \"MX\", \"SRV\", \"TXT\"",
-            "type": "string"
+            "type": "string",
+            "enum": ["A", "AAAA", "CNAME", "NS", "MX", "TXT", "SRV", "FWD", "NXDOMAIN"]
           },
           "address": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "ipv4",
+                "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+              },
+              {
+                "type": "string",
+                "format": "ipv6",
+                "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+              }
+            ]
           },
           "cname": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "ns": {
             "description": "Name server FQDN for an NS-type record",
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "forward_to": {
-            "description": "DNS server to forward to for a FWD-type record",
+            "description": "FWD resolver or forwarder name. An empty string resets the override.",
             "type": "string"
           },
           "match_subdomain": {
@@ -28112,7 +28119,8 @@
             "maximum": 65535
           },
           "mx_exchange": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "text": {
             "type": "string"
@@ -28129,25 +28137,32 @@
           },
           "srv_port": {
             "type": "integer",
-            "minimum": 1,
+            "minimum": 0,
             "maximum": 65535
           },
           "srv_target": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "ttl": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "comment": {
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           },
-          "regexp": {
+          "copy_from": {
             "type": "string",
-            "minLength": 1
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
+          },
+          "place_before": {
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
           }
         }
       }
@@ -28173,7 +28188,8 @@
             "type": "string"
           },
           "type_filter": {
-            "type": "string"
+            "type": "string",
+            "enum": ["A", "AAAA", "CNAME", "NS", "MX", "TXT", "SRV", "FWD", "NXDOMAIN"]
           },
           "disabled_only": {
             "default": false,
@@ -28201,7 +28217,9 @@
         "type": "object",
         "properties": {
           "entry_id": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
           }
         },
         "required": ["entry_id"]
@@ -28216,41 +28234,46 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Modifies fields on an existing static DNS record (`/ip dns static set`) — can update the hostname (name), record-type data (address, cname, mx_preference, mx_exchange, text, srv fields), ttl, comment, disabled state, or regexp pattern. Pass an empty string for a field to clear it (e.g. address=\"\" removes the address field). The `entry_id` is the `.id` from list_dns_static. To activate or deactivate without touching other fields use enable_dns_static or disable_dns_static. Returns the updated entry's full detail.",
+      "description": "Modifies fields on an existing static DNS record (`/ip dns static set`) — can update the hostname (name), record-type data (address, cname, mx_preference, mx_exchange, text, srv fields), ttl, comment, disabled state, or regexp pattern. Clear comment, text, address_list or forward_to with an empty string. To switch between name and regexp, clear one and supply the other together. The `entry_id` is the `.id` from list_dns_static. To activate or deactivate without touching other fields use enable_dns_static or disable_dns_static. Returns the updated entry's full detail.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
-          "unset": {
-            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
-            "type": "array",
-            "items": {
-              "type": "string",
-              "pattern": "^[a-z][a-z0-9_-]*$"
-            }
-          },
-          "entry_id": {
-            "type": "string"
-          },
           "name": {
             "type": "string"
           },
-          "type": {
-            "description": "Record type, e.g. \"A\", \"AAAA\", \"CNAME\", \"NS\", \"FWD\", \"MX\", \"SRV\", \"TXT\"",
+          "regexp": {
             "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["A", "AAAA", "CNAME", "NS", "MX", "TXT", "SRV", "FWD", "NXDOMAIN"]
           },
           "address": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "ipv4",
+                "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+              },
+              {
+                "type": "string",
+                "format": "ipv6",
+                "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+              }
+            ]
           },
           "cname": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "ns": {
             "description": "Name server FQDN for an NS-type record",
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "forward_to": {
-            "description": "DNS server to forward to for a FWD-type record",
+            "description": "FWD resolver or forwarder name. An empty string resets the override.",
             "type": "string"
           },
           "match_subdomain": {
@@ -28267,7 +28290,8 @@
             "maximum": 65535
           },
           "mx_exchange": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "text": {
             "type": "string"
@@ -28284,14 +28308,16 @@
           },
           "srv_port": {
             "type": "integer",
-            "minimum": 1,
+            "minimum": 0,
             "maximum": 65535
           },
           "srv_target": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "ttl": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "comment": {
             "type": "string"
@@ -28299,8 +28325,27 @@
           "disabled": {
             "type": "boolean"
           },
-          "regexp": {
-            "type": "string"
+          "entry_id": {
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
+          },
+          "unset": {
+            "description": "Clear optional data. To clear name or regexp, also provide its replacement.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "address_list",
+                "address-list",
+                "comment",
+                "text",
+                "forward_to",
+                "forward-to",
+                "name",
+                "regexp"
+              ]
+            }
           }
         },
         "required": ["entry_id"]
@@ -28321,7 +28366,9 @@
         "type": "object",
         "properties": {
           "entry_id": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
           }
         },
         "required": ["entry_id"]
@@ -28342,7 +28389,9 @@
         "type": "object",
         "properties": {
           "entry_id": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
           }
         },
         "required": ["entry_id"]
@@ -28363,7 +28412,9 @@
         "type": "object",
         "properties": {
           "entry_id": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
           }
         },
         "required": ["entry_id"]

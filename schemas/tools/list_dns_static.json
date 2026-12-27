@@ -10,7 +10,8 @@
       "type": "string"
     },
     "type_filter": {
-      "type": "string"
+      "type": "string",
+      "enum": ["A", "AAAA", "CNAME", "NS", "MX", "TXT", "SRV", "FWD", "NXDOMAIN"]
     },
     "disabled_only": {
       "default": false,

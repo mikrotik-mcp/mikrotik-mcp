@@ -211,7 +211,8 @@ const cases = moduleCatalog.flatMap((module) => {
     if (tool.name === "update_igmp_proxy_mfc") args.disabled = true;
     if (tool.name === "add_bfd_configuration") args.interfaces = "ether1";
     if (tool.name === "create_ipv6_pool") args.prefix = "2001:db8::/48";
-    if (tool.name === "add_dns_static") args.name = "router.test";
+    if (tool.name === "add_dns_static")
+      Object.assign(args, { name: "router.test", address: "192.0.2.1" });
     return [
       {
         name: tool.name,
@@ -291,7 +292,18 @@ test.each(cases)(
 );
 
 const optionalCases = cases.flatMap(({ tool, menu }) => {
-  const args = tool.inputSchema && argsWithOptionalSettings(tool.inputSchema);
+  const args =
+    tool.name === "add_dns_static" || tool.name === "update_dns_static"
+      ? (z.object(tool.inputSchema!).parse({
+          entry_id: "*A",
+          name: "router.test",
+          type: "MX",
+          mx_exchange: "mail.test",
+          mx_preference: 0,
+          ttl: "1h",
+          disabled: true,
+        }) as Record<string, unknown>)
+      : tool.inputSchema && argsWithOptionalSettings(tool.inputSchema);
   if (args && (tool.name === "add_dot1x_server" || tool.name === "update_dot1x_server"))
     delete args.reauth_timeout; // RouterOS accepts either legacy timeout or the 7.25 period, not both.
   if (args) {

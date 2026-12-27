@@ -1,8 +1,6 @@
 /** DNS server, static records, cache, and regexp — `/ip dns`. */
 import * as dnsPacket from "dns-packet";
-import { isRouterOS6 } from "../core/routeros-v6";
-import { parseItemId } from "./_resolve-rule-id";
-import { portNumber, unsetProperties } from "../core/schema";
+import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { dnsResolveCommand } from "../core/dns-resolve";
@@ -10,174 +8,154 @@ import type { ToolContext } from "../core/context";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import {
-  yesno,
+  extractCreatedId,
+  readBackUnavailable,
   whereClause,
   quoteValue,
   looksLikeError,
   isEmpty,
   Cmd,
-  unsetFragments,
   quoted,
 } from "../core/routeros";
 
 import { rowId } from "./_row-operation";
 
-interface AddDnsStaticArgs {
-  copy_from?: string;
-  place_before?: string;
-  name?: string;
-  type?: string;
-  address?: string;
-  cname?: string;
-  ns?: string;
-  forward_to?: string;
-  match_subdomain?: boolean;
-  address_list?: string;
-  mx_preference?: number;
-  mx_exchange?: string;
-  text?: string;
-  srv_priority?: number;
-  srv_weight?: number;
-  srv_port?: number;
-  srv_target?: string;
-  ttl?: string;
-  comment?: string;
-  disabled?: boolean;
-  regexp?: string;
+const recordType = z.enum(["A", "AAAA", "CNAME", "NS", "MX", "TXT", "SRV", "FWD", "NXDOMAIN"]);
+const dnsNumber = z.number().int().min(0).max(65535).optional();
+const recordFields = {
+  name: z.string().trim().optional(),
+  regexp: z.string().optional(),
+  type: recordType.optional(),
+  address: z.union([z.ipv4(), z.ipv6()]).optional(),
+  cname: z.string().min(1).optional(),
+  ns: z.string().min(1).optional().describe("Name server FQDN for an NS-type record"),
+  forward_to: z
+    .string()
+    .optional()
+    .describe("FWD resolver or forwarder name. An empty string resets the override."),
+  match_subdomain: z.boolean().optional().describe("Also match all subdomains of name/regexp"),
+  address_list: z
+    .string()
+    .optional()
+    .describe("Add resolved addresses to this firewall address-list"),
+  mx_preference: dnsNumber,
+  mx_exchange: z.string().min(1).optional(),
+  text: z.string().optional(),
+  srv_priority: dnsNumber,
+  srv_weight: dnsNumber,
+  srv_port: dnsNumber,
+  srv_target: z.string().min(1).optional(),
+  ttl: z.string().min(1).optional(),
+  comment: z.string().optional(),
+  disabled: z.boolean().optional(),
+};
+type StaticRecord = z.infer<z.ZodObject<typeof recordFields>>;
+const clearable = z.enum([
+  "address_list",
+  "address-list",
+  "comment",
+  "text",
+  "forward_to",
+  "forward-to",
+  "name",
+  "regexp",
+]);
+
+function recordCommand(cmd: Cmd, record: StaticRecord) {
+  for (const key of Object.keys(recordFields) as (keyof StaticRecord)[]) {
+    const value = record[key];
+    if (value === undefined) continue;
+    const field = key.replaceAll("_", "-");
+    if (typeof value === "boolean") cmd.bool(field, value);
+    // RouterOS accepts forward-to="" but retains the previous resolver.
+    else cmd.set(field, key === "forward_to" && value === "" ? "0.0.0.0" : value);
+  }
+  return cmd.build();
 }
 
-interface UpdateDnsStaticArgs {
-  entry_id: string;
-  unset?: string[];
-  name?: string;
-  type?: string;
-  address?: string;
-  cname?: string;
-  ns?: string;
-  forward_to?: string;
-  match_subdomain?: boolean;
-  address_list?: string;
-  mx_preference?: number;
-  mx_exchange?: string;
-  text?: string;
-  srv_priority?: number;
-  srv_weight?: number;
-  srv_port?: number;
-  srv_target?: string;
-  ttl?: string;
-  comment?: string;
-  disabled?: boolean;
-  regexp?: string;
+function invalidRecord(a: StaticRecord, creating = false) {
+  if (a.name && a.regexp) return "Error: Provide a DNS name or regexp, not both.";
+  const kinds = new Set([a.type]);
+  if (a.address) kinds.add(a.address.includes(":") ? "AAAA" : "A");
+  if (a.cname !== undefined) kinds.add("CNAME");
+  if (a.ns !== undefined) kinds.add("NS");
+  if (a.forward_to !== undefined) kinds.add("FWD");
+  if (a.mx_exchange !== undefined || a.mx_preference !== undefined) kinds.add("MX");
+  if (a.text !== undefined) kinds.add("TXT");
+  if (
+    a.srv_target !== undefined ||
+    a.srv_priority !== undefined ||
+    a.srv_weight !== undefined ||
+    a.srv_port !== undefined
+  )
+    kinds.add("SRV");
+  kinds.delete(undefined);
+  if (kinds.size > 1) return "Error: Supply data for only one DNS record type.";
+  if (!creating) return;
+  const [type] = kinds;
+  if (!type) return "Error: Supply a DNS record type or record data.";
+  if ((type === "AAAA" || type === "A") && !a.address) return "Error: Supply address.";
+  if (type === "CNAME" && !a.cname) return "Error: Supply cname.";
+  if (type === "NS" && !a.ns) return "Error: Supply ns.";
+  if (type === "MX" && !a.mx_exchange) return "Error: Supply mx_exchange.";
+  if (type === "SRV" && !a.srv_target) return "Error: Supply srv_target.";
 }
 
-async function addDnsStatic(a: AddDnsStaticArgs, ctx: ToolContext): Promise<string> {
+async function addDnsStatic(
+  a: StaticRecord & { copy_from?: string; place_before?: string },
+  ctx: ToolContext,
+): Promise<string> {
   const selector = a.regexp || a.name;
   if (!selector) return "Error: Provide a DNS name or regexp.";
+  const invalid = invalidRecord(a, !a.copy_from);
+  if (invalid) return invalid;
   ctx.info(`Adding static DNS entry: ${selector}`);
-
   const cmd = new Cmd("/ip dns static add")
     .opt("copy-from", a.copy_from)
-    .opt("place-before", a.place_before)
-    .opt("name", a.regexp ? undefined : a.name);
-  cmd.opt("type", a.type);
-  cmd.opt("address", a.address);
-  cmd.opt("cname", a.cname);
-  cmd.opt("ns", a.ns);
-  cmd.opt("forward-to", a.forward_to);
-  cmd.flag("match-subdomain", a.match_subdomain);
-  cmd.opt("address-list", a.address_list);
-  if (a.mx_preference !== undefined && a.mx_exchange) {
-    cmd.set("mx-preference", a.mx_preference).set("mx-exchange", a.mx_exchange);
-  }
-  cmd.opt("text", a.text);
-  if (
-    a.srv_priority !== undefined &&
-    a.srv_weight !== undefined &&
-    a.srv_port !== undefined &&
-    a.srv_target
-  ) {
-    cmd
-      .set("srv-priority", a.srv_priority)
-      .set("srv-weight", a.srv_weight)
-      .set("srv-port", a.srv_port)
-      .set("srv-target", a.srv_target);
-  }
-  cmd.opt("ttl", a.ttl);
-  cmd.opt("comment", a.comment);
-  cmd.flag("disabled", a.disabled);
-  cmd.opt("regexp", a.regexp);
-
-  const result = await executeMikrotikCommand(cmd.build(), ctx);
-
-  if (result.trim()) {
-    const entryId = parseItemId(result);
-    if (entryId) {
-      const details = await executeMikrotikCommand(
-        `/ip dns static print detail where .id=${entryId}`,
-        ctx,
-      );
-      return details.trim()
-        ? `Static DNS entry added successfully:\n\n${details}`
-        : `Static DNS entry added with ID: ${result}`;
-    }
-    return `Failed to add static DNS entry: ${result}`;
-  }
-
+    .opt("place-before", a.place_before);
+  const result = await executeMikrotikCommand(`:put [${recordCommand(cmd, a)}]`, ctx);
+  const id = extractCreatedId(result);
+  if (!id)
+    return looksLikeError(result)
+      ? `Failed to add static DNS entry: ${result}`
+      : "Error: DNS creation returned no stable ID. Check list_dns_static before retrying.";
   const details = await executeMikrotikCommand(
-    `/ip dns static print detail where ${a.regexp ? "regexp" : "name"}=${quoted(selector)}`,
+    new Cmd("/ip dns static print detail where").set(".id", id).build(),
     ctx,
-  );
-  return details.trim()
-    ? `Static DNS entry added successfully:\n\n${details}`
-    : "Static DNS entry addition completed but unable to verify.";
+  ).catch(() => "");
+  if (readBackUnavailable(details))
+    return `Static DNS entry added with ID ${id}. Details unavailable.`;
+  return `Static DNS entry added successfully with ID ${id}:\n\n${details}`;
 }
 
-async function updateDnsStatic(a: UpdateDnsStaticArgs, ctx: ToolContext): Promise<string> {
+async function updateDnsStatic(
+  a: StaticRecord & { entry_id: string; unset?: z.infer<typeof clearable>[] },
+  ctx: ToolContext,
+): Promise<string> {
   ctx.info(`Updating static DNS entry: entry_id=${a.entry_id}`);
-
-  const updates: string[] = unsetFragments(a.unset);
-  if (a.name) updates.push(`name=${quoteValue(a.name)}`);
-  if (a.type !== undefined) updates.push(a.type === "" ? "!type" : `type=${quoteValue(a.type)}`);
-  if (a.address !== undefined)
-    updates.push(a.address === "" ? "!address" : `address=${quoteValue(a.address)}`);
-  if (a.cname !== undefined)
-    updates.push(a.cname === "" ? "!cname" : `cname=${quoteValue(a.cname)}`);
-  if (a.ns !== undefined) updates.push(a.ns === "" ? "!ns" : `ns=${quoteValue(a.ns)}`);
-  if (a.forward_to !== undefined)
-    updates.push(a.forward_to === "" ? "!forward-to" : `forward-to=${quoteValue(a.forward_to)}`);
-  if (a.match_subdomain !== undefined) updates.push(`match-subdomain=${yesno(a.match_subdomain)}`);
-  if (a.address_list !== undefined)
-    updates.push(
-      a.address_list === "" ? "!address-list" : `address-list=${quoteValue(a.address_list)}`,
-    );
-  if (a.mx_preference !== undefined) updates.push(`mx-preference=${quoteValue(a.mx_preference)}`);
-  if (a.mx_exchange !== undefined)
-    updates.push(
-      a.mx_exchange === "" ? "!mx-exchange" : `mx-exchange=${quoteValue(a.mx_exchange)}`,
-    );
-  if (a.text !== undefined) updates.push(a.text === "" ? "!text" : `text=${quoteValue(a.text)}`);
-  if (a.srv_priority !== undefined) updates.push(`srv-priority=${quoteValue(a.srv_priority)}`);
-  if (a.srv_weight !== undefined) updates.push(`srv-weight=${quoteValue(a.srv_weight)}`);
-  if (a.srv_port !== undefined) updates.push(`srv-port=${quoteValue(a.srv_port)}`);
-  if (a.srv_target !== undefined)
-    updates.push(a.srv_target === "" ? "!srv-target" : `srv-target=${quoteValue(a.srv_target)}`);
-  if (a.ttl !== undefined) updates.push(a.ttl === "" ? "!ttl" : `ttl=${quoteValue(a.ttl)}`);
-  if (a.comment !== undefined) updates.push(`comment=${quoteValue(a.comment)}`);
-  if (a.disabled !== undefined) updates.push(`disabled=${yesno(a.disabled)}`);
-  if (a.regexp !== undefined)
-    updates.push(a.regexp === "" ? "!regexp" : `regexp=${quoteValue(a.regexp)}`);
-
-  if (updates.length === 0) return "No updates specified.";
-
-  const cmd = `/ip dns static set ${quoteValue(a.entry_id)} ${updates.join(" ")}`;
+  const { entry_id, unset, ...record } = a;
+  for (const key of unset ?? []) {
+    const field =
+      key === "address-list" ? "address_list" : key === "forward-to" ? "forward_to" : key;
+    if (record[field] !== undefined) return `Error: Cannot set and clear ${field} together.`;
+    record[field] = "";
+  }
+  if (!Object.values(record).some((value) => value !== undefined)) return "No updates specified.";
+  if ((record.name === "" && !record.regexp) || (record.regexp === "" && !record.name))
+    return "Error: Supply the replacement name or regexp in the same update.";
+  const invalid = invalidRecord(record);
+  if (invalid) return invalid;
+  const cmd = recordCommand(new Cmd("/ip dns static set").set("numbers", entry_id), record);
   const result = await executeMikrotikCommand(cmd, ctx);
 
   if (looksLikeError(result)) return `Failed to update static DNS entry: ${result}`;
 
   const details = await executeMikrotikCommand(
-    `/ip dns static print detail where .id=${quoteValue(a.entry_id)}`,
+    new Cmd("/ip dns static print detail where").set(".id", entry_id).build(),
     ctx,
-  );
+  ).catch(() => "");
+  if (readBackUnavailable(details))
+    return `Update sent for DNS entry ${entry_id}. Read-back unavailable. Check list_dns_static before retrying.`;
   return `Static DNS entry updated successfully:\n\n${details}`;
 }
 
@@ -327,41 +305,19 @@ export const dnsTools: ToolModule = [
     annotations: WRITE,
     description:
       "Creates a static DNS record in `/ip dns static` — the local override table that answers " +
-      "DNS queries before upstream resolvers are consulted. Supports A (address), CNAME (cname), " +
-      "MX (mx_preference + mx_exchange), TXT (text), and SRV (srv_priority + srv_weight + " +
-      "srv_port + srv_target) record types; provide exactly one record type's fields per call. " +
+      "DNS queries before upstream resolvers are consulted. Use address for A or AAAA, cname for CNAME, ns for NS, " +
+      "mx_exchange for MX, text for TXT, srv_target for SRV or forward_to for FWD. NXDOMAIN needs no data. " +
+      "MX preference and SRV priority, weight and port may be omitted or set to zero. " +
       "A regexp replaces the name for wildcard hostname matching — for a simpler regexp-only " +
       "interface use add_dns_regexp instead. " +
       "To inspect existing records use list_dns_static. " +
       "Returns the created entry's full detail including its `.id`.",
     inputSchema: {
+      ...recordFields,
       name: z.string().trim().min(1).optional(),
+      regexp: z.string().min(1).optional(),
       copy_from: rowId.optional(),
       place_before: rowId.optional(),
-      type: z
-        .string()
-        .optional()
-        .describe('Record type, e.g. "A", "AAAA", "CNAME", "NS", "FWD", "MX", "SRV", "TXT"'),
-      address: z.string().optional(),
-      cname: z.string().optional(),
-      ns: z.string().optional().describe("Name server FQDN for an NS-type record"),
-      forward_to: z.string().optional().describe("DNS server to forward to for a FWD-type record"),
-      match_subdomain: z.boolean().optional().describe("Also match all subdomains of name/regexp"),
-      address_list: z
-        .string()
-        .optional()
-        .describe("Add resolved addresses to this firewall address-list"),
-      mx_preference: z.number().int().min(0).max(65535).optional(),
-      mx_exchange: z.string().optional(),
-      text: z.string().optional(),
-      srv_priority: z.number().int().min(0).max(65535).optional(),
-      srv_weight: z.number().int().min(0).max(65535).optional(),
-      srv_port: portNumber().optional(),
-      srv_target: z.string().optional(),
-      ttl: z.string().optional(),
-      comment: z.string().optional(),
-      disabled: z.boolean().default(false),
-      regexp: z.string().trim().min(1).optional(),
     },
     handler: addDnsStatic,
   }),
@@ -380,7 +336,7 @@ export const dnsTools: ToolModule = [
     inputSchema: {
       name_filter: z.string().optional(),
       address_filter: z.string().optional(),
-      type_filter: z.string().optional(),
+      type_filter: recordType.optional(),
       disabled_only: z.boolean().default(false),
       regexp_only: z.boolean().default(false),
     },
@@ -392,10 +348,11 @@ export const dnsTools: ToolModule = [
       if (a.address_filter) filters.push(`address~${quoted(a.address_filter)}`);
       if (a.type_filter) filters.push(`type=${quoted(a.type_filter)}`);
       if (a.disabled_only) filters.push("disabled=yes");
-      if (a.regexp_only) filters.push('regexp!=""');
+      if (a.regexp_only) filters.push('regexp~"."');
 
+      const read = `/ip dns static print detail show-ids${whereClause(filters)}`;
       const result = await executeMikrotikCommand(
-        `/ip dns static print${whereClause(filters)}`,
+        (await isRouterOS6(ctx)) ? legacyPrint(read) : read,
         ctx,
       );
       return isEmpty(result)
@@ -414,7 +371,7 @@ export const dnsTools: ToolModule = [
       "The `entry_id` is the `.id` returned by list_dns_static. " +
       "For a table of all records (or to search by name/address/type) use list_dns_static. " +
       "Returns the full detail output for the specified entry, or a not-found message.",
-    inputSchema: { entry_id: z.string() },
+    inputSchema: { entry_id: rowId },
     async handler(a, ctx) {
       ctx.info(`Getting static DNS entry details: entry_id=${a.entry_id}`);
       const result = await executeMikrotikCommand(
@@ -434,40 +391,19 @@ export const dnsTools: ToolModule = [
     description:
       "Modifies fields on an existing static DNS record (`/ip dns static set`) — can update the " +
       "hostname (name), record-type data (address, cname, mx_preference, mx_exchange, text, srv " +
-      "fields), ttl, comment, disabled state, or regexp pattern. Pass an empty string for a field " +
-      'to clear it (e.g. address="" removes the address field). ' +
+      "fields), ttl, comment, disabled state, or regexp pattern. Clear comment, text, address_list or forward_to " +
+      "with an empty string. To switch between name and regexp, clear one and supply the other together. " +
       "The `entry_id` is the `.id` from list_dns_static. " +
       "To activate or deactivate without touching other fields use enable_dns_static or " +
       "disable_dns_static. " +
       "Returns the updated entry's full detail.",
     inputSchema: {
-      unset: unsetProperties,
-      entry_id: z.string(),
-      name: z.string().optional(),
-      type: z
-        .string()
+      ...recordFields,
+      entry_id: rowId,
+      unset: z
+        .array(clearable)
         .optional()
-        .describe('Record type, e.g. "A", "AAAA", "CNAME", "NS", "FWD", "MX", "SRV", "TXT"'),
-      address: z.string().optional(),
-      cname: z.string().optional(),
-      ns: z.string().optional().describe("Name server FQDN for an NS-type record"),
-      forward_to: z.string().optional().describe("DNS server to forward to for a FWD-type record"),
-      match_subdomain: z.boolean().optional().describe("Also match all subdomains of name/regexp"),
-      address_list: z
-        .string()
-        .optional()
-        .describe("Add resolved addresses to this firewall address-list"),
-      mx_preference: z.number().int().min(0).max(65535).optional(),
-      mx_exchange: z.string().optional(),
-      text: z.string().optional(),
-      srv_priority: z.number().int().min(0).max(65535).optional(),
-      srv_weight: z.number().int().min(0).max(65535).optional(),
-      srv_port: portNumber().optional(),
-      srv_target: z.string().optional(),
-      ttl: z.string().optional(),
-      comment: z.string().optional(),
-      disabled: z.boolean().optional(),
-      regexp: z.string().optional(),
+        .describe("Clear optional data. To clear name or regexp, also provide its replacement."),
     },
     handler: updateDnsStatic,
   }),
@@ -482,7 +418,7 @@ export const dnsTools: ToolModule = [
       "The `entry_id` is the `.id` from list_dns_static. " +
       "To temporarily suppress a record without deleting it use disable_dns_static. " +
       "Returns confirmation of deletion, or a not-found message if the ID does not exist.",
-    inputSchema: { entry_id: z.string() },
+    inputSchema: { entry_id: rowId },
     async handler(a, ctx) {
       ctx.info(`Removing static DNS entry: entry_id=${a.entry_id}`);
 
@@ -491,9 +427,11 @@ export const dnsTools: ToolModule = [
         ctx,
       );
       if (count.trim() === "0") return `Static DNS entry with ID '${a.entry_id}' not found.`;
+      if (count.trim() !== "1")
+        return "Error: Could not verify a single DNS record. Nothing removed.";
 
       const result = await executeMikrotikCommand(
-        `/ip dns static remove ${quoteValue(a.entry_id)}`,
+        new Cmd("/ip dns static remove").set("numbers", a.entry_id).build(),
         ctx,
       );
       if (looksLikeError(result)) return `Failed to remove static DNS entry: ${result}`;
@@ -513,7 +451,7 @@ export const dnsTools: ToolModule = [
       "To suppress a record temporarily use disable_dns_static. " +
       "To permanently delete use remove_dns_static. " +
       "Returns the updated entry's full detail.",
-    inputSchema: { entry_id: z.string() },
+    inputSchema: { entry_id: rowId },
     handler: (a, ctx) => updateDnsStatic({ entry_id: a.entry_id, disabled: false }, ctx),
   }),
 
@@ -528,7 +466,7 @@ export const dnsTools: ToolModule = [
       "To re-activate use enable_dns_static. " +
       "To permanently delete use remove_dns_static. " +
       "Returns the updated entry's full detail.",
-    inputSchema: { entry_id: z.string() },
+    inputSchema: { entry_id: rowId },
     handler: (a, ctx) => updateDnsStatic({ entry_id: a.entry_id, disabled: true }, ctx),
   }),
 

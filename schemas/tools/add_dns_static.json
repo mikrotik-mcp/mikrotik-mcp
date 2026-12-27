@@ -7,32 +7,39 @@
       "type": "string",
       "minLength": 1
     },
-    "copy_from": {
+    "regexp": {
       "type": "string",
-      "pattern": "^\\*[0-9a-fA-F]+$",
-      "description": "Stable .id from a fresh listing"
-    },
-    "place_before": {
-      "type": "string",
-      "pattern": "^\\*[0-9a-fA-F]+$",
-      "description": "Stable .id from a fresh listing"
+      "minLength": 1
     },
     "type": {
-      "description": "Record type, e.g. \"A\", \"AAAA\", \"CNAME\", \"NS\", \"FWD\", \"MX\", \"SRV\", \"TXT\"",
-      "type": "string"
+      "type": "string",
+      "enum": ["A", "AAAA", "CNAME", "NS", "MX", "TXT", "SRV", "FWD", "NXDOMAIN"]
     },
     "address": {
-      "type": "string"
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "ipv4",
+          "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+        },
+        {
+          "type": "string",
+          "format": "ipv6",
+          "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+        }
+      ]
     },
     "cname": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "ns": {
       "description": "Name server FQDN for an NS-type record",
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "forward_to": {
-      "description": "DNS server to forward to for a FWD-type record",
+      "description": "FWD resolver or forwarder name. An empty string resets the override.",
       "type": "string"
     },
     "match_subdomain": {
@@ -49,7 +56,8 @@
       "maximum": 65535
     },
     "mx_exchange": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "text": {
       "type": "string"
@@ -66,25 +74,32 @@
     },
     "srv_port": {
       "type": "integer",
-      "minimum": 1,
+      "minimum": 0,
       "maximum": 65535
     },
     "srv_target": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "ttl": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "comment": {
       "type": "string"
     },
     "disabled": {
-      "default": false,
       "type": "boolean"
     },
-    "regexp": {
+    "copy_from": {
       "type": "string",
-      "minLength": 1
+      "pattern": "^\\*[0-9a-fA-F]+$",
+      "description": "Stable .id from a fresh listing"
+    },
+    "place_before": {
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$",
+      "description": "Stable .id from a fresh listing"
     }
   }
 }

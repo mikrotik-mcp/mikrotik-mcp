@@ -95,7 +95,7 @@ describe("DNS handlers", () => {
       mx_exchange: "mx.example",
     });
     expect(command.mock.calls[0][0]).toBe(
-      "/ip dns static add name=mail.example type=MX mx-preference=10 mx-exchange=mx.example",
+      ":put [/ip dns static add name=mail.example type=MX mx-preference=10 mx-exchange=mx.example]",
     );
     expect(command.mock.calls[1][0]).toBe("/ip dns static print detail where .id=*C");
     expect(result).toContain("added successfully");
@@ -105,10 +105,10 @@ describe("DNS handlers", () => {
     command.mockResolvedValueOnce("").mockResolvedValueOnce("0 name=example.test ttl=1h");
     const result = await invoke(dnsTools, "update_dns_static", {
       entry_id: "*D",
-      address: "",
+      address_list: "",
       ttl: "1h",
     });
-    expect(command.mock.calls[0][0]).toBe("/ip dns static set *D !address ttl=1h");
+    expect(command.mock.calls[0][0]).toBe('/ip dns static set numbers=*D address-list="" ttl=1h');
     expect(command.mock.calls[1][0]).toBe("/ip dns static print detail where .id=*D");
     expect(result).toContain("updated successfully");
   });
@@ -121,9 +121,7 @@ describe("DNS handlers", () => {
   });
 
   test("DNS read reports a missing static record", async () => {
-    expect(await invoke(dnsTools, "get_dns_static", { name: "missing.example" })).toContain(
-      "not found",
-    );
+    expect(await invoke(dnsTools, "get_dns_static", { entry_id: "*E" })).toContain("not found");
     expect(command).toHaveBeenCalledTimes(1);
     expect(command.mock.calls[0][0]).toContain("/ip dns static print detail");
   });
