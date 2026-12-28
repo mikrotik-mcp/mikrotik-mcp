@@ -1,6 +1,7 @@
 import "./memory-explorer/memory.css";
 import "./memory-explorer/workspace.css";
 import { MemoryExplorer, isExplorerView } from "./memory-explorer/explorer";
+import { DependencyDialog } from "./dependencies";
 import { MemoryJournal } from "./memory-journal";
 import type { SettingsPage } from "./memory-settings";
 import { MemorySettings } from "./memory-settings";
@@ -820,6 +821,7 @@ export function MemoryView({
     <MonitorPanel title="Connections" description="What this entity inherits and links to.">
       {entity ? (
         <div className="flex flex-col gap-3">
+          <DependencyDialog key={entity} entity={entity} refresh={refresh} />
           {relations.length > 0 ? (
             <RelationGraph entity={entity} relations={relations} onSelect={selectEntity} />
           ) : (

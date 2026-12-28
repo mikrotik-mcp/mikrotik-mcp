@@ -11,7 +11,7 @@ import {
   MonitorSwitch,
   Segmented,
 } from "../../components/monitoring-ui";
-import { Field, NumberInput, Select, TextArea, TextInput } from "../../kit";
+import { DateTimePicker, Field, NumberInput, Select, TextArea, TextInput } from "../../kit";
 
 export async function saveMemory<T>(path: string, body: unknown): Promise<T> {
   const result = await postJson<T & { error?: string }>(path, body);
@@ -309,6 +309,60 @@ export function MemoryEditor({
   );
 }
 
+export function DependencyTime({
+  value,
+  onChange,
+  label,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  label: string;
+}) {
+  return (
+    <DateTimePicker
+      label={label}
+      value={value ? new Date(value) : undefined}
+      onChange={(v) => onChange(v?.toISOString() ?? "")}
+      placeholder="Choose time"
+    />
+  );
+}
+
+export function EffectiveFields({
+  at,
+  setAt,
+  refText,
+  setRefText,
+  reason,
+  setReason,
+}: {
+  at: string;
+  setAt: (v: string) => void;
+  refText: string;
+  setRefText: (v: string) => void;
+  reason: string;
+  setReason: (v: string) => void;
+}) {
+  return (
+    <>
+      <Field label="Effective time (local, blank for now)">
+        <DependencyTime label="Effective time" value={at} onChange={setAt} />
+      </Field>
+      <Field label="Change reference">
+        <TextInput
+          placeholder="Ticket or commit"
+          value={refText}
+          maxLength={200}
+          onChange={setRefText}
+        />
+      </Field>
+      <Field label="Reason">
+        <TextInput value={reason} maxLength={1000} onChange={setReason} />
+      </Field>
+    </>
+  );
+}
+
 export function EntityEditor({
   from,
   initialType,
@@ -321,6 +375,9 @@ export function EntityEditor({
   onSaved: (name?: string) => void;
 }) {
   const [name, setName] = useState("");
+  const [at, setAt] = useState(""),
+    [refText, setRefText] = useState(""),
+    [reason, setReason] = useState("");
   const [type, setType] = useState(from ? "depends_on" : (initialType ?? "device"));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -332,7 +389,18 @@ export function EntityEditor({
       const result = await saveMemory<{ count: number }>(
         from ? "/api/memory/relations" : "/api/memory/entities",
         from
-          ? { relations: [{ from, to: name.trim(), relationType: type.trim() }] }
+          ? {
+              relations: [
+                {
+                  from,
+                  to: name.trim(),
+                  relationType: type.trim(),
+                  validFrom: at ? Date.parse(at) : undefined,
+                  changeRef: refText || undefined,
+                  reason: reason || undefined,
+                },
+              ],
+            }
           : { entities: [{ name: name.trim(), entityType: type.trim() }] },
       );
       if (!result.count)
@@ -397,6 +465,7 @@ export function EntityEditor({
             onChange={setName}
           />
         </Field>
+        {from && <EffectiveFields {...{ at, setAt, refText, setRefText, reason, setReason }} />}
         <Field label={from ? "Relation" : "Type"}>
           <TextInput
             label={from ? "Relation" : "Type"}

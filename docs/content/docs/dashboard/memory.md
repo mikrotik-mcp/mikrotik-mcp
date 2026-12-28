@@ -146,6 +146,134 @@ Create an entity, then **Add memory** with one fact, constraint, lesson, prefere
 
 Search entities or knowledge and filter by **Scope**, **Kind** and **Status**. Entity links expose related knowledge. The library displays 24 memories per page and refreshes every 30 seconds while visible. Summary cards open active, review, pinned or archived records.
 
+### Dependency history
+
+Open **Memory → Knowledge library**, select an entity, then choose **Connections → Dependency history**. Enable Memory in Settings first. The timeline works with local SQLite even when the router is offline. Only a **Live RouterOS** drift check connects to a device.
+
+- **Versions** lists inbound and outbound links, newest start first. Each version shows its ID, effective interval, recording times, change references and reasons. Use **At start** to inspect the cutover or **Compare to end** to see what replaced a closed link.
+- **At time** uses a date picker and slider. The diagram shows up to six neighbors from the current page. The list includes all ten rows on that page. Page back for older changes, or enter an earlier date to extend the slider. **Now** refreshes the upper bound.
+- **Compare** shows versions added and removed between two snapshots. A link that both started and ended between those instants appears only in **Versions**. Reopening the same triple gives it a new ID.
+- **Replace** moves an active link to an existing target. **Retire** closes it without a successor. Enter the effective time of the actual change, a ticket or commit, and the reason. Leave the time blank to use the server clock. If another writer replaced the link, reopen history and review the current ID before retrying.
+
+Pick times in the browser's local zone. Version rows use UTC. MCP and HTTP accept nonnegative Unix milliseconds or ISO 8601 timestamps with an explicit zone. Results use Unix milliseconds. Future times, reversed ranges and overlaps of the same directed triple are rejected. Multiple targets for one source and type are allowed.
+
+#### Reproduce a gateway move
+
+Create the endpoints with `memory_create_entities`. The examples use fictional names.
+
+```json
+{
+  "entities": [
+    { "name": "builds", "entityType": "service" },
+    { "name": "ci-04", "entityType": "runner" },
+    { "name": "edge-a", "entityType": "gateway" },
+    { "name": "edge-b", "entityType": "gateway" }
+  ]
+}
+```
+
+Call `memory_create_relations`. Existing links and unknown endpoints are skipped. The **Create relation** form accepts the same optional effective time, change reference and reason.
+
+```json
+{
+  "relations": [
+    {
+      "from": "builds",
+      "relationType": "runs_on",
+      "to": "ci-04",
+      "validFrom": "2025-01-01T00:00:00Z"
+    },
+    {
+      "from": "ci-04",
+      "relationType": "uses_gateway",
+      "to": "edge-a",
+      "validFrom": "2025-01-01T00:00:00Z",
+      "changeRef": "CHG-10"
+    }
+  ]
+}
+```
+
+Call `memory_relation_history` with `{"from":"ci-04","relationType":"uses_gateway","to":"edge-a"}`. Use the active row's actual `id` in place of the example `expectedId` below. Call `memory_replace_relation` once.
+
+```json
+{
+  "from": "ci-04",
+  "relationType": "uses_gateway",
+  "to": "edge-a",
+  "newTo": "edge-b",
+  "expectedId": 2,
+  "effectiveAt": "2025-01-20T14:30:00Z",
+  "changeRef": "CHG-42",
+  "reason": "Runner moved to the build VLAN"
+}
+```
+
+The previous version ends exactly when its replacement starts. A failed insert rolls back both changes and the activity entry. `memory_retire_relation` takes the same fields except `newTo`. Target the active version you intend to end.
+
+| Question                                         | Tool and arguments                                                                                               | Expected result                                  |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Which gateway was in use just before the change? | `memory_graph_as_of` with `{"entityName":"ci-04","relationType":"uses_gateway","at":"2025-01-20T14:29:59Z"}`     | `edge-a`                                         |
+| Which gateway was in use at the cutover?         | The same request with `"at":"2025-01-20T14:30:00Z"`                                                              | `edge-b`                                         |
+| What changed?                                    | `memory_graph_diff` with `{"entityName":"ci-04","before":"2025-01-20T14:00:00Z","after":"2025-01-20T15:00:00Z"}` | Removed `edge-a` and added `edge-b`              |
+| Why did the old link end?                        | `memory_relation_history` with `{"to":"edge-a"}`                                                                 | `endChangeRef` and `endReason` identify the move |
+
+History, snapshot and diff accept optional `entityName` (either endpoint), `relationType`, `offset` and `limit` (default 100, maximum 500). Pass the returned `nextOffset` until it is null. History also supports directed `from` and `to` filters. A snapshot lists endpoint names on that page and the versions valid at the instant, including the start and excluding the end. Use `memory_as_of` for historical observations. Current graph reads, counts, search and related recall use active links only.
+
+**Time and retention.** `validFrom` and `validTo` describe when the dependency applied. `createdAt` and `closedAt` record when the host learned about it. A backdated correction can change a past snapshot. The graph does not establish what the operator knew then. On first upgrade, the host backs up an existing database beside its file and uses each legacy link's creation time as its earliest known start. Earlier deleted links cannot be reconstructed. `memory_delete_relations` permanently removes an active version without archiving it. Deleting either endpoint also removes its retained relation history. Keep credentials and configuration dumps out of names, reasons and references.
+
+#### Check drift
+
+In **Drift**, choose **Observed target set** and supply every actual target for the selected source and relation type. For example, after checking the runner's own route to the registry, call `memory_reconcile` with this input.
+
+```json
+{
+  "source": "observed",
+  "from": "ci-04",
+  "relationType": "uses_gateway",
+  "targets": ["edge-a"],
+  "observedAt": "2025-01-20T15:00:00Z",
+  "evidenceRef": "runner-route-427"
+}
+```
+
+Here the graph expects `edge-b`. The result has `status: "drift"`, `missing: ["edge-b"]` and `unexpected: ["edge-a"]`. The check compares a single outgoing dependency set at the observation time. An empty array asserts confirmed absence. Do not send a partial sample. Target matching is exact and ignores order and duplicates. Use the MCP array for identifiers containing commas.
+
+For a **Live RouterOS** read use `{"source":"routeros","from":"edge-a","relationType":"uses_gateway"}` only if `edge-a` is the configured router key. Select that same device in a multi-device MCP call. Omit `targets` and `observedAt`. Create expected targets with the exact string format below.
+
+| Relation type    | RouterOS scope                                               | Example target                 |
+| ---------------- | ------------------------------------------------------------ | ------------------------------ |
+| `uses_gateway`   | Active main IPv4 default routes, including multiple gateways | `192.0.2.1`                    |
+| `routes_via`     | Active main IPv4 routes, static and dynamic                  | `192.0.2.0/24 via ether1`      |
+| `bridge_pvid`    | Enabled bridge ports and their configured PVID               | `ether3=40`                    |
+| `wireguard_peer` | Enabled peer interfaces and public keys                      | `wg1=PUBLIC_KEY`               |
+| `dhcp_lease`     | Bound DHCPv4 leases, preferring active addresses             | `AA:BB:CC:DD:EE:FF=192.0.2.50` |
+
+**Check drift** runs once. **Check every minute while open** reads immediately and repeats 60 seconds after each check finishes. Leaving the tab, closing the dialog, changing the probe or pressing **Stop monitoring** stops further polling. No background job is installed. No check edits Memory or the router. A failed connection, unparseable or empty result, missing fields or oversized set gives an error or `unknown`. Compare at most 500 targets. A router's default route alone cannot verify the path of a separate runner, policy routing, a VLAN trunk or peer reachability.
+
+#### Investigate build regressions
+
+Select the runner, open **Build timings** and enter measurements from two comparable CI runs, or send the paired durations to `memory_analyze_build`. CI can call the tool directly. No CI credentials are required.
+
+```json
+{
+  "runner": "ci-04",
+  "before": "2025-01-20T14:00:00Z",
+  "after": "2025-01-20T15:00:00Z",
+  "baselineRef": "build-426",
+  "buildRef": "build-427",
+  "stages": [
+    { "name": "Download", "kind": "network", "beforeMs": 12000, "afterMs": 85000 },
+    { "name": "Compile", "kind": "compute", "beforeMs": 42000, "afterMs": 43000 },
+    { "name": "Tests", "kind": "other", "beforeMs": 28000, "afterMs": 27000 }
+  ]
+}
+```
+
+The download increased by 73,000 ms and the recorded gateway changed. Check the actual route, registry response times and cache hits. A slower compilation alone gives no direct evidence of a gateway issue. The tool sorts up to 100 unique paired stages by signed duration change. Any increase counts, including noise. Missing gateway evidence yields `gatewayChanged: null`. Stage durations may overlap, so their sum cannot establish total build time.
+
+**Dashboard API.** Send JSON via POST under `/api/memory/dependencies/` using the same arguments as the corresponding MCP tool. Paths are `history`, `snapshot`, `diff`, `retire`, `replace`, `reconcile` and `analyze`. The dashboard uses `from` as the live device key. Invalid inputs return 400, stale active versions return 409 and disabled Memory returns 503. See the [Memory tool reference](/docs/reference/memory) for schemas.
+
 ### Review and revise
 
 Open a card to inspect evidence, stable key, verification/expiry dates and revision history. **Edit memory** saves a revision. **Archive memory** removes it from recall while keeping history; **Restore memory** reactivates it.

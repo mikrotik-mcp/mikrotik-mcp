@@ -11,18 +11,48 @@
         "properties": {
           "from": {
             "type": "string",
-            "description": "Source entity name"
-          },
-          "to": {
-            "type": "string",
-            "description": "Target entity name"
+            "minLength": 1,
+            "maxLength": 200
           },
           "relationType": {
             "type": "string",
-            "description": "Relation type in active voice (e.g. 'manages', 'connects_to', 'depends_on')"
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "to": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "changeRef": {
+            "description": "Ticket, commit or configuration change ID",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "validFrom": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 8640000000000000
+              },
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              }
+            ],
+            "description": "Unix milliseconds or ISO 8601 with timezone"
           }
         },
-        "required": ["from", "to", "relationType"]
+        "required": ["from", "relationType", "to"],
+        "additionalProperties": false
       },
       "description": "Relations to create"
     }

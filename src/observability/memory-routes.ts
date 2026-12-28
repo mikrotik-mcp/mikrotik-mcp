@@ -1,4 +1,15 @@
 /** Knowledge memory API. Shared validation and store logic also serve the MCP tools. */
+import {
+  NewRelation,
+  Retire,
+  Replace,
+  History,
+  GraphAt,
+  GraphDiff,
+  RelationError,
+} from "../memory/temporal";
+import { Reconcile, BuildAnalysis, reconcile, analyzeBuild } from "../memory/dependency-evidence";
+import { createContext } from "../core/context";
 import { z } from "zod";
 import { getConfig, setConfig } from "../core/runtime";
 import { getConfigSource } from "../config";
@@ -156,6 +167,34 @@ export async function memoryRoutes(req: Request, url: URL): Promise<Response | n
         ),
       );
     // Compatibility endpoints for existing clients, including Raycast.
+    if (req.method === "POST" && p.startsWith("/api/memory/dependencies/")) {
+      const graph = store.dependencies;
+      const data = await body(req);
+      switch (p.slice("/api/memory/dependencies/".length)) {
+        case "retire":
+          return json(graph.change(Retire.parse(data)));
+        case "replace":
+          return json(graph.change(Replace.parse(data)));
+        case "history":
+          return json(graph.history(History.parse(data)));
+        case "snapshot":
+          return json(graph.snapshot(GraphAt.parse(data)));
+        case "diff":
+          return json(graph.diff(GraphDiff.parse(data)));
+        case "analyze":
+          return json(analyzeBuild(graph, BuildAnalysis.parse(data)));
+        case "reconcile": {
+          const check = Reconcile.parse(data);
+          return json(
+            await reconcile(
+              graph,
+              check,
+              check.source === "routeros" ? createContext(undefined, check.from) : undefined,
+            ),
+          );
+        }
+      }
+    }
     if (p === "/api/memory/graph" && req.method === "GET") return json(store.readGraph());
     if (p === "/api/memory/stats" && req.method === "GET") return json(store.stats());
     if (p === "/api/memory/search" && req.method === "GET")
@@ -205,7 +244,7 @@ export async function memoryRoutes(req: Request, url: URL): Promise<Response | n
     }
     if (p === "/api/memory/relations" && (req.method === "POST" || req.method === "DELETE")) {
       const data = z
-        .object({ relations: list(relation) })
+        .object({ relations: list(req.method === "POST" ? NewRelation : relation) })
         .strict()
         .parse(await body(req));
       if (req.method === "DELETE") return json({ removed: store.deleteRelations(data.relations) });
@@ -239,6 +278,8 @@ export async function memoryRoutes(req: Request, url: URL): Promise<Response | n
     }
     return json({ error: "Unknown memory endpoint or method" }, 404);
   } catch (error) {
+    if (error instanceof RelationError)
+      return json({ error: error.message }, error.message.includes("changed since") ? 409 : 400);
     if (error instanceof z.ZodError)
       return json(
         { error: error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") },

@@ -2054,3 +2054,46 @@ test("embedding assignments preview the enabled collection and leave the other p
     engine: { ...engine, toolProfile: "mini", allowCloudTools: false },
   });
 });
+
+test("dependency timeline opens past edges, protects retirement with the version and leaves live reads opt-in", async () => {
+  vi.useFakeTimers();
+  await render();
+  await click(
+    [...host.querySelectorAll<HTMLElement>(".memory-subject")].find((el) =>
+      el.querySelector("small")?.textContent?.startsWith("router ·"),
+    )!,
+  );
+  const relation = {
+    id: 8,
+    from: "edge",
+    to: "uplink",
+    relationType: "uses_gateway",
+    validFrom: 100,
+    createdAt: 200,
+    validTo: null,
+    closedAt: null,
+  };
+  vi.mocked(postJson).mockResolvedValue({ relations: [relation], nextOffset: null });
+  await click(button("Dependency history"));
+  await act(async () => vi.advanceTimersByTime(180));
+  expect(document.body.textContent).toContain("edge → uses_gateway → uplink");
+  await click(button("At start"));
+  await act(async () => vi.advanceTimersByTime(180));
+  expect(postJson).toHaveBeenCalledWith(
+    "/api/memory/dependencies/snapshot",
+    expect.objectContaining({ at: 100, entityName: "edge" }),
+  );
+  expect(document.querySelector('[aria-label="Dependency timeline"]')).toBeTruthy();
+  await click(button("Versions"));
+  await act(async () => vi.advanceTimersByTime(180));
+  await click(button("Retire"));
+  await click(button("Retire relation"));
+  expect(postJson).toHaveBeenCalledWith(
+    "/api/memory/dependencies/retire",
+    expect.objectContaining({ expectedId: 8, from: "edge", to: "uplink" }),
+  );
+  await click(button("Drift"));
+  expect(vi.mocked(postJson).mock.calls.filter(([p]) => p.includes("reconcile"))).toHaveLength(0);
+  await click(button("Build timings"));
+  expect(document.body.textContent).toContain("Enter measured CI durations");
+});

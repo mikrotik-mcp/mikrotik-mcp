@@ -1,6 +1,6 @@
 {
   "version": "7.21.2",
-  "toolCount": 1486,
+  "toolCount": 1493,
   "moduleCount": 197,
   "dashboardCount": 61,
   "modules": [
@@ -2274,6 +2274,13 @@
         "memory_as_of",
         "memory_history",
         "memory_create_entities",
+        "memory_retire_relation",
+        "memory_replace_relation",
+        "memory_relation_history",
+        "memory_graph_as_of",
+        "memory_graph_diff",
+        "memory_reconcile",
+        "memory_analyze_build",
         "memory_create_relations",
         "memory_add_observations",
         "memory_delete_entities",

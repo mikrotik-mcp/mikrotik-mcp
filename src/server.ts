@@ -169,7 +169,11 @@ task so context is never lost between conversations:
      subjects, \`memory_remember\` for facts about existing ones, and
      \`memory_create_relations\` to link them (e.g. router --provides_dhcp_for-->
      subnet). Every device you touch is auto-added as an entity, so attach
-     observations to it by name.
+     observations to it by name. When dependencies move, use \`memory_replace_relation\`
+     or \`memory_retire_relation\` with the effective time and change reference.
+     Inspect \`memory_graph_as_of\` and \`memory_graph_diff\` for past dependencies.
+     Verify routes with \`memory_reconcile\` and compare measured CI stages using
+     \`memory_analyze_build\` before attributing a slowdown to a gateway.
   3. Use stable keys for mutable facts (e.g. wan.provider), explicit sources,
      realistic confidence and expiry for transient knowledge. Save lessons and
      constraints as their own kinds. Never store passwords, keys or tokens.

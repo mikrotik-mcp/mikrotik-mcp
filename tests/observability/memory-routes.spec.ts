@@ -4,8 +4,10 @@ import { setConfig, getConfig } from "../../src/core/runtime";
 import { memoryRoutes } from "../../src/observability/memory-routes";
 import { getMemoryStore, installMemoryStore } from "../../src/memory/accessor";
 import { openMemoryStore } from "../../src/memory/store";
+import { executeMikrotikCommand } from "../../src/core/connector";
 import { atomicWrite } from "../../src/config-write";
 
+vi.mock("../../src/core/connector", () => ({ executeMikrotikCommand: vi.fn() }));
 vi.mock("../../src/memory/accessor", () => ({
   getMemoryStore: vi.fn(),
   installMemoryStore: vi.fn(),
@@ -14,6 +16,7 @@ vi.mock("../../src/memory/accessor", () => ({
 vi.mock("../../src/memory/store", () => ({ openMemoryStore: vi.fn() }));
 vi.mock("../../src/config-write", () => ({ atomicWrite: vi.fn(), serializeConfig: () => "{}" }));
 const store = {
+  dependencies: { targets: vi.fn(() => ["192.0.2.1"]) },
   facts: vi.fn(() => ({ items: [], total: 0 })),
   remember: vi.fn(() => ({ id: 1 })),
   revise: vi.fn(() => ({ id: 1 })),
@@ -147,4 +150,38 @@ test("broken storage does not hide settings and unchanged settings never replace
   expect(openMemoryStore).not.toHaveBeenCalled();
   expect(installMemoryStore).not.toHaveBeenCalled();
   expect(atomicWrite).not.toHaveBeenCalled();
+});
+
+test("live dependency checks bind to the exact device, project fixed read fields and fail closed", async () => {
+  const path = "dependencies/reconcile";
+  const check = { source: "routeros", from: "test", relationType: "uses_gateway" };
+  for (const data of [
+    { ...check, from: "unknown" },
+    { ...check, targets: [] },
+    { ...check, relationType: "constructor" },
+    { ...check, relationType: "uses_gateway; /system reboot" },
+  ]) {
+    expect((await request(path, data)).status).toBe(400);
+  }
+  expect(executeMikrotikCommand).not.toHaveBeenCalled();
+  vi.mocked(executeMikrotikCommand).mockResolvedValueOnce(
+    "0 As dst-address=0.0.0.0/0 gateway=192.0.2.1 routing-table=main",
+  );
+  expect(await (await request(path, check)).json()).toMatchObject({
+    status: "match",
+    expected: ["192.0.2.1"],
+  });
+  expect(executeMikrotikCommand).toHaveBeenCalledWith(
+    expect.stringMatching(/^\/ip route print .*active=yes routing-table=main$/),
+    expect.objectContaining({ device: "test" }),
+    expect.anything(),
+  );
+  vi.mocked(executeMikrotikCommand).mockResolvedValueOnce("failure: no permission");
+  expect(
+    await (await request(path, { ...check, relationType: "wireguard_peer" })).json(),
+  ).toMatchObject({ status: "unknown" });
+  expect(vi.mocked(executeMikrotikCommand).mock.calls.at(-1)?.[0]).toContain(
+    "proplist=interface,public-key",
+  );
+  expect(store.dependencies.targets).toHaveBeenCalledTimes(1);
 });

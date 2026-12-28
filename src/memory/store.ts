@@ -16,6 +16,7 @@ import type { Candidate } from "./indexer";
 import { settings } from "../embeddings/runtime";
 import type { z } from "zod";
 import type { Database } from "bun:sqlite";
+import { Dependencies, migrateRelations } from "./temporal";
 import type { Entity, KnowledgeGraph, MemoryActivity, MemoryStats, Relation } from "./types";
 import { factSubject, questionTerms } from "./insight";
 import {
@@ -53,6 +54,7 @@ import type {
 // ── Store interface ──────────────────────────────────────────────────────────
 
 export interface MemoryStore {
+  readonly dependencies: Dependencies;
   readonly index: MemoryIndex;
   readonly journal: Journal;
   readonly insights: MemoryInsights;
@@ -60,7 +62,7 @@ export interface MemoryStore {
   createEntities(
     entities: { name: string; entityType: string; observations?: string[] }[],
   ): Entity[];
-  createRelations(relations: { from: string; to: string; relationType: string }[]): Relation[];
+  createRelations(relations: Parameters<Dependencies["create"]>[0]): Relation[];
   addObservations(
     entries: { entityName: string; contents: string[] }[],
   ): { entityName: string; added: string[] }[];
@@ -207,6 +209,7 @@ class SqliteMemoryStore implements MemoryStore {
   readonly index: MemoryIndex;
   readonly journal: Journal;
   readonly insights: MemoryInsights;
+  readonly dependencies: Dependencies;
   private lastActivityPrune = 0;
 
   constructor(db: Database, encoder?: ConstructorParameters<typeof MemoryIndex>[1]) {
@@ -217,6 +220,7 @@ class SqliteMemoryStore implements MemoryStore {
     db.run("PRAGMA foreign_keys = ON");
     for (const stmt of SCHEMA_STATEMENTS) db.run(stmt);
     this.migrateKnowledge();
+    this.dependencies = new Dependencies(db, this.logActivity.bind(this));
     this.index = new MemoryIndex(db, encoder);
     this.journal = new Journal(db, this);
     this.insights = new MemoryInsights(db, this);
@@ -226,6 +230,7 @@ class SqliteMemoryStore implements MemoryStore {
   private migrateKnowledge(): void {
     this.db
       .transaction(() => {
+        migrateRelations(this.db);
         const columns = this.db.query("PRAGMA table_info(observations)").all() as {
           name: string;
         }[];
@@ -449,46 +454,8 @@ class SqliteMemoryStore implements MemoryStore {
 
   // ── Relation CRUD ────────────────────────────────────────────────────────
 
-  createRelations(relations: { from: string; to: string; relationType: string }[]): Relation[] {
-    const now = Date.now();
-    const created: Relation[] = [];
-    const insert = this.db.query(
-      "INSERT OR IGNORE INTO relations (from_entity, to_entity, relation_type, created_at) VALUES ($from, $to, $type, $ts)",
-    );
-
-    for (const r of relations) {
-      // Verify both endpoints exist
-      const fromExists = this.db
-        .query("SELECT 1 FROM entities WHERE name = $name")
-        .get({ $name: r.from });
-      const toExists = this.db
-        .query("SELECT 1 FROM entities WHERE name = $name")
-        .get({ $name: r.to });
-      if (!fromExists || !toExists) continue;
-
-      const res = insert.run({
-        $from: r.from,
-        $to: r.to,
-        $type: r.relationType,
-        $ts: now,
-      });
-      if (Number(res.changes ?? 0) > 0) {
-        created.push({
-          from: r.from,
-          to: r.to,
-          relationType: r.relationType,
-          createdAt: now,
-        });
-      }
-    }
-    if (created.length > 0) {
-      this.logActivity(
-        "create_relation",
-        created.map((r) => `${r.from} -[${r.relationType}]-> ${r.to}`).join(", "),
-        { count: created.length },
-      );
-    }
-    return created;
+  createRelations(relations: Parameters<Dependencies["create"]>[0]): Relation[] {
+    return this.dependencies.create(relations);
   }
 
   deleteRelations(relations: { from: string; to: string; relationType: string }[]): number {
@@ -1431,9 +1398,12 @@ export async function openMemoryStore(
     const legacy = !columns.some((c) => c.name === "revision");
     const scoped = db.query("SELECT 1 FROM sqlite_master WHERE name = 'memory_scopes'").get();
     const modern = db.query("SELECT 1 FROM sqlite_master WHERE name='embedding_generations'").get();
-    if (existed && columns.length && (legacy || !scoped || !modern)) {
+    const temporal = db
+      .query("SELECT 1 FROM pragma_table_info('relations') WHERE name='valid_from'")
+      .get();
+    if (existed && columns.length && (legacy || !scoped || !modern || !temporal)) {
       // Serialize includes committed WAL pages; copying only the .db file would not.
-      const backupPath = `${path}.pre-${legacy ? "knowledge" : !scoped ? "shared-memory" : "embeddings"}-${Date.now()}.bak`;
+      const backupPath = `${path}.pre-${legacy ? "knowledge" : !scoped ? "shared-memory" : !modern ? "embeddings" : "relations"}-${Date.now()}.bak`;
       writeFileSync(backupPath, db.serialize(), { mode: 0o600, flag: "wx" });
       // A portable backup must not require a writable WAL/shm companion to open.
       const backup = new Database(backupPath);

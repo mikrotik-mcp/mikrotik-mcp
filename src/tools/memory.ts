@@ -2,12 +2,14 @@
  * Knowledge Graph Memory — persistent entity/relation/observation store.
  *
  * MCP tools that let the AI build and query a structured knowledge graph
- * that survives across sessions. No device connection required — all data lives
+ * that survives across sessions. Only explicit live gateway reconciliation reads a router. Data lives
  * in a local SQLite database (default `~/.mikrotik-mcp/memory.db`).
  *
  * The store is opened lazily on first access via the shared accessor; tool
  * activity is auto-recorded by `src/memory/auto-record.ts`.
  */
+import { NewRelation, Retire, Replace, History, GraphAt, GraphDiff } from "../memory/temporal";
+import { Reconcile, BuildAnalysis, reconcile, analyzeBuild } from "../memory/dependency-evidence";
 import { z } from "zod";
 import { DESTRUCTIVE, READ, WRITE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -447,6 +449,97 @@ export const memoryTools: ToolModule = [
   }),
 
   memoryTool({
+    name: "memory_retire_relation",
+    title: "Retire a Dependency",
+    annotations: WRITE,
+    noDevice: true,
+    description:
+      "End an active relation at effectiveAt and retain its history. Use expectedId to reject stale edits. No router changes.",
+    inputSchema: Retire.shape,
+    async handler(args) {
+      const graph = (await getMemoryStore()).dependencies;
+      return evidenceResult(graph.change(args));
+    },
+  }),
+  memoryTool({
+    name: "memory_replace_relation",
+    title: "Replace a Dependency",
+    annotations: WRITE,
+    noDevice: true,
+    description:
+      "Atomically retire an edge and link its source to newTo at the same instant. Supply a change reference and expectedId from history. No router changes.",
+    inputSchema: Replace.shape,
+    async handler(args) {
+      const graph = (await getMemoryStore()).dependencies;
+      return evidenceResult(graph.change(args));
+    },
+  }),
+  memoryTool({
+    name: "memory_relation_history",
+    title: "Read Dependency History",
+    annotations: READ,
+    noDevice: true,
+    description:
+      "Page through active and retired versions, newest validity start first. Filter by either endpoint with entityName or a directed triple. Times are Unix milliseconds.",
+    inputSchema: History.shape,
+    async handler(args) {
+      const graph = (await getMemoryStore()).dependencies;
+      return evidenceResult(graph.history(args));
+    },
+  }),
+  memoryTool({
+    name: "memory_graph_as_of",
+    title: "Read Historical Dependency Graph",
+    annotations: READ,
+    noDevice: true,
+    description:
+      "Read the dependency edges valid at a past instant, including the start and excluding the end. Entities are endpoint names on this page. Use memory_as_of separately for observations.",
+    inputSchema: GraphAt.shape,
+    async handler(args) {
+      const graph = (await getMemoryStore()).dependencies;
+      return evidenceResult(graph.snapshot(args));
+    },
+  }),
+  memoryTool({
+    name: "memory_graph_diff",
+    title: "Compare Dependency Graphs",
+    annotations: READ,
+    noDevice: true,
+    description:
+      "Compare relation versions active at two instants. Returns added and removed versions. Use memory_relation_history for intermediate changes.",
+    inputSchema: GraphDiff.shape,
+    async handler(args) {
+      const graph = (await getMemoryStore()).dependencies;
+      return evidenceResult(graph.diff(args));
+    },
+  }),
+  defineTool({
+    name: "memory_reconcile",
+    title: "Check Dependency Drift",
+    annotations: READ,
+
+    description:
+      "Compare all expected targets of one source and type with a complete observed set, or select routeros for a live read. Types: uses_gateway (main IPv4 default), routes_via (active main IPv4), bridge_pvid, wireguard_peer and dhcp_lease. Never repairs or writes.",
+    inputSchema: Reconcile.shape,
+    async handler(args, ctx) {
+      const graph = (await getMemoryStore()).dependencies;
+      return evidenceResult(await reconcile(graph, args, ctx));
+    },
+  }),
+  memoryTool({
+    name: "memory_analyze_build",
+    title: "Analyze Build Stage Regressions",
+    annotations: READ,
+    noDevice: true,
+    description:
+      "Compare measured CI stage durations with recorded uses_gateway targets for the runner at both build times. Provide timings from CI. This checks correlation and cannot establish causation.",
+    inputSchema: BuildAnalysis.shape,
+    async handler(args) {
+      const graph = (await getMemoryStore()).dependencies;
+      return evidenceResult(analyzeBuild(graph, args));
+    },
+  }),
+  memoryTool({
     name: "memory_create_relations",
     title: "Create Knowledge Graph Relations",
     annotations: WRITE,
@@ -456,7 +549,7 @@ export const memoryTools: ToolModule = [
       "'manages', 'connects_to', 'provides_dhcp_for', 'part_of'). Duplicate relations " +
       "are silently skipped.",
     inputSchema: {
-      relations: z.array(RelationInput).min(1).describe("Relations to create"),
+      relations: z.array(NewRelation).min(1).describe("Relations to create"),
     },
     async handler(args) {
       const store = await getMemoryStore();
@@ -547,7 +640,7 @@ export const memoryTools: ToolModule = [
     title: "Delete Knowledge Graph Relations",
     annotations: DESTRUCTIVE,
     description:
-      "Remove specific relations from the knowledge graph. Each relation is identified " +
+      "Permanently remove active edges without archiving. For normal changes use memory_retire_relation or memory_replace_relation. Each relation is identified " +
       "by its (from, to, relationType) triple.",
     inputSchema: {
       relations: z.array(RelationInput).min(1).describe("Relations to delete"),
