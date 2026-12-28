@@ -69660,18 +69660,28 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "List live /system script job instances and their stable .id, owner, script name, policy and start time. Filters by exact script or owner. Does not read script source. Use list_scripts for stored definitions.",
+      "description": "List live /system script job metadata. Combine job_id, exact script name and count_only to check a match in one read without returning source or other jobs. A finished job counts as zero.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
-          "script": {
+          "job_id": {
             "type": "string",
-            "minLength": 1
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
+          },
+          "script": {
+            "description": "Expected script name, matched exactly.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
           },
           "owner": {
             "type": "string",
             "minLength": 1
+          },
+          "count_only": {
+            "type": "boolean"
           }
         }
       }

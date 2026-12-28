@@ -234,12 +234,14 @@ Remove one live RouterOS global variable by exact name. Use list_script_environm
 
 **List Running Script Jobs** · Risk: **read**
 
-List live /system script job instances and their stable .id, owner, script name, policy and start time. Filters by exact script or owner. Does not read script source. Use list_scripts for stored definitions.
+List live /system script job metadata. Combine job_id, exact script name and count_only to check a match in one read without returning source or other jobs. A finished job counts as zero.
 
-| Parameter | Required | Definition                        |
-| --------- | -------- | --------------------------------- |
-| `script`  | No       | `{"type":"string","minLength":1}` |
-| `owner`   | No       | `{"type":"string","minLength":1}` |
+| Parameter    | Required | Definition                                                                               |
+| ------------ | -------- | ---------------------------------------------------------------------------------------- |
+| `job_id`     | No       | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`        |
+| `script`     | No       | Expected script name, matched exactly. `{"type":"string","minLength":1,"maxLength":255}` |
+| `owner`      | No       | `{"type":"string","minLength":1}`                                                        |
+| `count_only` | No       | `{"type":"boolean"}`                                                                     |
 
 ## stop_script_job
 

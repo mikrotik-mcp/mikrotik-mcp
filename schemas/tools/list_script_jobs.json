@@ -3,13 +3,23 @@
   "title": "list_script_jobs",
   "type": "object",
   "properties": {
-    "script": {
+    "job_id": {
       "type": "string",
-      "minLength": 1
+      "pattern": "^\\*[0-9a-fA-F]+$",
+      "description": "Stable .id from a fresh listing"
+    },
+    "script": {
+      "description": "Expected script name, matched exactly.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
     },
     "owner": {
       "type": "string",
       "minLength": 1
+    },
+    "count_only": {
+      "type": "boolean"
     }
   }
 }

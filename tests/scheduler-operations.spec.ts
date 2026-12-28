@@ -26,6 +26,22 @@ test("distinguishes empty job lists from router errors", async () => {
   expect(await run("list_script_jobs")).toContain("Error:");
 });
 
+test("checks one job and expected script in one count, including after it exits", async () => {
+  const input = { job_id: "*F", owner: "admin", script: "daily check", count_only: true };
+  command.mockResolvedValueOnce("1\r\n").mockResolvedValueOnce("0").mockResolvedValueOnce("2");
+  expect(await run("list_script_jobs", input)).toBe("1");
+  expect(command).toHaveBeenCalledTimes(1);
+  expect(command.mock.lastCall?.[0]).toBe(
+    '/system script job print count-only where .id=*F and script="daily check" and owner=admin',
+  );
+  expect(await run("list_script_jobs", input)).toBe("0");
+  expect(await run("list_script_jobs", input)).toContain("Error:");
+  await expect(run("list_script_jobs", { job_id: "1" })).rejects.toThrow();
+  command.mockResolvedValueOnce("");
+  expect(await run("list_script_jobs", { job_id: "*F" })).toContain("No running");
+  expect(command.mock.lastCall?.[0]).toContain("where .id=");
+});
+
 test("stops a job by stable ID and verifies it disappeared", async () => {
   await expect(run("stop_script_job", { job_id: "0" })).rejects.toThrow();
   command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("0");

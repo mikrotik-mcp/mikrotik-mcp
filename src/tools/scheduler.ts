@@ -755,22 +755,42 @@ export const schedulerTools: ToolModule = [
     title: "List Running Script Jobs",
     annotations: READ,
     description:
-      "List live /system script job instances and their stable .id, owner, script name, policy and start time. Filters by exact script or owner. Does not read script source. Use list_scripts for stored definitions.",
-    inputSchema: { script: z.string().min(1).optional(), owner: z.string().min(1).optional() },
+      "List live /system script job metadata. Combine job_id, exact script name and count_only to check a match in one read without returning source or other jobs. A finished job counts as zero.",
+    inputSchema: {
+      job_id: rowId.optional(),
+      script: z
+        .string()
+        .min(1)
+        .max(255)
+        .optional()
+        .describe("Expected script name, matched exactly."),
+      owner: z.string().min(1).optional(),
+      count_only: z.boolean().optional(),
+    },
     async handler(a, ctx) {
-      const query = new Cmd("/system script job print as-value");
+      const query = new Cmd("/system script job print").raw(
+        a.count_only ? "count-only" : "as-value",
+      );
       const fields = "script,owner,started,policy";
-      const legacy = await isRouterOS6(ctx);
-      if (!legacy) query.set("proplist", fields);
-      if (a.script || a.owner)
+      const legacy = !a.count_only && (await isRouterOS6(ctx));
+      if (!legacy && !a.count_only) query.set("proplist", fields);
+      if (a.job_id || a.script || a.owner)
         query
           .raw("where")
+          .opt(".id", a.job_id)
+          .raw(a.job_id && (a.script || a.owner) ? "and" : undefined)
           .opt("script", a.script)
           .raw(a.script && a.owner ? "and" : undefined)
           .opt("owner", a.owner);
+      if (a.count_only) {
+        const count = (await executeMikrotikCommand(query.build(), ctx)).trim();
+        return (a.job_id ? /^[01]$/ : /^\d+$/).test(count)
+          ? count
+          : "Error: Failed to count script jobs.";
+      }
       const result = await executeMikrotikCommand(
         legacy
-          ? legacyPrint(query.build(), fields)
+          ? legacyPrint(query.build(), `.id,${fields}`)
           : new Cmd(`:foreach row in=[${query.build()}] do={:put $row}`).build(),
         ctx,
       );
