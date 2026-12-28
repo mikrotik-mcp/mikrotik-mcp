@@ -386,6 +386,7 @@ test.each([
 );
 test("generic add validates selectors and verifies the inserted position in each supported menu", async () => {
   const examples: Record<string, Record<string, string | number | boolean>> = {
+    "/disk/btrfs/transfer": { type: "send", file: "disk1/new.send" },
     "/iot/mqtt/subscriptions": { broker: "lab", topic: "telemetry" },
     "/ip/reverse-proxy": { sni: "copy.example" },
     "/certificate/scep-server": { path: "/scep/copy" },
@@ -419,7 +420,7 @@ test("generic add validates selectors and verifies the inserted position in each
     "/system/ntp/client/servers": { address: "192.0.2.156" },
   };
   for (const [field, total] of [
-    ["copy-from", 130],
+    ["copy-from", 131],
     ["place-before", 21],
   ] as const) {
     const menus = Object.entries(rowAddFields).filter(([, spec]) =>
@@ -468,14 +469,18 @@ test("generic add validates selectors and verifies the inserted position in each
       command.mockClear();
       const lookup = menu === "/disk/btrfs/subvolume" || menu === "/iot/mqtt/subscriptions";
       for (const check of checks) command.mockResolvedValueOnce(check);
+      if (menu === "/disk/btrfs/transfer")
+        command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
       command.mockResolvedValueOnce("1");
       if (lookup) command.mockResolvedValueOnce("0").mockResolvedValueOnce("*E");
       command
         .mockResolvedValueOnce("*F")
         .mockResolvedValueOnce("1")
-        .mockResolvedValueOnce("*F\n*A");
+        .mockResolvedValueOnce(menu === "/disk/btrfs/transfer" ? "done" : "*F\n*A");
       const result = await create("*A");
-      expect(command.mock.calls[checks.length + (lookup ? 2 : 1)]?.[0]).toContain(` ${field}=*A`);
+      expect(
+        command.mock.calls.find(([cmd]) => cmd.startsWith(":put [") && cmd.includes(" add "))?.[0],
+      ).toContain(` ${field}=*A`);
       expect(result).toContain(field === "copy-from" ? "verified *F" : "was applied");
     }
   }
@@ -4427,4 +4432,44 @@ test("serial PPP copies clear omitted credentials, preserve explicit PIN zeros a
   expect(result).not.toContain("testphrase");
   expect(result).toMatch(/^Error:/);
   expect(command.mock.calls[1]?.[0]).toContain("password=testphrase pin=0102");
+});
+
+test("Btrfs local transfers protect destinations and distinguish row creation from a completed stream", async () => {
+  const menu = "/disk/btrfs/transfer";
+  const create = (properties: Record<string, unknown>) =>
+    run("add_routeros_item", { menu, confirm_menu: menu, properties });
+  const send = { type: "send", fs: "pool", "send-subvolumes": "snap", file: "disk1/new.send" };
+  for (const extra of [
+    { file: "../bad" },
+    { file: "setup.npk" },
+    { file: "run.auto.rsc" },
+    { "ssh-address": "192.0.2.1" },
+    { type: "receive" },
+  ]) {
+    expect(await create({ ...send, ...extra })).toMatch(/^Error/);
+  }
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1");
+  expect(await create(send)).toContain("exists");
+  expect(command).toHaveBeenCalledTimes(1);
+  const receive = { type: "receive", fs: "pool", file: "disk1/backup.send" };
+  for (const [status, label] of [
+    ["done", "Transfer completed"],
+    ["ERROR: File exists", "Error: Transfer *B failed"],
+    ["running", "Completion unconfirmed"],
+  ]) {
+    command
+      .mockClear()
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("*B")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce(status);
+    expect(await create(receive)).toContain(label);
+    expect(command.mock.calls[1]?.[0]).toBe(
+      ":put [/disk btrfs transfer add type=receive fs=pool file=disk1/backup.send]",
+    );
+    expect(command.mock.calls[3]?.[0]).toBe(
+      ":put [/disk btrfs transfer get number=*B value-name=status]",
+    );
+  }
 });

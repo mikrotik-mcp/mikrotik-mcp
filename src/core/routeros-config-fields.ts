@@ -2999,7 +2999,8 @@ export const rowAddFields: FieldMap = {
   "/certificate/scep-server/ra": rowSetFields["/certificate/scep-server/ra"]!,
   "/disk/btrfs/subvolume": copyable(rowSetFields["/disk/btrfs/subvolume"]!),
   "/disk/btrfs/transfer": {
-    values: "fs send-parent send-subvolumes ssh-address ssh-port ssh-receive-mount ssh-user type",
+    values:
+      "copy-from file fs send-parent send-subvolumes ssh-address ssh-port ssh-receive-mount ssh-user type",
   },
   "/dude/agent": copyable(rowSetFields["/dude/agent"]!),
   "/dude/device": copyable(rowSetFields["/dude/device"]!),

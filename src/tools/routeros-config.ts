@@ -759,6 +759,59 @@ function applyWifiCreation(
   return appendWifiCredentials(cmd, changes, psk, password, field, modern);
 }
 
+async function addBtrfsTransfer(
+  cmd: Cmd,
+  changes: NonNullable<z.infer<typeof properties>>,
+  ctx: ToolContext,
+) {
+  const path = "/disk btrfs transfer";
+  const { type, file, fs, "copy-from": source } = changes;
+  if (type !== "send" && type !== "receive") return "Error: Select type=send or type=receive.";
+  const copy_from = typeof source === "string" ? source : undefined;
+  if (!copy_from && (typeof fs !== "string" || !fs.trim()))
+    return "Error: Supply the Btrfs filesystem label in fs.";
+  if (type === "send" && !copy_from && !changes["send-subvolumes"])
+    return "Error: Supply snapshot names in send-subvolumes.";
+  if (
+    type === "receive" &&
+    (changes["send-parent"] !== undefined || changes["send-subvolumes"] !== undefined)
+  )
+    return "Error: Receive does not accept send parameters.";
+  if (file !== undefined || copy_from || type === "receive") {
+    if (typeof file !== "string" || !dataPath.safeParse(file).success || reservedFile.test(file))
+      return "Error: Supply a relative data file path.";
+    if (Object.keys(changes).some((key) => key.startsWith("ssh-")))
+      return "Error: File and SSH transfer options cannot be combined.";
+    if (copy_from) {
+      const check = new Cmd(`${path} print count-only where`)
+        .set(".id", copy_from)
+        .raw("and")
+        .set("type", type)
+        .raw('and file!="" and ssh-address="" and ssh-receive-mount="" and ssh-user="" and')
+        .raw(`file!=${quoted(file)}`);
+      if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+        return "Error: Transfer source missing. Select a local transfer in the same direction with a different file.";
+    }
+    const check = new Cmd("/file print count-only where").set("name", file);
+    if (type === "receive") check.raw("and type!=directory and type!=disk");
+    if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== (type === "send" ? "0" : "1"))
+      return type === "send"
+        ? "Error: Destination file exists or is inaccessible."
+        : "Error: Expected one existing source file.";
+  }
+  return addVerifiedRow(path, cmd, ctx, { copy_from }, async (id) => {
+    // A row can exist even when the stream failed.
+    const read = new Cmd(`${path} get`).set("number", id).set("value-name", "status");
+    const status = (
+      await executeMikrotikCommand(`:put [${read.build()}]`, ctx).catch(() => "")
+    ).trim();
+    if (status === "done")
+      return `Created and verified ${id} in /disk/btrfs/transfer. Transfer completed.`;
+    if (/^error\b/i.test(status) || looksLikeError(status))
+      return `Error: Transfer ${id} failed. Inspect its status before retrying.`;
+    return `Transfer row ${id} created. Completion unconfirmed. Check status before retrying.`;
+  });
+}
 const label = z.string().trim().min(1).max(128);
 async function ntpSourceError(
   changes: NonNullable<z.infer<typeof properties>>,
@@ -1421,7 +1474,7 @@ export const routerConfigTools: ToolModule = [
     title: "Create a single RouterOS configuration row",
     annotations: DANGEROUS,
     description:
-      "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Scope active HotSpot walled garden rules with a match condition. When listed in the preview, copy-from and place-before take stable .id strings in properties. Supply a new name for named copies, a distinct /scep/ path for SCEP, a new sni for reverse proxies, a free port/channel pair for consoles and an unused mac-address for VPLS. Review inherited settings and enabled state before confirming. For Btrfs supply fs and name. To snapshot content, use parent. A copy duplicates settings. MQTT subscription copies require broker and topic and clear on-message. Serial PPP copies require a port, start disabled and clear omitted passwords and PINs. L2TP Ethernet copies require a distinct MAC, connect-to and a replacement IPsec secret. HotSpot profile copies omit login/logout scripts and require a replacement for any MAC password. Stage Wi-Fi copies disabled where supported. For OSPF copies use disabled=true and supply the destination interface or virtual link neighbor. Copies can inherit secrets. Use only the separate credential inputs listed in the menu preview. Order is verified after insertion.",
+      "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Scope active HotSpot walled garden rules with a match condition. When listed in the preview, copy-from and place-before take stable .id strings in properties. Supply a new name for named copies, a distinct /scep/ path for SCEP, a new sni for reverse proxies, a free port/channel pair for consoles and an unused mac-address for VPLS. Review inherited settings and enabled state before confirming. For Btrfs subvolumes supply fs and name. Use parent for a snapshot. For a transfer supply type, fs and a relative file path or SSH destination. Send takes send-subvolumes. Transfers start immediately. Copies require a local file, the same direction and a new path. MQTT subscription copies require broker and topic and clear on-message. Serial PPP copies require a port, start disabled and clear omitted passwords and PINs. L2TP Ethernet copies require a distinct MAC, connect-to and a replacement IPsec secret. HotSpot profile copies omit login/logout scripts and require a replacement for any MAC password. Stage Wi-Fi copies disabled where supported. For OSPF copies use disabled=true and supply the destination interface or virtual link neighbor. Copies can inherit secrets. Use only the separate credential inputs listed in the menu preview. Order is verified after insertion.",
     inputSchema: createInput,
     async handler(input, ctx) {
       const {
@@ -1486,6 +1539,7 @@ export const routerConfigTools: ToolModule = [
       const before = changes["place-before"];
       if (source && spec.values?.split(" ").includes("name") && !String(changes.name ?? "").trim())
         return "Error: Supply a new name for the copy.";
+      if (menu === "/disk/btrfs/transfer") return addBtrfsTransfer(cmd, changes, ctx);
       if (menu === "/disk/btrfs/subvolume") {
         if (typeof changes.name !== "string" || !changes.name.trim())
           return "Error: Supply the subvolume name or relative path.";

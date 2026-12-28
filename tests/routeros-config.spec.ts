@@ -595,28 +595,43 @@ test("all creation menus discover their own fields and check the returned stable
     expect(JSON.parse(preview as string).menu).toBe(menu);
     expect(command).not.toHaveBeenCalled();
     const subvolume = menu === "/disk/btrfs/subvolume";
-    const { properties, expected } = subvolume
-      ? { properties: { fs: "data", name: "sub" }, expected: "fs=data name=sub" }
-      : menu === "/ip/hotspot"
-        ? { properties: { interface: "bridge1" }, expected: "interface=bridge1" }
-        : menu === "/system/ntp/client/servers"
-          ? { properties: { address: "192.0.2.1" }, expected: "address=192.0.2.1" }
-          : menu === "/ip/hotspot/walled-garden"
-            ? { properties: { "dst-host": "portal.test" }, expected: "dst-host=portal.test" }
-            : sample(menu, spec);
+    const transfer = menu === "/disk/btrfs/transfer";
+    const { properties, expected } = transfer
+      ? {
+          properties: {
+            type: "send",
+            fs: "data",
+            "send-subvolumes": "sub",
+            file: "disk1/out.send",
+          },
+          expected: "type=send fs=data send-subvolumes=sub file=disk1/out.send",
+        }
+      : subvolume
+        ? { properties: { fs: "data", name: "sub" }, expected: "fs=data name=sub" }
+        : menu === "/ip/hotspot"
+          ? { properties: { interface: "bridge1" }, expected: "interface=bridge1" }
+          : menu === "/system/ntp/client/servers"
+            ? { properties: { address: "192.0.2.1" }, expected: "address=192.0.2.1" }
+            : menu === "/ip/hotspot/walled-garden"
+              ? { properties: { "dst-host": "portal.test" }, expected: "dst-host=portal.test" }
+              : sample(menu, spec);
     expect(cliToolForQuery(`${menu}/add`)).toBe("add_routeros_item");
     const find = "/disk btrfs subvolume find where fs=data and fullname=sub";
     if (subvolume) command.mockResolvedValueOnce("0").mockResolvedValueOnce("*E");
+    if (transfer) command.mockResolvedValueOnce("0");
     command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+    if (transfer) command.mockResolvedValueOnce("done");
     expect(await run("add_routeros_item", { menu, confirm_menu: menu, properties })).toContain(
       "verified *F",
     );
     const path = `/${menu.slice(1).replaceAll("/", " ")}`;
     expect(command.mock.calls.map(([text]) => text)).toEqual([
+      ...(transfer ? ["/file print count-only where name=disk1/out.send"] : []),
       ...(subvolume ? [`:put [:len [${find}]]`] : []),
       `:put [${path} add ${expected}]`,
       ...(subvolume ? [`:put [${find}]`] : []),
       `${path} print count-only where .id=*F`,
+      ...(transfer ? [":put [/disk btrfs transfer get number=*F value-name=status]"] : []),
     ]);
   }
 });
