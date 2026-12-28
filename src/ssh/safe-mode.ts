@@ -19,11 +19,12 @@ import { resolveJump, sshOptionsOf } from "../core/transport";
 /** Matches RouterOS prompts in both normal and safe mode:
  *   [admin@MikroTik] >
  *   [admin@MikroTik] <SAFE>
+ *   [admin@CHR][2] <SAFE>  (background tasks)
  * Older terminals may also append `>` after `<SAFE>`.
  */
 // eslint-disable-next-line regexp/no-super-linear-backtracking
 const PROMPT_RE =
-  /\[[^\r\n\]]+@[^\r\n\]]+\][ \t]+(?:\/[^\r\n<>]*[ \t]*)?(?:<SAFE>(?:[ \t]*>)?|>)[ \t]*$/;
+  /\[[^\r\n\]]+@[^\r\n\]]+\](?:\[\d+\])?[ \t]+(?:\/[^\r\n<>]*[ \t]*)?(?:<SAFE>(?:[ \t]*>)?|>)[ \t]*$/;
 
 /** Strip ANSI/VT escape sequences RouterOS emits on interactive shells. */
 const ANSI_RE =

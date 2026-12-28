@@ -460,3 +460,82 @@ test("Wi-Fi conversion rejects absent, static and changed interfaces before any 
   }
   expect(command.mock.calls.every(([cmd]) => cmd.includes("print as-value"))).toBe(true);
 });
+
+const task = { source: "/system resource print", file_name: "mcp-task-lab.txt" };
+const addTask = (opts: Record<string, unknown> = {}) =>
+  run("add_routeros_task", { ...task, ...opts });
+test("task launch binds the preview, checks file and task conflicts and verifies the returned id", async () => {
+  expect(cliToolForQuery("/task/add")).toBe("add_routeros_task");
+  const { confirm_target, command: cmd } = JSON.parse((await addTask()) as string);
+  expect(cmd).toBe(
+    '/task add source="/system resource print" file-name=mcp-task-lab.txt save-interval=10s max-lines=128 max-size=65536 save-timestamp no-header-paging',
+  );
+  expect(await addTask({ confirm_target, append: true })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1");
+  expect(await addTask({ confirm_target })).toMatch(/^Error/);
+  command.mockResolvedValueOnce("0").mockResolvedValueOnce("*F");
+  expect(await addTask({ confirm_target })).toMatch(/^Error/);
+  expect(command.mock.calls.every(([c]) => !c.includes("task add"))).toBe(true);
+  command.mockClear();
+  command
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce('Executing "/system resource print" in the background.')
+    .mockResolvedValueOnce("*0")
+    .mockResolvedValueOnce("1");
+  expect(JSON.parse((await addTask({ confirm_target })) as string)).toEqual({
+    id: "*0",
+    file_name: task.file_name,
+    started: true,
+    file_present: true,
+  });
+  expect(command).toHaveBeenNthCalledWith(
+    3,
+    `:if (([:len [/file find where name=mcp-task-lab.txt ]]=0) && ([:len [/task find where file-name=mcp-task-lab ]]=0)) do={ ${cmd} } else={ :put "task-conflict" }`,
+    ctx,
+    { taskPty: true, maxMs: 25000 },
+  );
+  expect(command.mock.calls[3]?.[0]).toContain(
+    'file-name=mcp-task-lab and source="/system resource print"',
+  );
+});
+test("task append needs a matching file and validates the acknowledgement and unique task", async () => {
+  const options = {
+    append: true,
+    save_interval: "1h",
+    save_timestamp: false,
+    no_header_paging: false,
+    max_lines: 4096,
+    max_size: 16384,
+  };
+  const { command: cmd, confirm_target } = JSON.parse((await addTask(options)) as string);
+  expect(cmd).toMatch(/max-lines=4096 max-size=16384 append$/);
+  for (const [ack, id] of [
+    ["missing values (5)", ""],
+    ['Executing "/system resource print" in the background.', "*1;*2"],
+  ]) {
+    command
+      .mockReset()
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(ack)
+      .mockResolvedValueOnce(id);
+    expect(await addTask({ ...options, confirm_target })).toMatch(/^Error/);
+    expect(command.mock.calls.filter(([c]) => c.includes(cmd))).toHaveLength(1);
+  }
+});
+test("task options reject scripts, paths and unsupported buffer or autosave limits", async () => {
+  for (const bad of [
+    { source: "/system clock print; /quit" },
+    { file_name: "mcp-task-../lab.txt" },
+    { save_interval: "9s" },
+    { save_interval: "1h1s" },
+    { max_lines: 63 },
+    { max_lines: 4097 },
+    { max_size: 16383 },
+  ]) {
+    await expect(addTask(bad)).rejects.toThrow();
+  }
+  expect(command).not.toHaveBeenCalled();
+});

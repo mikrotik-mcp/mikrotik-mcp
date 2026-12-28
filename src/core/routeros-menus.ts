@@ -107,7 +107,8 @@ export const inventoryFields = {
   "/routing/rule":
     "action,chain,dst-address,interface,min-prefix,realm,routing-mark,src-address,table,vrf",
   "/port": "name,device,channels,used-by,inactive,baud-rate,line-state",
-  "/task": "name,task-id,terminated,current,autosave,user",
+  // RouterOS mirrors the raw command in name, including any embedded secrets.
+  "/task": "task-id,terminated,current,autosave,user,file-name,save-interval,append",
   "/lcd/interface": "interface,timeout,max-speed,disabled,displayed,default-wireless",
   "/lcd/interface/pages": "interfaces",
   "/cmr/alert":

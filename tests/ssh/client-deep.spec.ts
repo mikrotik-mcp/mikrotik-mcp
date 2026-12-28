@@ -186,3 +186,27 @@ test("missing private key aborts before opening a channel", async () => {
   expect(await c.connect()).toBe(false);
   expect(c.lastError).toContain("key");
 });
+
+test("task PTY closes after a split background acknowledgement without interrupting the task", async () => {
+  const client = new MikroTikSSHClient({ host: "up.invalid", username: "test" });
+  expect(await client.connect()).toBe(true);
+  const channel = Object.assign(new EventEmitter(), {
+    stderr: new EventEmitter(),
+    signal: vi.fn(),
+    close: vi.fn(),
+  });
+  const exec = vi.fn(
+    (_text: string, _opts: unknown, cb: (error: undefined, channel: EventEmitter) => void) =>
+      cb(undefined, channel),
+  );
+  Object.assign(state.made[0]!, { exec });
+  const response = client.run("/task add source=test", { taskPty: true, maxMs: 25000 });
+  channel.emit("data", Buffer.from("Executing test in the back"));
+  expect(channel.close).not.toHaveBeenCalled();
+  channel.emit("data", Buffer.from("ground."));
+  await expect(response).resolves.toContain("in the background.");
+  expect(exec.mock.calls[0]?.[1]).toMatchObject({ pty: { term: "dumb" } });
+  expect(channel.close).toHaveBeenCalledOnce();
+  expect(channel.signal).not.toHaveBeenCalled();
+  client.disconnect();
+});

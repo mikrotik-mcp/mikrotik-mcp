@@ -104,7 +104,7 @@ async function runOnce(
   // which is what keeps Safe Mode SSH-only. Reads may run here in parallel.
   // A continuous read owns its channel until the last viewer leaves.
   if (opts?.follow && isMacTelnetDevice(dc)) throw new Error("Live logs require SSH.");
-  if (!ctx?.sshOnly && !opts?.follow && isRestDevice(dc)) {
+  if (!ctx?.sshOnly && !opts?.follow && !opts?.taskPty && isRestDevice(dc)) {
     const out = await tryRest(command, dc, name, ctx);
     if (out !== null) return out;
   }
@@ -178,6 +178,15 @@ export async function executeMikrotikCommand(
 ): Promise<string> {
   const deviceName = resolveDeviceName(ctx.device);
   const safe = getSafeModeManager(deviceName);
+
+  if (opts?.taskPty) {
+    if (isMacTelnetDevice(getDevice(deviceName)))
+      throw new Error("Background tasks require /task add over SSH.");
+    if (safe.isActive || safe.requiresRecovery)
+      throw new Error(
+        "Task files cannot be rolled back. Resolve Safe Mode before starting a task.",
+      );
+  }
 
   // Transport/connection failures throw here and propagate to the registry,
   // which turns them into a proper `isError` tool result. Device-reported

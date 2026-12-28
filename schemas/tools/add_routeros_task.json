@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "add_routeros_task",
+  "type": "object",
+  "properties": {
+    "source": {
+      "type": "string",
+      "enum": [
+        "/system resource print",
+        "/system resource cpu print",
+        "/system health print",
+        "/system clock print",
+        "/system identity print"
+      ]
+    },
+    "file_name": {
+      "type": "string",
+      "pattern": "^mcp-task-[A-Za-z0-9_-]{1,48}\\.txt$",
+      "description": "Router-local mcp-task-<label>.txt. Use a new name unless explicitly appending."
+    },
+    "append": {
+      "default": false,
+      "type": "boolean"
+    },
+    "save_interval": {
+      "default": "10s",
+      "type": "string",
+      "maxLength": 20
+    },
+    "max_lines": {
+      "default": 128,
+      "type": "integer",
+      "minimum": 64,
+      "maximum": 4096
+    },
+    "max_size": {
+      "default": 65536,
+      "description": "File limit in bytes. This tool caps it at 1 MiB.",
+      "type": "integer",
+      "minimum": 16384,
+      "maximum": 1048576
+    },
+    "save_timestamp": {
+      "default": true,
+      "type": "boolean"
+    },
+    "no_header_paging": {
+      "default": true,
+      "type": "boolean"
+    },
+    "confirm_target": {
+      "description": "Repeat the exact device and command confirmation from the preview.",
+      "type": "string"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+    }
+  },
+  "required": ["source", "file_name", "reason"]
+}

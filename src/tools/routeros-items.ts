@@ -686,7 +686,105 @@ async function pairCmr(r: PairRequest, confirmation: string | undefined, ctx: To
   }
 }
 
+const taskInput = {
+  source: z.enum([
+    "/system resource print",
+    "/system resource cpu print",
+    "/system health print",
+    "/system clock print",
+    "/system identity print",
+  ]),
+  file_name: z
+    .string()
+    .regex(/^mcp-task-[A-Za-z0-9_-]{1,48}\.txt$/)
+    .describe("Router-local mcp-task-<label>.txt. Use a new name unless explicitly appending."),
+  append: z.boolean().default(false),
+  save_interval: z
+    .string()
+    .max(20)
+    .refine((v) => {
+      const seconds = routerOSDurationSeconds(v);
+      return !v.includes(".") && seconds !== null && seconds >= 10 && seconds <= 3600;
+    }, "Use 10s through 1h in whole seconds.")
+    .default("10s"),
+  max_lines: z.int().min(64).max(4096).default(128),
+  max_size: z
+    .int()
+    .min(16384)
+    .max(1048576)
+    .default(65536)
+    .describe("File limit in bytes. This tool caps it at 1 MiB."),
+  save_timestamp: z.boolean().default(true),
+  no_header_paging: z.boolean().default(true),
+  confirm_target: z
+    .string()
+    .optional()
+    .describe("Repeat the exact device and command confirmation from the preview."),
+};
+
 export const itemTools: ToolModule = [
+  defineTool({
+    name: "add_routeros_task",
+    title: "Save a background RouterOS status snapshot",
+    annotations: DANGEROUS,
+    description:
+      "Start /task add over SSH with one fixed, finite status command and save its output to a router file. No arbitrary scripts or terminal switching. Files persist after logout. Use a unique file name. Append requires an existing task file and can rotate it at max_size. Omit confirm_target to preview. Unavailable in Safe Mode. Check the file separately for the command result.",
+    inputSchema: taskInput,
+    async handler(input, ctx) {
+      const a = z.object(taskInput).parse(input);
+      const cmd = new Cmd("/task add")
+        .set("source", a.source)
+        .set("file-name", a.file_name)
+        .set("save-interval", a.save_interval)
+        .set("max-lines", a.max_lines)
+        .set("max-size", a.max_size)
+        .switch("append", a.append || undefined)
+        .switch("save-timestamp", a.save_timestamp || undefined)
+        .switch("no-header-paging", a.no_header_paging || undefined)
+        .build();
+      const confirmation = JSON.stringify([ctx.device ?? "default", cmd]);
+      if (a.confirm_target === undefined)
+        return JSON.stringify({ command: cmd, confirm_target: confirmation });
+      if (a.confirm_target !== confirmation)
+        return "Error: Confirm the exact task preview for this device.";
+      // RouterOS stores file-name without .txt and keeps completed tasks briefly.
+      const filename = a.file_name.slice(0, -4);
+      const check = new Cmd("/file print count-only where").set("name", a.file_name).build();
+      if ((await executeMikrotikCommand(check, ctx)).trim() !== (a.append ? "1" : "0"))
+        return "Error: Expected a new output file, or one existing file for append.";
+      const find = new Cmd(":put [/task find where").set("file-name", filename).raw("]").build();
+      if ((await executeMikrotikCommand(find, ctx)).trim())
+        return "Error: Cannot verify an unused task name. Inspect /task or choose another name.";
+      // PTY startup can take several seconds. Recheck both names at execution time.
+      const guarded = new Cmd(":if (([:len [/file find where")
+        .set("name", a.file_name)
+        .raw(a.append ? "]]=1)" : "]]=0)")
+        .raw("&& ([:len [/task find where")
+        .set("file-name", filename)
+        .raw("]]=0)) do={")
+        .raw(cmd)
+        .raw('} else={ :put "task-conflict" }')
+        .build();
+      const output = await executeMikrotikCommand(guarded, ctx, { taskPty: true, maxMs: 25000 });
+      if (!output.includes(`Executing "${a.source}" in the background.`))
+        return "Error: Could not confirm task launch. Inspect /task and the output file before retrying.";
+      const match = new Cmd(":put [/task find where")
+        .set("file-name", filename)
+        .raw("and")
+        .set("source", a.source)
+        .raw("]")
+        .build();
+      const id = (await executeMikrotikCommand(match, ctx)).trim();
+      if (!stableId.safeParse(id).success)
+        return "Error: Task launch acknowledged but no unique task verified. Inspect the file before retrying.";
+      return JSON.stringify({
+        id,
+        file_name: a.file_name,
+        started: true,
+        file_present: (await executeMikrotikCommand(check, ctx)).trim() === "1",
+      });
+    },
+  }),
   defineTool({
     name: "manage_cmr_operation",
     title: "Pair CMR peers, edit a layout or maintain a CMR device",

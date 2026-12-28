@@ -5,6 +5,7 @@ description: "Operate on explicitly supported RouterOS tables using stable devic
 
 ## Tools
 
+- [Save a background RouterOS status snapshot](#add_routeros_task)
 - [Pair CMR peers, edit a layout or maintain a CMR device](#manage_cmr_operation)
 - [Read a RouterOS dashboard or CMR device list](#read_routeros_dashboard)
 - [Check for an app or container update](#check_routeros_image_update)
@@ -26,6 +27,25 @@ description: "Operate on explicitly supported RouterOS tables using stable devic
 - [Confirm a hardware, variable or HotSpot row operation](#apply_routeros_row_operation)
 - [Check SNMPv3 health or send a fixed test notification](#check_snmp_health)
 - [Check local link health using aggregate results](#check_local_link_health)
+
+## add_routeros_task
+
+**Save a background RouterOS status snapshot** · Risk: **dangerous**
+
+Start /task add over SSH with one fixed, finite status command and save its output to a router file. No arbitrary scripts or terminal switching. Files persist after logout. Use a unique file name. Append requires an existing task file and can rotate it at max_size. Omit confirm_target to preview. Unavailable in Safe Mode. Check the file separately for the command result.
+
+| Parameter          | Required | Definition                                                                                                                                                                        |
+| ------------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `source`           | Yes      | `{"type":"string","enum":["/system resource print","/system resource cpu print","/system health print","/system clock print","/system identity print"]}`                          |
+| `file_name`        | Yes      | Router-local mcp-task-<label>.txt. Use a new name unless explicitly appending. `{"type":"string","pattern":"^mcp-task-[A-Za-z0-9_-]{1,48}\\.txt$"}`                               |
+| `append`           | No       | `{"default":false,"type":"boolean"}`                                                                                                                                              |
+| `save_interval`    | No       | `{"default":"10s","type":"string","maxLength":20}`                                                                                                                                |
+| `max_lines`        | No       | `{"default":128,"type":"integer","minimum":64,"maximum":4096}`                                                                                                                    |
+| `max_size`         | No       | File limit in bytes. This tool caps it at 1 MiB. `{"default":65536,"type":"integer","minimum":16384,"maximum":1048576}`                                                           |
+| `save_timestamp`   | No       | `{"default":true,"type":"boolean"}`                                                                                                                                               |
+| `no_header_paging` | No       | `{"default":true,"type":"boolean"}`                                                                                                                                               |
+| `confirm_target`   | No       | Repeat the exact device and command confirmation from the preview. `{"type":"string"}`                                                                                            |
+| `reason`           | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## manage_cmr_operation
 

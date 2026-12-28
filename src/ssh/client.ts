@@ -103,6 +103,8 @@ export function decodeOutput(data: Buffer): string {
 
 /** Options for one command. `onData` and `signal` serve a live terminal. */
 export interface RunOptions {
+  /** /task add needs a dedicated PTY and redraws its prompt instead of exiting. */
+  taskPty?: boolean;
   /** A continuous read must supply both a consumer and a cancellation signal. */
   follow?: boolean;
   /** Stop the command after this long and return what it printed. */
@@ -559,6 +561,7 @@ export class MikroTikSSHClient {
             );
           }, RUN_HARD_TIMEOUT_MS);
         }
+        let taskTail = "";
         channel
           .on("error", (error: Error) =>
             fail(new Error(`SSH channel error: ${error.message}. ${uncertain}`)),
@@ -589,6 +592,14 @@ export class MikroTikSSHClient {
           .on("data", (d: Buffer) => {
             if (settled) return;
             if (!following) stdout.push(d);
+            if (opts.taskPty) {
+              taskTail = (taskTail + d.toString("utf8")).slice(-1024);
+              if (taskTail.includes(" in the background.")) {
+                finish();
+                channel.close();
+                return;
+              }
+            }
             if (live) opts.onData?.(live.decode(d, { stream: true }));
             armIdle();
           })
@@ -615,7 +626,9 @@ export class MikroTikSSHClient {
       if (opts.signal?.aborted) return onAbort();
       opts.signal?.addEventListener("abort", onAbort, { once: true });
       try {
-        connection.exec(command, onChannel);
+        if (opts.taskPty)
+          connection.exec(command, { pty: { term: "dumb", cols: 220, rows: 50 } }, onChannel);
+        else connection.exec(command, onChannel);
       } catch (error) {
         fail(error instanceof Error ? error : new Error(String(error)));
       }

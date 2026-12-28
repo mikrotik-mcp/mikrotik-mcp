@@ -462,3 +462,10 @@ describe("unexpected session drop — no false success", () => {
     expect(mgr.status()).toMatch(/NOT active/i);
   });
 });
+
+test("background-task counters are part of the RouterOS prompt", () => {
+  expect(classifyPrompt("[admin@CHR][1] <SAFE> ")).toBe("safe");
+  expect(classifyPrompt("[admin@CHR][12] /system/resource> ")).toBe("released");
+  expect(classifyPrompt("[admin@CHR][task] > ")).toBe("unknown");
+  expect(classifyPrompt("[admin@CHR][2] <SAFE> /task print")).toBe("unknown");
+});
