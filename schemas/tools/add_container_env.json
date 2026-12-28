@@ -13,6 +13,13 @@
     },
     "value": {
       "type": "string"
+    },
+    "comment": {
+      "description": "Public comment. Do not include the value.",
+      "type": "string"
+    },
+    "disabled": {
+      "type": "boolean"
     }
   },
   "required": ["list", "key", "value"]

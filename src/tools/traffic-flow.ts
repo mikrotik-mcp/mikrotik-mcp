@@ -253,6 +253,7 @@ export const trafficFlowTools: ToolModule = [
       "`dst_address` continuously, so point it somewhere you control. " +
       "Start the local receiver first with start_flow_collector, or the exports go nowhere.",
     inputSchema: {
+      disabled: z.boolean().optional(),
       src_address: z.union([z.ipv4(), z.ipv6()]).optional(),
 
       dst_address: z
@@ -283,6 +284,7 @@ export const trafficFlowTools: ToolModule = [
         .set("version", a.version)
         .opt("v9-template-refresh", a.v9_template_refresh)
         .opt("v9-template-timeout", a.v9_template_timeout)
+        .bool("disabled", a.disabled)
         .build();
 
       const result = await executeMikrotikCommand(cmd, ctx);

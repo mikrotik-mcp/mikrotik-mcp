@@ -452,6 +452,7 @@ const deviceTools: ToolModule = [
       gateway: z.ipv4().optional().describe("IPv4 gateway inside the container"),
       gateway6: z.ipv6().optional().describe("IPv6 gateway inside the container"),
       comment: z.string().optional(),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       if (!a.address && (a.gateway || a.gateway6))
@@ -470,7 +471,8 @@ const deviceTools: ToolModule = [
         .opt("address", Array.isArray(a.address) ? a.address.join(",") : a.address)
         .opt("gateway", a.gateway)
         .opt("gateway6", a.gateway6)
-        .opt("comment", a.comment);
+        .opt("comment", a.comment)
+        .bool("disabled", a.disabled);
       await containerWrite(cmd.build(), ctx);
       const details = await containerReadBack(
         new Cmd("/interface veth print detail where").set("name", a.name).build(),
@@ -793,7 +795,13 @@ const deviceTools: ToolModule = [
     annotations: WRITE,
     description:
       "Add a sensitive value to a named env list. Current CLI groups by list; check target syntax. Review all consumers before changing a shared list. Existing running containers may need an approved stop/start; no implicit restart.",
-    inputSchema: { list: textValue, key: textValue, value: z.string() },
+    inputSchema: {
+      list: textValue,
+      key: textValue,
+      value: z.string(),
+      comment: z.string().optional().describe("Public comment. Do not include the value."),
+      disabled: z.boolean().optional(),
+    },
     async handler(a, ctx) {
       const field = await envGroupField(ctx.device);
       const count = await containerRead(
@@ -810,6 +818,8 @@ const deviceTools: ToolModule = [
           .set(field, a.list)
           .set("key", a.key)
           .set("value", a.value)
+          .opt("comment", a.comment)
+          .bool("disabled", a.disabled)
           .build(),
         ctx,
       );

@@ -3,6 +3,9 @@
   "title": "add_traffic_flow_target",
   "type": "object",
   "properties": {
+    "disabled": {
+      "type": "boolean"
+    },
     "src_address": {
       "anyOf": [
         {

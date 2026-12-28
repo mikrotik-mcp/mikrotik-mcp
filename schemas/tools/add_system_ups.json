@@ -3,6 +3,9 @@
   "title": "add_system_ups",
   "type": "object",
   "properties": {
+    "comment": {
+      "type": "string"
+    },
     "check_capabilities": {
       "type": "boolean"
     },

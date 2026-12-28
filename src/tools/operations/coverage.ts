@@ -67,6 +67,7 @@ const reads = new Map(
 // Only mark arguments wired to a handler. Do not infer fields from a matching path.
 const wifiFilters = "address bssid event time time-start time-end";
 const dedicatedFields: Readonly<Record<string, string>> = {
+  "/ip/ssh/known-hosts/add": "host key comment",
   "/tool/netinstall/add": "interface mac-address ip-range version comment place-before",
   "/user-manager/user/add-batch-users":
     "username-prefix number-of-users username-length username-characters password-length password-characters profile group caller-id shared-users comment disabled",

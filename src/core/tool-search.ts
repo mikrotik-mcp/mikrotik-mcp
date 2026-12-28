@@ -579,7 +579,6 @@ tableRoutes.set("interface wireless align test-audio", "test_wireless_alignment_
 tableRoutes.set("certificate scep-server otp generate", "manage_local_certificate_access");
 tableRoutes.set("certificate card-reinstall", "manage_local_certificate_access");
 tableRoutes.set("certificate card-verify", "manage_local_certificate_access");
-tableRoutes.set("ip ssh known-hosts add", "pin_router_ssh_host");
 tableRoutes.set("tool netinstall devices install", "request_routeros_installation");
 tableRoutes.set("tool netinstall cache add", "request_routeros_installation");
 tableRoutes.set("system package downgrade", "request_routeros_installation");

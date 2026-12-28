@@ -819,6 +819,7 @@ export const userTools: ToolModule = [
       public_key: z.string().regex(/^ssh-ed25519 [A-Za-z0-9+/]{68}$/),
       expected_fingerprint: z.string().regex(/^SHA256:[A-Za-z0-9+/]{43}$/),
       confirm_host: z.string(),
+      comment: z.string().optional(),
     },
     async handler(a, ctx) {
       if (a.host !== a.confirm_host) return "Error: Confirm the exact address.";
@@ -834,7 +835,10 @@ export const userTools: ToolModule = [
       const check = new Cmd("/ip ssh known-hosts print count-only where").set("host", a.host);
       if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "0")
         return "Error: Existing or unavailable host entry. No change.";
-      const cmd = new Cmd("/ip ssh known-hosts add").set("host", a.host).set("key", a.public_key);
+      const cmd = new Cmd("/ip ssh known-hosts add")
+        .set("host", a.host)
+        .set("key", a.public_key)
+        .opt("comment", a.comment);
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (
         looksLikeError(result) ||

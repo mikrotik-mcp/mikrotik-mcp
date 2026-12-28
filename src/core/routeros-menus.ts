@@ -2417,6 +2417,7 @@ export const dedicatedOperations = new Map<string, string>([
   ["/ip/smb/shares/remove", "remove_smb_share"],
   ["/ip/smb/users/print", "get_smb_settings"],
   ["/ip/socks/print", "get_socks_settings"],
+  ["/ip/ssh/known-hosts/add", "pin_router_ssh_host"],
   ["/ip/tftp/add", "add_tftp_rule"],
   ["/ip/tftp/print", "list_tftp_rules"],
   ["/ip/tftp/remove", "remove_tftp_rule"],

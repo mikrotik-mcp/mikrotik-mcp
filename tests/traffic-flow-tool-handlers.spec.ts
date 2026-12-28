@@ -88,10 +88,12 @@ test("adding a collector includes all export settings and warns when legacy v5 l
     port: 2055,
     version: "5",
     v9_template_refresh: 10,
+    disabled: true,
     v9_template_timeout: "30s",
   });
   expect(mocks.command.mock.calls[0]?.[0]).toContain("dst-address=192.0.2.40");
   expect(mocks.command.mock.calls[0]?.[0]).toContain("v9-template-refresh=10");
+  expect(mocks.command.mock.calls[0]?.[0]).toContain("disabled=yes");
   expect(result).toContain("IPv6 flows will be missing");
   mocks.command.mockResolvedValueOnce("failure: denied");
   expect(

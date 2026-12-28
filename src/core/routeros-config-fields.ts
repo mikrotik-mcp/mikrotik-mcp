@@ -2385,6 +2385,7 @@ export function supportsRowEdit(menu: string, operation: "comment" | "unset"): b
 
 // CLI fields accepted by dedicated creation tools. Never grant generic write access here.
 export const dedicatedAddFields: FieldMap = {
+  "/container/envs": { values: "comment disabled key list value" },
   "/interface/bridge/port": {
     values:
       "auto-isolate bpdu-guard bridge broadcast-flood comment copy-from disabled edge fast-leave frame-types horizon hw ingress-filtering interface internal-path-cost learn multicast-router mvrp-applicant-state mvrp-registrar-state path-cost place-before point-to-point priority pvid restricted-role restricted-tcn tag-stacking trusted trusted-arp trusted-dhcpv6 trusted-ipsg trusted-ra unknown-multicast-flood unknown-unicast-flood",
@@ -2392,6 +2393,9 @@ export const dedicatedAddFields: FieldMap = {
   "/interface/ethernet/switch/rule": {
     values:
       "comment copy-to-cpu cpu-high-priority disabled dscp dst-address dst-address6 dst-mac-address dst-port flow-label keep-qos-fields mac-protocol mirror new-dst-ports new-qos-profile new-vlan-id new-vlan-priority new-vrf place-before ports protocol rate redirect-to-cpu src-address src-address6 src-mac-address src-port switch traffic-class vlan-header vlan-id vlan-priority",
+  },
+  "/interface/veth": {
+    values: "address comment container-mac-address dhcp disabled gateway gateway6 mac-address name",
   },
   "/ip/dns/static": {
     values:
@@ -2404,6 +2408,9 @@ export const dedicatedAddFields: FieldMap = {
   "/ip/tftp": {
     values:
       "allow allow-overwrite allow-rollover comment disabled ip-addresses place-before read-only reading-window-size real-filename req-filename",
+  },
+  "/ip/traffic-flow/target": {
+    values: "disabled dst-address port src-address v9-template-refresh v9-template-timeout version",
   },
   "/ip/vrf": {
     values: "comment copy-from disabled interfaces name place-before",
@@ -2429,6 +2436,9 @@ export const dedicatedAddFields: FieldMap = {
   "/routing/pimsm/interface-template": {
     values:
       "copy-from disabled hello-delay hello-period instance interfaces join-prune-period join-tracking-support override-interval place-before priority propagation-delay source-addresses",
+  },
+  "/system/ups": {
+    values: "alarm-setting check-capabilities comment disabled min-runtime name offline-time port",
   },
 };
 

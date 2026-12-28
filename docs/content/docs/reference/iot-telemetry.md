@@ -131,6 +131,7 @@ Registers a connected UPS unit (`/system ups add`) for battery monitoring and gr
 
 | Parameter            | Required | Definition                                                              |
 | -------------------- | -------- | ----------------------------------------------------------------------- |
+| `comment`            | No       | `{"type":"string"}`                                                     |
 | `check_capabilities` | No       | `{"type":"boolean"}`                                                    |
 | `alarm_setting`      | No       | `{"type":"string","enum":["immediate","delayed","low-battery","none"]}` |
 | `name`               | Yes      | `{"type":"string"}`                                                     |

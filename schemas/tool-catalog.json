@@ -60625,6 +60625,9 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "comment": {
+            "type": "string"
+          },
           "check_capabilities": {
             "type": "boolean"
           },
@@ -66143,6 +66146,9 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "disabled": {
+            "type": "boolean"
+          },
           "src_address": {
             "anyOf": [
               {
@@ -67661,6 +67667,9 @@
             "pattern": "^SHA256:[A-Za-z0-9+/]{43}$"
           },
           "confirm_host": {
+            "type": "string"
+          },
+          "comment": {
             "type": "string"
           },
           "reason": {
@@ -71551,6 +71560,9 @@
           },
           "comment": {
             "type": "string"
+          },
+          "disabled": {
+            "type": "boolean"
           }
         },
         "required": ["name"]
@@ -72387,6 +72399,13 @@
           },
           "value": {
             "type": "string"
+          },
+          "comment": {
+            "description": "Public comment. Do not include the value.",
+            "type": "string"
+          },
+          "disabled": {
+            "type": "boolean"
           }
         },
         "required": ["list", "key", "value"]

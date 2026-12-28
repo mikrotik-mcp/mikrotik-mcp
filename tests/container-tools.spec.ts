@@ -688,7 +688,14 @@ test.each(["1", "0"])(
   "environment creation checks the final count (%s) without returning the value",
   async (count) => {
     exec.mockResolvedValueOnce("0").mockResolvedValueOnce("").mockResolvedValueOnce(count);
-    const result = await run("add_container_env", { list: "lab", key: "TOKEN", value: "private" });
+    const result = await run("add_container_env", {
+      list: "lab",
+      key: "TOKEN",
+      value: "private",
+      comment: "lab only",
+      disabled: true,
+    });
+    expect(calls()[1]).toContain('comment="lab only" disabled=yes');
     expect(result).toMatch(count === "1" ? / verified/ : /UNVERIFIED/);
     expect(result).not.toContain("private");
   },
@@ -698,6 +705,9 @@ test("stages an addressless VETH and filters by explicit flags", async () => {
   exec.mockResolvedValueOnce("0").mockResolvedValueOnce("").mockResolvedValueOnce("name=veth1");
   await run("create_veth_interface", { name: "veth1" });
   expect(calls()[1]).toBe("/interface veth add name=veth1");
+  exec.mockResolvedValueOnce("0").mockResolvedValueOnce("").mockResolvedValueOnce("name=veth2");
+  await run("create_veth_interface", { name: "veth2", disabled: true });
+  expect(calls()[4]).toBe("/interface veth add name=veth2 disabled=yes");
   await run("list_containers", { flag_filter: "stopped" });
   expect(calls().at(-1)).toContain("where stopped=yes");
   await expect(run("list_containers", { flag_filter: "S or running" })).rejects.toThrow();

@@ -284,6 +284,7 @@ export const iotTelemetryTools: ToolModule = [
     description:
       "Registers a connected UPS unit (`/system ups add`) for battery monitoring and graceful hibernation.",
     inputSchema: {
+      comment: z.string().optional(),
       check_capabilities: z.boolean().optional(),
       alarm_setting: z.enum(["immediate", "delayed", "low-battery", "none"]).optional(),
 
@@ -302,6 +303,7 @@ export const iotTelemetryTools: ToolModule = [
         .opt("alarm-setting", a.alarm_setting)
         .opt("min-runtime", a.min_runtime)
         .opt("offline-time", a.offline_time)
+        .opt("comment", a.comment)
         .flag("disabled", a.disabled)
         .build();
       const result = await executeMikrotikCommand(cmd, ctx);
