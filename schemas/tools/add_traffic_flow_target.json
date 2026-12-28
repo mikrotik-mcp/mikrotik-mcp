@@ -3,6 +3,11 @@
   "title": "add_traffic_flow_target",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "disabled": {
       "type": "boolean"
     },
@@ -25,15 +30,13 @@
       "description": "Collector IP — the address of this MCP host as the router sees it"
     },
     "port": {
-      "default": 2055,
-      "description": "Collector UDP port",
+      "description": "Collector UDP port. Defaults to 2055 for new targets.",
       "type": "integer",
       "minimum": 1,
       "maximum": 65535
     },
     "version": {
-      "default": "9",
-      "description": "Export version; prefer 9 or ipfix",
+      "description": "Export version. Defaults to 9 for new targets. Prefer 9 or ipfix.",
       "type": "string",
       "enum": ["1", "5", "9", "ipfix"]
     },

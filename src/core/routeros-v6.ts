@@ -15,6 +15,11 @@ export function legacyBridgeInterval(version: Awaited<ReturnType<typeof routerOS
   return !!version && (version.major < 7 || (version.major === 7 && version.minor < 25));
 }
 
+export async function isRouterOS7253(ctx: { device?: string }) {
+  const v = await routerOSVersion(ctx.device);
+  return v?.major === 7 && v.minor === 25 && v.patch === 3;
+}
+
 export async function isRouterOS6(ctx: { device?: string }) {
   return (await routerOSVersion(ctx.device))?.major === 6;
 }

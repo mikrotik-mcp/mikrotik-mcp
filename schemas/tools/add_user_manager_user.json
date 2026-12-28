@@ -3,6 +3,11 @@
   "title": "add_user_manager_user",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "name": {
       "type": "string",
       "description": "Login name for the user"
@@ -37,14 +42,13 @@
       "type": "string"
     },
     "otp_secret": {
-      "description": "Base32 OTP shared secret for two-factor auth",
+      "description": "Base32 OTP shared secret. Supply a new secret when copying an OTP user.",
       "type": "string"
     },
     "comment": {
       "type": "string"
     },
     "disabled": {
-      "default": false,
       "type": "boolean"
     }
   },

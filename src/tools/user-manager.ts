@@ -1,3 +1,4 @@
+import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { routerOSVersion } from "../core/routeros-v6";
 import { rowOperation } from "./_row-operation";
 import {
@@ -172,15 +173,19 @@ const userManagerToolsDefs: ToolModule = [
       " optionally set `group`, `shared_users` (max simultaneous sessions), and custom RADIUS" +
       " `attributes`. Returns the created user's detail with secrets redacted.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       name: z.string().describe("Login name for the user"),
       password: z.string().describe("Login password for the user"),
       group: z.string().optional(),
       shared_users: sessionLimit.optional().describe("Max simultaneous sessions"),
       attributes: z.string().optional().describe("Custom RADIUS attributes"),
       caller_id: z.string().optional().describe("Caller ID the user is restricted to (e.g. MAC)"),
-      otp_secret: z.string().optional().describe("Base32 OTP shared secret for two-factor auth"),
+      otp_secret: z
+        .string()
+        .optional()
+        .describe("Base32 OTP shared secret. Supply a new secret when copying an OTP user."),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Adding User Manager user: name=${a.name}`);
@@ -193,10 +198,28 @@ const userManagerToolsDefs: ToolModule = [
         .opt("caller-id", a.caller_id)
         .opt("otp-secret", a.otp_secret)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
+        .bool("disabled", a.disabled);
+      if (a.copy_from) {
+        if (!a.password || a.otp_secret === "") return "Error: Copy credentials cannot be empty.";
+        try {
+          if (a.otp_secret === undefined) {
+            const read = new Cmd("/user-manager user get")
+              .set("number", a.copy_from)
+              .set("value-name", "otp-secret");
+            if (
+              (await executeMikrotikCommand(`:put ([:len [${read.build()}]] = 0)`, ctx)).trim() !==
+              "true"
+            )
+              return "Error: Supply a new OTP secret when copying an OTP user.";
+            cmd.set("otp-secret", "");
+          }
+          return await addVerifiedRow("/user-manager user", cmd, ctx, a);
+        } catch {
+          return "Error: Could not verify the User Manager copy. Inspect the table before retrying.";
+        }
+      }
 
-      const result = await executeMikrotikCommand(cmd, ctx);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (commandUnsupported(result)) return NOT_AVAILABLE;
       if (looksLikeError(result))
         return `Failed to add User Manager user: ${redactSecrets(result)}`;
@@ -373,12 +396,18 @@ const userManagerToolsDefs: ToolModule = [
       " rate/quota constraints attach a limitation (add_user_manager_limitation). Returns the" +
       " created profile's detail.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       name: z.string().describe("Profile name"),
-      name_for_users: z.string().optional().describe("Display name shown to users"),
+      name_for_users: z
+        .string()
+        .optional()
+        .describe("Display name shown to users. On copies this defaults to the new profile name."),
       validity: z
         .string()
         .optional()
-        .describe("Validity period, e.g. '30d'. Defaults to unlimited."),
+        .describe(
+          "Validity period, e.g. '30d'. Defaults to unlimited for new profiles. Copies inherit the source validity.",
+        ),
       price: z.number().min(0).optional(),
       starts_when: z.enum(["assigned", "first-auth"]).optional(),
       override_shared_users: profileLimit.optional(),
@@ -388,15 +417,15 @@ const userManagerToolsDefs: ToolModule = [
       ctx.info(`Adding User Manager profile: name=${a.name}`);
       const cmd = new Cmd("/user-manager profile add")
         .set("name", a.name)
-        .opt("name-for-users", a.name_for_users)
-        .set("validity", a.validity ?? "unlimited")
+        .opt("name-for-users", a.name_for_users ?? (a.copy_from ? a.name : undefined))
+        .opt("validity", a.validity ?? (a.copy_from ? undefined : "unlimited"))
         .opt("price", a.price)
         .opt("starts-when", a.starts_when)
         .opt("override-shared-users", a.override_shared_users)
-        .opt("comment", a.comment)
-        .build();
+        .opt("comment", a.comment);
+      if (a.copy_from) return addVerifiedRow("/user-manager profile", cmd, ctx, a);
 
-      const result = await executeMikrotikCommand(cmd, ctx);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (commandUnsupported(result)) return NOT_AVAILABLE;
       if (looksLikeError(result)) return `Failed to add User Manager profile: ${result}`;
 
@@ -479,6 +508,7 @@ const userManagerToolsDefs: ToolModule = [
       " a user use add_user_manager_user; to create a profile use add_user_manager_profile. To view" +
       " existing assignments use list_user_manager_user_profiles.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       user: z.string().describe("User to assign the profile to"),
       profile: z.string().describe("Profile to assign"),
     },
@@ -486,10 +516,10 @@ const userManagerToolsDefs: ToolModule = [
       ctx.info(`Assigning profile '${a.profile}' to user '${a.user}'`);
       const cmd = new Cmd("/user-manager user-profile add")
         .set("user", a.user)
-        .set("profile", a.profile)
-        .build();
+        .set("profile", a.profile);
+      if (a.copy_from) return addVerifiedRow("/user-manager user-profile", cmd, ctx, a);
 
-      const result = await executeMikrotikCommand(cmd, ctx);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (commandUnsupported(result)) return NOT_AVAILABLE;
       if (looksLikeError(result)) return `Failed to assign profile: ${result}`;
       return `Assigned profile '${a.profile}' to user '${a.user}'.\n\n${result}`;
@@ -576,13 +606,14 @@ const userManagerToolsDefs: ToolModule = [
       " `shared_secret`; optionally set the CoA port. Not related to IP routing; for routing table" +
       " entries use add_route. Returns the created entry with secrets redacted.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       name: z.string().describe("Friendly name for the RADIUS client"),
       address: z.string().describe("IP address of the RADIUS client"),
       shared_secret: z.string().describe("Shared secret for the RADIUS client"),
       coa_port: portNumber().optional().describe("Change-of-Authorization port"),
       protocol: radiusProtocol.optional().describe("RADIUS transport protocol for this client"),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Adding User Manager router: name=${a.name}, address=${a.address}`);
@@ -593,10 +624,17 @@ const userManagerToolsDefs: ToolModule = [
         .opt("coa-port", a.coa_port)
         .opt("protocol", a.protocol)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
+        .bool("disabled", a.disabled);
+      if (a.copy_from) {
+        if (!a.shared_secret) return "Error: Copy credentials cannot be empty.";
+        try {
+          return await addVerifiedRow("/user-manager router", cmd, ctx, a);
+        } catch {
+          return "Error: Could not verify the User Manager copy. Inspect the table before retrying.";
+        }
+      }
 
-      const result = await executeMikrotikCommand(cmd, ctx).catch(() => undefined);
+      const result = await executeMikrotikCommand(cmd.build(), ctx).catch(() => undefined);
       if (result === undefined)
         return "Failed to add User Manager router. Check the router before retrying.";
       if (commandUnsupported(result)) return NOT_AVAILABLE;
@@ -717,6 +755,7 @@ const userManagerToolsDefs: ToolModule = [
       " users directly; for service plan templates use add_user_manager_profile. Returns the created" +
       " limitation's detail.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       name: z.string().describe("Limitation name"),
       rate_limit_rx: z.string().optional().describe("Download rate limit, e.g. '10M'"),
       rate_limit_tx: z.string().optional().describe("Upload rate limit, e.g. '10M'"),
@@ -776,10 +815,10 @@ const userManagerToolsDefs: ToolModule = [
         .opt("uptime-limit", a.uptime_limit)
         .opt("reset-counters-interval", a.reset_counters_interval)
         .opt("reset-counters-start-time", a.reset_counters_start_time)
-        .opt("comment", a.comment)
-        .build();
+        .opt("comment", a.comment);
+      if (a.copy_from) return addVerifiedRow("/user-manager limitation", cmd, ctx, a);
 
-      const result = await executeMikrotikCommand(cmd, ctx);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (commandUnsupported(result)) return NOT_AVAILABLE;
       if (looksLikeError(result)) return `Failed to add User Manager limitation: ${result}`;
 
@@ -917,8 +956,9 @@ const userManagerToolsDefs: ToolModule = [
     title: "Link a User Manager Limitation to a Profile",
     annotations: WRITE,
     description:
-      "Link an existing profile and limitation in /user-manager profile-limitation with an optional time window and weekdays. Omit them for the full schedule. Refuses an existing pair, including a scheduled one. Inspect list_user_manager_profile_limitations first. This can change subscribers' service.",
+      "Link an existing profile and limitation in /user-manager profile-limitation with an optional time window and weekdays. Omit them for the full schedule on new links or to inherit the source schedule on copies. Refuses an existing pair, including a scheduled one. Inspect list_user_manager_profile_limitations first. This can change subscribers' service.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       from_time: z.string().trim().min(1).optional(),
       till_time: z.string().trim().min(1).optional(),
       weekdays: z
@@ -949,6 +989,12 @@ const userManagerToolsDefs: ToolModule = [
         .opt("till-time", a.till_time)
         .opt("weekdays", a.weekdays)
         .opt("comment", a.comment);
+      if (a.copy_from)
+        return addVerifiedRow("/user-manager profile-limitation", cmd, ctx, a, async () =>
+          (await executeMikrotikCommand(check, ctx)).trim() === "1"
+            ? undefined
+            : "Error: Link not confirmed. Inspect before retrying.",
+        );
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return "Error: Could not link the limitation. Verify both names.";
       return (await executeMikrotikCommand(check, ctx)).trim() === "1"

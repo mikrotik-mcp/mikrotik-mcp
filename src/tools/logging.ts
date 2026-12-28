@@ -1,4 +1,6 @@
 /** System logging rules and actions — `/system logging`. */
+import { addSelectors } from "./_create-rule";
+import { ruleResolver } from "./_resolve-rule-id";
 import { eventScriptError } from "./_checked-write";
 import {
   confirmScripts,
@@ -55,6 +57,7 @@ export const systemLoggingTools: ToolModule = [
       " To inspect existing rules use `list_logging_rules`." +
       " Returns the created rule's detail by stable ID. A rule with empty topics matches all messages including debug.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       ...ruleFilter,
       comment: z.string().optional(),
 
@@ -65,18 +68,23 @@ export const systemLoggingTools: ToolModule = [
         ),
       action: z.string().optional().describe("Logging action name (default 'memory')"),
       prefix: z.string().optional().describe("Text prepended to each matching log message"),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
-      ctx.info(`Adding logging rule: topics=${a.topics}, action=${a.action ?? "memory"}`);
+      ctx.info(
+        `Adding logging rule: topics=${a.topics}, action=${a.action ?? (a.copy_from ? "inherited" : "memory")}`,
+      );
       const cmd = new Cmd("/system logging add")
         .set("topics", a.topics)
         .opt("action", a.action)
         .opt("comment", a.comment)
         .opt("prefix", a.prefix)
-        .flag("disabled", a.disabled);
+        .bool("disabled", a.disabled)
+        .opt("copy-from", a.copy_from);
       const invalid = setLogRegex(cmd, a) ?? (await loggingVersionError(ctx, a));
       if (invalid) return invalid;
+      if (a.copy_from && !(await ruleResolver("/system logging")(a.copy_from, ctx)))
+        return "Error: Logging rule source missing. Refresh the table.";
       const id = (
         await executeMikrotikCommand(new Cmd(":put").raw(`[${cmd.build()}]`).build(), ctx).catch(
           () => "",
@@ -176,6 +184,7 @@ export const systemLoggingTools: ToolModule = [
       " To list existing actions use `list_logging_actions`." +
       " Returns the created action's detail.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       comment: z.string().optional(),
 
       remote_protocol: logProtocol.optional(),
@@ -239,10 +248,13 @@ export const systemLoggingTools: ToolModule = [
       const modern =
         (a.disabled || a.bsd_syslog !== undefined) && (await isRouterOS725OrLater(ctx));
       if (modern && a.disabled) return "Error: Disable the logging rule, not its action.";
+      if (a.copy_from && !(await ruleResolver("/system logging action")(a.copy_from, ctx)))
+        return "Error: Logging action source missing. Refresh the table.";
       ctx.info(`Adding logging action: name=${a.name}, target=${a.target}`);
       const cmd = new Cmd("/system logging action add")
         .set("name", a.name)
         .set("target", a.target)
+        .opt("copy-from", a.copy_from)
         .opt("script", a.script)
         .opt("remote-protocol", a.remote_protocol)
         .opt(

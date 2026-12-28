@@ -13490,7 +13490,8 @@
               "/tool/sms",
               "/tr069-client",
               "/user-manager",
-              "/user/aaa"
+              "/user/aaa",
+              "/user-manager/user-profile"
             ]
           },
           "operation": {
@@ -56178,6 +56179,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "name": {
             "type": "string",
             "description": "Login name for the user"
@@ -56212,14 +56218,13 @@
             "type": "string"
           },
           "otp_secret": {
-            "description": "Base32 OTP shared secret for two-factor auth",
+            "description": "Base32 OTP shared secret. Supply a new secret when copying an OTP user.",
             "type": "string"
           },
           "comment": {
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
         },
@@ -56375,16 +56380,21 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "name": {
             "type": "string",
             "description": "Profile name"
           },
           "name_for_users": {
-            "description": "Display name shown to users",
+            "description": "Display name shown to users. On copies this defaults to the new profile name.",
             "type": "string"
           },
           "validity": {
-            "description": "Validity period, e.g. '30d'. Defaults to unlimited.",
+            "description": "Validity period, e.g. '30d'. Defaults to unlimited for new profiles. Copies inherit the source validity.",
             "type": "string"
           },
           "price": {
@@ -56482,6 +56492,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "user": {
             "type": "string",
             "description": "User to assign the profile to"
@@ -56605,6 +56620,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "name": {
             "type": "string",
             "description": "Friendly name for the RADIUS client"
@@ -56632,7 +56652,6 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
         },
@@ -56736,6 +56755,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "name": {
             "type": "string",
             "description": "Limitation name"
@@ -56923,11 +56947,16 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Link an existing profile and limitation in /user-manager profile-limitation with an optional time window and weekdays. Omit them for the full schedule. Refuses an existing pair, including a scheduled one. Inspect list_user_manager_profile_limitations first. This can change subscribers' service.",
+      "description": "Link an existing profile and limitation in /user-manager profile-limitation with an optional time window and weekdays. Omit them for the full schedule on new links or to inherit the source schedule on copies. Refuses an existing pair, including a scheduled one. Inspect list_user_manager_profile_limitations first. This can change subscribers' service.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "from_time": {
             "type": "string",
             "minLength": 1
@@ -61153,6 +61182,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "comment": {
             "type": "string"
           },
@@ -61178,7 +61212,6 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
         },
@@ -66752,6 +66785,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "disabled": {
             "type": "boolean"
           },
@@ -66774,15 +66812,13 @@
             "description": "Collector IP — the address of this MCP host as the router sees it"
           },
           "port": {
-            "default": 2055,
-            "description": "Collector UDP port",
+            "description": "Collector UDP port. Defaults to 2055 for new targets.",
             "type": "integer",
             "minimum": 1,
             "maximum": 65535
           },
           "version": {
-            "default": "9",
-            "description": "Export version; prefer 9 or ipfix",
+            "description": "Export version. Defaults to 9 for new targets. Prefer 9 or ipfix.",
             "type": "string",
             "enum": ["1", "5", "9", "ipfix"]
           },
@@ -68661,6 +68697,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "regex": {
             "description": "Message pattern. Use regex_negated=true to exclude matches.",
             "type": "string"
@@ -68685,7 +68726,6 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
         },
@@ -68758,6 +68798,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "comment": {
             "type": "string"
           },

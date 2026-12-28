@@ -460,7 +460,8 @@
         "/tool/sms",
         "/tr069-client",
         "/user-manager",
-        "/user/aaa"
+        "/user/aaa",
+        "/user-manager/user-profile"
       ]
     },
     "operation": {

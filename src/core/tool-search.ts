@@ -532,7 +532,6 @@ const CLI_TOOLS = new Map<string, string>([
   ["tool fetch", "fetch_from_router"],
   ["certificate export-certificate", "export_certificate"],
   ["user-manager profile-limitation print", "list_user_manager_profile_limitations"],
-  ["user-manager profile-limitation add", "add_user_manager_profile_limitation"],
 ]);
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.

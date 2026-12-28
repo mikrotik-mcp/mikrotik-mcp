@@ -21,15 +21,16 @@ description: "Logging rules + actions: where each topic is logged (`/system logg
 
 Creates a system logging rule (`/system logging add`) that routes log messages matching specified topics to a named logging action — defines WHICH topics go WHERE. The `topics` field accepts comma-separated RouterOS topic strings (e.g. `"info"`, `"firewall,!debug"`). The referenced action must already exist; to define a physical log destination (memory, disk, remote syslog, email, echo or script) use `add_logging_action`. To inspect existing rules use `list_logging_rules`. Returns the created rule's detail by stable ID. A rule with empty topics matches all messages including debug.
 
-| Parameter       | Required | Definition                                                                                                                     |
-| --------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `regex`         | No       | Message pattern. Use regex_negated=true to exclude matches. `{"type":"string"}`                                                |
-| `regex_negated` | No       | Invert the regex match on RouterOS 7.26+. Supply regex without the negation operator. `{"type":"boolean"}`                     |
-| `comment`       | No       | `{"type":"string"}`                                                                                                            |
-| `topics`        | Yes      | Comma-separated required topics, e.g. "info,!debug". The empty string matches every topic including debug. `{"type":"string"}` |
-| `action`        | No       | Logging action name (default 'memory') `{"type":"string"}`                                                                     |
-| `prefix`        | No       | Text prepended to each matching log message `{"type":"string"}`                                                                |
-| `disabled`      | No       | `{"default":false,"type":"boolean"}`                                                                                           |
+| Parameter       | Required | Definition                                                                                                                                                           |
+| --------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`     | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `regex`         | No       | Message pattern. Use regex_negated=true to exclude matches. `{"type":"string"}`                                                                                      |
+| `regex_negated` | No       | Invert the regex match on RouterOS 7.26+. Supply regex without the negation operator. `{"type":"boolean"}`                                                           |
+| `comment`       | No       | `{"type":"string"}`                                                                                                                                                  |
+| `topics`        | Yes      | Comma-separated required topics, e.g. "info,!debug". The empty string matches every topic including debug. `{"type":"string"}`                                       |
+| `action`        | No       | Logging action name (default 'memory') `{"type":"string"}`                                                                                                           |
+| `prefix`        | No       | Text prepended to each matching log message `{"type":"string"}`                                                                                                      |
+| `disabled`      | No       | `{"type":"boolean"}`                                                                                                                                                 |
 
 ## list_logging_rules
 
@@ -61,6 +62,7 @@ Creates a system logging action (`/system logging action add`) defining a physic
 
 | Parameter             | Required | Definition                                                                                                                                                                                           |
 | --------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`           | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                 |
 | `comment`             | No       | `{"type":"string"}`                                                                                                                                                                                  |
 | `remote_protocol`     | No       | `{"type":"string","enum":["udp","tcp","tls"]}`                                                                                                                                                       |
 | `remote_log_format`   | No       | `{"type":"string","enum":["default","syslog","cef"]}`                                                                                                                                                |

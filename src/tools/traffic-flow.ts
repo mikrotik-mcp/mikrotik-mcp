@@ -12,6 +12,7 @@
  * privacy-preserving next to the packet sniffer — worth repeating in the
  * descriptions the model reads.
  */
+import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
@@ -253,17 +254,24 @@ export const trafficFlowTools: ToolModule = [
       "`dst_address` continuously, so point it somewhere you control. " +
       "Start the local receiver first with start_flow_collector, or the exports go nowhere.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       disabled: z.boolean().optional(),
       src_address: z.union([z.ipv4(), z.ipv6()]).optional(),
 
       dst_address: z
         .string()
         .describe("Collector IP — the address of this MCP host as the router sees it"),
-      port: z.coerce.number().int().min(1).max(65535).default(2055).describe("Collector UDP port"),
+      port: z.coerce
+        .number()
+        .int()
+        .min(1)
+        .max(65535)
+        .optional()
+        .describe("Collector UDP port. Defaults to 2055 for new targets."),
       version: z
         .enum(["1", "5", "9", "ipfix"])
-        .default("9")
-        .describe("Export version; prefer 9 or ipfix"),
+        .optional()
+        .describe("Export version. Defaults to 9 for new targets. Prefer 9 or ipfix."),
       v9_template_refresh: z.coerce
         .number()
         .int()
@@ -276,18 +284,18 @@ export const trafficFlowTools: ToolModule = [
         .describe('Time between template resends, e.g. "30s" — lower means faster first decode'),
     },
     async handler(a, ctx) {
-      ctx.info(`Adding traffic-flow target ${a.dst_address}:${a.port} (v${a.version})`);
+      ctx.info(`Adding traffic-flow target ${a.dst_address}`);
       const cmd = new Cmd("/ip traffic-flow target add")
         .opt("src-address", a.src_address)
         .set("dst-address", a.dst_address)
-        .set("port", a.port)
-        .set("version", a.version)
+        .opt("port", a.port ?? (a.copy_from ? undefined : 2055))
+        .opt("version", a.version ?? (a.copy_from ? undefined : "9"))
         .opt("v9-template-refresh", a.v9_template_refresh)
         .opt("v9-template-timeout", a.v9_template_timeout)
-        .bool("disabled", a.disabled)
-        .build();
+        .bool("disabled", a.disabled);
+      if (a.copy_from) return addVerifiedRow("/ip traffic-flow target", cmd, ctx, a);
 
-      const result = await executeMikrotikCommand(cmd, ctx);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to add traffic-flow target: ${result}`;
       const details = await executeMikrotikCommand(
         `/ip traffic-flow target print detail where dst-address=${quoted(a.dst_address)}`,

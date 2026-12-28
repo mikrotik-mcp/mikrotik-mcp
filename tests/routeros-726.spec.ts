@@ -217,6 +217,98 @@ test.each([
   expect(await run("add_routeros_item", { menu, confirm_menu: menu, properties })).toContain(key);
   expect(command).not.toHaveBeenCalled();
 });
+test.each([
+  ["add_user_manager_profile", { name: "newplan" }, "name-for-users=newplan", "validity="],
+  ["add_user_manager_limitation", { name: "cap" }, "name=cap", "uptime-limit="],
+  [
+    "add_user_manager_router",
+    { name: "branch", address: "192.0.2.1", shared_secret: "new" },
+    "shared-secret=new",
+    "disabled=",
+  ],
+  [
+    "assign_user_manager_profile",
+    { user: "alice", profile: "basic" },
+    "user=alice profile=basic",
+    "disabled=",
+  ],
+  ["add_system_ups", { name: "backup", port: "serial0" }, "port=serial0", "disabled="],
+  ["add_traffic_flow_target", { dst_address: "192.0.2.1" }, "dst-address=192.0.2.1", "port="],
+] as const)(
+  "%s copies without overwriting omitted settings",
+  async (name, fields, expected, absent) => {
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F");
+    expect(await run(name, { ...fields, copy_from: "*A" })).toContain("verified *F");
+    const write = command.mock.calls[1]?.[0];
+    expect(write).toContain(expected);
+    expect(write).toContain("copy-from=*A]");
+    expect(write).not.toContain(absent);
+    expect(write).not.toContain("version=");
+  },
+);
+
+test("profile limitation copies keep the duplicate check and confirm the new pair", async () => {
+  const args = { profile: "weekly", limitation: "daily", copy_from: "*A" };
+  expect(await run("add_user_manager_profile_limitation", args)).toContain("already linked");
+  command
+    .mockReset()
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*C")
+    .mockResolvedValue("1");
+  expect(await run("add_user_manager_profile_limitation", args)).toContain("verified *C");
+  expect(command.mock.calls[2]?.[0]).toContain("profile=weekly limitation=daily copy-from=*A]");
+  expect(command.mock.calls[4]).toEqual(command.mock.calls[0]);
+});
+
+test("User Manager copies require separate credentials and suppress secret-bearing errors", async () => {
+  const args = { name: "newuser", password: "newpass", copy_from: "*A" };
+  for (const other of [{ password: "" }, { otp_secret: "" }])
+    expect(await run("add_user_manager_user", { ...args, ...other })).toContain("cannot be empty");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("false");
+  expect(await run("add_user_manager_user", args)).toContain("new OTP");
+  expect(command).toHaveBeenCalledOnce();
+  command
+    .mockResolvedValueOnce("true")
+    .mockResolvedValueOnce("1")
+    .mockRejectedValueOnce(new Error("password=newpass"));
+  expect(await run("add_user_manager_user", args)).not.toContain("newpass");
+  expect(command.mock.calls.at(-1)?.[0]).toContain('otp-secret=""');
+});
+
+test.each([
+  ["add_logging_rule", { topics: "warning" }],
+  ["add_logging_action", { name: "lab", target: "memory" }],
+] as const)(
+  "%s checks a stable source before writing and keeps its normal verification",
+  async (name, fields) => {
+    const args = { ...fields, copy_from: "*A" };
+    command.mockResolvedValueOnce("0");
+    expect(await run(name, args)).toContain("source missing");
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("*C")
+      .mockResolvedValueOnce("verified169");
+    expect(await run(name, args)).toContain("verified169");
+    expect(command.mock.calls[2]?.[0]).toContain("copy-from=*A");
+    expect(command.mock.calls[2]?.[0]).not.toContain("disabled=");
+  },
+);
+
+test("7.25.3 discards UPS comments on add, copy and edit", async () => {
+  Object.assign(version, { minor: 25, patch: 3 });
+  const menu = "/system/ups";
+  const properties = { comment: "lab" };
+  for (const copy_from of [undefined, "*1"])
+    expect(
+      await run("add_system_ups", { ...properties, name: "lab", port: "serial0", copy_from }),
+    ).toContain("ignores UPS");
+  expect(
+    await run("edit_routeros_item", { menu, id: "*A", confirm_target: `${menu} *A`, properties }),
+  ).toContain("ignores UPS");
+  expect(command).not.toHaveBeenCalled();
+});
 test("7.25.3 ignores IPsec policy group comments on create and edit", async () => {
   Object.assign(version, { minor: 25, patch: 3 });
   const menu = "/ip/ipsec/policy/group";

@@ -45,7 +45,12 @@ import {
   netinstallExtras,
   portNumber,
 } from "../core/schema";
-import { routerOSVersion, tlsVersionError, loggingVersionError } from "../core/routeros-v6";
+import {
+  routerOSVersion,
+  tlsVersionError,
+  loggingVersionError,
+  isRouterOS7253,
+} from "../core/routeros-v6";
 import { wifiVersionError } from "./_wifi-options";
 import { configChoices } from "./_config-choices";
 import { listLifetimeError } from "./_address-list";
@@ -395,10 +400,12 @@ async function applyFields(
       return "Error: Property is unavailable for this menu. Omit properties to inspect accepted fields.";
   }
   if (fieldChecks[menu] === graphFields) return graphCommentError(ctx, changes.comment);
+  if (menu === "/system/ups" && changes.comment !== undefined && (await isRouterOS7253(ctx)))
+    return "Error: RouterOS 7.25.3 ignores UPS comments. Omit comment.";
   if (
     menu === "/ip/ipsec/policy/group" &&
     changes.comment !== undefined &&
-    (await ignoresComments7253(ctx))
+    (await isRouterOS7253(ctx))
   )
     return "Error: RouterOS 7.25.3 ignores IPsec policy group comments. Omit comment.";
   if (menu === "/system/package/update" && changes.vrf !== undefined) {
@@ -607,12 +614,6 @@ async function ntpSourceError(
     if (version && version.major === 7 && version.minor < 26) return;
   }
   return "Error: min-poll must be smaller than max-poll.";
-}
-
-// CHR 7.25.3 accepts comments on NTP keys and IPsec policy groups but discards them.
-async function ignoresComments7253(ctx: ToolContext) {
-  const version = await routerOSVersion(ctx.device);
-  return version?.major === 7 && version.minor === 25 && version.patch === 3;
 }
 
 async function ntpCommentMatches(id: string, comment: string, ctx: ToolContext) {
@@ -982,7 +983,7 @@ export const routerConfigTools: ToolModule = [
       if (
         menu === "/system/ntp/key" &&
         changes.comment !== undefined &&
-        (await ignoresComments7253(ctx))
+        (await isRouterOS7253(ctx))
       )
         return "Error: RouterOS 7.25.3 ignores NTP key comments. Omit comment.";
       if (menu === "/system/ntp/client/servers") {
@@ -1148,7 +1149,7 @@ export const routerConfigTools: ToolModule = [
           cmd.set("peer", target.peer).set("id", target.id);
           break;
         case "ntp":
-          if (target.comment !== undefined && (await ignoresComments7253(ctx)))
+          if (target.comment !== undefined && (await isRouterOS7253(ctx)))
             return "Error: RouterOS 7.25.3 ignores NTP key comments. Omit comment.";
           cmd.set("key-id", target.key_id);
           break;

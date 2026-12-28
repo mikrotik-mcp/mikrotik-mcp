@@ -129,16 +129,17 @@ Lists APC/USB/serial UPS units (`/system ups print detail`) and optionally runs 
 
 Registers a connected UPS unit (`/system ups add`) for battery monitoring and graceful hibernation.
 
-| Parameter            | Required | Definition                                                              |
-| -------------------- | -------- | ----------------------------------------------------------------------- |
-| `comment`            | No       | `{"type":"string"}`                                                     |
-| `check_capabilities` | No       | `{"type":"boolean"}`                                                    |
-| `alarm_setting`      | No       | `{"type":"string","enum":["immediate","delayed","low-battery","none"]}` |
-| `name`               | Yes      | `{"type":"string"}`                                                     |
-| `port`               | Yes      | Serial/USB port, e.g. 'usbhid1' or 'serial0' `{"type":"string"}`        |
-| `min_runtime`        | No       | Hibernate threshold runtime, e.g. '5m' `{"type":"string"}`              |
-| `offline_time`       | No       | `{"type":"string"}`                                                     |
-| `disabled`           | No       | `{"default":false,"type":"boolean"}`                                    |
+| Parameter            | Required | Definition                                                                                                                                                           |
+| -------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`          | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `comment`            | No       | `{"type":"string"}`                                                                                                                                                  |
+| `check_capabilities` | No       | `{"type":"boolean"}`                                                                                                                                                 |
+| `alarm_setting`      | No       | `{"type":"string","enum":["immediate","delayed","low-battery","none"]}`                                                                                              |
+| `name`               | Yes      | `{"type":"string"}`                                                                                                                                                  |
+| `port`               | Yes      | Serial/USB port, e.g. 'usbhid1' or 'serial0' `{"type":"string"}`                                                                                                     |
+| `min_runtime`        | No       | Hibernate threshold runtime, e.g. '5m' `{"type":"string"}`                                                                                                           |
+| `offline_time`       | No       | `{"type":"string"}`                                                                                                                                                  |
+| `disabled`           | No       | `{"type":"boolean"}`                                                                                                                                                 |
 
 ## remove_system_ups
 

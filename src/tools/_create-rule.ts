@@ -2,7 +2,7 @@ import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolContext } from "../core/context";
 import { rowId } from "./_row-operation";
-import { routerOSVersion } from "../core/routeros-v6";
+import { isRouterOS7253 } from "../core/routeros-v6";
 import { Cmd, extractCreatedId, readBackUnavailable, looksLikeError } from "../core/routeros";
 import { parseRecords } from "../core/routeros-parse";
 import { listItemIds, ruleResolver } from "./_resolve-rule-id";
@@ -42,15 +42,12 @@ export async function addVerifiedRow(
     path === "/routing isis interface-template" ||
     /^\/routing filter (?:community(?:-ext|-large)?|num)-list$/.test(path);
   const bridgeZero = path === "/interface bridge port" && /^\*0+$/.test(before ?? "");
-  if (before && (appendsOnly || bridgeZero)) {
-    const v = await routerOSVersion(ctx.device);
-    if (v?.major === 7 && v.minor === 25 && v.patch === 3) {
-      // These routing lists append, and bridge ports treat *0 as the first position.
-      if (appendsOnly)
-        return "Error: RouterOS 7.25.3 ignores place-before for this list. No row added.";
-      if ((await listItemIds(path, ctx))[0] !== "*0")
-        return "Error: RouterOS 7.25.3 cannot insert before bridge port *0 outside the first position. No row added.";
-    }
+  if (before && (appendsOnly || bridgeZero) && (await isRouterOS7253(ctx))) {
+    // These routing lists append, and bridge ports treat *0 as the first position.
+    if (appendsOnly)
+      return "Error: RouterOS 7.25.3 ignores place-before for this list. No row added.";
+    if ((await listItemIds(path, ctx))[0] !== "*0")
+      return "Error: RouterOS 7.25.3 cannot insert before bridge port *0 outside the first position. No row added.";
   }
   const resolve = ruleResolver(path);
   for (const id of new Set([source, before])) {

@@ -3,16 +3,21 @@
   "title": "add_user_manager_profile",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "name": {
       "type": "string",
       "description": "Profile name"
     },
     "name_for_users": {
-      "description": "Display name shown to users",
+      "description": "Display name shown to users. On copies this defaults to the new profile name.",
       "type": "string"
     },
     "validity": {
-      "description": "Validity period, e.g. '30d'. Defaults to unlimited.",
+      "description": "Validity period, e.g. '30d'. Defaults to unlimited for new profiles. Copies inherit the source validity.",
       "type": "string"
     },
     "price": {

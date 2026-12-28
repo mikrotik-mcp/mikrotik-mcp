@@ -2610,6 +2610,30 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & Pick<Editor
       values:
         "comment copy-from count dealer-id dst-address gateway instance-id name offset prefix-length priv-offs priv-size scope seed target-scope use-hold",
     },
+    "/user-manager/profile": {
+      values:
+        "comment copy-from name name-for-users override-shared-users price starts-when validity",
+    },
+    "/user-manager/limitation": {
+      values:
+        "comment copy-from download-limit name rate-limit-burst-rx rate-limit-burst-threshold-rx rate-limit-burst-threshold-tx rate-limit-burst-time-rx rate-limit-burst-time-tx rate-limit-burst-tx rate-limit-min-rx rate-limit-min-tx rate-limit-priority rate-limit-rx rate-limit-tx reset-counters-interval reset-counters-start-time transfer-limit upload-limit uptime-limit",
+    },
+    "/user-manager/profile-limitation": {
+      values: "comment copy-from from-time limitation profile till-time weekdays",
+    },
+    "/user-manager/router": {
+      values: "address coa-port comment copy-from disabled name protocol shared-secret",
+    },
+    "/user-manager/user": {
+      values:
+        "attributes caller-id comment copy-from disabled group name otp-secret password shared-users",
+    },
+    "/user-manager/user-profile": { values: "copy-from profile user" },
+    "/system/logging": { values: "action comment copy-from disabled prefix regex topics" },
+    "/system/logging/action": {
+      values:
+        "add-topics-string cef-event-delimiter check-certificate comment copy-from disk-file-count disk-file-name disk-lines-per-file disk-stop-on-full email-cc email-start-tls email-to memory-lines memory-stop-on-full name remember remote remote-log-format remote-port remote-protocol script src-address syslog-facility syslog-severity syslog-time-format target vrf",
+    },
     "/ip/pool": { values: "comment copy-from name next-pool ranges" },
     "/ipv6/pool": { values: "address-lists comment copy-from from-pool name prefix prefix-length" },
     "/ipv6/nd/prefix": {
@@ -2644,7 +2668,7 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & Pick<Editor
     },
     "/ip/traffic-flow/target": {
       values:
-        "disabled dst-address port src-address v9-template-refresh v9-template-timeout version",
+        "copy-from disabled dst-address port src-address v9-template-refresh v9-template-timeout version",
     },
     "/ip/vrf": {
       values: "comment copy-from disabled interfaces name place-before",
@@ -2673,7 +2697,7 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & Pick<Editor
     },
     "/system/ups": {
       values:
-        "alarm-setting check-capabilities comment disabled min-runtime name offline-time port",
+        "alarm-setting check-capabilities comment copy-from disabled min-runtime name offline-time port",
     },
   };
 

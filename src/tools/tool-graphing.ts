@@ -7,14 +7,13 @@ import { whereClause, looksLikeError, isEmpty, Cmd, quoted, quoteValue } from ".
 
 import { addSelectors, addVerifiedRow } from "./_create-rule";
 import type { ToolContext } from "../core/context";
-import { routerOSVersion } from "../core/routeros-v6";
+import { isRouterOS7253 } from "../core/routeros-v6";
 export const graphAddress = z
   .union([z.ipv4(), z.ipv6(), z.cidrv4(), z.cidrv6()])
   .describe("Clients allowed to view graphs, as an IPv4 or IPv6 address or prefix.");
 export async function graphCommentError(ctx: ToolContext, comment: unknown) {
   if (comment === undefined) return;
-  const v = await routerOSVersion(ctx.device);
-  if (v?.major === 7 && v.minor === 25 && v.patch === 3)
+  if (await isRouterOS7253(ctx))
     return "Error: RouterOS 7.25.3 silently discards graphing comments. Omit comment. No change sent.";
 }
 const Kind = z.enum(["interface", "queue", "resource"]);

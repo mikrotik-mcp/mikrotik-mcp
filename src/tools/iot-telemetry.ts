@@ -1,4 +1,5 @@
 /** IoT, LoRa, GPS & UPS — `/iot`, `/lora`, `/system gps`, `/system ups`. */
+import { addSelectors, addVerifiedRow } from "./_create-rule";
 import {
   DANGEROUS,
   DESTRUCTIVE,
@@ -7,7 +8,7 @@ import {
   WRITE_IDEMPOTENT,
   defineTool,
 } from "../core/registry";
-import { isRouterOS6, isRouterOS725OrLater } from "../core/routeros-v6";
+import { isRouterOS6, isRouterOS725OrLater, isRouterOS7253 } from "../core/routeros-v6";
 import { redactSecrets } from "../utils/redact-secrets";
 import { z } from "zod";
 import { mqttKeepAlive, mqttQos, mqttScriptLimit, portNumber } from "../core/schema";
@@ -284,6 +285,7 @@ export const iotTelemetryTools: ToolModule = [
     description:
       "Registers a connected UPS unit (`/system ups add`) for battery monitoring and graceful hibernation.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       comment: z.string().optional(),
       check_capabilities: z.boolean().optional(),
       alarm_setting: z.enum(["immediate", "delayed", "low-battery", "none"]).optional(),
@@ -292,9 +294,11 @@ export const iotTelemetryTools: ToolModule = [
       port: z.string().describe("Serial/USB port, e.g. 'usbhid1' or 'serial0'"),
       min_runtime: z.string().optional().describe("Hibernate threshold runtime, e.g. '5m'"),
       offline_time: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
+      if (a.comment !== undefined && (await isRouterOS7253(ctx)))
+        return "Error: RouterOS 7.25.3 ignores UPS comments. Omit comment.";
       ctx.info(`Adding UPS: name=${a.name}, port=${a.port}`);
       const cmd = new Cmd("/system ups add")
         .set("name", a.name)
@@ -304,9 +308,9 @@ export const iotTelemetryTools: ToolModule = [
         .opt("min-runtime", a.min_runtime)
         .opt("offline-time", a.offline_time)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
+        .bool("disabled", a.disabled);
+      if (a.copy_from) return addVerifiedRow("/system ups", cmd, ctx, a);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to add UPS: ${result}`;
       const details = await executeMikrotikCommand(
         `/system ups print detail where name=${quoted(a.name)}`,

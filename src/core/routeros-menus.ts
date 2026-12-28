@@ -2698,6 +2698,7 @@ export const dedicatedOperations = new Map<string, string>([
   ["/user-manager/database/save", "save_user_manager_database"],
   ["/user-manager/print", "get_user_manager_settings"],
   ["/user-manager/profile/add", "add_user_manager_profile"],
+  ["/user-manager/profile-limitation/add", "add_user_manager_profile_limitation"],
   ["/user-manager/profile/remove", "remove_user_manager_profile"],
   ["/user-manager/router/add", "add_user_manager_router"],
   ["/user-manager/router/remove", "remove_user_manager_router"],

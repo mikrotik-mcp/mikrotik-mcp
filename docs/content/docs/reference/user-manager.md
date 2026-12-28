@@ -76,17 +76,18 @@ Read User Manager group names and the permitted outer and inner RADIUS authentic
 
 Creates a new user in the User Manager RADIUS database (`/user-manager user add`) — for hotspot, PPP, or 802.1X authentication managed by the built-in RADIUS server. Not for local router login accounts; for those use add_user. Supply `name` and `password`; optionally set `group`, `shared_users` (max simultaneous sessions), and custom RADIUS `attributes`. Returns the created user's detail with secrets redacted.
 
-| Parameter      | Required | Definition                                                                                                                        |
-| -------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `name`         | Yes      | Login name for the user `{"type":"string"}`                                                                                       |
-| `password`     | Yes      | Login password for the user `{"type":"string"}`                                                                                   |
-| `group`        | No       | `{"type":"string"}`                                                                                                               |
-| `shared_users` | No       | Max simultaneous sessions `{"anyOf":[{"type":"integer","minimum":1,"maximum":4294967295},{"type":"string","const":"unlimited"}]}` |
-| `attributes`   | No       | Custom RADIUS attributes `{"type":"string"}`                                                                                      |
-| `caller_id`    | No       | Caller ID the user is restricted to (e.g. MAC) `{"type":"string"}`                                                                |
-| `otp_secret`   | No       | Base32 OTP shared secret for two-factor auth `{"type":"string"}`                                                                  |
-| `comment`      | No       | `{"type":"string"}`                                                                                                               |
-| `disabled`     | No       | `{"default":false,"type":"boolean"}`                                                                                              |
+| Parameter      | Required | Definition                                                                                                                                                           |
+| -------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`    | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `name`         | Yes      | Login name for the user `{"type":"string"}`                                                                                                                          |
+| `password`     | Yes      | Login password for the user `{"type":"string"}`                                                                                                                      |
+| `group`        | No       | `{"type":"string"}`                                                                                                                                                  |
+| `shared_users` | No       | Max simultaneous sessions `{"anyOf":[{"type":"integer","minimum":1,"maximum":4294967295},{"type":"string","const":"unlimited"}]}`                                    |
+| `attributes`   | No       | Custom RADIUS attributes `{"type":"string"}`                                                                                                                         |
+| `caller_id`    | No       | Caller ID the user is restricted to (e.g. MAC) `{"type":"string"}`                                                                                                   |
+| `otp_secret`   | No       | Base32 OTP shared secret. Supply a new secret when copying an OTP user. `{"type":"string"}`                                                                          |
+| `comment`      | No       | `{"type":"string"}`                                                                                                                                                  |
+| `disabled`     | No       | `{"type":"boolean"}`                                                                                                                                                 |
 
 ## list_user_manager_users
 
@@ -147,9 +148,10 @@ Creates a new User Manager service/billing profile (`/user-manager profile add`)
 
 | Parameter               | Required | Definition                                                                                                                                                                                        |
 | ----------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`             | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                              |
 | `name`                  | Yes      | Profile name `{"type":"string"}`                                                                                                                                                                  |
-| `name_for_users`        | No       | Display name shown to users `{"type":"string"}`                                                                                                                                                   |
-| `validity`              | No       | Validity period, e.g. '30d'. Defaults to unlimited. `{"type":"string"}`                                                                                                                           |
+| `name_for_users`        | No       | Display name shown to users. On copies this defaults to the new profile name. `{"type":"string"}`                                                                                                 |
+| `validity`              | No       | Validity period, e.g. '30d'. Defaults to unlimited for new profiles. Copies inherit the source validity. `{"type":"string"}`                                                                      |
 | `price`                 | No       | `{"type":"number","minimum":0}`                                                                                                                                                                   |
 | `starts_when`           | No       | `{"type":"string","enum":["assigned","first-auth"]}`                                                                                                                                              |
 | `override_shared_users` | No       | `{"anyOf":[{"anyOf":[{"type":"integer","minimum":1,"maximum":4294967295},{"type":"string","const":"unlimited"}]},{"type":"string","const":"off"},{"type":"string","pattern":"^[1-9]\\d{0,9}$"}]}` |
@@ -181,10 +183,11 @@ Permanently deletes a User Manager service/billing profile (`/user-manager profi
 
 Creates a user-profile assignment in User Manager (`/user-manager user-profile add`) — links an existing service profile plan to a specific user so the user inherits the plan's limits (rate, transfer, validity). Both `user` and `profile` must already exist; to create a user use add_user_manager_user; to create a profile use add_user_manager_profile. To view existing assignments use list_user_manager_user_profiles.
 
-| Parameter | Required | Definition                                        |
-| --------- | -------- | ------------------------------------------------- |
-| `user`    | Yes      | User to assign the profile to `{"type":"string"}` |
-| `profile` | Yes      | Profile to assign `{"type":"string"}`             |
+| Parameter   | Required | Definition                                                                                                                                                           |
+| ----------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from` | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `user`      | Yes      | User to assign the profile to `{"type":"string"}`                                                                                                                    |
+| `profile`   | Yes      | Profile to assign `{"type":"string"}`                                                                                                                                |
 
 ## unassign_user_manager_profile
 
@@ -227,15 +230,16 @@ Register a UDP RADIUS client in User Manager and generate a 64-character shared 
 
 Registers a new RADIUS client (router or NAS device) in User Manager (`/user-manager router add`) — the network device that forwards authentication requests to this built-in RADIUS server. Requires a friendly `name`, the client's IP `address`, and a `shared_secret`; optionally set the CoA port. Not related to IP routing; for routing table entries use add_route. Returns the created entry with secrets redacted.
 
-| Parameter       | Required | Definition                                                                            |
-| --------------- | -------- | ------------------------------------------------------------------------------------- |
-| `name`          | Yes      | Friendly name for the RADIUS client `{"type":"string"}`                               |
-| `address`       | Yes      | IP address of the RADIUS client `{"type":"string"}`                                   |
-| `shared_secret` | Yes      | Shared secret for the RADIUS client `{"type":"string"}`                               |
-| `coa_port`      | No       | Change-of-Authorization port `{"type":"integer","minimum":1,"maximum":65535}`         |
-| `protocol`      | No       | RADIUS transport protocol for this client `{"type":"string","enum":["udp","radsec"]}` |
-| `comment`       | No       | `{"type":"string"}`                                                                   |
-| `disabled`      | No       | `{"default":false,"type":"boolean"}`                                                  |
+| Parameter       | Required | Definition                                                                                                                                                           |
+| --------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`     | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `name`          | Yes      | Friendly name for the RADIUS client `{"type":"string"}`                                                                                                              |
+| `address`       | Yes      | IP address of the RADIUS client `{"type":"string"}`                                                                                                                  |
+| `shared_secret` | Yes      | Shared secret for the RADIUS client `{"type":"string"}`                                                                                                              |
+| `coa_port`      | No       | Change-of-Authorization port `{"type":"integer","minimum":1,"maximum":65535}`                                                                                        |
+| `protocol`      | No       | RADIUS transport protocol for this client `{"type":"string","enum":["udp","radsec"]}`                                                                                |
+| `comment`       | No       | `{"type":"string"}`                                                                                                                                                  |
+| `disabled`      | No       | `{"type":"boolean"}`                                                                                                                                                 |
 
 ## list_user_manager_routers
 
@@ -275,27 +279,28 @@ Permanently removes a RADIUS client (router/NAS) from User Manager (`/user-manag
 
 Creates a new User Manager limitation template (`/user-manager limitation add`) — a reusable named set of rate and quota constraints: download rate (`rate_limit_rx`, e.g. '10M'), upload rate (`rate_limit_tx`), total transfer cap (`transfer_limit`, e.g. '10G'), and uptime cap (`uptime_limit`, e.g. '1d'). Limitations are templates attached to profiles, not users directly; for service plan templates use add_user_manager_profile. Returns the created limitation's detail.
 
-| Parameter                       | Required | Definition                                                        |
-| ------------------------------- | -------- | ----------------------------------------------------------------- |
-| `name`                          | Yes      | Limitation name `{"type":"string"}`                               |
-| `rate_limit_rx`                 | No       | Download rate limit, e.g. '10M' `{"type":"string"}`               |
-| `rate_limit_tx`                 | No       | Upload rate limit, e.g. '10M' `{"type":"string"}`                 |
-| `rate_limit_min_rx`             | No       | Guaranteed (CIR) download rate, e.g. '2M' `{"type":"string"}`     |
-| `rate_limit_min_tx`             | No       | Guaranteed (CIR) upload rate, e.g. '2M' `{"type":"string"}`       |
-| `rate_limit_burst_rx`           | No       | Download burst rate, e.g. '20M' `{"type":"string"}`               |
-| `rate_limit_burst_tx`           | No       | Upload burst rate, e.g. '20M' `{"type":"string"}`                 |
-| `rate_limit_burst_threshold_rx` | No       | Download burst threshold rate `{"type":"string"}`                 |
-| `rate_limit_burst_threshold_tx` | No       | Upload burst threshold rate `{"type":"string"}`                   |
-| `rate_limit_burst_time_rx`      | No       | Download burst time, e.g. '10s' `{"type":"string"}`               |
-| `rate_limit_burst_time_tx`      | No       | Upload burst time, e.g. '10s' `{"type":"string"}`                 |
-| `rate_limit_priority`           | No       | Queue priority (1-8) `{"type":"integer","minimum":1,"maximum":8}` |
-| `download_limit`                | No       | Download transfer cap in bytes, e.g. '5G' `{"type":"string"}`     |
-| `upload_limit`                  | No       | Upload transfer cap in bytes, e.g. '5G' `{"type":"string"}`       |
-| `transfer_limit`                | No       | Total transfer cap, e.g. '10G' `{"type":"string"}`                |
-| `uptime_limit`                  | No       | Uptime cap, e.g. '1d' `{"type":"string"}`                         |
-| `reset_counters_interval`       | No       | Interval to auto-reset usage counters `{"type":"string"}`         |
-| `reset_counters_start_time`     | No       | Start time for counter reset interval `{"type":"string"}`         |
-| `comment`                       | No       | `{"type":"string"}`                                               |
+| Parameter                       | Required | Definition                                                                                                                                                           |
+| ------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`                     | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `name`                          | Yes      | Limitation name `{"type":"string"}`                                                                                                                                  |
+| `rate_limit_rx`                 | No       | Download rate limit, e.g. '10M' `{"type":"string"}`                                                                                                                  |
+| `rate_limit_tx`                 | No       | Upload rate limit, e.g. '10M' `{"type":"string"}`                                                                                                                    |
+| `rate_limit_min_rx`             | No       | Guaranteed (CIR) download rate, e.g. '2M' `{"type":"string"}`                                                                                                        |
+| `rate_limit_min_tx`             | No       | Guaranteed (CIR) upload rate, e.g. '2M' `{"type":"string"}`                                                                                                          |
+| `rate_limit_burst_rx`           | No       | Download burst rate, e.g. '20M' `{"type":"string"}`                                                                                                                  |
+| `rate_limit_burst_tx`           | No       | Upload burst rate, e.g. '20M' `{"type":"string"}`                                                                                                                    |
+| `rate_limit_burst_threshold_rx` | No       | Download burst threshold rate `{"type":"string"}`                                                                                                                    |
+| `rate_limit_burst_threshold_tx` | No       | Upload burst threshold rate `{"type":"string"}`                                                                                                                      |
+| `rate_limit_burst_time_rx`      | No       | Download burst time, e.g. '10s' `{"type":"string"}`                                                                                                                  |
+| `rate_limit_burst_time_tx`      | No       | Upload burst time, e.g. '10s' `{"type":"string"}`                                                                                                                    |
+| `rate_limit_priority`           | No       | Queue priority (1-8) `{"type":"integer","minimum":1,"maximum":8}`                                                                                                    |
+| `download_limit`                | No       | Download transfer cap in bytes, e.g. '5G' `{"type":"string"}`                                                                                                        |
+| `upload_limit`                  | No       | Upload transfer cap in bytes, e.g. '5G' `{"type":"string"}`                                                                                                          |
+| `transfer_limit`                | No       | Total transfer cap, e.g. '10G' `{"type":"string"}`                                                                                                                   |
+| `uptime_limit`                  | No       | Uptime cap, e.g. '1d' `{"type":"string"}`                                                                                                                            |
+| `reset_counters_interval`       | No       | Interval to auto-reset usage counters `{"type":"string"}`                                                                                                            |
+| `reset_counters_start_time`     | No       | Start time for counter reset interval `{"type":"string"}`                                                                                                            |
+| `comment`                       | No       | `{"type":"string"}`                                                                                                                                                  |
 
 ## list_user_manager_limitations
 
@@ -344,10 +349,11 @@ List /user-manager profile-limitation links between service profiles and quota o
 
 **Link a User Manager Limitation to a Profile** · Risk: **write**
 
-Link an existing profile and limitation in /user-manager profile-limitation with an optional time window and weekdays. Omit them for the full schedule. Refuses an existing pair, including a scheduled one. Inspect list_user_manager_profile_limitations first. This can change subscribers' service.
+Link an existing profile and limitation in /user-manager profile-limitation with an optional time window and weekdays. Omit them for the full schedule on new links or to inherit the source schedule on copies. Refuses an existing pair, including a scheduled one. Inspect list_user_manager_profile_limitations first. This can change subscribers' service.
 
 | Parameter    | Required | Definition                                                                                                                                                                   |
 | ------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`  | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`         |
 | `from_time`  | No       | `{"type":"string","minLength":1}`                                                                                                                                            |
 | `till_time`  | No       | `{"type":"string","minLength":1}`                                                                                                                                            |
 | `weekdays`   | No       | `{"type":"string","pattern":"^(?:sunday\|monday\|tuesday\|wednesday\|thursday\|friday\|saturday)(?:,(?:sunday\|monday\|tuesday\|wednesday\|thursday\|friday\|saturday))*$"}` |
