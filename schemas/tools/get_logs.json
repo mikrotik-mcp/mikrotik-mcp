@@ -10,8 +10,15 @@
     "topics": {
       "type": "string"
     },
+    "buffer": {
+      "description": "Exact RouterOS log buffer name, such as memory.",
+      "type": "string",
+      "minLength": 1
+    },
     "action": {
-      "type": "string"
+      "description": "Compatibility alias for buffer. Supply only one name.",
+      "type": "string",
+      "minLength": 1
     },
     "time_filter": {
       "type": "string",
@@ -31,6 +38,21 @@
     },
     "follow": {
       "default": false,
+      "description": "Read history and then new entries on a bounded SSH channel.",
+      "type": "boolean"
+    },
+    "follow_only": {
+      "description": "Read only entries arriving during the SSH sample.",
+      "type": "boolean"
+    },
+    "follow_seconds": {
+      "description": "Sampling time for follow or follow_only. Defaults to 5 seconds.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 30
+    },
+    "with_extra_info": {
+      "description": "Include additional fields such as login source addresses. Already included in detail.",
       "type": "boolean"
     },
     "print_as": {

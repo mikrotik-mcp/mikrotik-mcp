@@ -18,6 +18,99 @@ beforeEach(() => {
 });
 
 describe("log handlers", () => {
+  test.each(["info", "warning", "error", "debug"])(
+    "writes one literal %s event and does not promise storage",
+    async (level) => {
+      const message = 'some "$build"; /quit';
+      expect(await run("write_log_message", { level, message })).toContain("retention");
+      expect(command.mock.calls[0]?.[0]).toBe(
+        String.raw`/log ${level} message="some \"\$build\"; /quit"`,
+      );
+      command.mockRejectedValueOnce(new Error("lost reply"));
+      expect(await run("write_log_message", { level, message })).toMatch(/^Error:/);
+      expect(command).toHaveBeenCalledTimes(2);
+    },
+  );
+  test("does not allow log record or level injection", async () => {
+    for (const message of ["  ", "a\nb", "a\rb", "a\u202Eb", "a\u2028b", "x".repeat(1025)]) {
+      await expect(run("write_log_message", { level: "info", message })).rejects.toThrow();
+    }
+    await expect(
+      run("write_log_message", { level: "info; /quit", message: "x" }),
+    ).rejects.toThrow();
+    expect(command).not.toHaveBeenCalled();
+  });
+  test("uses a bounded SSH sample and places log flags before filters", async () => {
+    await run("get_logs", {
+      buffer: "lab log",
+      follow_only: true,
+      follow_seconds: 3,
+      with_extra_info: true,
+    });
+    expect(command).toHaveBeenCalledWith(
+      '/log print with-extra-info follow-only where buffer="lab log"',
+      ctx,
+      { follow: true, maxMs: 3000 },
+    );
+    await run("get_logs", { print_as: "detail", with_extra_info: true, follow: true });
+    expect(command).toHaveBeenCalledWith("/log print detail follow", ctx, {
+      follow: true,
+      maxMs: 5000,
+    });
+  });
+  test("rejects ambiguous buffer, streaming and export inputs before I/O", async () => {
+    for (const args of [
+      { follow: true, follow_only: true },
+      { follow_only: true, count_only: true },
+      { follow_seconds: 1 },
+      { buffer: "a", action: "b" },
+      { count_only: true, with_extra_info: true },
+    ]) {
+      expect(await run("get_logs", args)).toMatch(/^Error:/);
+    }
+    expect(await run("monitor_logs", { action: "a", buffer: "b" })).toMatch(/^Error:/);
+    for (const args of [
+      { append: true },
+      { append: true, format: "csv", filename: "f" },
+      { format: "csv", with_extra_info: true },
+    ])
+      expect(await run("export_logs", args)).toMatch(/^Error:/);
+    expect(command).not.toHaveBeenCalled();
+  });
+  test("exports plain log text with append and an exact filename", async () => {
+    expect(
+      await run("export_logs", {
+        filename: "audit.txt",
+        buffer: "memory",
+        append: true,
+        with_extra_info: true,
+      }),
+    ).toBe("Logs exported to file: audit.txt");
+    expect(command.mock.calls[0]?.[0]).toBe(
+      '/log print file=audit.txt append with-extra-info where buffer="memory"',
+    );
+  });
+  test("CSV is serialized on the router with quoting, a formula guard and no overwrite", async () => {
+    command
+      .mockResolvedValueOnce("saved\r\n")
+      .mockResolvedValueOnce("exists")
+      .mockResolvedValueOnce("empty")
+      .mockResolvedValueOnce("failure: no space");
+    const args = { filename: "lab audit", format: "csv", buffer: "memory" };
+    expect(await run("export_logs", args)).toBe("Logs exported to file: lab audit.csv");
+    const script = command.mock.calls[0]?.[0] ?? "";
+    expect(script).toContain('/file find where name="lab audit.csv"');
+    expect(script).toContain('/log print as-value where buffer="memory"');
+    expect(script).toContain(
+      'order=("time","topics","message") options=dsv.remap file-name="lab audit.csv"',
+    );
+    expect(script).toContain("[=+@-]");
+    expect(script).toContain(String.raw`[:find $msg "\""]`);
+    expect(await run("export_logs", args)).toContain("already exists");
+    expect(await run("export_logs", args)).toContain("No CSV file");
+    expect(await run("export_logs", args)).toMatch(/^Error:/);
+  });
+
   test.each(["\r\n", "\r\n\r\n"])(
     "limits complete detail records with separator %j",
     async (separator) => {
@@ -47,7 +140,7 @@ describe("log handlers", () => {
       print_as: "detail",
     });
     expect(command.mock.calls[0]?.[0]).toBe(
-      `/log print detail where (topics~"system" or topics~"firewall") and action="drop" and message~"denied" and message~"^blocked" and ${logSince("1h")} follow`,
+      `/log print detail follow where (topics~"system" or topics~"firewall") and buffer="drop" and message~"denied" and message~"^blocked" and ${logSince("1h")}`,
     );
     // limit counts entries: a detail entry of two lines stays whole.
     expect(result).toBe("LOG ENTRIES:\n\n time=2\n message=middle\n\n time=3 message=new");
@@ -133,7 +226,7 @@ describe("log handlers", () => {
     );
     command.mockResolvedValueOnce("failure: denied");
     expect(await run("export_logs", { filename: "audit" })).toContain(
-      "Export result: failure: denied",
+      "Error: Log export unconfirmed",
     );
   });
 
@@ -141,7 +234,7 @@ describe("log handlers", () => {
     command.mockResolvedValueOnce(Array.from({ length: 105 }, (_, i) => `line-${i}`).join("\n"));
     const result = await run("monitor_logs", { duration: 120, topics: "system", action: "accept" });
     expect(command.mock.calls[0]?.[0]).toBe(
-      `/log print where topics~"system" and action="accept" and ${logSince("60s")}`,
+      `/log print where topics~"system" and buffer="accept" and ${logSince("60s")}`,
     );
     expect(result).toContain("line-104");
     expect(result).not.toContain("line-0\n");

@@ -6,8 +6,15 @@
     "topics": {
       "type": "string"
     },
+    "buffer": {
+      "description": "Exact RouterOS log buffer name, such as memory.",
+      "type": "string",
+      "minLength": 1
+    },
     "action": {
-      "type": "string"
+      "description": "Compatibility alias for buffer. Supply only one name.",
+      "type": "string",
+      "minLength": 1
     },
     "duration": {
       "default": 10,

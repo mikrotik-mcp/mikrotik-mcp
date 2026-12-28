@@ -2757,6 +2757,7 @@
         "search_logs",
         "get_system_events",
         "get_security_logs",
+        "write_log_message",
         "clear_logs",
         "get_log_statistics",
         "export_logs",
@@ -15498,6 +15499,14 @@
         "visibility": ["model", "app"],
         "automatic": true
       }
+    },
+    {
+      "name": "write_log_message",
+      "module": "logs",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
     },
     {
       "name": "clear_logs",

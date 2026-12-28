@@ -54,6 +54,7 @@ import {
   inventoryFields,
   settingsFields,
   defaultScripts,
+  logLevels,
   tableQueryFields,
   settingsQueryFields,
 } from "../core/routeros-menus";
@@ -242,6 +243,14 @@ function inventoryExamples(
   name: string,
   query: string,
 ): Record<string, string | string[] | boolean>[] {
+  if (name === "write_log_message") {
+    const path = query
+      .trim()
+      .toLowerCase()
+      .replace(/[ /\t]+/g, "/");
+    const level = logLevels.find((key) => path === `/log/${key}`);
+    return level ? [{ level, message: "<message>" }] : [];
+  }
   if (name === "inspect_default_configuration") {
     const [, root, section, ...tokens] = query
       .trim()

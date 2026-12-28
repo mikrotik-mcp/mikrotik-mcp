@@ -17,6 +17,19 @@
       "default": "plain",
       "type": "string",
       "enum": ["plain", "csv"]
+    },
+    "buffer": {
+      "description": "Exact RouterOS log buffer name, such as memory.",
+      "type": "string",
+      "minLength": 1
+    },
+    "append": {
+      "description": "Append plain text to an explicitly named file.",
+      "type": "boolean"
+    },
+    "with_extra_info": {
+      "description": "Include RouterOS extra fields in plain text.",
+      "type": "boolean"
     }
   }
 }

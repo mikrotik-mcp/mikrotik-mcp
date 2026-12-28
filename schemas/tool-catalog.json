@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.21.2",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1483,
+  "toolCount": 1484,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -66334,7 +66334,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Fetch RouterOS log entries (`/log print`) with any combination of topic, severity, message, prefix, time, and action filters — the general-purpose log reader for arbitrary filter combinations. For a single severity level use `get_logs_by_severity`; for a single named facility use `get_logs_by_topic`; for full-text message search use `search_logs`; for security-keyword presets spanning multiple topics use `get_security_logs`; for login/reboot/config events use `get_system_events`. `print_as`: `value` (default) and `terse` give one line for each entry (time, topics, message); `detail` gives each entry as key=value lines. `limit` keeps the N most recent ENTRIES. `time_filter` is a RouterOS duration string (e.g. `1h`, `30m`, `2d`); `topics` accepts comma-separated RouterOS topic names (e.g. `system,firewall`).",
+      "description": "Fetch RouterOS log entries (`/log print`) with any combination of topic, severity, message, prefix, time, and buffer filters — the general-purpose log reader for arbitrary filter combinations. For a single severity level use `get_logs_by_severity`; for a single named facility use `get_logs_by_topic`; for full-text message search use `search_logs`; for security-keyword presets spanning multiple topics use `get_security_logs`; for login/reboot/config events use `get_system_events`. `print_as`: `value` (default) and `terse` give one line for each entry (time, topics, message); `detail` gives each entry as key=value lines. `limit` keeps the N most recent ENTRIES. `time_filter` is a RouterOS duration string (e.g. `1h`, `30m`, `2d`); `topics` accepts comma-separated RouterOS topic names (e.g. `system,firewall`).",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -66346,8 +66346,15 @@
           "topics": {
             "type": "string"
           },
+          "buffer": {
+            "description": "Exact RouterOS log buffer name, such as memory.",
+            "type": "string",
+            "minLength": 1
+          },
           "action": {
-            "type": "string"
+            "description": "Compatibility alias for buffer. Supply only one name.",
+            "type": "string",
+            "minLength": 1
           },
           "time_filter": {
             "type": "string",
@@ -66367,6 +66374,21 @@
           },
           "follow": {
             "default": false,
+            "description": "Read history and then new entries on a bounded SSH channel.",
+            "type": "boolean"
+          },
+          "follow_only": {
+            "description": "Read only entries arriving during the SSH sample.",
+            "type": "boolean"
+          },
+          "follow_seconds": {
+            "description": "Sampling time for follow or follow_only. Defaults to 5 seconds.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30
+          },
+          "with_extra_info": {
+            "description": "Include additional fields such as login source addresses. Already included in detail.",
             "type": "boolean"
           },
           "print_as": {
@@ -66528,6 +66550,32 @@
       }
     },
     {
+      "name": "write_log_message",
+      "title": "Write a RouterOS log message",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Submit a single message through /log info, warning, error or debug with the script topic. Logging rules determine storage and forwarding. Do not include secrets. Each call writes a new event.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "string",
+            "enum": ["info", "warning", "error", "debug"]
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          }
+        },
+        "required": ["level", "message"]
+      }
+    },
+    {
       "name": "clear_logs",
       "title": "Check Router Log Clearing Limitation",
       "risk": "destructive",
@@ -66567,7 +66615,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Export RouterOS log entries to a file on the device filesystem (`/log print file=<name>`) with optional topic and time filters. Use when you need a persistent log file on the router for later retrieval (e.g. via FTP or SCP). For reading log entries directly to the MCP client use `get_logs`; for a quick count summary use `get_log_statistics`. `filename` defaults to `logs_export_<unix-timestamp>`; `time_filter` is a RouterOS duration string (e.g. `1h`); `topics` accepts a single RouterOS topic name. Returns the filename on success (file is written as `<filename>.txt` on the device).",
+      "description": "Export RouterOS log entries to a file on the device filesystem (`/log print file=<name>`) with optional topic and time filters. Use when you need a persistent log file on the router for later retrieval (e.g. via FTP or SCP). For reading log entries directly to the MCP client use `get_logs`; for a quick count summary use `get_log_statistics`. `filename` defaults to `logs_export_<unix-timestamp>`; `time_filter` is a RouterOS duration string (e.g. `1h`); `topics` accepts a single RouterOS topic name. Plain text uses .txt and supports append and with_extra_info. CSV requires RouterOS 7 with :serialize and writes time, topics and message to a new .csv file. Formula-like messages receive a leading apostrophe.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -66586,6 +66634,19 @@
             "default": "plain",
             "type": "string",
             "enum": ["plain", "csv"]
+          },
+          "buffer": {
+            "description": "Exact RouterOS log buffer name, such as memory.",
+            "type": "string",
+            "minLength": 1
+          },
+          "append": {
+            "description": "Append plain text to an explicitly named file.",
+            "type": "boolean"
+          },
+          "with_extra_info": {
+            "description": "Include RouterOS extra fields in plain text.",
+            "type": "boolean"
           }
         }
       }
@@ -66599,7 +66660,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Fetch RouterOS log entries (`/log print where <entry is newer than duration>`) recorded within the last N seconds (1–60, capped at 60) — a snapshot of recent activity rather than a true streaming tail (non-interactive SSH exec cannot block on `follow`). Use to observe what was logged during a short recent window without a full `get_logs` query. For persistent reads with broader filter options use `get_logs`; for full-text message search use `search_logs`. Optional `topics` and `action` filters narrow results. Returns up to 100 of the most recent matching log lines.",
+      "description": "Fetch RouterOS log entries (`/log print where <entry is newer than duration>`) recorded within the last N seconds (1–60, capped at 60) — a snapshot of recent activity rather than a true streaming tail (non-interactive SSH exec cannot block on `follow`). Use to observe what was logged during a short recent window without a full `get_logs` query. For persistent reads with broader filter options use `get_logs`; for full-text message search use `search_logs`. Optional `topics` and `buffer` filters narrow results. Returns up to 100 of the most recent matching log lines.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -66607,8 +66668,15 @@
           "topics": {
             "type": "string"
           },
+          "buffer": {
+            "description": "Exact RouterOS log buffer name, such as memory.",
+            "type": "string",
+            "minLength": 1
+          },
           "action": {
-            "type": "string"
+            "description": "Compatibility alias for buffer. Supply only one name.",
+            "type": "string",
+            "minLength": 1
           },
           "duration": {
             "default": 10,

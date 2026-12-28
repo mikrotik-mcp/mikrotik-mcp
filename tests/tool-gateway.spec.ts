@@ -165,6 +165,7 @@ describe("find_tools", () => {
       "inspect_default_configuration",
       { view: "caps-mode-script" },
     ],
+    ["/log/warning", "write_log_message", { level: "warning", message: "<message>" }],
     [
       "/interface/ethernet/find",
       "read_routeros_table",

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "write_log_message",
+  "type": "object",
+  "properties": {
+    "level": {
+      "type": "string",
+      "enum": ["info", "warning", "error", "debug"]
+    },
+    "message": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024
+    }
+  },
+  "required": ["level", "message"]
+}

@@ -1,6 +1,6 @@
 {
   "version": "7.21.2",
-  "toolCount": 1483,
+  "toolCount": 1484,
   "moduleCount": 197,
   "dashboardCount": 61,
   "modules": [
@@ -2047,6 +2047,7 @@
         "search_logs",
         "get_system_events",
         "get_security_logs",
+        "write_log_message",
         "clear_logs",
         "get_log_statistics",
         "export_logs",

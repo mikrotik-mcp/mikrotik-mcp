@@ -1921,8 +1921,11 @@ export const snapshotCommands = {
   ],
 } as const;
 
+export const logLevels = ["info", "warning", "error", "debug"] as const;
+
 // Exact action bindings are shared by CLI discovery and the offline coverage audit.
 export const dedicatedOperations = new Map<string, string>([
+  ...logLevels.map((level): [string, string] => [`/log/${level}`, "write_log_message"]),
   ["/routing/rule/add", "add_routing_rule"],
   ["/routing/rule/set", "update_routing_rule"],
   ["/routing/rule/remove", "remove_routing_rule"],

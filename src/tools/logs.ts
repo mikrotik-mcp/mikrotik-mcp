@@ -9,7 +9,9 @@ import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { READ, DESTRUCTIVE, defineTool, WRITE } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { isEmpty, quoted, quoteValue, logSince } from "../core/routeros";
+import { isRouterOS6 } from "../core/routeros-v6";
+import { logLevels } from "../core/routeros-menus";
+import { Cmd, isEmpty, quoted, logSince } from "../core/routeros";
 import { tailLines, orMatch } from "../utils";
 import type { ToolContext } from "../core/context";
 
@@ -17,6 +19,15 @@ import type { ToolContext } from "../core/context";
 const TIME_FILTER = z
   .string()
   .regex(/^\d+(?:[wdhms](?:\d+[wdhms])*)?$/, "Use a RouterOS time such as 30m, 1h or 1d12h.");
+
+const bufferInput = {
+  buffer: z.string().min(1).optional().describe("Exact RouterOS log buffer name, such as memory."),
+  action: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Compatibility alias for buffer. Supply only one name."),
+};
 
 interface GetLogsOptions {
   count_only?: boolean;
@@ -26,21 +37,35 @@ interface GetLogsOptions {
   message_filter?: string;
   prefix_filter?: string;
   limit?: number;
+  buffer?: string;
   follow?: boolean;
+  follow_only?: boolean;
+  follow_seconds?: number;
+  with_extra_info?: boolean;
   print_as?: "value" | "detail" | "terse";
 }
 
 /** Shared log query used directly by `get_logs` and the convenience views. */
 async function runGetLogs(o: GetLogsOptions, ctx: ToolContext): Promise<string> {
   const printAs = o.count_only ? "count-only" : (o.print_as ?? "value");
-  ctx.info(
-    `Getting logs with filters: topics=${o.topics}, action=${o.action}, time=${o.time_filter}`,
-  );
+  if (o.buffer && o.action && o.buffer !== o.action) return "Error: Choose one log buffer.";
+  const buffer = o.buffer ?? o.action;
+  if (o.follow && o.follow_only) return "Error: Select follow or follow_only, not both.";
+  const following = o.follow || o.follow_only;
+  if (o.count_only && following) return "Error: count_only cannot follow a live stream.";
+  if (!following && o.follow_seconds !== undefined)
+    return "Error: follow_seconds requires follow or follow_only.";
+  if (o.count_only && o.with_extra_info) return "Error: count_only cannot include extra fields.";
+  ctx.info("Reading RouterOS logs");
 
   // `value` is sent as a plain `/log print`: one line for each entry (time, topics,
   // message). RouterOS's own `print value` puts every entry side by side in
   // columns, hundreds of kilobytes wide, and no line of it is one entry.
-  let cmd = printAs === "value" ? "/log print" : `/log print ${printAs}`;
+  const cmd = new Cmd("/log print")
+    .raw(printAs === "value" ? undefined : printAs)
+    // Detail includes extra-info already. with-extra-info overrides detail on RouterOS 7.25.
+    .raw(o.with_extra_info && printAs !== "detail" ? "with-extra-info" : undefined)
+    .raw(o.follow_only ? "follow-only" : o.follow ? "follow" : undefined);
 
   const filters: string[] = [];
 
@@ -52,20 +77,20 @@ async function runGetLogs(o: GetLogsOptions, ctx: ToolContext): Promise<string> 
     else filters.push(topicFilter);
   }
 
-  if (o.action) filters.push(`action=${quoted(o.action)}`);
+  if (buffer) filters.push(`buffer=${quoted(buffer)}`);
   if (o.message_filter) filters.push(`message~${quoted(o.message_filter)}`);
   if (o.prefix_filter) filters.push(`message~${quoted(`^${o.prefix_filter}`)}`);
   if (o.time_filter) filters.push(logSince(o.time_filter));
 
-  if (filters.length) cmd += ` where ${filters.join(" and ")}`;
-  if (o.count_only) {
-    if (o.follow) return "Error: count_only cannot follow a live stream.";
-    const count = (await executeMikrotikCommand(cmd, ctx)).trim();
-    return /^\d+$/.test(count) ? count : "Error: Invalid log count.";
-  }
-  if (o.follow) cmd += " follow";
-
-  const result = await executeMikrotikCommand(cmd, ctx);
+  if (filters.length) cmd.raw(`where ${filters.join(" and ")}`);
+  const result = following
+    ? await executeMikrotikCommand(cmd.build(), ctx, {
+        follow: true,
+        maxMs: (o.follow_seconds ?? 5) * 1000,
+      })
+    : await executeMikrotikCommand(cmd.build(), ctx);
+  if (o.count_only)
+    return /^\d+$/.test(result.trim()) ? result.trim() : "Error: Invalid log count.";
   if (isEmpty(result)) return "No log entries found matching the criteria.";
   const limited = o.limit ? lastEntries(result, o.limit, printAs === "detail") : result;
   return `LOG ENTRIES:\n\n${limited}`;
@@ -106,6 +131,31 @@ export function lastEntries(output: string, count: number, detail: boolean): str
     .join("\n\n");
 }
 
+// CHR dsv.wrap-strings does not double embedded quotes. Quote the free-text
+// cell explicitly and prefix formula-like messages before writing on the router.
+const csvMessages = String.raw`:foreach i,row in=$rows do={ :local msg [:tostr ($row->"message")]; :if ($msg~"^[ \t\r\n]*[=+@-]") do={ :set msg ("'" . $msg) }; :local out ""; :local pos [:find $msg "\""]; :while ([:typeof $pos]="num") do={ :set out ($out . [:pick $msg 0 $pos] . "\"\""); :set msg [:pick $msg ($pos + 1) [:len $msg]]; :set pos [:find $msg "\""] }; :set ($rows->$i->"message") ("\"" . $out . $msg . "\"") }`;
+
+async function exportCsv(filename: string, where: string, ctx: ToolContext): Promise<string> {
+  if (await isRouterOS6(ctx)) return "Error: CSV log export requires RouterOS 7 with :serialize.";
+  const file = filename.endsWith(".csv") ? filename : `${filename}.csv`;
+  const match = new Cmd("/file find where").set("name", file).build();
+  const read = new Cmd("/log print as-value").raw(where || undefined).build();
+  const exportRows = new Cmd(
+    ':serialize to=dsv delimiter="," value=$rows order=("time","topics","message") options=dsv.remap',
+  )
+    .set("file-name", file)
+    .build();
+  const cmd = new Cmd(
+    `:do { :if ([:len [${match}]]>0) do={ :put "exists" } else={ :local rows [${read}]; :if ([:len $rows]=0) do={ :put "empty" } else={ ${csvMessages}; ${exportRows}; :put "saved" } } }`,
+  );
+  const reply = await executeMikrotikCommand(cmd.build(), ctx).catch(() => "");
+  if (reply.trim() === "exists") return "Error: CSV file already exists. Choose a new filename.";
+  if (reply.trim() === "empty") return "No log entries matched. No CSV file created.";
+  return reply.trim() === "saved"
+    ? `Logs exported to file: ${file}`
+    : "Error: CSV export unconfirmed. Check file storage and RouterOS support for :serialize.";
+}
+
 export const logTools: ToolModule = [
   defineTool({
     name: "get_logs",
@@ -113,7 +163,7 @@ export const logTools: ToolModule = [
     annotations: READ,
     description:
       "Fetch RouterOS log entries (`/log print`) with any combination of topic, severity, message," +
-      " prefix, time, and action filters — the general-purpose log reader for arbitrary filter" +
+      " prefix, time, and buffer filters — the general-purpose log reader for arbitrary filter" +
       " combinations. For a single severity level use `get_logs_by_severity`; for a single" +
       " named facility use `get_logs_by_topic`; for full-text message search use `search_logs`;" +
       " for security-keyword presets spanning multiple topics use `get_security_logs`; for" +
@@ -128,7 +178,7 @@ export const logTools: ToolModule = [
         .optional()
         .describe("Count all matches on the router without transferring messages. Ignores limit."),
       topics: z.string().optional(),
-      action: z.string().optional(),
+      ...bufferInput,
       time_filter: TIME_FILTER.optional(),
       message_filter: z
         .string()
@@ -138,24 +188,31 @@ export const logTools: ToolModule = [
         ),
       prefix_filter: z.string().optional(),
       limit: z.number().int().min(1).optional(),
-      follow: z.boolean().default(false),
+      follow: z
+        .boolean()
+        .default(false)
+        .describe("Read history and then new entries on a bounded SSH channel."),
+      follow_only: z
+        .boolean()
+        .optional()
+        .describe("Read only entries arriving during the SSH sample."),
+      follow_seconds: z
+        .number()
+        .int()
+        .min(1)
+        .max(30)
+        .optional()
+        .describe("Sampling time for follow or follow_only. Defaults to 5 seconds."),
+      with_extra_info: z
+        .boolean()
+        .optional()
+        .describe(
+          "Include additional fields such as login source addresses. Already included in detail.",
+        ),
       print_as: z.enum(["value", "detail", "terse"]).default("value"),
     },
     async handler(a, ctx) {
-      return runGetLogs(
-        {
-          count_only: a.count_only,
-          topics: a.topics,
-          action: a.action,
-          time_filter: a.time_filter,
-          message_filter: a.message_filter,
-          prefix_filter: a.prefix_filter,
-          limit: a.limit,
-          follow: a.follow,
-          print_as: a.print_as,
-        },
-        ctx,
-      );
+      return runGetLogs(a, ctx);
     },
   }),
 
@@ -335,6 +392,32 @@ export const logTools: ToolModule = [
   }),
 
   defineTool({
+    name: "write_log_message",
+    title: "Write a RouterOS log message",
+    annotations: WRITE,
+    description:
+      "Submit a single message through /log info, warning, error or debug with the script topic. Logging rules determine storage and forwarding. Do not include secrets. Each call writes a new event.",
+    inputSchema: {
+      level: z.enum(logLevels),
+      message: z
+        .string()
+        .min(1)
+        .max(1024)
+        .refine(
+          (value) => value.trim() !== "" && !/[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/u.test(value),
+          "Provide a single nonempty line of text.",
+        ),
+    },
+    async handler({ level, message }, ctx) {
+      const cmd = new Cmd(`/log ${z.enum(logLevels).parse(level)}`).set("message", message);
+      const reply = await executeMikrotikCommand(cmd.build(), ctx).catch(() => undefined);
+      return reply?.trim() === ""
+        ? `RouterOS accepted the script,${level} message. Logging rules determine retention.`
+        : "Error: Log write unconfirmed. Check the log before retrying.";
+    },
+  }),
+
+  defineTool({
     name: "clear_logs",
     title: "Check Router Log Clearing Limitation",
     annotations: DESTRUCTIVE,
@@ -408,30 +491,43 @@ export const logTools: ToolModule = [
       " to the MCP client use `get_logs`; for a quick count summary use `get_log_statistics`." +
       " `filename` defaults to `logs_export_<unix-timestamp>`; `time_filter` is a RouterOS" +
       " duration string (e.g. `1h`); `topics` accepts a single RouterOS topic name." +
-      " Returns the filename on success (file is written as `<filename>.txt` on the device).",
+      " Plain text uses .txt and supports append and with_extra_info. CSV requires RouterOS 7 with :serialize and writes time, topics and message to a new .csv file. Formula-like messages receive a leading apostrophe.",
     inputSchema: {
       filename: z.string().optional(),
       topics: z.string().optional(),
       time_filter: TIME_FILTER.optional(),
       format: z.enum(["plain", "csv"]).default("plain"),
+      buffer: bufferInput.buffer,
+      append: z.boolean().optional().describe("Append plain text to an explicitly named file."),
+      with_extra_info: z
+        .boolean()
+        .optional()
+        .describe("Include RouterOS extra fields in plain text."),
     },
     async handler(a, ctx) {
       const filename = a.filename || `logs_export_${Math.floor(Date.now() / 1000)}`;
 
       ctx.info(`Exporting logs to file: ${filename}`);
 
-      let cmd = `/log print file=${quoteValue(filename)}`;
-
+      if (a.append && !a.filename) return "Error: Specify a filename to append logs.";
+      if (a.format === "csv" && (a.append || a.with_extra_info))
+        return "Error: append and with_extra_info require plain output.";
       const filters: string[] = [];
+      if (a.buffer) filters.push(`buffer=${quoted(a.buffer)}`);
       if (a.topics) filters.push(`topics~${quoted(a.topics)}`);
       if (a.time_filter) filters.push(logSince(a.time_filter));
-
-      if (filters.length) cmd += ` where ${filters.join(" and ")}`;
-
-      const result = await executeMikrotikCommand(cmd, ctx);
-
-      if (result.trim() === "") return `Logs exported to file: ${filename}.txt`;
-      return `Export result: ${result}`;
+      const where = filters.length ? `where ${filters.join(" and ")}` : "";
+      if (a.format === "csv") return exportCsv(filename, where, ctx);
+      const cmd = new Cmd("/log print")
+        .set("file", filename)
+        .raw(a.append ? "append" : undefined)
+        .raw(a.with_extra_info ? "with-extra-info" : undefined)
+        .raw(where || undefined);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      const file = filename.endsWith(".txt") ? filename : `${filename}.txt`;
+      return result.trim() === ""
+        ? `Logs exported to file: ${file}`
+        : "Error: Log export unconfirmed. Check file storage and permissions.";
     },
   }),
 
@@ -445,11 +541,11 @@ export const logTools: ToolModule = [
       " rather than a true streaming tail (non-interactive SSH exec cannot block on `follow`)." +
       " Use to observe what was logged during a short recent window without a full `get_logs`" +
       " query. For persistent reads with broader filter options use `get_logs`; for full-text" +
-      " message search use `search_logs`. Optional `topics` and `action` filters narrow results." +
+      " message search use `search_logs`. Optional `topics` and `buffer` filters narrow results." +
       " Returns up to 100 of the most recent matching log lines.",
     inputSchema: {
       topics: z.string().optional(),
-      action: z.string().optional(),
+      ...bufferInput,
       duration: z.number().int().min(1).default(10),
     },
     async handler(a, ctx) {
@@ -465,7 +561,9 @@ export const logTools: ToolModule = [
       // capped client-side via tailLines().
       const filters: string[] = [];
       if (a.topics) filters.push(`topics~${quoted(a.topics)}`);
-      if (a.action) filters.push(`action=${quoted(a.action)}`);
+      if (a.buffer && a.action && a.buffer !== a.action) return "Error: Choose one log buffer.";
+      const buffer = a.buffer ?? a.action;
+      if (buffer) filters.push(`buffer=${quoted(buffer)}`);
       filters.push(logSince(`${duration}s`));
 
       const cmd = `/log print where ${filters.join(" and ")}`;
