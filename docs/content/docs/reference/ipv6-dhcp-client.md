@@ -26,31 +26,32 @@ pool_prefix_length: per-interface prefix length carved from the pool,
 e.g. 64.
 prefix_hint: hint the desired delegated prefix, e.g. '::/56'.
 
-| Parameter                       | Required | Definition                                                                                                  |
-| ------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------- |
-| `accept_prefix_without_address` | No       | `{"type":"boolean"}`                                                                                        |
-| `default_route_tables`          | No       | `{"type":"string","minLength":1}`                                                                           |
-| `prefix_address_lists`          | No       | `{"type":"string","minLength":1}`                                                                           |
-| `validate_server_duid`          | No       | `{"type":"boolean"}`                                                                                        |
-| `allow_reconfigure`             | No       | `{"type":"boolean"}`                                                                                        |
-| `check_gateway`                 | No       | `{"type":"string","enum":["none","arp","ping","bfd"]}`                                                      |
-| `custom_iana_id`                | No       | `{"type":"string","minLength":1}`                                                                           |
-| `custom_iapd_id`                | No       | `{"type":"string","minLength":1}`                                                                           |
-| `interface`                     | Yes      | `{"type":"string","minLength":1}`                                                                           |
-| `request`                       | No       | `{"default":"prefix","type":"string","enum":["address","prefix","address,prefix","prefix,address","info"]}` |
-| `pool_name`                     | No       | Required for prefix delegation. Use request=address or info to omit the pool. `{"type":"string"}`           |
-| `pool_prefix_length`            | No       | Prefix length carved from the delegated pool, e.g. 64 `{"type":"integer","minimum":1,"maximum":128}`        |
-| `prefix_hint`                   | No       | Hint the desired delegated prefix, e.g. '::/56' `{"type":"string"}`                                         |
-| `add_default_route`             | No       | `{"type":"string","enum":["yes","no"]}`                                                                     |
-| `default_route_distance`        | No       | `{"type":"integer","minimum":1,"maximum":255}`                                                              |
-| `use_peer_dns`                  | No       | `{"type":"boolean"}`                                                                                        |
-| `rapid_commit`                  | No       | `{"type":"boolean"}`                                                                                        |
-| `dhcp_options`                  | No       | Comma-separated custom DHCP option names `{"type":"string"}`                                                |
-| `use_interface_duid`            | No       | Use the interface MAC address to generate the DUID instead of the system DUID `{"type":"boolean"}`          |
-| `custom_duid`                   | No       | Override the DUID with a custom hex value, e.g. '0x00010001...' `{"type":"string"}`                         |
-| `script`                        | No       | RouterOS script run on lease bind/release/renew events `{"type":"string"}`                                  |
-| `comment`                       | No       | `{"type":"string"}`                                                                                         |
-| `disabled`                      | No       | `{"default":false,"type":"boolean"}`                                                                        |
+| Parameter                       | Required | Definition                                                                                                                                                           |
+| ------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`                     | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `accept_prefix_without_address` | No       | `{"type":"boolean"}`                                                                                                                                                 |
+| `default_route_tables`          | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
+| `prefix_address_lists`          | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
+| `validate_server_duid`          | No       | `{"type":"boolean"}`                                                                                                                                                 |
+| `allow_reconfigure`             | No       | `{"type":"boolean"}`                                                                                                                                                 |
+| `check_gateway`                 | No       | `{"type":"string","enum":["none","arp","ping","bfd"]}`                                                                                                               |
+| `custom_iana_id`                | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
+| `custom_iapd_id`                | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
+| `interface`                     | Yes      | `{"type":"string","minLength":1}`                                                                                                                                    |
+| `request`                       | No       | Defaults to prefix on new clients. Copies inherit request and pool_name. `{"type":"string","enum":["address","prefix","address,prefix","prefix,address","info"]}`    |
+| `pool_name`                     | No       | Required for prefix delegation. Use request=address or info to omit the pool. `{"type":"string"}`                                                                    |
+| `pool_prefix_length`            | No       | Prefix length carved from the delegated pool, e.g. 64 `{"type":"integer","minimum":1,"maximum":128}`                                                                 |
+| `prefix_hint`                   | No       | Hint the desired delegated prefix, e.g. '::/56' `{"type":"string"}`                                                                                                  |
+| `add_default_route`             | No       | `{"type":"string","enum":["yes","no"]}`                                                                                                                              |
+| `default_route_distance`        | No       | `{"type":"integer","minimum":1,"maximum":255}`                                                                                                                       |
+| `use_peer_dns`                  | No       | `{"type":"boolean"}`                                                                                                                                                 |
+| `rapid_commit`                  | No       | `{"type":"boolean"}`                                                                                                                                                 |
+| `dhcp_options`                  | No       | Comma-separated custom DHCP option names `{"type":"string"}`                                                                                                         |
+| `use_interface_duid`            | No       | Use the interface MAC address to generate the DUID instead of the system DUID `{"type":"boolean"}`                                                                   |
+| `custom_duid`                   | No       | Override the DUID with a custom hex value, e.g. '0x00010001...' `{"type":"string"}`                                                                                  |
+| `script`                        | No       | RouterOS script run on lease bind/release/renew events `{"type":"string"}`                                                                                           |
+| `comment`                       | No       | `{"type":"string"}`                                                                                                                                                  |
+| `disabled`                      | No       | `{"type":"boolean"}`                                                                                                                                                 |
 
 ## list_ipv6_dhcp_clients
 

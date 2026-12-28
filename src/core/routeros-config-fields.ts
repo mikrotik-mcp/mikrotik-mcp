@@ -2559,6 +2559,29 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & Pick<Editor
     "/interface/ethernet/switch/vlan": {
       values: "comment copy-from disabled independent-learning ports switch vlan-id",
     },
+    "/ip/dhcp-server": {
+      values:
+        "add-arp add-dns-entries add-dns-entries-suffix address-lists address-pool allow-dual-stack-queue always-broadcast authoritative bootp-lease-time bootp-support client-mac-limit comment conflict-detection copy-from delay-threshold dhcp-option-set disabled dynamic-lease-identifiers insert-queue-before interface ipv6-only-preferred lease-script lease-time name parent-queue relay server-address support-broadband-tr101 use-framed-as-classless use-radius use-reconfigure",
+    },
+    "/ip/dhcp-client": {
+      values:
+        "add-default-route allow-reconfigure check-gateway comment copy-from default-route-distance default-route-tables dhcp-options disabled dscp interface name script use-broadcast use-peer-dns use-peer-ntp vlan-priority",
+    },
+    "/ipv6/dhcp-server": {
+      values:
+        "add-dns-entries add-dns-entries-suffix address-lists address-pool allow-dual-stack-queue binding-script comment copy-from dhcp-option disabled dns-none ignore-ia-na-bindings insert-queue-before interface lease-time name parent-queue preference prefix-pool rapid-commit route-distance use-radius use-reconfigure",
+    },
+    "/ipv6/dhcp-client": {
+      values:
+        "accept-prefix-without-address add-default-route allow-reconfigure check-gateway comment copy-from custom-duid custom-iana-id custom-iapd-id default-route-distance default-route-tables dhcp-options disabled interface pool-name pool-prefix-length prefix-address-lists prefix-hint rapid-commit request script use-interface-duid use-peer-dns validate-server-duid",
+    },
+    "/ipv6/nd": {
+      values:
+        "advertise-dns advertise-mac-address comment copy-from disabled dns hop-limit interface managed-address-configuration mtu other-configuration pref64 ra-delay ra-interval ra-lifetime ra-preference reachable-time retransmit-interval",
+    },
+    "/ip/dhcp-server/alert": {
+      values: "alert-timeout comment copy-from disabled interface on-alert valid-server",
+    },
     "/ip/pool": { values: "comment copy-from name next-pool ranges" },
     "/ipv6/pool": { values: "address-lists comment copy-from from-pool name prefix prefix-length" },
     "/ipv6/nd/prefix": {

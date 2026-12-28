@@ -3,6 +3,11 @@
   "title": "add_ipv6_dhcp_client",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "accept_prefix_without_address": {
       "type": "boolean"
     },
@@ -37,7 +42,7 @@
       "minLength": 1
     },
     "request": {
-      "default": "prefix",
+      "description": "Defaults to prefix on new clients. Copies inherit request and pool_name.",
       "type": "string",
       "enum": ["address", "prefix", "address,prefix", "prefix,address", "info"]
     },
@@ -90,7 +95,6 @@
       "type": "string"
     },
     "disabled": {
-      "default": false,
       "type": "boolean"
     }
   },

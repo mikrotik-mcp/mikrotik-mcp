@@ -1,6 +1,8 @@
 /** IPv4 DHCP client — `/ip dhcp-client` (get an address/gateway/DNS on an interface). */
 import { isRouterOS725OrLater } from "../core/routeros-v6";
 import { z } from "zod";
+import { addSelectors, addWithDetails } from "./_create-rule";
+import { copyDhcpRow } from "./_checked-write";
 import { routeDistance } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -65,6 +67,7 @@ export const ipDhcpClientTools: ToolModule = [
       "the received gateway; `use_peer_dns`/`use_peer_ntp` adopt the server's DNS/NTP. Returns the " +
       "created client's detail.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       name: z.string().trim().min(1).optional(),
 
       default_route_tables: z.string().trim().min(1).optional(),
@@ -75,14 +78,12 @@ export const ipDhcpClientTools: ToolModule = [
       allow_reconfigure: z.boolean().optional(),
 
       interface: z.string().describe("Interface to run the DHCP client on, e.g. 'ether1'"),
-      add_default_route: DefaultRoute.default(true).describe(
-        "Install the received default gateway",
-      ),
+      add_default_route: DefaultRoute.optional().describe("Install the received default gateway"),
       default_route_distance: routeDistance()
         .optional()
         .describe("Administrative distance of the installed default route"),
-      use_peer_dns: z.boolean().default(true),
-      use_peer_ntp: z.boolean().default(true),
+      use_peer_dns: z.boolean().optional(),
+      use_peer_ntp: z.boolean().optional(),
       dhcp_options: z
         .string()
         .optional()
@@ -93,7 +94,7 @@ export const ipDhcpClientTools: ToolModule = [
         .describe("Override the DHCP client identifier sent to the server"),
       host_name: z.string().optional().describe("Host name sent to the DHCP server"),
       script: z.string().optional().describe("Script run on lease bound/released"),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
       comment: z.string().optional(),
     },
     async handler(a, ctx) {
@@ -102,6 +103,7 @@ export const ipDhcpClientTools: ToolModule = [
         (await isRouterOS725OrLater(ctx))
       )
         return "Error: Use dhcp_options with configured DHCP options 12 and 61 instead of host_name or client_id.";
+      if (a.copy_from && !a.name) return "Error: Supply a new name for the DHCP client copy.";
       ctx.info(`Adding DHCP client on ${a.interface}`);
       const cmd = new Cmd("/ip dhcp-client add")
         .set("interface", a.interface)
@@ -126,15 +128,9 @@ export const ipDhcpClientTools: ToolModule = [
         .opt("dscp", a.dscp)
         .bool("allow-reconfigure", a.allow_reconfigure)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to add DHCP client: ${result}`;
-      const details = await executeMikrotikCommand(
-        `/ip dhcp-client print detail where interface=${quoted(a.interface)}`,
-        ctx,
-      );
-      return `DHCP client added on '${a.interface}':\n\n${details}`;
+        .bool("disabled", a.disabled);
+      if (a.copy_from) return copyDhcpRow("/ip dhcp-client", cmd, ctx, a, a.script);
+      return addWithDetails("/ip dhcp-client", cmd, "DHCP client", ctx);
     },
   }),
 

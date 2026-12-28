@@ -25,25 +25,26 @@ managed_address_configuration (M flag): tell hosts to use DHCPv6 for addresses.
 other_configuration (O flag): tell hosts to use DHCPv6 for other info (e.g. DNS).
 ra_interval: min-max range, e.g. '3m20s-10m'.
 
-| Parameter                       | Required | Definition                                                                                |
-| ------------------------------- | -------- | ----------------------------------------------------------------------------------------- |
-| `pref64`                        | No       | `{"type":"string","minLength":1}`                                                         |
-| `interface`                     | Yes      | `{"type":"string"}`                                                                       |
-| `ra_interval`                   | No       | RA min-max interval range, e.g. '3m20s-10m' `{"type":"string"}`                           |
-| `ra_delay`                      | No       | `{"type":"string"}`                                                                       |
-| `ra_lifetime`                   | No       | e.g. '30m' or 'none' `{"type":"string"}`                                                  |
-| `ra_preference`                 | No       | `{"type":"string","enum":["low","medium","high"]}`                                        |
-| `hop_limit`                     | No       | Advertised hop limit (0-255 or 'unspecified') `{"type":"string"}`                         |
-| `mtu`                           | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                         |
-| `reachable_time`                | No       | `{"type":"string"}`                                                                       |
-| `retransmit_interval`           | No       | `{"type":"string"}`                                                                       |
-| `managed_address_configuration` | No       | `{"type":"boolean"}`                                                                      |
-| `other_configuration`           | No       | `{"type":"boolean"}`                                                                      |
-| `advertise_dns`                 | No       | `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","no","self"]}]}`             |
-| `advertise_mac_address`         | No       | `{"type":"boolean"}`                                                                      |
-| `dns`                           | No       | Recursive DNS servers advertised via RA (RDNSS), comma-separated IPv6 `{"type":"string"}` |
-| `comment`                       | No       | `{"type":"string"}`                                                                       |
-| `disabled`                      | No       | `{"default":false,"type":"boolean"}`                                                      |
+| Parameter                       | Required | Definition                                                                                                                                                           |
+| ------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`                     | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `pref64`                        | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
+| `interface`                     | Yes      | `{"type":"string"}`                                                                                                                                                  |
+| `ra_interval`                   | No       | RA min-max interval range, e.g. '3m20s-10m' `{"type":"string"}`                                                                                                      |
+| `ra_delay`                      | No       | `{"type":"string"}`                                                                                                                                                  |
+| `ra_lifetime`                   | No       | e.g. '30m' or 'none' `{"type":"string"}`                                                                                                                             |
+| `ra_preference`                 | No       | `{"type":"string","enum":["low","medium","high"]}`                                                                                                                   |
+| `hop_limit`                     | No       | Advertised hop limit (0-255 or 'unspecified') `{"type":"string"}`                                                                                                    |
+| `mtu`                           | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                                                                    |
+| `reachable_time`                | No       | `{"type":"string"}`                                                                                                                                                  |
+| `retransmit_interval`           | No       | `{"type":"string"}`                                                                                                                                                  |
+| `managed_address_configuration` | No       | `{"type":"boolean"}`                                                                                                                                                 |
+| `other_configuration`           | No       | `{"type":"boolean"}`                                                                                                                                                 |
+| `advertise_dns`                 | No       | `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","no","self"]}]}`                                                                                        |
+| `advertise_mac_address`         | No       | `{"type":"boolean"}`                                                                                                                                                 |
+| `dns`                           | No       | Recursive DNS servers advertised via RA (RDNSS), comma-separated IPv6 `{"type":"string"}`                                                                            |
+| `comment`                       | No       | `{"type":"string"}`                                                                                                                                                  |
+| `disabled`                      | No       | `{"type":"boolean"}`                                                                                                                                                 |
 
 ## list_ipv6_nd
 

@@ -101,13 +101,56 @@ export async function eventScriptError(
   }
 }
 
+const dhcpHooks = {
+  "/ip dhcp-server": "lease-script",
+  "/ip dhcp-client": "script",
+  "/ipv6 dhcp-server": "binding-script",
+  "/ipv6 dhcp-client": "script",
+  "/ip dhcp-server alert": "on-alert",
+} as const;
+
+export async function copyDhcpRow(
+  path: keyof typeof dhcpHooks,
+  cmd: Cmd,
+  ctx: ToolContext,
+  input: { interface: string; copy_from?: string; disabled?: boolean },
+  script?: string,
+) {
+  const source = input.copy_from;
+  if (!source) return "Error: Missing DHCP copy source.";
+  const field = dhcpHooks[path];
+  // The source may have an inline script. Keep unreviewed hooks inactive.
+  const inheritDisabled = input.disabled === true && field !== "on-alert";
+  if (!inheritDisabled && !script && !(await eventScriptsMatch(ctx, path, source, { [field]: "" })))
+    return field === "on-alert"
+      ? "Error: Cannot inherit an unreviewed DHCP alert script. Supply a reviewed on_alert or use a clean source."
+      : "Error: Source may have a DHCP script. Copy with disabled=true to review it before activation.";
+  return addVerifiedRow(path, cmd, ctx, input, async (id) => {
+    const check = new Cmd(`${path} print count-only where`)
+      .set(".id", id)
+      .raw("and")
+      .set("interface", input.interface);
+    if (input.disabled !== undefined) check.raw("and").bool("disabled", input.disabled);
+    if (
+      (await executeMikrotikCommand(check.build(), ctx)).trim() !== "1" ||
+      !(await eventScriptsMatch(ctx, path, id, {
+        [field]: script || (inheritDisabled ? undefined : ""),
+      }))
+    )
+      return "Error: DHCP copy unconfirmed. Inspect the new row before retrying.";
+  }).catch(() => "Error: DHCP copy unconfirmed. Inspect the table before retrying.");
+}
+
 // Check references on-device. A previous binding may contain an inline script.
 export async function eventScriptsMatch(
   ctx: ToolContext,
-  path: "/tool netwatch" | "/ip dhcp-server alert",
+  path: "/tool netwatch" | keyof typeof dhcpHooks,
   id: string,
   expected: Partial<
-    Record<"on-alert" | "up-script" | "down-script" | "test-script", string | undefined>
+    Record<
+      (typeof dhcpHooks)[keyof typeof dhcpHooks] | "up-script" | "down-script" | "test-script",
+      string | undefined
+    >
   >,
 ) {
   const match = new Cmd(`${path} find where`).set(".id", id);

@@ -2000,6 +2000,7 @@ export const dedicatedOperations = new Map<string, string>([
   ["/ip/cloud/back-to-home-file/add", "manage_back_to_home_file"],
   ["/ip/cloud/back-to-home-file/remove", "manage_back_to_home_file"],
   ["/ip/cloud/back-to-home-file/set", "manage_back_to_home_file"],
+  ["/ip/dhcp-server/alert/add", "add_dhcp_alert"],
   ["/ip/dhcp-server/alert/set", "update_dhcp_alert"],
   ["/ip/dhcp-server/lease/set", "update_dhcp_lease"],
   ["/ip/hotspot/user/add", "add_hotspot_user"],

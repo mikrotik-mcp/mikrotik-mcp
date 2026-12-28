@@ -50,6 +50,7 @@ export const ipv6NdTools: ToolModule = [
       "    other_configuration (O flag): tell hosts to use DHCPv6 for other info (e.g. DNS).\n" +
       "    ra_interval: min-max range, e.g. '3m20s-10m'.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       pref64: Pref64.optional(),
 
       interface: z.string(),
@@ -70,7 +71,7 @@ export const ipv6NdTools: ToolModule = [
         .optional()
         .describe("Recursive DNS servers advertised via RA (RDNSS), comma-separated IPv6"),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Adding IPv6 ND config: interface=${a.interface}`);
@@ -94,10 +95,9 @@ export const ipv6NdTools: ToolModule = [
         .opt("dns", a.dns)
         .opt("pref64", a.pref64)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
-
-      const result = await executeMikrotikCommand(cmd, ctx);
+        .bool("disabled", a.disabled);
+      if (a.copy_from) return addVerifiedRow("/ipv6 nd", cmd, ctx, a);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to add IPv6 ND config: ${result}`;
       const details = await executeMikrotikCommand(
         `/ipv6 nd print detail where interface=${quoted(a.interface)}`,

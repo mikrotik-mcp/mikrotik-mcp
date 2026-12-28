@@ -3,9 +3,19 @@
   "title": "add_dhcp_alert",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "interface": {
       "type": "string",
       "minLength": 1
+    },
+    "valid_server": {
+      "description": "Comma-separated trusted MAC addresses. Use this or valid_servers.",
+      "type": "string",
+      "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}(?:,(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}){0,127}$"
     },
     "valid_servers": {
       "minItems": 1,
@@ -32,7 +42,6 @@
       "type": "boolean"
     },
     "disabled": {
-      "default": false,
       "type": "boolean"
     },
     "comment": {

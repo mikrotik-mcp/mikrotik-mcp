@@ -1,5 +1,6 @@
 /** DHCPv6 server, bindings and options — `/ipv6 dhcp-server`. */
 import { z } from "zod";
+import { copyDhcpRow } from "./_checked-write";
 import { addVerifiedRow, addSelectors, addWithDetails } from "./_create-rule";
 import { resolveSingleRowId, rowId } from "./_row-operation";
 import { routeDistance } from "../core/schema";
@@ -21,12 +22,13 @@ export const ipv6DhcpServerTools: ToolModule = [
       "For IPv4 DHCP use create_dhcp_server; for pinning a prefix to a known client by DUID use add_ipv6_dhcp_binding. " +
       "Returns the created server's full detail including its `.id`.\n\n" +
       "Argument notes:\n" +
-      "    address_pool: IPv6 pool name the server delegates prefixes/addresses from.\n" +
+      "    address_pool assigns addresses. Set prefix_pool for delegated prefixes.\n" +
       "    lease_time: RouterOS duration string e.g. '1d', '12h', '30m'.\n" +
       "    rapid_commit: enable 2-message (Solicit/Reply) exchange.\n" +
       "    preference: server preference (0-255) used in multi-server deployments.\n" +
       "    dhcp_option: list of custom DHCPv6 option names defined via add_ipv6_dhcp_option.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       prefix_pool: z.string().trim().min(1).optional(),
       use_reconfigure: z.boolean().optional(),
       address_lists: z.string().trim().min(1).optional(),
@@ -35,8 +37,16 @@ export const ipv6DhcpServerTools: ToolModule = [
 
       name: z.string(),
       interface: z.string(),
-      address_pool: z.string().describe("IPv6 pool name the server delegates from"),
-      lease_time: z.string().default("3d").describe("Lease duration e.g. '1d', '12h', '30m'"),
+      address_pool: z
+        .string()
+        .trim()
+        .min(1)
+        .optional()
+        .describe("IPv6 address pool. RouterOS defaults to static-only."),
+      lease_time: z
+        .string()
+        .optional()
+        .describe("Lease duration (default 3d), e.g. '1d', '12h', '30m'"),
       binding_script: z.string().optional(),
       rapid_commit: z.boolean().optional(),
       dns_none: z.boolean().optional(),
@@ -64,15 +74,15 @@ export const ipv6DhcpServerTools: ToolModule = [
         .describe("Parent queue for dynamically created simple queues"),
       dhcp_option: z.array(z.string()).optional().describe("Custom DHCPv6 option names"),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Creating DHCPv6 server: name=${a.name}, interface=${a.interface}`);
       const cmd = new Cmd("/ipv6 dhcp-server add")
         .set("name", a.name)
         .set("interface", a.interface)
-        .set("address-pool", a.address_pool)
-        .set("lease-time", a.lease_time)
+        .opt("address-pool", a.address_pool)
+        .opt("lease-time", a.lease_time)
         .opt("binding-script", a.binding_script)
         .bool("rapid-commit", a.rapid_commit)
         .bool("add-dns-entries", a.add_dns_entries)
@@ -90,16 +100,9 @@ export const ipv6DhcpServerTools: ToolModule = [
         .opt("insert-queue-before", a.insert_queue_before)
         .bool("ignore-ia-na-bindings", a.ignore_ia_na_bindings)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
-
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to create DHCPv6 server: ${result}`;
-      const details = await executeMikrotikCommand(
-        `/ipv6 dhcp-server print detail where name=${quoted(a.name)}`,
-        ctx,
-      );
-      return `DHCPv6 server created successfully:\n\n${details}`;
+        .bool("disabled", a.disabled);
+      if (a.copy_from) return copyDhcpRow("/ipv6 dhcp-server", cmd, ctx, a, a.binding_script);
+      return addWithDetails("/ipv6 dhcp-server", cmd, "DHCPv6 server", ctx);
     },
   }),
 

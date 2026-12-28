@@ -1,5 +1,7 @@
 /** DHCPv6 client — `/ipv6 dhcp-client`. */
 import { z } from "zod";
+import { addSelectors } from "./_create-rule";
+import { copyDhcpRow } from "./_checked-write";
 import { routeDistance } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -77,6 +79,7 @@ export const ipv6DhcpClientTools: ToolModule = [
       "        e.g. 64.\n" +
       "    prefix_hint: hint the desired delegated prefix, e.g. '::/56'.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       accept_prefix_without_address: z.boolean().optional(),
 
       default_route_tables: z.string().trim().min(1).optional(),
@@ -88,7 +91,9 @@ export const ipv6DhcpClientTools: ToolModule = [
       custom_iapd_id: z.string().trim().min(1).optional(),
 
       interface: z.string().trim().min(1),
-      request: Request.default("prefix"),
+      request: Request.optional().describe(
+        "Defaults to prefix on new clients. Copies inherit request and pool_name.",
+      ),
       pool_name: z
         .string()
         .optional()
@@ -122,15 +127,16 @@ export const ipv6DhcpClientTools: ToolModule = [
         .optional()
         .describe("RouterOS script run on lease bind/release/renew events"),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
-      if (a.request.includes("prefix") && !a.pool_name?.trim())
+      const request = a.request ?? (a.copy_from ? undefined : "prefix");
+      if (request?.includes("prefix") && !a.pool_name?.trim() && !a.copy_from)
         return "Error: pool_name is required when request includes prefix.";
       ctx.info(`Adding DHCPv6 client: interface=${a.interface}`);
       const cmd = new Cmd("/ipv6 dhcp-client add")
         .set("interface", a.interface)
-        .set("request", a.request)
+        .opt("request", request)
         .opt("pool-name", a.pool_name)
         .opt("pool-prefix-length", a.pool_prefix_length)
         .opt("prefix-hint", a.prefix_hint)
@@ -151,10 +157,9 @@ export const ipv6DhcpClientTools: ToolModule = [
         .opt("custom-iana-id", a.custom_iana_id)
         .opt("custom-iapd-id", a.custom_iapd_id)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
-
-      const result = await executeMikrotikCommand(`:put [${cmd}]`, ctx);
+        .bool("disabled", a.disabled);
+      if (a.copy_from) return copyDhcpRow("/ipv6 dhcp-client", cmd, ctx, a, a.script);
+      const result = await executeMikrotikCommand(`:put [${cmd.build()}]`, ctx);
       if (looksLikeError(result))
         return a.script
           ? "Failed to add DHCPv6 client. Check the script and client settings."

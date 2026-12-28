@@ -3,6 +3,11 @@
   "title": "create_ipv6_dhcp_server",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "prefix_pool": {
       "type": "string",
       "minLength": 1
@@ -28,12 +33,12 @@
       "type": "string"
     },
     "address_pool": {
+      "description": "IPv6 address pool. RouterOS defaults to static-only.",
       "type": "string",
-      "description": "IPv6 pool name the server delegates from"
+      "minLength": 1
     },
     "lease_time": {
-      "default": "3d",
-      "description": "Lease duration e.g. '1d', '12h', '30m'",
+      "description": "Lease duration (default 3d), e.g. '1d', '12h', '30m'",
       "type": "string"
     },
     "binding_script": {
@@ -94,9 +99,8 @@
       "type": "string"
     },
     "disabled": {
-      "default": false,
       "type": "boolean"
     }
   },
-  "required": ["name", "interface", "address_pool"]
+  "required": ["name", "interface"]
 }

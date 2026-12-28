@@ -28363,6 +28363,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "add_dns_entries": {
             "type": "boolean"
           },
@@ -28420,25 +28425,24 @@
             ]
           },
           "name": {
-            "type": "string"
+            "description": "RouterOS generates a name if omitted. Required on copy.",
+            "type": "string",
+            "minLength": 1
           },
           "interface": {
             "type": "string"
           },
           "lease_time": {
-            "default": "1d",
-            "description": "Lease duration e.g. \"1d\", \"12h\", \"30m\", \"1h30m\"",
+            "description": "Lease duration (RouterOS default 30m), e.g. \"1d\", \"12h\", \"30m\", \"1h30m\"",
             "type": "string"
           },
           "address_pool": {
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           },
           "authoritative": {
-            "default": "yes",
             "type": "string",
             "enum": ["yes", "no", "after-2sec-delay", "after-10sec-delay"]
           },
@@ -28487,7 +28491,7 @@
             "type": "string"
           }
         },
-        "required": ["name", "interface"]
+        "required": ["interface"]
       }
     },
     {
@@ -28742,9 +28746,19 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "interface": {
             "type": "string",
             "minLength": 1
+          },
+          "valid_server": {
+            "description": "Comma-separated trusted MAC addresses. Use this or valid_servers.",
+            "type": "string",
+            "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}(?:,(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}){0,127}$"
           },
           "valid_servers": {
             "minItems": 1,
@@ -28771,7 +28785,6 @@
             "type": "boolean"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           },
           "comment": {
@@ -29069,6 +29082,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "name": {
             "type": "string",
             "minLength": 1
@@ -29103,7 +29121,6 @@
             "description": "Interface to run the DHCP client on, e.g. 'ether1'"
           },
           "add_default_route": {
-            "default": true,
             "description": "Install the received default gateway",
             "anyOf": [
               {
@@ -29122,11 +29139,9 @@
             "maximum": 255
           },
           "use_peer_dns": {
-            "default": true,
             "type": "boolean"
           },
           "use_peer_ntp": {
-            "default": true,
             "type": "boolean"
           },
           "dhcp_options": {
@@ -29146,7 +29161,6 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           },
           "comment": {
@@ -30797,6 +30811,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "accept_prefix_without_address": {
             "type": "boolean"
           },
@@ -30831,7 +30850,7 @@
             "minLength": 1
           },
           "request": {
-            "default": "prefix",
+            "description": "Defaults to prefix on new clients. Copies inherit request and pool_name.",
             "type": "string",
             "enum": ["address", "prefix", "address,prefix", "prefix,address", "info"]
           },
@@ -30884,7 +30903,6 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
         },
@@ -31280,11 +31298,16 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates an IPv6 DHCPv6 server instance (`/ipv6 dhcp-server`) bound to a network interface, delegating prefixes or addresses from a named IPv6 pool. Use this to provision stateful DHCPv6 service on an interface. For IPv4 DHCP use create_dhcp_server; for pinning a prefix to a known client by DUID use add_ipv6_dhcp_binding. Returns the created server's full detail including its `.id`.\n\nArgument notes:\n    address_pool: IPv6 pool name the server delegates prefixes/addresses from.\n    lease_time: RouterOS duration string e.g. '1d', '12h', '30m'.\n    rapid_commit: enable 2-message (Solicit/Reply) exchange.\n    preference: server preference (0-255) used in multi-server deployments.\n    dhcp_option: list of custom DHCPv6 option names defined via add_ipv6_dhcp_option.",
+      "description": "Creates an IPv6 DHCPv6 server instance (`/ipv6 dhcp-server`) bound to a network interface, delegating prefixes or addresses from a named IPv6 pool. Use this to provision stateful DHCPv6 service on an interface. For IPv4 DHCP use create_dhcp_server; for pinning a prefix to a known client by DUID use add_ipv6_dhcp_binding. Returns the created server's full detail including its `.id`.\n\nArgument notes:\n    address_pool assigns addresses. Set prefix_pool for delegated prefixes.\n    lease_time: RouterOS duration string e.g. '1d', '12h', '30m'.\n    rapid_commit: enable 2-message (Solicit/Reply) exchange.\n    preference: server preference (0-255) used in multi-server deployments.\n    dhcp_option: list of custom DHCPv6 option names defined via add_ipv6_dhcp_option.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "prefix_pool": {
             "type": "string",
             "minLength": 1
@@ -31310,12 +31333,12 @@
             "type": "string"
           },
           "address_pool": {
+            "description": "IPv6 address pool. RouterOS defaults to static-only.",
             "type": "string",
-            "description": "IPv6 pool name the server delegates from"
+            "minLength": 1
           },
           "lease_time": {
-            "default": "3d",
-            "description": "Lease duration e.g. '1d', '12h', '30m'",
+            "description": "Lease duration (default 3d), e.g. '1d', '12h', '30m'",
             "type": "string"
           },
           "binding_script": {
@@ -31376,11 +31399,10 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
         },
-        "required": ["name", "interface", "address_pool"]
+        "required": ["name", "interface"]
       }
     },
     {
@@ -34716,6 +34738,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "pref64": {
             "type": "string",
             "minLength": 1
@@ -34781,7 +34808,6 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
         },

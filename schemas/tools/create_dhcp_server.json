@@ -3,6 +3,11 @@
   "title": "create_dhcp_server",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "add_dns_entries": {
       "type": "boolean"
     },
@@ -60,25 +65,24 @@
       ]
     },
     "name": {
-      "type": "string"
+      "description": "RouterOS generates a name if omitted. Required on copy.",
+      "type": "string",
+      "minLength": 1
     },
     "interface": {
       "type": "string"
     },
     "lease_time": {
-      "default": "1d",
-      "description": "Lease duration e.g. \"1d\", \"12h\", \"30m\", \"1h30m\"",
+      "description": "Lease duration (RouterOS default 30m), e.g. \"1d\", \"12h\", \"30m\", \"1h30m\"",
       "type": "string"
     },
     "address_pool": {
       "type": "string"
     },
     "disabled": {
-      "default": false,
       "type": "boolean"
     },
     "authoritative": {
-      "default": "yes",
       "type": "string",
       "enum": ["yes", "no", "after-2sec-delay", "after-10sec-delay"]
     },
@@ -127,5 +131,5 @@
       "type": "string"
     }
   },
-  "required": ["name", "interface"]
+  "required": ["interface"]
 }

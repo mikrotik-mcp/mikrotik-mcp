@@ -1,17 +1,21 @@
 /** DHCP servers, networks, and address pools — `/ip dhcp-server` and `/ip pool`. */
 import { exactRouterOSDurationSeconds } from "../core/routeros-time";
 import { confirmScripts, eventScriptName } from "../core/schema";
-import { eventScriptError, eventScriptsMatch } from "./_checked-write";
+import { copyDhcpRow, eventScriptError, eventScriptsMatch } from "./_checked-write";
 import { setupDhcpServer } from "./_dhcp-setup";
 import { rowOperation } from "./_row-operation";
 import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
 import { DANGEROUS, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import { z } from "zod";
-import { addVerifiedRow, addSelectors } from "./_create-rule";
+import { addVerifiedRow, addSelectors, addWithDetails } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
 import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
 
+const validServer = z
+  .string()
+  .regex(/^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}(?:,(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}){0,127}$/)
+  .optional();
 const alertTimeout = z
   .string()
   .trim()
@@ -43,6 +47,7 @@ export const dhcpTools: ToolModule = [
       'Notes:\n    lease_time: duration e.g. "1d", "12h", "30m", "1h30m"\n' +
       '    authoritative: "yes" | "no" | "after-2sec-delay" | "after-10sec-delay"',
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       add_dns_entries: z.boolean().optional(),
       add_dns_entries_suffix: z.string().trim().min(1).optional(),
       dhcp_option_set: z.string().trim().min(1).optional(),
@@ -58,15 +63,20 @@ export const dhcpTools: ToolModule = [
 
       client_mac_limit: z.union([z.literal("unlimited"), z.number().int().positive()]).optional(),
 
-      name: z.string(),
+      name: z
+        .string()
+        .trim()
+        .min(1)
+        .optional()
+        .describe("RouterOS generates a name if omitted. Required on copy."),
       interface: z.string(),
       lease_time: z
         .string()
-        .default("1d")
-        .describe('Lease duration e.g. "1d", "12h", "30m", "1h30m"'),
+        .optional()
+        .describe('Lease duration (RouterOS default 30m), e.g. "1d", "12h", "30m", "1h30m"'),
       address_pool: z.string().optional(),
-      disabled: z.boolean().default(false),
-      authoritative: Authoritative.default("yes"),
+      disabled: z.boolean().optional(),
+      authoritative: Authoritative.optional(),
       delay_threshold: z.string().optional(),
       add_arp: z
         .boolean()
@@ -100,15 +110,16 @@ export const dhcpTools: ToolModule = [
       comment: z.string().optional(),
     },
     async handler(a, ctx) {
-      ctx.info(`Creating DHCP server: name=${a.name}, interface=${a.interface}`);
+      if (a.copy_from && !a.name) return "Error: Supply a new name for the DHCP server copy.";
+      ctx.info(`Creating DHCP server: name=${a.name ?? "auto"}, interface=${a.interface}`);
 
       const cmd = new Cmd("/ip dhcp-server add")
-        .set("name", a.name)
+        .opt("name", a.name)
         .set("interface", a.interface)
-        .set("lease-time", a.lease_time)
+        .opt("lease-time", a.lease_time)
         .opt("address-pool", a.address_pool)
-        .flag("disabled", a.disabled)
-        .raw(a.authoritative !== "yes" ? `authoritative=${a.authoritative}` : null)
+        .bool("disabled", a.disabled)
+        .opt("authoritative", a.authoritative)
         .opt("delay-threshold", a.delay_threshold)
         .bool("add-arp", a.add_arp)
         .bool("always-broadcast", a.always_broadcast)
@@ -132,17 +143,9 @@ export const dhcpTools: ToolModule = [
         .opt("insert-queue-before", a.insert_queue_before)
         .bool("support-broadband-tr101", a.support_broadband_tr101)
         .bool("use-framed-as-classless", a.use_framed_as_classless)
-        .opt("comment", a.comment)
-        .build();
-
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to create DHCP server: ${result}`;
-
-      const details = await executeMikrotikCommand(
-        `/ip dhcp-server print detail where name=${quoted(a.name)}`,
-        ctx,
-      );
-      return `DHCP server created successfully:\n\n${details}`;
+        .opt("comment", a.comment);
+      if (a.copy_from) return copyDhcpRow("/ip dhcp-server", cmd, ctx, a, a.lease_script);
+      return addWithDetails("/ip dhcp-server", cmd, "DHCP server", ctx);
     },
   }),
 
@@ -380,7 +383,11 @@ export const dhcpTools: ToolModule = [
     description:
       "Create a DHCP server alert on one interface. Set an optional list of trusted server MAC addresses and alert timeout. Set on_alert to a reviewed saved script name with confirm_scripts=true to run it when an unknown server is detected. Verify the interface before deploying as the router may send DHCP discovery requests.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       interface: z.string().min(1),
+      valid_server: validServer.describe(
+        "Comma-separated trusted MAC addresses. Use this or valid_servers.",
+      ),
       valid_servers: z
         .array(z.string().regex(/^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/))
         .min(1)
@@ -389,10 +396,12 @@ export const dhcpTools: ToolModule = [
       alert_timeout: alertTimeout.optional(),
       on_alert: eventScriptName.optional(),
       confirm_scripts: confirmScripts,
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
       comment: z.string().optional(),
     },
     async handler(a, ctx) {
+      if (a.valid_server !== undefined && a.valid_servers !== undefined)
+        return "Error: Supply valid_server or valid_servers, not both.";
       const error = await eventScriptError(ctx, [a.on_alert], a.confirm_scripts);
       if (error) return error;
       const cmd = new Cmd("/ip dhcp-server alert add")
@@ -401,7 +410,9 @@ export const dhcpTools: ToolModule = [
         .opt("alert-timeout", a.alert_timeout)
         .bool("disabled", a.disabled)
         .opt("comment", a.comment);
-      if (a.valid_servers) cmd.set("valid-server", a.valid_servers.join(",").toUpperCase());
+      const valid = a.valid_server ?? a.valid_servers?.join(",");
+      if (valid) cmd.set("valid-server", valid.toUpperCase());
+      if (a.copy_from) return copyDhcpRow("/ip dhcp-server alert", cmd, ctx, a, a.on_alert);
       const result = (
         await executeMikrotikCommand(new Cmd(":put").raw(`[${cmd.build()}]`).build(), ctx)
       ).trim();
@@ -436,12 +447,7 @@ export const dhcpTools: ToolModule = [
       alert_timeout: alertTimeout.optional(),
       on_alert: eventScriptName.optional(),
       confirm_scripts: confirmScripts,
-      valid_server: z
-        .string()
-        .regex(
-          /^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}(?:,(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}){0,127}$/,
-        )
-        .optional(),
+      valid_server: validServer,
       disabled: z.boolean().optional(),
       comment: z.string().max(512).optional(),
     },

@@ -634,6 +634,7 @@ list_user_manager_users list_web_proxy_access_rules list_wifi_countries
 test.each(
   `
 add_address_list_entry add_bridge_port add_dhcp_alert add_dot1x_client add_dot1x_server
+add_dhcp_client create_dhcp_server create_ipv6_dhcp_server
 add_rip_instance add_ip_address add_ipv6_address add_ipv6_address_list_entry add_ipv6_dhcp_binding add_ipv6_dhcp_client
 add_ipv6_dhcp_option add_ipv6_dhcp_relay add_ipv6_nd add_ipv6_nd_prefix add_logging_action
 add_logging_rule add_netwatch add_ovpn_server add_radius_server add_romon_port add_script
@@ -657,9 +658,9 @@ test.each(
   `
 add_bgp_connection add_ospf_instance add_pimsm_instance
 add_routing_id add_routing_table add_wireguard_peer
-create_dhcp_network create_dhcp_pool create_dhcp_server
+create_dhcp_network create_dhcp_pool
 create_ipsec_identity create_ipsec_peer create_ipsec_policy create_ipsec_profile
-create_ipsec_proposal create_ipv6_dhcp_server create_ipv6_pool create_pppoe_server
+create_ipsec_proposal create_ipv6_pool create_pppoe_server
 create_wireguard_interface
 `
     .trim()
