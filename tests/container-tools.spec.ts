@@ -954,3 +954,66 @@ test("dependency probes require a single approved hostname", async () => {
   }
   expect(exec).not.toHaveBeenCalled();
 });
+
+const fileCheck = {
+  id: "*A",
+  diagnostic: "file_metadata",
+  path: "/opt/service/config.json",
+  confirm: true,
+};
+test.each([
+  "/proc/self/environ",
+  "/app/.env",
+  "/app/../etc/shadow",
+  "/opt/link//file",
+  "/srv/x;id",
+  "/app/evil'",
+  "/usr/local/$(id)",
+  "relative",
+])("rejects unsafe file path %j before contact", async (path) => {
+  await expect(run("exec_container_command", { ...fileCheck, path })).rejects.toThrow();
+  expect(exec).not.toHaveBeenCalled();
+});
+test("file diagnostics only return whole-file metadata", async () => {
+  const sha256 = "a".repeat(64);
+  exec
+    .mockResolvedValueOnce("1\n*A")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce(`1001 20 0640 123 ${sha256}`);
+  const out = await run("exec_container_command", fileCheck);
+  expect(JSON.parse(out as string)).toEqual({
+    uid: 1001,
+    gid: 20,
+    mode: 0o640,
+    mode_octal: "0640",
+    size_bytes: 123,
+    sha256,
+  });
+  expect(calls()[2]).toContain("O_NOFOLLOW");
+  expect(calls()[2]).toContain("dir_fd=parent");
+  expect(calls()[2]).toContain("len(data)!=before.st_size");
+  expect(calls()[2]).toContain("timeout=5");
+});
+test.each(["oversized", "missing", "inaccessible", "restricted", "changed", "unavailable"])(
+  "file diagnostic reports %s without content",
+  async (reply) => {
+    exec.mockResolvedValueOnce("1\n*A").mockResolvedValueOnce("1").mockResolvedValueOnce(reply);
+    expect(await run("exec_container_command", fileCheck)).toContain(reply);
+  },
+);
+test("rejects unverified digests and unrelated parameters", async () => {
+  for (const reply of [
+    "0 0 0644 1 abc",
+    `0 0 0644 8388609 ${"a".repeat(64)}`,
+    `0 0 0644 1 ${"a".repeat(64)}\nsecret`,
+  ]) {
+    exec.mockResolvedValueOnce("1\n*A").mockResolvedValueOnce("1").mockResolvedValueOnce(reply);
+    expect(await run("exec_container_command", fileCheck)).toContain("unavailable");
+  }
+  expect(await run("exec_container_command", { ...fileCheck, diagnostic: "uptime" })).toContain(
+    "Error:",
+  );
+  expect(await run("exec_container_command", { ...fileCheck, path: undefined })).toContain(
+    "Error:",
+  );
+});

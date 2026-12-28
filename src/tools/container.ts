@@ -4,6 +4,7 @@
  */
 import { peerHost, tlsProbe, tlsReport } from "./_container-tls";
 import { dependencyProbe, dependencyReport } from "./_container-dependency";
+import { diagnosticPath, fileProbe, fileReport } from "./_container-file";
 import { memoryProbe, memoryReport } from "./_container-memory";
 import { routerOSVersion } from "../core/routeros-v6";
 import { terse, tersePrint } from "./_terse";
@@ -254,7 +255,9 @@ const diagnosticInput = {
     "tls_peer",
     "dns",
     "https",
+    "file_metadata",
   ]),
+  path: diagnosticPath.optional(),
   host: peerHost
     .optional()
     .describe(
@@ -405,12 +408,14 @@ const deviceTools: ToolModule = [
     title: "Run a fixed diagnostic inside a container",
     annotations: DANGEROUS,
     description:
-      "Run one fixed diagnostic inside one confirmed running container by exact ID, name or tag. Use trusted images only. The memory diagnostic requires sh and awk. It reads cgroup usage, limit, anonymous and file bytes plus up to 32 procfs PID/RSS pairs, excluding command lines, environment and raw file contents. Missing counters are unavailable. tls_peer checks one approved HTTPS host in 5 seconds using sh, timeout, awk and OpenSSL with hostname and chain verification. Returns public subject, issuer and validity only. dns and https check one approved dependency without returning addresses, headers or bodies. Other choices use no-sh for uptime, architecture, UTC, TCP listeners or disk space. No caller-supplied shell commands.",
+      "Run one fixed diagnostic inside one confirmed running container by exact ID, name or tag. Use trusted images only. The memory diagnostic requires sh and awk. It reads cgroup usage, limit, anonymous and file bytes plus up to 32 procfs PID/RSS pairs, excluding command lines, environment and raw file contents. Missing counters are unavailable. tls_peer checks one approved HTTPS host in 5 seconds using sh, timeout, awk and OpenSSL with hostname and chain verification. Returns public subject, issuer and validity only. dns and https check one approved dependency without returning addresses, headers or bodies. file_metadata uses sh, timeout and Python 3 to return UID, GID, octal mode, size and whole-file SHA-256 within 5 seconds. Other choices use no-sh for uptime, architecture, UTC, TCP listeners or disk space. No caller-supplied shell commands.",
     inputSchema: diagnosticInput,
     async handler(input, ctx) {
       const a = z.object(diagnosticInput).strict().parse(input);
       if (!a.confirm) return "Error: Confirm the container and diagnostic.";
       const { diagnostic } = a;
+      if ((diagnostic === "file_metadata") !== (a.path !== undefined))
+        return "Error: Supply one approved path only for file_metadata.";
       const dependency = diagnostic === "dns" || diagnostic === "https";
       if ((dependency || diagnostic === "tls_peer") !== (a.host !== undefined))
         return "Error: Specify one approved host only for tls_peer, dns or https.";
@@ -418,19 +423,21 @@ const deviceTools: ToolModule = [
       const running = `{ :local c [/container get ${id}]; :if ((($c->"status")="running") || (($c->"running")=true) || (($c->".running")=true)) do={:put 1} else={:put 0} }`;
       if ((await containerRead(running, ctx)).trim() !== "1")
         return "Error: Select one running container.";
-      const cmd = new Cmd("/container shell")
-        .raw(id)
-        .raw(diagnostic === "memory" || a.host ? undefined : "no-sh")
-        .set(
-          "cmd",
-          dependency
+      const probe =
+        diagnostic === "file_metadata"
+          ? fileProbe(a.path!)
+          : dependency
             ? dependencyProbe(diagnostic, a.host!)
             : diagnostic === "tls_peer"
               ? tlsProbe(a.host!)
-              : diagnostics[diagnostic],
-        )
+              : diagnostics[diagnostic];
+      const cmd = new Cmd("/container shell")
+        .raw(id)
+        .raw(diagnostic === "memory" || a.host || a.path ? undefined : "no-sh")
+        .set("cmd", probe)
         .set("timeout", 5);
       const result = await containerRead(cmd.build(), ctx);
+      if (diagnostic === "file_metadata") return fileReport(result);
       if (dependency) return dependencyReport(diagnostic, result);
       if (diagnostic === "tls_peer") return tlsReport(result);
       if (!result.trim() || result.length > 4096)

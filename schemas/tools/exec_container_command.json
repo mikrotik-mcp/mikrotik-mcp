@@ -29,8 +29,15 @@
         "memory",
         "tls_peer",
         "dns",
-        "https"
+        "https",
+        "file_metadata"
       ]
+    },
+    "path": {
+      "type": "string",
+      "maxLength": 256,
+      "pattern": "^\\/(?:app|opt|srv|usr\\/local)(?:\\/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*)+$",
+      "description": "Approved regular file under /app, /opt, /srv or /usr/local. No hidden paths, symlinks or traversal. At most 8 MiB."
     },
     "host": {
       "description": "One approved hostname for tls_peer, dns (resolve only) or https (verified HEAD / on port 443, no redirects). dns and https require sh, timeout and Python 3. Limit 5 seconds.",
