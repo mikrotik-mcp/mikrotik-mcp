@@ -5,6 +5,8 @@
  * importing scripts, and moving files on and off the device filesystem.
  */
 import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
+import { createHash } from "node:crypto";
+import { listItemIds } from "./_resolve-rule-id";
 import { projectedRecords } from "./_projected-rows";
 import { z } from "zod";
 import { dataPath, reservedFile } from "../core/schema";
@@ -130,13 +132,134 @@ async function runExport(input: z.input<typeof exportSchema>, ctx: ToolContext) 
   return `${section ? "Section export" : "Export"} created successfully:\n\n${details}`;
 }
 
-const wgFile = z.string().regex(/^[A-Za-z0-9_-]{1,60}\.conf$/);
+// Read only section counts. RouterOS can return an empty success for a partial import.
+async function wireGuardFilePeers(file: string, ctx: ToolContext, keySource?: Cmd) {
+  // /file get contents silently returns an empty value above 61439 bytes.
+  const cmd = new Cmd(":local src")
+    .raw(quoted(file))
+    .raw('; :local bytes [/file get $src size]; :local profile "";')
+    .raw(':if ($bytes > 1048576) do={ :error "profile exceeds 1 MiB" };')
+    .raw(":if ($bytes <= 61439) do={ :set profile [/file get $src contents] } else={")
+    .raw(":for pos from=0 to=($bytes-1) step=32768 do={")
+    .raw(
+      ':set profile ($profile . ([/file read file=$src offset=$pos chunk-size=32768 as-value]->"data")) } };',
+    )
+    .raw(':if ([:len $profile] != $bytes) do={ :error "incomplete profile" };')
+    .raw(
+      ':if ([:typeof [:find $profile "[Interface]"]] != "num") do={ :error "missing interface" };',
+    );
+  if (keySource) {
+    cmd
+      .raw(":local material [")
+      .raw(keySource.build())
+      .raw("];")
+      .raw(
+        ':if (([:len $material] != 44) || ([:typeof [:find $profile $material]] != "num")) do={ :error "key mismatch" };',
+      );
+  }
+  cmd
+    .raw(':local peers 0; :local pos [:find $profile "[Peer]"];')
+    .raw(':while ([:typeof $pos] = "num") do={ :local i $pos;')
+    .raw(':while (($i>0) && ([:pick $profile ($i-1) $i]~"[ \\t]")) do={ :set i ($i-1) };')
+    .raw(':if (($i=0) || ([:pick $profile ($i-1) $i]="\\n")) do={ :set peers ($peers+1) };')
+    .raw(':set pos [:find $profile "[Peer]" $pos] }; :put $peers');
+  const raw = (await executeMikrotikCommand(cmd.build(), ctx)).trim();
+  return /^\d+$/.test(raw) ? Number(raw) : undefined;
+}
+
+async function wireGuardImport(
+  request: { file?: string; config_string?: string },
+  confirmation: string | undefined,
+  ctx: ToolContext,
+) {
+  const { file, config_string: profile } = request;
+  if ((file === undefined) === (profile === undefined))
+    return "Error: Supply exactly one WireGuard file or config_string.";
+  let expected: number | undefined;
+  const cmd = new Cmd("/interface wireguard wg-import");
+  if (profile !== undefined) {
+    if (
+      profile.includes("\0") ||
+      Buffer.byteLength(profile) > 61439 ||
+      profile.match(/^[ \t]*\[Interface\][ \t]*(?:[#;].*)?\r?$/gm)?.length !== 1
+    )
+      return "Error: Expected one WireGuard interface and up to 61439 UTF-8 bytes.";
+    expected = profile.match(/^[ \t]*\[Peer\][ \t]*(?:[#;].*)?\r?$/gm)?.length ?? 0;
+    const digest = createHash("sha256")
+      .update(JSON.stringify([ctx.device, profile]))
+      .digest("hex");
+    const target = `wg-import inline ${digest}`;
+    if (confirmation === undefined)
+      return `Preview only. Review the interface, ${expected} peer(s), addresses and routing impact. Confirm with confirm_target: ${target}`;
+    if (target !== confirmation) return "Error: Confirm the exact WireGuard profile and device.";
+    cmd.set("config-string", profile);
+  } else if (file !== undefined) {
+    if (confirmation !== `wg-import ${file}`) return "Error: Confirm the exact VPN transfer.";
+    const check = new Cmd("/file print count-only where")
+      .set("name", file)
+      .raw("and size>0 and size<=1048576");
+    if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+      return "Error: Verify the local WireGuard file is nonempty and at most 1 MiB.";
+    expected = await wireGuardFilePeers(file, ctx);
+    if (expected === undefined) return "Error: Could not verify the WireGuard file sections.";
+    cmd.set("config-file", file);
+  }
+  const menu = "/interface wireguard";
+  const before = new Set(await listItemIds(menu, ctx));
+  const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 30000 });
+  const after = await listItemIds(menu, ctx);
+  const added = after.filter((id) => !before.has(id));
+  const uncertain =
+    "Error: WireGuard import unconfirmed. Changes may be partial. Check interfaces, peers and routes before retrying.";
+  if (looksLikeError(result) || added.length !== 1 || after.length !== before.size + 1)
+    return uncertain;
+  const id = added[0]!;
+  const count = new Cmd(
+    "/interface wireguard peers print count-only where interface=[/interface wireguard get",
+  )
+    .raw(id)
+    .raw("name]");
+  if ((await executeMikrotikCommand(count.build(), ctx)).trim() !== String(expected))
+    return uncertain;
+  const state = new Cmd("/interface wireguard print count-only where")
+    .set(".id", id)
+    .raw("and disabled=yes");
+  const disabled = (await executeMikrotikCommand(state.build(), ctx)).trim();
+  if (disabled !== "0" && disabled !== "1") return uncertain;
+  return `WireGuard interface ${id} added (${disabled === "1" ? "disabled" : "enabled"}), ${expected} peer(s) verified by count. Check addresses, routes and reachability.`;
+}
+
+const wgFile = z
+  .string()
+  .min(1)
+  .max(240)
+  .refine(
+    (path) =>
+      path.split("/").every((part) => part.trim() === part) &&
+      dataPath.safeParse(path.replaceAll(" ", "_")).success &&
+      !reservedFile.test(path) &&
+      !/\.rsc$/i.test(path),
+    "Use a relative data file path without traversal or reserved file extensions.",
+  );
 const ovpnFile = z.string().regex(/^[A-Za-z0-9_-]{1,60}\.ovpn$/);
 const localCert = z.string().regex(/^[A-Za-z0-9_-]{1,60}\.(?:crt|pem)$/);
 const vpnId = z.string().regex(/^\*[0-9A-Fa-f]+$/);
 const vpnFileInput = {
   request: z.discriminatedUnion("action", [
-    z.strictObject({ action: z.literal("wg-import"), file: wgFile }),
+    z.strictObject({
+      action: z.literal("wg-import"),
+      file: wgFile
+        .optional()
+        .describe("Trusted local profile path up to 1 MiB. Omit for config_string."),
+      config_string: z
+        .string()
+        .min(1)
+        .max(61439)
+        .optional()
+        .describe(
+          "Sensitive inline WireGuard configuration on RouterOS 7.19+. Omit file and preview without confirm_target first.",
+        ),
+    }),
     z.strictObject({ action: z.literal("wg-export"), id: vpnId, file: wgFile }),
     z.strictObject({ action: z.literal("peer-export"), id: vpnId, file: wgFile }),
     z.strictObject({
@@ -164,7 +287,10 @@ const vpnFileInput = {
   ]),
   confirm_target: z
     .string()
-    .describe("Repeat action, ID or server when exporting, and filename separated by spaces."),
+    .optional()
+    .describe(
+      "Repeat action, ID or server when exporting, and filename separated by spaces. For inline WireGuard, omit to preview, then repeat the exact target.",
+    ),
   sensitive_file_approved: z.literal(true),
 };
 const fileText = z
@@ -1190,10 +1316,17 @@ export const backupTools: ToolModule = [
     title: "Import or export a local WireGuard or OpenVPN profile",
     annotations: DANGEROUS,
     description:
-      "Transfer a trusted, root-level VPN profile on the router. Import can change routes. OpenVPN import verifies the reported client name and flags warnings. Exports may contain private keys. Restrict access to local storage, protect backups, collect the file securely and remove it when finished. Never returns profile text, QR images or key material. No overwrite or inline configuration.",
+      "Transfer a trusted VPN profile on the router. For WireGuard, import a local file or inline config_string. Import can create enabled interfaces and change routing. Verify peer count and addresses. OpenVPN import verifies the reported client name and flags warnings. Exports may contain private keys. Restrict access to local storage, protect backups, collect the file securely and remove it when finished. Never returns profile text, QR images or key material. Use an unused export path. WireGuard exports verify the selected private key on the router.",
     inputSchema: vpnFileInput,
     async handler(input, ctx) {
       const { request: r, confirm_target } = z.object(vpnFileInput).parse(input);
+      if (r.action === "wg-import") {
+        try {
+          return await wireGuardImport(r, confirm_target, ctx);
+        } catch {
+          return "Error: WireGuard import unconfirmed. Verify the file, interfaces and peers before retrying.";
+        }
+      }
       if (r.action === "ovpn-import" && r.skip_cert_import && r.key_passphrase !== undefined)
         return "Error: Omit key_passphrase when skipping certificate import.";
       const who = "id" in r ? r.id : "server" in r ? r.server : undefined;
@@ -1205,11 +1338,16 @@ export const backupTools: ToolModule = [
       const importing = r.action.endsWith("-import");
       if ((await check(r.file)) !== (importing ? "1" : "0"))
         return "Error: Check local file existence or destination conflict.";
+      let keySource: Cmd | undefined;
       if ("id" in r) {
         const menu =
           r.action === "wg-export" ? "/interface wireguard" : "/interface wireguard peers";
         if ((await count(new Cmd(`${menu} print count-only where`).set(".id", r.id))) !== "1")
           return "Error: Verify the selected interface or peer.";
+        keySource = new Cmd(`${menu} get`).raw(r.id).raw("private-key");
+        const length = new Cmd(":put [:len [").raw(keySource.build()).raw("]]");
+        if ((await count(length)) !== "44")
+          return "Error: Selected interface or peer has no accessible private key.";
       }
       if (r.action === "ovpn-export") {
         if (
@@ -1225,9 +1363,6 @@ export const backupTools: ToolModule = [
       try {
         let cmd: Cmd;
         switch (r.action) {
-          case "wg-import":
-            cmd = new Cmd("/interface wireguard wg-import").set("config-file", r.file);
-            break;
           case "wg-export":
             cmd = new Cmd("/interface wireguard wg-export").set("number", r.id).set("file", r.file);
             break;
@@ -1284,9 +1419,13 @@ export const backupTools: ToolModule = [
         }
         if (!importing && !(await waitForFile(() => check(r.file))))
           return "Error: Export not yet verified. Check files before retrying.";
-        return importing
-          ? "Import submitted. Verify interfaces, peers and routes."
-          : "Export file present. Keep the profile private.";
+        if (keySource) {
+          const peers = await wireGuardFilePeers(r.file, ctx, keySource);
+          if (peers === undefined || (r.action === "peer-export" && peers !== 1))
+            return "Error: WireGuard export unconfirmed. Protect and inspect the file before retrying.";
+          return `WireGuard file verified against the selected key, ${peers} peer section(s). Keep the profile private.`;
+        }
+        return "Export file present. Keep the profile private.";
       } catch {
         return "Error: VPN transfer outcome unknown. Check router state before retrying.";
       }

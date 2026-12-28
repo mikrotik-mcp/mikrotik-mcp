@@ -73602,7 +73602,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Transfer a trusted, root-level VPN profile on the router. Import can change routes. OpenVPN import verifies the reported client name and flags warnings. Exports may contain private keys. Restrict access to local storage, protect backups, collect the file securely and remove it when finished. Never returns profile text, QR images or key material. No overwrite or inline configuration.",
+      "description": "Transfer a trusted VPN profile on the router. For WireGuard, import a local file or inline config_string. Import can create enabled interfaces and change routing. Verify peer count and addresses. OpenVPN import verifies the reported client name and flags warnings. Exports may contain private keys. Restrict access to local storage, protect backups, collect the file securely and remove it when finished. Never returns profile text, QR images or key material. Use an unused export path. WireGuard exports verify the selected private key on the router.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -73617,11 +73617,19 @@
                     "const": "wg-import"
                   },
                   "file": {
+                    "description": "Trusted local profile path up to 1 MiB. Omit for config_string.",
                     "type": "string",
-                    "pattern": "^[A-Za-z0-9_-]{1,60}\\.conf$"
+                    "minLength": 1,
+                    "maxLength": 240
+                  },
+                  "config_string": {
+                    "description": "Sensitive inline WireGuard configuration on RouterOS 7.19+. Omit file and preview without confirm_target first.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 61439
                   }
                 },
-                "required": ["action", "file"],
+                "required": ["action"],
                 "additionalProperties": false
               },
               {
@@ -73637,7 +73645,8 @@
                   },
                   "file": {
                     "type": "string",
-                    "pattern": "^[A-Za-z0-9_-]{1,60}\\.conf$"
+                    "minLength": 1,
+                    "maxLength": 240
                   }
                 },
                 "required": ["action", "id", "file"],
@@ -73656,7 +73665,8 @@
                   },
                   "file": {
                     "type": "string",
-                    "pattern": "^[A-Za-z0-9_-]{1,60}\\.conf$"
+                    "minLength": 1,
+                    "maxLength": 240
                   }
                 },
                 "required": ["action", "id", "file"],
@@ -73742,8 +73752,8 @@
             ]
           },
           "confirm_target": {
-            "type": "string",
-            "description": "Repeat action, ID or server when exporting, and filename separated by spaces."
+            "description": "Repeat action, ID or server when exporting, and filename separated by spaces. For inline WireGuard, omit to preview, then repeat the exact target.",
+            "type": "string"
           },
           "sensitive_file_approved": {
             "type": "boolean",
@@ -73754,7 +73764,7 @@
             "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
           }
         },
-        "required": ["request", "confirm_target", "sensitive_file_approved", "reason"]
+        "required": ["request", "sensitive_file_approved", "reason"]
       }
     },
     {

@@ -107,6 +107,16 @@ Use only values assigned to this unit by the operator. Supply `equipment-id`, `v
 
 The [Netinstall package](https://manual.mikrotik.com/docs/getting-started/installation-and-upgrade/netinstall/netinstall-package/) populates `/tool/netinstall/devices` from client BOOTP requests. Use `read_routeros_table` to check observed clients. On CHR 7.26rc4, console inspection listed `devices add copy-from`, but adding an empty record or copying a nonexistent ID failed. A standard iPXE boot did not populate this list. No copy of a real RouterBOOT client has been verified. For an offline server specify a package version and check the rule's `invalid` flag. An unavailable update channel can invalidate the rule.
 
+## WireGuard profile transfers
+
+Use `transfer_local_vpn_profile` only with a trusted configuration. Review the addresses, endpoints and allowed networks before importing. An import can create an enabled interface immediately. Set `sensitive_file_approved` to true only after reviewing the operation.
+
+- To import a local file, use `request.action = wg-import` with `request.file`, for example `flash/site.conf`. Confirm with `wg-import flash/site.conf`. The tool checks profiles up to 1 MiB on the router.
+- For RouterOS 7.19 or later, supply `request.config_string` instead of `request.file`. Use a single standard WireGuard profile up to 61439 UTF-8 bytes. Omit `confirm_target` for a local preview. Confirm the returned target with the same profile and device. Keep the text out of audit reasons.
+- To export, use `wg-export` with an interface ID or `peer-export` with a peer ID. Specify a new file in an existing directory. For example, confirm `peer-export *A flash/client.conf`. The selected private key must be available on the router. The tool checks for that key inside the file without returning it. Protect and remove the file after transfer.
+
+An import checks the new interface ID, disabled flag and peer count. If verification fails, inspect interfaces, peers and addresses before retrying. RouterOS can retain a partial import. Check routing and connectivity separately. WireGuard exports omit interface IP addresses, routes and firewall rules.
+
 ## SSH identities and local accounts
 
 Keep independent administrative access when changing login settings. RouterOS can delete a local source file after importing a key.

@@ -129,6 +129,10 @@ const REDACT_RE = new RegExp(
 );
 
 export function redactSecrets(text: string): string {
+  if (text.includes("wg-import") && text.includes("config-string="))
+    return "/interface wireguard wg-import [profile omitted]";
+  if (/\[Interface\]/i.test(text) && /(?:PrivateKey|PresharedKey)\s*=/i.test(text))
+    return "[WireGuard profile omitted]";
   if (text.includes("/tool bandwidth-test ") && text.includes(" user="))
     return "/tool bandwidth-test [authenticated request omitted]";
   if (

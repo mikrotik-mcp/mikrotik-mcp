@@ -1,6 +1,10 @@
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { z } from "zod";
 import type { ToolContext } from "../src/core/context";
+import { auditArguments } from "../src/observability/event";
+import { redactSecrets } from "../src/utils/redact-secrets";
+import { cliToolForQuery } from "../src/core/tool-search";
+import { bindings } from "../src/tools/operations/coverage";
 import { moduleCatalog } from "../src/tools";
 
 const command = vi.hoisted(() => vi.fn<(text: string, ctx: ToolContext) => Promise<string>>());
@@ -246,23 +250,134 @@ test.each([
   expect(command.mock.calls[1]?.[0]).toBe(`/${action.slice(1).replaceAll("/", " ")} ${options}`);
 });
 
+const vpnTool = "transfer_local_vpn_profile";
+const wgText =
+  "[Interface]\r\nPrivateKey = never-print-this\r\n# [Peer]\r\n[Peer]\r\nAllowedIPs = 192.0.2.0/24\r\n";
+const wgInline = {
+  request: { action: "wg-import", config_string: wgText },
+  sensitive_file_approved: true,
+};
+test("inline profile confirmation is local, device-specific and tied to the complete text", async () => {
+  const text = await run(vpnTool, wgInline);
+  if (typeof text !== "string") throw new TypeError("Missing WireGuard preview");
+  expect(text).toContain("1 peer");
+  expect(text).not.toContain("never-print");
+  const confirm_target = text.split("confirm_target: ")[1];
+  expect(confirm_target).toMatch(/^wg-import inline [a-f0-9]{64}$/);
+  const input = { ...wgInline, confirm_target };
+  const tool = moduleCatalog.flatMap((m) => m.tools).find((t) => t.name === vpnTool)!;
+  expect(await tool.handler(input as never, { ...ctx, device: "other" })).toMatch(/^Error/);
+  for (const patch of [
+    { config_string: `${wgText} ` },
+    { file: "a.conf" },
+    { config_string: undefined },
+    { config_string: "[Interface]\n[Interface]" },
+  ])
+    expect(await run(vpnTool, { ...input, request: { ...input.request, ...patch } })).toMatch(
+      /^Error/,
+    );
+  expect(command).not.toHaveBeenCalled();
+  for (const value of ["*1", "", "*1\n*2", "1", "1"]) command.mockResolvedValueOnce(value);
+  expect(await run(vpnTool, input)).toContain("*2 added (disabled)");
+  const issued = command.mock.calls[1]![0];
+  expect(issued).toContain('/interface wireguard wg-import config-string="[Interface]\\r\\n');
+  expect(issued).not.toMatch(/[\r\n]/);
+  expect(command.mock.calls[3]![0]).toContain("interface=[/interface wireguard get *2 name]");
+  expect(redactSecrets(issued)).not.toContain("never-print");
+  expect(redactSecrets(wgText)).not.toContain("never-print");
+  for (const broad of [true, false]) {
+    expect(JSON.stringify(auditArguments(vpnTool, input, broad))).not.toContain("never-print");
+    expect(
+      JSON.stringify(auditArguments("invoke_tool", { name: vpnTool, arguments: input }, broad)),
+    ).not.toContain("never-print");
+  }
+});
+
 test.each([
-  [
-    { action: "wg-import", file: "vpn.conf" },
-    "wg-import vpn.conf",
-    ["1"],
-    "wg-import config-file=vpn.conf",
-  ],
+  ["*1", ""],
+  ["*1\n*2", "0"],
+  ["*2\n*3", "1"],
+  ["*1\n*2\n*3", "1"],
+])(
+  "empty ACK needs a single new WireGuard ID and the expected peer count (%s, %s)",
+  async (after, peers) => {
+    const preview = await run(vpnTool, wgInline);
+    if (typeof preview !== "string") throw new TypeError("Missing WireGuard preview");
+    const confirm_target = preview.split("confirm_target: ")[1];
+    for (const value of ["*1", "", after, peers]) command.mockResolvedValueOnce(value);
+    expect(await run(vpnTool, { ...wgInline, confirm_target })).toContain("unconfirmed");
+    expect(command.mock.calls.filter(([cmd]) => cmd.includes(" wg-import "))).toHaveLength(1);
+  },
+);
+
+test("WireGuard file imports count sections on device and verify a single new interface", async () => {
+  const input = {
+    request: { action: "wg-import", file: "flash/lab.conf" },
+    confirm_target: "wg-import flash/lab.conf",
+    sensitive_file_approved: true,
+  };
+  for (const value of ["1", "2", "", "", "*B", "2", "0"]) command.mockResolvedValueOnce(value);
+  expect(await run(vpnTool, input)).toContain("*B added (enabled)");
+  expect(command.mock.calls[1]![0]).toContain('[:find $profile "[Peer]"]');
+  expect(command.mock.calls[3]![0]).toBe(
+    "/interface wireguard wg-import config-file=flash/lab.conf",
+  );
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("failure: no interface");
+  expect(await run(vpnTool, input)).toMatch(/^Error/);
+  expect(command).toHaveBeenCalledTimes(9);
+});
+
+test.each(["../site.conf", "flash/../site", "update.auto.rsc", "boot.npk", "/profile", "wg//site"])(
+  "invalid WireGuard export path %s",
+  async (file) => {
+    await expect(
+      run(vpnTool, {
+        request: { action: "wg-export", id: "*A", file },
+        confirm_target: `wg-export *A ${file}`,
+        sensitive_file_approved: true,
+      }),
+    ).rejects.toThrow();
+    expect(command).not.toHaveBeenCalled();
+  },
+);
+test("WireGuard exports require an available private key and matching file", async () => {
+  const args = {
+    request: { action: "peer-export", id: "*A", file: "peer.conf" },
+    confirm_target: "peer-export *A peer.conf",
+    sensitive_file_approved: true,
+  };
+  for (const value of ["0", "1", "0"]) command.mockResolvedValueOnce(value);
+  expect(await run(vpnTool, args)).toMatch(/^Error/);
+  expect(command).toHaveBeenCalledTimes(3);
+  for (const value of ["0", "1", "44", "", "1", "failure: key mismatch"])
+    command.mockResolvedValueOnce(value);
+  expect(await run(vpnTool, args)).toContain("unconfirmed");
+  expect(command.mock.calls.at(-1)?.[0]).toContain("[:find $profile $material]");
+});
+
+test.each([
+  ["wg-import", "config-file config-string"],
+  ["wg-export", "number file"],
+  ["peers/show-client-config", "number file"],
+])("WireGuard argument bindings for %s", (suffix, fields) => {
+  const path = `/interface/wireguard/${suffix}`;
+  expect(cliToolForQuery(path)).toBe(vpnTool);
+  expect(bindings(path, [])).toContainEqual(
+    expect.objectContaining({ tool: vpnTool, fields: fields.split(" ") }),
+  );
+});
+
+test.each([
   [
     { action: "wg-export", id: "*A", file: "vpn.conf" },
     "wg-export *A vpn.conf",
-    ["0", "1"],
+    ["0", "1", "44"],
     "wg-export number=*A file=vpn.conf",
   ],
   [
     { action: "peer-export", id: "*A", file: "peer.conf" },
     "peer-export *A peer.conf",
-    ["0", "1"],
+    ["0", "1", "44"],
     "show-client-config number=*A file=peer.conf",
   ],
   [
@@ -305,6 +420,7 @@ test.each([
     );
     if (request.action === "wg-export") command.mockResolvedValueOnce("0");
     command.mockResolvedValueOnce("1");
+    if ("id" in request) command.mockResolvedValueOnce("1");
     const result = await run("transfer_local_vpn_profile", input);
     expect(result).not.toMatch(/secret|^Error/);
     expect(command.mock.calls[checks.length]?.[0]).toContain(commandText);

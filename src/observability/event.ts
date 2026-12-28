@@ -114,6 +114,8 @@ function redactValue(value: unknown, broad: boolean): unknown {
         (k === "write" && typeof v === "string") ||
         k === "cmr_actions" ||
         (k === "serial-number" && typeof v === "string" && v.length > 0) ||
+        k === "config_string" ||
+        k === "config-string" ||
         k === "init_string" ||
         k === "init-string" ||
         k === "app_definition" ||

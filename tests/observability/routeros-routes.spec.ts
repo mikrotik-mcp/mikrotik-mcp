@@ -216,6 +216,29 @@ test("settings reviews bind hidden User Manager inputs to their selected menu", 
   ).toHaveLength(1);
 });
 
+test("WireGuard review conceals inline keys and binds the profile", async () => {
+  const request = {
+    action: "wg-import",
+    config_string: "[Interface]\nPrivateKey = sensitive-profile",
+  };
+  const args = { request, sensitive_file_approved: true, reason: "Import a lab profile" };
+  const body = { device: "lab", tool: "transfer_local_vpn_profile", args };
+  const { confirmation, summary } = await review(body);
+  expect(confirmation).toBeTruthy();
+  expect(summary.request.action).toBe("wg-import");
+  expect(JSON.stringify(summary)).not.toContain("sensitive-profile");
+  expect(
+    (
+      await call({
+        ...body,
+        confirmation,
+        args: { ...args, request: { ...request, config_string: `${request.config_string} ` } },
+      })
+    ).status,
+  ).toBe(409);
+  expect(command).not.toHaveBeenCalled();
+});
+
 test("confirmed HTTPS review masks secrets and binds the exact body", async () => {
   const tool = "send_routeros_https_request";
   const url = "https://example.org/private";

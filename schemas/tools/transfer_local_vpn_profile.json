@@ -13,11 +13,19 @@
               "const": "wg-import"
             },
             "file": {
+              "description": "Trusted local profile path up to 1 MiB. Omit for config_string.",
               "type": "string",
-              "pattern": "^[A-Za-z0-9_-]{1,60}\\.conf$"
+              "minLength": 1,
+              "maxLength": 240
+            },
+            "config_string": {
+              "description": "Sensitive inline WireGuard configuration on RouterOS 7.19+. Omit file and preview without confirm_target first.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 61439
             }
           },
-          "required": ["action", "file"],
+          "required": ["action"],
           "additionalProperties": false
         },
         {
@@ -33,7 +41,8 @@
             },
             "file": {
               "type": "string",
-              "pattern": "^[A-Za-z0-9_-]{1,60}\\.conf$"
+              "minLength": 1,
+              "maxLength": 240
             }
           },
           "required": ["action", "id", "file"],
@@ -52,7 +61,8 @@
             },
             "file": {
               "type": "string",
-              "pattern": "^[A-Za-z0-9_-]{1,60}\\.conf$"
+              "minLength": 1,
+              "maxLength": 240
             }
           },
           "required": ["action", "id", "file"],
@@ -130,8 +140,8 @@
       ]
     },
     "confirm_target": {
-      "type": "string",
-      "description": "Repeat action, ID or server when exporting, and filename separated by spaces."
+      "description": "Repeat action, ID or server when exporting, and filename separated by spaces. For inline WireGuard, omit to preview, then repeat the exact target.",
+      "type": "string"
     },
     "sensitive_file_approved": {
       "type": "boolean",
@@ -142,5 +152,5 @@
       "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["request", "confirm_target", "sensitive_file_approved", "reason"]
+  "required": ["request", "sensitive_file_approved", "reason"]
 }
