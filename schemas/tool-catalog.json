@@ -19968,7 +19968,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Create a MAC-specific accept, reject or modern query-radius rule to /interface wifi access-list or legacy wireless. Earlier matches take priority. Omitting interface applies the rule across interfaces. Check list_wireless_access_list first.",
+      "description": "Create a MAC-specific accept, reject or modern query-radius rule on Wi-Fi or legacy wireless. A Wi-Fi mask can match multiple clients. Preview hides a client passphrase. Earlier matches take priority. Omitting interface applies the rule across interfaces. Check list_wireless_access_list first.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -19977,6 +19977,11 @@
             "description": "Select a specific installed driver on mixed systems. Omit for automatic detection.",
             "type": "string",
             "enum": ["wifi", "wifiwave2", "wireless", "wlan"]
+          },
+          "mac_address_mask": {
+            "type": "string",
+            "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$",
+            "description": "Wi-Fi only. A client matches when its MAC AND this mask equals mac. Omit for an exact match."
           },
           "client_isolation": {
             "type": "boolean"
@@ -20046,12 +20051,23 @@
             "pattern": "^(?:\\*[0-9a-fA-F]+|\\d+)$"
           },
           "preview": {
-            "description": "Resolve place_before and show the exact command without adding a rule. On apply, save the returned stable ID for targeted removal.",
+            "description": "Resolve position and preview the rule without writing. Client passphrases are hidden.",
             "type": "boolean"
           },
           "mac": {
             "type": "string",
             "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"
+          },
+          "confirm_group": {
+            "description": "Confirm a Wi-Fi mask that can match multiple clients.",
+            "type": "boolean"
+          },
+          "passphrase": {
+            "description": "Per-client PSK for an accept rule, 8–63 printable ASCII characters. Cannot be combined with a passphrase group.",
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 63,
+            "pattern": "^[ -~]+$"
           },
           "action": {
             "type": "string",

@@ -87,6 +87,9 @@ async function detectWirelessInterfaceType(ctx: ToolContext, selected?: z.infer<
 }
 
 const wifiAccess = cliOptions({
+  "mac-address-mask": mac.describe(
+    "Wi-Fi only. A client matches when its MAC AND this mask equals mac. Omit for an exact match.",
+  ),
   "client-isolation": z.boolean(),
   "radius-accounting": z.boolean(),
   days: z.string().regex(/^(?:sun|mon|tue|wed|thu|fri|sat)(?:,(?:sun|mon|tue|wed|thu|fri|sat))*$/),
@@ -811,7 +814,7 @@ For legacy systems:
     title: "Add a Wi-Fi Access Rule",
     annotations: WRITE,
     description:
-      "Create a MAC-specific accept, reject or modern query-radius rule to /interface wifi access-list or legacy wireless. Earlier matches take priority. Omitting interface applies the rule across interfaces. Check list_wireless_access_list first.",
+      "Create a MAC-specific accept, reject or modern query-radius rule on Wi-Fi or legacy wireless. A Wi-Fi mask can match multiple clients. Preview hides a client passphrase. Earlier matches take priority. Omitting interface applies the rule across interfaces. Check list_wireless_access_list first.",
     inputSchema: {
       driver,
       ...wifiAccess.schema,
@@ -822,19 +825,39 @@ For legacy systems:
         .regex(/^(?:\*[0-9a-fA-F]+|\d+)$/)
         .optional()
         .describe("Insert before this stable ID or row position"),
-      preview: rulePreview,
+      preview: rulePreview.describe(
+        "Resolve position and preview the rule without writing. Client passphrases are hidden.",
+      ),
       mac,
+      confirm_group: z
+        .boolean()
+        .optional()
+        .describe("Confirm a Wi-Fi mask that can match multiple clients."),
+      passphrase: profileInputs.passphrase.describe(
+        "Per-client PSK for an accept rule, 8–63 printable ASCII characters. Cannot be combined with a passphrase group.",
+      ),
       action: z.enum(["accept", "reject", "query-radius"]),
       interface: interfaceName().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
+      const address: string = a.mac.toUpperCase();
+      const mask: string | undefined = a.mac_address_mask?.toUpperCase();
+      if (mask && mask !== "FF:FF:FF:FF:FF:FF") {
+        const bytes = mask.split(":").map((part) => Number.parseInt(part, 16));
+        if (address.split(":").some((part, i) => (Number.parseInt(part, 16) & ~bytes[i]!) !== 0))
+          return "Error: The MAC must be zero outside the mask.";
+        if (!a.confirm_group)
+          return "Error: Review all clients matched by the mask and set confirm_group=true.";
+      }
+      if (a.passphrase && (a.action !== "accept" || a.multi_passphrase_group))
+        return "Error: Use a client passphrase only with accept and without multi_passphrase_group.";
       const path = await detectWirelessInterfaceType(ctx, a.driver);
       if (!path)
         return "Error: Requested wireless driver unavailable or no wireless support detected.";
       const cmd = new Cmd(`${path} access-list add`)
-        .set("mac-address", a.mac.toUpperCase())
+        .set("mac-address", address)
         .opt("interface", a.interface)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled);
@@ -853,17 +876,37 @@ For legacy systems:
       (modern ? wifiAccess : legacyAccess).append(cmd, a);
       if (modern) cmd.set("action", a.action);
       else cmd.bool("authentication", a.action === "accept");
-      const result = await executeRuleCreate(
-        `${path} access-list`,
-        cmd,
-        ctx,
-        a.place_before,
-        a.preview,
-      );
+      if (a.passphrase)
+        cmd.set(modern ? "passphrase" : "private-pre-shared-key", a.preview ? "***" : a.passphrase);
+      let result: string;
+      try {
+        result = await executeRuleCreate(
+          `${path} access-list`,
+          cmd,
+          ctx,
+          a.place_before,
+          a.preview,
+        );
+      } catch {
+        return a.preview
+          ? "Error: Access rule preview unavailable."
+          : "Error: Access rule creation interrupted. Check the list before retrying.";
+      }
       if (a.preview) return result;
       const id = extractCreatedId(result);
       if (looksLikeError(result) || !id)
         return "Error: Access rule creation not confirmed. Inspect list_wireless_access_list before retrying.";
+      if (mask || a.passphrase) {
+        const check = new Cmd(`${path} access-list print count-only where`)
+          .set(".id", id)
+          .raw("and")
+          .set("mac-address", address);
+        if (mask) check.raw("and").set("mac-address-mask", mask);
+        if (modern) check.raw("and").set("action", a.action);
+        else check.raw("and").bool("authentication", a.action === "accept");
+        if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "1")
+          return `Error: Access rule ${id} unconfirmed. Inspect the rule before retrying.`;
+      }
       return `Wi-Fi access rule created: ${id}`;
     },
   }),
@@ -890,7 +933,7 @@ For legacy systems:
       const path = await detectWirelessInterfaceType(ctx, a.driver);
       if (!path) return "Error: No wireless interface support detected on this device.";
       const fields = V7_WIFI.includes(path)
-        ? "action,interface,mac-address,disabled,signal-range,comment"
+        ? "action,interface,mac-address,disabled,signal-range,comment,mac-address-mask"
         : "authentication,forwarding,interface,mac-address,disabled,signal-range,comment";
       const cmd = new Cmd(`${path} access-list print as-value`);
       const legacy = await isRouterOS6(ctx);

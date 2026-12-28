@@ -486,31 +486,34 @@ Assign an existing named security profile to one Wi-Fi or legacy wireless interf
 
 **Add a Wi-Fi Access Rule** · Risk: **write**
 
-Create a MAC-specific accept, reject or modern query-radius rule to /interface wifi access-list or legacy wireless. Earlier matches take priority. Omitting interface applies the rule across interfaces. Check list_wireless_access_list first.
+Create a MAC-specific accept, reject or modern query-radius rule on Wi-Fi or legacy wireless. A Wi-Fi mask can match multiple clients. Preview hides a client passphrase. Earlier matches take priority. Omitting interface applies the rule across interfaces. Check list_wireless_access_list first.
 
-| Parameter                   | Required | Definition                                                                                                                                              |
-| --------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `driver`                    | No       | Select a specific installed driver on mixed systems. Omit for automatic detection. `{"type":"string","enum":["wifi","wifiwave2","wireless","wlan"]}`    |
-| `client_isolation`          | No       | `{"type":"boolean"}`                                                                                                                                    |
-| `radius_accounting`         | No       | `{"type":"boolean"}`                                                                                                                                    |
-| `days`                      | No       | `{"type":"string","pattern":"^(?:sun\|mon\|tue\|wed\|thu\|fri\|sat)(?:,(?:sun\|mon\|tue\|wed\|thu\|fri\|sat))*$"}`                                      |
-| `ssid_regexp`               | No       | `{"type":"string","minLength":1}`                                                                                                                       |
-| `multi_passphrase_group`    | No       | `{"type":"string","minLength":1}`                                                                                                                       |
-| `forwarding`                | No       | `{"type":"boolean"}`                                                                                                                                    |
-| `ap_tx_limit`               | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                             |
-| `client_tx_limit`           | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                             |
-| `vlan_mode`                 | No       | `{"type":"string","enum":["default","no-tag","use-tag","use-service-tag"]}`                                                                             |
-| `signal_range`              | No       | Inclusive dBm range, for example -80..-40 `{"type":"string","pattern":"^-?\\d{1,3}\\.\\.-?\\d{1,3}$"}`                                                  |
-| `allow_signal_out_of_range` | No       | RouterOS duration or always `{"type":"string","minLength":1}`                                                                                           |
-| `time`                      | No       | `{"type":"string","minLength":1}`                                                                                                                       |
-| `vlan_id`                   | No       | `{"anyOf":[{"type":"integer","minimum":1,"maximum":4095},{"type":"string","const":"none"}]}`                                                            |
-| `place_before`              | No       | Insert before this stable ID or row position `{"type":"string","pattern":"^(?:\\*[0-9a-fA-F]+\|\\d+)$"}`                                                |
-| `preview`                   | No       | Resolve place_before and show the exact command without adding a rule. On apply, save the returned stable ID for targeted removal. `{"type":"boolean"}` |
-| `mac`                       | Yes      | `{"type":"string","pattern":"^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"}`                                                                                  |
-| `action`                    | Yes      | `{"type":"string","enum":["accept","reject","query-radius"]}`                                                                                           |
-| `interface`                 | No       | `{"type":"string","pattern":"^\\S+$"}`                                                                                                                  |
-| `comment`                   | No       | `{"type":"string"}`                                                                                                                                     |
-| `disabled`                  | No       | `{"type":"boolean"}`                                                                                                                                    |
+| Parameter                   | Required | Definition                                                                                                                                                                            |
+| --------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `driver`                    | No       | Select a specific installed driver on mixed systems. Omit for automatic detection. `{"type":"string","enum":["wifi","wifiwave2","wireless","wlan"]}`                                  |
+| `mac_address_mask`          | No       | Wi-Fi only. A client matches when its MAC AND this mask equals mac. Omit for an exact match. `{"type":"string","pattern":"^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"}`                   |
+| `client_isolation`          | No       | `{"type":"boolean"}`                                                                                                                                                                  |
+| `radius_accounting`         | No       | `{"type":"boolean"}`                                                                                                                                                                  |
+| `days`                      | No       | `{"type":"string","pattern":"^(?:sun\|mon\|tue\|wed\|thu\|fri\|sat)(?:,(?:sun\|mon\|tue\|wed\|thu\|fri\|sat))*$"}`                                                                    |
+| `ssid_regexp`               | No       | `{"type":"string","minLength":1}`                                                                                                                                                     |
+| `multi_passphrase_group`    | No       | `{"type":"string","minLength":1}`                                                                                                                                                     |
+| `forwarding`                | No       | `{"type":"boolean"}`                                                                                                                                                                  |
+| `ap_tx_limit`               | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                                                           |
+| `client_tx_limit`           | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                                                           |
+| `vlan_mode`                 | No       | `{"type":"string","enum":["default","no-tag","use-tag","use-service-tag"]}`                                                                                                           |
+| `signal_range`              | No       | Inclusive dBm range, for example -80..-40 `{"type":"string","pattern":"^-?\\d{1,3}\\.\\.-?\\d{1,3}$"}`                                                                                |
+| `allow_signal_out_of_range` | No       | RouterOS duration or always `{"type":"string","minLength":1}`                                                                                                                         |
+| `time`                      | No       | `{"type":"string","minLength":1}`                                                                                                                                                     |
+| `vlan_id`                   | No       | `{"anyOf":[{"type":"integer","minimum":1,"maximum":4095},{"type":"string","const":"none"}]}`                                                                                          |
+| `place_before`              | No       | Insert before this stable ID or row position `{"type":"string","pattern":"^(?:\\*[0-9a-fA-F]+\|\\d+)$"}`                                                                              |
+| `preview`                   | No       | Resolve position and preview the rule without writing. Client passphrases are hidden. `{"type":"boolean"}`                                                                            |
+| `mac`                       | Yes      | `{"type":"string","pattern":"^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"}`                                                                                                                |
+| `confirm_group`             | No       | Confirm a Wi-Fi mask that can match multiple clients. `{"type":"boolean"}`                                                                                                            |
+| `passphrase`                | No       | Per-client PSK for an accept rule, 8–63 printable ASCII characters. Cannot be combined with a passphrase group. `{"type":"string","minLength":8,"maxLength":63,"pattern":"^[ -~]+$"}` |
+| `action`                    | Yes      | `{"type":"string","enum":["accept","reject","query-radius"]}`                                                                                                                         |
+| `interface`                 | No       | `{"type":"string","pattern":"^\\S+$"}`                                                                                                                                                |
+| `comment`                   | No       | `{"type":"string"}`                                                                                                                                                                   |
+| `disabled`                  | No       | `{"type":"boolean"}`                                                                                                                                                                  |
 
 ## list_wireless_access_list
 

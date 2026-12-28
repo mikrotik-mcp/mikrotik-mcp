@@ -380,6 +380,57 @@ test("unverified interface count blocks writes", async () => {
   );
   expect(command).toHaveBeenCalledTimes(2);
 });
+const accessInput = { driver: "wifi", mac: "02:71:22:00:00:00", action: "accept", disabled: true };
+test("Wi-Fi masks must match the requested MAC and require confirmation for group rules", async () => {
+  const input = { ...accessInput, mac_address_mask: "ff:ff:ff:00:00:00" };
+  const invoke = (extra: Record<string, unknown>) =>
+    run("create_wireless_access_list", { ...input, ...extra });
+  command.mockResolvedValue("1");
+  expect(await invoke({})).toContain("confirm_group");
+  expect(await invoke({ mac: "02:71:22:01:00:00", confirm_group: true })).toContain(
+    "outside the mask",
+  );
+  expect(await invoke({ driver: "wireless", confirm_group: true })).toContain("require Wi-Fi");
+  expect(command.mock.calls.every(([c]) => !c.includes(" add "))).toBe(true);
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("0");
+  expect(await invoke({ confirm_group: true })).toContain("unconfirmed");
+  expect(command.mock.calls.at(-2)?.[0]).toContain("mac-address-mask=ff:ff:ff:00:00:00");
+  expect(command.mock.calls.at(-1)?.[0]).toContain(
+    "where .id=*F and mac-address=02:71:22:00:00:00 and mac-address-mask=FF:FF:FF:00:00:00 and action=accept",
+  );
+});
+test.each([
+  ["wifi", "passphrase"],
+  ["wireless", "private-pre-shared-key"],
+])("protects the %s client key on preview, failure and readback", async (driver, key) => {
+  const secret = 'test "secret"';
+  const invoke = (extra: Record<string, unknown>) =>
+    run("create_wireless_access_list", { ...accessInput, driver, passphrase: secret, ...extra });
+  command.mockResolvedValue("1");
+  for (const bad of [{ action: "reject" }, { multi_passphrase_group: "staff" }])
+    expect(await invoke(bad)).toContain("Error:");
+  const preview = await invoke({ preview: true });
+  expect(preview).toContain(`${key}=***`);
+  expect(preview).not.toContain("secret");
+  expect(command.mock.calls.every(([c]) => !c.includes("secret"))).toBe(true);
+  command.mockResolvedValueOnce("1").mockRejectedValueOnce(new Error(secret));
+  const failed = await invoke({});
+  expect(failed).toContain("interrupted");
+  expect(failed).not.toContain("secret");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("*A").mockResolvedValueOnce("1");
+  expect(await invoke({})).toContain("*A");
+  expect(command.mock.calls.at(-2)?.[0]).toContain(`${key}="test `);
+  expect(command.mock.calls.at(-1)?.[0]).not.toContain("secret");
+});
+test("Wi-Fi list projections include the effective mask without exposing a key", async () => {
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce(".id=*A;mac-address-mask=FF:FF:FF:00:00:00");
+  expect(await run("list_wireless_access_list", { driver: "wifi" })).toContain("FF:FF:FF:00:00:00");
+  expect(command.mock.calls.at(-1)?.[0]).toContain("mac-address-mask");
+  expect(command.mock.calls.at(-1)?.[0]).not.toContain("passphrase");
+});
+
 test("preview resolves the access rule position and keeps radius and signal settings", async () => {
   command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F\n*2");
   const response = await run("create_wireless_access_list", {
