@@ -7,7 +7,7 @@ export interface FieldList {
   values?: string;
   switches?: string;
   bare?: string;
-  /** RouterOS 7.26 unset="1" arguments also in the menu's set allowlist and CLI tree. */
+  /** Writable fields marked unset in the manual or listed by unset value-name completion. */
   unset?: string;
 }
 export type FieldMap = Readonly<Record<string, FieldList>>;
@@ -278,7 +278,7 @@ export const rowSetFields: FieldMap = {
     switches: "channel.afc channel.deprioritize-unii-3-4 channel.preamble-puncturing disabled",
   },
   "/routing/gmp": {
-    unset: "sources",
+    unset: "exclude sources",
     bare: "exclude",
     values: "comment groups interfaces sources",
     switches: "disabled",
@@ -292,19 +292,23 @@ export const rowSetFields: FieldMap = {
     switches: "disabled",
   },
   "/interface/6to4": {
+    unset: "keepalive",
     values: "comment dont-fragment dscp keepalive local-address mtu name remote-address",
     switches: "clamp-tcp-mss disabled",
   },
   "/interface/gre6": {
+    unset: "keepalive",
     values: "comment dont-fragment dscp keepalive local-address mtu name remote-address",
     switches: "clamp-tcp-mss disabled",
   },
   "/interface/eoipv6": {
+    unset: "keepalive",
     values:
       "arp arp-timeout comment dont-fragment dscp keepalive local-address loop-protect loop-protect-disable-time loop-protect-send-interval mac-address mtu name remote-address tunnel-id",
     switches: "arp-accept clamp-tcp-mss disabled",
   },
   "/interface/ipipv6": {
+    unset: "keepalive",
     values: "comment dont-fragment dscp keepalive local-address mtu name remote-address",
     switches: "clamp-tcp-mss disabled",
   },
@@ -330,6 +334,7 @@ export const rowSetFields: FieldMap = {
   // Restricted metadata and non-secret settings. No packet data or credential changes.
 
   "/app": {
+    unset: "auto-update",
     switches: "auto-update disabled use-https",
   },
   "/file/sync": {
@@ -414,7 +419,7 @@ export const rowSetFields: FieldMap = {
   },
   "/caps-man/actual-interface-configuration": {
     unset:
-      "channel.band channel.control-channel-width channel.extension-channel channel.frequency channel.reselect-interval channel.save-selected channel.secondary-frequency channel.skip-dfs-channels channel.tx-power configuration.country configuration.disconnect-timeout configuration.distance configuration.frame-lifetime configuration.guard-interval configuration.hide-ssid configuration.hw-protection-mode configuration.hw-protection-threshold configuration.hw-retries configuration.installation configuration.keepalive-frames configuration.load-balancing-group configuration.max-sta-count configuration.mode configuration.multicast-helper configuration.rx-chains configuration.ssid configuration.tx-chains security.authentication-types security.disable-pmkid security.eap-methods security.eap-radius-accounting security.encryption security.group-encryption",
+      "channel.band channel.control-channel-width channel.extension-channel channel.frequency channel.reselect-interval channel.save-selected channel.secondary-frequency channel.skip-dfs-channels channel.tx-power configuration.country configuration.disconnect-timeout configuration.distance configuration.frame-lifetime configuration.guard-interval configuration.hide-ssid configuration.hw-protection-mode configuration.hw-protection-threshold configuration.hw-retries configuration.installation configuration.keepalive-frames configuration.load-balancing-group configuration.max-sta-count configuration.mode configuration.multicast-helper configuration.rx-chains configuration.ssid configuration.tx-chains datapath.bridge datapath.bridge-cost datapath.bridge-horizon datapath.client-to-client-forwarding datapath.interface-list datapath.local-forwarding datapath.openflow-switch datapath.vlan-id datapath.vlan-mode security.authentication-types security.disable-pmkid security.eap-methods security.eap-radius-accounting security.encryption security.group-encryption",
     values:
       "arp arp-timeout channel.band channel.control-channel-width channel.extension-channel channel.frequency channel.reselect-interval channel.secondary-frequency channel.tx-power comment configuration.country configuration.disconnect-timeout configuration.distance configuration.frame-lifetime configuration.guard-interval configuration.hw-protection-mode configuration.hw-protection-threshold configuration.hw-retries configuration.installation configuration.keepalive-frames configuration.load-balancing-group configuration.max-sta-count configuration.mode configuration.multicast-helper configuration.rx-chains configuration.ssid configuration.tx-chains datapath.bridge datapath.bridge-cost datapath.bridge-horizon datapath.interface-list datapath.openflow-switch datapath.vlan-id datapath.vlan-mode l2mtu mac-address master-interface mtu name radio-mac security.authentication-types security.eap-methods security.encryption security.group-encryption security.group-key-update security.tls-certificate security.tls-mode",
     switches:
@@ -444,7 +449,7 @@ export const rowSetFields: FieldMap = {
   },
   "/caps-man/interface": {
     unset:
-      "channel channel.band channel.control-channel-width channel.extension-channel channel.frequency channel.reselect-interval channel.save-selected channel.secondary-frequency channel.skip-dfs-channels channel.tx-power configuration configuration.country configuration.disconnect-timeout configuration.distance configuration.frame-lifetime configuration.guard-interval configuration.hide-ssid configuration.hw-protection-mode configuration.hw-protection-threshold configuration.hw-retries configuration.installation configuration.keepalive-frames configuration.load-balancing-group configuration.max-sta-count configuration.mode configuration.multicast-helper configuration.rx-chains configuration.ssid configuration.tx-chains datapath rates rates.basic rates.ht-basic-mcs rates.ht-supported-mcs rates.supported rates.vht-basic-mcs rates.vht-supported-mcs security security.authentication-types security.disable-pmkid security.eap-methods security.eap-radius-accounting security.encryption security.group-encryption",
+      "channel channel.band channel.control-channel-width channel.extension-channel channel.frequency channel.reselect-interval channel.save-selected channel.secondary-frequency channel.skip-dfs-channels channel.tx-power configuration configuration.country configuration.disconnect-timeout configuration.distance configuration.frame-lifetime configuration.guard-interval configuration.hide-ssid configuration.hw-protection-mode configuration.hw-protection-threshold configuration.hw-retries configuration.installation configuration.keepalive-frames configuration.load-balancing-group configuration.max-sta-count configuration.mode configuration.multicast-helper configuration.rx-chains configuration.ssid configuration.tx-chains datapath datapath.bridge datapath.bridge-cost datapath.bridge-horizon datapath.client-to-client-forwarding datapath.interface-list datapath.local-forwarding datapath.openflow-switch datapath.vlan-id datapath.vlan-mode rates rates.basic rates.ht-basic-mcs rates.ht-supported-mcs rates.supported rates.vht-basic-mcs rates.vht-supported-mcs security security.authentication-types security.disable-pmkid security.eap-methods security.eap-radius-accounting security.encryption security.group-encryption",
     values:
       "arp arp-timeout channel channel.band channel.control-channel-width channel.extension-channel channel.frequency channel.reselect-interval channel.secondary-frequency channel.tx-power comment configuration configuration.country configuration.disconnect-timeout configuration.distance configuration.frame-lifetime configuration.guard-interval configuration.hw-protection-mode configuration.hw-protection-threshold configuration.hw-retries configuration.installation configuration.keepalive-frames configuration.load-balancing-group configuration.max-sta-count configuration.mode configuration.multicast-helper configuration.rx-chains configuration.ssid configuration.tx-chains datapath datapath.bridge datapath.bridge-cost datapath.bridge-horizon datapath.interface-list datapath.openflow-switch datapath.vlan-id datapath.vlan-mode l2mtu mac-address master-interface mtu name radio-mac radio-name rates rates.basic rates.ht-basic-mcs rates.ht-supported-mcs rates.supported rates.vht-basic-mcs rates.vht-supported-mcs security security.authentication-types security.eap-methods security.encryption security.group-encryption security.group-key-update security.tls-certificate security.tls-mode",
     switches:
@@ -525,6 +530,7 @@ export const rowSetFields: FieldMap = {
     switches: "disabled",
   },
   "/dude/ros/lease": {
+    unset: "insert-queue-before",
     values:
       "address address-lists client-id comment device dhcp-option dhcp-option-set insert-queue-before lease-time mac-address rate-limit server",
     switches: "always-broadcast block-access disabled use-src-mac",
@@ -533,6 +539,7 @@ export const rowSetFields: FieldMap = {
     values: "device",
   },
   "/dude/ros/queue": {
+    unset: "dst target time",
     values:
       "bucket-size burst-limit burst-threshold burst-time comment device dst limit-at max-limit name packet-marks parent priority queue target time total-bucket-size total-burst-limit total-burst-threshold total-burst-time total-limit-at total-max-limit total-priority total-queue",
     switches: "disabled",
@@ -541,6 +548,8 @@ export const rowSetFields: FieldMap = {
     values: "device",
   },
   "/dude/ros/route": {
+    unset:
+      "bgp-as-path bgp-atomic-aggregate bgp-communities bgp-local-pref bgp-med bgp-origin bgp-prepend check-gateway distance pref-src route-tag routing-mark",
     values:
       "bgp-as-path bgp-communities bgp-local-pref bgp-med bgp-origin bgp-prepend check-gateway comment device distance dst-address gateway pref-src route-tag routing-mark scope target-scope type vrf-interface",
     switches: "bgp-atomic-aggregate disabled",
@@ -552,10 +561,12 @@ export const rowSetFields: FieldMap = {
     values: "comment name",
   },
   "/interface/bridge/host": {
+    unset: "vid",
     values: "bridge comment interface mac-address vid",
     switches: "disabled",
   },
   "/interface/bridge/mdb": {
+    unset: "vid",
     values: "bridge comment group interface vid",
     switches: "disabled",
   },
@@ -564,12 +575,14 @@ export const rowSetFields: FieldMap = {
     switches: "disabled",
   },
   "/interface/bridge/port": {
+    unset: "internal-path-cost path-cost",
     values:
       "bridge comment edge frame-types horizon interface internal-path-cost learn multicast-router mvrp-applicant-state mvrp-registrar-state path-cost point-to-point priority pvid",
     switches:
       "auto-isolate bpdu-guard broadcast-flood disabled fast-leave hw ingress-filtering restricted-role restricted-tcn tag-stacking trusted trusted-arp trusted-dhcpv6 trusted-ipsg trusted-ra unknown-multicast-flood unknown-unicast-flood",
   },
   "/interface/bridge/port/mst-override": {
+    unset: "internal-path-cost",
     values: "comment identifier interface internal-path-cost priority",
     switches: "disabled",
   },
@@ -578,6 +591,7 @@ export const rowSetFields: FieldMap = {
     switches: "disabled",
   },
   "/interface/ethernet": {
+    unset: "sfp-shutdown-temperature",
     values:
       "advertise arp arp-timeout cable-settings combo-mode comment fec-mode l2mtu loop-protect loop-protect-disable-time loop-protect-send-interval mac-address mtu name orig-mac-address rx-flow-control sfp-rate-select sfp-shutdown-temperature speed tx-flow-control",
     switches:
@@ -594,6 +608,7 @@ export const rowSetFields: FieldMap = {
       "add-default-route allow-fast-path dial-on-demand disabled random-source-port use-ipsec",
   },
   "/interface/l2tp-ether": {
+    unset: "mac-address",
     values:
       "circuit-id comment connect-to cookie-length digest-hash l2tp-proto-version local-address local-session-id local-tunnel-id mac-address mtu name peer-cookie remote-session-id remote-tunnel-id send-cookie",
     switches: "allow-fast-path disabled unmanaged-mode use-ipsec use-l2-specific-sublayer",
@@ -633,6 +648,7 @@ export const rowSetFields: FieldMap = {
     switches: "disabled",
   },
   "/interface/ppp-client": {
+    unset: "network-mode",
     values:
       "allow apn comment data-channel default-route-distance info-channel keepalive-timeout max-mru max-mtu modem-init mrru name network-mode phone port profile remote-address user",
     switches: "add-default-route dial-on-demand disabled null-modem use-peer-dns",
@@ -703,7 +719,7 @@ export const rowSetFields: FieldMap = {
   },
   "/interface/wifi/configuration": {
     unset:
-      "aaa aaa.called-format aaa.calling-format aaa.interim-update aaa.mac-caching aaa.nas-identifier aaa.password-format aaa.username-format antenna-gain beacon-interval chains channel channel.afc channel.band channel.deprioritize-unii-3-4 channel.frequency channel.preamble-puncturing channel.reselect-interval channel.reselect-time channel.secondary-frequency channel.skip-dfs-channels channel.width country datapath datapath.batman-adv datapath.bridge datapath.bridge-cost datapath.bridge-horizon datapath.client-isolation datapath.interface-list datapath.openflow-switch datapath.traffic-processing datapath.vlan-id distance dtim-period hide-ssid hw-protection-mode installation interworking interworking.3gpp-info interworking.3gpp-info-raw interworking.authentication-types interworking.connection-capabilities interworking.domain-names interworking.esr interworking.hessid interworking.hotspot20 interworking.hotspot20-dgaf interworking.internet interworking.ipv4-availability interworking.ipv6-availability interworking.network-type interworking.operational-classes interworking.operator-names interworking.realms interworking.realms-raw interworking.roaming-ois interworking.uesa interworking.venue interworking.venue-names interworking.wan-at-capacity interworking.wan-downlink interworking.wan-downlink-load interworking.wan-measurement-duration interworking.wan-status interworking.wan-symmetric interworking.wan-uplink interworking.wan-uplink-load max-clients mode multicast-enhance qos-classifier security security.authentication-types security.beacon-protection security.connect-group security.connect-priority security.dh-groups security.disable-pmkid security.eap-accounting security.eap-anonymous-identity security.eap-certificate-mode security.eap-methods security.eap-tls-certificate security.eap-username security.encryption security.ft security.ft-mobility-domain security.ft-nas-identifier security.ft-over-ds security.ft-preserve-vlanid security.ft-r0-key-lifetime security.ft-reassociation-deadline security.group-encryption security.group-key-update security.management-encryption security.management-protection security.multi-passphrase-group security.owe-transition-interface security.sae-anti-clogging-threshold security.sae-max-failure-rate security.sae-pwe security.wps ssid station-roaming steering steering.2g-probe-delay steering.neighbor-group steering.rrm steering.transition-request-count steering.transition-request-period steering.transition-threshold steering.transition-threshold-time steering.transition-time steering.wnm tx-chains tx-power",
+      "aaa aaa.called-format aaa.calling-format aaa.interim-update aaa.mac-caching aaa.nas-identifier aaa.password-format aaa.username-format antenna-gain beacon-interval chains channel channel.afc channel.band channel.deprioritize-unii-3-4 channel.frequency channel.preamble-puncturing channel.reselect-interval channel.reselect-time channel.secondary-frequency channel.skip-dfs-channels channel.width country datapath datapath.batman-adv datapath.bridge datapath.bridge-cost datapath.bridge-horizon datapath.client-isolation datapath.interface-list datapath.openflow-switch datapath.traffic-processing datapath.vlan-id distance dtim-period hide-ssid hw-protection-mode installation interworking interworking.3gpp-info interworking.3gpp-info-raw interworking.authentication-types interworking.connection-capabilities interworking.domain-names interworking.esr interworking.hessid interworking.hotspot20 interworking.hotspot20-dgaf interworking.internet interworking.ipv4-availability interworking.ipv6-availability interworking.network-type interworking.operational-classes interworking.operator-names interworking.realms interworking.realms-raw interworking.roaming-ois interworking.uesa interworking.venue interworking.venue-names interworking.wan-at-capacity interworking.wan-downlink interworking.wan-downlink-load interworking.wan-measurement-duration interworking.wan-status interworking.wan-symmetric interworking.wan-uplink interworking.wan-uplink-load manager max-clients mode multicast-enhance qos-classifier security security.authentication-types security.beacon-protection security.connect-group security.connect-priority security.dh-groups security.disable-pmkid security.eap-accounting security.eap-anonymous-identity security.eap-certificate-mode security.eap-methods security.eap-tls-certificate security.eap-username security.encryption security.ft security.ft-mobility-domain security.ft-nas-identifier security.ft-over-ds security.ft-preserve-vlanid security.ft-r0-key-lifetime security.ft-reassociation-deadline security.group-encryption security.group-key-update security.management-encryption security.management-protection security.multi-passphrase-group security.owe-transition-interface security.sae-anti-clogging-threshold security.sae-max-failure-rate security.sae-pwe security.wps ssid station-roaming steering steering.2g-probe-delay steering.neighbor-group steering.rrm steering.transition-request-count steering.transition-request-period steering.transition-threshold steering.transition-threshold-time steering.transition-time steering.wnm tx-chains tx-power",
     values:
       "aaa aaa.called-format aaa.calling-format aaa.interim-update aaa.mac-caching aaa.nas-identifier aaa.password-format aaa.username-format antenna-gain beacon-interval chains channel channel.band channel.frequency channel.reselect-interval channel.reselect-time channel.secondary-frequency channel.skip-dfs-channels channel.width comment country datapath datapath.batman-adv datapath.bridge datapath.bridge-cost datapath.bridge-horizon datapath.interface-list datapath.openflow-switch datapath.traffic-processing datapath.vlan-id distance dtim-period hw-protection-mode installation interworking interworking.3gpp-info interworking.3gpp-info-raw interworking.authentication-types interworking.connection-capabilities interworking.domain-names interworking.hessid interworking.ipv4-availability interworking.ipv6-availability interworking.network-type interworking.operational-classes interworking.operator-names interworking.realms interworking.realms-raw interworking.roaming-ois interworking.venue interworking.venue-names interworking.wan-downlink interworking.wan-downlink-load interworking.wan-measurement-duration interworking.wan-status interworking.wan-uplink interworking.wan-uplink-load manager max-clients mode multicast-enhance name qos-classifier security security.authentication-types security.beacon-protection security.connect-group security.connect-priority security.dh-groups security.eap-anonymous-identity security.eap-certificate-mode security.eap-methods security.eap-tls-certificate security.eap-username security.encryption security.ft-mobility-domain security.ft-nas-identifier security.ft-r0-key-lifetime security.ft-reassociation-deadline security.group-encryption security.group-key-update security.management-encryption security.management-protection security.multi-passphrase-group security.owe-transition-interface security.sae-anti-clogging-threshold security.sae-max-failure-rate security.sae-pwe security.wps ssid steering steering.neighbor-group steering.transition-request-count steering.transition-request-period steering.transition-threshold steering.transition-threshold-time steering.transition-time tx-chains tx-power",
     switches:
@@ -763,6 +779,7 @@ export const rowSetFields: FieldMap = {
     values: "comment",
   },
   "/interface/wireless/access-list": {
+    unset: "time",
     values:
       "allow-signal-out-of-range ap-tx-limit client-tx-limit comment interface mac-address signal-range time vlan-id vlan-mode",
     switches: "authentication disabled forwarding",
@@ -881,6 +898,7 @@ export const rowSetFields: FieldMap = {
     switches: "disabled",
   },
   "/ip/dhcp-server/network": {
+    unset: "cmr-server next-server",
     values:
       "address boot-file-name caps-manager cmr-server comment dhcp-option dhcp-option-set dns-server domain gateway netmask next-server ntp-server wins-server",
     switches: "cmr-none dns-none ntp-none",
@@ -930,15 +948,19 @@ export const rowSetFields: FieldMap = {
     switches: "disabled",
   },
   "/ip/hotspot/user/profile": {
+    unset:
+      "idle-timeout insert-queue-before keepalive-timeout mac-cookie-timeout parent-queue queue-type",
     values:
       "address-list address-pool advertise-interval advertise-timeout advertise-url idle-timeout incoming-filter incoming-packet-mark insert-queue-before keepalive-timeout mac-cookie-timeout name open-status-page outgoing-filter outgoing-packet-mark parent-queue queue-type rate-limit session-timeout shared-users status-autorefresh",
     switches: "add-mac-cookie advertise transparent-proxy",
   },
   "/ip/hotspot/walled-garden": {
+    unset: "dst-host dst-port method path server src-address",
     values: "action comment dst-host dst-port method path server src-address",
     switches: "disabled",
   },
   "/ip/hotspot/walled-garden/ip": {
+    unset: "dst-address dst-address-list dst-port protocol server src-address src-address-list",
     values:
       "action comment dst-address dst-address-list dst-host dst-port protocol server src-address src-address-list",
     switches: "disabled",
@@ -952,6 +974,7 @@ export const rowSetFields: FieldMap = {
     switches: "responder system-dns",
   },
   "/ip/ipsec/policy/group": {
+    unset: "interface",
     values: "comment interface name",
   },
   "/ip/kid-control": {
@@ -964,6 +987,7 @@ export const rowSetFields: FieldMap = {
     switches: "disabled",
   },
   "/ip/nat-pmp/interfaces": {
+    unset: "forced-ip",
     values: "forced-ip interface type",
     switches: "disabled",
   },
@@ -972,15 +996,18 @@ export const rowSetFields: FieldMap = {
     switches: "disabled",
   },
   "/ip/proxy/access": {
+    unset: "dst-address dst-host dst-port local-port method path src-address",
     values:
       "action action-data comment dst-address dst-host dst-port local-port method path src-address",
     switches: "disabled",
   },
   "/ip/proxy/cache": {
+    unset: "dst-address dst-host dst-port local-port method path src-address",
     values: "action comment dst-address dst-host dst-port local-port method path src-address",
     switches: "disabled",
   },
   "/ip/proxy/direct": {
+    unset: "dst-address dst-host dst-port local-port method path src-address",
     values: "action comment dst-address dst-host dst-port local-port method path src-address",
     switches: "disabled",
   },
@@ -993,6 +1020,7 @@ export const rowSetFields: FieldMap = {
     switches: "disabled read-only require-encryption",
   },
   "/ip/socks/access": {
+    unset: "dst-address dst-port src-address src-port",
     values: "action comment dst-address dst-port src-address src-port",
     switches: "disabled",
   },
@@ -1009,6 +1037,7 @@ export const rowSetFields: FieldMap = {
     switches: "disabled",
   },
   "/ip/upnp/interfaces": {
+    unset: "forced-ip",
     values: "forced-ip interface type",
     switches: "disabled",
   },
@@ -1017,6 +1046,7 @@ export const rowSetFields: FieldMap = {
     switches: "advertise auto-link-local disabled eui-64 no-dad",
   },
   "/ipv6/dhcp-client": {
+    unset: "custom-iana-id custom-iapd-id pool-prefix-length",
     values:
       "check-gateway comment custom-duid custom-iana-id custom-iapd-id default-route-distance default-route-tables dhcp-options interface pool-name pool-prefix-length prefix-address-lists prefix-hint request",
     switches:
@@ -1040,6 +1070,7 @@ export const rowSetFields: FieldMap = {
       "add-dns-entries allow-dual-stack-queue disabled dns-none ignore-ia-na-bindings rapid-commit use-reconfigure",
   },
   "/ipv6/dhcp-server/binding": {
+    unset: "allow-dual-stack-queue insert-queue-before parent-queue queue-type",
     values:
       "address address-lists comment dhcp-option duid ia-type iaid insert-queue-before life-time parent-queue prefix-pool queue-type rate-limit server",
     switches: "allow-dual-stack-queue disabled",
@@ -1161,14 +1192,17 @@ export const rowSetFields: FieldMap = {
     switches: "disabled",
   },
   "/routing/filter/community-ext-list": {
+    unset: "communities regexp",
     values: "comment communities list regexp",
     switches: "disabled",
   },
   "/routing/filter/community-large-list": {
+    unset: "communities regexp",
     values: "comment communities list regexp",
     switches: "disabled",
   },
   "/routing/filter/community-list": {
+    unset: "communities regexp",
     values: "comment communities list regexp",
     switches: "disabled",
   },
@@ -1177,7 +1211,7 @@ export const rowSetFields: FieldMap = {
     switches: "disabled",
   },
   "/routing/filter/select-rule": {
-    unset: "chain do-group-num do-group-prfx do-select-num do-select-prfx do-where",
+    unset: "chain do-group-num do-group-prfx do-jump do-select-num do-select-prfx do-take do-where",
     values:
       "chain comment do-group-num do-group-prfx do-jump do-select-num do-select-prfx do-take do-where",
     switches: "disabled",
@@ -1191,7 +1225,7 @@ export const rowSetFields: FieldMap = {
     switches: "disabled",
   },
   "/routing/ospf/area": {
-    unset: "default-cost nssa-translator",
+    unset: "default-cost no-summaries nssa-translator",
     bare: "no-summaries",
     values: "area-id comment default-cost instance name nssa-translator type",
     switches: "disabled",
@@ -1203,14 +1237,14 @@ export const rowSetFields: FieldMap = {
   },
   "/routing/ospf/interface": {
     unset:
-      "address auth auth-id instance-id interface use-bfd vlink-neighbor-id vlink-transit-area",
+      "address auth auth-id instance-id interface passive use-bfd vlink-neighbor-id vlink-transit-area",
     bare: "passive",
     values:
       "address area auth auth-id comment cost dead-interval hello-interval instance-id interface priority retransmit-interval transmit-delay type vlink-neighbor-id vlink-transit-area",
     switches: "disabled use-bfd",
   },
   "/routing/ospf/interface-template": {
-    unset: "auth auth-id interfaces networks prefix-list use-bfd",
+    unset: "auth auth-id interfaces networks passive prefix-list use-bfd",
     bare: "passive",
     values:
       "area auth auth-id comment cost dead-interval hello-interval instance-id interfaces networks prefix-list priority retransmit-interval transmit-delay type",
@@ -1259,6 +1293,7 @@ export const rowSetFields: FieldMap = {
     switches: "disabled",
   },
   "/system/leds": {
+    unset: "color",
     values: "color interface leds modem-signal-threshold type",
     switches: "disabled",
   },
@@ -1306,6 +1341,11 @@ export const rowSetFields: FieldMap = {
       "allowed-auth-methods attributes comment inner-auths name offered-eap-methods outer-auths",
   },
 };
+
+export function supportsRowEdit(menu: string, operation: "comment" | "unset"): boolean {
+  const spec = rowSetFields[menu];
+  return operation === "comment" ? !!spec?.values?.split(" ").includes("comment") : !!spec?.unset;
+}
 
 export const rowAddFields: FieldMap = {
   "/zerotier": {

@@ -1738,6 +1738,8 @@ test.each([
 });
 
 test.each([
+  ["/interface/gre6/unset", "edit_routeros_item", "value-name"],
+  ["/interface/gre6/comment", "edit_routeros_item", "comment"],
   ["/interface/wifi/get", "read_routeros_table", "number"],
   ["/interface/wifi/find", "read_routeros_table", "where"],
   ["/interface/wifi/cap/get", "read_routeros_settings", "value-name"],

@@ -93,6 +93,9 @@ test("every supported table edit binds exactly one present row and one selected 
     expect(command).not.toHaveBeenCalled();
     const { properties, expected } = sample(spec);
     expect(cliToolForQuery(`${menu}/set`)).toBe("edit_routeros_item");
+    if (spec.values?.split(" ").includes("comment"))
+      expect(cliToolForQuery(`${menu}/comment`)).toBe("edit_routeros_item");
+    if (spec.unset) expect(cliToolForQuery(`${menu}/unset`)).toBe("edit_routeros_item");
     command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("1");
     expect(
       await run("edit_routeros_item", { menu, confirm_target: `${menu} *A`, id: "*A", properties }),
@@ -473,8 +476,8 @@ test("only documented writable properties can be cleared, including dotted and n
     menus++;
     fields += unset.length;
   }
-  expect(menus).toBeGreaterThanOrEqual(64);
-  expect(fields).toBeGreaterThanOrEqual(890);
+  expect(menus).toBeGreaterThanOrEqual(97);
+  expect(fields).toBeGreaterThanOrEqual(1008);
 });
 
 test("clearing configuration requires an exact menu, no conflicting values, and the original confirmation", async () => {
@@ -505,4 +508,16 @@ test("clearing configuration requires an exact menu, no conflicting values, and 
   );
   const creation = JSON.parse((await run("add_routeros_item", { menu })) as string);
   expect(creation.unset).toEqual([]);
+});
+
+test("shared add and edit menus expose unset only when editing", async () => {
+  const menu = "/ip/hotspot/walled-garden";
+  for (const operation of ["add", "set"]) {
+    const data = JSON.parse(
+      (await run("describe_routeros_fields", { menu, operation, field: "dst-host" })) as string,
+    );
+    expect(data.fields[0].can_unset).toBe(operation === "set");
+  }
+  expect(JSON.parse((await run("add_routeros_item", { menu })) as string).unset).toEqual([]);
+  expect(command).not.toHaveBeenCalled();
 });

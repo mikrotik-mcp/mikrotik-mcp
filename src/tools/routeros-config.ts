@@ -85,17 +85,17 @@ function editEnum(menu: string, key: string) {
     return DontFragment;
 }
 
-function fieldsOf(spec: FieldList) {
+function fieldsOf(spec: FieldList, creating = false) {
   return {
     values: spec.values?.split(" ") ?? [],
-    unset: spec.unset?.split(" ") ?? [],
+    unset: creating ? [] : (spec.unset?.split(" ") ?? []),
     switches: [spec.switches, spec.bare].filter(Boolean).join(" ").split(" ").filter(Boolean),
   };
 }
 function preview(menu: string, spec: FieldList, creating = false) {
   return JSON.stringify({
     menu,
-    ...fieldsOf(spec),
+    ...fieldsOf(spec, creating),
     required_on_create_7_26: creating ? requiredOnCreate[menu]?.split(" ") : undefined,
     note: "Field names only. Check the target RouterOS version for required combinations and valid values. No command executed.",
   });
@@ -370,7 +370,7 @@ export const routerConfigTools: ToolModule = [
     title: "Edit one existing RouterOS configuration row",
     annotations: DANGEROUS,
     description:
-      "Edit only selected properties of one row in a supported menu. Supply only menu for field names and available unset operations. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Excludes free-form scripts and credentials.",
+      "Edit only selected properties of one row in a supported menu. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Excludes free-form scripts and credentials.",
     inputSchema: rowInput,
     async handler(input, ctx) {
       const { menu, id, properties, unset, confirm_target } = z.object(rowInput).parse(input);
@@ -756,7 +756,7 @@ export const routerConfigTools: ToolModule = [
           ? rowAddFields[a.menu]
           : (rowSetFields[a.menu] ?? globalSetFields[a.menu]);
       if (!spec) return "Error: Unsupported menu and operation.";
-      const { values, switches, unset } = fieldsOf(spec);
+      const { values, switches, unset } = fieldsOf(spec, a.operation === "add");
       const path = `${a.menu}/${a.operation}`;
       const names = [...values, ...switches].filter((k) => a.field === undefined || a.field === k);
       if (!names.length) return "Error: Field is outside this operation's allowlist.";

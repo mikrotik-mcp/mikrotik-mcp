@@ -17,7 +17,12 @@ import {
   dedicatedOperations,
   snapshotCommands,
 } from "../../core/routeros-menus";
-import { rowAddFields, rowSetFields, globalSetFields } from "../../core/routeros-config-fields";
+import {
+  rowAddFields,
+  rowSetFields,
+  globalSetFields,
+  supportsRowEdit,
+} from "../../core/routeros-config-fields";
 export const pathName = z
   .string()
   .max(170)
@@ -229,6 +234,8 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
       add("read_routeros_table", ["count-only", "proplist"]);
     if (Object.hasOwn(settingsFields, menu)) add("read_routeros_settings");
   }
+  if ((op === "comment" || op === "unset") && supportsRowEdit(menu, op))
+    add("edit_routeros_item", ["numbers", op === "comment" ? "comment" : "value-name"]);
   const spec =
     op === "add"
       ? rowAddFields[menu]

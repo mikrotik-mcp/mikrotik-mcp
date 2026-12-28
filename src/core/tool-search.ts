@@ -16,7 +16,12 @@
  * and calls {@link searchToolIndex}; this file knows nothing about the catalog.
  */
 import { catalogTerms } from "./tool-vocabulary";
-import { rowAddFields, rowSetFields, globalSetFields } from "./routeros-config-fields";
+import {
+  rowAddFields,
+  rowSetFields,
+  globalSetFields,
+  supportsRowEdit,
+} from "./routeros-config-fields";
 import {
   serviceActions,
   dedicatedOperations,
@@ -753,6 +758,13 @@ registerMenus(removableMenus, "remove", "remove_routeros_item");
 registerMenus(Object.keys(globalSetFields), "set", "configure_routeros_settings");
 
 registerMenus(Object.keys(rowSetFields), "set", "edit_routeros_item");
+for (const verb of ["comment", "unset"] as const) {
+  registerMenus(
+    Object.keys(rowSetFields).filter((menu) => supportsRowEdit(menu, verb)),
+    verb,
+    "edit_routeros_item",
+  );
+}
 
 registerMenus(Object.keys(rowAddFields), "add", "add_routeros_item");
 
