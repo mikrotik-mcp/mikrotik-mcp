@@ -2755,6 +2755,10 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & Pick<Editor
       values:
         "allowed-address client-address client-allowed-address client-dns client-endpoint client-keepalive client-listen-port client-mtu comment copy-from disabled endpoint-address endpoint-port interface name persistent-keepalive place-before preshared-key private-key public-key responder",
     },
+    "/iot/mqtt/brokers": {
+      values:
+        "address auto-connect certificate client-id copy-from keep-alive name parallel-scripts-limit password port ssl username will-message will-qos will-retain will-topic",
+    },
     "/interface/ovpn-client": {
       values:
         "add-default-route auth certificate cipher comment connect-to copy-from disabled disconnect-notify mac-address max-mtu mode name password port profile protocol route-nopull tls-version use-peer-dns user verify-server-certificate",
@@ -3179,7 +3183,7 @@ export const rowAddFields: FieldMap = {
     switches: "ssl",
   },
   "/iot/mqtt/subscriptions": {
-    values: "broker qos topic",
+    values: "broker copy-from qos topic",
   },
   "/ip/arp": {
     values: "address comment interface mac-address copy-from",

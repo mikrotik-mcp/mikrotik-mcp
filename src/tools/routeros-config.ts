@@ -980,6 +980,9 @@ const stageServiceInput = {
   request: z.discriminatedUnion("menu", [
     z.strictObject({
       menu: z.literal("/file/sync"),
+      copy_from: addSelectors.copy_from.describe(
+        "Copy settings from this stable .id. Supply a new local path, remote path, peers and replacement credentials. Starts disabled. Omitted mode selects download.",
+      ),
       address: z.union([serviceHost, z.array(serviceHost).min(1).max(32)]),
       mode: z
         .enum(["download", "upload"])
@@ -1418,7 +1421,7 @@ export const routerConfigTools: ToolModule = [
     title: "Create a single RouterOS configuration row",
     annotations: DANGEROUS,
     description:
-      "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Scope active HotSpot walled garden rules with a match condition. When listed in the preview, copy-from and place-before take stable .id strings in properties. Supply a new name for named copies, a distinct /scep/ path for SCEP, a new sni for reverse proxies, a free port/channel pair for consoles and an unused mac-address for VPLS. Review inherited settings and enabled state before confirming. For Btrfs supply fs and name. To snapshot content, use parent. A copy duplicates settings. Serial PPP copies require a port, start disabled and clear omitted passwords and PINs. L2TP Ethernet copies require a distinct MAC, connect-to and a replacement IPsec secret. HotSpot profile copies omit login/logout scripts and require a replacement for any MAC password. Stage Wi-Fi copies disabled where supported. For OSPF copies use disabled=true and supply the destination interface or virtual link neighbor. Copies can inherit secrets. Use only the separate credential inputs listed in the menu preview. Order is verified after insertion.",
+      "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Scope active HotSpot walled garden rules with a match condition. When listed in the preview, copy-from and place-before take stable .id strings in properties. Supply a new name for named copies, a distinct /scep/ path for SCEP, a new sni for reverse proxies, a free port/channel pair for consoles and an unused mac-address for VPLS. Review inherited settings and enabled state before confirming. For Btrfs supply fs and name. To snapshot content, use parent. A copy duplicates settings. MQTT subscription copies require broker and topic and clear on-message. Serial PPP copies require a port, start disabled and clear omitted passwords and PINs. L2TP Ethernet copies require a distinct MAC, connect-to and a replacement IPsec secret. HotSpot profile copies omit login/logout scripts and require a replacement for any MAC password. Stage Wi-Fi copies disabled where supported. For OSPF copies use disabled=true and supply the destination interface or virtual link neighbor. Copies can inherit secrets. Use only the separate credential inputs listed in the menu preview. Order is verified after insertion.",
     inputSchema: createInput,
     async handler(input, ctx) {
       const {
@@ -1504,6 +1507,23 @@ export const routerConfigTools: ToolModule = [
           copy_from: typeof source === "string" ? source : undefined,
           findCreated: find,
         });
+      }
+      if (typeof source === "string" && menu === "/iot/mqtt/subscriptions") {
+        const { broker, topic } = changes;
+        if (
+          typeof broker !== "string" ||
+          !broker.trim() ||
+          typeof topic !== "string" ||
+          !topic.trim()
+        )
+          return "Error: Supply the MQTT broker and a distinct topic for the copy.";
+        const findCreated = new Cmd(`${path} find where`)
+          .set("broker", broker)
+          .raw("and")
+          .set("topic", topic);
+        // Never attach an inherited script to another topic.
+        cmd.set("on-message", "");
+        return addVerifiedRow(path, cmd, ctx, { copy_from: source, findCreated });
       }
       if (source && menu.startsWith("/dude/ros/") && !String(changes.device ?? "").trim())
         return "Error: Supply the managed device for the copy.";
@@ -2012,6 +2032,11 @@ export const routerConfigTools: ToolModule = [
               return "Error: Supply distinct file sync peers.";
             const mode = r.mode ?? "download",
               addresses = peers.join(",");
+            if (r.copy_from) {
+              if (!(await exists(menu, r.copy_from, ctx)))
+                return "Error: File sync source missing. Refresh the table.";
+              cmd.set("copy-from", r.copy_from);
+            }
             check.set("local-path", r.local);
             verify
               .raw("and")

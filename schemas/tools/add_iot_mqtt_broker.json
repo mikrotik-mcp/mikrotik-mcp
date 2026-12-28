@@ -3,6 +3,11 @@
   "title": "add_iot_mqtt_broker",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Stable source .id. Supply a new name, address, client_id and auto_connect=false. Copies inherit port and TLS. Omitted username, password and will topic/message are cleared. Review broker certificate and settings before connecting.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "certificate": {
       "type": "string",
       "minLength": 1
@@ -49,7 +54,7 @@
       "description": "Broker hostname or IP"
     },
     "port": {
-      "default": 1883,
+      "description": "Default 1883 for new brokers.",
       "type": "integer",
       "minimum": 1,
       "maximum": 65535
@@ -61,7 +66,7 @@
       "type": "string"
     },
     "ssl": {
-      "default": false,
+      "description": "Default false for new brokers.",
       "type": "boolean"
     },
     "auto_connect": {

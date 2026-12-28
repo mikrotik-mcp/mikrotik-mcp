@@ -386,6 +386,7 @@ test.each([
 );
 test("generic add validates selectors and verifies the inserted position in each supported menu", async () => {
   const examples: Record<string, Record<string, string | number | boolean>> = {
+    "/iot/mqtt/subscriptions": { broker: "lab", topic: "telemetry" },
     "/ip/reverse-proxy": { sni: "copy.example" },
     "/certificate/scep-server": { path: "/scep/copy" },
     "/system/console": { channel: 2, disabled: true },
@@ -418,7 +419,7 @@ test("generic add validates selectors and verifies the inserted position in each
     "/system/ntp/client/servers": { address: "192.0.2.156" },
   };
   for (const [field, total] of [
-    ["copy-from", 129],
+    ["copy-from", 130],
     ["place-before", 21],
   ] as const) {
     const menus = Object.entries(rowAddFields).filter(([, spec]) =>
@@ -465,18 +466,16 @@ test("generic add validates selectors and verifies the inserted position in each
       expect(await create("*A")).toContain("missing");
       expect(command).toHaveBeenCalledTimes(checks.length + 1);
       command.mockClear();
-      const subvolume = menu === "/disk/btrfs/subvolume";
+      const lookup = menu === "/disk/btrfs/subvolume" || menu === "/iot/mqtt/subscriptions";
       for (const check of checks) command.mockResolvedValueOnce(check);
       command.mockResolvedValueOnce("1");
-      if (subvolume) command.mockResolvedValueOnce("0").mockResolvedValueOnce("*E");
+      if (lookup) command.mockResolvedValueOnce("0").mockResolvedValueOnce("*E");
       command
         .mockResolvedValueOnce("*F")
         .mockResolvedValueOnce("1")
         .mockResolvedValueOnce("*F\n*A");
       const result = await create("*A");
-      expect(command.mock.calls[checks.length + (subvolume ? 2 : 1)]?.[0]).toContain(
-        ` ${field}=*A`,
-      );
+      expect(command.mock.calls[checks.length + (lookup ? 2 : 1)]?.[0]).toContain(` ${field}=*A`);
       expect(result).toContain(field === "copy-from" ? "verified *F" : "was applied");
     }
   }

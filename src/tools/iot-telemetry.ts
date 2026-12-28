@@ -29,7 +29,12 @@ export const iotTelemetryTools: ToolModule = [
       "Lists configured MQTT brokers (`/iot mqtt brokers print detail`). Requires the `iot` extra package.",
     async handler(_a, ctx) {
       ctx.info("Listing /iot mqtt brokers");
-      const result = await executeMikrotikCommand("/iot mqtt brokers print detail", ctx);
+      const result = await executeMikrotikCommand(
+        (await isRouterOS725OrLater(ctx))
+          ? "/iot mqtt brokers print detail show-ids"
+          : "/iot mqtt brokers print detail",
+        ctx,
+      );
       return isEmpty(result)
         ? "No MQTT brokers configured."
         : `IOT MQTT BROKERS:\n\n${redactSecrets(result)}`;
@@ -43,6 +48,9 @@ export const iotTelemetryTools: ToolModule = [
     description:
       "Adds an MQTT broker connection (`/iot mqtt brokers add`) for IoT telemetry publishing.",
     inputSchema: {
+      copy_from: addSelectors.copy_from.describe(
+        "Stable source .id. Supply a new name, address, client_id and auto_connect=false. Copies inherit port and TLS. Omitted username, password and will topic/message are cleared. Review broker certificate and settings before connecting.",
+      ),
       certificate: z.string().trim().min(1).optional(),
       will_topic: z.string().trim().min(1).optional(),
       will_retain: z.boolean().optional(),
@@ -55,10 +63,10 @@ export const iotTelemetryTools: ToolModule = [
 
       name: z.string(),
       address: z.string().describe("Broker hostname or IP"),
-      port: portNumber().default(1883),
+      port: portNumber().optional().describe("Default 1883 for new brokers."),
       username: z.string().optional(),
       password: z.string().optional(),
-      ssl: z.boolean().default(false),
+      ssl: z.boolean().optional().describe("Default false for new brokers."),
       auto_connect: z.boolean().default(true),
       client_id: z.string().optional(),
       comment: z.string().optional(),
@@ -67,13 +75,13 @@ export const iotTelemetryTools: ToolModule = [
       if (a.comment !== undefined && (await isRouterOS725OrLater(ctx)))
         return "Error: MQTT brokers do not accept comment on this version.";
       ctx.info(`Adding MQTT broker: name=${a.name}, address=${a.address}`);
-      const cmd = new Cmd("/iot mqtt brokers add")
+      const builder = new Cmd("/iot mqtt brokers add")
         .set("name", a.name)
         .set("address", a.address)
-        .set("port", a.port)
+        .opt("port", a.port ?? (a.copy_from ? undefined : 1883))
         .opt("username", a.username)
         .opt("password", a.password)
-        .bool("ssl", a.ssl)
+        .bool("ssl", a.ssl ?? (a.copy_from ? undefined : false))
         .bool("auto-connect", (await isRouterOS6(ctx)) ? undefined : a.auto_connect)
         .opt("client-id", a.client_id)
         .opt("certificate", a.certificate)
@@ -83,13 +91,48 @@ export const iotTelemetryTools: ToolModule = [
         .opt("will-qos", a.will_qos)
         .opt("keep-alive", a.keep_alive)
         .opt("parallel-scripts-limit", a.parallel_scripts_limit)
-        .opt("comment", a.comment)
-        .build();
+        .opt("comment", a.comment);
       let result: string;
       try {
-        result = await executeMikrotikCommand(cmd, ctx);
+        if (a.copy_from) {
+          if (
+            a.auto_connect !== false ||
+            !a.client_id?.trim() ||
+            !a.name.trim() ||
+            !a.address.trim()
+          )
+            return "Error: Supply a new name, address, client_id and auto_connect=false.";
+          if (await isRouterOS6(ctx)) return "Error: MQTT copies require RouterOS 7.";
+          if (!a.will_topic && a.will_message)
+            return "Error: Supply a will topic for the replacement message.";
+          const path = "/iot mqtt brokers";
+          const check = new Cmd(`${path} print count-only where`).set("client-id", a.client_id);
+          if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "0")
+            return "Error: MQTT client ID in use or unavailable.";
+          if (!a.username) builder.set("username", "");
+          if (!a.password) builder.set("password", "");
+          if (!a.will_topic) builder.set("will-topic", "");
+          if (!a.will_message) builder.set("will-message", "");
+          const findCreated = new Cmd(`${path} find where`).set("name", a.name);
+          return await addVerifiedRow(
+            path,
+            builder,
+            ctx,
+            { copy_from: a.copy_from, findCreated },
+            async (id) => {
+              const verify = check
+                .raw("and")
+                .set(".id", id)
+                .raw("and auto-connect=no and")
+                .set("address", a.address);
+              if ((await executeMikrotikCommand(verify.build(), ctx)).trim() !== "1")
+                return "Error: MQTT settings unconfirmed. Verify state before retrying.";
+            },
+          );
+        }
+        result = await executeMikrotikCommand(builder.build(), ctx);
       } catch (error) {
-        if (a.password === undefined && a.will_message === undefined) throw error;
+        if (!a.copy_from && a.password === undefined && a.will_message === undefined) throw error;
         return "Error: MQTT broker creation unconfirmed. Verify state before retrying.";
       }
       if (looksLikeError(result)) return `Failed to add MQTT broker: ${redactSecrets(result)}`;

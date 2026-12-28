@@ -1086,3 +1086,85 @@ test("SNMP copies verify the source and stage private read-only access for one n
   expect(command.mock.calls[2]?.[0]).toContain("copy-from=*A");
   expect(command.mock.calls[3]?.[0]).toContain("read-access=yes and write-access=no and .id=*B");
 });
+
+test("sync copies require an existing source and verify the replacement destination without inheriting upload mode", async () => {
+  const menu = "/file/sync";
+  const request = {
+    menu,
+    copy_from: "*A",
+    local: "lab-file",
+    remote: "archive/new",
+    address: "192.0.2.21",
+    user: "lab",
+    password: "replacement",
+  };
+  const stage = () => run("stage_routeros_service", { request, confirm_menu: menu });
+  command.mockResolvedValueOnce("0");
+  expect(await stage()).toContain("source missing");
+  command
+    .mockClear()
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1");
+  expect(await stage()).toContain("verified");
+  expect(command.mock.calls[2]?.[0]).toContain("disabled=yes copy-from=*A mode=download");
+  expect(command.mock.calls[2]?.[0]).toContain("password=replacement");
+  expect(command.mock.calls[3]?.[0]).toContain(
+    "local-path=lab-file and disabled=yes and mode=download",
+  );
+});
+
+test("MQTT copies preserve TLS and ports and clear omitted account and will fields", async () => {
+  const args = {
+    name: "new",
+    client_id: "newclient",
+    address: "192.0.2.22",
+    copy_from: "*A",
+    auto_connect: false,
+  };
+  const copy = () => run("add_iot_mqtt_broker", args);
+  expect(await run("add_iot_mqtt_broker", { ...args, auto_connect: true })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1");
+  expect(await copy()).toContain("client ID");
+  command
+    .mockClear()
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1");
+  expect(await copy()).toContain("verified *F");
+  const write = command.mock.calls[3]?.[0];
+  expect(write).toContain("auto-connect=no");
+  expect(write).not.toMatch(/ (?:port|ssl)=/);
+  expect(write).toContain('username="" password="" will-topic="" will-message="" copy-from=*A');
+  expect(command.mock.calls[6]?.[0]).toContain(
+    "client-id=newclient and .id=*F and auto-connect=no and address=192.0.2.22",
+  );
+});
+
+test("MQTT subscription copies clear inherited scripts and reject duplicate targets", async () => {
+  const menu = "/iot/mqtt/subscriptions";
+  const args = {
+    menu,
+    confirm_menu: menu,
+    properties: { "copy-from": "*A", broker: "lab", topic: "telemetry" },
+  };
+  const copy = () => run("add_routeros_item", args);
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("1");
+  expect(await copy()).toContain("already exists");
+  expect(command.mock.calls[1]?.[0]).toContain("find where broker=lab and topic=telemetry");
+  command
+    .mockClear()
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1");
+  expect(await copy()).toContain("verified *F");
+  expect(command.mock.calls[2]?.[0]).toContain('on-message="" copy-from=*A');
+});

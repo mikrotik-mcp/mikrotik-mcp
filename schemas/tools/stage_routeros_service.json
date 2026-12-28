@@ -12,6 +12,11 @@
               "type": "string",
               "const": "/file/sync"
             },
+            "copy_from": {
+              "description": "Copy settings from this stable .id. Supply a new local path, remote path, peers and replacement credentials. Starts disabled. Omitted mode selects download.",
+              "type": "string",
+              "pattern": "^\\*[0-9a-fA-F]+$"
+            },
             "address": {
               "anyOf": [
                 {
