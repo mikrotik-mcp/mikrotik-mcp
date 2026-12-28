@@ -142,7 +142,7 @@ GRE across the hostile path**:
 2. **IKEv2 over a common UDP port.** IPsec IKEv2 (`setup-ipsec-site-to-site`) on
    500/4500 is widely permitted; move to it if 47 and 4500 alike are throttled.
 3. **Wrap the routed tunnel in a TLS-looking transport.** Where DPI blocks IKE/ESP
-   too, bring up an **SSTP** tunnel (PPP-over-TLS, **TCP 443** — looks like HTTPS)
+   too, bring up an **SSTP** tunnel (PPP-over-TLS, **TCP 443**)
    or **OpenVPN TCP/443** between the sites and route the far LANs over that instead
    of GRE, or run GRE _inside_ it. Trades throughput for reachability.
 4. **Port/endpoint agility.** Use DDNS (`/ip cloud`) so a dynamic endpoint stays

@@ -109,7 +109,7 @@ Lawful privacy/accessibility only. EoIP (protocol 47) is easily filtered:
 
 1. **Encrypt** so it rides IPsec ESP/UDP 4500.
 2. If blocked, **carry the bridge over a TLS transport** — OpenVPN in **ethernet
-   (TAP) mode** on TCP/443 is L2-capable and looks like HTTPS (see
+   (TAP) mode** on TCP/443 is L2-capable (see
    `setup-openvpn-tunnel-between-sites`, `mode=ethernet`); bridge that instead of
    EoIP. SSTP is L3/PPP (not L2), so it can't replace EoIP for bridging.
 3. Advanced: obfuscation via `/container` (XRay/Reality, sing-box) — not native.

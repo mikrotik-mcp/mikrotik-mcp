@@ -37,11 +37,30 @@ async function connected(overrides: Record<string, unknown> = {}) {
 }
 
 describe("model-facing transaction guidance (offline MCP handshake)", () => {
+  test("VPN planning survives disabled memory and uses the curated read-only catalog", async () => {
+    const { client, close } = await connected({
+      readOnly: true,
+      tools: { enabledModules: ["tunnels"] },
+    });
+    try {
+      expect(client.getInstructions()).toContain("plan_vpn_resilience");
+      const result = await client.callTool({
+        name: "plan_vpn_resilience",
+        arguments: { site_a: { signals: ["quic_blocked"] } },
+      });
+      expect(result.isError).toBeFalsy();
+      expect(JSON.stringify(result.content)).toContain("setup-sstp-tunnel-between-sites");
+    } finally {
+      await close();
+    }
+  });
+
   test("initialization promotes the available workflow and keeps approval boundaries", async () => {
     const { client, close } = await connected();
     try {
       const instructions = client.getInstructions() ?? "";
       expect(instructions).toContain(TRANSACTION_WORKFLOW);
+      expect(instructions).not.toContain("plan_vpn_resilience");
       expect(instructions).not.toContain("configure each side by passing");
       const names = (await client.listTools()).tools.map((t) => t.name);
       for (const name of TRANSACTION_TOOL_NAMES) expect(names).toContain(name);

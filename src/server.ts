@@ -9,6 +9,7 @@ import type { SendLog } from "./core/context";
 import { isListedTool, registerTools } from "./core/registry";
 import { registerUiResources } from "./core/ui-resources";
 import { registerLiveResources } from "./core/live-resources";
+import { VPN_INSTRUCTIONS } from "./core/vpn-resilience";
 import { VLAN_INSTRUCTIONS } from "./core/vlan-guidance";
 import { registerVlanKnowledgeResource } from "./core/vlan-resource";
 import { CONTAINER_INSTRUCTIONS } from "./core/container-guidance";
@@ -257,6 +258,7 @@ export function createServer(
 
   instructions += `\n\n${VLAN_INSTRUCTIONS}`;
   instructions += `\n\n${CONTAINER_INSTRUCTIONS}`;
+  if (availableTools.has("plan_vpn_resilience")) instructions += `\n\n${VPN_INSTRUCTIONS}`;
   if (availableTools.has("get_routeros_container_guide")) {
     instructions +=
       "\nContainer tool-only clients: discover get_routeros_container_guide with find_tools; this reference does not contact a router.";

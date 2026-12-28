@@ -117,12 +117,10 @@ encrypted tunnel; call this out.
 
 Lawful privacy/accessibility only. VXLAN is plain UDP on a fixed port, so:
 
-1. **Move `port` to a common UDP port** (e.g. 443) so it blends with QUIC-like
-   traffic; update every VTEP to match.
+1. Test an agreed UDP port on every VTEP. VXLAN remains identifiable.
 2. **Encrypt the underlay** (IPsec transport for UDP/{{port}}), both to protect and
    to ride ESP/4500 where raw UDP is inspected.
-3. If VXLAN itself is blocked, **carry the bridge over OpenVPN-TAP/443** (L2, HTTPS-
-   like — see `setup-openvpn-tunnel-between-sites`).
+3. If VXLAN itself is blocked, **carry the bridge over OpenVPN-TAP/443** (L2, see `setup-openvpn-tunnel-between-sites`).
 4. Advanced obfuscation (XRay/Reality, sing-box, obfs4) via `/container` — not native.
    Never present obfuscation as a guarantee.
 

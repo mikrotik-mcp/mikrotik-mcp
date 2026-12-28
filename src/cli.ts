@@ -61,6 +61,10 @@ COMMANDS
   devices       List the configured devices (name · host · auth)
   memory export --format atif --device <name> [--task <id>] [--since <ISO date>]
                 Print one anonymized JSON trajectory per task, one per line
+  wan-report <current.json> [previous.json]
+                Extract bounded VPN evidence locally and optionally compare reports
+  wireguard-relay <input.json> <bundle> <new-directory>
+                Convert a trusted single-user proxy bundle to private WireGuard relay files
   tools         Print the full tool catalog (name · risk · title)
   version       Print the version
 
@@ -208,6 +212,38 @@ async function main(): Promise<void> {
   }
   if (argv.includes("--version") || argv.includes("-v") || command === "version") {
     process.stdout.write(`${VERSION}\n`);
+    return;
+  }
+  if (argv[0] === "wireguard-relay") {
+    if (argv.length !== 4)
+      throw new Error("Usage: mikrotik-mcp wireguard-relay <input.json> <bundle> <new-directory>");
+    const { exportWireGuardRelay } = await import("./core/wireguard-relay");
+    try {
+      const engine = exportWireGuardRelay(argv[1], argv[2], argv[3]);
+      process.stdout.write(
+        `Created private ${engine} client.json and server.json. Verify TLS, access controls and UDP delivery before use.\n`,
+      );
+    } catch {
+      throw new Error(
+        "Relay export failed. Check VPN input, single-user single-protocol bundle, file permissions and a new output directory. Discard any partial output.",
+      );
+    }
+    return;
+  }
+  if (command === "wan-report") {
+    if (argv.length < 2 || argv.length > 3 || argv[0] !== command)
+      throw new Error("Usage: mikrotik-mcp wan-report <current.json> [previous.json]");
+    const { compareEvidence, extractWanEvidence, readVpnJson } = await import("./core/wan-report");
+    function readReport(path: string) {
+      try {
+        return extractWanEvidence(readVpnJson(path));
+      } catch {
+        throw new Error("Cannot read WAN diagnostic report or probe JSON");
+      }
+    }
+    const evidence = readReport(argv[1]);
+    const changes = argv[2] ? compareEvidence(readReport(argv[2]), evidence) : undefined;
+    process.stdout.write(`${JSON.stringify({ evidence, changes }, null, 2)}\n`);
     return;
   }
   if (command === "tools") {

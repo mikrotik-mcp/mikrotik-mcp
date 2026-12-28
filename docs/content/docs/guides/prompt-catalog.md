@@ -347,14 +347,14 @@ Configure resilient multi-WAN with health-checked active-passive failover or ECM
 
 **Build an OpenVPN (TLS) tunnel between two MikroTik devices**
 
-Configure a MikroTik-to-MikroTik OpenVPN site-to-site link — certificates, PPP profile + secret, server + client, L3 (ip) or L2 (ethernet) mode, routing, firewall — over TCP/UDP 443 for HTTPS-like camouflage. Verified end to end, with DPI/censorship-bypass guidance.
+Configure a MikroTik-to-MikroTik OpenVPN site-to-site link — certificates, PPP profile + secret, server + client, L3 (ip) or L2 (ethernet) mode, routing, firewall. Verify both sites and compare filtered paths.
 
 | Argument        | Required | Purpose                                                                                                                                 |
 | --------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `server_device` | No       | The device that will run the OpenVPN SERVER — reachable public IP/DDNS + a certificate. Config key or label from list_mikrotik_devices. |
 | `client_device` | No       | The device that will run the OpenVPN CLIENT (may be behind NAT). Config key or label.                                                   |
 | `mode`          | No       | Tunnel mode — "ip" (L3 routed, default) or "ethernet" (L2 TAP, bridgeable across sites). Omit for ip.                                   |
-| `protocol`      | No       | Transport — "tcp" (works with 443 camouflage, survives more DPI) or "udp" (faster). Omit for tcp when bypassing blocks, udp otherwise.  |
+| `protocol`      | No       | Transport — "tcp" or "udp". Check the peer path before choosing.                                                                        |
 | `port`          | No       | Port for OpenVPN. 1194 is default; use 443 to look like HTTPS through restrictive networks. Omit for 1194.                              |
 
 [Read the workflow](https://github.com/mikrotik-mcp/mikrotik-mcp/blob/main/prompts/setup-openvpn-tunnel-between-sites.md).
@@ -417,14 +417,14 @@ Version-aware image, storage, isolated VETH network and lifecycle workflow with 
 
 **Build an SSTP (TLS/443) tunnel between two MikroTik devices**
 
-Configure a MikroTik-to-MikroTik SSTP site-to-site link — server certificate, PPP profile + secret, client, routing, firewall — over TCP 443 so it looks like HTTPS. The go-to transport for bypassing VPN blocks / DPI. Verified end to end.
+Configure a MikroTik-to-MikroTik SSTP site-to-site link — server certificate, PPP profile + secret, client, routing, firewall over TLS. Check peer reachability and certificate identity.
 
 | Argument        | Required | Purpose                                                                                                                                                           |
 | --------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `server_device` | No       | The device that will run the SSTP SERVER — the one with a reachable public IP / DDNS and (ideally) a certificate. Config key or label from list_mikrotik_devices. |
 | `client_device` | No       | The device that will run the SSTP CLIENT (may be behind NAT). Config key or label.                                                                                |
 | `tunnel_subnet` | No       | Transit subnet for the PPP link, e.g. 10.255.255.0/30 (server=.1 local, client=.2 remote). Omit to let you pick one that collides with neither LAN.               |
-| `port`          | No       | TCP port for SSTP. Default and recommended 443 (looks like HTTPS, survives most DPI). Omit for 443.                                                               |
+| `port`          | No       | TCP port for SSTP. Default 443. Check listener conflicts first.                                                                                                   |
 
 [Read the workflow](https://github.com/mikrotik-mcp/mikrotik-mcp/blob/main/prompts/setup-sstp-tunnel-between-sites.md).
 
@@ -522,7 +522,7 @@ Configure BOTH routers of a WireGuard site-to-site tunnel from one conversation 
 | `device_a`      | No       | First configured device (config key or label from list_mikrotik_devices), e.g. site-a.                                                                     |
 | `device_b`      | No       | Second configured device, e.g. site-b.                                                                                                                     |
 | `tunnel_subnet` | No       | Small transit subnet for the tunnel link itself in CIDR, e.g. 10.255.255.0/30 (A=.1, B=.2). Omit to let you pick one that doesn't collide with either LAN. |
-| `listen_port`   | No       | UDP port WireGuard listens on. Default 13231. Consider 443/53/500 to survive restrictive networks (see the bypass section).                                |
+| `listen_port`   | No       | UDP port WireGuard listens on. Default 13231. Check UDP availability and conflicts.                                                                        |
 
 [Read the workflow](https://github.com/mikrotik-mcp/mikrotik-mcp/blob/main/prompts/setup-wireguard-tunnel-between-sites.md).
 

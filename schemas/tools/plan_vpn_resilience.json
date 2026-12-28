@@ -1,0 +1,309 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "plan_vpn_resilience",
+  "type": "object",
+  "properties": {
+    "relay": {
+      "description": "Optional WireGuard over a dedicated external UDP relay. Returns config fragments, never secrets.",
+      "type": "object",
+      "properties": {
+        "transport": {
+          "type": "string",
+          "enum": [
+            "vless-reality-xhttp",
+            "vless-reality-vision",
+            "vless-reality-grpc",
+            "vless-ws-cdn",
+            "vless-xhttp-cdn",
+            "vmess-ws",
+            "trojan-tls",
+            "ss2022",
+            "hysteria2",
+            "tuic"
+          ]
+        },
+        "client_router": {
+          "type": "string",
+          "format": "ipv4",
+          "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$",
+          "description": "Site A RouterOS source address on the private transit link"
+        },
+        "client_gateway": {
+          "type": "string",
+          "format": "ipv4",
+          "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$",
+          "description": "Site A isolated proxy gateway address"
+        },
+        "server_router": {
+          "type": "string",
+          "format": "ipv4",
+          "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$",
+          "description": "Site B RouterOS address reachable from the remote proxy"
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1024,
+          "maximum": 65535,
+          "description": "Dedicated UDP port for the relay and site B WireGuard listener"
+        }
+      },
+      "required": ["transport", "client_router", "client_gateway", "server_router", "port"],
+      "additionalProperties": false
+    },
+    "site_a": {
+      "description": "Initiator WAN evidence from the local mikrotik-mcp wan-report command. Omit unknown observations.",
+      "type": "object",
+      "properties": {
+        "signals": {
+          "maxItems": 24,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "local_loss",
+              "backbone",
+              "transit",
+              "upload_stall",
+              "single_stream_loss",
+              "dns_spoof",
+              "https_rr_stripped",
+              "dot_blocked",
+              "domain_doh_blocked",
+              "cf_h2_only",
+              "tcp443_only",
+              "quic_blocked",
+              "large_udp_loss",
+              "sni_reset",
+              "tls_differential",
+              "midpath_rst",
+              "http_injection",
+              "anti_fragment",
+              "cdn_stall",
+              "all_pops_stalled",
+              "cloud_failure",
+              "ws_failed",
+              "ipv6_reachable",
+              "ipv6_failed"
+            ]
+          }
+        },
+        "working": {
+          "maxItems": 13,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "split_5b",
+              "rec_hdr_split",
+              "hdr_mid_sni",
+              "sni_end_shift",
+              "rec_split_10",
+              "split_2b",
+              "rec_split_2",
+              "rec_split_5",
+              "sni_upper_mixed",
+              "pad_before_sni",
+              "tls12_normal",
+              "ech_grease",
+              "clean_sni_reality"
+            ]
+          }
+        },
+        "blocked": {
+          "maxItems": 13,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "split_5b",
+              "rec_hdr_split",
+              "hdr_mid_sni",
+              "sni_end_shift",
+              "rec_split_10",
+              "split_2b",
+              "rec_split_2",
+              "rec_split_5",
+              "sni_upper_mixed",
+              "pad_before_sni",
+              "tls12_normal",
+              "ech_grease",
+              "clean_sni_reality"
+            ]
+          }
+        },
+        "doh": {
+          "maxItems": 4,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["1.1.1.1", "9.9.9.9", "8.8.8.8", "94.140.14.14"]
+          }
+        },
+        "tcp53": {
+          "maxItems": 3,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["1.1.1.1", "9.9.9.9", "8.8.8.8", "94.140.14.14"]
+          }
+        },
+        "reality_sni": {
+          "type": "string",
+          "enum": ["cloudflare.com", "cdn.jsdelivr.net", "microsoft.com", "dns.google"]
+        },
+        "measured_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "site_b": {
+      "description": "Responder WAN evidence. Reverse A/B when changing initiator.",
+      "type": "object",
+      "properties": {
+        "signals": {
+          "maxItems": 24,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "local_loss",
+              "backbone",
+              "transit",
+              "upload_stall",
+              "single_stream_loss",
+              "dns_spoof",
+              "https_rr_stripped",
+              "dot_blocked",
+              "domain_doh_blocked",
+              "cf_h2_only",
+              "tcp443_only",
+              "quic_blocked",
+              "large_udp_loss",
+              "sni_reset",
+              "tls_differential",
+              "midpath_rst",
+              "http_injection",
+              "anti_fragment",
+              "cdn_stall",
+              "all_pops_stalled",
+              "cloud_failure",
+              "ws_failed",
+              "ipv6_reachable",
+              "ipv6_failed"
+            ]
+          }
+        },
+        "working": {
+          "maxItems": 13,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "split_5b",
+              "rec_hdr_split",
+              "hdr_mid_sni",
+              "sni_end_shift",
+              "rec_split_10",
+              "split_2b",
+              "rec_split_2",
+              "rec_split_5",
+              "sni_upper_mixed",
+              "pad_before_sni",
+              "tls12_normal",
+              "ech_grease",
+              "clean_sni_reality"
+            ]
+          }
+        },
+        "blocked": {
+          "maxItems": 13,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "split_5b",
+              "rec_hdr_split",
+              "hdr_mid_sni",
+              "sni_end_shift",
+              "rec_split_10",
+              "split_2b",
+              "rec_split_2",
+              "rec_split_5",
+              "sni_upper_mixed",
+              "pad_before_sni",
+              "tls12_normal",
+              "ech_grease",
+              "clean_sni_reality"
+            ]
+          }
+        },
+        "doh": {
+          "maxItems": 4,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["1.1.1.1", "9.9.9.9", "8.8.8.8", "94.140.14.14"]
+          }
+        },
+        "tcp53": {
+          "maxItems": 3,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["1.1.1.1", "9.9.9.9", "8.8.8.8", "94.140.14.14"]
+          }
+        },
+        "reality_sni": {
+          "type": "string",
+          "enum": ["cloudflare.com", "cdn.jsdelivr.net", "microsoft.com", "dns.google"]
+        },
+        "measured_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "verified": {
+      "description": "Current authenticated tunnels verified with bidirectional payloads on this peer path.",
+      "maxItems": 4,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["wireguard", "ikev2", "sstp", "openvpn_tcp"]
+      }
+    },
+    "failed": {
+      "description": "Failed on this peer path after checking configuration, NAT and firewall. Never infer from generic probes.",
+      "maxItems": 4,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["wireguard", "ikev2", "sstp", "openvpn_tcp"]
+      }
+    },
+    "requested": {
+      "description": "Preferred native routed transport, if specified.",
+      "type": "string",
+      "enum": ["wireguard", "ikev2", "sstp", "openvpn_tcp"]
+    },
+    "path_mtu": {
+      "description": "Lower verified IP path MTU across both directions, bytes, before direct WireGuard encapsulation.",
+      "type": "integer",
+      "minimum": 576,
+      "maximum": 9216
+    },
+    "outer_ipv6": {
+      "description": "WireGuard underlay family. Omit to use conservative IPv6 overhead.",
+      "type": "boolean"
+    },
+    "bridge": {
+      "description": "Require an Ethernet bridge (L2) rather than routing.",
+      "type": "boolean"
+    }
+  }
+}

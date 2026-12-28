@@ -5,6 +5,7 @@
  * `/interface vxlan`. Each tunnel type exposes the same create/list/get/remove
  * lifecycle and follows the canonical tool-module pattern (see `vlan.ts`).
  */
+import { planVpn, vpnInput } from "../core/vpn-resilience";
 import { cliOptions } from "./_cli-options";
 import { redactSecrets } from "../utils/redact-secrets";
 import { z } from "zod";
@@ -34,6 +35,19 @@ const vxlanOptions = cliOptions({
 });
 
 export const tunnelTools: ToolModule = [
+  defineTool({
+    name: "plan_vpn_resilience",
+    title: "Plan a site-to-site VPN on filtered links",
+    description:
+      "Use before building or repairing a MikroTik site-to-site VPN. Offline censorship and DPI checks for both WANs, WireGuard, IPsec, SSTP and OpenVPN with DNS, MTU and external transport settings. " +
+      "Use {} for unknown paths. Pass only evidence objects from the local mikrotik-mcp wan-report CLI, never reports or credentials. No probes, router changes or memory writes.",
+    annotations: READ,
+    noDevice: true,
+    inputSchema: vpnInput,
+    async handler(args) {
+      return JSON.stringify(planVpn(args));
+    },
+  }),
   // ── GRE — `/interface gre` ────────────────────────────────────────────────
   defineTool({
     name: "create_gre_tunnel",

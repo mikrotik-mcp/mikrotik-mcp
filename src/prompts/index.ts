@@ -26,6 +26,7 @@ import { z } from "zod";
 import type { DeviceDirectoryEntry } from "../core/runtime";
 import { logger } from "../logger";
 import { PROMPTS_DIR } from "../paths";
+import { vpnPromptGuidance } from "../core/vpn-resilience";
 import { vlanPromptGuidance } from "../core/vlan-guidance";
 import { containerPromptGuidance } from "../core/container-guidance";
 import { transactionPromptGuidance } from "../txn/guidance";
@@ -88,7 +89,10 @@ function parseFrontmatter(raw: string): ParsedPrompt | null {
     arguments: args,
     body: containerPromptGuidance(
       meta.name,
-      vlanPromptGuidance(meta.name, transactionPromptGuidance(meta.name, body.trim())),
+      vlanPromptGuidance(
+        meta.name,
+        transactionPromptGuidance(meta.name, vpnPromptGuidance(meta.name, body.trim())),
+      ),
     ),
   };
 }
