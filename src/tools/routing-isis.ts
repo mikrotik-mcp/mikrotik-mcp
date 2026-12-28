@@ -5,7 +5,7 @@ import { addVerifiedRow, addSelectors } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { Cmd, isEmpty, looksLikeError, quoted } from "../core/routeros";
+import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
 import { isisLevels, unsetProperties, originateDefault } from "../core/schema";
 import { redactSecrets } from "../utils";
 
@@ -65,26 +65,56 @@ export const routingIsisTools: ToolModule = [
     annotations: READ,
     description:
       "Inspects RouterOS v7 IS-IS routing instances (`/routing isis instance print detail`), " +
-      "interface templates, neighbors, and optionally LSP database.",
+      "templates and adjacencies. Select one view for live interfaces, LSPs or a single table. Filter by instance, or by level on adjacencies and LSPs.",
     inputSchema: {
-      include_lsp: z.boolean().default(false).describe("Also print `/routing isis lsp print`"),
+      view: z
+        .enum(["summary", "instance", "interface-template", "interface", "neighbor", "lsp"])
+        .default("summary")
+        .describe("Select a single table or the combined instance, template and neighbor summary."),
+      instance_filter: label.optional().describe("Exact IS-IS instance name."),
+      level_filter: z
+        .enum(["l1", "l2"])
+        .optional()
+        .describe("Broadcast adjacency level-type or LSP level."),
+      include_lsp: z
+        .boolean()
+        .default(false)
+        .describe("Also print the LSP database in the summary."),
     },
     async handler(a, ctx) {
-      ctx.info("Listing IS-IS routing status");
-      const instances = await executeMikrotikCommand("/routing isis instance print detail", ctx);
-      const templates = await executeMikrotikCommand(
-        "/routing isis interface-template print detail",
-        ctx,
-      );
-      const neighbors = await executeMikrotikCommand("/routing isis neighbor print detail", ctx);
-      const parts = [
-        `IS-IS INSTANCES:\n\n${isEmpty(instances) ? "(none)" : instances}`,
-        `IS-IS INTERFACE TEMPLATES:\n\n${isEmpty(templates) ? "(none)" : templates}`,
-        `IS-IS NEIGHBORS:\n\n${isEmpty(neighbors) ? "(none)" : neighbors}`,
-      ];
-      if (a.include_lsp) {
-        const lsp = await executeMikrotikCommand("/routing isis lsp print", ctx);
-        parts.push(`IS-IS LSP DATABASE:\n\n${isEmpty(lsp) ? "(empty)" : lsp}`);
+      const view = a.view ?? "summary";
+      if (a.include_lsp && view !== "summary" && view !== "lsp")
+        return "Error: Use include_lsp only for the summary.";
+      if (a.level_filter && !["summary", "neighbor", "lsp"].includes(view))
+        return "Error: Select neighbor or lsp to filter by level.";
+      const parts: string[] = [];
+      for (const [menu, title] of [
+        ["instance", "INSTANCES"],
+        ["interface-template", "INTERFACE TEMPLATES"],
+        ["interface", "INTERFACES"],
+        ["neighbor", "NEIGHBORS"],
+        ["lsp", "LSP DATABASE"],
+      ] as const) {
+        if (
+          view === "summary"
+            ? menu === "interface" || (menu === "lsp" && !a.include_lsp)
+            : view !== menu
+        )
+          continue;
+        const filters: string[] = [];
+        if (a.instance_filter)
+          filters.push(`${menu === "instance" ? "name" : "instance"}=${quoted(a.instance_filter)}`);
+        if (a.level_filter && (menu === "neighbor" || menu === "lsp"))
+          filters.push(`${menu === "neighbor" ? "level-type" : "level"}=${quoted(a.level_filter)}`);
+        const cmd = new Cmd(
+          `/routing isis ${menu} print${menu === "lsp" ? "" : " detail"}${whereClause(filters)}`,
+        );
+        const result = await executeMikrotikCommand(cmd.build(), ctx);
+        if (looksLikeError(result))
+          return `Error: IS-IS ${menu} unavailable. Check the RouterOS version and permissions.`;
+        parts.push(
+          `IS-IS ${title}:\n\n${isEmpty(result) ? (menu === "lsp" ? "(empty)" : "(none)") : result}`,
+        );
       }
       return parts.join("\n\n");
     },

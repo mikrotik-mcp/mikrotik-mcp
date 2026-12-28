@@ -229,15 +229,17 @@ Compare one exact prefix with session state, route selection and outbound advert
 
 **Diagnose OSPF adjacency** · Risk: **read**
 
-Compare OSPF link and neighbor state on two authorized devices. Pass the interfaces and optional instance. Compare timers, network type, passive state, MTU and authentication method only. Multiple candidates remain unknown.
+Compare OSPF link and neighbor state on two authorized devices. Resolve each link through its local OSPF area. Compare area ID, instance ID, timers, network type, passive state, MTU and authentication method. Use instance_a and instance_b for different local names. Multiple candidates remain unknown.
 
-| Parameter     | Required | Definition                                        |
-| ------------- | -------- | ------------------------------------------------- |
-| `device_a`    | Yes      | `{"type":"string","minLength":1,"maxLength":128}` |
-| `device_b`    | Yes      | `{"type":"string","minLength":1,"maxLength":128}` |
-| `interface_a` | Yes      | `{"type":"string","minLength":1,"maxLength":128}` |
-| `interface_b` | Yes      | `{"type":"string","minLength":1,"maxLength":128}` |
-| `instance`    | No       | `{"type":"string","minLength":1,"maxLength":128}` |
+| Parameter     | Required | Definition                                                                                         |
+| ------------- | -------- | -------------------------------------------------------------------------------------------------- |
+| `device_a`    | Yes      | `{"type":"string","minLength":1,"maxLength":128}`                                                  |
+| `device_b`    | Yes      | `{"type":"string","minLength":1,"maxLength":128}`                                                  |
+| `interface_a` | Yes      | `{"type":"string","minLength":1,"maxLength":128}`                                                  |
+| `interface_b` | Yes      | `{"type":"string","minLength":1,"maxLength":128}`                                                  |
+| `instance`    | No       | Local OSPF instance name shared by both devices. `{"type":"string","minLength":1,"maxLength":128}` |
+| `instance_a`  | No       | Override the instance name on device A. `{"type":"string","minLength":1,"maxLength":128}`          |
+| `instance_b`  | No       | Override the instance name on device B. `{"type":"string","minLength":1,"maxLength":128}`          |
 
 ## audit_vrrp_pair
 

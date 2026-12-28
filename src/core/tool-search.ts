@@ -703,8 +703,15 @@ export function printSelection(
   if (extra !== undefined || /[;\r\n]/.test(query)) return;
   const tokens = inventoryTokens(head!);
   const pos = tokens.findIndex((t) => t.toLowerCase() === "print");
-  if (tokens[0] !== "" || pos < 2 || (pos === tokens.length - 1 && where === undefined)) return;
+  if (tokens[0] !== "" || pos < 2) return;
   const menu = `/${tokens.slice(1, pos).join("/").toLowerCase()}`;
+  if (
+    where === undefined &&
+    (pos === tokens.length - 1 || (pos === tokens.length - 2 && tokens[pos + 1] === "detail")) &&
+    /^\/routing\/isis\/(?:instance|interface-template|interface|neighbor|lsp)$/.test(menu)
+  )
+    return { tool: "list_isis_instances", args: { view: menu.split("/").at(-1)! } };
+  if (pos === tokens.length - 1 && where === undefined) return;
   const table = Object.hasOwn(tableQueryFields, menu);
   if (!table && !Object.hasOwn(settingsQueryFields, menu)) return;
   const columns: Readonly<Record<string, string>> = table ? tableQueryFields : settingsQueryFields;

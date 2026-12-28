@@ -109,3 +109,14 @@ test("manual-only anomalies provide no automatic fix commands", async () => {
     "No automated fixes available",
   );
 });
+
+test("routing diagnosis identifies a RouterOS 7 OSPF neighbor by router-id", async () => {
+  command.mockImplementation(async (text) =>
+    text === "/routing ospf neighbor print detail"
+      ? 'Flags: D - DYNAMIC\r\n0 D instance=v3 area=core interface=ether2 address=fe80::2\r\n    router-id=192.0.2.2 state="Init" state-changes=1 timeout=32s'
+      : "",
+  );
+  expect(await run("diagnose", { target: "192.0.2.1", dimensions: ["routing"] })).toContain(
+    "OSPF neighbor 192.0.2.2 on ether2 is Init",
+  );
+});

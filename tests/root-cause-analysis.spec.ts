@@ -190,3 +190,14 @@ describe("root-cause evidence correlation", () => {
     expect(analyzeTunnelMtu(diagnostic()).unclamped).toEqual([]);
   });
 });
+
+test("2-Way alone is not evidence of failed OSPF adjacency", () => {
+  const link = { id: "192.0.2.2", address: "fe80::2", interface: "ether2" };
+  const result = analyzeRootCause(diagnostic({ ospfNeighbors: [{ ...link, state: "2-Way" }] }));
+  expect(result.rootCauses.some((c) => c.cause === "OSPF adjacency failure")).toBe(false);
+  expect(
+    result.allEvidence.some((e) => e.severity === "info" && e.summary.includes("DR/BDR")),
+  ).toBe(true);
+  const down = analyzeRootCause(diagnostic({ ospfNeighbors: [{ ...link, state: "Init" }] }));
+  expect(down.rootCauses.some((c) => c.cause === "OSPF adjacency failure")).toBe(true);
+});

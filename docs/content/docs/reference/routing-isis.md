@@ -17,11 +17,14 @@ description: "IS-IS routing instances, interface templates, neighbors, LSPs, and
 
 **List IS-IS Instances, Templates, Neighbors & LSPs** · Risk: **read**
 
-Inspects RouterOS v7 IS-IS routing instances (`/routing isis instance print detail`), interface templates, neighbors, and optionally LSP database.
+Inspects RouterOS v7 IS-IS routing instances (`/routing isis instance print detail`), templates and adjacencies. Select one view for live interfaces, LSPs or a single table. Filter by instance, or by level on adjacencies and LSPs.
 
-| Parameter     | Required | Definition                                                                |
-| ------------- | -------- | ------------------------------------------------------------------------- |
-| `include_lsp` | No       | Also print `/routing isis lsp print` `{"default":false,"type":"boolean"}` |
+| Parameter         | Required | Definition                                                                                                                                                                                             |
+| ----------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `view`            | No       | Select a single table or the combined instance, template and neighbor summary. `{"default":"summary","type":"string","enum":["summary","instance","interface-template","interface","neighbor","lsp"]}` |
+| `instance_filter` | No       | Exact IS-IS instance name. `{"type":"string","minLength":1}`                                                                                                                                           |
+| `level_filter`    | No       | Broadcast adjacency level-type or LSP level. `{"type":"string","enum":["l1","l2"]}`                                                                                                                    |
+| `include_lsp`     | No       | Also print the LSP database in the summary. `{"default":false,"type":"boolean"}`                                                                                                                       |
 
 ## create_isis_instance
 

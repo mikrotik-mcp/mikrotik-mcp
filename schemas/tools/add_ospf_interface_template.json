@@ -23,10 +23,10 @@
       "type": "string"
     },
     "cost": {
-      "description": "Output cost / metric",
+      "description": "OSPF link cost (1 to 65535)",
       "type": "integer",
-      "minimum": 0,
-      "maximum": 9007199254740991
+      "minimum": 1,
+      "maximum": 65535
     },
     "priority": {
       "description": "DR election priority (0 = never DR)",
@@ -50,20 +50,20 @@
       "type": "boolean"
     },
     "hello_interval": {
-      "description": "e.g. \"10s\"",
-      "type": "string"
+      "type": "string",
+      "description": "OSPF interval from 1 to 65535 whole seconds, e.g. 10s."
     },
     "dead_interval": {
-      "description": "e.g. \"40s\"",
-      "type": "string"
+      "type": "string",
+      "description": "OSPF interval from 1 to 65535 whole seconds, e.g. 10s."
     },
     "retransmit_interval": {
-      "description": "Interval between LSA retransmissions, e.g. \"5s\"",
-      "type": "string"
+      "type": "string",
+      "description": "OSPF interval from 1 to 65535 whole seconds, e.g. 10s."
     },
     "transmit_delay": {
-      "description": "Estimated LSA transmit delay, e.g. \"1s\"",
-      "type": "string"
+      "type": "string",
+      "description": "OSPF interval from 1 to 65535 whole seconds, e.g. 10s."
     },
     "instance_id": {
       "description": "OSPF instance-id carried in hello packets",

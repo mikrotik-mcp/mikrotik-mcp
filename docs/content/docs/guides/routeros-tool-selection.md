@@ -107,6 +107,14 @@ Use only values assigned to this unit by the operator. Supply `equipment-id`, `v
 
 The [Netinstall package](https://manual.mikrotik.com/docs/getting-started/installation-and-upgrade/netinstall/netinstall-package/) populates `/tool/netinstall/devices` from client BOOTP requests. Use `read_routeros_table` to check observed clients. On CHR 7.26rc4, console inspection listed `devices add copy-from`, but adding an empty record or copying a nonexistent ID failed. A standard iPXE boot did not populate this list. No copy of a real RouterBOOT client has been verified. For an offline server specify a package version and check the rule's `invalid` flag. An unavailable update channel can invalidate the rule.
 
+## OSPF and IS-IS neighbors
+
+Use `diagnose_ospf_adjacency` with `instance` to select one OSPF process on both devices. Set `instance_a` and `instance_b` when their local names differ. The tool resolves the area name on each interface through the local area table and compares `area-id` and `instance-id`. It leaves ambiguous links unresolved. On a shared network, two routers that are neither DR nor BDR can stay in 2-Way.
+
+Use `list_ospf_neighbors` with the exact `state_filter` (for example `Full`). For learned LSAs use `list_ospf_lsa` with `self_originated=false`. The LSA record ID differs from the RouterOS row ID. To change a link, inspect `list_ospf_interface_templates` and use the displayed stable ID. OSPF interface costs and timers accept 1 through 65535, with whole seconds for timers. Area costs allow 0 through 4294967295.
+
+For IS-IS, select `view=neighbor` or `view=lsp` in `list_isis_instances` and use `level_filter=l1` or `l2`. Select `view=interface` for current timers and metrics. Edit the matching interface template to change them. The live interfaces, adjacencies and LSPs are read-only.
+
 ## IP pool allocations
 
 Use `list_ip_pool_used` with `pool_name` and `owner_filter` to select an IPv4 pool and service. For DHCP, `mac_filter` matches the MAC in `info`. For PPP, `info` may hold a username. Use `list_ipv6_pool_used` with `prefix_filter`, `owner_filter` and `info_filter` to identify a delegated prefix. Owner names are case-sensitive.

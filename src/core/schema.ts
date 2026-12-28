@@ -7,6 +7,15 @@
  * failing device-side with a cryptic parser error.
  */
 import { z } from "zod";
+import { routerOSDurationNanos } from "./routeros-time";
+
+export const ospfLinkTimer = z
+  .string()
+  .refine((value) => {
+    const ns = routerOSDurationNanos(value);
+    return ns !== null && ns >= 1000000000n && ns <= 65535000000000n && ns % 1000000000n === 0n;
+  }, "Expected a whole number of seconds from 1 to 65535.")
+  .describe("OSPF interval from 1 to 65535 whole seconds, e.g. 10s.");
 
 const peerAddress = z.union([z.ipv4(), z.ipv6()]);
 export const zerotierHintFields = {

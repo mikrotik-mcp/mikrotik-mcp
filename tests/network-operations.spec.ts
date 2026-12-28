@@ -793,3 +793,162 @@ test("map_l2_fabric correlates advertised peers across authorized devices and bo
     },
   });
 });
+
+test("OSPF resolves separate area and instance names and isolates neighbors on a shared link", async () => {
+  const input = {
+    device_a: "edge",
+    device_b: "core",
+    interface_a: "ether2",
+    interface_b: "ether2",
+  };
+  command.mockImplementation(async (c, d) => {
+    const area = d.device === "edge" ? "core" : "remote",
+      instance = d.device === "edge" ? "v2" : "other";
+    if (c.includes("/routing ospf area find"))
+      return JSON.stringify([
+        { name: area, instance, "area-id": "0.0.0.0" },
+        { name: "six", instance: "v3", "area-id": "0.0.0.6" },
+      ]);
+    if (c.includes("/routing ospf interface find"))
+      return JSON.stringify([
+        { area, "instance-id": 0, "auth-key": "secret" },
+        { area: "six", "instance-id": 12 },
+      ]);
+    if (c.includes("/routing ospf neighbor find"))
+      return JSON.stringify([
+        { instance, state: "Full" },
+        { instance: "v3", state: "Init" },
+      ]);
+    return "[]";
+  });
+  const result = await json("diagnose_ospf_adjacency", {
+    ...input,
+    instance: "v2",
+    instance_b: "other",
+  });
+  expect(result.sides).toMatchObject([
+    {
+      settings: { instance: "v2", "area-id": "0.0.0.0", "instance-id": "0" },
+      neighbors: [{ instance: "v2", state: "Full" }],
+    },
+    {
+      settings: { instance: "other", "area-id": "0.0.0.0", "instance-id": "0" },
+      neighbors: [{ instance: "other", state: "Full" }],
+    },
+  ]);
+  expect(JSON.stringify(result)).not.toContain("secret");
+  expect(result.unknown).not.toContain("area-id");
+  const mismatch = await json("diagnose_ospf_adjacency", {
+    ...input,
+    instance_a: "v2",
+    instance_b: "v3",
+  });
+  expect(mismatch.mismatches).toEqual(["area-id", "instance-id"]);
+  expect((await json("diagnose_ospf_adjacency", input)).sides).toMatchObject([
+    { settings: null },
+    { settings: null },
+  ]);
+});
+
+test("OSPF neighbor and LSA filters preserve exact names, router IDs and absent flags", async () => {
+  await run("list_ospf_neighbors", {
+    instance_filter: "v3",
+    area_filter: "core 6",
+    interface_filter: "ether2",
+    router_id: "192.0.2.2",
+    state_filter: "Full",
+  });
+  expect(command.mock.calls[0][0]).toBe(
+    '/routing ospf neighbor print detail where instance="v3" area="core 6" interface="ether2" router-id="192.0.2.2" state="Full"',
+  );
+  await run("list_ospf_lsa", {
+    instance_filter: "v2",
+    type_filter: "router",
+    originator: "192.0.2.2",
+    lsa_id: "192.0.2.2",
+    self_originated: false,
+  });
+  expect(command.mock.calls[1][0]).toBe(
+    '/routing ospf lsa print where instance="v2" type="router" originator="192.0.2.2" id="192.0.2.2" !self-originated',
+  );
+});
+test("IS-IS selects the right level field without reading unrelated tables", async () => {
+  for (const view of ["lsp", "neighbor", "interface"]) {
+    const level = view === "interface" ? {} : { level_filter: "l2" };
+    await run("list_isis_instances", { view, instance_filter: "test igp", ...level });
+  }
+  expect(command.mock.calls.map(([c]) => c)).toEqual([
+    '/routing isis lsp print where instance="test igp" level="l2"',
+    '/routing isis neighbor print detail where instance="test igp" level-type="l2"',
+    '/routing isis interface print detail where instance="test igp"',
+  ]);
+  expect(await run("list_isis_instances", { view: "instance", level_filter: "l1" })).toContain(
+    "Error:",
+  );
+  expect(command).toHaveBeenCalledTimes(3);
+});
+
+test.each([
+  [
+    "area_range",
+    "area range",
+    "range_id",
+    { area: "core", prefix: "203.0.113.0/24", cost: 4294967295 },
+  ],
+  [
+    "interface_template",
+    "interface-template",
+    "template_id",
+    {
+      area: "core",
+      interfaces: "ether2",
+      cost: 65535,
+      hello_interval: "1000ms",
+      dead_interval: "18:12:15",
+    },
+  ],
+] as const)("OSPF %s displays, creates and removes verified IDs", async (name, path, id, args) => {
+  await run(`list_ospf_${name}s`, {});
+  expect(command.mock.calls[0][0]).toContain("print detail show-ids");
+  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  expect(await run(`add_ospf_${name}`, args)).toContain("*F added successfully");
+  expect(command.mock.calls[2][0]).toBe(`/routing ospf ${path} print count-only where .id=*F`);
+  const remove = `remove_ospf_${name}`;
+  await expect(run(remove, { [id]: "0" })).rejects.toThrow();
+  command.mockResolvedValueOnce("0");
+  expect(await run(remove, { [id]: "*F" })).toContain("missing");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(await run(remove, { [id]: "*F" })).toContain("unconfirmed");
+  expect(command.mock.calls.at(-2)?.[0]).toBe(`/routing ospf ${path} remove numbers=*F`);
+});
+test("OSPF validates costs and timer granularity before creation and editing", async () => {
+  for (const item of [
+    { cost: 0 },
+    { cost: 65536 },
+    { hello_interval: "1500ms" },
+    { dead_interval: "65536s" },
+    { transmit_delay: "0s" },
+    { retransmit_interval: "1.2s" },
+  ]) {
+    await expect(run("add_ospf_interface_template", { area: "core", ...item })).rejects.toThrow();
+    const properties = Object.fromEntries(
+      Object.entries(item).map(([k, v]) => [k.replaceAll("_", "-"), v]),
+    );
+    for (const menu of ["/routing/ospf/interface-template", "/routing/ospf/interface"]) {
+      expect(
+        await run("edit_routeros_item", {
+          menu,
+          id: "*3",
+          properties,
+          confirm_target: `${menu} *3`,
+        }),
+      ).toMatch(/^Error:/);
+    }
+  }
+  await expect(
+    run("add_ospf_area_range", { area: "core", prefix: "203.0.113.0/24", cost: 4294967296 }),
+  ).rejects.toThrow();
+  expect(command.mock.calls.some(([cmd]) => cmd.includes(" set ") || cmd.includes(" add "))).toBe(
+    false,
+  );
+});

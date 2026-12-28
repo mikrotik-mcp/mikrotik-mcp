@@ -2698,7 +2698,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Compare OSPF link and neighbor state on two authorized devices. Pass the interfaces and optional instance. Compare timers, network type, passive state, MTU and authentication method only. Multiple candidates remain unknown.",
+      "description": "Compare OSPF link and neighbor state on two authorized devices. Resolve each link through its local OSPF area. Compare area ID, instance ID, timers, network type, passive state, MTU and authentication method. Use instance_a and instance_b for different local names. Multiple candidates remain unknown.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2724,6 +2724,19 @@
             "maxLength": 128
           },
           "instance": {
+            "description": "Local OSPF instance name shared by both devices.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "instance_a": {
+            "description": "Override the instance name on device A.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "instance_b": {
+            "description": "Override the instance name on device B.",
             "type": "string",
             "minLength": 1,
             "maxLength": 128
@@ -28854,14 +28867,30 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Inspects RouterOS v7 IS-IS routing instances (`/routing isis instance print detail`), interface templates, neighbors, and optionally LSP database.",
+      "description": "Inspects RouterOS v7 IS-IS routing instances (`/routing isis instance print detail`), templates and adjacencies. Select one view for live interfaces, LSPs or a single table. Filter by instance, or by level on adjacencies and LSPs.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "view": {
+            "default": "summary",
+            "description": "Select a single table or the combined instance, template and neighbor summary.",
+            "type": "string",
+            "enum": ["summary", "instance", "interface-template", "interface", "neighbor", "lsp"]
+          },
+          "instance_filter": {
+            "description": "Exact IS-IS instance name.",
+            "type": "string",
+            "minLength": 1
+          },
+          "level_filter": {
+            "description": "Broadcast adjacency level-type or LSP level.",
+            "type": "string",
+            "enum": ["l1", "l2"]
+          },
           "include_lsp": {
             "default": false,
-            "description": "Also print `/routing isis lsp print`",
+            "description": "Also print the LSP database in the summary.",
             "type": "boolean"
           }
         }
@@ -41163,7 +41192,7 @@
             "description": "Cost of the default route an ABR injects into a stub/NSSA area",
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 4294967295
           },
           "comment": {
             "type": "string"
@@ -41246,7 +41275,7 @@
           "cost": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 4294967295
           },
           "comment": {
             "type": "string"
@@ -41274,7 +41303,8 @@
         "properties": {
           "range_id": {
             "type": "string",
-            "description": "Range id, e.g. \"*1\""
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
           }
         },
         "required": ["range_id"]
@@ -41289,7 +41319,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "List OSPF interface templates (`/routing ospf interface-template`) — templates bind interfaces or network prefixes to an area and set per-link OSPF parameters (cost, type, timers, authentication, passive). This is the RouterOS v7 mechanism that activates OSPF on interfaces; there is no per-interface sub-menu. Use this before adding or removing templates. For area membership use list_ospf_areas; for active adjacencies use list_ospf_neighbors. Returns full detail for every template including its area, interfaces/networks, and auth settings.",
+      "description": "List OSPF interface templates (`/routing ospf interface-template`) — templates bind interfaces or network prefixes to an area and set per-link OSPF parameters (cost, type, timers, authentication, passive). Templates activate OSPF on matched links. Use read_routeros_table on /routing/ospf/interface for live settings. Use this before adding or removing templates. For area membership use list_ospf_areas; for active adjacencies use list_ospf_neighbors. Returns template IDs, areas, interfaces, networks and authentication settings on RouterOS v7.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -41304,7 +41334,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Bind interfaces or network prefixes to an OSPF area (`/routing ospf interface-template add`). Match links via `interfaces` (interface or interface-list name) and/or `networks` (prefix, e.g. '10.0.0.0/24'). `type` sets the link model: broadcast (LAN), ptp (point-to-point), ptp-unnumbered (point-to-point over an unnumbered link), ptmp, ptmp-broadcast, nbma, or virtual-link. `passive=true` advertises the subnet without forming OSPF adjacencies (for stub networks). `auth`/`auth_id`/`auth_key` enable per-interface authentication; `hello_interval` e.g. '10s', `dead_interval` e.g. '40s'. Requires the area to already exist (add_ospf_area). Returns the new template id (e.g. '*2') if RouterOS echoes one; use list_ospf_interface_templates to verify.",
+      "description": "Bind interfaces or network prefixes to an OSPF area (`/routing ospf interface-template add`). Match links via `interfaces` (interface or interface-list name) and/or `networks` (prefix, e.g. '10.0.0.0/24'). `type` sets the link model: broadcast (LAN), ptp (point-to-point), ptp-unnumbered (point-to-point over an unnumbered link), ptmp, ptmp-broadcast, nbma, or virtual-link. `passive=true` advertises the subnet without forming OSPF adjacencies (for stub networks). `auth`/`auth_id`/`auth_key` enable per-interface authentication; `hello_interval` e.g. '10s', `dead_interval` e.g. '40s'. Requires the area to already exist (add_ospf_area). Checks the new template ID. Use list_ospf_interface_templates to inspect the row.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -41329,10 +41359,10 @@
             "type": "string"
           },
           "cost": {
-            "description": "Output cost / metric",
+            "description": "OSPF link cost (1 to 65535)",
             "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "priority": {
             "description": "DR election priority (0 = never DR)",
@@ -41356,20 +41386,20 @@
             "type": "boolean"
           },
           "hello_interval": {
-            "description": "e.g. \"10s\"",
-            "type": "string"
+            "type": "string",
+            "description": "OSPF interval from 1 to 65535 whole seconds, e.g. 10s."
           },
           "dead_interval": {
-            "description": "e.g. \"40s\"",
-            "type": "string"
+            "type": "string",
+            "description": "OSPF interval from 1 to 65535 whole seconds, e.g. 10s."
           },
           "retransmit_interval": {
-            "description": "Interval between LSA retransmissions, e.g. \"5s\"",
-            "type": "string"
+            "type": "string",
+            "description": "OSPF interval from 1 to 65535 whole seconds, e.g. 10s."
           },
           "transmit_delay": {
-            "description": "Estimated LSA transmit delay, e.g. \"1s\"",
-            "type": "string"
+            "type": "string",
+            "description": "OSPF interval from 1 to 65535 whole seconds, e.g. 10s."
           },
           "instance_id": {
             "description": "OSPF instance-id carried in hello packets",
@@ -41434,7 +41464,8 @@
         "properties": {
           "template_id": {
             "type": "string",
-            "description": "Template id, e.g. \"*2\""
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
           }
         },
         "required": ["template_id"]
@@ -41449,11 +41480,35 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "List active OSPF adjacencies (`/routing ospf neighbor`) — shows each neighbor's router-id, address, interface, instance, area, and adjacency state (Full/2-Way/ExStart/Exchange/Loading/…). Read-only — the primary health check for confirming OSPF is forming Full adjacencies. For the link-state database use list_ospf_lsa; for per-interface config use list_ospf_interface_templates. Returns full detail for every discovered neighbor.",
+      "description": "List active OSPF adjacencies (`/routing ospf neighbor`) — shows each neighbor's router-id, address, interface, instance, area, and adjacency state (Full/2-Way/ExStart/Exchange/Loading/…). Read-only — the primary health check for confirming OSPF is forming Full adjacencies. For the link-state database use list_ospf_lsa; for per-interface config use list_ospf_interface_templates. Filter by exact instance, area, interface, router ID or state. Preserve RouterOS state casing, e.g. Full.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
-        "properties": {}
+        "properties": {
+          "instance_filter": {
+            "type": "string",
+            "minLength": 1
+          },
+          "area_filter": {
+            "type": "string",
+            "minLength": 1
+          },
+          "interface_filter": {
+            "type": "string",
+            "minLength": 1
+          },
+          "router_id": {
+            "description": "Neighbor router-id, including for OSPFv3.",
+            "type": "string",
+            "format": "ipv4",
+            "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+          },
+          "state_filter": {
+            "description": "Exact RouterOS state, e.g. Full or Init.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
       }
     },
     {
@@ -41465,7 +41520,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "List the OSPF link-state database (`/routing ospf lsa`) — every LSA the router holds, by type (Router/Network/Summary/ASBR-Summary/External/NSSA/…), area, and originating router-id. Read-only — used to inspect topology, verify summarisation (Type-3 LSAs), confirm external redistribution (Type-5/Type-7), and diagnose flooding or database synchronisation problems. Filter to a single area with `area_filter`. For adjacency state use list_ospf_neighbors; for instance/area config use list_ospf_instances.",
+      "description": "List the OSPF link-state database (`/routing ospf lsa`) — every LSA the router holds, by type (Router/Network/Summary/ASBR-Summary/External/NSSA/…), area, and originating router-id. Read-only — used to inspect topology, verify summarisation (Type-3 LSAs), confirm external redistribution (Type-5/Type-7), and diagnose flooding or database synchronisation problems. Filter by area, instance, LSA type, originating router ID, record ID or self-originated flag. For adjacency state use list_ospf_neighbors; for instance/area config use list_ospf_instances.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -41473,6 +41528,31 @@
           "area_filter": {
             "description": "Show only LSAs for this area",
             "type": "string"
+          },
+          "instance_filter": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type_filter": {
+            "description": "Exact LSA type, e.g. router or intra-area-prefix.",
+            "type": "string",
+            "minLength": 1
+          },
+          "originator": {
+            "description": "Advertising router ID.",
+            "type": "string",
+            "format": "ipv4",
+            "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+          },
+          "lsa_id": {
+            "description": "LSA record id, distinct from the RouterOS row .id.",
+            "type": "string",
+            "format": "ipv4",
+            "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+          },
+          "self_originated": {
+            "description": "True for local LSAs, false for learned LSAs.",
+            "type": "boolean"
           }
         }
       }

@@ -3,9 +3,25 @@
   "title": "list_isis_instances",
   "type": "object",
   "properties": {
+    "view": {
+      "default": "summary",
+      "description": "Select a single table or the combined instance, template and neighbor summary.",
+      "type": "string",
+      "enum": ["summary", "instance", "interface-template", "interface", "neighbor", "lsp"]
+    },
+    "instance_filter": {
+      "description": "Exact IS-IS instance name.",
+      "type": "string",
+      "minLength": 1
+    },
+    "level_filter": {
+      "description": "Broadcast adjacency level-type or LSP level.",
+      "type": "string",
+      "enum": ["l1", "l2"]
+    },
     "include_lsp": {
       "default": false,
-      "description": "Also print `/routing isis lsp print`",
+      "description": "Also print the LSP database in the summary.",
       "type": "boolean"
     }
   }

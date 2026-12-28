@@ -24,6 +24,19 @@
       "maxLength": 128
     },
     "instance": {
+      "description": "Local OSPF instance name shared by both devices.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "instance_a": {
+      "description": "Override the instance name on device A.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "instance_b": {
+      "description": "Override the instance name on device B.",
       "type": "string",
       "minLength": 1,
       "maxLength": 128

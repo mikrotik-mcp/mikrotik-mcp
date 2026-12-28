@@ -89,11 +89,11 @@ async function collectOspfNeighbors(ctx: ToolContext): Promise<RoutingNeighbor[]
   if (!raw || isEmpty(raw)) return [];
   return parseRecords(raw)
     .rows.map((r) => ({
-      id: r["neighbor-id"] ?? r.router ?? "",
+      id: r["router-id"] ?? r["neighbor-id"] ?? r.router ?? r.address ?? "",
       address: r.address ?? "",
       state: r.state ?? "",
       interface: r.interface ?? "",
-      uptime: r.uptime,
+      uptime: r.adjacency ?? r.uptime,
     }))
     .filter((n) => n.id || n.address); // skip entries with no identifying fields
 }

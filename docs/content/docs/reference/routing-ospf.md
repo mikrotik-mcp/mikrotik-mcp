@@ -117,7 +117,7 @@ Create an OSPF area (`/routing ospf area add`) within a named instance — area-
 | `instance`        | Yes      | OSPF instance name this area belongs to `{"type":"string"}`                                                                                                          |
 | `type`            | No       | `{"type":"string","enum":["default","stub","nssa"]}`                                                                                                                 |
 | `no_summaries`    | No       | Make a totally-stubby/NSSA area (block summary LSAs) `{"type":"boolean"}`                                                                                            |
-| `default_cost`    | No       | Cost of the default route an ABR injects into a stub/NSSA area `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                           |
+| `default_cost`    | No       | Cost of the default route an ABR injects into a stub/NSSA area `{"type":"integer","minimum":0,"maximum":4294967295}`                                                 |
 | `comment`         | No       | `{"type":"string"}`                                                                                                                                                  |
 | `disabled`        | No       | `{"type":"boolean"}`                                                                                                                                                 |
 
@@ -151,7 +151,7 @@ Add an OSPF area summarisation range (`/routing ospf area range add`) to a named
 | `area`      | Yes      | OSPF area name `{"type":"string"}`                                                                                                                                   |
 | `prefix`    | Yes      | Aggregate prefix, e.g. "10.10.0.0/16" `{"type":"string"}`                                                                                                            |
 | `advertise` | No       | Advertise the summary (false suppresses it) `{"type":"boolean"}`                                                                                                     |
-| `cost`      | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                                          |
+| `cost`      | No       | `{"type":"integer","minimum":0,"maximum":4294967295}`                                                                                                                |
 | `comment`   | No       | `{"type":"string"}`                                                                                                                                                  |
 | `disabled`  | No       | `{"type":"boolean"}`                                                                                                                                                 |
 
@@ -161,15 +161,15 @@ Add an OSPF area summarisation range (`/routing ospf area range add`) to a named
 
 Remove an OSPF area summarisation range (`/routing ospf area range remove`) by its `.id` — use list_ospf_area_ranges to obtain the id (e.g. '*1'). The ABR will revert to advertising individual intra-area prefixes instead of the aggregate.
 
-| Parameter  | Required | Definition                              |
-| ---------- | -------- | --------------------------------------- |
-| `range_id` | Yes      | Range id, e.g. "*1" `{"type":"string"}` |
+| Parameter  | Required | Definition                                                                        |
+| ---------- | -------- | --------------------------------------------------------------------------------- |
+| `range_id` | Yes      | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
 
 ## list_ospf_interface_templates
 
 **List OSPF Interface Templates** · Risk: **read**
 
-List OSPF interface templates (`/routing ospf interface-template`) — templates bind interfaces or network prefixes to an area and set per-link OSPF parameters (cost, type, timers, authentication, passive). This is the RouterOS v7 mechanism that activates OSPF on interfaces; there is no per-interface sub-menu. Use this before adding or removing templates. For area membership use list_ospf_areas; for active adjacencies use list_ospf_neighbors. Returns full detail for every template including its area, interfaces/networks, and auth settings.
+List OSPF interface templates (`/routing ospf interface-template`) — templates bind interfaces or network prefixes to an area and set per-link OSPF parameters (cost, type, timers, authentication, passive). Templates activate OSPF on matched links. Use read_routeros_table on /routing/ospf/interface for live settings. Use this before adding or removing templates. For area membership use list_ospf_areas; for active adjacencies use list_ospf_neighbors. Returns template IDs, areas, interfaces, networks and authentication settings on RouterOS v7.
 
 No tool-specific parameters.
 
@@ -177,7 +177,7 @@ No tool-specific parameters.
 
 **Add OSPF Interface Template** · Risk: **write**
 
-Bind interfaces or network prefixes to an OSPF area (`/routing ospf interface-template add`). Match links via `interfaces` (interface or interface-list name) and/or `networks` (prefix, e.g. '10.0.0.0/24'). `type` sets the link model: broadcast (LAN), ptp (point-to-point), ptp-unnumbered (point-to-point over an unnumbered link), ptmp, ptmp-broadcast, nbma, or virtual-link. `passive=true` advertises the subnet without forming OSPF adjacencies (for stub networks). `auth`/`auth_id`/`auth_key` enable per-interface authentication; `hello_interval` e.g. '10s', `dead_interval` e.g. '40s'. Requires the area to already exist (add_ospf_area). Returns the new template id (e.g. '*2') if RouterOS echoes one; use list_ospf_interface_templates to verify.
+Bind interfaces or network prefixes to an OSPF area (`/routing ospf interface-template add`). Match links via `interfaces` (interface or interface-list name) and/or `networks` (prefix, e.g. '10.0.0.0/24'). `type` sets the link model: broadcast (LAN), ptp (point-to-point), ptp-unnumbered (point-to-point over an unnumbered link), ptmp, ptmp-broadcast, nbma, or virtual-link. `passive=true` advertises the subnet without forming OSPF adjacencies (for stub networks). `auth`/`auth_id`/`auth_key` enable per-interface authentication; `hello_interval` e.g. '10s', `dead_interval` e.g. '40s'. Requires the area to already exist (add_ospf_area). Checks the new template ID. Use list_ospf_interface_templates to inspect the row.
 
 | Parameter             | Required | Definition                                                                                                                                                           |
 | --------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -186,14 +186,14 @@ Bind interfaces or network prefixes to an OSPF area (`/routing ospf interface-te
 | `area`                | Yes      | OSPF area name to attach matched interfaces to `{"type":"string"}`                                                                                                   |
 | `interfaces`          | No       | Interface or interface-list name `{"type":"string"}`                                                                                                                 |
 | `networks`            | No       | Network prefix(es) to enable OSPF on, e.g. "10.0.0.0/24" `{"type":"string"}`                                                                                         |
-| `cost`                | No       | Output cost / metric `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                     |
+| `cost`                | No       | OSPF link cost (1 to 65535) `{"type":"integer","minimum":1,"maximum":65535}`                                                                                         |
 | `priority`            | No       | DR election priority (0 = never DR) `{"type":"integer","minimum":0,"maximum":255}`                                                                                   |
 | `type`                | No       | `{"type":"string","enum":["broadcast","ptp","ptp-unnumbered","ptmp","ptmp-broadcast","nbma","virtual-link"]}`                                                        |
 | `passive`             | No       | `{"type":"boolean"}`                                                                                                                                                 |
-| `hello_interval`      | No       | e.g. "10s" `{"type":"string"}`                                                                                                                                       |
-| `dead_interval`       | No       | e.g. "40s" `{"type":"string"}`                                                                                                                                       |
-| `retransmit_interval` | No       | Interval between LSA retransmissions, e.g. "5s" `{"type":"string"}`                                                                                                  |
-| `transmit_delay`      | No       | Estimated LSA transmit delay, e.g. "1s" `{"type":"string"}`                                                                                                          |
+| `hello_interval`      | No       | OSPF interval from 1 to 65535 whole seconds, e.g. 10s. `{"type":"string"}`                                                                                           |
+| `dead_interval`       | No       | OSPF interval from 1 to 65535 whole seconds, e.g. 10s. `{"type":"string"}`                                                                                           |
+| `retransmit_interval` | No       | OSPF interval from 1 to 65535 whole seconds, e.g. 10s. `{"type":"string"}`                                                                                           |
+| `transmit_delay`      | No       | OSPF interval from 1 to 65535 whole seconds, e.g. 10s. `{"type":"string"}`                                                                                           |
 | `instance_id`         | No       | OSPF instance-id carried in hello packets `{"type":"integer","minimum":0,"maximum":255}`                                                                             |
 | `prefix_list`         | No       | Prefix-list name filtering which connected networks are advertised `{"type":"string"}`                                                                               |
 | `vlink_neighbor_id`   | No       | Virtual-link remote router-id (type=virtual-link) `{"type":"string"}`                                                                                                |
@@ -211,24 +211,35 @@ Bind interfaces or network prefixes to an OSPF area (`/routing ospf interface-te
 
 Remove an OSPF interface template (`/routing ospf interface-template remove`) by its `.id` — use list_ospf_interface_templates to obtain the id (e.g. '*2'). Removing a template stops OSPF on all matched interfaces; existing adjacencies will drop immediately.
 
-| Parameter     | Required | Definition                                 |
-| ------------- | -------- | ------------------------------------------ |
-| `template_id` | Yes      | Template id, e.g. "*2" `{"type":"string"}` |
+| Parameter     | Required | Definition                                                                        |
+| ------------- | -------- | --------------------------------------------------------------------------------- |
+| `template_id` | Yes      | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
 
 ## list_ospf_neighbors
 
 **List OSPF Neighbors** · Risk: **read**
 
-List active OSPF adjacencies (`/routing ospf neighbor`) — shows each neighbor's router-id, address, interface, instance, area, and adjacency state (Full/2-Way/ExStart/Exchange/Loading/…). Read-only — the primary health check for confirming OSPF is forming Full adjacencies. For the link-state database use list_ospf_lsa; for per-interface config use list_ospf_interface_templates. Returns full detail for every discovered neighbor.
+List active OSPF adjacencies (`/routing ospf neighbor`) — shows each neighbor's router-id, address, interface, instance, area, and adjacency state (Full/2-Way/ExStart/Exchange/Loading/…). Read-only — the primary health check for confirming OSPF is forming Full adjacencies. For the link-state database use list_ospf_lsa; for per-interface config use list_ospf_interface_templates. Filter by exact instance, area, interface, router ID or state. Preserve RouterOS state casing, e.g. Full.
 
-No tool-specific parameters.
+| Parameter          | Required | Definition                                                                                                                                                                                                             |
+| ------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `instance_filter`  | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                      |
+| `area_filter`      | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                      |
+| `interface_filter` | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                      |
+| `router_id`        | No       | Neighbor router-id, including for OSPFv3. `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}` |
+| `state_filter`     | No       | Exact RouterOS state, e.g. Full or Init. `{"type":"string","minLength":1}`                                                                                                                                             |
 
 ## list_ospf_lsa
 
 **List OSPF LSAs** · Risk: **read**
 
-List the OSPF link-state database (`/routing ospf lsa`) — every LSA the router holds, by type (Router/Network/Summary/ASBR-Summary/External/NSSA/…), area, and originating router-id. Read-only — used to inspect topology, verify summarisation (Type-3 LSAs), confirm external redistribution (Type-5/Type-7), and diagnose flooding or database synchronisation problems. Filter to a single area with `area_filter`. For adjacency state use list_ospf_neighbors; for instance/area config use list_ospf_instances.
+List the OSPF link-state database (`/routing ospf lsa`) — every LSA the router holds, by type (Router/Network/Summary/ASBR-Summary/External/NSSA/…), area, and originating router-id. Read-only — used to inspect topology, verify summarisation (Type-3 LSAs), confirm external redistribution (Type-5/Type-7), and diagnose flooding or database synchronisation problems. Filter by area, instance, LSA type, originating router ID, record ID or self-originated flag. For adjacency state use list_ospf_neighbors; for instance/area config use list_ospf_instances.
 
-| Parameter     | Required | Definition                                       |
-| ------------- | -------- | ------------------------------------------------ |
-| `area_filter` | No       | Show only LSAs for this area `{"type":"string"}` |
+| Parameter         | Required | Definition                                                                                                                                                                                                                      |
+| ----------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `area_filter`     | No       | Show only LSAs for this area `{"type":"string"}`                                                                                                                                                                                |
+| `instance_filter` | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                               |
+| `type_filter`     | No       | Exact LSA type, e.g. router or intra-area-prefix. `{"type":"string","minLength":1}`                                                                                                                                             |
+| `originator`      | No       | Advertising router ID. `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}`                             |
+| `lsa_id`          | No       | LSA record id, distinct from the RouterOS row .id. `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}` |
+| `self_originated` | No       | True for local LSAs, false for learned LSAs. `{"type":"boolean"}`                                                                                                                                                               |

@@ -6,6 +6,31 @@
     "area_filter": {
       "description": "Show only LSAs for this area",
       "type": "string"
+    },
+    "instance_filter": {
+      "type": "string",
+      "minLength": 1
+    },
+    "type_filter": {
+      "description": "Exact LSA type, e.g. router or intra-area-prefix.",
+      "type": "string",
+      "minLength": 1
+    },
+    "originator": {
+      "description": "Advertising router ID.",
+      "type": "string",
+      "format": "ipv4",
+      "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+    },
+    "lsa_id": {
+      "description": "LSA record id, distinct from the RouterOS row .id.",
+      "type": "string",
+      "format": "ipv4",
+      "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+    },
+    "self_originated": {
+      "description": "True for local LSAs, false for learned LSAs.",
+      "type": "boolean"
     }
   }
 }

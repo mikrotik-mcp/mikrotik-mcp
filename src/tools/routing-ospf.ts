@@ -1,24 +1,51 @@
 /** OSPF — `/routing ospf` (instance, area, area-range, interface-template, neighbor, lsa) — RouterOS v7. */
 import { prepareRename, replacementName } from "./_checked-write";
 import { isRouterOS6, isRouterOS725OrLater } from "../core/routeros-v6";
-import { originateDefault, unsetProperties } from "../core/schema";
+import { rowId } from "./_row-operation";
+import type { ToolContext } from "../core/context";
+import { originateDefault, unsetProperties, ospfLinkTimer } from "../core/schema";
 import { z } from "zod";
 import { addVerifiedRow, addSelectors } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import {
-  whereClause,
   looksLikeError,
   isEmpty,
   commandUnsupported,
   Cmd,
   quoted,
-  quoteValue,
+  extractCreatedId,
+  whereClause,
 } from "../core/routeros";
 
 const UNSUPPORTED =
   "OSPF is not available on this device (requires RouterOS v7 with the routing package).";
+
+async function changeOspfRow(path: string, cmd: Cmd, ctx: ToolContext, removeId?: string) {
+  if (removeId) {
+    const check = new Cmd(`${path} print count-only where`).set(".id", removeId);
+    const count = await executeMikrotikCommand(check.build(), ctx);
+    if (commandUnsupported(count)) return UNSUPPORTED;
+    if (count.trim() !== "1")
+      return "Error: OSPF row missing or ambiguous. Refresh before removing.";
+  }
+  const response = await executeMikrotikCommand(
+    removeId ? cmd.build() : `:put [${cmd.build()}]`,
+    ctx,
+  );
+  if (commandUnsupported(response)) return UNSUPPORTED;
+  if (looksLikeError(response))
+    return `Failed to ${removeId ? "remove" : "add"} OSPF row: ${response}`;
+  const id = removeId ?? extractCreatedId(response);
+  if (id) {
+    const check = new Cmd(`${path} print count-only where`).set(".id", id);
+    const count = await executeMikrotikCommand(check.build(), ctx).catch(() => "");
+    if (count.trim() === (removeId ? "0" : "1"))
+      return `OSPF row ${id} ${removeId ? "removed" : "added"} successfully in ${path}.`;
+  }
+  return "Error: OSPF change unconfirmed. Refresh the table before retrying.";
+}
 
 export const routingOspfTools: ToolModule = [
   // ── Instances ─────────────────────────────────────────────────────────────
@@ -260,9 +287,9 @@ export const routingOspfTools: ToolModule = [
         .optional()
         .describe("Make a totally-stubby/NSSA area (block summary LSAs)"),
       default_cost: z
-        .number()
         .int()
         .min(0)
+        .max(4294967295)
         .optional()
         .describe("Cost of the default route an ABR injects into a stub/NSSA area"),
       comment: z.string().optional(),
@@ -325,7 +352,10 @@ export const routingOspfTools: ToolModule = [
       "Returns full detail including prefix, area, cost, and advertise flag.",
     async handler(_a, ctx) {
       ctx.info("Listing OSPF area ranges");
-      const result = await executeMikrotikCommand("/routing ospf area range print detail", ctx);
+      const result = await executeMikrotikCommand(
+        "/routing ospf area range print detail show-ids",
+        ctx,
+      );
       if (commandUnsupported(result)) return UNSUPPORTED;
       return isEmpty(result) ? "No OSPF area ranges found." : `OSPF AREA RANGES:\n\n${result}`;
     },
@@ -347,7 +377,7 @@ export const routingOspfTools: ToolModule = [
       area: z.string().describe("OSPF area name"),
       prefix: z.string().describe('Aggregate prefix, e.g. "10.10.0.0/16"'),
       advertise: z.boolean().optional().describe("Advertise the summary (false suppresses it)"),
-      cost: z.number().int().min(0).optional(),
+      cost: z.int().min(0).max(4294967295).optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
@@ -362,10 +392,7 @@ export const routingOspfTools: ToolModule = [
       if (a.disabled !== undefined) cmd.bool("disabled", a.disabled);
 
       if (a.copy_from) return addVerifiedRow("/routing ospf area range", cmd, ctx, a);
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
-      if (commandUnsupported(result)) return UNSUPPORTED;
-      if (looksLikeError(result)) return `Failed to add OSPF area range: ${result}`;
-      return `OSPF area range '${a.prefix}' added to area '${a.area}'.`;
+      return changeOspfRow("/routing ospf area range", cmd, ctx);
     },
   }),
 
@@ -377,16 +404,10 @@ export const routingOspfTools: ToolModule = [
       "Remove an OSPF area summarisation range (`/routing ospf area range remove`) by its `.id` — " +
       "use list_ospf_area_ranges to obtain the id (e.g. '*1'). " +
       "The ABR will revert to advertising individual intra-area prefixes instead of the aggregate.",
-    inputSchema: { range_id: z.string().describe('Range id, e.g. "*1"') },
+    inputSchema: { range_id: rowId },
     async handler(a, ctx) {
-      ctx.info(`Removing OSPF area range ${a.range_id}`);
-      const result = await executeMikrotikCommand(
-        `/routing ospf area range remove ${quoteValue(a.range_id)}`,
-        ctx,
-      );
-      if (commandUnsupported(result)) return UNSUPPORTED;
-      if (looksLikeError(result)) return `Failed to remove OSPF area range: ${result}`;
-      return `OSPF area range '${a.range_id}' removed successfully.`;
+      const cmd = new Cmd("/routing ospf area range remove").set("numbers", a.range_id);
+      return changeOspfRow("/routing ospf area range", cmd, ctx, a.range_id);
     },
   }),
 
@@ -398,16 +419,16 @@ export const routingOspfTools: ToolModule = [
     description:
       "List OSPF interface templates (`/routing ospf interface-template`) — templates bind interfaces or network " +
       "prefixes to an area and set per-link OSPF parameters (cost, type, timers, authentication, passive). " +
-      "This is the RouterOS v7 mechanism that activates OSPF on interfaces; there is no per-interface sub-menu. " +
+      "Templates activate OSPF on matched links. Use read_routeros_table on /routing/ospf/interface for live settings. " +
       "Use this before adding or removing templates. " +
       "For area membership use list_ospf_areas; for active adjacencies use list_ospf_neighbors. " +
-      "Returns full detail for every template including its area, interfaces/networks, and auth settings.",
+      "Returns template IDs, areas, interfaces, networks and authentication settings on RouterOS v7.",
     async handler(_a, ctx) {
       ctx.info("Listing OSPF interface templates");
       const result = await executeMikrotikCommand(
         (await isRouterOS6(ctx))
           ? "/routing ospf interface print detail"
-          : "/routing ospf interface-template print detail",
+          : "/routing ospf interface-template print detail show-ids",
         ctx,
       );
       if (commandUnsupported(result)) return UNSUPPORTED;
@@ -430,7 +451,7 @@ export const routingOspfTools: ToolModule = [
       "(for stub networks). `auth`/`auth_id`/`auth_key` enable per-interface authentication; `hello_interval` " +
       "e.g. '10s', `dead_interval` e.g. '40s'. " +
       "Requires the area to already exist (add_ospf_area). " +
-      "Returns the new template id (e.g. '*2') if RouterOS echoes one; use list_ospf_interface_templates to verify.",
+      "Checks the new template ID. Use list_ospf_interface_templates to inspect the row.",
     inputSchema: {
       use_bfd: z.boolean().optional(),
       place_before: z
@@ -444,7 +465,7 @@ export const routingOspfTools: ToolModule = [
         .string()
         .optional()
         .describe('Network prefix(es) to enable OSPF on, e.g. "10.0.0.0/24"'),
-      cost: z.number().int().min(0).optional().describe("Output cost / metric"),
+      cost: z.int().min(1).max(65535).optional().describe("OSPF link cost (1 to 65535)"),
       priority: z
         .number()
         .int()
@@ -464,13 +485,10 @@ export const routingOspfTools: ToolModule = [
         ])
         .optional(),
       passive: z.boolean().optional(),
-      hello_interval: z.string().optional().describe('e.g. "10s"'),
-      dead_interval: z.string().optional().describe('e.g. "40s"'),
-      retransmit_interval: z
-        .string()
-        .optional()
-        .describe('Interval between LSA retransmissions, e.g. "5s"'),
-      transmit_delay: z.string().optional().describe('Estimated LSA transmit delay, e.g. "1s"'),
+      hello_interval: ospfLinkTimer.optional(),
+      dead_interval: ospfLinkTimer.optional(),
+      retransmit_interval: ospfLinkTimer.optional(),
+      transmit_delay: ospfLinkTimer.optional(),
       instance_id: z
         .number()
         .int()
@@ -534,22 +552,14 @@ export const routingOspfTools: ToolModule = [
         .opt("comment", a.comment);
       cmd.switch("passive", a.passive);
       cmd.bool("disabled", a.disabled);
-      if (a.copy_from || a.auth_key !== undefined) {
+      if (a.copy_from || a.place_before || a.auth_key !== undefined) {
         try {
           return await addVerifiedRow("/routing ospf interface-template", cmd, ctx, a);
         } catch {
           return "Error: Could not verify the OSPF template. Inspect the table before retrying.";
         }
       }
-      cmd.opt("place-before", a.place_before);
-
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
-      if (commandUnsupported(result)) return UNSUPPORTED;
-      if (looksLikeError(result)) return `Failed to add OSPF interface template: ${result}`;
-      const t = result.trim();
-      return t
-        ? `OSPF interface template added (id ${t}).`
-        : "OSPF interface template added successfully.";
+      return changeOspfRow("/routing ospf interface-template", cmd, ctx);
     },
   }),
 
@@ -561,16 +571,10 @@ export const routingOspfTools: ToolModule = [
       "Remove an OSPF interface template (`/routing ospf interface-template remove`) by its `.id` — " +
       "use list_ospf_interface_templates to obtain the id (e.g. '*2'). " +
       "Removing a template stops OSPF on all matched interfaces; existing adjacencies will drop immediately.",
-    inputSchema: { template_id: z.string().describe('Template id, e.g. "*2"') },
+    inputSchema: { template_id: rowId },
     async handler(a, ctx) {
-      ctx.info(`Removing OSPF interface template ${a.template_id}`);
-      const result = await executeMikrotikCommand(
-        `/routing ospf interface-template remove ${quoteValue(a.template_id)}`,
-        ctx,
-      );
-      if (commandUnsupported(result)) return UNSUPPORTED;
-      if (looksLikeError(result)) return `Failed to remove OSPF interface template: ${result}`;
-      return `OSPF interface template '${a.template_id}' removed successfully.`;
+      const cmd = new Cmd("/routing ospf interface-template remove").set("numbers", a.template_id);
+      return changeOspfRow("/routing ospf interface-template", cmd, ctx, a.template_id);
     },
   }),
 
@@ -584,10 +588,30 @@ export const routingOspfTools: ToolModule = [
       "interface, instance, area, and adjacency state (Full/2-Way/ExStart/Exchange/Loading/…). " +
       "Read-only — the primary health check for confirming OSPF is forming Full adjacencies. " +
       "For the link-state database use list_ospf_lsa; for per-interface config use list_ospf_interface_templates. " +
-      "Returns full detail for every discovered neighbor.",
-    async handler(_a, ctx) {
+      "Filter by exact instance, area, interface, router ID or state. Preserve RouterOS state casing, e.g. Full.",
+    inputSchema: {
+      instance_filter: z.string().min(1).optional(),
+      area_filter: z.string().min(1).optional(),
+      interface_filter: z.string().min(1).optional(),
+      router_id: z.ipv4().optional().describe("Neighbor router-id, including for OSPFv3."),
+      state_filter: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Exact RouterOS state, e.g. Full or Init."),
+    },
+    async handler(a, ctx) {
       ctx.info("Listing OSPF neighbors");
-      const result = await executeMikrotikCommand("/routing ospf neighbor print detail", ctx);
+      const filters: string[] = [];
+      if (a.instance_filter) filters.push(`instance=${quoted(a.instance_filter)}`);
+      if (a.area_filter) filters.push(`area=${quoted(a.area_filter)}`);
+      if (a.interface_filter) filters.push(`interface=${quoted(a.interface_filter)}`);
+      if (a.router_id) filters.push(`router-id=${quoted(a.router_id)}`);
+      if (a.state_filter) filters.push(`state=${quoted(a.state_filter)}`);
+      const result = await executeMikrotikCommand(
+        new Cmd(`/routing ospf neighbor print detail${whereClause(filters)}`).build(),
+        ctx,
+      );
       if (commandUnsupported(result)) return UNSUPPORTED;
       return isEmpty(result) ? "No OSPF neighbors found." : `OSPF NEIGHBORS:\n\n${result}`;
     },
@@ -602,17 +626,35 @@ export const routingOspfTools: ToolModule = [
       "(Router/Network/Summary/ASBR-Summary/External/NSSA/…), area, and originating router-id. " +
       "Read-only — used to inspect topology, verify summarisation (Type-3 LSAs), confirm external " +
       "redistribution (Type-5/Type-7), and diagnose flooding or database synchronisation problems. " +
-      "Filter to a single area with `area_filter`. " +
+      "Filter by area, instance, LSA type, originating router ID, record ID or self-originated flag. " +
       "For adjacency state use list_ospf_neighbors; for instance/area config use list_ospf_instances.",
     inputSchema: {
       area_filter: z.string().optional().describe("Show only LSAs for this area"),
+      instance_filter: z.string().min(1).optional(),
+      type_filter: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Exact LSA type, e.g. router or intra-area-prefix."),
+      originator: z.ipv4().optional().describe("Advertising router ID."),
+      lsa_id: z.ipv4().optional().describe("LSA record id, distinct from the RouterOS row .id."),
+      self_originated: z
+        .boolean()
+        .optional()
+        .describe("True for local LSAs, false for learned LSAs."),
     },
     async handler(a, ctx) {
       ctx.info("Listing OSPF LSAs");
       const filters: string[] = [];
       if (a.area_filter) filters.push(`area=${quoted(a.area_filter)}`);
+      if (a.instance_filter) filters.push(`instance=${quoted(a.instance_filter)}`);
+      if (a.type_filter) filters.push(`type=${quoted(a.type_filter)}`);
+      if (a.originator) filters.push(`originator=${quoted(a.originator)}`);
+      if (a.lsa_id) filters.push(`id=${quoted(a.lsa_id)}`);
+      if (a.self_originated !== undefined)
+        filters.push(a.self_originated ? "self-originated" : "!self-originated");
       const result = await executeMikrotikCommand(
-        `/routing ospf lsa print${whereClause(filters)}`,
+        new Cmd(`/routing ospf lsa print${whereClause(filters)}`).build(),
         ctx,
       );
       if (commandUnsupported(result)) return UNSUPPORTED;

@@ -82,6 +82,7 @@ import {
   netinstallBoot,
   portNumber,
   zerotierHintFields,
+  ospfLinkTimer,
 } from "../core/schema";
 import {
   routerOSVersion,
@@ -211,7 +212,27 @@ function isisNumbers(menu: string, match: RegExp) {
       .map((k) => [k, isisNumber]),
   );
 }
+const ospfTimer = z
+  .preprocess((v) => (typeof v === "number" ? String(v) : v), ospfLinkTimer)
+  .describe(ospfLinkTimer.description!);
+const ospfByte = integer(0, 255).describe("Use an integer from 0 to 255.");
+const ospfAreaCost = numericField(z.uint32()).describe("Use an integer from 0 to 4294967295.");
+const ospfLinkFields = {
+  cost: integer(1, 65535).describe("Use an interface cost from 1 to 65535."),
+  priority: ospfByte,
+  "auth-id": ospfByte,
+  "instance-id": ospfByte,
+  "hello-interval": ospfTimer,
+  "dead-interval": ospfTimer,
+  "retransmit-interval": ospfTimer,
+  "transmit-delay": ospfTimer,
+};
 const numericChoices: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
+  "/routing/ospf/area": { "default-cost": ospfAreaCost },
+  "/routing/ospf/area/range": { cost: ospfAreaCost },
+  "/routing/ospf/interface": ospfLinkFields,
+  "/routing/ospf/interface-template": ospfLinkFields,
+  "/routing/ospf/static-neighbor": { "instance-id": ospfByte },
   [isisInstance]: isisNumbers(isisInstance, /^(?:areas-max$|l[12]\.lsp-)/),
   [isisTemplate]: isisNumbers(isisTemplate, /^(?:ptp|bcast)\./),
   "/ip/hotspot/profile": {

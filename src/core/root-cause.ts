@@ -244,6 +244,11 @@ export interface DiagnosisReport {
 
 const CONFIDENCE_RANK: Record<Confidence, number> = { high: 0, medium: 1, low: 2 };
 
+// RFC 2328 §10.4 allows two non-designated routers to remain in 2-Way.
+const twoWay = (state: string) => /^(?:2|two)[ -]?way$/i.test(state);
+const ospfIssue = (n: RoutingNeighbor) =>
+  Boolean(n.id || n.address) && n.state.toLowerCase() !== "full" && !twoWay(n.state);
+
 /** Run the full root-cause analysis on collected diagnostic data. */
 export function analyzeRootCause(data: DiagnosticData): DiagnosisReport {
   const evidence: Evidence[] = [];
@@ -358,15 +363,21 @@ export function analyzeRootCause(data: DiagnosticData): DiagnosisReport {
 
   // OSPF neighbor issues — skip entries with empty id/address (parse artifacts from
   // unconfigured OSPF returning empty or header-only output).
-  const ospfDown = data.ospfNeighbors.filter(
-    (n) => (n.id || n.address) && n.state.toLowerCase() !== "full",
-  );
-  for (const n of ospfDown) {
+  for (const n of data.ospfNeighbors) {
+    if (twoWay(n.state) && (n.id || n.address)) {
+      evidence.push({
+        dimension: "routing",
+        severity: "info",
+        summary: `OSPF neighbor ${n.id || n.address} on ${n.interface} is ${n.state}. Check network type and DR/BDR roles before expecting Full.`,
+        reference: n.id || n.address,
+      });
+    }
+    if (!ospfIssue(n)) continue;
     evidence.push({
       dimension: "routing",
       severity: n.state.toLowerCase() === "init" ? "critical" : "warning",
-      summary: `OSPF neighbor ${n.id} on ${n.interface} is ${n.state} (not Full)`,
-      reference: n.id,
+      summary: `OSPF neighbor ${n.id || n.address} on ${n.interface} is ${n.state} (not Full)`,
+      reference: n.id || n.address,
     });
   }
 
@@ -933,13 +944,13 @@ function correlateRootCauses(
   }
 
   // ── Pattern: OSPF neighbors down → routing convergence failure
-  const ospfDown = data.ospfNeighbors.filter((n) => n.state.toLowerCase() !== "full");
+  const ospfDown = data.ospfNeighbors.filter(ospfIssue);
   if (ospfDown.length > 0) {
     causes.push({
       cause: "OSPF adjacency failure",
       explanation:
         `${ospfDown.length} OSPF neighbor(s) are not in Full state: ` +
-        `${ospfDown.map((n) => `${n.id} (${n.state})`).join(", ")}. ` +
+        `${ospfDown.map((n) => `${n.id || n.address} (${n.state})`).join(", ")}. ` +
         "This prevents route exchange and can cause reachability loss to remote networks.",
       confidence: ospfDown.length > 1 ? "high" : "medium",
       evidence: evidence.filter((e) => e.dimension === "routing" && e.severity !== "ok"),

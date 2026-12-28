@@ -295,6 +295,8 @@ describe("find_tools", () => {
       { view: "monitor", proplist: ["valid", "satellites"], as_value: true },
     ],
     ["/system/gps/print", "get_system_gps", { view: "settings" }],
+    ["/routing isis lsp print", "list_isis_instances", { view: "lsp" }],
+    ["/routing/isis/neighbor/print detail", "list_isis_instances", { view: "neighbor" }],
     ["/container print where name=web.1", "list_containers", { exact_name: "web.1" }],
     ["/interface print where name=Guest", "list_interfaces", { exact_name: "Guest" }],
     [
