@@ -3,21 +3,28 @@
   "title": "add_special_login",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "channel": {
+      "description": "Zero-based channel available on this port.",
       "type": "integer",
       "minimum": 0,
-      "maximum": 9007199254740991
+      "maximum": 4294967295
     },
     "user": {
       "type": "string",
+      "minLength": 1,
       "description": "Existing RouterOS username"
     },
     "port": {
       "type": "string",
+      "minLength": 1,
       "description": "Serial port name, e.g. 'serial0' or 'usb1'"
     },
     "disabled": {
-      "default": false,
       "type": "boolean"
     }
   },

@@ -1087,15 +1087,15 @@ describe("Priorities 3 & 4: ZeroTier, IP Storage, Partitions, IoT/LoRa/GPS/UPS, 
       await getTool(specialtyHardwareTools, "list_special_logins").handler({} as never, ctx),
     ).toContain("serial0");
 
-    command.mockResolvedValueOnce("").mockResolvedValueOnce("user=console port=serial0");
+    command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1").mockResolvedValueOnce("1");
     expect(
       await getTool(specialtyHardwareTools, "add_special_login").handler(
         { user: "console", port: "serial0", disabled: false } as never,
         ctx,
       ),
-    ).toContain("console");
+    ).toContain("verified *F");
 
-    command.mockResolvedValueOnce("1").mockResolvedValueOnce("");
+    command.mockResolvedValueOnce("*F").mockResolvedValueOnce("").mockResolvedValueOnce("0");
     expect(
       await getTool(specialtyHardwareTools, "remove_special_login").handler(
         { user: "console" } as never,

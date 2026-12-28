@@ -1401,6 +1401,85 @@ test("nested add descriptions resolve against the selected SDK schema branch", a
   }
   expect(command).not.toHaveBeenCalled();
 });
+test("special-login copies verify user, port, channel and explicit disabled state", async () => {
+  const input = {
+    user: "serial user",
+    port: "serial1",
+    channel: 0,
+    disabled: true,
+    copy_from: "*2",
+  };
+  const add = () => run("add_special_login", input);
+  command.mockResolvedValueOnce("0");
+  expect(await add()).toContain("Source");
+  expect(command).toHaveBeenCalledTimes(1);
+  command.mockClear();
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1");
+  expect(await add()).toContain("verified *F");
+  expect(command.mock.calls.map(([c]) => c)).toEqual([
+    "/special-login print count-only where .id=*2",
+    ':put [/special-login add user="serial user" channel=0 port=serial1 disabled=yes copy-from=*2]',
+    "/special-login print count-only where .id=*F",
+    '/special-login print count-only where .id=*F and user="serial user" and port=serial1 and channel=0 and disabled=yes',
+  ]);
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0");
+  expect(await add()).toContain("does not match");
+  await expect(run("add_special_login", { ...input, channel: 4294967296 })).rejects.toThrow();
+});
+test("special-login removal refuses ambiguity and targets only the resolved binding", async () => {
+  const user = "serial user";
+  const remove = (id?: string) => run("remove_special_login", { user, id });
+  command.mockResolvedValueOnce("*2;*4").mockResolvedValueOnce("").mockResolvedValueOnce("*3");
+  expect(await remove()).toContain("one matching binding");
+  expect(await remove("*4")).toContain("not found");
+  expect(await remove("*4")).toContain("one matching binding");
+  expect(command.mock.calls.every(([c]) => c.startsWith(":put [/special-login find where"))).toBe(
+    true,
+  );
+  command.mockClear();
+  command.mockResolvedValueOnce("*4").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(await remove("*4")).toContain("unconfirmed");
+  expect(command.mock.calls.map(([c]) => c)).toEqual([
+    ':put [/special-login find where user="serial user" and .id=*4]',
+    "/special-login remove numbers=*4",
+    "/special-login print count-only where .id=*4",
+  ]);
+});
+test("special-login list aliases retain IDs on RouterOS 6", async () => {
+  version.major = 6;
+  try {
+    for (const name of ["list_special_login", "list_special_logins"]) {
+      await run(name, {});
+      const line = command.mock.calls.at(-1)![0];
+      expect(line).toContain("/special-login print as-value");
+      expect(line).toContain('".id="');
+      expect(line).not.toContain("show-ids");
+    }
+  } finally {
+    version.major = 7;
+  }
+});
+test("dedicated script creation records explicit fields without executing the script", async () => {
+  await run("add_script", {
+    name: "audit",
+    source: ":nothing",
+    comment: "lab",
+    policy: "read",
+    dont_require_permissions: true,
+  });
+  expect(command.mock.calls[0]![0]).toBe(
+    "/system script add name=audit source=:nothing policy=read comment=lab dont-require-permissions=yes",
+  );
+  expect(command.mock.calls.some(([line]) => line.includes("script run"))).toBe(false);
+});
 test("dedicated add descriptions and audit bindings use the registered creation inputs", async () => {
   for (const menu of Object.keys(dedicatedAddFields)) {
     const path = `${menu}/add`;

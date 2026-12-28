@@ -1,6 +1,8 @@
 /** Specialty Interfaces & System Menus — w60g, mesh, ppp-client/server, lcd, serial-terminal, special-login, ip packing. */
 import { z } from "zod";
-import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
+import { addSelectors, addVerifiedRow } from "./_create-rule";
+import { rowId } from "./_row-operation";
+import { isRouterOS6, legacyPrint, specialLoginPrint } from "../core/routeros-v6";
 import { redactSecrets } from "../utils/redact-secrets";
 import { executeMikrotikCommand } from "../core/connector";
 import {
@@ -467,7 +469,7 @@ export const specialtyHardwareTools: ToolModule = [
       "(for out-of-band console servers via `/system serial-terminal`).",
     async handler(_a, ctx) {
       ctx.info("Listing /special-login");
-      const result = await executeMikrotikCommand("/special-login print detail", ctx);
+      const result = await executeMikrotikCommand(await specialLoginPrint(ctx), ctx);
       return isEmpty(result)
         ? "No special-login entries configured."
         : `SPECIAL LOGINS:\n\n${result}`;
@@ -480,13 +482,18 @@ export const specialtyHardwareTools: ToolModule = [
     annotations: WRITE,
     description:
       "Binds a RouterOS user to a serial port (`/special-login add`) so logging in as that user opens " +
-      "`/system serial-terminal` directly on the target port.",
+      "`/system serial-terminal` directly on the target port. Copy an existing binding by stable ID from list_special_logins. Supply the destination user and port explicitly.",
     inputSchema: {
-      channel: z.number().int().min(0).optional(),
-
-      user: z.string().describe("Existing RouterOS username"),
-      port: z.string().describe("Serial port name, e.g. 'serial0' or 'usb1'"),
-      disabled: z.boolean().default(false),
+      copy_from: addSelectors.copy_from,
+      channel: z
+        .int()
+        .min(0)
+        .max(4294967295)
+        .optional()
+        .describe("Zero-based channel available on this port."),
+      user: z.string().min(1).describe("Existing RouterOS username"),
+      port: z.string().min(1).describe("Serial port name, e.g. 'serial0' or 'usb1'"),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Adding special-login: user=${a.user}, port=${a.port}`);
@@ -494,12 +501,19 @@ export const specialtyHardwareTools: ToolModule = [
         .set("user", a.user)
         .opt("channel", a.channel)
         .set("port", a.port)
-        .flag("disabled", a.disabled)
-        .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to add special-login: ${result}`;
-      const details = await executeMikrotikCommand("/special-login print detail", ctx);
-      return `Special-login added successfully:\n\n${details}`;
+        .bool("disabled", a.disabled);
+      return addVerifiedRow("/special-login", cmd, ctx, a, async (id) => {
+        const match = new Cmd("/special-login print count-only where")
+          .set(".id", id)
+          .raw("and")
+          .set("user", a.user)
+          .raw("and")
+          .set("port", a.port);
+        if (a.channel !== undefined) match.raw("and").set("channel", a.channel);
+        if (a.disabled !== undefined) match.raw("and").bool("disabled", a.disabled);
+        if ((await executeMikrotikCommand(match.build(), ctx).catch(() => "")).trim() !== "1")
+          return `Error: Special-login ${id} does not match the requested binding or could not be verified. Inspect list_special_logins before retrying.`;
+      });
     },
   }),
 
@@ -508,20 +522,24 @@ export const specialtyHardwareTools: ToolModule = [
     title: "Remove Special Login Binding",
     annotations: DESTRUCTIVE,
     description:
-      "Removes a special-login entry by username (`/special-login remove [find user=...]`).",
-    inputSchema: { user: z.string() },
+      "Remove one serial binding for a user. Supply its stable id from list_special_logins when the user has several bindings. Checks the user before removal and verifies the row is gone.",
+    inputSchema: { user: z.string().min(1), id: rowId.optional() },
     async handler(a, ctx) {
       ctx.info(`Removing special-login: user=${a.user}`);
-      const count = await executeMikrotikCommand(
-        `/special-login print count-only where user=${quoted(a.user)}`,
-        ctx,
-      );
-      if (count.trim() === "0") return `Special-login for user '${a.user}' not found.`;
+      const find = new Cmd("/special-login find where").set("user", a.user);
+      if (a.id) find.raw("and").set(".id", a.id);
+      const id = (await executeMikrotikCommand(`:put [${find.build()}]`, ctx)).trim();
+      if (!id) return `Special-login for user '${a.user}' not found.`;
+      if (!rowId.safeParse(id).success || (a.id && a.id.toUpperCase() !== id.toUpperCase()))
+        return "Error: Expected one matching binding. Refresh list_special_logins and specify its id.";
       const result = await executeMikrotikCommand(
-        `/special-login remove [find user=${quoted(a.user)}]`,
+        new Cmd("/special-login remove").set("numbers", id).build(),
         ctx,
       );
       if (looksLikeError(result)) return `Failed to remove special-login: ${result}`;
+      const check = new Cmd("/special-login print count-only where").set(".id", id);
+      if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "0")
+        return "Error: Removal unconfirmed. Inspect list_special_logins before retrying.";
       return `Special-login for user '${a.user}' removed successfully.`;
     },
   }),

@@ -13,7 +13,7 @@ import {
   moveMenus,
   monitorMenus,
 } from "../core/routeros-menus";
-import { routerOSDurationSeconds } from "../core/routeros-time";
+import { routerOSDurationNanos, routerOSDurationSeconds } from "../core/routeros-time";
 import { redactSecrets } from "../utils";
 import { projectedRows } from "./_projected-rows";
 import { listItemIds } from "./_resolve-rule-id";
@@ -753,11 +753,18 @@ const taskInput = {
   append: z.boolean().default(false),
   save_interval: z
     .string()
-    .max(20)
+    .trim()
+    .max(128)
     .refine((v) => {
-      const seconds = routerOSDurationSeconds(v);
-      return !v.includes(".") && seconds !== null && seconds >= 10 && seconds <= 3600;
+      const ns = routerOSDurationNanos(v);
+      return (
+        ns !== null &&
+        ns >= 10_000_000_000n &&
+        ns <= 3_600_000_000_000n &&
+        ns % 1_000_000_000n === 0n
+      );
     }, "Use 10s through 1h in whole seconds.")
+    .describe("Autosave interval from 10s to 1h in whole seconds. RouterOS reads 1:00 as one hour.")
     .default("10s"),
   max_lines: z.int().min(64).max(4096).default(128),
   max_size: z

@@ -72,6 +72,7 @@ const reads = new Map(
 // Only mark arguments wired to a handler. Do not infer fields from a matching path.
 const wifiFilters = "address bssid event time time-start time-end";
 const dedicatedFields: Readonly<Record<string, string>> = {
+  "/special-login/remove": "numbers",
   "/system/script/set": "numbers comment dont-require-permissions name policy source",
   "/system/scheduler/set":
     "numbers comment days disabled interval name on-event policy start-date start-time",

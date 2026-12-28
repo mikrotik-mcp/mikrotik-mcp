@@ -503,6 +503,16 @@ test("task launch binds the preview, checks file and task conflicts and verifies
     'file-name=mcp-task-lab and source="/system resource print"',
   );
 });
+test("task autosave accepts whole seconds in mixed units without truncation", async () => {
+  for (const save_interval of ["10", "10000ms", "0.5m", "0:01", "1:00", "0:00:15", "9s1000ms"]) {
+    const preview = JSON.parse((await addTask({ save_interval })) as string);
+    expect(preview.command).toContain(`save-interval=${save_interval} `);
+  }
+  for (const save_interval of ["10.5s", "10001ms", "1:01", "10s1ns", "1:00:01", "00:00:09"]) {
+    await expect(addTask({ save_interval })).rejects.toThrow();
+  }
+  expect(command).not.toHaveBeenCalled();
+});
 test("task append needs a matching file and validates the acknowledgement and unique task", async () => {
   const options = {
     append: true,

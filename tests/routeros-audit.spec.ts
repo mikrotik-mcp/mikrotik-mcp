@@ -1767,8 +1767,8 @@ test("both special login names read the same bindings", async () => {
   await run("list_special_login", {});
   await run("list_special_logins", {});
   expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([
-    "/special-login print detail",
-    "/special-login print detail",
+    "/special-login print detail show-ids",
+    "/special-login print detail show-ids",
   ]);
 });
 

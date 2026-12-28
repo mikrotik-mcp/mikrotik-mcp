@@ -25,7 +25,8 @@
     "save_interval": {
       "default": "10s",
       "type": "string",
-      "maxLength": 20
+      "maxLength": 128,
+      "description": "Autosave interval from 10s to 1h in whole seconds. RouterOS reads 1:00 as one hour."
     },
     "max_lines": {
       "default": 128,

@@ -497,7 +497,6 @@ const CLI_TOOLS = new Map<string, string>([
   ["system script print", "list_scripts"],
   ["system script find", "list_scripts"],
   ["system script get", "get_script"],
-  ["system script add", "add_script"],
   ["system script remove", "remove_script"],
   ["system script run", "run_script"],
   ["system script environment print", "list_script_environment"],
@@ -505,7 +504,6 @@ const CLI_TOOLS = new Map<string, string>([
   ["system script environment remove", "remove_script_environment"],
   ["system scheduler print", "list_schedulers"],
   ["system scheduler get", "get_scheduler"],
-  ["system scheduler add", "create_scheduler"],
   ["system scheduler remove", "remove_scheduler"],
   ["interface reset-counters", "reset_interface_counters"],
   ["file add", "create_router_file"],
@@ -595,7 +593,6 @@ tableRoutes.set("system resource hardware authorize", "apply_routeros_row_operat
 tableRoutes.set("system license renew", "manage_chr_license");
 tableRoutes.set("system license generate-new-id", "manage_chr_license");
 tableRoutes.set("system serial-terminal", "use_serial_terminal");
-tableRoutes.set("task add", "add_routeros_task");
 tableRoutes.set("routing nexthop dump-dot", "run_routeros_health_check");
 tableRoutes.set("system sup-output", "run_routeros_health_check");
 tableRoutes.set("system check-disk", "run_routeros_health_check");

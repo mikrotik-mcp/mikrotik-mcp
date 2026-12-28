@@ -2590,6 +2590,19 @@ function firewallAddFields(menu: string) {
 // CLI fields accepted by dedicated creation tools. Never grant generic write access here.
 export const dedicatedAddFields: Readonly<Record<string, FieldList & Pick<EditorSpec, "aliases">>> =
   {
+    "/special-login": { values: "channel copy-from disabled port user" },
+    "/task": {
+      values:
+        "append file-name max-lines max-size no-header-paging save-interval save-timestamp source",
+    },
+    "/system/scheduler": {
+      values: "comment days disabled interval name on-event policy start-date start-time",
+    },
+    "/system/script": { values: "comment dont-require-permissions name policy source" },
+    "/tool/netwatch": { values: `${dedicatedEditFields["/tool/netwatch"]!.values} disabled` },
+    "/tool/traffic-monitor": {
+      values: `${dedicatedEditFields["/tool/traffic-monitor"]!.values} disabled on-event`,
+    },
     "/interface/wifi/access-list": {
       values:
         "action allow-signal-out-of-range client-isolation comment copy-from days disabled interface mac-address mac-address-mask multi-passphrase-group passphrase place-before radius-accounting signal-range ssid-regexp time vlan-id",

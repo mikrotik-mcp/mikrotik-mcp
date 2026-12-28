@@ -187,7 +187,7 @@ describe("Worst-case: remove_* on non-existent item aborts before calling remove
   test.each(removeTools)(
     "$1 returns 'not found' and never calls remove",
     async (mod, name, args) => {
-      command.mockResolvedValueOnce("0\n");
+      command.mockResolvedValueOnce(name === "remove_special_login" ? "" : "0\n");
       const out = await getTool(mod, name).handler(args as never, ctx);
       expect(String(out).toLowerCase()).toContain("not found");
       expect(command).toHaveBeenCalledTimes(1);
@@ -196,7 +196,9 @@ describe("Worst-case: remove_* on non-existent item aborts before calling remove
           ? "pppoe-server server find where service-name="
           : name === "remove_back_to_home_user"
             ? "back-to-home-user find where name=ghost"
-            : "count-only",
+            : name === "remove_special_login"
+              ? "special-login find where user=ghost"
+              : "count-only",
       );
     },
   );
@@ -324,8 +326,11 @@ describe("Worst-case: RouterOS error strings surface as explicit failures", () =
       command.mockReset();
       command.mockResolvedValueOnce("failure: already have interface with such name");
       const out = await getTool(mod, name).handler(args as never, ctx);
-      expect(out, `${name} must report failure`).toContain("Failed to");
-      if (name === "add_back_to_home_user") expect(out).not.toContain("already have");
+      expect(out, `${name} must report failure`).toContain(
+        name === "add_special_login" ? "RouterOS rejected creation" : "Failed to",
+      );
+      if (name === "add_back_to_home_user" || name === "add_special_login")
+        expect(out).not.toContain("already have");
       else expect(out).toContain("already have");
       expect(command).toHaveBeenCalledTimes(1); // Must NOT issue follow-up print on failure
     }

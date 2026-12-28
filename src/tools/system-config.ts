@@ -11,7 +11,7 @@
 import { z } from "zod";
 import { fingerprintOf } from "../core/approvals";
 import { resolveSingleRowId, rowId } from "./_row-operation";
-import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
+import { isRouterOS6, legacyPrint, specialLoginPrint } from "../core/routeros-v6";
 import { ntpKeyReference } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, defineTool, DANGEROUS } from "../core/registry";
@@ -662,14 +662,13 @@ export const systemConfigTools: ToolModule = [
     annotations: READ,
     description:
       "Compatibility alias of list_special_logins. Lists special-login entries (`/special-login`). " +
-      "Use to see auto-login rules that map a serial/console port to a user account " +
-      "(e.g. serial-console auto-login without a password prompt). " +
+      "Shows stable IDs for bindings that open a serial terminal after the user logs in. " +
       "For general console session entries use `list_system_console`; " +
       "for serial port line settings use `list_ports`. " +
       "Returns entries or a not-available message on hardware that lacks this feature.",
     async handler(_a, ctx) {
       ctx.info("Listing special login");
-      const result = await executeMikrotikCommand("/special-login print detail", ctx);
+      const result = await executeMikrotikCommand(await specialLoginPrint(ctx), ctx);
       if (commandUnsupported(result)) return "Special login is not available on this device.";
       return isEmpty(result) ? "No special-login entries found." : `SPECIAL LOGIN:\n\n${result}`;
     },

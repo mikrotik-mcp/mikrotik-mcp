@@ -3588,6 +3588,8 @@ export const routerConfigTools: ToolModule = [
               (a.menu === "/container" &&
                 ["env", "cmd", "entrypoint", "shell", "healthcheck-cmd"].includes(name)) ||
               name === "on-event" ||
+              (a.menu === "/system/script" && name === "source") ||
+              (a.menu === "/tool/netwatch" && name.endsWith("-script")) ||
               (name !== "token-refresh-handicap" &&
                 name !== "aaa.password-format" &&
                 /password|secret|passphrase|private-key|token|key-material|will-message/i.test(

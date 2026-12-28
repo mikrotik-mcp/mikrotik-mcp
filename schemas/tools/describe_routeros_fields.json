@@ -461,6 +461,7 @@
         "/tr069-client",
         "/user-manager",
         "/user/aaa",
+        "/task",
         "/user-manager/user-profile",
         "/certificate/crl",
         "/ip/ipsec/key/psk",

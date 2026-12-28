@@ -133,24 +133,26 @@ No tool-specific parameters.
 
 **Add Special Login Serial Console Binding** · Risk: **write**
 
-Binds a RouterOS user to a serial port (`/special-login add`) so logging in as that user opens `/system serial-terminal` directly on the target port.
+Binds a RouterOS user to a serial port (`/special-login add`) so logging in as that user opens `/system serial-terminal` directly on the target port. Copy an existing binding by stable ID from list_special_logins. Supply the destination user and port explicitly.
 
-| Parameter  | Required | Definition                                                     |
-| ---------- | -------- | -------------------------------------------------------------- |
-| `channel`  | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`    |
-| `user`     | Yes      | Existing RouterOS username `{"type":"string"}`                 |
-| `port`     | Yes      | Serial port name, e.g. 'serial0' or 'usb1' `{"type":"string"}` |
-| `disabled` | No       | `{"default":false,"type":"boolean"}`                           |
+| Parameter   | Required | Definition                                                                                                                                                           |
+| ----------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from` | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `channel`   | No       | Zero-based channel available on this port. `{"type":"integer","minimum":0,"maximum":4294967295}`                                                                     |
+| `user`      | Yes      | Existing RouterOS username `{"type":"string","minLength":1}`                                                                                                         |
+| `port`      | Yes      | Serial port name, e.g. 'serial0' or 'usb1' `{"type":"string","minLength":1}`                                                                                         |
+| `disabled`  | No       | `{"type":"boolean"}`                                                                                                                                                 |
 
 ## remove_special_login
 
 **Remove Special Login Binding** · Risk: **destructive**
 
-Removes a special-login entry by username (`/special-login remove [find user=...]`).
+Remove one serial binding for a user. Supply its stable id from list_special_logins when the user has several bindings. Checks the user before removal and verifies the row is gone.
 
-| Parameter | Required | Definition          |
-| --------- | -------- | ------------------- |
-| `user`    | Yes      | `{"type":"string"}` |
+| Parameter | Required | Definition                                                                        |
+| --------- | -------- | --------------------------------------------------------------------------------- |
+| `user`    | Yes      | `{"type":"string","minLength":1}`                                                 |
+| `id`      | No       | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
 
 ## list_ip_packing
 

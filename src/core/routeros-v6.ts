@@ -109,3 +109,8 @@ export function legacyRows(output: string, fields: string[]) {
   }
   return rows;
 }
+
+export async function specialLoginPrint(ctx: { device?: string }) {
+  const cmd = "/special-login print detail show-ids";
+  return (await isRouterOS6(ctx)) ? legacyPrint(cmd, ".id,user,port,channel,disabled") : cmd;
+}
