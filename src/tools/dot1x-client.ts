@@ -1,4 +1,7 @@
 /** 802.1X supplicant — `/interface dot1x client`. */
+import { addSelectors, addVerifiedRow } from "./_create-rule";
+import { routerOSVersion } from "../core/routeros-v6";
+import type { ToolContext } from "../core/context";
 import { unsetProperties } from "../core/schema";
 import { redactSecrets } from "../utils/redact-secrets";
 import { z } from "zod";
@@ -15,6 +18,22 @@ import {
   quoted,
 } from "../core/routeros";
 
+async function checkCertificateVersion(device?: string) {
+  const v = await routerOSVersion(device);
+  if (v && (v.major < 7 || (v.major === 7 && v.minor < 26)))
+    return "Error: check_certificate requires RouterOS 7.26 or later.";
+}
+
+async function clientWriteError(command: string, ctx: ToolContext, withPassword: boolean) {
+  const result = await executeMikrotikCommand(command, ctx).catch((error: unknown) => {
+    if (withPassword) return;
+    throw error;
+  });
+  if (result === undefined || (withPassword && looksLikeError(result)))
+    return "Error: 802.1X client write unconfirmed. Check the entry before retrying.";
+  if (looksLikeError(result)) return `Failed to write dot1x client: ${redactSecrets(result)}`;
+}
+
 export const dot1xClientTools: ToolModule = [
   defineTool({
     name: "add_dot1x_client",
@@ -27,11 +46,14 @@ export const dot1xClientTools: ToolModule = [
       "— not the server/authenticator side. " +
       "`eap_methods` is a comma-separated list, e.g. `'eap-tls'`, `'eap-peap'`, `'eap-mschapv2'`, " +
       "`'eap-ttls'`; `certificate` is required for eap-tls; `identity` is required for every method, and `password` for " +
-      "password-based EAP methods. " +
-      "Returns the created entry's full detail (including its `.id`) which is used by " +
+      "password-based EAP methods. Supply replacement credentials when copying. check_certificate requires RouterOS 7.26 or later. Copies return a verified ID. " +
+      "Standard creation returns the entry's full detail (including its `.id`) used by " +
       "update_dot1x_client, get_dot1x_client, and remove_dot1x_client.",
     inputSchema: {
-      interface: z.string(),
+      copy_from: addSelectors.copy_from.describe(
+        "Copy a stable row to an unused interface with disabled=true. Review inherited settings before enabling.",
+      ),
+      interface: z.string().trim().min(1),
       eap_methods: z
         .string()
         .describe("Comma-separated EAP methods, e.g. 'eap-tls' or 'eap-peap,eap-mschapv2'"),
@@ -44,6 +66,18 @@ export const dot1xClientTools: ToolModule = [
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
+      if (a.copy_from && !a.disabled) return "Error: Stage 802.1X copies with disabled=true.";
+      if (a.check_certificate !== undefined) {
+        const error = await checkCertificateVersion(ctx.device);
+        if (error) return error;
+      }
+      if (a.copy_from) {
+        const methods = a.eap_methods.split(",");
+        if (methods.includes("eap-tls") && (!a.certificate?.trim() || a.certificate === "none"))
+          return "Error: Supply the EAP-TLS client certificate for the copy.";
+        if (methods.some((method: string) => method !== "eap-tls") && !a.password)
+          return "Error: Supply a new password for password-based EAP on the copy.";
+      }
       // Note: password is intentionally not logged.
       ctx.info(`Adding dot1x client: interface=${a.interface}`);
       const cmd = new Cmd("/interface dot1x client add")
@@ -55,11 +89,18 @@ export const dot1xClientTools: ToolModule = [
         .opt("check-certificate", a.check_certificate)
         .opt("password", a.password)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
+        .flag("disabled", a.disabled);
+      if (a.copy_from) {
+        if (a.password === undefined) cmd.set("password", "");
+        const path = "/interface dot1x client";
+        const findCreated = new Cmd(`${path} find where`).set("interface", a.interface);
+        return addVerifiedRow(path, cmd, ctx, { copy_from: a.copy_from, findCreated }).catch(
+          () => "Error: 802.1X copy unconfirmed. Verify state before retrying.",
+        );
+      }
 
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to add dot1x client: ${redactSecrets(result)}`;
+      const error = await clientWriteError(cmd.build(), ctx, a.password !== undefined);
+      if (error) return error;
       const details = await executeMikrotikCommand(
         `/interface dot1x client print detail show-ids where interface=${quoted(a.interface)}`,
         ctx,
@@ -162,6 +203,10 @@ export const dot1xClientTools: ToolModule = [
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
+      if (a.check_certificate !== undefined) {
+        const error = await checkCertificateVersion(ctx.device);
+        if (error) return error;
+      }
       ctx.info(`Updating dot1x client: client_id=${a.client_id}`);
       const selector = a.client_id.startsWith("*")
         ? `.id=${quoted(a.client_id)}`
@@ -181,8 +226,8 @@ export const dot1xClientTools: ToolModule = [
       const built = cmd.unset(a.unset).build();
       if (built === base) return "No updates specified.";
 
-      const result = await executeMikrotikCommand(built, ctx);
-      if (looksLikeError(result)) return `Failed to update dot1x client: ${redactSecrets(result)}`;
+      const error = await clientWriteError(built, ctx, a.password !== undefined);
+      if (error) return error;
       const readSelector =
         a.interface && !a.client_id.startsWith("*") ? `interface=${quoted(a.interface)}` : selector;
       const details = await executeMikrotikCommand(

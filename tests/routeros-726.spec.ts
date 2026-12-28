@@ -4162,3 +4162,71 @@ test("negation is outside the quoted regex, including spaces, quotes and dollar 
   for (const i of [0, 3])
     expect(command.mock.calls[i]?.[0]).toContain('regex=!"^message \\"test\\" [0-9]+\\$"');
 });
+
+test.each([
+  [
+    "add_dot1x_client",
+    { interface: "ether3", identity: "lab", eap_methods: "eap-peap", password: "fixture" },
+  ],
+  ["add_dot1x_server", { interface: "ether5", auth_types: "dot1x" }],
+] as const)("stage %s copies only on unused interfaces", async (name, args) => {
+  const input = { ...args, copy_from: "*A", disabled: true };
+  expect(await run(name, { ...input, disabled: false })).toContain("disabled=true");
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("*F");
+  const result = await run(name, input);
+  expect(result).toContain("verified *F");
+  expect(result).not.toContain("fixture");
+  expect(command.mock.calls[1]?.[0]).toContain(`find where interface=${args.interface}`);
+  expect(command.mock.calls[2]?.[0]).toContain("disabled=yes copy-from=*A");
+  command.mockClear();
+  expect(await run(name, input)).toContain("Destination already exists");
+  expect(command).toHaveBeenCalledTimes(2);
+});
+
+test("802.1X copies require explicit credentials and never return transport secrets", async () => {
+  const input = { interface: "ether3", identity: "lab", eap_methods: "eap-peap", disabled: true };
+  expect(await run("add_dot1x_client", { ...input, copy_from: "*A" })).toContain("password");
+  expect(
+    await run("add_dot1x_client", { ...input, copy_from: "*A", eap_methods: "eap-tls" }),
+  ).toContain("certificate");
+  expect(command).not.toHaveBeenCalled();
+  command.mockRejectedValueOnce(new Error("fixture"));
+  const result = await run("add_dot1x_client", { ...input, password: "fixture" });
+  expect(result).toMatch(/^Error:/);
+  expect(result).not.toContain("fixture");
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("*F");
+  await run("add_dot1x_client", {
+    ...input,
+    copy_from: "*A",
+    eap_methods: "eap-tls",
+    certificate: "client",
+  });
+  expect(command.mock.calls[3]?.[0]).toContain('password="" copy-from=*A');
+});
+
+test("802.1X client rejects check-certificate on 7.25 before a write", async () => {
+  version.minor = 25;
+  expect(
+    await run("add_dot1x_client", {
+      interface: "ether2",
+      identity: "lab",
+      eap_methods: "eap-peap",
+      check_certificate: "yes",
+    }),
+  ).toContain("7.26");
+  expect(await run("update_dot1x_client", { client_id: "*A", check_certificate: "yes" })).toContain(
+    "7.26",
+  );
+  expect(command).not.toHaveBeenCalled();
+  await run("list_dot1x_servers", { disabled_only: true });
+  expect(command.mock.calls[0]?.[0]).toContain("print show-ids where disabled=yes");
+});

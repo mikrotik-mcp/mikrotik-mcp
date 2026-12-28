@@ -15,19 +15,20 @@ description: "802.1X supplicant: authenticate the device to an upstream port (`/
 
 **Add 802.1X Supplicant Client** · Risk: **write**
 
-Adds an 802.1X supplicant client entry on a specific interface (`/interface dot1x client add`) so the router authenticates itself to an upstream 802.1X authenticator (e.g. a managed switch or wireless AP). Use this when the MikroTik device is the _supplicant_ (client) side of 802.1X — not the server/authenticator side. `eap_methods` is a comma-separated list, e.g. `'eap-tls'`, `'eap-peap'`, `'eap-mschapv2'`, `'eap-ttls'`; `certificate` is required for eap-tls; `identity` is required for every method, and `password` for password-based EAP methods. Returns the created entry's full detail (including its `.id`) which is used by update_dot1x_client, get_dot1x_client, and remove_dot1x_client.
+Adds an 802.1X supplicant client entry on a specific interface (`/interface dot1x client add`) so the router authenticates itself to an upstream 802.1X authenticator (e.g. a managed switch or wireless AP). Use this when the MikroTik device is the _supplicant_ (client) side of 802.1X — not the server/authenticator side. `eap_methods` is a comma-separated list, e.g. `'eap-tls'`, `'eap-peap'`, `'eap-mschapv2'`, `'eap-ttls'`; `certificate` is required for eap-tls; `identity` is required for every method, and `password` for password-based EAP methods. Supply replacement credentials when copying. check_certificate requires RouterOS 7.26 or later. Copies return a verified ID. Standard creation returns the entry's full detail (including its `.id`) used by update_dot1x_client, get_dot1x_client, and remove_dot1x_client.
 
-| Parameter            | Required | Definition                                                                                 |
-| -------------------- | -------- | ------------------------------------------------------------------------------------------ |
-| `interface`          | Yes      | `{"type":"string"}`                                                                        |
-| `eap_methods`        | Yes      | Comma-separated EAP methods, e.g. 'eap-tls' or 'eap-peap,eap-mschapv2' `{"type":"string"}` |
-| `identity`           | Yes      | Required EAP identity (username) `{"type":"string","minLength":1}`                         |
-| `anonymous_identity` | No       | `{"type":"string"}`                                                                        |
-| `check_certificate`  | No       | `{"type":"string","enum":["no","yes","yes-without-crl"]}`                                  |
-| `certificate`        | No       | Client certificate name (required for eap-tls) `{"type":"string"}`                         |
-| `password`           | No       | EAP password (password methods) `{"type":"string"}`                                        |
-| `comment`            | No       | `{"type":"string"}`                                                                        |
-| `disabled`           | No       | `{"default":false,"type":"boolean"}`                                                       |
+| Parameter            | Required | Definition                                                                                                                                                |
+| -------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`          | No       | Copy a stable row to an unused interface with disabled=true. Review inherited settings before enabling. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `interface`          | Yes      | `{"type":"string","minLength":1}`                                                                                                                         |
+| `eap_methods`        | Yes      | Comma-separated EAP methods, e.g. 'eap-tls' or 'eap-peap,eap-mschapv2' `{"type":"string"}`                                                                |
+| `identity`           | Yes      | Required EAP identity (username) `{"type":"string","minLength":1}`                                                                                        |
+| `anonymous_identity` | No       | `{"type":"string"}`                                                                                                                                       |
+| `check_certificate`  | No       | `{"type":"string","enum":["no","yes","yes-without-crl"]}`                                                                                                 |
+| `certificate`        | No       | Client certificate name (required for eap-tls) `{"type":"string"}`                                                                                        |
+| `password`           | No       | EAP password (password methods) `{"type":"string"}`                                                                                                       |
+| `comment`            | No       | `{"type":"string"}`                                                                                                                                       |
+| `disabled`           | No       | `{"default":false,"type":"boolean"}`                                                                                                                      |
 
 ## list_dot1x_clients
 

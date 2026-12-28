@@ -380,6 +380,8 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
 test.each(optionalCases)(
   "$name applies valid optional settings within its RouterOS scope",
   async ({ tool, args, menu }) => {
+    if (tool.name.includes("_dot1x_"))
+      primeCapabilities(ctx.device, { ...unknownCapabilities(), version: parseVersion("7.26") });
     const minimalArgs = argsFor(tool.inputSchema!);
     if (!minimalArgs) throw new Error(`No minimal fixture for ${tool.name}`);
     await tool.handler(minimalArgs as never, ctx);

@@ -22,8 +22,14 @@
         "xxxxxxxxxxxx"
       ]
     },
+    "copy_from": {
+      "description": "Copy a stable row to an unused interface with disabled=true. Review inherited settings before enabling.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "interface": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "auth_types": {
       "type": "string",

@@ -15,7 +15,7 @@ description: "802.1X authenticator: port-based access control via RADIUS (`/inte
 
 **Add 802.1X Server (Authenticator) Entry** · Risk: **write**
 
-Creates an 802.1X authenticator entry on an interface (`/interface dot1x server add`), enabling port-based network access control (IEEE 802.1X) enforced against a RADIUS server. Use this to require EAP supplicant authentication (`dot1x`), MAC-bypass authentication (`mac-auth`), or both on a physical port before granting network access. For viewing existing entries use `list_dot1x_servers`; for modifying use `update_dot1x_server`; for removal use `remove_dot1x_server`. Returns the created entry's full detail.
+Creates an 802.1X authenticator entry on an interface (`/interface dot1x server add`), enabling port-based network access control (IEEE 802.1X) enforced against a RADIUS server. Use this to require EAP supplicant authentication (`dot1x`), MAC-bypass authentication (`mac-auth`), or both on a physical port before granting network access. For viewing existing entries use `list_dot1x_servers`; for modifying use `update_dot1x_server`; for removal use `remove_dot1x_server`. Returns a verified ID for disabled copies and full detail for standard creation.
 
 Notes:
 auth_types: 'dot1x' (EAP supplicant), 'mac-auth' (MAC bypass), or
@@ -25,23 +25,24 @@ when there is no supplicant, on auth failure, or when RADIUS is
 unreachable (number, or 'none').
 interim_update: RADIUS interim-accounting update interval, e.g. '5m' or '0s'.
 
-| Parameter             | Required | Definition                                                                                                                                 |
-| --------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `auth_timeout`        | No       | `{"type":"string","minLength":1}`                                                                                                          |
-| `retrans_timeout`     | No       | `{"type":"string","minLength":1}`                                                                                                          |
-| `radius_mac_format`   | No       | `{"type":"string","enum":["XX-XX-XX-XX-XX-XX","XX:XX:XX:XX:XX:XX","XXXXXXXXXXXX","xx-xx-xx-xx-xx-xx","xx:xx:xx:xx:xx:xx","xxxxxxxxxxxx"]}` |
-| `interface`           | Yes      | `{"type":"string"}`                                                                                                                        |
-| `auth_types`          | No       | `{"type":"string","enum":["dot1x","mac-auth","dot1x,mac-auth"]}`                                                                           |
-| `accounting`          | No       | `{"type":"boolean"}`                                                                                                                       |
-| `interim_update`      | No       | e.g. '5m' or '0s' `{"type":"string"}`                                                                                                      |
-| `mac_auth_mode`       | No       | `{"type":"string","enum":["mac-as-username","mac-as-username-and-password"]}`                                                              |
-| `guest_vlan_id`       | No       | VLAN id or 'none' `{"type":"string"}`                                                                                                      |
-| `reject_vlan_id`      | No       | VLAN id or 'none' `{"type":"string"}`                                                                                                      |
-| `server_fail_vlan_id` | No       | VLAN id or 'none' `{"type":"string"}`                                                                                                      |
-| `reauth_timeout`      | No       | Re-auth period or 'none' `{"type":"string"}`                                                                                               |
-| `reauth_period`       | No       | RouterOS 7.25+ re-authentication period `{"type":"string"}`                                                                                |
-| `comment`             | No       | `{"type":"string"}`                                                                                                                        |
-| `disabled`            | No       | `{"default":false,"type":"boolean"}`                                                                                                       |
+| Parameter             | Required | Definition                                                                                                                                                |
+| --------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `auth_timeout`        | No       | `{"type":"string","minLength":1}`                                                                                                                         |
+| `retrans_timeout`     | No       | `{"type":"string","minLength":1}`                                                                                                                         |
+| `radius_mac_format`   | No       | `{"type":"string","enum":["XX-XX-XX-XX-XX-XX","XX:XX:XX:XX:XX:XX","XXXXXXXXXXXX","xx-xx-xx-xx-xx-xx","xx:xx:xx:xx:xx:xx","xxxxxxxxxxxx"]}`                |
+| `copy_from`           | No       | Copy a stable row to an unused interface with disabled=true. Review inherited settings before enabling. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `interface`           | Yes      | `{"type":"string","minLength":1}`                                                                                                                         |
+| `auth_types`          | No       | `{"type":"string","enum":["dot1x","mac-auth","dot1x,mac-auth"]}`                                                                                          |
+| `accounting`          | No       | `{"type":"boolean"}`                                                                                                                                      |
+| `interim_update`      | No       | e.g. '5m' or '0s' `{"type":"string"}`                                                                                                                     |
+| `mac_auth_mode`       | No       | `{"type":"string","enum":["mac-as-username","mac-as-username-and-password"]}`                                                                             |
+| `guest_vlan_id`       | No       | VLAN id or 'none' `{"type":"string"}`                                                                                                                     |
+| `reject_vlan_id`      | No       | VLAN id or 'none' `{"type":"string"}`                                                                                                                     |
+| `server_fail_vlan_id` | No       | VLAN id or 'none' `{"type":"string"}`                                                                                                                     |
+| `reauth_timeout`      | No       | Re-auth period or 'none' `{"type":"string"}`                                                                                                              |
+| `reauth_period`       | No       | RouterOS 7.25+ re-authentication period `{"type":"string"}`                                                                                               |
+| `comment`             | No       | `{"type":"string"}`                                                                                                                                       |
+| `disabled`            | No       | `{"default":false,"type":"boolean"}`                                                                                                                      |
 
 ## list_dot1x_servers
 

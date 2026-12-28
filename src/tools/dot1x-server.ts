@@ -1,4 +1,6 @@
 /** 802.1X authenticator — `/interface dot1x server`. */
+import { addSelectors, addVerifiedRow } from "./_create-rule";
+import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
 import { unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
@@ -38,7 +40,7 @@ export const dot1xServerTools: ToolModule = [
       "(`mac-auth`), or both on a physical port before granting network access. " +
       "For viewing existing entries use `list_dot1x_servers`; for modifying use `update_dot1x_server`; " +
       "for removal use `remove_dot1x_server`. " +
-      "Returns the created entry's full detail.\n\n" +
+      "Returns a verified ID for disabled copies and full detail for standard creation.\n\n" +
       "Notes:\n" +
       "    auth_types: 'dot1x' (EAP supplicant), 'mac-auth' (MAC bypass), or\n" +
       "        'dot1x,mac-auth' (both).\n" +
@@ -51,7 +53,10 @@ export const dot1xServerTools: ToolModule = [
       retrans_timeout: z.string().trim().min(1).optional(),
       radius_mac_format: RadiusMacFormat.optional(),
 
-      interface: z.string(),
+      copy_from: addSelectors.copy_from.describe(
+        "Copy a stable row to an unused interface with disabled=true. Review inherited settings before enabling.",
+      ),
+      interface: z.string().trim().min(1),
       auth_types: AuthTypes.optional(),
       accounting: z.boolean().optional(),
       interim_update: z.string().optional().describe("e.g. '5m' or '0s'"),
@@ -65,6 +70,7 @@ export const dot1xServerTools: ToolModule = [
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
+      if (a.copy_from && !a.disabled) return "Error: Stage 802.1X copies with disabled=true.";
       if (a.reauth_period !== undefined && a.reauth_timeout !== undefined)
         return "Specify either reauth_period (RouterOS 7.25+) or reauth_timeout (older RouterOS), not both.";
       ctx.info(`Adding dot1x server: interface=${a.interface}`);
@@ -83,10 +89,16 @@ export const dot1xServerTools: ToolModule = [
         .opt("reauth-timeout", a.reauth_timeout)
         .opt("reauth-period", a.reauth_period)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
+        .flag("disabled", a.disabled);
+      if (a.copy_from) {
+        const path = "/interface dot1x server";
+        const findCreated = new Cmd(`${path} find where`).set("interface", a.interface);
+        return addVerifiedRow(path, cmd, ctx, { copy_from: a.copy_from, findCreated }).catch(
+          () => "Error: 802.1X copy unconfirmed. Verify state before retrying.",
+        );
+      }
 
-      const result = await executeMikrotikCommand(cmd, ctx);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to add dot1x server: ${result}`;
       const details = await executeMikrotikCommand(
         `/interface dot1x server print detail where interface=${quoted(a.interface)}`,
@@ -117,8 +129,9 @@ export const dot1xServerTools: ToolModule = [
       if (a.interface_filter) filters.push(`interface=${quoted(a.interface_filter)}`);
       if (a.disabled_only) filters.push("disabled=yes");
 
+      const read = `/interface dot1x server print show-ids${whereClause(filters)}`;
       const result = await executeMikrotikCommand(
-        `/interface dot1x server print${whereClause(filters)}`,
+        (await isRouterOS6(ctx)) ? legacyPrint(read) : read,
         ctx,
       );
       return isEmpty(result)

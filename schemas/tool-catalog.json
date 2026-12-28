@@ -49411,7 +49411,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates an 802.1X authenticator entry on an interface (`/interface dot1x server add`), enabling port-based network access control (IEEE 802.1X) enforced against a RADIUS server. Use this to require EAP supplicant authentication (`dot1x`), MAC-bypass authentication (`mac-auth`), or both on a physical port before granting network access. For viewing existing entries use `list_dot1x_servers`; for modifying use `update_dot1x_server`; for removal use `remove_dot1x_server`. Returns the created entry's full detail.\n\nNotes:\n    auth_types: 'dot1x' (EAP supplicant), 'mac-auth' (MAC bypass), or\n        'dot1x,mac-auth' (both).\n    guest_vlan_id / reject_vlan_id / server_fail_vlan_id: VLAN to assign\n        when there is no supplicant, on auth failure, or when RADIUS is\n        unreachable (number, or 'none').\n    interim_update: RADIUS interim-accounting update interval, e.g. '5m' or '0s'.",
+      "description": "Creates an 802.1X authenticator entry on an interface (`/interface dot1x server add`), enabling port-based network access control (IEEE 802.1X) enforced against a RADIUS server. Use this to require EAP supplicant authentication (`dot1x`), MAC-bypass authentication (`mac-auth`), or both on a physical port before granting network access. For viewing existing entries use `list_dot1x_servers`; for modifying use `update_dot1x_server`; for removal use `remove_dot1x_server`. Returns a verified ID for disabled copies and full detail for standard creation.\n\nNotes:\n    auth_types: 'dot1x' (EAP supplicant), 'mac-auth' (MAC bypass), or\n        'dot1x,mac-auth' (both).\n    guest_vlan_id / reject_vlan_id / server_fail_vlan_id: VLAN to assign\n        when there is no supplicant, on auth failure, or when RADIUS is\n        unreachable (number, or 'none').\n    interim_update: RADIUS interim-accounting update interval, e.g. '5m' or '0s'.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -49435,8 +49435,14 @@
               "xxxxxxxxxxxx"
             ]
           },
+          "copy_from": {
+            "description": "Copy a stable row to an unused interface with disabled=true. Review inherited settings before enabling.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "interface": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "auth_types": {
             "type": "string",
@@ -49649,13 +49655,19 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Adds an 802.1X supplicant client entry on a specific interface (`/interface dot1x client add`) so the router authenticates itself to an upstream 802.1X authenticator (e.g. a managed switch or wireless AP). Use this when the MikroTik device is the *supplicant* (client) side of 802.1X — not the server/authenticator side. `eap_methods` is a comma-separated list, e.g. `'eap-tls'`, `'eap-peap'`, `'eap-mschapv2'`, `'eap-ttls'`; `certificate` is required for eap-tls; `identity` is required for every method, and `password` for password-based EAP methods. Returns the created entry's full detail (including its `.id`) which is used by update_dot1x_client, get_dot1x_client, and remove_dot1x_client.",
+      "description": "Adds an 802.1X supplicant client entry on a specific interface (`/interface dot1x client add`) so the router authenticates itself to an upstream 802.1X authenticator (e.g. a managed switch or wireless AP). Use this when the MikroTik device is the *supplicant* (client) side of 802.1X — not the server/authenticator side. `eap_methods` is a comma-separated list, e.g. `'eap-tls'`, `'eap-peap'`, `'eap-mschapv2'`, `'eap-ttls'`; `certificate` is required for eap-tls; `identity` is required for every method, and `password` for password-based EAP methods. Supply replacement credentials when copying. check_certificate requires RouterOS 7.26 or later. Copies return a verified ID. Standard creation returns the entry's full detail (including its `.id`) used by update_dot1x_client, get_dot1x_client, and remove_dot1x_client.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a stable row to an unused interface with disabled=true. Review inherited settings before enabling.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "interface": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "eap_methods": {
             "type": "string",

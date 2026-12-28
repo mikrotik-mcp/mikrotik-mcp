@@ -2709,6 +2709,15 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & Pick<Editor
       values:
         "auto-isolate bpdu-guard bridge broadcast-flood comment copy-from disabled edge fast-leave frame-types horizon hw ingress-filtering interface internal-path-cost learn multicast-router mvrp-applicant-state mvrp-registrar-state path-cost place-before point-to-point priority pvid restricted-role restricted-tcn tag-stacking trusted trusted-arp trusted-dhcpv6 trusted-ipsg trusted-ra unknown-multicast-flood unknown-unicast-flood",
     },
+    "/interface/dot1x/client": {
+      values:
+        "anon-identity certificate check-certificate comment copy-from disabled eap-methods identity interface password",
+      aliases: { "anon-identity": "anonymous_identity" },
+    },
+    "/interface/dot1x/server": {
+      values:
+        "accounting auth-timeout auth-types comment copy-from disabled guest-vlan-id interface interim-update mac-auth-mode radius-mac-format reauth-period reauth-timeout reject-vlan-id retrans-timeout server-fail-vlan-id",
+    },
     "/interface/ethernet/switch/host": {
       values:
         "copy-from copy-to-cpu drop mac-address mirror ports redirect-to-cpu share-vlan-learned switch vlan-id",
