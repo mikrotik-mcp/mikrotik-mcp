@@ -15907,7 +15907,7 @@
               },
               {
                 "type": "string",
-                "pattern": "^!?(?:[0-9]|[1-5][0-9]|6[0-3])$"
+                "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
               }
             ]
           },
@@ -16341,7 +16341,7 @@
               },
               {
                 "type": "string",
-                "pattern": "^!?(?:[0-9]|[1-5][0-9]|6[0-3])$"
+                "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
               }
             ]
           },
@@ -16771,7 +16771,7 @@
               },
               {
                 "type": "string",
-                "pattern": "^!?(?:[0-9]|[1-5][0-9]|6[0-3])$"
+                "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
               }
             ]
           },
@@ -17213,7 +17213,7 @@
               },
               {
                 "type": "string",
-                "pattern": "^!?(?:[0-9]|[1-5][0-9]|6[0-3])$"
+                "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
               }
             ]
           },
@@ -29853,11 +29853,31 @@
           },
           "dscp": {
             "description": "Match DSCP (0-63)",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 63
+              },
+              {
+                "type": "string",
+                "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+              }
+            ]
           },
           "ingress_priority": {
             "description": "Match ingress priority (0-63)",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 63
+              },
+              {
+                "type": "string",
+                "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+              }
+            ]
           },
           "priority": {
             "description": "Match priority set by mangle (0-63)",
@@ -30177,10 +30197,46 @@
             "type": "string"
           },
           "dscp": {
-            "type": "string"
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 63
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+                  }
+                ]
+              },
+              {
+                "type": "string",
+                "const": ""
+              }
+            ]
           },
           "ingress_priority": {
-            "type": "string"
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 63
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+                  }
+                ]
+              },
+              {
+                "type": "string",
+                "const": ""
+              }
+            ]
           },
           "priority": {
             "type": "string"
@@ -30492,7 +30548,17 @@
           },
           "dscp": {
             "description": "DSCP value 0-63",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 63
+              },
+              {
+                "type": "string",
+                "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+              }
+            ]
           },
           "in_bridge_port": {
             "type": "string",
@@ -30511,8 +30577,17 @@
             "minLength": 1
           },
           "ingress_priority": {
-            "type": "string",
-            "minLength": 1
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 63
+              },
+              {
+                "type": "string",
+                "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+              }
+            ]
           },
           "tos": {
             "type": "string",
@@ -30795,7 +30870,25 @@
             "type": "string"
           },
           "dscp": {
-            "type": "string"
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 63
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+                  }
+                ]
+              },
+              {
+                "type": "string",
+                "const": ""
+              }
+            ]
           },
           "in_bridge_port": {
             "type": "string",
@@ -30814,8 +30907,25 @@
             "minLength": 1
           },
           "ingress_priority": {
-            "type": "string",
-            "minLength": 1
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 63
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+                  }
+                ]
+              },
+              {
+                "type": "string",
+                "const": ""
+              }
+            ]
           },
           "tos": {
             "type": "string",
@@ -31158,7 +31268,17 @@
           },
           "dscp": {
             "description": "Match incoming DSCP (0-63)",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 63
+              },
+              {
+                "type": "string",
+                "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+              }
+            ]
           },
           "priority": {
             "description": "Match packet/queue priority (0-63)",
@@ -31166,7 +31286,17 @@
           },
           "ingress_priority": {
             "description": "Match ingress (VLAN/MPLS) priority (0-63)",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 63
+              },
+              {
+                "type": "string",
+                "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+              }
+            ]
           },
           "ipsec_policy": {
             "description": "e.g. \"in,ipsec\" or \"out,none\"",
@@ -31224,7 +31354,17 @@
           },
           "new_dscp": {
             "description": "0-63, for change-dscp",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 63
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+              }
+            ]
           },
           "new_hop_limit": {
             "description": "e.g. \"decrement\", \"increment\", or \"set:64\"",
@@ -31236,7 +31376,21 @@
           },
           "new_priority": {
             "description": "e.g. \"4\" or \"from-dscp\", for set-priority",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 7
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:0*|0x0*)[0-7]$"
+              },
+              {
+                "type": "string",
+                "enum": ["from-dscp", "from-ingress", "from-dscp-high-3-bits"]
+              }
+            ]
           },
           "jump_target": {
             "description": "Target chain name for action=jump",
@@ -31519,13 +31673,49 @@
             "type": "string"
           },
           "dscp": {
-            "type": "string"
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 63
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+                  }
+                ]
+              },
+              {
+                "type": "string",
+                "const": ""
+              }
+            ]
           },
           "priority": {
             "type": "string"
           },
           "ingress_priority": {
-            "type": "string"
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 63
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+                  }
+                ]
+              },
+              {
+                "type": "string",
+                "const": ""
+              }
+            ]
           },
           "ipsec_policy": {
             "type": "string"
@@ -31573,7 +31763,17 @@
             "type": "string"
           },
           "new_dscp": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 63
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+              }
+            ]
           },
           "new_hop_limit": {
             "type": "string"
@@ -31582,7 +31782,21 @@
             "type": "string"
           },
           "new_priority": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 7
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:0*|0x0*)[0-7]$"
+              },
+              {
+                "type": "string",
+                "enum": ["from-dscp", "from-ingress", "from-dscp-high-3-bits"]
+              }
+            ]
           },
           "jump_target": {
             "type": "string"
@@ -31756,8 +31970,17 @@
             "minLength": 1
           },
           "ingress_priority": {
-            "type": "string",
-            "minLength": 1
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 63
+              },
+              {
+                "type": "string",
+                "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+              }
+            ]
           },
           "nth": {
             "type": "string",
@@ -31884,7 +32107,17 @@
           },
           "dscp": {
             "description": "DSCP value 0-63",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 63
+              },
+              {
+                "type": "string",
+                "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+              }
+            ]
           },
           "ipsec_policy": {
             "description": "IPsec policy match e.g. \"in,ipsec\" or \"out,none\"",
@@ -32034,8 +32267,25 @@
             "minLength": 1
           },
           "ingress_priority": {
-            "type": "string",
-            "minLength": 1
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 63
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+                  }
+                ]
+              },
+              {
+                "type": "string",
+                "const": ""
+              }
+            ]
           },
           "nth": {
             "type": "string",
@@ -32162,7 +32412,25 @@
             "type": "string"
           },
           "dscp": {
-            "type": "string"
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 63
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+                  }
+                ]
+              },
+              {
+                "type": "string",
+                "const": ""
+              }
+            ]
           },
           "ipsec_policy": {
             "type": "string"
@@ -38779,8 +39047,17 @@
             "minLength": 1
           },
           "ingress_priority": {
-            "type": "string",
-            "minLength": 1
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 63
+              },
+              {
+                "type": "string",
+                "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+              }
+            ]
           },
           "ipv4_options": {
             "type": "string",
@@ -38916,7 +39193,17 @@
           },
           "dscp": {
             "description": "Match DSCP/TOS value 0-63",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 63
+              },
+              {
+                "type": "string",
+                "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+              }
+            ]
           },
           "layer7_protocol": {
             "description": "Match a /ip firewall layer7-protocol name",
@@ -39158,8 +39445,25 @@
             "minLength": 1
           },
           "ingress_priority": {
-            "type": "string",
-            "minLength": 1
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 63
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+                  }
+                ]
+              },
+              {
+                "type": "string",
+                "const": ""
+              }
+            ]
           },
           "ipv4_options": {
             "type": "string",
@@ -39293,7 +39597,25 @@
             "type": "string"
           },
           "dscp": {
-            "type": "string"
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 63
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+                  }
+                ]
+              },
+              {
+                "type": "string",
+                "const": ""
+              }
+            ]
           },
           "layer7_protocol": {
             "type": "string"
@@ -39580,8 +39902,17 @@
             "minLength": 1
           },
           "ingress_priority": {
-            "type": "string",
-            "minLength": 1
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 63
+              },
+              {
+                "type": "string",
+                "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+              }
+            ]
           },
           "ipv4_options": {
             "type": "string",
@@ -39692,7 +40023,17 @@
             "type": "string"
           },
           "dscp": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 63
+              },
+              {
+                "type": "string",
+                "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+              }
+            ]
           },
           "ipsec_policy": {
             "type": "string"
@@ -39849,8 +40190,25 @@
             "minLength": 1
           },
           "ingress_priority": {
-            "type": "string",
-            "minLength": 1
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 63
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+                  }
+                ]
+              },
+              {
+                "type": "string",
+                "const": ""
+              }
+            ]
           },
           "ipv4_options": {
             "type": "string",
@@ -39972,7 +40330,25 @@
             "type": "string"
           },
           "dscp": {
-            "type": "string"
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 63
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+                  }
+                ]
+              },
+              {
+                "type": "string",
+                "const": ""
+              }
+            ]
           },
           "ipsec_policy": {
             "type": "string"
@@ -40693,8 +41069,17 @@
             "minLength": 1
           },
           "ingress_priority": {
-            "type": "string",
-            "minLength": 1
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 63
+              },
+              {
+                "type": "string",
+                "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+              }
+            ]
           },
           "ipv4_options": {
             "type": "string",
@@ -40875,7 +41260,17 @@
           },
           "dscp": {
             "description": "DSCP value 0-63",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 63
+              },
+              {
+                "type": "string",
+                "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+              }
+            ]
           },
           "priority": {
             "description": "Match packet priority (queue/VLAN)",
@@ -41073,8 +41468,25 @@
             "minLength": 1
           },
           "ingress_priority": {
-            "type": "string",
-            "minLength": 1
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 63
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+                  }
+                ]
+              },
+              {
+                "type": "string",
+                "const": ""
+              }
+            ]
           },
           "ipv4_options": {
             "type": "string",
@@ -41240,7 +41652,25 @@
             "type": "string"
           },
           "dscp": {
-            "type": "string"
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 63
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+                  }
+                ]
+              },
+              {
+                "type": "string",
+                "const": ""
+              }
+            ]
           },
           "priority": {
             "type": "string"
@@ -41440,8 +41870,17 @@
             "minLength": 1
           },
           "ingress_priority": {
-            "type": "string",
-            "minLength": 1
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 63
+              },
+              {
+                "type": "string",
+                "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+              }
+            ]
           },
           "realm": {
             "type": "string",
@@ -41578,7 +42017,17 @@
           },
           "dscp": {
             "description": "Match incoming DSCP (0-63)",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 63
+              },
+              {
+                "type": "string",
+                "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+              }
+            ]
           },
           "priority": {
             "description": "Match packet/queue priority (0-63)",
@@ -41661,8 +42110,26 @@
             "type": "string"
           },
           "new_dscp": {
-            "description": "0-63, for change-dscp",
-            "type": "string"
+            "description": "0-63, from-priority or from-priority-to-high-3-bits for change-dscp",
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 63
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+                  }
+                ]
+              },
+              {
+                "type": "string",
+                "enum": ["from-priority", "from-priority-to-high-3-bits"]
+              }
+            ]
           },
           "new_ttl": {
             "description": "e.g. \"decrement\", \"increment\", or \"set:64\"",
@@ -41674,7 +42141,21 @@
           },
           "new_priority": {
             "description": "Priority for action=set-priority, e.g. \"4\", \"from-dscp\", \"from-ingress\"",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 7
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:0*|0x0*)[0-7]$"
+              },
+              {
+                "type": "string",
+                "enum": ["from-dscp", "from-ingress", "from-dscp-high-3-bits"]
+              }
+            ]
           },
           "routing_table": {
             "description": "Routing table for action=route",
@@ -41879,8 +42360,25 @@
             "minLength": 1
           },
           "ingress_priority": {
-            "type": "string",
-            "minLength": 1
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 63
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+                  }
+                ]
+              },
+              {
+                "type": "string",
+                "const": ""
+              }
+            ]
           },
           "realm": {
             "type": "string",
@@ -42011,7 +42509,25 @@
             "type": "string"
           },
           "dscp": {
-            "type": "string"
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 63
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+                  }
+                ]
+              },
+              {
+                "type": "string",
+                "const": ""
+              }
+            ]
           },
           "priority": {
             "type": "string"
@@ -42077,7 +42593,25 @@
             "type": "string"
           },
           "new_dscp": {
-            "type": "string"
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 63
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+                  }
+                ]
+              },
+              {
+                "type": "string",
+                "enum": ["from-priority", "from-priority-to-high-3-bits"]
+              }
+            ]
           },
           "new_ttl": {
             "type": "string"
@@ -42086,7 +42620,21 @@
             "type": "string"
           },
           "new_priority": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 7
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:0*|0x0*)[0-7]$"
+              },
+              {
+                "type": "string",
+                "enum": ["from-dscp", "from-ingress", "from-dscp-high-3-bits"]
+              }
+            ]
           },
           "routing_table": {
             "type": "string"

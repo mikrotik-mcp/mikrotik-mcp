@@ -47,8 +47,17 @@
       "minLength": 1
     },
     "ingress_priority": {
-      "type": "string",
-      "minLength": 1
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 63
+        },
+        {
+          "type": "string",
+          "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+        }
+      ]
     },
     "ipv4_options": {
       "type": "string",
@@ -159,7 +168,17 @@
       "type": "string"
     },
     "dscp": {
-      "type": "string"
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 63
+        },
+        {
+          "type": "string",
+          "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+        }
+      ]
     },
     "ipsec_policy": {
       "type": "string"

@@ -1,5 +1,5 @@
 /** IPv6 firewall filter rules — `/ipv6 firewall filter`. */
-import { unsetProperties } from "../core/schema";
+import { clearableDscpMatch, dscpMatch, unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -81,8 +81,8 @@ async function updateFilterRule(
     packet_mark?: string;
     routing_mark?: string;
     packet_size?: string;
-    dscp?: string;
-    ingress_priority?: string;
+    dscp?: string | number;
+    ingress_priority?: string | number;
     priority?: string;
     src_mac_address?: string;
     src_address_type?: string;
@@ -114,7 +114,7 @@ async function updateFilterRule(
   if (a.reject_with === "" || updates.includes("!reject-with"))
     return "Error: RouterOS cannot unset reject-with. Specify a replacement response.";
   // Clearable string fields: undefined -> skip, "" -> `!field`, else `field=value`.
-  const put = (key: string, val: string | undefined): void => {
+  const put = (key: string, val: string | number | undefined): void => {
     if (val === undefined) return;
     updates.push(val === "" ? `!${key}` : `${key}=${quoteValue(val)}`);
   };
@@ -255,8 +255,8 @@ export const ipv6FirewallFilterTools: ToolModule = [
       packet_mark: z.string().optional().describe("Match packets with this packet mark"),
       routing_mark: z.string().optional().describe("Match packets with this routing mark"),
       packet_size: z.string().optional().describe('Match packet size range e.g. "1400-1500"'),
-      dscp: z.string().optional().describe("Match DSCP (0-63)"),
-      ingress_priority: z.string().optional().describe("Match ingress priority (0-63)"),
+      dscp: dscpMatch.optional().describe("Match DSCP (0-63)"),
+      ingress_priority: dscpMatch.optional().describe("Match ingress priority (0-63)"),
       priority: z.string().optional().describe("Match priority set by mangle (0-63)"),
       src_mac_address: z.string().optional().describe("Match source MAC address"),
       src_address_type: z
@@ -510,8 +510,8 @@ export const ipv6FirewallFilterTools: ToolModule = [
       packet_mark: z.string().optional(),
       routing_mark: z.string().optional(),
       packet_size: z.string().optional(),
-      dscp: z.string().optional(),
-      ingress_priority: z.string().optional(),
+      dscp: clearableDscpMatch.optional(),
+      ingress_priority: clearableDscpMatch.optional(),
       priority: z.string().optional(),
       src_mac_address: z.string().optional(),
       src_address_type: z.string().optional(),

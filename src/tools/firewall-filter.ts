@@ -1,5 +1,5 @@
 /** Firewall filter rules — `/ip firewall filter`. */
-import { unsetProperties } from "../core/schema";
+import { clearableDscpMatch, dscpMatch, unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import {
@@ -85,7 +85,7 @@ async function updateFilterRule(
     tos?: string;
     tls_host?: string;
     dst_limit?: string;
-    ingress_priority?: string;
+    ingress_priority?: string | number;
     ipv4_options?: string;
     per_connection_classifier?: string;
     psd?: string;
@@ -105,7 +105,7 @@ async function updateFilterRule(
     connection_limit?: string;
     connection_rate?: string;
     content?: string;
-    dscp?: string;
+    dscp?: string | number;
     layer7_protocol?: string;
     packet_size?: string;
     ipsec_policy?: string;
@@ -143,7 +143,7 @@ async function updateFilterRule(
   if (a.reject_with === "" || updates.includes("!reject-with"))
     return "Error: RouterOS cannot unset reject-with. Specify a replacement response.";
   // Clearable string fields: undefined -> skip, "" -> `!field`, else `field=value`.
-  const put = (key: string, val: string | undefined): void => {
+  const put = (key: string, val: string | number | undefined): void => {
     if (val === undefined) return;
     updates.push(val === "" ? `!${key}` : `${key}=${quoteValue(val)}`);
   };
@@ -352,7 +352,7 @@ export const firewallFilterTools: ToolModule = [
       tos: z.string().trim().min(1).optional(),
       tls_host: z.string().trim().min(1).optional(),
       dst_limit: z.string().trim().min(1).optional(),
-      ingress_priority: z.string().trim().min(1).optional(),
+      ingress_priority: dscpMatch.optional(),
       ipv4_options: z.string().trim().min(1).optional(),
       per_connection_classifier: z.string().trim().min(1).optional(),
       psd: z.string().trim().min(1).optional(),
@@ -410,7 +410,7 @@ export const firewallFilterTools: ToolModule = [
       connection_limit: z.string().optional().describe('Per-address conn limit e.g. "100,32"'),
       connection_rate: z.string().optional().describe('Connection rate range e.g. "0-100k"'),
       content: z.string().optional().describe("Match a literal string in the packet payload"),
-      dscp: z.string().optional().describe("Match DSCP/TOS value 0-63"),
+      dscp: dscpMatch.optional().describe("Match DSCP/TOS value 0-63"),
       layer7_protocol: z.string().optional().describe("Match a /ip firewall layer7-protocol name"),
       packet_size: z.string().optional().describe('Packet size or range in bytes e.g. "0-1500"'),
       ipsec_policy: z
@@ -716,7 +716,7 @@ export const firewallFilterTools: ToolModule = [
       tos: z.string().trim().min(1).optional(),
       tls_host: z.string().trim().min(1).optional(),
       dst_limit: z.string().trim().min(1).optional(),
-      ingress_priority: z.string().trim().min(1).optional(),
+      ingress_priority: clearableDscpMatch.optional(),
       ipv4_options: z.string().trim().min(1).optional(),
       per_connection_classifier: z.string().trim().min(1).optional(),
       psd: z.string().trim().min(1).optional(),
@@ -766,7 +766,7 @@ export const firewallFilterTools: ToolModule = [
       connection_limit: z.string().optional(),
       connection_rate: z.string().optional(),
       content: z.string().optional(),
-      dscp: z.string().optional(),
+      dscp: clearableDscpMatch.optional(),
       layer7_protocol: z.string().optional(),
       packet_size: z.string().optional(),
       ipsec_policy: z.string().optional(),

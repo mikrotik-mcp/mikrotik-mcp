@@ -1617,3 +1617,56 @@ test("logging preserves zero, severity abbreviations and CEF delimiter whitespac
   });
   expect(command.mock.calls.some(([cmd]) => cmd.includes('cef-event-delimiter=" "'))).toBe(true);
 });
+
+test.each(["filter", "raw", "mangle", "nat"])(
+  "%s matchers accept zero and negation and only clear on update",
+  (table) => {
+    for (const prefix of ["", "ipv6_"]) {
+      for (const op of ["create", "update"]) {
+        const fields = tools.get(`${op}_${prefix}${table}_rule`)!.inputSchema!;
+        for (const key of ["dscp", "ingress_priority"]) {
+          const valid = (v: unknown) => z.safeParse(fields[key]!, v).success;
+          for (const value of [0, "!0", "46", 63, "!63", "0x2e", "!0x2e"])
+            expect(valid(value)).toBe(true);
+          for (const value of [-1, 64, "64", "!64", "0x40", "1-2", "2,3"])
+            expect(valid(value)).toBe(false);
+          expect(valid("")).toBe(op === "update");
+        }
+      }
+    }
+  },
+);
+
+test.each(["", "ipv6_"])("%smangle distinguishes action values, zero and unset", async (prefix) => {
+  for (const op of ["create", "update"]) {
+    const fields = tools.get(`${op}_${prefix}mangle_rule`)!.inputSchema!;
+    for (const value of ["from-priority", "from-priority-to-high-3-bits"])
+      expect(z.safeParse(fields.new_dscp!, value).success).toBe(prefix === "");
+    for (const value of ["!4", 64, "0x40", "", 255])
+      expect(z.safeParse(fields.new_dscp!, value).success).toBe(false);
+    for (const value of [0, 7, "4", "from-ingress", "from-dscp", "from-dscp-high-3-bits"])
+      expect(z.safeParse(fields.new_priority!, value).success).toBe(true);
+    for (const value of [8, "8", "!0", ""])
+      expect(z.safeParse(fields.new_priority!, value).success).toBe(false);
+  }
+  const tool = `update_${prefix}mangle_rule`;
+  for (const field of ["new_dscp", "new-priority"])
+    expect(await run(tool, { rule_id: "*A", unset: [field] })).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+  await run(tool, { rule_id: "*A", dscp: "!46", new_dscp: 0, ingress_priority: 0 });
+  expect(
+    command.mock.calls.some(
+      ([cmd]) =>
+        cmd.includes("new-dscp=0") && cmd.includes("ingress-priority=0") && cmd.includes("!46"),
+    ),
+  ).toBe(true);
+  await run(tool, { rule_id: "*A", dscp: "", ingress_priority: "", new_priority: 0 });
+  expect(
+    command.mock.calls.some(
+      ([cmd]) =>
+        cmd.includes("new-priority=0") &&
+        cmd.includes("!ingress-priority") &&
+        cmd.includes("!dscp"),
+    ),
+  ).toBe(true);
+});

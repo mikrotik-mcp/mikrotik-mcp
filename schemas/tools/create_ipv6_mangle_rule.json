@@ -176,7 +176,17 @@
     },
     "dscp": {
       "description": "Match incoming DSCP (0-63)",
-      "type": "string"
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 63
+        },
+        {
+          "type": "string",
+          "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+        }
+      ]
     },
     "priority": {
       "description": "Match packet/queue priority (0-63)",
@@ -184,7 +194,17 @@
     },
     "ingress_priority": {
       "description": "Match ingress (VLAN/MPLS) priority (0-63)",
-      "type": "string"
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 63
+        },
+        {
+          "type": "string",
+          "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+        }
+      ]
     },
     "ipsec_policy": {
       "description": "e.g. \"in,ipsec\" or \"out,none\"",
@@ -242,7 +262,17 @@
     },
     "new_dscp": {
       "description": "0-63, for change-dscp",
-      "type": "string"
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 63
+        },
+        {
+          "type": "string",
+          "pattern": "^(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+        }
+      ]
     },
     "new_hop_limit": {
       "description": "e.g. \"decrement\", \"increment\", or \"set:64\"",
@@ -254,7 +284,21 @@
     },
     "new_priority": {
       "description": "e.g. \"4\" or \"from-dscp\", for set-priority",
-      "type": "string"
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 7
+        },
+        {
+          "type": "string",
+          "pattern": "^(?:0*|0x0*)[0-7]$"
+        },
+        {
+          "type": "string",
+          "enum": ["from-dscp", "from-ingress", "from-dscp-high-3-bits"]
+        }
+      ]
     },
     "jump_target": {
       "description": "Target chain name for action=jump",

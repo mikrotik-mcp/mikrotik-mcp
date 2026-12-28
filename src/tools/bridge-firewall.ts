@@ -7,7 +7,7 @@ import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoteValue, quoted, whereClause } from "../core/routeros";
-import { unsetProperties, vlanId } from "../core/schema";
+import { dscpMatch, unsetProperties, vlanId } from "../core/schema";
 import { ruleResolver } from "./_resolve-rule-id";
 
 const resolveFilterId = ruleResolver("/interface bridge filter");
@@ -51,10 +51,7 @@ const bridgeMatches = cliOptions({
   "new-packet-mark": match,
   "jump-target": match,
   "new-priority": z.union([z.number().int().min(0).max(7), z.literal("from-ingress")]),
-  "ingress-priority": z.union([
-    z.number().int().min(0).max(63),
-    z.string().regex(/^!?(?:[0-9]|[1-5][0-9]|6[0-3])$/),
-  ]),
+  "ingress-priority": dscpMatch,
   "packet-type": z.string().regex(/^!?(?:host|broadcast|multicast|other-host)$/),
   limit: match,
   passthrough: z.boolean(),

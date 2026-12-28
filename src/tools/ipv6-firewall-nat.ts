@@ -1,5 +1,5 @@
 /** IPv6 firewall NAT rules — `/ipv6 firewall nat`. */
-import { unsetProperties } from "../core/schema";
+import { clearableDscpMatch, dscpMatch, unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -68,12 +68,12 @@ async function updateNatRule(
     icmp_options?: string;
     ipsec_policy?: string;
     content?: string;
-    dscp?: string;
+    dscp?: string | number;
     in_bridge_port?: string;
     in_bridge_port_list?: string;
     out_bridge_port?: string;
     out_bridge_port_list?: string;
-    ingress_priority?: string;
+    ingress_priority?: string | number;
     tos?: string;
     priority?: string;
     tcp_flags?: string;
@@ -100,7 +100,7 @@ async function updateNatRule(
   ctx.info(`Updating IPv6 firewall NAT rule: rule_id=${a.rule_id}`);
 
   const updates: string[] = unsetFragments(a.unset);
-  const put = (key: string, val: string | undefined): void => {
+  const put = (key: string, val: string | number | undefined): void => {
     if (val === undefined) return;
     updates.push(val === "" ? `!${key}` : `${key}=${quoteValue(val)}`);
   };
@@ -233,12 +233,12 @@ export const ipv6FirewallNatTools: ToolModule = [
       icmp_options: z.string().optional().describe('ICMPv6 type:code, e.g. "128:0"'),
       ipsec_policy: z.string().optional().describe('e.g. "in,ipsec" / "out,none"'),
       content: z.string().optional().describe("Match a literal string in the packet payload"),
-      dscp: z.string().optional().describe("DSCP value 0-63"),
+      dscp: dscpMatch.optional().describe("DSCP value 0-63"),
       in_bridge_port: z.string().trim().min(1).optional(),
       in_bridge_port_list: z.string().trim().min(1).optional(),
       out_bridge_port: z.string().trim().min(1).optional(),
       out_bridge_port_list: z.string().trim().min(1).optional(),
-      ingress_priority: z.string().trim().min(1).optional(),
+      ingress_priority: dscpMatch.optional(),
       tos: z.string().trim().min(1).optional(),
       priority: z.string().optional().describe("Match packet priority (queue/VLAN)"),
       tcp_flags: z.string().optional().describe('e.g. "syn,!ack"'),
@@ -459,12 +459,12 @@ export const ipv6FirewallNatTools: ToolModule = [
       icmp_options: z.string().optional(),
       ipsec_policy: z.string().optional(),
       content: z.string().optional(),
-      dscp: z.string().optional(),
+      dscp: clearableDscpMatch.optional(),
       in_bridge_port: z.string().trim().min(1).optional(),
       in_bridge_port_list: z.string().trim().min(1).optional(),
       out_bridge_port: z.string().trim().min(1).optional(),
       out_bridge_port_list: z.string().trim().min(1).optional(),
-      ingress_priority: z.string().trim().min(1).optional(),
+      ingress_priority: clearableDscpMatch.optional(),
       tos: z.string().trim().min(1).optional(),
       priority: z.string().optional(),
       tcp_flags: z.string().optional(),

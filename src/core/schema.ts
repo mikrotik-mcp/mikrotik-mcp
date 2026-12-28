@@ -10,6 +10,25 @@ import { z } from "zod";
 
 export const tlsVersion = z.enum(["any", "only-1.2", "only-1.3", "min-1.2", "min-1.3"]);
 
+const dscpNumber = z.number().int().min(0).max(63);
+export const dscpMatch = z.union([
+  dscpNumber,
+  z.string().regex(/^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$/),
+]);
+export const clearableDscpMatch = dscpMatch.or(z.literal(""));
+export const dscpValue = z.union([
+  dscpNumber,
+  z.string().regex(/^(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$/),
+]);
+export const ipv4DscpValue = dscpValue.or(
+  z.enum(["from-priority", "from-priority-to-high-3-bits"]),
+);
+export const packetPriority = z.union([
+  z.number().int().min(0).max(7),
+  z.string().regex(/^(?:0*|0x0*)[0-7]$/),
+  z.enum(["from-dscp", "from-ingress", "from-dscp-high-3-bits"]),
+]);
+
 export const checkGateway = z.enum(["none", "arp", "ping", "bfd"]);
 export const originateDefault = z.enum(["never", "always", "if-installed"]);
 export const nexthopChoice = z.enum(["default", "force-self", "propagate"]);

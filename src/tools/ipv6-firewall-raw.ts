@@ -1,5 +1,5 @@
 /** IPv6 firewall raw rules — `/ipv6 firewall raw`. */
-import { unsetProperties } from "../core/schema";
+import { clearableDscpMatch, dscpMatch, unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -57,7 +57,7 @@ async function updateRawRule(
     tcp_flags?: string;
     tcp_mss?: string;
     packet_size?: string;
-    dscp?: string;
+    dscp?: string | number;
     ipsec_policy?: string;
     in_bridge_port?: string;
     in_bridge_port_list?: string;
@@ -69,7 +69,7 @@ async function updateRawRule(
     content?: string;
     dst_limit?: string;
     icmp_options?: string;
-    ingress_priority?: string;
+    ingress_priority?: string | number;
     nth?: string;
     packet_mark?: string;
     per_connection_classifier?: string;
@@ -89,7 +89,7 @@ async function updateRawRule(
   ctx.info(`Updating IPv6 firewall raw rule: rule_id=${a.rule_id}`);
 
   const updates: string[] = unsetFragments(a.unset);
-  const put = (key: string, val: string | undefined): void => {
+  const put = (key: string, val: string | number | undefined): void => {
     if (val === undefined) return;
     updates.push(val === "" ? `!${key}` : `${key}=${quoteValue(val)}`);
   };
@@ -204,7 +204,7 @@ export const ipv6FirewallRawTools: ToolModule = [
       content: z.string().trim().min(1).optional(),
       dst_limit: z.string().trim().min(1).optional(),
       icmp_options: z.string().trim().min(1).optional(),
-      ingress_priority: z.string().trim().min(1).optional(),
+      ingress_priority: dscpMatch.optional(),
       nth: z.string().trim().min(1).optional(),
       packet_mark: z.string().trim().min(1).optional(),
       per_connection_classifier: z.string().trim().min(1).optional(),
@@ -248,7 +248,7 @@ export const ipv6FirewallRawTools: ToolModule = [
       tcp_flags: z.string().optional().describe('TCP flag expression e.g. "syn,!ack"'),
       tcp_mss: z.string().optional().describe('TCP MSS value or range e.g. "1400-1500"'),
       packet_size: z.string().optional().describe('Packet size or range in bytes e.g. "0-500"'),
-      dscp: z.string().optional().describe("DSCP value 0-63"),
+      dscp: dscpMatch.optional().describe("DSCP value 0-63"),
       ipsec_policy: z
         .string()
         .optional()
@@ -434,7 +434,7 @@ export const ipv6FirewallRawTools: ToolModule = [
       content: z.string().trim().min(1).optional(),
       dst_limit: z.string().trim().min(1).optional(),
       icmp_options: z.string().trim().min(1).optional(),
-      ingress_priority: z.string().trim().min(1).optional(),
+      ingress_priority: clearableDscpMatch.optional(),
       nth: z.string().trim().min(1).optional(),
       packet_mark: z.string().trim().min(1).optional(),
       per_connection_classifier: z.string().trim().min(1).optional(),
@@ -469,7 +469,7 @@ export const ipv6FirewallRawTools: ToolModule = [
       tcp_flags: z.string().optional(),
       tcp_mss: z.string().optional(),
       packet_size: z.string().optional(),
-      dscp: z.string().optional(),
+      dscp: clearableDscpMatch.optional(),
       ipsec_policy: z.string().optional(),
       limit: z.string().optional(),
       comment: z.string().optional(),

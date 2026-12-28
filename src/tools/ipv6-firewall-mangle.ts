@@ -1,5 +1,11 @@
 /** IPv6 firewall mangle rules — `/ipv6 firewall mangle`. */
-import { unsetProperties } from "../core/schema";
+import {
+  clearableDscpMatch,
+  dscpMatch,
+  dscpValue,
+  packetPriority,
+  unsetProperties,
+} from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -71,9 +77,9 @@ async function updateMangleRule(
     tcp_mss?: string;
     icmp_options?: string;
     packet_size?: string;
-    dscp?: string;
+    dscp?: string | number;
     priority?: string;
-    ingress_priority?: string;
+    ingress_priority?: string | number;
     ipsec_policy?: string;
     nth?: string;
     random?: string;
@@ -101,10 +107,10 @@ async function updateMangleRule(
     new_connection_mark?: string;
     new_packet_mark?: string;
     new_routing_mark?: string;
-    new_dscp?: string;
+    new_dscp?: string | number;
     new_hop_limit?: string;
     new_mss?: string;
-    new_priority?: string;
+    new_priority?: string | number;
     jump_target?: string;
     sniff_target?: string;
     sniff_target_port?: string;
@@ -119,7 +125,9 @@ async function updateMangleRule(
   ctx.info(`Updating IPv6 firewall mangle rule: rule_id=${a.rule_id}`);
 
   const updates: string[] = unsetFragments(a.unset);
-  const put = (key: string, val: string | undefined): void => {
+  if (updates.includes("!new-dscp") || updates.includes("!new-priority"))
+    return "Error: Set new_dscp or new_priority to a valid value. RouterOS cannot unset these action fields.";
+  const put = (key: string, val: string | number | undefined): void => {
     if (val === undefined) return;
     updates.push(val === "" ? `!${key}` : `${key}=${quoteValue(val)}`);
   };
@@ -274,9 +282,9 @@ export const ipv6FirewallMangleTools: ToolModule = [
       tcp_mss: z.string().optional().describe('Match TCP MSS, e.g. "1400-1500" or "!1460"'),
       icmp_options: z.string().optional().describe('Match ICMPv6 type:code, e.g. "128:0"'),
       packet_size: z.string().optional().describe('e.g. "1500" or "0-500"'),
-      dscp: z.string().optional().describe("Match incoming DSCP (0-63)"),
+      dscp: dscpMatch.optional().describe("Match incoming DSCP (0-63)"),
       priority: z.string().optional().describe("Match packet/queue priority (0-63)"),
-      ingress_priority: z.string().optional().describe("Match ingress (VLAN/MPLS) priority (0-63)"),
+      ingress_priority: dscpMatch.optional().describe("Match ingress (VLAN/MPLS) priority (0-63)"),
       ipsec_policy: z.string().optional().describe('e.g. "in,ipsec" or "out,none"'),
       nth: z.string().optional().describe('e.g. "2,1" — every 2nd packet'),
       random: z.string().optional().describe("Match a random N% of packets (1-99)"),
@@ -295,10 +303,10 @@ export const ipv6FirewallMangleTools: ToolModule = [
       new_connection_mark: z.string().optional(),
       new_packet_mark: z.string().optional(),
       new_routing_mark: z.string().optional(),
-      new_dscp: z.string().optional().describe("0-63, for change-dscp"),
+      new_dscp: dscpValue.optional().describe("0-63, for change-dscp"),
       new_hop_limit: z.string().optional().describe('e.g. "decrement", "increment", or "set:64"'),
       new_mss: z.string().optional().describe('e.g. "1440" or "clamp-to-pmtu", for change-mss'),
-      new_priority: z.string().optional().describe('e.g. "4" or "from-dscp", for set-priority'),
+      new_priority: packetPriority.optional().describe('e.g. "4" or "from-dscp", for set-priority'),
       jump_target: z.string().optional().describe("Target chain name for action=jump"),
       sniff_target: z.string().optional().describe("TZSP collector IP for action=sniff-tzsp"),
       sniff_target_port: z.string().optional().describe("TZSP collector UDP port for sniff-tzsp"),
@@ -528,9 +536,9 @@ export const ipv6FirewallMangleTools: ToolModule = [
       tcp_mss: z.string().optional(),
       icmp_options: z.string().optional(),
       packet_size: z.string().optional(),
-      dscp: z.string().optional(),
+      dscp: clearableDscpMatch.optional(),
       priority: z.string().optional(),
-      ingress_priority: z.string().optional(),
+      ingress_priority: clearableDscpMatch.optional(),
       ipsec_policy: z.string().optional(),
       nth: z.string().optional(),
       random: z.string().optional(),
@@ -546,10 +554,10 @@ export const ipv6FirewallMangleTools: ToolModule = [
       new_connection_mark: z.string().optional(),
       new_packet_mark: z.string().optional(),
       new_routing_mark: z.string().optional(),
-      new_dscp: z.string().optional(),
+      new_dscp: dscpValue.optional(),
       new_hop_limit: z.string().optional(),
       new_mss: z.string().optional(),
-      new_priority: z.string().optional(),
+      new_priority: packetPriority.optional(),
       jump_target: z.string().optional(),
       sniff_target: z.string().optional(),
       sniff_target_port: z.string().optional(),

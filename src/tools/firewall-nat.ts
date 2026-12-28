@@ -1,6 +1,6 @@
 /** Firewall NAT rules — `/ip firewall nat`. */
 import { isRouterOS725OrLater } from "../core/routeros-v6";
-import { unsetProperties } from "../core/schema";
+import { clearableDscpMatch, dscpMatch, unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -60,13 +60,13 @@ async function updateNatRule(
     ipsec_policy?: string;
     layer7_protocol?: string;
     content?: string;
-    dscp?: string;
+    dscp?: string | number;
     priority?: string;
     tcp_flags?: string;
     tcp_mss?: string;
     packet_size?: string;
     dst_limit?: string;
-    ingress_priority?: string;
+    ingress_priority?: string | number;
     ipv4_options?: string;
     randomise_ports?: boolean;
     same_not_by_dst?: boolean;
@@ -107,7 +107,7 @@ async function updateNatRule(
 
   const updates: string[] = unsetFragments(a.unset);
   // Clearable string fields: undefined -> skip, "" -> `!field`, else `field=value`.
-  const put = (key: string, val: string | undefined): void => {
+  const put = (key: string, val: string | number | undefined): void => {
     if (val === undefined) return;
     updates.push(val === "" ? `!${key}` : `${key}=${quoteValue(val)}`);
   };
@@ -270,7 +270,7 @@ export const firewallNatTools: ToolModule = [
       'place_before: rule number or ID (*N) to insert before e.g. "0" or "*3".',
     inputSchema: {
       dst_limit: z.string().trim().min(1).optional(),
-      ingress_priority: z.string().trim().min(1).optional(),
+      ingress_priority: dscpMatch.optional(),
       ipv4_options: z.string().trim().min(1).optional(),
       randomise_ports: z.boolean().optional(),
       same_not_by_dst: z.boolean().optional(),
@@ -320,7 +320,7 @@ export const firewallNatTools: ToolModule = [
       ipsec_policy: z.string().optional().describe('e.g. "in,ipsec" / "out,none"'),
       layer7_protocol: z.string().optional().describe("Name of an /ip firewall layer7-protocol"),
       content: z.string().optional().describe("Match a literal string in the packet payload"),
-      dscp: z.string().optional().describe("DSCP value 0-63"),
+      dscp: dscpMatch.optional().describe("DSCP value 0-63"),
       priority: z.string().optional().describe("Match packet priority (queue/VLAN)"),
       tcp_flags: z.string().optional().describe('e.g. "syn,!ack"'),
       tcp_mss: z.string().optional().describe('TCP MSS range, e.g. "1440-1500"'),
@@ -605,7 +605,7 @@ export const firewallNatTools: ToolModule = [
       'Pass "" to clear an optional field.',
     inputSchema: {
       dst_limit: z.string().trim().min(1).optional(),
-      ingress_priority: z.string().trim().min(1).optional(),
+      ingress_priority: clearableDscpMatch.optional(),
       ipv4_options: z.string().trim().min(1).optional(),
       randomise_ports: z.boolean().optional(),
       same_not_by_dst: z.boolean().optional(),
@@ -651,7 +651,7 @@ export const firewallNatTools: ToolModule = [
       ipsec_policy: z.string().optional(),
       layer7_protocol: z.string().optional(),
       content: z.string().optional(),
-      dscp: z.string().optional(),
+      dscp: clearableDscpMatch.optional(),
       priority: z.string().optional(),
       tcp_flags: z.string().optional(),
       tcp_mss: z.string().optional(),

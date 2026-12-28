@@ -1,5 +1,5 @@
 /** IPv4 firewall raw rules — `/ip firewall raw`. */
-import { unsetProperties } from "../core/schema";
+import { clearableDscpMatch, dscpMatch, unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -44,7 +44,7 @@ async function updateRawRule(
     tcp_flags?: string;
     tcp_mss?: string;
     packet_size?: string;
-    dscp?: string;
+    dscp?: string | number;
     ipsec_policy?: string;
     in_bridge_port?: string;
     in_bridge_port_list?: string;
@@ -57,7 +57,7 @@ async function updateRawRule(
     fragment?: boolean;
     hotspot?: string;
     icmp_options?: string;
-    ingress_priority?: string;
+    ingress_priority?: string | number;
     ipv4_options?: string;
     nth?: string;
     packet_mark?: string;
@@ -81,7 +81,7 @@ async function updateRawRule(
   ctx.info(`Updating IPv4 firewall raw rule: rule_id=${a.rule_id}`);
 
   const updates: string[] = unsetFragments(a.unset);
-  const put = (key: string, val: string | undefined): void => {
+  const put = (key: string, val: string | number | undefined): void => {
     if (val === undefined) return;
     updates.push(val === "" ? `!${key}` : `${key}=${quoteValue(val)}`);
   };
@@ -190,7 +190,7 @@ export const firewallRawTools: ToolModule = [
       fragment: z.boolean().optional(),
       hotspot: z.string().trim().min(1).optional(),
       icmp_options: z.string().trim().min(1).optional(),
-      ingress_priority: z.string().trim().min(1).optional(),
+      ingress_priority: dscpMatch.optional(),
       ipv4_options: z.string().trim().min(1).optional(),
       nth: z.string().trim().min(1).optional(),
       packet_mark: z.string().trim().min(1).optional(),
@@ -221,7 +221,7 @@ export const firewallRawTools: ToolModule = [
       tcp_flags: z.string().optional(),
       tcp_mss: z.string().optional(),
       packet_size: z.string().optional(),
-      dscp: z.string().optional(),
+      dscp: dscpMatch.optional(),
       ipsec_policy: z.string().optional(),
       limit: z.string().optional(),
       jump_target: z.string().optional(),
@@ -385,7 +385,7 @@ export const firewallRawTools: ToolModule = [
       fragment: z.boolean().optional(),
       hotspot: z.string().trim().min(1).optional(),
       icmp_options: z.string().trim().min(1).optional(),
-      ingress_priority: z.string().trim().min(1).optional(),
+      ingress_priority: clearableDscpMatch.optional(),
       ipv4_options: z.string().trim().min(1).optional(),
       nth: z.string().trim().min(1).optional(),
       packet_mark: z.string().trim().min(1).optional(),
@@ -418,7 +418,7 @@ export const firewallRawTools: ToolModule = [
       tcp_flags: z.string().optional(),
       tcp_mss: z.string().optional(),
       packet_size: z.string().optional(),
-      dscp: z.string().optional(),
+      dscp: clearableDscpMatch.optional(),
       ipsec_policy: z.string().optional(),
       limit: z.string().optional(),
       jump_target: z.string().optional().describe("Target chain when action=jump"),

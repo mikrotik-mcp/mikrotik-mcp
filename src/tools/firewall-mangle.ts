@@ -1,7 +1,13 @@
 /** Firewall mangle rules — `/ip firewall mangle`. */
 import { isRouterOS725OrLater } from "../core/routeros-v6";
 import { filterDetailBlocks } from "../core/routeros-parse";
-import { unsetProperties } from "../core/schema";
+import {
+  clearableDscpMatch,
+  dscpMatch,
+  ipv4DscpValue,
+  packetPriority,
+  unsetProperties,
+} from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -55,7 +61,7 @@ async function updateMangleRule(
     connection_rate?: string;
     per_connection_classifier?: string;
     tcp_flags?: string;
-    dscp?: string;
+    dscp?: string | number;
     priority?: string;
     packet_size?: string;
     ttl?: string;
@@ -69,7 +75,7 @@ async function updateMangleRule(
     out_bridge_port_list?: string;
     tos?: string;
     tls_host?: string;
-    ingress_priority?: string;
+    ingress_priority?: string | number;
     realm?: string;
     sniff_id?: string;
     limit?: string;
@@ -86,10 +92,10 @@ async function updateMangleRule(
     new_connection_mark?: string;
     new_packet_mark?: string;
     new_routing_mark?: string;
-    new_dscp?: string;
+    new_dscp?: string | number;
     new_ttl?: string;
     new_mss?: string;
-    new_priority?: string;
+    new_priority?: string | number;
     routing_table?: string;
     route_dst?: string;
     jump_target?: string;
@@ -110,8 +116,10 @@ async function updateMangleRule(
   ctx.info(`Updating mangle rule: rule_id=${a.rule_id}`);
 
   const updates: string[] = unsetFragments(a.unset);
+  if (updates.includes("!new-dscp") || updates.includes("!new-priority"))
+    return "Error: Set new_dscp or new_priority to a valid value. RouterOS cannot unset these action fields.";
   // Clearable string fields: undefined -> skip, "" -> `!field`, else `field=value`.
-  const put = (key: string, val: string | undefined): void => {
+  const put = (key: string, val: string | number | undefined): void => {
     if (val === undefined) return;
     updates.push(val === "" ? `!${key}` : `${key}=${quoteValue(val)}`);
   };
@@ -258,7 +266,7 @@ export const firewallMangleTools: ToolModule = [
       out_bridge_port_list: z.string().trim().min(1).optional(),
       tos: z.string().trim().min(1).optional(),
       tls_host: z.string().trim().min(1).optional(),
-      ingress_priority: z.string().trim().min(1).optional(),
+      ingress_priority: dscpMatch.optional(),
       realm: z.string().trim().min(1).optional(),
       sniff_id: z.string().trim().min(1).optional(),
 
@@ -301,7 +309,7 @@ export const firewallMangleTools: ToolModule = [
         .optional()
         .describe('PCC for load balancing, e.g. "both-addresses:2/0"'),
       tcp_flags: z.string().optional().describe('RouterOS flag expression e.g. "syn,!ack"'),
-      dscp: z.string().optional().describe("Match incoming DSCP (0-63)"),
+      dscp: dscpMatch.optional().describe("Match incoming DSCP (0-63)"),
       priority: z.string().optional().describe("Match packet/queue priority (0-63)"),
       packet_size: z.string().optional().describe('e.g. "1500" or "0-500"'),
       ttl: z.string().optional().describe('Match TTL, e.g. "equal:64", "less-than:10"'),
@@ -332,11 +340,12 @@ export const firewallMangleTools: ToolModule = [
       new_connection_mark: z.string().optional(),
       new_packet_mark: z.string().optional(),
       new_routing_mark: z.string().optional(),
-      new_dscp: z.string().optional().describe("0-63, for change-dscp"),
+      new_dscp: ipv4DscpValue
+        .optional()
+        .describe("0-63, from-priority or from-priority-to-high-3-bits for change-dscp"),
       new_ttl: z.string().optional().describe('e.g. "decrement", "increment", or "set:64"'),
       new_mss: z.string().optional().describe('e.g. "1440" or "clamp-to-pmtu", for change-mss'),
-      new_priority: z
-        .string()
+      new_priority: packetPriority
         .optional()
         .describe('Priority for action=set-priority, e.g. "4", "from-dscp", "from-ingress"'),
       routing_table: z.string().optional().describe("Routing table for action=route"),
@@ -616,7 +625,7 @@ export const firewallMangleTools: ToolModule = [
       out_bridge_port_list: z.string().trim().min(1).optional(),
       tos: z.string().trim().min(1).optional(),
       tls_host: z.string().trim().min(1).optional(),
-      ingress_priority: z.string().trim().min(1).optional(),
+      ingress_priority: clearableDscpMatch.optional(),
       realm: z.string().trim().min(1).optional(),
       sniff_id: z.string().trim().min(1).optional(),
 
@@ -650,7 +659,7 @@ export const firewallMangleTools: ToolModule = [
       connection_rate: z.string().optional(),
       per_connection_classifier: z.string().optional(),
       tcp_flags: z.string().optional(),
-      dscp: z.string().optional(),
+      dscp: clearableDscpMatch.optional(),
       priority: z.string().optional(),
       packet_size: z.string().optional(),
       ttl: z.string().optional(),
@@ -672,10 +681,10 @@ export const firewallMangleTools: ToolModule = [
       new_connection_mark: z.string().optional(),
       new_packet_mark: z.string().optional(),
       new_routing_mark: z.string().optional(),
-      new_dscp: z.string().optional(),
+      new_dscp: ipv4DscpValue.optional(),
       new_ttl: z.string().optional(),
       new_mss: z.string().optional(),
-      new_priority: z.string().optional(),
+      new_priority: packetPriority.optional(),
       routing_table: z.string().optional(),
       route_dst: z.string().optional(),
       jump_target: z.string().optional(),

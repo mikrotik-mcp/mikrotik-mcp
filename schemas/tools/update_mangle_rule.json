@@ -28,8 +28,25 @@
       "minLength": 1
     },
     "ingress_priority": {
-      "type": "string",
-      "minLength": 1
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 63
+            },
+            {
+              "type": "string",
+              "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+            }
+          ]
+        },
+        {
+          "type": "string",
+          "const": ""
+        }
+      ]
     },
     "realm": {
       "type": "string",
@@ -160,7 +177,25 @@
       "type": "string"
     },
     "dscp": {
-      "type": "string"
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 63
+            },
+            {
+              "type": "string",
+              "pattern": "^!?(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+            }
+          ]
+        },
+        {
+          "type": "string",
+          "const": ""
+        }
+      ]
     },
     "priority": {
       "type": "string"
@@ -226,7 +261,25 @@
       "type": "string"
     },
     "new_dscp": {
-      "type": "string"
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 63
+            },
+            {
+              "type": "string",
+              "pattern": "^(?:0*[0-9]|0*[1-5][0-9]|0*6[0-3]|0x0*[0-3]?[0-9a-fA-F])$"
+            }
+          ]
+        },
+        {
+          "type": "string",
+          "enum": ["from-priority", "from-priority-to-high-3-bits"]
+        }
+      ]
     },
     "new_ttl": {
       "type": "string"
@@ -235,7 +288,21 @@
       "type": "string"
     },
     "new_priority": {
-      "type": "string"
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 7
+        },
+        {
+          "type": "string",
+          "pattern": "^(?:0*|0x0*)[0-7]$"
+        },
+        {
+          "type": "string",
+          "enum": ["from-dscp", "from-ingress", "from-dscp-high-3-bits"]
+        }
+      ]
     },
     "routing_table": {
       "type": "string"
