@@ -14,6 +14,7 @@ import { dedicatedOperations } from "../core/routeros-menus";
 import { verifyTunnelDscp } from "./ipv6-tunnels";
 import { eventScriptError, inspectArguments } from "./_checked-write";
 import { TunnelDscp } from "./_interface-options";
+import ipaddr from "ipaddr.js";
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
 import {
@@ -482,6 +483,15 @@ const provisionMenus = {
   package_source: ["/system/package/local-update/update-package-source", "password"],
 } as const;
 const serviceLabel = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/);
+const serviceHost = z
+  .union([z.ipv4(), z.ipv6()])
+  .refine(
+    (value) =>
+      !["unspecified", "broadcast", "multicast", "ipv4Mapped"].includes(
+        ipaddr.parse(value).range(),
+      ),
+    "Use one unicast host address.",
+  );
 const stageServiceInput = {
   request: z.discriminatedUnion("menu", [
     z.strictObject({
@@ -495,9 +505,22 @@ const stageServiceInput = {
     z.strictObject({
       menu: z.literal("/port/remote-access"),
       port: serviceLabel,
-      local_address: z.ipv4(),
-      tcp_port: z.number().int().min(1024).max(65535),
-      client: z.ipv4(),
+      local_address: serviceHost,
+      tcp_port: z
+        .number()
+        .int()
+        .min(1024)
+        .max(65535)
+        .optional()
+        .describe("Legacy input alias for ip_port."),
+      ip_port: portNumber().optional().describe("Listening port. Supply this or tcp_port."),
+      protocol: z
+        .enum(["tcp-server", "rfc2217"])
+        .optional()
+        .describe("Defaults to tcp-server (raw on older routers)."),
+      channel: z.number().int().min(0).max(4294967295).optional(),
+      comment: z.string().max(512).optional(),
+      client: serviceHost,
     }),
     z.strictObject({
       menu: z.literal("/snmp/community"),
@@ -984,7 +1007,7 @@ export const routerConfigTools: ToolModule = [
     title: "Prepare a disabled service entry for review",
     annotations: DANGEROUS,
     description:
-      "Add one disabled file sync download, TCP serial service restricted to a single client, read-only private SNMPv3 community for one manager, or Netinstall rule bound to an exact interface and MAC. Check the target service, path, authentication and local access policies separately before enabling anything. No synchronization, listener activation, automatic reboot or installation requested.",
+      "Add one disabled file sync download, TCP or RFC 2217 serial service restricted to one client (ip_port or tcp_port), read-only private SNMPv3 community for one manager, or Netinstall rule bound to an exact interface and MAC. Check the target service, path, authentication and local access policies separately before enabling anything. No synchronization, listener activation, automatic reboot or installation requested.",
     inputSchema: stageServiceInput,
     async handler(input, ctx) {
       const { request: r, confirm_menu } = z.object(stageServiceInput).parse(input);
@@ -1004,17 +1027,70 @@ export const routerConfigTools: ToolModule = [
               .set("user", r.user)
               .set("password", r.password);
             break;
-          case "/port/remote-access":
-            if (r.local_address === "0.0.0.0" || r.client === "0.0.0.0")
-              return "Error: Specify individual addresses.";
-            check.set("tcp-port", r.tcp_port);
+          case "/port/remote-access": {
+            const port = r.ip_port ?? r.tcp_port;
+            if (port === undefined || (r.ip_port !== undefined && r.tcp_port !== undefined))
+              return "Error: Supply exactly one of ip_port or tcp_port.";
+            const local = ipaddr.parse(r.local_address),
+              client = ipaddr.parse(r.client);
+            if (local.kind() !== client.kind())
+              return "Error: Client and local address must use the same IP family.";
+            const v = await routerOSVersion(ctx.device);
+            // 6.49 and 7.17 use raw/tcp-port. Unknown intermediate builds must advertise a matching pair.
+            let modern = !!v && (v.major > 7 || (v.major === 7 && v.minor >= 25));
+            if (!v || (v.major === 7 && v.minor > 17 && v.minor < 25)) {
+              const available = await inspectArguments("/port/remote-access/add", ctx);
+              modern = !!available?.has("ip-port") && available.has("remote-addresses");
+              if (!modern && !(available?.has("tcp-port") && available.has("allowed-addresses")))
+                return "Error: Unable to confirm the remote serial command dialect.";
+            }
+            if (!modern && local.kind() !== "ipv4")
+              return "Error: IPv6 serial services require remote-addresses support.";
+            const portField = modern ? "ip-port" : "tcp-port";
+            const clientField = modern ? "remote-addresses" : "allowed-addresses";
+            const protocol = r.protocol === "rfc2217" ? "rfc2217" : modern ? "tcp-server" : "raw";
+            const peer = client.toString() + (client.kind() === "ipv6" ? "/128" : "/32");
+            if (r.channel !== undefined) {
+              const find = new Cmd("/port find where").set("name", r.port);
+              const channel = new Cmd(":put").raw(`[/port get [${find.build()}] channels]`);
+              const count = Number((await executeMikrotikCommand(channel.build(), ctx)).trim());
+              if (!Number.isSafeInteger(count) || r.channel >= count)
+                return "Error: Serial channel unavailable on this port.";
+            }
+            check.set(portField, port);
             cmd
               .set("port", r.port)
-              .set("protocol", "raw")
-              .set("tcp-port", r.tcp_port)
-              .set("local-address", r.local_address)
-              .set("allowed-addresses", `${r.client}/32`);
-            break;
+              .opt("channel", r.channel)
+              .set("protocol", protocol)
+              .set(portField, port)
+              .set("local-address", local.toString())
+              .set(clientField, peer)
+              .opt("comment", r.comment);
+            if (!modern) break;
+            if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "0")
+              return "Error: Duplicate or inaccessible target.";
+            const raw = (
+              await executeMikrotikCommand(new Cmd(":put").raw(`[${cmd.build()}]`).build(), ctx)
+            ).trim();
+            const id = stableId.safeParse(raw);
+            if (!id.success) return "Error: Creation unconfirmed. Verify state before retrying.";
+            check
+              .raw("and disabled=yes and")
+              .set(".id", id.data)
+              .raw("and")
+              .set("port", r.port)
+              .raw("and")
+              .set("protocol", protocol)
+              .raw("and")
+              .set(clientField, peer)
+              .raw("and")
+              .set("local-address", local.toString())
+              .raw("and")
+              .set("channel", r.channel ?? 0);
+            return (await executeMikrotikCommand(check.build(), ctx)).trim() === "1"
+              ? "Disabled service entry verified. Review configuration before any activation."
+              : "Error: Serial service settings unconfirmed. Verify state before retrying.";
+          }
           case "/snmp/community":
             if (r.authentication_password === r.encryption_password)
               return "Error: Use distinct authentication and encryption credentials.";

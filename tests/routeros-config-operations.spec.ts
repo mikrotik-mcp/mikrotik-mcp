@@ -5,12 +5,19 @@ import { moduleCatalog } from "../src/tools";
 
 const command = vi.hoisted(() => vi.fn<(text: string, ctx: ToolContext) => Promise<string>>());
 vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: command }));
+const ros = vi.hoisted(() => ({ major: 7, minor: 17, patch: 2 }));
+vi.mock("../src/core/capability-cache", () => ({
+  getCapabilities: async () => ({ version: ros }),
+}));
 const ctx: ToolContext = { device: "test", info: vi.fn(), error: vi.fn() };
 const run = async (name: string, input: Record<string, unknown> = {}) => {
   const tool = moduleCatalog.flatMap((m) => m.tools).find((t) => t.name === name)!;
   return tool.handler(z.object(tool.inputSchema ?? {}).parse(input) as never, ctx);
 };
-beforeEach(() => command.mockReset());
+beforeEach(() => {
+  ros.minor = 17;
+  command.mockReset();
+});
 
 test.each([
   [
@@ -345,4 +352,85 @@ test("credential provisioning checks expiration, VLAN and RIP date order before 
     }),
   ).toContain("valid_till");
   expect(command).not.toHaveBeenCalled();
+});
+
+test.each([18, 25, 26])(
+  "7.%i selects the supported serial dialect and checks the disabled single peer",
+  async (minor) => {
+    ros.minor = minor;
+    const menu = "/port/remote-access",
+      request = {
+        menu,
+        port: "serial1",
+        local_address: "::1",
+        client: "2001:0db8::8",
+        ip_port: 5581,
+        protocol: "rfc2217",
+        channel: 0,
+      };
+    if (minor === 18)
+      command.mockResolvedValueOnce("child ip-port arg\nchild remote-addresses arg");
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce("*F")
+      .mockResolvedValueOnce("1");
+    expect(await run("stage_routeros_service", { request, confirm_menu: menu })).toContain(
+      "verified",
+    );
+    const calls = command.mock.calls.map(([cmd]) => cmd);
+    expect(calls.at(-3)).toBe("/port remote-access print count-only where ip-port=5581");
+    expect(calls.at(-2)).toContain(
+      "add disabled=yes port=serial1 channel=0 protocol=rfc2217 ip-port=5581 local-address=::1 remote-addresses=2001:db8::8/128",
+    );
+    expect(calls.at(-1)).toContain(
+      "ip-port=5581 and disabled=yes and .id=*F and port=serial1 and protocol=rfc2217 and remote-addresses=2001:db8::8/128 and local-address=::1 and channel=0",
+    );
+  },
+);
+test("modern serial defaults keep tcp_port as an input alias and report a mismatched client", async () => {
+  ros.minor = 25;
+  const menu = "/port/remote-access",
+    request = {
+      menu,
+      port: "serial1",
+      tcp_port: 5555,
+      local_address: "192.0.2.1",
+      client: "192.0.2.8",
+    };
+  command.mockResolvedValueOnce("0").mockResolvedValueOnce("*B").mockResolvedValueOnce("0");
+  expect(await run("stage_routeros_service", { request, confirm_menu: menu })).toContain(
+    "unconfirmed",
+  );
+  expect(command.mock.calls[1]?.[0]).toContain(
+    "protocol=tcp-server ip-port=5555 local-address=192.0.2.1 remote-addresses=192.0.2.8/32",
+  );
+  expect(command).toHaveBeenCalledTimes(3);
+});
+test("serial staging refuses ambiguous ports, wildcard clients and missing channels before any write", async () => {
+  ros.minor = 25;
+  const menu = "/port/remote-access",
+    base = { menu, port: "serial1", local_address: "192.0.2.1", client: "192.0.2.8" };
+  const stage = (extra: Record<string, unknown>) =>
+    run("stage_routeros_service", { request: { ...base, ...extra }, confirm_menu: menu });
+  for (const client of [
+    "::",
+    "0.0.0.0",
+    "ff02::1",
+    "::ffff:192.0.2.1",
+    "224.0.0.1",
+    "192.0.2.0/24",
+  ])
+    await expect(stage({ ip_port: 2222, client })).rejects.toThrow();
+  for (const extra of [
+    {},
+    { ip_port: 2000, tcp_port: 2000 },
+    { ip_port: 2000, client: "2001:db8::1" },
+  ])
+    expect(await stage(extra)).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("1");
+  expect(await stage({ ip_port: 2222, channel: 1 })).toContain("unavailable");
+  expect(await stage({ ip_port: 2222 })).toContain("Duplicate");
+  expect(command).toHaveBeenCalledTimes(2);
 });
