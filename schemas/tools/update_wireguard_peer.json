@@ -42,7 +42,9 @@
       "type": "string"
     },
     "persistent_keepalive": {
-      "type": "string"
+      "description": "RouterOS interval from 0 to 65535 seconds, e.g. 25s.",
+      "type": "string",
+      "minLength": 1
     },
     "name": {
       "description": "optional peer name label",
@@ -77,8 +79,8 @@
       "anyOf": [
         {
           "type": "integer",
-          "minimum": -9007199254740991,
-          "maximum": 9007199254740991
+          "minimum": 0,
+          "maximum": 65535
         },
         {
           "type": "string",

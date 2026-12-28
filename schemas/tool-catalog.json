@@ -49925,6 +49925,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a stable .id with disabled=true and an unused listen_port. Omit private_key so the router generates a fresh key.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "vrf": {
             "type": "string",
             "minLength": 1
@@ -49995,7 +50000,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "`get_wireguard_interface` — READ / get / show the full detail of ONE WireGuard tunnel interface (`/interface wireguard print detail`) looked up by name. Returns listen-port, private-key, public-key, MTU, running state, and comment. To list all interfaces use list_wireguard_interfaces; for that interface's peers use list_wireguard_peers; for interfaces AND peers in one call use get_wireguard_status.",
+      "description": "`get_wireguard_interface` — READ / get / show the full detail of ONE WireGuard tunnel interface (`/interface wireguard print detail`) looked up by name. Returns listen-port, public-key, MTU, running state, and comment. To list all interfaces use list_wireguard_interfaces; for that interface's peers use list_wireguard_peers; for interfaces AND peers in one call use get_wireguard_status.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -50161,6 +50166,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy only a public-key peer without a stored private key. Supply a stable .id, disabled=true, a new name, public key, allowed addresses and a fresh preshared_key. Omit private_key. Review inherited endpoints and client settings.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "client_allowed_address": {
             "type": "string",
             "minLength": 1
@@ -50192,8 +50202,9 @@
             "type": "string"
           },
           "persistent_keepalive": {
-            "description": "seconds as string e.g. \"25\"",
-            "type": "string"
+            "description": "RouterOS interval from 0 to 65535 seconds, e.g. 25s.",
+            "type": "string",
+            "minLength": 1
           },
           "name": {
             "description": "optional peer name label",
@@ -50226,7 +50237,7 @@
           "client_listen_port": {
             "description": "listen-port written into the generated client config",
             "type": "integer",
-            "minimum": 1,
+            "minimum": 0,
             "maximum": 65535
           },
           "client_mtu": {
@@ -50349,7 +50360,9 @@
             "type": "string"
           },
           "persistent_keepalive": {
-            "type": "string"
+            "description": "RouterOS interval from 0 to 65535 seconds, e.g. 25s.",
+            "type": "string",
+            "minLength": 1
           },
           "name": {
             "description": "optional peer name label",
@@ -50384,8 +50397,8 @@
             "anyOf": [
               {
                 "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
+                "minimum": 0,
+                "maximum": 65535
               },
               {
                 "type": "string",

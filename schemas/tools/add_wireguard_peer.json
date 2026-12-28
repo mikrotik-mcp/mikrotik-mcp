@@ -3,6 +3,11 @@
   "title": "add_wireguard_peer",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy only a public-key peer without a stored private key. Supply a stable .id, disabled=true, a new name, public key, allowed addresses and a fresh preshared_key. Omit private_key. Review inherited endpoints and client settings.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "client_allowed_address": {
       "type": "string",
       "minLength": 1
@@ -34,8 +39,9 @@
       "type": "string"
     },
     "persistent_keepalive": {
-      "description": "seconds as string e.g. \"25\"",
-      "type": "string"
+      "description": "RouterOS interval from 0 to 65535 seconds, e.g. 25s.",
+      "type": "string",
+      "minLength": 1
     },
     "name": {
       "description": "optional peer name label",
@@ -68,7 +74,7 @@
     "client_listen_port": {
       "description": "listen-port written into the generated client config",
       "type": "integer",
-      "minimum": 1,
+      "minimum": 0,
       "maximum": 65535
     },
     "client_mtu": {

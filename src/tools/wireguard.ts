@@ -6,6 +6,10 @@
  * touches the device.
  */
 import { z } from "zod";
+import { addSelectors, addVerifiedRow, copyVpnRow } from "./_create-rule";
+import { isRouterOS725OrLater } from "../core/routeros-v6";
+import { redactSecrets } from "../utils/redact-secrets";
+import type { ToolContext } from "../core/context";
 import { interfaceName, mtuBytes, portNumber, unsetProperties } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -24,6 +28,29 @@ const resolvePeerId = ruleResolver("/interface wireguard peers");
 
 const peerNotFound = (id: string): string =>
   notFoundMessage("WireGuard peer", id, "list_wireguard_peers");
+
+const clientListenPort = z.number().int().min(0).max(65535);
+const keepalive = z
+  .string()
+  .trim()
+  .min(1)
+  .refine(
+    (value) => !/^\d+s?$/.test(value) || Number(value.replace(/s$/, "")) <= 65535,
+    "Maximum keepalive is 65535 seconds.",
+  )
+  .optional()
+  .describe("RouterOS interval from 0 to 65535 seconds, e.g. 25s.");
+
+async function writeWireGuard(cmd: string, ctx: ToolContext) {
+  if (!/(?:private-key|preshared-key)=/.test(cmd)) return executeMikrotikCommand(cmd, ctx);
+  try {
+    const reply = await executeMikrotikCommand(cmd, ctx);
+    if (!looksLikeError(reply)) return reply;
+  } catch {
+    // Transport errors may contain the entire command.
+  }
+  return "failure: WireGuard key write unconfirmed. Verify state before retrying.";
+}
 
 const peerListFields = [
   "name",
@@ -55,6 +82,9 @@ export const wireguardTools: ToolModule = [
       " for OpenVPN use create_ovpn_client. Returns the created interface's detail including" +
       " its name and RouterOS-generated public key.",
     inputSchema: {
+      copy_from: addSelectors.copy_from.describe(
+        "Copy a stable .id with disabled=true and an unused listen_port. Omit private_key so the router generates a fresh key.",
+      ),
       vrf: z.string().trim().min(1).optional(),
 
       name: interfaceName(
@@ -68,25 +98,38 @@ export const wireguardTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Creating WireGuard interface: name=${a.name}`);
-      const cmd = new Cmd("/interface wireguard add")
+      const builder = new Cmd("/interface wireguard add")
         .set("name", a.name)
         .opt("listen-port", a.listen_port)
         .opt("private-key", a.private_key)
         .opt("vrf", a.vrf)
         .opt("mtu", a.mtu)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
+        .flag("disabled", a.disabled);
+      if (a.copy_from) {
+        if (!a.disabled || !a.listen_port || a.private_key !== undefined)
+          return "Error: Stage disabled with a new listen_port and omit private_key.";
+        const port = new Cmd("/interface wireguard print count-only where").set(
+          "listen-port",
+          a.listen_port,
+        );
+        if ((await executeMikrotikCommand(port.build(), ctx)).trim() !== "0")
+          return "Error: WireGuard listen port in use or unavailable.";
+        builder.set("private-key", "");
+        return copyVpnRow("/interface wireguard", builder, ctx, a.copy_from, a.name);
+      }
+      const cmd = builder.build();
 
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to create WireGuard interface: ${result}`;
+      const result = await writeWireGuard(cmd, ctx);
+      if (looksLikeError(result))
+        return `Failed to create WireGuard interface: ${redactSecrets(result)}`;
 
       const details = await executeMikrotikCommand(
         `/interface wireguard print detail where name=${quoted(a.name)}`,
         ctx,
       );
       return details.trim()
-        ? `WireGuard interface created successfully:\n\n${details}`
+        ? `WireGuard interface created successfully:\n\n${redactSecrets(details)}`
         : "WireGuard interface created successfully.";
     },
   }),
@@ -115,12 +158,12 @@ export const wireguardTools: ToolModule = [
       if (a.running_only) filters.push("running=yes");
 
       const result = await executeMikrotikCommand(
-        `/interface wireguard print${whereClause(filters)}`,
+        `/interface wireguard print${(await isRouterOS725OrLater(ctx)) ? " show-ids" : ""}${whereClause(filters)}`,
         ctx,
       );
       return isEmpty(result)
         ? "No WireGuard interfaces found."
-        : `WIREGUARD INTERFACES:\n\n${result}`;
+        : `WIREGUARD INTERFACES:\n\n${redactSecrets(result)}`;
     },
   }),
 
@@ -130,7 +173,7 @@ export const wireguardTools: ToolModule = [
     annotations: READ,
     description:
       "`get_wireguard_interface` — READ / get / show the full detail of ONE WireGuard tunnel interface" +
-      " (`/interface wireguard print detail`) looked up by name. Returns listen-port, private-key," +
+      " (`/interface wireguard print detail`) looked up by name. Returns listen-port," +
       " public-key, MTU, running state, and comment. To list all interfaces use" +
       " list_wireguard_interfaces; for that interface's peers use list_wireguard_peers; for" +
       " interfaces AND peers in one call use get_wireguard_status.",
@@ -143,7 +186,7 @@ export const wireguardTools: ToolModule = [
       );
       return isEmpty(result)
         ? `WireGuard interface '${a.name}' not found.`
-        : `WIREGUARD INTERFACE DETAILS:\n\n${result}`;
+        : `WIREGUARD INTERFACE DETAILS:\n\n${redactSecrets(result)}`;
     },
   }),
 
@@ -179,7 +222,7 @@ export const wireguardTools: ToolModule = [
       );
       const ifBlock = isEmpty(interfaces) ? "(none)" : interfaces;
       const peerBlock = isEmpty(peers) ? "(none)" : peers;
-      return `WIREGUARD INTERFACES:\n\n${ifBlock}\n\nWIREGUARD PEERS:\n\n${peerBlock}`;
+      return `WIREGUARD INTERFACES:\n\n${redactSecrets(ifBlock)}\n\nWIREGUARD PEERS:\n\n${redactSecrets(peerBlock)}`;
     },
   }),
 
@@ -221,15 +264,16 @@ export const wireguardTools: ToolModule = [
 
       if (cmd === base) return "No updates specified.";
 
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to update WireGuard interface: ${result}`;
+      const result = await writeWireGuard(cmd, ctx);
+      if (looksLikeError(result))
+        return `Failed to update WireGuard interface: ${redactSecrets(result)}`;
 
       const lookupName = a.new_name ? a.new_name : a.name;
       const details = await executeMikrotikCommand(
         `/interface wireguard print detail where name=${quoted(lookupName)}`,
         ctx,
       );
-      return `WireGuard interface updated successfully:\n\n${details}`;
+      return `WireGuard interface updated successfully:\n\n${redactSecrets(details)}`;
     },
   }),
 
@@ -280,7 +324,8 @@ export const wireguardTools: ToolModule = [
         `/interface wireguard remove [find name=${quoted(a.name)}]`,
         ctx,
       );
-      if (looksLikeError(result)) return `Failed to remove WireGuard interface: ${result}`;
+      if (looksLikeError(result))
+        return `Failed to remove WireGuard interface: ${redactSecrets(result)}`;
       const peers =
         peerCount === "0" ? "no peers were bound to it" : `${peerCount} peer(s) removed`;
       return `WireGuard interface '${a.name}' removed successfully (${peers}).`;
@@ -303,7 +348,8 @@ export const wireguardTools: ToolModule = [
         `/interface wireguard enable [find name=${quoted(a.name)}]`,
         ctx,
       );
-      if (looksLikeError(result)) return `Failed to enable WireGuard interface: ${result}`;
+      if (looksLikeError(result))
+        return `Failed to enable WireGuard interface: ${redactSecrets(result)}`;
       return `WireGuard interface '${a.name}' enabled successfully.`;
     },
   }),
@@ -324,7 +370,8 @@ export const wireguardTools: ToolModule = [
         `/interface wireguard disable [find name=${quoted(a.name)}]`,
         ctx,
       );
-      if (looksLikeError(result)) return `Failed to disable WireGuard interface: ${result}`;
+      if (looksLikeError(result))
+        return `Failed to disable WireGuard interface: ${redactSecrets(result)}`;
       return `WireGuard interface '${a.name}' disabled successfully.`;
     },
   }),
@@ -345,6 +392,9 @@ export const wireguardTools: ToolModule = [
       '  endpoint_address: remote host IP or hostname e.g. "203.0.113.1" (omit for road-warrior clients that dial in)\n' +
       '  persistent_keepalive: seconds as string e.g. "25"',
     inputSchema: {
+      copy_from: addSelectors.copy_from.describe(
+        "Copy only a public-key peer without a stored private key. Supply a stable .id, disabled=true, a new name, public key, allowed addresses and a fresh preshared_key. Omit private_key. Review inherited endpoints and client settings.",
+      ),
       client_allowed_address: z.string().trim().min(1).optional(),
       place_before: z
         .string()
@@ -364,7 +414,7 @@ export const wireguardTools: ToolModule = [
         .describe('remote host IP or hostname e.g. "203.0.113.1"'),
       endpoint_port: portNumber().optional(),
       preshared_key: z.string().optional(),
-      persistent_keepalive: z.string().optional().describe('seconds as string e.g. "25"'),
+      persistent_keepalive: keepalive,
       name: z.string().optional().describe("optional peer name label"),
       private_key: z
         .string()
@@ -390,7 +440,7 @@ export const wireguardTools: ToolModule = [
         .string()
         .optional()
         .describe('client persistent-keepalive for the generated config e.g. "25s"'),
-      client_listen_port: portNumber()
+      client_listen_port: clientListenPort
         .optional()
         .describe("listen-port written into the generated client config"),
       client_mtu: z
@@ -409,7 +459,7 @@ export const wireguardTools: ToolModule = [
       ctx.info(
         `Adding WireGuard peer: interface=${a.interface}, public_key=${publicKey.slice(0, 12)}...`,
       );
-      const cmd = new Cmd("/interface wireguard peers add")
+      const builder = new Cmd("/interface wireguard peers add")
         .set("interface", a.interface)
         .set("public-key", publicKey)
         .set("allowed-address", a.allowed_address)
@@ -424,23 +474,57 @@ export const wireguardTools: ToolModule = [
         .opt("client-dns", a.client_dns)
         .opt("client-endpoint", a.client_endpoint)
         .opt("client-allowed-address", a.client_allowed_address)
-        .opt("place-before", a.place_before)
         .opt("client-keepalive", a.client_keepalive)
         .opt("client-listen-port", a.client_listen_port)
         .opt("client-mtu", a.client_mtu)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
+        .flag("disabled", a.disabled);
+      if (a.copy_from) {
+        if (
+          !a.disabled ||
+          !a.name?.trim() ||
+          !a.interface.trim() ||
+          !a.allowed_address.trim() ||
+          !a.preshared_key?.trim() ||
+          a.private_key !== undefined
+        )
+          return "Error: Stage disabled with an interface, name, allowed addresses and replacement preshared_key. Omit private_key.";
+        const path = "/interface wireguard peers";
+        const duplicate = new Cmd(`${path} print count-only where`)
+          .set("name", a.name)
+          .raw("or")
+          .set("public-key", publicKey);
+        if ((await executeMikrotikCommand(duplicate.build(), ctx)).trim() !== "0")
+          return "Error: WireGuard peer name or public key in use or unavailable.";
+        const findCreated = new Cmd(`${path} find where`)
+          .set("interface", a.interface)
+          .raw("and")
+          .set("public-key", publicKey);
+        // On 7.25.3 private-key=none on add overrides the supplied public-key.
+        const source = new Cmd(`${path} print count-only where`)
+          .set(".id", a.copy_from)
+          .raw("and")
+          .set("private-key", "");
+        if ((await executeMikrotikCommand(source.build(), ctx)).trim() !== "1")
+          return "Error: Select a peer without a stored private key.";
+        findCreated.raw("and").set("private-key", "").raw("and disabled=yes");
+        return addVerifiedRow(path, builder, ctx, {
+          copy_from: a.copy_from,
+          place_before: a.place_before,
+          findCreated,
+        }).catch(() => "Error: WireGuard peer copy unconfirmed. Verify state before retrying.");
+      }
+      const cmd = builder.opt("place-before", a.place_before).build();
 
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to add WireGuard peer: ${result}`;
+      const result = await writeWireGuard(cmd, ctx);
+      if (looksLikeError(result)) return `Failed to add WireGuard peer: ${redactSecrets(result)}`;
 
       const details = await executeMikrotikCommand(
-        `/interface wireguard peers print detail where interface=${quoted(a.interface)} public-key=${quoted(publicKey)}`,
+        `/interface wireguard peers print detail where interface=${quoted(a.interface)} and public-key=${quoted(publicKey)}`,
         ctx,
       );
       return details.trim()
-        ? `WireGuard peer added successfully:\n\n${details}`
+        ? `WireGuard peer added successfully:\n\n${redactSecrets(details)}`
         : "WireGuard peer added successfully.";
     },
   }),
@@ -482,7 +566,9 @@ export const wireguardTools: ToolModule = [
         `:foreach peer in=[${read.build()}] do={ :foreach field in={${fields}} do={ :local value [:tostr ($peer->$field)]; :if ([:len $value]=0) do={ :put ($field . "=" . "unavailable") } else={ :put ($field . "=" . $value) } }; :put "" }`,
         ctx,
       );
-      return isEmpty(result) ? "No WireGuard peers found." : `WIREGUARD PEERS:\n\n${result}`;
+      return isEmpty(result)
+        ? "No WireGuard peers found."
+        : `WIREGUARD PEERS:\n\n${redactSecrets(result)}`;
     },
   }),
 
@@ -509,7 +595,9 @@ export const wireguardTools: ToolModule = [
         `/interface wireguard peers print detail where .id=${id}`,
         ctx,
       );
-      return isEmpty(result) ? peerNotFound(a.peer_id) : `WIREGUARD PEER DETAILS:\n\n${result}`;
+      return isEmpty(result)
+        ? peerNotFound(a.peer_id)
+        : `WIREGUARD PEER DETAILS:\n\n${redactSecrets(result)}`;
     },
   }),
 
@@ -545,7 +633,7 @@ export const wireguardTools: ToolModule = [
       endpoint_address: z.string().optional(),
       endpoint_port: portNumber().optional(),
       preshared_key: z.string().optional(),
-      persistent_keepalive: z.string().optional(),
+      persistent_keepalive: keepalive,
       name: z.string().optional().describe("optional peer name label"),
       private_key: z
         .string()
@@ -569,7 +657,7 @@ export const wireguardTools: ToolModule = [
         .optional()
         .describe('client persistent-keepalive for the generated config e.g. "25s"'),
       client_listen_port: z
-        .union([z.number().int(), z.literal("")])
+        .union([clientListenPort, z.literal("")])
         .optional()
         .describe("Client listen port; empty string unsets it on RouterOS 7.25+"),
       client_mtu: z
@@ -611,11 +699,7 @@ export const wireguardTools: ToolModule = [
               : `preshared-key=${quoteValue(a.preshared_key)}`
             : null,
         )
-        .raw(
-          a.persistent_keepalive !== undefined
-            ? `persistent-keepalive=${a.persistent_keepalive}`
-            : null,
-        )
+        .opt("persistent-keepalive", a.persistent_keepalive)
         .opt("name", a.name)
         .opt("private-key", a.private_key)
         .bool("responder", a.responder)
@@ -653,14 +737,15 @@ export const wireguardTools: ToolModule = [
 
       if (cmd === base) return "No updates specified.";
 
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to update WireGuard peer: ${result}`;
+      const result = await writeWireGuard(cmd, ctx);
+      if (looksLikeError(result))
+        return `Failed to update WireGuard peer: ${redactSecrets(result)}`;
 
       const details = await executeMikrotikCommand(
         `/interface wireguard peers print detail where .id=${id}`,
         ctx,
       );
-      return `WireGuard peer ${id} updated successfully:\n\n${details}`;
+      return `WireGuard peer ${id} updated successfully:\n\n${redactSecrets(details)}`;
     },
   }),
 
@@ -689,8 +774,9 @@ export const wireguardTools: ToolModule = [
         ctx,
       );
       const result = await executeMikrotikCommand(`/interface wireguard peers remove ${id}`, ctx);
-      if (looksLikeError(result)) return `Failed to remove WireGuard peer: ${result}`;
-      return `WireGuard peer ${id} removed successfully. Removed entry was:\n\n${doomed}`;
+      if (looksLikeError(result))
+        return `Failed to remove WireGuard peer: ${redactSecrets(result)}`;
+      return `WireGuard peer ${id} removed successfully. Removed entry was:\n\n${redactSecrets(doomed)}`;
     },
   }),
 
@@ -713,7 +799,8 @@ export const wireguardTools: ToolModule = [
       const id = await resolvePeerId(a.peer_id, ctx);
       if (!id) return peerNotFound(a.peer_id);
       const result = await executeMikrotikCommand(`/interface wireguard peers enable ${id}`, ctx);
-      if (looksLikeError(result)) return `Failed to enable WireGuard peer: ${result}`;
+      if (looksLikeError(result))
+        return `Failed to enable WireGuard peer: ${redactSecrets(result)}`;
       return `WireGuard peer ${id} enabled successfully.`;
     },
   }),
@@ -737,7 +824,8 @@ export const wireguardTools: ToolModule = [
       const id = await resolvePeerId(a.peer_id, ctx);
       if (!id) return peerNotFound(a.peer_id);
       const result = await executeMikrotikCommand(`/interface wireguard peers disable ${id}`, ctx);
-      if (looksLikeError(result)) return `Failed to disable WireGuard peer: ${result}`;
+      if (looksLikeError(result))
+        return `Failed to disable WireGuard peer: ${redactSecrets(result)}`;
       return `WireGuard peer ${id} disabled successfully.`;
     },
   }),

@@ -3,6 +3,11 @@
   "title": "create_wireguard_interface",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy a stable .id with disabled=true and an unused listen_port. Omit private_key so the router generates a fresh key.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "vrf": {
       "type": "string",
       "minLength": 1

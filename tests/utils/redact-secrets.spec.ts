@@ -65,3 +65,13 @@ describe("redactSecrets", () => {
     expect(redactSecrets("no secrets here")).toBe("no secrets here");
   });
 });
+
+test("redacts WireGuard key assignments and detail output", () => {
+  expect(
+    redactSecrets(
+      'private-key=lab public-key=abc preshared-key="secret"\n  private-key: lab\npreshared-key: second',
+    ),
+  ).toBe(
+    'private-key="***" public-key=abc preshared-key="***"\n  private-key: ***\npreshared-key: ***',
+  );
+});

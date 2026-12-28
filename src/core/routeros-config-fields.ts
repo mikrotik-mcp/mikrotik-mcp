@@ -2748,6 +2748,13 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & Pick<Editor
       values:
         "action comment copy-from disabled dst-address dst-port group ipsec-protocols level peer place-before proposal protocol sa-dst-address sa-src-address src-address src-port template tunnel",
     },
+    "/interface/wireguard": {
+      values: "comment copy-from disabled listen-port mtu name private-key vrf",
+    },
+    "/interface/wireguard/peers": {
+      values:
+        "allowed-address client-address client-allowed-address client-dns client-endpoint client-keepalive client-listen-port client-mtu comment copy-from disabled endpoint-address endpoint-port interface name persistent-keepalive place-before preshared-key private-key public-key responder",
+    },
     "/interface/ovpn-client": {
       values:
         "add-default-route auth certificate cipher comment connect-to copy-from disabled disconnect-notify mac-address max-mtu mode name password port profile protocol route-nopull tls-version use-peer-dns user verify-server-certificate",

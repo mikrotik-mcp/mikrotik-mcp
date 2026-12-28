@@ -2498,3 +2498,80 @@ test("OSPF interface copies require a destination and explicit keyed authenticat
   expect(result).not.toContain("hidden");
   expect(command.mock.calls[1]?.[0]).toContain("auth-key=hidden copy-from=*A");
 });
+
+test("WireGuard interface copies regenerate the key and require a free port", async () => {
+  const input = { name: "wg2", copy_from: "*A", listen_port: 51821, disabled: true };
+  const copy = () => run("create_wireguard_interface", input);
+  expect(await run("create_wireguard_interface", { ...input, private_key: "fixture" })).toMatch(
+    /^Error/,
+  );
+  expect(command).not.toHaveBeenCalled();
+  expect(await copy()).toContain("port in use");
+  command
+    .mockClear()
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1");
+  expect(await copy()).toContain("verified *F");
+  expect(command.mock.calls[3]?.[0]).toContain('disabled=yes private-key="" copy-from=*A');
+});
+test("WireGuard peer copies refuse private-key sources and verify the requested public key", async () => {
+  const input = {
+    name: "fresh",
+    interface: "wg0",
+    copy_from: "*A",
+    disabled: true,
+    public_key: "new",
+    preshared_key: "replacement",
+    allowed_address: "192.0.2.3/32",
+  };
+  const copy = () => run("add_wireguard_peer", input);
+  command.mockResolvedValueOnce("0").mockResolvedValueOnce("0");
+  expect(await copy()).toContain("without a stored private key");
+  expect(command.mock.calls[1]?.[0]).toContain('.id=*A and private-key=""');
+  command
+    .mockClear()
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1");
+  expect(await copy()).toContain("verified *F");
+  expect(command.mock.calls[4]?.[0]).toContain("preshared-key=replacement");
+  expect(command.mock.calls[4]?.[0]).not.toContain("private-key=");
+  expect(command.mock.calls[5]?.[0]).toContain(
+    'interface=wg0 and public-key=new and private-key="" and disabled=yes',
+  );
+});
+test("WireGuard keeps key material out of failed writes and detail reads", async () => {
+  command.mockRejectedValueOnce(new Error("sensitive-value"));
+  const result = await run("create_wireguard_interface", {
+    name: "wg2",
+    private_key: "sensitive-value",
+  });
+  expect(result).toContain("unconfirmed");
+  expect(result).not.toContain("sensitive-value");
+  command.mockResolvedValueOnce(
+    'public-key=test private-key="sensitive-value" preshared-key=secret-value',
+  );
+  const details = await run("get_wireguard_interface", { name: "wg2" });
+  expect(details).toContain("public-key=test");
+  expect(details).not.toContain("-value");
+});
+test("WireGuard client port and keepalive reject overflow and quote non-bare values", async () => {
+  const tool = "update_wireguard_peer";
+  for (const fields of [
+    { client_listen_port: -1 },
+    { client_listen_port: 65536 },
+    { persistent_keepalive: "65536s" },
+  ])
+    expect(() => parse(tool, { peer_id: "*A", ...fields })).toThrow();
+  await run(tool, { peer_id: "*A", client_listen_port: 0, persistent_keepalive: "25 s" });
+  expect(issued()).toContain('persistent-keepalive="25 s"');
+  expect(issued()).toContain("client-listen-port=0");
+});
