@@ -4,6 +4,7 @@ import {
   rowEditFields,
   dedicatedUnset,
   editorFields,
+  dedicatedEditFields,
   globalSetFields,
   requiredOnCreate,
 } from "../src/core/routeros-config-fields";
@@ -218,15 +219,32 @@ test("rejects unapproved, conflicting, stale and incomplete unset requests", asy
 
 test("editor discovery only offers permitted properties and a confirmed noninteractive writer", async () => {
   for (const [menu, fields] of editorFields) {
-    const tool = rowEditFields[menu] ? "edit_routeros_item" : "configure_routeros_settings";
+    const dedicated = Object.hasOwn(dedicatedEditFields, menu);
+    const tool = dedicated
+      ? cliToolForQuery(`${menu}/set`)
+      : rowEditFields[menu]
+        ? "edit_routeros_item"
+        : "configure_routeros_settings";
     expect(cliToolForQuery(`${menu}/edit`), menu).toBe(tool);
     const info = JSON.parse(
       (await run("describe_routeros_fields", { menu, operation: "edit" })) as string,
     );
     expect(info.edit).toMatchObject({ menu, tool });
+    if (dedicated) {
+      const shape = moduleCatalog.flatMap((m) => m.tools).find((t) => t.name === tool)?.inputSchema;
+      expect(shape, menu).toBeDefined();
+      for (const field of info.fields) {
+        expect(cliToolForQuery(`${menu}/edit value-name=${field.name}`), menu).toBe(tool);
+        expect(Object.hasOwn(shape!, field.input_key), `${menu} ${field.name}`).toBe(true);
+      }
+    }
     expect(new Set(info.fields.map((f: { name: string }) => f.name)), menu).toEqual(fields);
   }
   for (const [menu, field] of [
+    ["/tool/e-mail", "password"],
+    ["/tool/romon", "secrets"],
+    ["/tool/sms", "sim-pin"],
+    ["/ip/cloud", "back-to-home-vpn"],
     ["/interface/gre6", "disabled"],
     ["/interface/ethernet", "cable-settings"],
     ["/ip/firewall/filter", "action"],
@@ -239,6 +257,44 @@ test("editor discovery only offers permitted properties and a confirmed noninter
       await run("describe_routeros_fields", { menu, field, operation: "edit", live: true }),
     ).toMatch(/^Error:/);
   }
+  expect(command).not.toHaveBeenCalled();
+});
+test("dedicated edit explains aliases and server requirements without widening generic write access", async () => {
+  const tool = moduleCatalog
+    .flatMap((m) => m.tools)
+    .find((t) => t.name === "describe_routeros_fields")!;
+  const input = { menu: "/ip/dns", operation: "edit", field: "use-doh-server" };
+  const fields = { doh_server: { type: "string", minLength: 1 } };
+  const tools = {
+    schema: (name: string) =>
+      name === "set_dns_servers" ? { properties: fields, required: ["device"] } : undefined,
+  } as ToolContext["tools"];
+  const data = JSON.parse(
+    (await tool.handler(z.object(tool.inputSchema!).parse(input) as never, {
+      ...ctx,
+      tools,
+    })) as string,
+  );
+  expect(data.edit).toMatchObject({
+    tool: "set_dns_servers",
+    available: true,
+    required: ["device"],
+  });
+  expect(data.fields).toEqual([
+    expect.objectContaining({
+      input_key: "doh_server",
+      input_schema: fields.doh_server,
+      type: "string",
+    }),
+  ]);
+  expect(await run("describe_routeros_fields", { ...input, operation: "set" })).toMatch(/^Error:/);
+  await expect(
+    run("configure_routeros_settings", {
+      menu: input.menu,
+      confirm_menu: input.menu,
+      properties: { "use-doh-server": "example" },
+    }),
+  ).rejects.toThrow();
   expect(command).not.toHaveBeenCalled();
 });
 test("edit completion checks a single value-name without invoking a terminal editor", async () => {

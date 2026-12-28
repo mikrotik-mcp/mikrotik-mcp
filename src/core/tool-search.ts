@@ -23,6 +23,7 @@ import {
   globalSetFields,
   supportsRowEdit,
   editorFields,
+  dedicatedEditFields,
 } from "./routeros-config-fields";
 import {
   serviceActions,
@@ -883,6 +884,7 @@ export function cliToolForQuery(query: string): string | undefined {
     if (!names) return;
     const field = q.match(/(?:^|\s)value-name=([^\s]*)/)?.[1];
     if (field !== undefined && !names.has(field)) return;
+    if (Object.hasOwn(dedicatedEditFields, menu)) return dedicatedOperations.get(`${menu}/set`);
     return Object.hasOwn(rowEditFields, menu)
       ? "edit_routeros_item"
       : "configure_routeros_settings";

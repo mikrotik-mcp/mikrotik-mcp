@@ -1515,6 +1515,115 @@ for (const [menu, unset] of Object.entries(dedicatedUnset))
   editable[menu] = { ...editable[menu], unset };
 export const rowEditFields: FieldMap = editable;
 
+// Only expose singleton edit completions with a matching dedicated setter input.
+// Keep these names out of globalSetFields so the dedicated policy and validation always apply.
+export const dedicatedEditFields: FieldMap = {
+  "/container/config": {
+    values: "layer-dir memory-high memory-max registry-url swap-max tmpdir username",
+  },
+  "/dude": { values: "data-directory enabled" },
+  "/interface/detect-internet": {
+    values:
+      "detect-interface-list internet-interface-list lan-interface-list request-interval wan-interface-list",
+  },
+  "/interface/l2tp-server/server": {
+    values:
+      "accept-proto-version accept-pseudowire-type allow-fast-path authentication caller-id-type default-profile enabled keepalive-timeout l2tpv3-circuit-id l2tpv3-cookie-length l2tpv3-digest-hash l2tpv3-ether-interface-list max-mru max-mtu max-sessions mrru one-session-per-host use-ipsec",
+  },
+  "/interface/pptp-server/server": {
+    values: "authentication default-profile enabled keepalive-timeout max-mru max-mtu mrru",
+  },
+  "/interface/sstp-server/server": {
+    values:
+      "authentication certificate ciphers default-profile enabled keepalive-timeout max-mru max-mtu mrru pfs port tls-version verify-client-certificate",
+  },
+  "/ip/cloud": { values: "ddns-enabled ddns-update-interval update-time vpn-prefer-relay-code" },
+  "/ip/cloud/advanced": { values: "use-local-address" },
+  "/ip/dns": {
+    values:
+      "address-list-extra-time allow-remote-requests cache-max-ttl cache-size doh-max-concurrent-queries doh-max-server-connections doh-timeout max-concurrent-queries max-concurrent-tcp-sessions max-udp-packet-size mdns-repeat-ifaces query-server-timeout query-total-timeout servers use-doh-server verify-doh-cert vrf",
+  },
+  "/ip/firewall/connection/tracking": {
+    values:
+      "enabled generic-timeout icmp-timeout liberal-tcp-tracking loose-tcp-tracking tcp-close-timeout tcp-close-wait-timeout tcp-established-timeout tcp-fin-wait-timeout tcp-last-ack-timeout tcp-max-retrans-timeout tcp-syn-received-timeout tcp-syn-sent-timeout tcp-time-wait-timeout tcp-unacked-timeout udp-stream-timeout udp-timeout",
+  },
+  "/ip/media/settings": { values: "thumbnails" },
+  "/ip/neighbor/discovery-settings": {
+    values:
+      "add-dns-entries add-dns-entries-suffix cdp-version discover-interface-list discover-interval dying-gasp lldp-mac-phy-config lldp-max-frame-size lldp-med lldp-med-net-policy-vlan lldp-vlan-info mode protocol",
+  },
+  "/ip/proxy": {
+    values:
+      "always-from-cache anonymous cache-administrator cache-hit-dscp cache-on-disk cache-path enabled max-cache-object-size max-cache-size max-client-connections max-fresh-time max-server-connections parent-proxy parent-proxy-port port serialize-connections src-address",
+  },
+  "/ip/settings": {
+    values:
+      "accept-redirects accept-source-route allow-fast-path arp-timeout icmp-errors-use-inbound-interface-address icmp-rate-limit icmp-rate-mask ip-forward ipv4-fragment-time ipv4-high-fragment-thresh ipv4-multipath-hash-policy max-neighbor-entries rp-filter secure-redirects send-redirects tcp-syncookies tcp-timestamps",
+  },
+  "/ip/smb": { values: "comment domain enabled interfaces" },
+  "/ip/ssh": {
+    values:
+      "forwarding-enabled host-key-size host-key-type known-hosts-trusted-subnets known-hosts-validation password-authentication publickey-authentication-options strong-crypto",
+  },
+  "/ip/traffic-flow": {
+    values:
+      "active-flow-timeout cache-entries enabled inactive-flow-timeout interfaces packet-sampling sampling-interval sampling-space",
+  },
+  "/ipv6/settings": {
+    values:
+      "accept-redirects accept-router-advertisements accept-router-advertisements-on allow-fast-path disable-ipv6 disable-link-local-address forward max-neighbor-entries min-neighbor-entries multipath-hash-policy soft-max-neighbor-entries stale-neighbor-detect-interval stale-neighbor-timeout",
+  },
+  "/mpls/settings": { values: "allow-fast-path dynamic-label-range propagate-ttl" },
+  "/ppp/aaa": {
+    values:
+      "accounting enable-ipv6-accounting interim-update use-circuit-id-in-nas-port-id use-radius",
+  },
+  "/radius/incoming": { values: "accept port vrf" },
+  "/routing/igmp-proxy": {
+    values: "last-member-query-interval query-interval query-response-interval robustness",
+  },
+  "/system/clock": { values: "date time time-zone-autodetect time-zone-name" },
+  "/system/gps": { values: "channel coordinate-format enabled init-channel port set-system-time" },
+  "/system/identity": { values: "name" },
+  "/system/leds/settings": { values: "all-leds-off" },
+  "/system/note": { values: "note show-at-cli-login show-at-login" },
+  "/system/ntp/client": { values: "enabled mode servers vrf" },
+  "/system/ntp/server": {
+    values:
+      "auth-key broadcast broadcast-addresses enabled local-clock-stratum manycast multicast use-local-clock vrf",
+  },
+  "/system/watchdog": {
+    values:
+      "auto-send-supout automatic-supout ping-start-after-boot ping-timeout send-email-from send-email-to send-smtp-server watch-address watchdog-timer",
+  },
+  "/tool/bandwidth-server": {
+    values:
+      "allocate-udp-ports-from allowed-addresses4 allowed-addresses6 authenticate enabled max-sessions",
+  },
+  "/tool/e-mail": { values: "certificate-verification from port server tls tls-version user vrf" },
+  "/tool/mac-server": { values: "allowed-interface-list" },
+  "/tool/mac-server/mac-winbox": { values: "allowed-interface-list" },
+  "/tool/mac-server/ping": { values: "enabled" },
+  "/tool/romon": { values: "enabled id" },
+  "/tool/sms": {
+    values:
+      "allowed-number channel polling port receive-enabled remove-sent-sms-after-send sms-storage",
+  },
+  "/tr069-client": {
+    values:
+      "acs-url check-certificate client-certificate connection-request-port connection-request-username enabled periodic-inform-enabled periodic-inform-interval provisioning-code username vrf",
+  },
+  "/user-manager": {
+    values:
+      "accounting-port authentication-port certificate enabled radsec-certificate require-message-auth use-profiles",
+  },
+  "/user/aaa": { values: "accounting default-group exclude-groups interim-update use-radius" },
+};
+
+export function editorInputName(menu: string, name: string) {
+  return menu === "/ip/dns" && name === "use-doh-server" ? "doh_server" : name.replaceAll("-", "_");
+}
+
 // 7.26rc4 edit value-name completion differs from set even on writable menus.
 const noEditor = new Set([
   "/interface/ethernet/switch/qos/port",
@@ -1527,7 +1636,11 @@ const noEditor = new Set([
   "/system/swos",
 ]);
 export const editorFields = new Map<string, ReadonlySet<string>>();
-for (const [menu, spec] of Object.entries({ ...globalSetFields, ...rowEditFields })) {
+for (const [menu, spec] of Object.entries({
+  ...globalSetFields,
+  ...rowEditFields,
+  ...dedicatedEditFields,
+})) {
   if (noEditor.has(menu)) continue;
   const names = new Set(
     [spec.values, spec.switches, spec.bare].flatMap((s) => s?.split(" ") ?? []),

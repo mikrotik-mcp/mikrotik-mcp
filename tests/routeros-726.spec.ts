@@ -1889,6 +1889,8 @@ test.each([
 });
 
 test.each([
+  ["/ip/dns/edit", "set_dns_servers", "value-name"],
+  ["/system/note/edit", "set_note", "value-name"],
   ["/interface/gre6/edit", "edit_routeros_item", "number"],
   ["/ip/socks/edit", "configure_routeros_settings", "value-name"],
   ["/interface/gre6/unset", "edit_routeros_item", "value-name"],

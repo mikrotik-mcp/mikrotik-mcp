@@ -6,8 +6,11 @@ import {
   dedicatedUnset,
   supportsRowEdit,
   editorFields,
+  dedicatedEditFields,
+  editorInputName,
   globalSetFields,
 } from "../core/routeros-config-fields";
+import { dedicatedOperations } from "../core/routeros-menus";
 import { verifyTunnelDscp } from "./ipv6-tunnels";
 import { TunnelDscp } from "./_interface-options";
 import type { ToolContext } from "../core/context";
@@ -868,9 +871,14 @@ export const routerConfigTools: ToolModule = [
     title: "Discover permitted RouterOS fields",
     annotations: READ,
     description:
-      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. Choose edit or unset to list allowed value-name entries. For edit, the response identifies the tool that can replace one property without opening the interactive editor. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. Choose edit or unset to list allowed value-name entries. For edit, the response identifies the tool that can replace one property without opening the interactive editor. For dedicated settings, input_key maps each CLI name to the tool argument. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
     inputSchema: {
-      menu: menuOf({ ...globalSetFields, ...rowAddFields, ...rowEditFields }),
+      menu: menuOf({
+        ...globalSetFields,
+        ...rowAddFields,
+        ...rowEditFields,
+        ...dedicatedEditFields,
+      }),
       operation: z.enum(["add", "set", "comment", "unset", "edit"]),
       field: z.string().optional(),
       live: z.boolean().default(false),
@@ -883,11 +891,17 @@ export const routerConfigTools: ToolModule = [
         if (supportsRowEdit(a.menu, "comment")) spec = { values: "comment" };
       } else if (a.operation === "unset") spec = rowEditFields[a.menu];
       else if (a.operation === "edit" && editorFields.has(a.menu))
-        spec = rowEditFields[a.menu] ?? globalSetFields[a.menu];
+        spec = rowEditFields[a.menu] ?? globalSetFields[a.menu] ?? dedicatedEditFields[a.menu];
       else if (a.operation === "set") spec = rowSetFields[a.menu] ?? globalSetFields[a.menu];
       if (!spec) return "Error: Unsupported menu and operation.";
       const { values, switches, unset } = fieldsOf(spec, a.operation === "add");
       const path = `${a.menu}/${a.operation}`;
+      const setter =
+        a.operation === "edit" && Object.hasOwn(dedicatedEditFields, a.menu)
+          ? dedicatedOperations.get(`${a.menu}/set`)
+          : undefined;
+      const schema = setter ? ctx.tools?.schema(setter) : undefined;
+      const inputs = schema?.properties as Record<string, { type?: string }> | undefined;
       const names = (a.operation === "unset" ? unset : [...values, ...switches]).filter(
         (k) =>
           (a.field === undefined || a.field === k) &&
@@ -960,8 +974,16 @@ export const routerConfigTools: ToolModule = [
       }
       return JSON.stringify({
         path,
-        edit:
-          a.operation === "edit"
+        edit: setter
+          ? {
+              tool: setter,
+              menu: a.menu,
+              required: schema?.required,
+              available: ctx.tools ? !!schema : undefined,
+              input:
+                "Use the dedicated tool with the listed input_key. Check its schema for required inputs. Do not send menu or properties.",
+            }
+          : a.operation === "edit"
             ? {
                 tool: rowEditFields[a.menu] ? "edit_routeros_item" : "configure_routeros_settings",
                 menu: a.menu,
@@ -976,11 +998,16 @@ export const routerConfigTools: ToolModule = [
         reference: a.reference ? "7.25 (since is earliest observed stable release)" : undefined,
         fields: names.map((name) => {
           const r = details.get(name);
+          const inputKey = setter ? editorInputName(a.menu, name) : undefined;
+          const inputSchema = inputKey ? inputs?.[inputKey] : undefined;
           const choice = a.operation === "unset" ? undefined : configChoices[a.menu]?.[name];
           return {
             name,
-            type:
-              a.operation === "comment" || a.operation === "unset"
+            input_key: inputKey,
+            input_schema: inputSchema,
+            type: setter
+              ? inputSchema?.type
+              : a.operation === "comment" || a.operation === "unset"
                 ? "string"
                 : switches.includes(name)
                   ? "boolean"
