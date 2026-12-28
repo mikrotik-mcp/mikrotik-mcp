@@ -29,6 +29,11 @@ const run = async (name: string, input: Record<string, unknown> = {}, context = 
 beforeEach(() => command.mockReset());
 
 function sample(menu: string, spec: FieldList) {
+  if (menu === "/iot/lora/servers")
+    return {
+      properties: { name: "lab", address: "server.test", protocol: "UDP" },
+      expected: "name=lab address=server.test protocol=UDP",
+    };
   const flag = spec.switches?.split(" ")[0];
   if (flag) return { properties: { [flag]: false }, expected: `${flag}=no` };
   const key = spec.values!.split(" ")[0]!;

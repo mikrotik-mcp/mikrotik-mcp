@@ -9,6 +9,7 @@ import {
   editorFields,
   dedicatedAddFields,
   creationCredentials,
+  editableCredentials,
   dedicatedEditFields,
   editorInputName,
   resetFields,
@@ -91,11 +92,11 @@ function fieldsOf(spec: FieldList, creating = false) {
   };
 }
 function preview(menu: string, spec: FieldList, creating = false) {
-  const inputs = creationCredentials[menu];
+  const inputs = (creating ? creationCredentials : editableCredentials)[menu];
   return JSON.stringify({
     menu,
     ...fieldsOf(spec, creating),
-    credential_inputs: creating && inputs ? Object.values(inputs) : undefined,
+    credential_inputs: inputs ? Object.values(inputs) : undefined,
     required_on_create_7_26: creating ? requiredOnCreate[menu]?.split(" ") : undefined,
     note: "Field names only. Check the target RouterOS version for required combinations and valid values. No command executed.",
   });
@@ -173,6 +174,9 @@ function matchSettings(check: Cmd, fields: Record<string, string | number | bool
     else if (field === "allow-flashfig" && value === true) check.raw("allow-flashfig!=no");
     else if (field === "wait" && value === false) check.raw("wait!=yes");
     else if (field === "extra-packages" && value === "") check.raw("!extra-packages");
+    // A LoRa server with certificate=none omits the certificate field on 7.25.3.
+    else if (field === "certificate" && value === "none")
+      check.raw("(!certificate or certificate=none)");
     else if (typeof value === "boolean") check.bool(field, value);
     else check.set(field, value);
   }
@@ -318,6 +322,14 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
       (v) => v.window === undefined || v.interval === undefined || v.window <= v.interval,
       "window cannot exceed interval.",
     ),
+  "/iot/lora/servers": z
+    .object({
+      port: numericField(portNumber()),
+      "up-port": numericField(portNumber()),
+      "down-port": numericField(portNumber()),
+      interval: integer(600, 4294967295),
+    })
+    .partial(),
   "/iot/lora": z.object({ "antenna-gain": integer(-128, 127) }).partial(),
   "/iot/lora/channels": z.object({ "freq-off": integer(-400000, 400000) }).partial(),
   "/ip/packing": z.object({ "aggregated-size": integer(20, 16384) }).partial(),
@@ -463,6 +475,28 @@ async function applyFields(
     } else
       return "Error: Property is unavailable for this menu. Omit properties to inspect accepted fields.";
   }
+  if (menu === "/iot/lora/servers") {
+    const udp = ["up-port", "down-port", "netid", "joineui"].some((key) => key in changes);
+    const station = ["ssl", "certificate", "port", "interval"].some((key) => key in changes);
+    if (udp && station) return "Error: Separate UDP fields from LNS and CUPS settings.";
+    if (udp || station) {
+      let protocol = changes.protocol;
+      if (row && protocol === undefined) {
+        const read = new Cmd("/iot lora servers get")
+          .set("number", row)
+          .set("value-name", "protocol");
+        protocol = (
+          await executeMikrotikCommand(new Cmd(":put").raw(`[${read.build()}]`).build(), ctx)
+        ).trim();
+      }
+      if (udp && protocol !== "UDP")
+        return "Error: up-port, down-port, netid and joineui require UDP.";
+      if (station && protocol !== "LNS" && protocol !== "CUPS")
+        return "Error: port, ssl and certificate require LNS or CUPS.";
+      if (changes.interval !== undefined && protocol !== "CUPS")
+        return "Error: interval requires CUPS.";
+    }
+  }
   if (menu === "/ip/proxy/access" && changes["action-data"] !== undefined) {
     const source = row ?? changes["copy-from"];
     if (changes.action === undefined && typeof source === "string") {
@@ -583,7 +617,26 @@ const resetInput = {
     .optional()
     .describe("Copy from the preview after reviewing all defaults and overrides."),
 };
+const rowCredentials = {
+  scep_challenge_password: z
+    .string()
+    .min(1)
+    .max(512)
+    .optional()
+    .describe(
+      "One-time registration authority challenge. Use a disabled row. For add, supply a template, server-url, name and disabled=true.",
+    ),
+  lora_auth_key: z
+    .string()
+    .min(1)
+    .max(4096)
+    .optional()
+    .describe(
+      "LoRa LNS or CUPS server key. Use ssl=true and import the trusted root certificate first.",
+    ),
+};
 const rowInput = {
+  ...rowCredentials,
   menu: menuOf(rowEditFields),
   unset: unsetFields,
   id: stableId.optional().describe("Stable .id, required for changes."),
@@ -668,22 +721,7 @@ const createInput = {
     .describe(
       "SIM PIN for serial PPP or LTE. Stage disabled and verify before enabling. Repeated wrong PINs can lock the SIM.",
     ),
-  scep_challenge_password: z
-    .string()
-    .min(1)
-    .max(512)
-    .optional()
-    .describe(
-      "One-time registration authority challenge. Supply a template, server-url, name and disabled=true.",
-    ),
-  lora_auth_key: z
-    .string()
-    .min(1)
-    .max(4096)
-    .optional()
-    .describe(
-      "LoRa LNS or CUPS server key. Use ssl=true and import the trusted root certificate first.",
-    ),
+  ...rowCredentials,
   ipsec_secret: z
     .string()
     .min(1)
@@ -1311,12 +1349,27 @@ export const routerConfigTools: ToolModule = [
     title: "Edit one existing RouterOS configuration row",
     annotations: DANGEROUS,
     description:
-      "Edit only selected properties of one row in a supported menu. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Excludes free-form scripts and credentials.",
+      "Edit only selected properties of one row in a supported menu. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Never include a credential in properties or the reason.",
     inputSchema: rowInput,
     async handler(input, ctx) {
-      const { menu, id, properties, unset, confirm_target } = z.object(rowInput).parse(input);
+      const {
+        menu,
+        id,
+        properties,
+        unset,
+        confirm_target,
+        scep_challenge_password,
+        lora_auth_key,
+      } = z.object(rowInput).parse(input);
+      const rotating = !!(scep_challenge_password || lora_auth_key);
+      if (
+        (scep_challenge_password && menu !== "/certificate/scep-server/ra") ||
+        (lora_auth_key && menu !== "/iot/lora/servers") ||
+        (rotating && unset)
+      )
+        return "Error: Supply credentials for the selected menu separately from unset.";
       const spec = rowEditFields[menu]!;
-      if (properties === undefined && !unset) return preview(menu, spec);
+      if (!rotating && properties === undefined && !unset) return preview(menu, spec);
       const changes = properties ?? {};
       if (!id || confirm_target !== `${menu} ${id}`)
         return "Error: Confirm the exact menu and row ID.";
@@ -1360,7 +1413,20 @@ export const routerConfigTools: ToolModule = [
         if (typeof range === "string" && netinstallRange.safeParse(range).success)
           changes["ip-range"] = netinstallIp(range);
       }
-      const problem = await applyFields(ctx, menu, cmd, spec, changes, unset, id);
+      if (scep_challenge_password) {
+        if (changes.disabled === false)
+          return "Error: Keep the registration authority disabled when replacing a challenge.";
+        cmd.set("challenge-password", scep_challenge_password);
+      }
+      if (lora_auth_key) {
+        if (changes.ssl === false || changes.protocol === "UDP")
+          return "Error: LoRa keys require TLS with LNS or CUPS.";
+        cmd.set("key", lora_auth_key);
+      }
+      const problem =
+        rotating && !Object.keys(changes).length
+          ? undefined
+          : await applyFields(ctx, menu, cmd, spec, changes, unset, id);
       if (problem) return problem;
       if (menu === "/system/logging/action") {
         const versionError = await loggingVersionError(ctx, { target: changes.target });
@@ -1385,7 +1451,19 @@ export const routerConfigTools: ToolModule = [
       const appNetworkChange =
         menu === "/app" &&
         Object.keys(changes).some((key) => key === "network" || key.startsWith("network-"));
-      if (appNetworkChange || netinstallChange) {
+      const rotationCheck = rotating
+        ? new Cmd(`${path} print count-only where`)
+            .set(".id", id)
+            .raw(
+              scep_challenge_password
+                ? "and disabled=yes"
+                : "and ssl=yes and (protocol=LNS or protocol=CUPS)",
+            )
+        : undefined;
+      if (rotationCheck) {
+        if ((await executeMikrotikCommand(rotationCheck.build(), ctx)).trim() !== "1")
+          return "Error: Expected a disabled SCEP registration authority or a TLS-enabled LoRa LNS or CUPS server.";
+      } else if (appNetworkChange || netinstallChange) {
         const disabled = new Cmd(`${path} print count-only where`)
           .set(".id", id)
           .raw("and disabled=yes");
@@ -1426,10 +1504,18 @@ export const routerConfigTools: ToolModule = [
       try {
         raw = await executeMikrotikCommand(cmd.build(), ctx);
       } catch (error) {
+        if (rotating) return "Error: Credential change unconfirmed. Verify state before retrying.";
         if (changes["will-message"] === undefined) throw error;
         return "Error: MQTT broker edit unconfirmed. Check the row before retrying.";
       }
       if (looksLikeError(raw)) return "Error: RouterOS rejected the edit.";
+      if (rotationCheck) {
+        matchSettings(rotationCheck, changes);
+        return (await executeMikrotikCommand(rotationCheck.build(), ctx).catch(() => "")).trim() ===
+          "1"
+          ? "Edit accepted. Row settings verified without reading the credential."
+          : "Error: Credential change unconfirmed. Verify state before retrying.";
+      }
       if (appNetworkChange || netinstallChange) {
         const check = new Cmd(`${path} print count-only where`)
           .set(".id", id)
@@ -1469,7 +1555,7 @@ export const routerConfigTools: ToolModule = [
     title: "Create a single RouterOS configuration row",
     annotations: DANGEROUS,
     description:
-      "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Scope active HotSpot walled garden rules with a match condition. When listed in the preview, copy-from and place-before take stable .id strings in properties. Supply a new name for named copies, a distinct /scep/ path for SCEP, a new sni for reverse proxies, a free port/channel pair for consoles and an unused mac-address for VPLS. Review inherited settings and enabled state before confirming. For Btrfs subvolumes supply fs and name. Use parent for a snapshot. For a transfer supply type, fs and a relative file path or SSH destination. Send takes send-subvolumes. Transfers start immediately. Copies require a local file, the same direction and a new path. MQTT subscription copies require broker and topic and clear on-message. Serial PPP copies require a port, start disabled and clear omitted passwords and PINs. L2TP Ethernet copies require a distinct MAC, connect-to and a replacement IPsec secret. HotSpot profile copies omit login/logout scripts and require a replacement for any MAC password. Stage Wi-Fi copies disabled where supported. For OSPF copies use disabled=true and supply the destination interface or virtual link neighbor. Copies can inherit secrets. Use only the separate credential inputs listed in the menu preview. Order is verified after insertion.",
+      "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Scope active HotSpot walled garden rules with a match condition. When listed in the preview, copy-from and place-before take stable .id strings in properties. Supply a new name for named copies, a distinct /scep/ path for SCEP, a new sni for reverse proxies, a free port/channel pair for consoles and an unused mac-address for VPLS. Review inherited settings and enabled state before confirming. For Btrfs subvolumes supply fs and name. Use parent for a snapshot. For a transfer supply type, fs and a relative file path or SSH destination. Send takes send-subvolumes. Transfers start immediately. Copies require a local file, the same direction and a new path. LoRa up-port, down-port, netid and joineui require UDP. Use port for LNS or CUPS and interval (600..4294967295 seconds) only for CUPS. LoRa server copies require the same protocol, a new name and address and a replacement key for LNS or CUPS. Supply the certificate again or it defaults to none. SCEP RA copies require a fresh challenge and a unique ra-path and start disabled. MQTT subscription copies require broker and topic and clear on-message. Serial PPP copies require a port, start disabled and clear omitted passwords and PINs. L2TP Ethernet copies require a distinct MAC, connect-to and a replacement IPsec secret. HotSpot profile copies omit login/logout scripts and require a replacement for any MAC password. Stage Wi-Fi copies disabled where supported. For OSPF copies use disabled=true and supply the destination interface or virtual link neighbor. Copies can inherit secrets. Use only the separate credential inputs listed in the menu preview. Order is verified after insertion.",
     inputSchema: createInput,
     async handler(input, ctx) {
       const {
@@ -1564,6 +1650,35 @@ export const routerConfigTools: ToolModule = [
       const before = changes["place-before"];
       if (source && spec.values?.split(" ").includes("name") && !String(changes.name ?? "").trim())
         return "Error: Supply a new name for the copy.";
+      if (menu === "/iot/lora/servers" && missingIdentity())
+        return "Error: Supply LoRa server name, address and protocol.";
+      if (
+        typeof source === "string" &&
+        (menu === "/iot/lora/servers" || menu === "/certificate/scep-server/ra")
+      ) {
+        const duplicate = new Cmd(`${path} print count-only where`).set("name", changes.name!);
+        if (menu === "/iot/lora/servers") {
+          if (changes.protocol !== "UDP") {
+            if (!lora_auth_key)
+              return "Error: Supply a replacement LoRa key and ssl=true for LNS or CUPS copies.";
+            if (changes.certificate === undefined) cmd.set("certificate", "none");
+          }
+          const check = new Cmd(`${path} print count-only where`)
+            .set(".id", source)
+            .raw("and")
+            .set("protocol", changes.protocol!);
+          if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+            return "Error: Select a LoRa source with the same protocol.";
+        } else {
+          const endpoint = changes["ra-path"];
+          if (!scep_challenge_password || typeof endpoint !== "string" || !endpoint.trim())
+            return "Error: Supply a fresh challenge, disabled=true and a distinct ra-path for a registration authority copy.";
+          duplicate.raw("or").set("ra-path", endpoint);
+          if (changes["on-smart-card"] === undefined) cmd.bool("on-smart-card", false);
+        }
+        if ((await executeMikrotikCommand(duplicate.build(), ctx)).trim() !== "0")
+          return "Error: Destination already exists or could not be verified.";
+      }
       if (menu === "/disk/btrfs/transfer") return addBtrfsTransfer(cmd, changes, ctx);
       if (menu === "/disk/btrfs/subvolume") {
         if (typeof changes.name !== "string" || !changes.name.trim())
@@ -1717,10 +1832,34 @@ export const routerConfigTools: ToolModule = [
       }
       if (before && Object.keys(changes).length === 1)
         return "Error: Supply properties or a copy source to insert.";
-      const result = addVerifiedRow(path, cmd, ctx, {
-        copy_from: typeof source === "string" ? source : undefined,
-        place_before: typeof before === "string" ? before : undefined,
-      });
+      const verifyTarget =
+        source && (menu === "/iot/lora/servers" || menu === "/certificate/scep-server/ra")
+          ? async (id: string) => {
+              const check = new Cmd(`${path} print count-only where`).set(".id", id);
+              const { "copy-from": _source, ...settings } = changes;
+              if (
+                menu === "/iot/lora/servers" &&
+                changes.protocol !== "UDP" &&
+                changes.certificate === undefined
+              )
+                settings.certificate = "none";
+              if (menu === "/certificate/scep-server/ra" && changes["on-smart-card"] === undefined)
+                settings["on-smart-card"] = false;
+              matchSettings(check, settings);
+              if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+                return "Error: Copied settings unconfirmed. Verify state before retrying.";
+            }
+          : undefined;
+      const result = addVerifiedRow(
+        path,
+        cmd,
+        ctx,
+        {
+          copy_from: typeof source === "string" ? source : undefined,
+          place_before: typeof before === "string" ? before : undefined,
+        },
+        verifyTarget,
+      );
       return wifi_passphrase ||
         wifi_eap_password ||
         ospf_auth_key ||
@@ -2412,7 +2551,12 @@ export const routerConfigTools: ToolModule = [
       const variant = nested
         ? inputs?.[section]?.oneOf?.find((v) => v.properties[tag]?.const === selector)
         : undefined;
-      const credentials = a.operation === "add" ? creationCredentials[a.menu] : undefined;
+      const credentials =
+        a.operation === "add"
+          ? creationCredentials[a.menu]
+          : a.operation === "set"
+            ? editableCredentials[a.menu]
+            : undefined;
       const names = (
         a.operation === "unset"
           ? unset

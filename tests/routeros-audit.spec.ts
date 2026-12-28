@@ -1716,6 +1716,15 @@ test("read_routeros_settings projects a public subset on both sides", async () =
   expect(issued()).not.toContain("icmp-reply-on-error");
 });
 
+test("LoRa server detail lists stable ids and masks both key formats", async () => {
+  command
+    .mockResolvedValueOnce("gw0")
+    .mockResolvedValueOnce('*A name=lab key="hidden-a"\n  key: hidden-b');
+  const result = await run("list_lora", {});
+  expect(issued()).toContain("/iot lora servers print detail show-ids");
+  expect(result).toContain("*A name=lab");
+  expect(result).not.toContain("hidden");
+});
 test("list_lora uses a single supported menu family", async () => {
   await run("list_lora", { include_traffic: true });
   expect(issued()).toContain("/iot lora traffic print");

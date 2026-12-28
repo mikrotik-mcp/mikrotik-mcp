@@ -2864,7 +2864,11 @@ function copyable(fields: FieldList): FieldList {
   return { ...fields, values: `${fields.values} copy-from` };
 }
 
-// These add-only inputs must stay outside properties and readable table fields.
+// Keep credentials outside generic properties and readable table fields.
+export const editableCredentials: Readonly<Record<string, Record<string, string>>> = {
+  "/certificate/scep-server/ra": { "challenge-password": "scep_challenge_password" },
+  "/iot/lora/servers": { key: "lora_auth_key" },
+};
 const stationCredentials = {
   "security.passphrase": "wifi_passphrase",
   "security.eap-password": "wifi_eap_password",
@@ -2882,8 +2886,7 @@ export const creationCredentials: Readonly<Record<string, Record<string, string>
   "/interface/ppp-client": { password: "ppp_password", pin: "sim_pin" },
   "/interface/l2tp-ether": { "ipsec-secret": "ipsec_secret" },
   "/interface/lte": { pin: "sim_pin" },
-  "/certificate/scep-server/ra": { "challenge-password": "scep_challenge_password" },
-  "/iot/lora/servers": { key: "lora_auth_key" },
+  ...editableCredentials,
 };
 
 export const rowAddFields: FieldMap = {
@@ -3018,7 +3021,7 @@ export const rowAddFields: FieldMap = {
     switches: "disable-pmkid eap-radius-accounting",
   },
   "/certificate/scep-server": copyable(rowSetFields["/certificate/scep-server"]!),
-  "/certificate/scep-server/ra": rowSetFields["/certificate/scep-server/ra"]!,
+  "/certificate/scep-server/ra": copyable(rowSetFields["/certificate/scep-server/ra"]!),
   "/disk/btrfs/subvolume": copyable(rowSetFields["/disk/btrfs/subvolume"]!),
   "/disk/btrfs/transfer": {
     values:
@@ -3201,10 +3204,7 @@ export const rowAddFields: FieldMap = {
   "/iot/bluetooth/whitelist": copyable(rowSetFields["/iot/bluetooth/whitelist"]!),
   "/iot/lora/joineui": copyable(rowSetFields["/iot/lora/joineui"]!),
   "/iot/lora/netid": copyable(rowSetFields["/iot/lora/netid"]!),
-  "/iot/lora/servers": {
-    values: "address certificate down-port interval joineui name netid port protocol up-port",
-    switches: "ssl",
-  },
+  "/iot/lora/servers": copyable(rowSetFields["/iot/lora/servers"]!),
   "/iot/mqtt/subscriptions": {
     values: "broker copy-from qos topic",
   },

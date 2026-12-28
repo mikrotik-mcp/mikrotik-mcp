@@ -232,7 +232,8 @@ export const iotTelemetryTools: ToolModule = [
         gateways = await executeMikrotikCommand(`${menu} print detail`, ctx);
       }
       if (commandUnsupported(gateways)) return gateways;
-      const servers = await executeMikrotikCommand(`${menu} servers print detail`, ctx);
+      const ids = menu === "/iot lora" && !(await isRouterOS6(ctx)) ? " show-ids" : "";
+      const servers = await executeMikrotikCommand(`${menu} servers print detail${ids}`, ctx);
       const parts = [
         `LORA GATEWAYS:\n\n${isEmpty(gateways) ? "(none)" : gateways}`,
         `LORA SERVERS:\n\n${isEmpty(servers) ? "(none)" : servers}`,
@@ -241,7 +242,7 @@ export const iotTelemetryTools: ToolModule = [
         const traffic = await executeMikrotikCommand(`${menu} traffic print`, ctx);
         parts.push(`LORA TRAFFIC:\n\n${isEmpty(traffic) ? "(none)" : traffic}`);
       }
-      return parts.join("\n\n");
+      return redactSecrets(parts.join("\n\n"));
     },
   }),
 

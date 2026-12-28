@@ -3,6 +3,18 @@
   "title": "edit_routeros_item",
   "type": "object",
   "properties": {
+    "scep_challenge_password": {
+      "description": "One-time registration authority challenge. Use a disabled row. For add, supply a template, server-url, name and disabled=true.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "lora_auth_key": {
+      "description": "LoRa LNS or CUPS server key. Use ssl=true and import the trusted root certificate first.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    },
     "menu": {
       "type": "string",
       "enum": [

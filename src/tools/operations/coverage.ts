@@ -31,6 +31,7 @@ import {
   editorFields,
   dedicatedAddFields,
   creationCredentials,
+  editableCredentials,
   dedicatedEditFields,
 } from "../../core/routeros-config-fields";
 export const pathName = z
@@ -331,7 +332,9 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
         spec.values,
         spec.switches,
         spec.bare,
-        op === "add" ? Object.keys(creationCredentials[menu] ?? {}).join(" ") : "",
+        Object.keys((op === "add" ? creationCredentials : editableCredentials)[menu] ?? {}).join(
+          " ",
+        ),
       ]
         .filter(Boolean)
         .join(" ")

@@ -392,6 +392,14 @@ test("generic add validates selectors and verifies the inserted position in each
     "/iot/mqtt/subscriptions": { broker: "lab", topic: "telemetry" },
     "/ip/reverse-proxy": { sni: "copy.example" },
     "/certificate/scep-server": { path: "/scep/copy" },
+    "/certificate/scep-server/ra": {
+      name: "ra2",
+      "server-url": "https://ca.example.test",
+      template: "client",
+      "ra-path": "/scep/new",
+      disabled: true,
+    },
+    "/iot/lora/servers": { name: "new", address: "server.test", protocol: "UDP" },
     "/system/console": { channel: 2, disabled: true },
     "/openflow": { name: "new-entry", "datapath-id": "2/02:00:00:00:00:02" },
     "/openflow/port": { "port-id": 2, interface: "ether2" },
@@ -422,7 +430,7 @@ test("generic add validates selectors and verifies the inserted position in each
     "/system/ntp/client/servers": { address: "192.0.2.156" },
   };
   for (const [field, total] of [
-    ["copy-from", 131],
+    ["copy-from", 133],
     ["place-before", 21],
   ] as const) {
     const menus = Object.entries(rowAddFields).filter(([, spec]) =>
@@ -443,6 +451,7 @@ test("generic add validates selectors and verifies the inserted position in each
           confirm_menu: menu,
           properties: { ...patch, [field]: id },
           ipsec_secret: menu === "/interface/l2tp-ether" ? "fixture" : undefined,
+          scep_challenge_password: menu === "/certificate/scep-server/ra" ? "fixture" : undefined,
         });
       const info = JSON.parse(
         z.string().parse(await run("describe_routeros_fields", { menu, operation: "add", field })),
@@ -454,16 +463,19 @@ test("generic add validates selectors and verifies the inserted position in each
         "/interface/vpls",
         "/ip/reverse-proxy",
         "/certificate/scep-server",
+        "/certificate/scep-server/ra",
         "/system/console",
       ].includes(menu);
       const checks =
-        menu === "/interface/l2tp-ether"
-          ? ["0", "0"]
-          : uniqueCheck
-            ? ["0"]
-            : menu === "/ip/hotspot/profile"
-              ? ["true"]
-              : [];
+        menu === "/iot/lora/servers"
+          ? ["1", "0"]
+          : menu === "/interface/l2tp-ether"
+            ? ["0", "0"]
+            : uniqueCheck
+              ? ["0"]
+              : menu === "/ip/hotspot/profile"
+                ? ["true"]
+                : [];
       for (const check of checks) command.mockResolvedValueOnce(check);
       command.mockResolvedValueOnce("0");
       expect(await create("*A")).toContain("missing");
@@ -478,7 +490,13 @@ test("generic add validates selectors and verifies the inserted position in each
       command
         .mockResolvedValueOnce("*F")
         .mockResolvedValueOnce("1")
-        .mockResolvedValueOnce(menu === "/disk/btrfs/transfer" ? "done" : "*F\n*A");
+        .mockResolvedValueOnce(
+          menu === "/disk/btrfs/transfer"
+            ? "done"
+            : menu === "/iot/lora/servers" || menu === "/certificate/scep-server/ra"
+              ? "1"
+              : "*F\n*A",
+        );
       const result = await create("*A");
       expect(
         command.mock.calls.find(([cmd]) => cmd.startsWith(":put [") && cmd.includes(" add "))?.[0],
@@ -1528,6 +1546,163 @@ test.each([
     expect(await run("add_routeros_item", args)).not.toContain(value);
   },
 );
+test.each([
+  ["/certificate/scep-server/ra", "scep_challenge_password", "challenge-password", "disabled=yes"],
+  ["/iot/lora/servers", "lora_auth_key", "key", "ssl=yes and (protocol=LNS or protocol=CUPS)"],
+])("rotate %s secrets without reading them back", async (menu, input, field, guard) => {
+  const edit = (extra = {}) =>
+    run("edit_routeros_item", {
+      menu,
+      id: "*A",
+      confirm_target: `${menu} *A`,
+      [input]: "private-test",
+      ...extra,
+    });
+  expect(
+    JSON.parse(z.string().parse(await run("edit_routeros_item", { menu }))).credential_inputs,
+  ).toContain(input);
+  expect(bindings(`${menu}/set`, [])[0]?.fields).toContain(field);
+  expect(
+    JSON.parse(
+      z.string().parse(await run("describe_routeros_fields", { menu, operation: "set", field })),
+    ).fields[0],
+  ).toMatchObject({ name: field, input_key: input, sensitive: true });
+  expect(await edit({ properties: { [field]: "secret" } })).toMatch(/^Error:/);
+  expect(
+    await edit({ properties: field === "key" ? { ssl: false } : { disabled: false } }),
+  ).toMatch(/^Error:/);
+  expect(await edit({ menu: "/ip/pool", confirm_target: "/ip/pool *A" })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await edit()).toContain("Expected a disabled");
+  expect(command).toHaveBeenCalledTimes(1);
+  command
+    .mockClear()
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1");
+  expect(await edit()).toContain("without reading");
+  expect(command.mock.calls[0]?.[0]).toContain(`where .id=*A and ${guard}`);
+  expect(command.mock.calls[1]?.[0]).toContain(`set numbers=*A ${field}=private-test`);
+  expect(command.mock.calls[2]?.[0]).toEqual(command.mock.calls[0]?.[0]);
+  command.mockResolvedValueOnce("1").mockRejectedValueOnce(new Error("private-test"));
+  expect(await edit()).toContain("Credential change unconfirmed");
+});
+test("LoRa settings depend on the effective server protocol", async () => {
+  const menu = "/iot/lora/servers";
+  const add = (extra = {}) =>
+    run("add_routeros_item", {
+      menu,
+      confirm_menu: menu,
+      properties: { name: "lab", address: "server.test", protocol: "UDP", ...extra },
+    });
+  for (const fields of [
+    { interval: 600 },
+    { protocol: "CUPS", interval: 599 },
+    { protocol: "CUPS", interval: 4294967296 },
+    { protocol: "LNS", port: 0 },
+    { port: 8800 },
+    { ssl: false },
+    { certificate: "none" },
+    { "up-port": 65536 },
+    { protocol: "LNS", interval: 600 },
+    { protocol: "CUPS", netid: "n" },
+    { protocol: "LNS", joineui: "test" },
+    { protocol: "CUPS", "down-port": 1700 },
+  ]) {
+    expect(await add(fields)).toMatch(/^Error:/);
+  }
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("*F");
+  expect(await add({ "up-port": 1700, "down-port": "1701", netid: "n", joineui: "j" })).toContain(
+    "verified",
+  );
+  const change = () =>
+    run("edit_routeros_item", {
+      menu,
+      id: "*A",
+      confirm_target: `${menu} *A`,
+      properties: { interval: 600 },
+    });
+  command.mockClear().mockResolvedValueOnce("LNS");
+  expect(await change()).toContain("requires CUPS");
+  expect(command.mock.calls[0]?.[0]).toContain("get number=*A value-name=protocol");
+  expect(command).toHaveBeenCalledTimes(1);
+  command
+    .mockResolvedValueOnce("CUPS")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1");
+  expect(await change()).toContain("accepted");
+  expect(command.mock.calls[3]?.[0]).toContain("set numbers=*A interval=600");
+  command.mockResolvedValueOnce("*F");
+  expect(await add({ protocol: "CUPS", interval: "4294967295", port: 65535 })).toContain(
+    "verified",
+  );
+});
+test("LoRa copies require a matching source protocol and replace server credentials", async () => {
+  const menu = "/iot/lora/servers",
+    properties = {
+      name: "new",
+      address: "server.test",
+      protocol: "LNS",
+      ssl: true,
+      "copy-from": "*C",
+    };
+  const add = (extra = {}) =>
+    run("add_routeros_item", { menu, confirm_menu: menu, properties, ...extra });
+  expect(await add()).toContain("replacement LoRa key");
+  expect(command).not.toHaveBeenCalled();
+  const auth = { lora_auth_key: "new-secret" };
+  command.mockResolvedValueOnce("0");
+  expect(await add(auth)).toContain("same protocol");
+  command
+    .mockClear()
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*F");
+  expect(await add(auth)).toContain("verified *F");
+  expect(command.mock.calls[0]?.[0]).toContain(".id=*C and protocol=LNS");
+  expect(command.mock.calls[3]?.[0]).toContain("key=new-secret");
+  expect(command.mock.calls[3]?.[0]).toContain("certificate=none copy-from=*C");
+  expect(command.mock.calls[5]?.[0]).toContain(".id=*F and name=new");
+  expect(command.mock.calls[5]?.[0]).toContain("(!certificate or certificate=none)");
+  expect(command.mock.calls[5]?.[0]).not.toContain("new-secret");
+});
+test("SCEP registration authority copies reserve a new path and stage a fresh challenge", async () => {
+  const menu = "/certificate/scep-server/ra",
+    properties = {
+      name: "ra2",
+      "server-url": "https://ca.example.test",
+      template: "client",
+      "ra-path": "/scep/new",
+      "copy-from": "*C",
+      disabled: true,
+    };
+  const add = (extra = {}) =>
+    run("add_routeros_item", { menu, confirm_menu: menu, properties, ...extra });
+  expect(await add()).toContain("fresh challenge");
+  const auth = { scep_challenge_password: "new-secret" };
+  expect(await add({ ...auth, properties: { ...properties, "ra-path": "" } })).toContain(
+    "distinct ra-path",
+  );
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1");
+  expect(await add(auth)).toContain("already exists");
+  expect(command.mock.calls[0]?.[0]).toContain("name=ra2 or ra-path=/scep/new");
+  command
+    .mockClear()
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0");
+  expect(await add(auth)).toContain("Copied settings unconfirmed");
+  expect(command.mock.calls[2]?.[0]).toContain("challenge-password=new-secret");
+  expect(command.mock.calls[2]?.[0]).toContain("on-smart-card=no copy-from=*C");
+  expect(command.mock.calls[4]?.[0]).not.toContain("new-secret");
+});
 test("SCEP registration authorities accept an explicit smart card switch", async () => {
   const menu = "/certificate/scep-server/ra";
   const properties = {

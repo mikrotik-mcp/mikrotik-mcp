@@ -28,7 +28,7 @@
       "pattern": "^[0-9]{4,8}$"
     },
     "scep_challenge_password": {
-      "description": "One-time registration authority challenge. Supply a template, server-url, name and disabled=true.",
+      "description": "One-time registration authority challenge. Use a disabled row. For add, supply a template, server-url, name and disabled=true.",
       "type": "string",
       "minLength": 1,
       "maxLength": 512
