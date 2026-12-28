@@ -333,11 +333,12 @@
               "type": "boolean"
             },
             "ip": {
+              "description": "Single IPv4 address, range or network CIDR. Omit for link-local addressing, even on copies.",
               "type": "string",
-              "maxLength": 31,
-              "description": "Address or IPv4 range for the selected MAC. Use the network address for CIDR."
+              "maxLength": 31
             },
             "version": {
+              "description": "Pin RouterOS 7, or omit to follow the server update channel, even on copies.",
               "type": "string",
               "pattern": "^7\\.\\d{1,3}(?:\\.\\d{1,3})?(?:(?:beta|rc)\\d{1,3})?$"
             },
@@ -394,7 +395,7 @@
               }
             }
           },
-          "required": ["menu", "interface", "mac", "ip", "version"],
+          "required": ["menu", "interface", "mac"],
           "additionalProperties": false
         }
       ]

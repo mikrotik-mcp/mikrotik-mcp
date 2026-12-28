@@ -346,7 +346,9 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
       "run_routeros_service_action",
       path === "/system/package/local-update/download-all"
         ? ["download-beta", "reboot-after-download"]
-        : [],
+        : path === "/tool/netinstall/devices/clear"
+          ? ["as-value"]
+          : [],
     );
   if (Object.hasOwn(snapshotCommands, path))
     add("diagnose_routeros_item", [

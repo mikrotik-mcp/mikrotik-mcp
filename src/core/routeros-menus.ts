@@ -937,6 +937,7 @@ export const removableMenus = [
   "/tool/calea",
   "/tool/netinstall",
   "/tool/netinstall/cache",
+  "/tool/netinstall/devices",
   "/tool/sms/inbox",
   "/tool/traffic-generator/packet-template",
   "/tool/traffic-generator/raw-packet-template",

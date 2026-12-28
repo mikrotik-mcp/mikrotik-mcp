@@ -3,6 +3,10 @@
   "title": "run_routeros_service_action",
   "type": "object",
   "properties": {
+    "as_value": {
+      "description": "Netinstall devices clear only. Return the verified remaining count as JSON.",
+      "type": "boolean"
+    },
     "download_beta": {
       "description": "Local download-all only. Include beta releases.",
       "type": "boolean"

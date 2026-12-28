@@ -1248,6 +1248,45 @@ test("Netinstall edits validate disabled rules, clear files as absent and cannot
   );
 });
 
+test("Netinstall stages link-local and channel defaults and resets inherited pins on copies", async () => {
+  const menu = "/tool/netinstall";
+  const stage = (copy_from?: string) =>
+    run("stage_routeros_service", {
+      confirm_menu: menu,
+      request: { menu, interface: "ether1", mac: "02:11:22:33:44:55", copy_from },
+    });
+  command.mockResolvedValueOnce("0").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(await stage()).toContain("verified");
+  expect(command.mock.calls[1][0]).not.toMatch(/version=|ip-range/);
+  expect(command.mock.calls[2][0]).toContain("and !ip-range and !version");
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("0");
+  expect(await stage("*B")).toContain("unconfirmed");
+  expect(command.mock.calls[5][0]).toContain('!ip-range version=""');
+  expect(command.mock.calls[6][0]).toContain("and !ip-range and !version");
+  expect(command.mock.calls[6][0]).toContain("and .id=*F");
+});
+
+test("Netinstall unset checks disabled state even without properties and verifies both defaults", async () => {
+  const menu = "/tool/netinstall";
+  const edit = (properties?: Record<string, unknown>, unset = ["ip-range"]) =>
+    run("edit_routeros_item", { menu, id: "*A", confirm_target: `${menu} *A`, properties, unset });
+  expect(await edit({ "ip-range": "192.0.2.3" })).toContain("Cannot set and unset");
+  expect(await edit(undefined, ["mac-address"])).toContain("cannot be unset");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0").mockResolvedValueOnce("0");
+  expect(await edit()).toContain("disabled");
+  expect(await edit({ disabled: true })).toContain("disabled");
+  expect(command.mock.calls.every(([c]) => c.endsWith("and disabled=yes"))).toBe(true);
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(await edit({ version: "" })).toContain("verified");
+  expect(command.mock.calls[3][0]).toBe('/tool netinstall set numbers=*A !ip-range version=""');
+  expect(command.mock.calls[4][0]).toContain("and disabled=yes and !version and !ip-range");
+});
+
 test("Netinstall copies a disabled, script-free rule and verifies sparse BOOTP defaults", async () => {
   const menu = "/tool/netinstall";
   const request = {

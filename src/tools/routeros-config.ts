@@ -324,7 +324,14 @@ function matchSettings(check: Cmd, fields: Record<string, string | number | bool
     else if (field === "wait" && value === false) check.raw("wait!=yes");
     else if (
       value === "" &&
-      ["extra-packages", "script-file", "mode-file", "branding-and-custom-packages"].includes(field)
+      [
+        "version",
+        "ip-range",
+        "extra-packages",
+        "script-file",
+        "mode-file",
+        "branding-and-custom-packages",
+      ].includes(field)
     )
       check.switch(field, false);
     // A LoRa server with certificate=none omits the certificate field on 7.25.3.
@@ -497,7 +504,7 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
   "/tool/netinstall": z
     .object({
       "auto-reboot": netinstallBoot,
-      version: netinstallVersion,
+      version: netinstallVersion.or(z.literal("")),
       "script-file": netinstallScript.or(z.literal("")),
       "mode-file": netinstallScript.or(z.literal("")),
       "branding-and-custom-packages": z
@@ -1935,8 +1942,14 @@ const stageServiceInput = {
         .boolean()
         .optional()
         .describe("Defaults to true. False permits repeated installations when enabled."),
-      ip: netinstallRange,
-      version: netinstallVersion,
+      ip: netinstallRange
+        .optional()
+        .describe(
+          "Single IPv4 address, range or network CIDR. Omit for link-local addressing, even on copies.",
+        ),
+      version: netinstallVersion
+        .optional()
+        .describe("Pin RouterOS 7, or omit to follow the server update channel, even on copies."),
       confirm_files: confirmFiles,
       script_file: netinstallScript
         .optional()
@@ -2295,7 +2308,7 @@ export const routerConfigTools: ToolModule = [
 
     title: "Edit one existing RouterOS configuration row",
     annotations: DANGEROUS,
-    description: `Edit only selected properties of one row in a supported menu. For DHCP lease-script, DHCPv6 binding-script or DHCPv6 client script, use a reviewed saved script name with confirm_scripts=true or an empty string to clear it. On disabled Netinstall rules use reviewed .rsc files or comma-separated .dpk/.npk paths with confirm_files=true. Set keep-old-configuration=false with scripts. Use an empty string to clear a file field. To disable a rule, send disabled=true alone. Use app_definition alone to replace the main service of a disabled custom /app created by prepare_routeros_app. Include the image, ordered non-secret environment, ports, volumes and required_devices in current and replacement. An empty array clears variables. Omitting service resources from replacement clears them. Edit extra_mounts separately with identical YAML and explicit current and replacement arrays. Use [] to detach all router directories before changing YAML. Use cmr_actions alone for script or HTTPS webhook changes on a disabled CMR alert. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys, Wi-Fi multi-passphrases, User Manager routers, static RoMON ports or RIP templates without a key chain. RIP template passwords travel unencrypted. Use secret alone for a disconnected TLS MQTT broker with auto-connect=no and a username, a non-default APN with PAP or CHAP and a username, or a non-default HotSpot profile with MAC login and mac-as-username. Supply secret alone for an NTP key, L2TP secret or local package source. These changes apply immediately. For disabled L2TP, SSTP or legacy PPTP clients with usernames, omit properties and supply ppp_password or (L2TP only) ipsec_secret. Keep L2TP IPsec on and FastPath off. Require both SSTP certificate checks. For disabled private read-only SNMPv3 rows supply authentication_password, encryption_password and both protocols in properties. You may include name, security=private and write-access=false. Use socks5_password separately on a disabled SOCKSify service with a username. Change RIP chain, key-id (0 to 254) or Wi-Fi passphrase group on disabled rows only. Enable separately. For non-default legacy wireless security profiles in dynamic-keys mode or shared CAPsMAN security or configuration profiles already set to WPA2-PSK, send wifi_passphrase alone. All users of that profile may disconnect. For Wi-Fi interface rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept (authentication=true on legacy wireless). For PPP dialing or credentials, L2TP Ethernet secrets and OSPF keys, select a disabled interface and supply disabled=true. For disabled remote serial rows supply port with channel, or protocol, ip-port, local-address and remote-addresses together. Use one peer (host@port for tcp-client). Only an empty log-file is supported. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason. ${rowScriptHelp}`,
+    description: `Edit only selected properties of one row in a supported menu. For DHCP lease-script, DHCPv6 binding-script or DHCPv6 client script, use a reviewed saved script name with confirm_scripts=true or an empty string to clear it. On disabled Netinstall rules use reviewed .rsc files or comma-separated .dpk/.npk paths with confirm_files=true. Set keep-old-configuration=false with scripts. Use an empty string to clear a file field or return version to the update channel. Use unset=["ip-range"] for link-local addressing. To disable a rule, send disabled=true alone. Use app_definition alone to replace the main service of a disabled custom /app created by prepare_routeros_app. Include the image, ordered non-secret environment, ports, volumes and required_devices in current and replacement. An empty array clears variables. Omitting service resources from replacement clears them. Edit extra_mounts separately with identical YAML and explicit current and replacement arrays. Use [] to detach all router directories before changing YAML. Use cmr_actions alone for script or HTTPS webhook changes on a disabled CMR alert. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys, Wi-Fi multi-passphrases, User Manager routers, static RoMON ports or RIP templates without a key chain. RIP template passwords travel unencrypted. Use secret alone for a disconnected TLS MQTT broker with auto-connect=no and a username, a non-default APN with PAP or CHAP and a username, or a non-default HotSpot profile with MAC login and mac-as-username. Supply secret alone for an NTP key, L2TP secret or local package source. These changes apply immediately. For disabled L2TP, SSTP or legacy PPTP clients with usernames, omit properties and supply ppp_password or (L2TP only) ipsec_secret. Keep L2TP IPsec on and FastPath off. Require both SSTP certificate checks. For disabled private read-only SNMPv3 rows supply authentication_password, encryption_password and both protocols in properties. You may include name, security=private and write-access=false. Use socks5_password separately on a disabled SOCKSify service with a username. Change RIP chain, key-id (0 to 254) or Wi-Fi passphrase group on disabled rows only. Enable separately. For non-default legacy wireless security profiles in dynamic-keys mode or shared CAPsMAN security or configuration profiles already set to WPA2-PSK, send wifi_passphrase alone. All users of that profile may disconnect. For Wi-Fi interface rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept (authentication=true on legacy wireless). For PPP dialing or credentials, L2TP Ethernet secrets and OSPF keys, select a disabled interface and supply disabled=true. For disabled remote serial rows supply port with channel, or protocol, ip-port, local-address and remote-addresses together. Use one peer (host@port for tcp-client). Only an empty log-file is supported. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason. ${rowScriptHelp}`,
     inputSchema: rowInput,
     async handler(input, ctx) {
       const args = z.object(rowInput).parse(input);
@@ -2375,9 +2388,13 @@ export const routerConfigTools: ToolModule = [
       const path = cli(menu);
       const cmd = new Cmd(`${path} set`).set("numbers", id);
       const netinstallChange =
-        menu === "/tool/netinstall" && Object.keys(changes).some((key) => key !== "comment");
+        menu === "/tool/netinstall" &&
+        (!!unset?.length || Object.keys(changes).some((key) => key !== "comment"));
       const disableRule =
-        netinstallChange && changes.disabled === true && Object.keys(changes).length === 1;
+        netinstallChange &&
+        !unset?.length &&
+        changes.disabled === true &&
+        Object.keys(changes).length === 1;
       if (netinstallChange) {
         if (changes.disabled === false)
           return "Error: Enable Netinstall separately after reviewing the rule.";
@@ -2682,6 +2699,7 @@ export const routerConfigTools: ToolModule = [
           .set(".id", id)
           .raw(changes.disabled === undefined ? "and disabled=yes" : undefined);
         matchSettings(check, changes);
+        if (netinstallChange && unset?.includes("ip-range")) check.raw("and !ip-range");
         const label = netinstallChange ? "Netinstall rule" : "app network settings";
         if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
           return `Error: ${label} unconfirmed. Verify the row before enabling.`;
@@ -3405,7 +3423,7 @@ export const routerConfigTools: ToolModule = [
     title: "Prepare a disabled service entry for review",
     annotations: DANGEROUS,
     description:
-      "Add one disabled file sync download or upload, TCP, UDP or RFC 2217 serial service restricted to one peer (ip_port or tcp_port), read-only private SNMPv3 community for one manager, or Netinstall rule bound to an exact interface and MAC. Check the target service, path, authentication and local access policies separately before enabling anything. The rule defaults to a single installation with no automatic reboot. Staging does not start synchronization, activate a listener or install anything.",
+      "Add one disabled file sync download or upload, TCP, UDP or RFC 2217 serial service restricted to one peer (ip_port or tcp_port), read-only private SNMPv3 community for one manager, or Netinstall rule bound to an exact interface and MAC. Check the target service, path, authentication and local access policies separately before enabling anything. The rule defaults to a single installation with no automatic reboot. Omitted ip and version select link-local addressing and the update channel, including on copies. Review inherited extra packages and BOOTP settings before enabling. Staging does not start synchronization, activate a listener or install anything.",
     inputSchema: stageServiceInput,
     async handler(input, ctx) {
       const { request: r, confirm_menu } = z.object(stageServiceInput).parse(input);
@@ -3583,15 +3601,15 @@ export const routerConfigTools: ToolModule = [
               if ((await executeMikrotikCommand(source.build(), ctx)).trim() !== "1")
                 return "Error: Expected one disabled Netinstall source without scripts or custom packages.";
             }
-            const ip = netinstallIp(r.ip);
+            const ip = r.ip === undefined ? undefined : netinstallIp(r.ip);
             check.set("mac-address", r.mac);
             if (r.extra_packages)
               verify.raw("and").set("extra-packages", r.extra_packages.join(","));
             cmd
               .set("interface", r.interface)
               .set("mac-address", r.mac)
-              .set("ip-range", ip)
-              .set("version", r.version)
+              .opt("ip-range", ip)
+              .opt("version", r.version)
               .opt("extra-packages", r.extra_packages?.join(","))
               .opt("comment", r.comment)
               .set("auto-reboot", r.auto_reboot ?? "none")
@@ -3606,10 +3624,13 @@ export const routerConfigTools: ToolModule = [
                 r.apply_default_configuration ?? (r.copy_from ? false : undefined),
               )
               .bool("remove-branding", r.remove_branding ?? (r.copy_from ? false : undefined));
+            // copy-from inherits both values. Explicitly restore the same defaults as a fresh rule.
+            if (r.copy_from && !ip) cmd.switch("ip-range", false);
+            if (r.copy_from && !r.version) cmd.set("version", "");
             matchSettings(verify, {
               interface: r.interface,
-              "ip-range": ip,
-              version: r.version,
+              "ip-range": ip ?? "",
+              version: r.version ?? "",
               "auto-reboot": r.auto_reboot ?? "none",
               "install-once": r.install_once ?? true,
               "keep-old-configuration": keep,

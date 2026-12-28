@@ -122,7 +122,7 @@ const removalInput = {
     .min(1)
     .max(240)
     .describe(
-      "Repeat the slash-separated menu and ID separated by one space after confirming the router and row. For /task also append task-id from the same fresh row, for example /task *0 task-id=12.",
+      "Repeat the slash-separated menu and ID separated by one space after confirming the router and row. For /task also append task-id from the same fresh row, for example /task *0 task-id=12. For /tool/netinstall/devices append the MAC from the reviewed BOOTP record. Check install-once rules before forgetting a device.",
     ),
 };
 
@@ -217,6 +217,10 @@ async function cleanAbandonedProcess(
 }
 
 const serviceActionInput = {
+  as_value: z
+    .boolean()
+    .optional()
+    .describe("Netinstall devices clear only. Return the verified remaining count as JSON."),
   download_beta: z.boolean().optional().describe("Local download-all only. Include beta releases."),
   reboot_after_download: z
     .boolean()
@@ -1153,9 +1157,26 @@ export const itemTools: ToolModule = [
     async handler(input, ctx) {
       const { menu, id, confirm_target } = z.object(removalInput).parse(input);
       if (menu === "/task") return changeTask("remove", id, confirm_target, ctx);
+      const path = cliMenu(menu);
+      if (menu === "/tool/netinstall/devices") {
+        const mac = confirm_target.split(" ")[2];
+        if (!mac || !z.mac().safeParse(mac).success || confirm_target !== `${menu} ${id} ${mac}`)
+          return "Error: Confirm the Netinstall devices menu, ID and current MAC separated by spaces.";
+        // BOOTP records can change between requests. Match both selectors in the removal command.
+        const match = new Cmd(`${path} find where`)
+          .set(".id", id)
+          .raw("and")
+          .set("mac-address", mac);
+        const forget = new Cmd(
+          `:local hits [${match.build()}]; :if ([:len $hits]=1) do={ ${path} remove numbers=$hits; :put "removed" }`,
+        );
+        const reply = await executeMikrotikCommand(forget.build(), ctx).catch(() => "");
+        if (reply.trim() !== "removed" || (await countById(path, id, ctx).catch(() => null)) !== 0)
+          return "Error: Netinstall record removal unconfirmed. Refresh the device list before retrying.";
+        return "Removal verified. Check install-once rules before the next Etherboot request.";
+      }
       if (confirm_target !== `${menu} ${id}`)
         return "Error: Confirm the exact menu and ID before removal.";
-      const path = cliMenu(menu);
       if ((await countById(path, id, ctx, removalFilters[menu])) !== 1)
         return "Error: Expected one accessible, removable row. Refresh the table.";
       const result = await executeMikrotikCommand(
@@ -1204,17 +1225,22 @@ export const itemTools: ToolModule = [
       "Run one fixed global operation for EasyMesh pairing, switch QoS counters, CMR, app certificates, application traffic counters, fan detection, package sources, NTP, tracing, CRLs, MPLS, DNS, routing, proxy, TR-069, Dude database vacuum, User Manager, Netinstall or IoT (including Wiliot). Local package downloads default to stable releases without a reboot. No filters. Clear, flush and reset can discard all entries or settings. Tracing may collect sensitive diagnostics until stopped. Review service impact and backup first. Omit confirm_action for preview.",
     inputSchema: serviceActionInput,
     async handler(input, ctx) {
-      const { action, confirm_action, download_beta, reboot_after_download } = z
+      const { action, confirm_action, download_beta, reboot_after_download, as_value } = z
         .object(serviceActionInput)
         .parse(input);
+      const clearDevices = action === "/tool/netinstall/devices/clear";
+      if (!clearDevices && as_value !== undefined)
+        return "Error: as_value applies only to Netinstall devices clear.";
       const download = action === "/system/package/local-update/download-all";
       if (!download && (download_beta !== undefined || reboot_after_download !== undefined))
         return "Error: Package download options apply only to local-update/download-all.";
       const target = reboot_after_download ? `${action} reboot` : action;
+      if (clearDevices && confirm_action === undefined)
+        return `Preview only. This clears every Netinstall BOOTP record. Check install-once rules and pending installations before confirming ${action}.`;
       if (confirm_action === undefined)
         return `Preview only. ${action} applies to the whole service on the selected device. Settings or records may be lost. Verify backups, scope and maintenance window before confirming.${download ? ` Include beta = ${download_beta ?? false}. Reboot = ${reboot_after_download ?? false}. Set confirm_action to "${target}".` : ""}`;
       if (confirm_action !== target) return `Error: Repeat the exact target "${target}".`;
-      const cmd = new Cmd(cliMenu(action));
+      const cmd = new Cmd(cliMenu(action)).raw(as_value ? "as-value" : undefined);
       if (download)
         cmd
           .bool("download-beta", download_beta ?? false)
@@ -1224,6 +1250,17 @@ export const itemTools: ToolModule = [
       });
       if (looksLikeError(raw))
         return "Error: RouterOS rejected the service operation. Verify device support and permissions.";
+      if (clearDevices) {
+        const count = await executeMikrotikCommand(
+          "/tool netinstall devices print count-only",
+          ctx,
+        ).catch(() => "");
+        if (count.trim() !== "0")
+          return "Error: Netinstall list is not confirmed empty. Check for new BOOTP requests before retrying.";
+        return as_value
+          ? JSON.stringify({ remaining: 0 })
+          : "Request accepted. Netinstall device list verified empty.";
+      }
       return `Request accepted for ${action}. Verify service status before retrying.${action === "/system/rtrace/start" ? " Stop tracing with /system/rtrace/stop as soon as the diagnostic window ends." : ""}`;
     },
   }),

@@ -134,7 +134,7 @@ test.each(Object.keys(guardedRemovals))(
 
 test("every supported removal uses a single ID and verifies absence on the same menu", async () => {
   for (const menu of removableMenus) {
-    if (menu === "/task") continue; // Interactive task verification below.
+    if (menu === "/task" || menu === "/tool/netinstall/devices") continue; // These require a second identity below.
     command.mockClear();
     const path = `/${menu.slice(1).replaceAll("/", " ")}`;
     expect(cliToolForQuery(`${path} remove`)).toBe("remove_routeros_item");
@@ -287,6 +287,64 @@ test("item maintenance rejects changed targets, unknown paths and stale rows", a
   expect(command).toHaveBeenCalledTimes(1);
 });
 
+test("Netinstall removes one BOOTP record by both MAC and stable ID and checks absence", async () => {
+  const menu = "/tool/netinstall/devices",
+    mac = "02:00:00:00:01:AF";
+  expect(cliToolForQuery(`${menu}/remove`)).toBe("remove_routeros_item");
+  const submit = (confirm_target: string) =>
+    run("remove_routeros_item", { menu, id: "*A", confirm_target });
+  const target = `${menu} *A ${mac}`;
+  for (const invalid of [
+    `${menu} *A`,
+    `${target};:put`,
+    target.replace("*A", "*B"),
+    `${target} extra`,
+  ])
+    expect(await submit(invalid)).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("removed")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("removed")
+    .mockResolvedValueOnce("0");
+  expect(await submit(target)).toContain("unconfirmed");
+  expect(command).toHaveBeenCalledTimes(1);
+  expect(command.mock.calls[0]![0]).toContain(`find where .id=*A and mac-address=${mac}]`);
+  expect(command.mock.calls[0]![0]).toContain(
+    "[:len $hits]=1) do={ /tool netinstall devices remove numbers=$hits",
+  );
+  expect(await submit(target)).toContain("unconfirmed");
+  expect(await submit(target)).toContain("Removal verified");
+  expect(command.mock.calls.at(-1)![0]).toBe(
+    "/tool netinstall devices print count-only where .id=*A",
+  );
+});
+test("Netinstall clear as-value checks for new requests and never forwards device output", async () => {
+  const action = "/tool/netinstall/devices/clear";
+  const clear = () =>
+    run("run_routeros_service_action", { action, confirm_action: action, as_value: true });
+  expect(await run("run_routeros_service_action", { action, as_value: true })).toContain(
+    "install-once",
+  );
+  expect(
+    await run("run_routeros_service_action", {
+      action: "/system/package/local-update/download-all",
+      as_value: true,
+    }),
+  ).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("ignored")
+    .mockResolvedValueOnce("2")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("0");
+  expect(await clear()).toContain("new BOOTP");
+  expect(command.mock.calls[0]![0]).toBe("/tool netinstall devices clear as-value");
+  expect(command.mock.calls[1]![0]).toBe("/tool netinstall devices print count-only");
+  expect(await clear()).toBe('{"remaining":0}');
+});
+
 test("global service operations require a matching preview path and never forward output", async () => {
   for (const action of serviceActions) {
     expect(cliToolForQuery(action)).toBe("run_routeros_service_action");
@@ -297,6 +355,7 @@ test("global service operations require a matching preview path and never forwar
     );
     expect(command).not.toHaveBeenCalled();
     command.mockResolvedValueOnce("private-info");
+    if (action === "/tool/netinstall/devices/clear") command.mockResolvedValueOnce("0");
     const result = await run("run_routeros_service_action", { action, confirm_action: action });
     expect(result).toContain("accepted");
     expect(result).not.toContain("private-info");
