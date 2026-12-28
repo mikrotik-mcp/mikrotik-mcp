@@ -3,6 +3,11 @@
   "title": "manage_switch_host",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy a static host. Set mirror, copy_to_cpu, redirect_to_cpu and drop to false. Takes effect immediately.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "switch": {
       "type": "string",
       "minLength": 1

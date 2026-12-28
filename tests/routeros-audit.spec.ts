@@ -2404,3 +2404,97 @@ test("Netwatch rejects unsupported 7.26 options before sending a command to 7.25
   }
   expect(command).not.toHaveBeenCalled();
 });
+
+test("static switch host copies cannot inherit forwarding actions", async () => {
+  const args = {
+    action: "add",
+    confirm: true,
+    ...ruleBase,
+    mac_address: "02:11:22:33:44:55",
+    copy_from: "*A",
+  };
+  expect(await run("manage_switch_host", args)).toContain("Explicitly");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  expect(
+    await run("manage_switch_host", {
+      ...args,
+      mirror: false,
+      drop: false,
+      redirect_to_cpu: false,
+      copy_to_cpu: false,
+    }),
+  ).toContain("accepted");
+  expect(command.mock.calls[0]?.[0]).toContain(".id=*A and dynamic=no");
+  for (const part of [
+    "copy-from=*A",
+    "mirror=no",
+    "drop=no",
+    "copy-to-cpu=no",
+    "redirect-to-cpu=no",
+  ])
+    expect(command.mock.calls[1]?.[0]).toContain(part);
+});
+
+test("copy switch ACLs only from static rules on the selected chip and stage disabled", async () => {
+  const args = { ...ruleBase, copy_from: "*A" };
+  expect(await run("add_switch_rule", args)).toContain("disabled=true");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await run("add_switch_rule", { ...args, disabled: true })).toContain("static source");
+  expect(command.mock.calls[0]?.[0]).toContain(".id=*A and !dynamic and switch=switch1");
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce(ruleDetails)
+    .mockResolvedValueOnce("*F");
+  expect(await run("add_switch_rule", { ...args, disabled: true })).toContain(
+    "created successfully",
+  );
+  expect(command.mock.calls[2]?.[0]).toContain("disabled=yes copy-from=*A");
+});
+
+test("protect OSPF credentials in structured events, partial JSON and write failures", async () => {
+  const data = { auth_key: "hidden", "auth-key": "hidden", args: { ospf_auth_key: "hidden" } };
+  expect(JSON.stringify(redact(data))).not.toContain("hidden");
+  expect(redactAuditText('{"ospf_auth_key":"hidden"')).not.toContain("hidden");
+  command.mockRejectedValueOnce(new Error("hidden"));
+  const result = await run("add_ospf_interface_template", {
+    area: "edge",
+    auth: "sha256",
+    auth_id: 2,
+    auth_key: "hidden",
+    disabled: true,
+  });
+  expect(result).toMatch(/^Error:/);
+  expect(result).not.toContain("hidden");
+});
+
+test("OSPF interface copies require a destination and explicit keyed authentication for new credentials", async () => {
+  const menu = "/routing/ospf/interface";
+  const args = { menu, confirm_menu: menu, ospf_auth_key: "hidden" };
+  const props = {
+    "copy-from": "*A",
+    type: "virtual-link",
+    disabled: true,
+    auth: "sha256",
+    "auth-id": 5,
+    "vlink-neighbor-id": "192.0.2.1",
+  };
+  for (const patch of [
+    { disabled: false },
+    { "vlink-neighbor-id": "invalid" },
+    { auth: "simple" },
+    { "auth-id": 256 },
+  ]) {
+    expect(await run("add_routeros_item", { ...args, properties: { ...props, ...patch } })).toMatch(
+      /^Error:/,
+    );
+  }
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  const result = await run("add_routeros_item", { ...args, properties: props });
+  expect(result).toContain("verified *F");
+  expect(result).not.toContain("hidden");
+  expect(command.mock.calls[1]?.[0]).toContain("auth-key=hidden copy-from=*A");
+});

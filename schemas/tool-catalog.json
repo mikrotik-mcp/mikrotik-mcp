@@ -12134,7 +12134,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Scope active HotSpot walled garden rules with a match condition. When listed in the preview, copy-from and place-before take stable .id strings in properties. Supply a new name for named copies, a distinct /scep/ path for SCEP, a new sni for reverse proxies, a free port/channel pair for consoles and an unused mac-address for VPLS. Review inherited settings and enabled state before confirming. For Btrfs supply fs and name. To snapshot content, use parent. A copy duplicates settings. Stage Wi-Fi copies disabled where supported. Copies can inherit secrets. Use only the separate credential inputs listed in the menu preview. Order is verified after insertion.",
+      "description": "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Scope active HotSpot walled garden rules with a match condition. When listed in the preview, copy-from and place-before take stable .id strings in properties. Supply a new name for named copies, a distinct /scep/ path for SCEP, a new sni for reverse proxies, a free port/channel pair for consoles and an unused mac-address for VPLS. Review inherited settings and enabled state before confirming. For Btrfs supply fs and name. To snapshot content, use parent. A copy duplicates settings. Stage Wi-Fi copies disabled where supported. For OSPF copies use disabled=true and supply the destination interface or virtual link neighbor. Copies can inherit secrets. Use only the separate credential inputs listed in the menu preview. Order is verified after insertion.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -12151,6 +12151,12 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 512
+          },
+          "ospf_auth_key": {
+            "description": "OSPF interface authentication key. Supply auth=sha256, sha384 or sha512, auth-id and disabled=true. Use a trusted client.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
           },
           "menu": {
             "type": "string",
@@ -24535,6 +24541,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a static rule from the same switch. Set disabled=true and review inherited actions before enabling.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "place_before": {
             "description": "Insert before this stable .id and check the resulting order.",
             "type": "string",
@@ -25006,6 +25017,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a static host. Set mirror, copy_to_cpu, redirect_to_cpu and drop to false. Takes effect immediately.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "switch": {
             "type": "string",
             "minLength": 1

@@ -3,6 +3,11 @@
   "title": "add_switch_rule",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy a static rule from the same switch. Set disabled=true and review inherited actions before enabling.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "place_before": {
       "description": "Insert before this stable .id and check the resulting order.",
       "type": "string",

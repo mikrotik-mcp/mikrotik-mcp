@@ -528,11 +528,11 @@ export const routingOspfTools: ToolModule = [
         .opt("comment", a.comment);
       cmd.switch("passive", a.passive);
       cmd.bool("disabled", a.disabled);
-      if (a.copy_from) {
+      if (a.copy_from || a.auth_key !== undefined) {
         try {
           return await addVerifiedRow("/routing ospf interface-template", cmd, ctx, a);
         } catch {
-          return "Error: Could not verify the OSPF copy. Inspect the table before retrying.";
+          return "Error: Could not verify the OSPF template. Inspect the table before retrying.";
         }
       }
       cmd.opt("place-before", a.place_before);

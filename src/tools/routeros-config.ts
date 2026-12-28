@@ -69,7 +69,7 @@ const stableId = z.string().regex(/^\*[0-9A-Fa-f]+$/);
 const properties = z
   .record(
     z.string().regex(/^(?:[a-z0-9][a-z0-9.-]*|rates-a\/g)$/),
-    z.union([z.string().max(4096), z.number().finite(), z.boolean()]),
+    z.union([z.string().max(4096), z.number(), z.boolean()]),
   )
   .optional()
   .describe(
@@ -109,11 +109,13 @@ function preview(menu: string, spec: FieldList, creating = false) {
     menu,
     ...fieldsOf(spec, creating),
     credential_inputs:
-      creating && wifiPskFields[menu]
-        ? modernWifiMenus.has(menu)
-          ? ["wifi_passphrase", "wifi_eap_password"]
-          : ["wifi_passphrase"]
-        : undefined,
+      creating && menu === "/routing/ospf/interface"
+        ? ["ospf_auth_key"]
+        : creating && wifiPskFields[menu]
+          ? modernWifiMenus.has(menu)
+            ? ["wifi_passphrase", "wifi_eap_password"]
+            : ["wifi_passphrase"]
+          : undefined,
     required_on_create_7_26: creating ? requiredOnCreate[menu]?.split(" ") : undefined,
     note: "Field names only. Check the target RouterOS version for required combinations and valid values. No command executed.",
   });
@@ -673,6 +675,14 @@ async function commentRow(path: string, id: string, value: string, ctx: ToolCont
 
 const createInput = {
   ...wifiCredentials,
+  ospf_auth_key: z
+    .string()
+    .min(1)
+    .max(255)
+    .optional()
+    .describe(
+      "OSPF interface authentication key. Supply auth=sha256, sha384 or sha512, auth-id and disabled=true. Use a trusted client.",
+    ),
   menu: menuOf(rowAddFields),
   properties,
   confirm_menu: z.string().optional().describe("Repeat the selected menu to confirm creation."),
@@ -1341,7 +1351,7 @@ export const routerConfigTools: ToolModule = [
     title: "Create a single RouterOS configuration row",
     annotations: DANGEROUS,
     description:
-      "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Scope active HotSpot walled garden rules with a match condition. When listed in the preview, copy-from and place-before take stable .id strings in properties. Supply a new name for named copies, a distinct /scep/ path for SCEP, a new sni for reverse proxies, a free port/channel pair for consoles and an unused mac-address for VPLS. Review inherited settings and enabled state before confirming. For Btrfs supply fs and name. To snapshot content, use parent. A copy duplicates settings. Stage Wi-Fi copies disabled where supported. Copies can inherit secrets. Use only the separate credential inputs listed in the menu preview. Order is verified after insertion.",
+      "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Scope active HotSpot walled garden rules with a match condition. When listed in the preview, copy-from and place-before take stable .id strings in properties. Supply a new name for named copies, a distinct /scep/ path for SCEP, a new sni for reverse proxies, a free port/channel pair for consoles and an unused mac-address for VPLS. Review inherited settings and enabled state before confirming. For Btrfs supply fs and name. To snapshot content, use parent. A copy duplicates settings. Stage Wi-Fi copies disabled where supported. For OSPF copies use disabled=true and supply the destination interface or virtual link neighbor. Copies can inherit secrets. Use only the separate credential inputs listed in the menu preview. Order is verified after insertion.",
     inputSchema: createInput,
     async handler(input, ctx) {
       const {
@@ -1350,6 +1360,7 @@ export const routerConfigTools: ToolModule = [
         confirm_menu,
         wifi_passphrase,
         wifi_eap_password,
+        ospf_auth_key,
       } = z.object(createInput).parse(input);
       const spec = rowAddFields[menu]!;
       if (changes === undefined) return preview(menu, spec, true);
@@ -1364,6 +1375,8 @@ export const routerConfigTools: ToolModule = [
         const error = applyWifiCreation(cmd, menu, changes, wifi_passphrase, wifi_eap_password);
         if (error) return error;
       }
+      if (ospf_auth_key && menu !== "/routing/ospf/interface")
+        return "Error: ospf_auth_key requires /routing/ospf/interface.";
       const problem = await applyFields(ctx, menu, cmd, spec, changes);
       if (problem) return problem;
       if (
@@ -1449,6 +1462,26 @@ export const routerConfigTools: ToolModule = [
         !String(changes.switch ?? "").trim()
       )
         return "Error: Supply a distinct port-id or another switch when copying an OpenFlow port.";
+      if (menu === "/routing/ospf/interface" && (source || ospf_auth_key)) {
+        if (changes.disabled !== true)
+          return "Error: Stage OSPF copies and credentials with disabled=true.";
+        if (
+          source &&
+          (changes.type === "virtual-link" || changes["vlink-neighbor-id"] !== undefined
+            ? !z.ipv4().safeParse(changes["vlink-neighbor-id"]).success ||
+              changes.interface !== undefined
+            : !String(changes.interface ?? "").trim())
+        )
+          return "Error: Supply an interface or a virtual link neighbor ID for the copy.";
+        if (ospf_auth_key) {
+          if (
+            !["sha256", "sha384", "sha512"].includes(String(changes.auth)) ||
+            !integer(0, 255).safeParse(changes["auth-id"]).success
+          )
+            return "Error: Supply auth=sha256, sha384 or sha512 and auth-id from 0 to 255.";
+          cmd.set("auth-key", ospf_auth_key);
+        }
+      }
       if (source && menu === "/interface/vpls") {
         const error = await tunnelMacError(ctx, changes["mac-address"], "mac-address");
         if (error) return error;
@@ -1459,8 +1492,8 @@ export const routerConfigTools: ToolModule = [
         copy_from: typeof source === "string" ? source : undefined,
         place_before: typeof before === "string" ? before : undefined,
       });
-      return wifi_passphrase || wifi_eap_password
-        ? result.catch(() => "Error: Wi-Fi creation unconfirmed. Verify state before retrying.")
+      return wifi_passphrase || wifi_eap_password || ospf_auth_key
+        ? result.catch(() => "Error: Creation unconfirmed. Verify state before retrying.")
         : result;
     },
   }),

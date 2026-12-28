@@ -2709,9 +2709,13 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & Pick<Editor
       values:
         "auto-isolate bpdu-guard bridge broadcast-flood comment copy-from disabled edge fast-leave frame-types horizon hw ingress-filtering interface internal-path-cost learn multicast-router mvrp-applicant-state mvrp-registrar-state path-cost place-before point-to-point priority pvid restricted-role restricted-tcn tag-stacking trusted trusted-arp trusted-dhcpv6 trusted-ipsg trusted-ra unknown-multicast-flood unknown-unicast-flood",
     },
+    "/interface/ethernet/switch/host": {
+      values:
+        "copy-from copy-to-cpu drop mac-address mirror ports redirect-to-cpu share-vlan-learned switch vlan-id",
+    },
     "/interface/ethernet/switch/rule": {
       values:
-        "comment copy-to-cpu cpu-high-priority disabled dscp dst-address dst-address6 dst-mac-address dst-port flow-label keep-qos-fields mac-protocol mirror new-dst-ports new-qos-profile new-vlan-id new-vlan-priority new-vrf place-before ports protocol rate redirect-to-cpu src-address src-address6 src-mac-address src-port switch traffic-class vlan-header vlan-id vlan-priority",
+        "comment copy-from copy-to-cpu cpu-high-priority disabled dscp dst-address dst-address6 dst-mac-address dst-port flow-label keep-qos-fields mac-protocol mirror new-dst-ports new-qos-profile new-vlan-id new-vlan-priority new-vrf place-before ports protocol rate redirect-to-cpu src-address src-address6 src-mac-address src-port switch traffic-class vlan-header vlan-id vlan-priority",
     },
     "/ip/dns/static": {
       values:
@@ -3289,7 +3293,7 @@ export const rowAddFields: FieldMap = {
   "/routing/ospf/interface": {
     bare: "passive",
     values:
-      "address area auth auth-id comment cost dead-interval hello-interval instance-id interface priority retransmit-interval transmit-delay type vlink-neighbor-id vlink-transit-area",
+      "address area auth auth-id comment copy-from cost dead-interval hello-interval instance-id interface priority retransmit-interval transmit-delay type vlink-neighbor-id vlink-transit-area",
     switches: "disabled use-bfd",
   },
   "/routing/ospf/static-neighbor": {

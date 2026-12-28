@@ -215,6 +215,9 @@ export const switchRuleTools: ToolModule = [
       "    rate: rate limit in bits/second.\n" +
       "    mac_protocol: e.g. 'ip', 'arp', 'vlan', or an EtherType number.",
     inputSchema: {
+      copy_from: addSelectors.copy_from.describe(
+        "Copy a static rule from the same switch. Set disabled=true and review inherited actions before enabling.",
+      ),
       place_before: addSelectors.place_before,
       switch: z.string().trim().min(1).describe("Owning switch chip, e.g. 'switch1'"),
       ports: z.string().trim().min(1).describe("Comma-separated source ports the rule matches"),
@@ -256,6 +259,7 @@ export const switchRuleTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Adding switch rule: switch=${a.switch}, ports=${a.ports}`);
+      if (a.copy_from && !a.disabled) return "Error: Stage a switch rule copy with disabled=true.";
       const error = await checkActions(a, "add", ctx);
       if (error) return error;
       const cmd = new Cmd(`${scope} add`)
@@ -287,6 +291,15 @@ export const switchRuleTools: ToolModule = [
         .opt("comment", a.comment)
         .flag("disabled", a.disabled);
 
+      if (a.copy_from) {
+        const source = new Cmd(`${scope} print count-only where`)
+          .set(".id", a.copy_from)
+          .raw("and !dynamic and")
+          .set("switch", a.switch);
+        if ((await executeMikrotikCommand(source.build(), ctx)).trim() !== "1")
+          return "Error: Expected a static source rule on the selected switch.";
+        cmd.set("copy-from", a.copy_from);
+      }
       if (a.confirm_drop) cmd.set("new-dst-ports", "");
       prestera.append(cmd, a);
       const result = await executeRuleCreate(scope, cmd, ctx, a.place_before);
@@ -497,7 +510,16 @@ export const switchRuleTools: ToolModule = [
     operation: "manage",
     description:
       "Manage explicit switch host entries on supported chips. Add requires switch, ports and mac_address.",
+    staticOnly: true,
+    validate(a) {
+      if (!a.copy_from) return;
+      if (["mirror", "copy_to_cpu", "redirect_to_cpu", "drop"].some((k) => a[k] !== false))
+        return "Explicitly set mirror, copy_to_cpu, redirect_to_cpu and drop to false when copying an active host.";
+    },
     fields: {
+      copy_from: addSelectors.copy_from.describe(
+        "Copy a static host. Set mirror, copy_to_cpu, redirect_to_cpu and drop to false. Takes effect immediately.",
+      ),
       switch: z.string().trim().min(1).optional(),
       ports: z.string().trim().min(1).optional(),
       vlan_id: z.number().int().min(1).max(4094).optional(),

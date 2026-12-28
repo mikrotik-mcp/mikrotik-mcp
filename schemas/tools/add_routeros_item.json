@@ -16,6 +16,12 @@
       "minLength": 1,
       "maxLength": 512
     },
+    "ospf_auth_key": {
+      "description": "OSPF interface authentication key. Supply auth=sha256, sha384 or sha512, auth-id and disabled=true. Use a trusted client.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
     "menu": {
       "type": "string",
       "enum": [

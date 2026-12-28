@@ -33,6 +33,7 @@ mac_protocol: e.g. 'ip', 'arp', 'vlan', or an EtherType number.
 
 | Parameter            | Required | Definition                                                                                                                                                      |
 | -------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`          | No       | Copy a static rule from the same switch. Set disabled=true and review inherited actions before enabling. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`      |
 | `place_before`       | No       | Insert before this stable .id and check the resulting order. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                  |
 | `switch`             | Yes      | Owning switch chip, e.g. 'switch1' `{"type":"string","minLength":1}`                                                                                            |
 | `ports`              | Yes      | Comma-separated source ports the rule matches `{"type":"string","minLength":1}`                                                                                 |
@@ -192,6 +193,7 @@ Manage explicit switch host entries on supported chips. Add requires switch, por
 
 | Parameter            | Required | Definition                                                                                                                                                                        |
 | -------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`          | No       | Copy a static host. Set mirror, copy_to_cpu, redirect_to_cpu and drop to false. Takes effect immediately. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                       |
 | `switch`             | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
 | `ports`              | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
 | `vlan_id`            | No       | `{"type":"integer","minimum":1,"maximum":4094}`                                                                                                                                   |
