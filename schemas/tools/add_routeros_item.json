@@ -3,6 +3,10 @@
   "title": "add_routeros_item",
   "type": "object",
   "properties": {
+    "confirm_scripts": {
+      "description": "Confirm that the named scripts have been reviewed for automatic execution.",
+      "type": "boolean"
+    },
     "cmr_actions": {
       "description": "Only for /cmr/alert. Add with name and disabled=true, or edit actions alone on a disabled row. Each supplied group replaces its settings. Use null to clear a group. Copies clear both groups unless supplied.",
       "type": "object",

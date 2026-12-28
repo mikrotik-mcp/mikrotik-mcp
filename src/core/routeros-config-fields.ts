@@ -882,7 +882,7 @@ export const rowSetFields: FieldMap = {
     switches: "auto-connect ssl will-retain",
   },
   "/iot/mqtt/subscriptions": {
-    values: "broker qos topic",
+    values: "broker qos topic on-message",
   },
   "/iot/wiliot/servers": {
     values: "address certificate name port",
@@ -959,7 +959,7 @@ export const rowSetFields: FieldMap = {
     unset:
       "idle-timeout insert-queue-before keepalive-timeout mac-cookie-timeout parent-queue queue-type",
     values:
-      "address-list address-pool advertise-interval advertise-timeout advertise-url idle-timeout incoming-filter incoming-packet-mark insert-queue-before keepalive-timeout mac-cookie-timeout name open-status-page outgoing-filter outgoing-packet-mark parent-queue queue-type rate-limit session-timeout shared-users status-autorefresh",
+      "address-list address-pool advertise-interval advertise-timeout advertise-url idle-timeout incoming-filter incoming-packet-mark insert-queue-before keepalive-timeout mac-cookie-timeout name on-login on-logout open-status-page outgoing-filter outgoing-packet-mark parent-queue queue-type rate-limit session-timeout shared-users status-autorefresh",
     switches: "add-mac-cookie advertise transparent-proxy",
   },
   "/ip/hotspot/walled-garden": {
@@ -3591,7 +3591,7 @@ export const rowAddFields: FieldMap = {
   "/iot/lora/netid": copyable(rowSetFields["/iot/lora/netid"]!),
   "/iot/lora/servers": copyable(rowSetFields["/iot/lora/servers"]!),
   "/iot/mqtt/subscriptions": {
-    values: "broker copy-from qos topic",
+    values: "broker copy-from qos topic on-message",
   },
   "/ip/arp": {
     values: "address comment interface mac-address copy-from",
@@ -3629,7 +3629,7 @@ export const rowAddFields: FieldMap = {
   },
   "/ip/hotspot/user/profile": {
     values:
-      "address-list address-pool copy-from advertise-interval advertise-timeout advertise-url idle-timeout incoming-filter incoming-packet-mark insert-queue-before keepalive-timeout mac-cookie-timeout name open-status-page outgoing-filter outgoing-packet-mark parent-queue queue-type rate-limit session-timeout shared-users status-autorefresh",
+      "address-list address-pool copy-from advertise-interval advertise-timeout advertise-url idle-timeout incoming-filter incoming-packet-mark insert-queue-before keepalive-timeout mac-cookie-timeout name on-login on-logout open-status-page outgoing-filter outgoing-packet-mark parent-queue queue-type rate-limit session-timeout shared-users status-autorefresh",
     switches: "add-mac-cookie advertise transparent-proxy",
   },
   "/ip/hotspot/walled-garden/ip": {

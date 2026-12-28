@@ -534,7 +534,7 @@ test("generic add validates selectors and verifies the inserted position in each
         .mockResolvedValueOnce("*F")
         .mockResolvedValueOnce("1")
         .mockResolvedValueOnce(
-          menu === "/cmr/alert"
+          ["/cmr/alert", "/ip/hotspot/user/profile", "/iot/mqtt/subscriptions"].includes(menu)
             ? "true"
             : menu === "/disk/btrfs/transfer"
               ? "done"
@@ -6447,8 +6447,11 @@ test("HotSpot profile copies clear login hooks and need a replacement for protec
     .mockClear()
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("*F")
-    .mockResolvedValueOnce("1");
-  await run("add_routeros_item", { menu: user, confirm_menu: user, properties });
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("true");
+  expect(await run("add_routeros_item", { menu: user, confirm_menu: user, properties })).toContain(
+    "verified *F",
+  );
   expect(command.mock.calls[1]?.[0]).toContain('on-login="" on-logout=""');
 });
 

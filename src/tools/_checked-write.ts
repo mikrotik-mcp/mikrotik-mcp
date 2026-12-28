@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { eventScriptName } from "../core/schema";
 import { addVerifiedRow } from "./_create-rule";
 import { routingChangeError } from "./_switch-update";
 import type { ToolContext } from "../core/context";
@@ -148,6 +149,14 @@ export async function writeInterface(
   return result;
 }
 
+function checkedScript(name: string) {
+  return new Cmd("/system script find where")
+    .set("name", name)
+    .raw("and")
+    .bool("dont-require-permissions", false)
+    .build();
+}
+
 export async function eventScriptError(
   ctx: ToolContext,
   names: (string | undefined)[],
@@ -157,12 +166,8 @@ export async function eventScriptError(
   for (const name of new Set(names)) {
     if (name === undefined) continue;
     if (!confirmed) return "Error: Review the saved scripts and set confirm_scripts=true.";
-    const find = new Cmd("/system script find where")
-      .set("name", name)
-      .raw("and")
-      .bool("dont-require-permissions", false);
     const id = (
-      await executeMikrotikCommand(new Cmd(":put").raw(`[${find.build()}]`).build(), ctx)
+      await executeMikrotikCommand(new Cmd(":put").raw(`[${checkedScript(name)}]`).build(), ctx)
     ).trim();
     if (!/^\*[0-9a-fA-F]+$/.test(id))
       return "Error: Expected a single saved script with permission checks enabled.";
@@ -179,6 +184,64 @@ export async function eventScriptError(
         return "Error: Netwatch scripts are limited to read, write, test and reboot.";
     }
   }
+}
+
+// These fields hold command text. Resolve the reviewed name with permission checks at each event.
+export async function prepareRowScripts(
+  ctx: ToolContext,
+  menu: string,
+  changes: Record<string, string | number | boolean>,
+  confirmed?: boolean,
+  id?: string,
+) {
+  if (menu !== "/iot/mqtt/subscriptions" && menu !== "/ip/hotspot/user/profile") return;
+  const mqtt = menu === "/iot/mqtt/subscriptions";
+  const path = mqtt ? "/iot mqtt subscriptions" : "/ip hotspot user profile";
+  if (
+    mqtt &&
+    id &&
+    (changes.broker !== undefined || changes.topic !== undefined) &&
+    changes["on-message"] === undefined &&
+    !(await eventScriptsMatch(ctx, path, id, { "on-message": "" }))
+  )
+    return "Error: Clear or explicitly replace on-message before changing the subscription target.";
+  const expected: Record<string, string> = {};
+  const names: string[] = [];
+  for (const field of mqtt ? ["on-message"] : ["on-login", "on-logout"]) {
+    const name = changes[field] ?? (!id && changes["copy-from"] ? "" : undefined);
+    if (name === undefined) continue;
+    if (name === "") expected[field] = "";
+    else {
+      const parsed = eventScriptName.safeParse(name);
+      if (!parsed.success) return `Error: Use a saved script name or an empty string for ${field}.`;
+      names.push(parsed.data);
+      expected[field] = new Cmd("/system script run")
+        .raw(`[${checkedScript(parsed.data)}]`)
+        .build();
+    }
+  }
+  if (!Object.keys(expected).length) return;
+  const error = await eventScriptError(ctx, names, confirmed);
+  if (error) return error;
+  if (mqtt && names.length) {
+    const broker = new Cmd("/iot mqtt brokers print count-only where");
+    if (typeof changes.broker === "string" && changes.broker.trim())
+      broker.set("name", changes.broker);
+    else if (id && changes.broker === undefined) {
+      const read = new Cmd("/iot mqtt subscriptions get")
+        .set("number", id)
+        .set("value-name", "broker");
+      broker.raw(`name=[${read.build()}]`);
+    } else return "Error: Supply the MQTT broker name.";
+    broker.raw("and ssl=yes and connected=no and auto-connect=no");
+    if ((await executeMikrotikCommand(broker.build(), ctx).catch(() => "")).trim() !== "1")
+      return "Error: Stage on-message on a disconnected TLS broker with auto-connect=no.";
+  }
+  Object.assign(changes, expected);
+  return async (target: string) => {
+    if (!(await eventScriptsMatch(ctx, path, target, expected)))
+      return "Error: Event scripts unconfirmed. Verify the row before retrying.";
+  };
 }
 
 const dhcpHooks = {
@@ -224,11 +287,21 @@ export async function copyDhcpRow(
 // Check references on-device. A previous binding may contain an inline script.
 export async function eventScriptsMatch(
   ctx: ToolContext,
-  path: "/tool netwatch" | keyof typeof dhcpHooks,
+  path:
+    | "/tool netwatch"
+    | "/iot mqtt subscriptions"
+    | "/ip hotspot user profile"
+    | keyof typeof dhcpHooks,
   id: string,
   expected: Partial<
     Record<
-      (typeof dhcpHooks)[keyof typeof dhcpHooks] | "up-script" | "down-script" | "test-script",
+      | (typeof dhcpHooks)[keyof typeof dhcpHooks]
+      | "up-script"
+      | "down-script"
+      | "test-script"
+      | "on-message"
+      | "on-login"
+      | "on-logout",
       string | undefined
     >
   >,

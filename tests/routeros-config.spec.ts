@@ -44,6 +44,7 @@ function sample(menu: string, spec: FieldList) {
       properties: { name: "lab", address: "server.test", protocol: "UDP" },
       expected: "name=lab address=server.test protocol=UDP",
     };
+  if (menu === "/iot/mqtt/subscriptions") return { properties: { qos: 1 }, expected: "qos=1" };
   const flag = spec.switches?.split(" ")[0];
   if (flag) return { properties: { [flag]: false }, expected: `${flag}=no` };
   const key = spec.values!.split(" ")[0]!;

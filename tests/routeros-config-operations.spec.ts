@@ -1686,6 +1686,114 @@ test("MQTT copies preserve TLS and ports and clear omitted account and will fiel
   );
 });
 
+test.each([
+  ["/ip/hotspot/user/profile", "on-login"],
+  ["/ip/hotspot/user/profile", "on-logout"],
+  ["/iot/mqtt/subscriptions", "on-message"],
+])(
+  "%s binds %s only to reviewed scripts and verifies the event on the router",
+  async (menu, field) => {
+    const mqtt = field === "on-message";
+    const add = (name: unknown, confirm_scripts = true) =>
+      run("add_routeros_item", {
+        menu,
+        confirm_menu: menu,
+        confirm_scripts,
+        properties: {
+          ...(mqtt ? { broker: "lab", topic: "office/+" } : { name: "staff" }),
+          [field]: name,
+        },
+      });
+    for (const name of ["name;quit", ":log info test", 1, true])
+      expect(await add(name)).toMatch(/^Error:/);
+    expect(await add("event", false)).toContain("confirm_scripts");
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("*1;*2");
+    expect(await add("event")).toContain("single saved script");
+    expect(command.mock.calls[0][0]).toContain("name=event and dont-require-permissions=no");
+    command.mockClear().mockResolvedValueOnce("*1");
+    if (mqtt) command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
+    command.mockResolvedValueOnce("*2");
+    if (mqtt) command.mockResolvedValueOnce("*2");
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("true");
+    expect(await add("event")).toContain("verified *2");
+    const write = command.mock.calls.find(([line]) => line.includes(" add "))![0];
+    expect(write).toContain(
+      `${field}="/system script run [/system script find where name=event and dont-require-permissions=no]"`,
+    );
+    expect(command.mock.calls.at(-1)?.[0]).toContain(`get number=*2 value-name=${field}`);
+    const edit = (name: string) =>
+      run("edit_routeros_item", {
+        menu,
+        id: "*2",
+        confirm_target: `${menu} *2`,
+        properties: { [field]: name },
+        confirm_scripts: !!name,
+      });
+    command.mockClear().mockResolvedValueOnce("*1");
+    if (mqtt) command.mockResolvedValueOnce("1");
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("false");
+    expect(await edit("event")).toContain("unconfirmed");
+    if (mqtt)
+      expect(command.mock.calls[1][0]).toContain(
+        "name=[/iot mqtt subscriptions get number=*2 value-name=broker]",
+      );
+    command
+      .mockClear()
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("true");
+    expect(await edit("")).toContain("verified");
+    expect(command.mock.calls[1][0]).toContain(`${field}=""`);
+    for (const operation of ["add", "set"]) {
+      const info = JSON.parse(
+        (await run("describe_routeros_fields", { menu, operation, field })) as string,
+      );
+      expect(info.fields[0].name).toBe(field);
+    }
+  },
+);
+
+test("MQTT script changes require a disconnected TLS broker and prevent silent reattachment", async () => {
+  const menu = "/iot/mqtt/subscriptions";
+  const edit = (properties: Record<string, string>) =>
+    run("edit_routeros_item", {
+      menu,
+      id: "*A",
+      confirm_target: `${menu} *A`,
+      confirm_scripts: true,
+      properties,
+    });
+  command.mockResolvedValueOnce("false").mockResolvedValueOnce("*C").mockResolvedValueOnce("0");
+  expect(await edit({ topic: "other" })).toContain("replace on-message");
+  expect(await edit({ broker: "test", "on-message": "event" })).toContain("disconnected TLS");
+  expect(command.mock.calls[2][0]).toContain(
+    "name=test and ssl=yes and connected=no and auto-connect=no",
+  );
+  expect(command.mock.calls.some(([line]) => line.includes(" set "))).toBe(false);
+});
+
+test("HotSpot profile copies clear only omitted scripts and check both fields", async () => {
+  const menu = "/ip/hotspot/user/profile";
+  command
+    .mockResolvedValueOnce("*1")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*C")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("false");
+  expect(
+    await run("add_routeros_item", {
+      menu,
+      confirm_menu: menu,
+      confirm_scripts: true,
+      properties: { name: "guest", "copy-from": "*A", "on-login": "check" },
+    }),
+  ).toContain("unconfirmed");
+  expect(command.mock.calls[2][0]).toContain('on-logout="" copy-from=*A');
+  expect(command.mock.calls[4][0]).toContain("number=*C value-name=on-login");
+  expect(command.mock.calls[4][0]).toContain("number=*C value-name=on-logout");
+});
+
 test("MQTT subscription copies clear inherited scripts and reject duplicate targets", async () => {
   const menu = "/iot/mqtt/subscriptions";
   const args = {
@@ -1703,7 +1811,9 @@ test("MQTT subscription copies clear inherited scripts and reject duplicate targ
     .mockResolvedValueOnce("0")
     .mockResolvedValueOnce("*F")
     .mockResolvedValueOnce("*F")
-    .mockResolvedValueOnce("1");
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("true");
   expect(await copy()).toContain("verified *F");
   expect(command.mock.calls[2]?.[0]).toContain('on-message="" copy-from=*A');
+  expect(command.mock.calls[5]?.[0]).toContain("value-name=on-message");
 });
