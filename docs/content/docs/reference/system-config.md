@@ -16,6 +16,7 @@ description: "Console, LEDs, license, note, NTP server, password, ports, regulat
 - [Configure Built-In NTP Server](#set_ntp_server)
 - [Change Current User Password](#change_password)
 - [List Serial Ports](#list_ports)
+- [Prepare a Serial Session or Write to a Serial Port](#use_serial_terminal)
 - [Get Serial Port Details](#get_port)
 - [Configure Serial Port Settings](#set_port)
 - [Get Wireless Regulatory / Country Settings](#get_regulatory)
@@ -134,6 +135,20 @@ Lists the physical serial ports registered on the device (`/port print`). Use to
 | ------------- | -------- | ------------------------------------------- |
 | `show_ids`    | No       | `{"type":"boolean"}`                        |
 | `name_filter` | No       | Partial port name match `{"type":"string"}` |
+
+## use_serial_terminal
+
+**Prepare a Serial Session or Write to a Serial Port** · Risk: **dangerous**
+
+Check /system serial-terminal port and channel availability. Omit write to get the interactive command for this router's Shell. With write, preview one exact text transmission to an attached peripheral. Confirm only after verifying the physical target and text. No newline is added. Never send secrets. Requires SSH outside Safe Mode. Serial output cannot be rolled back. Do not retry an uncertain result.
+
+| Parameter        | Required | Definition                                                                                                                                                                        |
+| ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `port`           | Yes      | Exact port name from list_ports. `{"type":"string","minLength":1,"maxLength":128}`                                                                                                |
+| `channel`        | No       | Zero-based serial channel. `{"default":0,"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                |
+| `write`          | No       | Exact non-secret UTF-8 text up to 1024 bytes, including any required line ending. `{"type":"string","minLength":1,"maxLength":1024}`                                              |
+| `confirm_target` | No       | Repeat the confirmation from the write preview for this router, port, channel and text. `{"type":"string"}`                                                                       |
+| `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## get_port
 

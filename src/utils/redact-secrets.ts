@@ -14,6 +14,7 @@
  * half-masked.
  */
 const SENSITIVE_KEYS = [
+  "write",
   "password",
   "otp-secret",
   "activation-code",

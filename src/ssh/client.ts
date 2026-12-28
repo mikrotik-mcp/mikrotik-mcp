@@ -21,7 +21,7 @@ import { Client } from "ssh2";
 import type { ConnectConfig, ClientChannel, SFTPWrapper } from "ssh2";
 import { logger } from "../logger";
 import type { EndpointOptions } from "../core/device-endpoints";
-import { commandUnsupported } from "../core/routeros";
+import { SERIAL_READY, commandUnsupported } from "../core/routeros";
 import { connectAddress } from "../core/connect-address";
 
 /**
@@ -105,6 +105,8 @@ export function decodeOutput(data: Buffer): string {
 export interface RunOptions {
   /** /task needs a dedicated PTY and redraws its prompt instead of exiting. */
   taskPty?: "add" | "update";
+  /** A serial write opens an interactive PTY. Close it without sending control bytes. */
+  serialDrainMs?: number;
   /** A continuous read must supply both a consumer and a cancellation signal. */
   follow?: boolean;
   /** Stop the command after this long and return what it printed. */
@@ -441,6 +443,7 @@ export class MikroTikSSHClient {
       let stream: ClientChannel | undefined;
       let settled = false;
       let openTimer: ReturnType<typeof setTimeout> | undefined;
+      let drain: ReturnType<typeof setTimeout> | undefined;
       let timer: ReturnType<typeof setTimeout> | undefined;
       let idleTimer: ReturnType<typeof setTimeout> | undefined;
       let hardTimer: ReturnType<typeof setTimeout> | undefined;
@@ -451,6 +454,7 @@ export class MikroTikSSHClient {
         opts.signal?.removeEventListener("abort", onAbort);
         if (openTimer) clearTimeout(openTimer);
         if (timer) clearTimeout(timer);
+        if (drain) clearTimeout(drain);
         if (idleTimer) clearTimeout(idleTimer);
         if (hardTimer) clearTimeout(hardTimer);
         unwatch();
@@ -468,7 +472,7 @@ export class MikroTikSSHClient {
         settled = true;
         clearTimers();
         try {
-          stream?.signal("INT");
+          if (!opts.serialDrainMs) stream?.signal("INT");
         } catch {
           /* RouterOS may not honour signals */
         }
@@ -531,9 +535,10 @@ export class MikroTikSSHClient {
         // streamed, so the tool can't hang forever.
         if (opts.maxMs && opts.maxMs > 0) {
           timer = setTimeout(() => {
+            if (drain) return fail(new Error("Serial transmission timed out."));
             finish();
             try {
-              channel.signal("INT");
+              if (!opts.serialDrainMs) channel.signal("INT");
             } catch {
               /* RouterOS may not honour signals */
             }
@@ -561,13 +566,15 @@ export class MikroTikSSHClient {
             );
           }, RUN_HARD_TIMEOUT_MS);
         }
-        let taskTail = "";
+        let ptyTail = "";
         channel
           .on("error", (error: Error) =>
             fail(new Error(`SSH channel error: ${error.message}. ${uncertain}`)),
           )
           .on("close", (code?: number | null, signal?: string) => {
             if (settled) return;
+            if (drain)
+              return fail(new Error("Serial channel closed before transmission finished."));
             // Exit status is optional in SSH; a normal close without it is valid.
             if ((typeof code === "number" && code !== 0) || signal) {
               const text =
@@ -590,25 +597,35 @@ export class MikroTikSSHClient {
             } else finish();
           })
           .on("data", (d: Buffer) => {
-            if (settled) return;
+            if (settled || drain) return;
             if (!following) stdout.push(d);
-            if (opts.taskPty) {
-              taskTail = (taskTail + d.toString("utf8")).slice(-1024);
+            if (opts.taskPty || opts.serialDrainMs) {
+              ptyTail += d.toString("utf8");
               if (
-                opts.taskPty === "add"
-                  ? taskTail.includes(" in the background.")
-                  : /(?:^|[\r\n])mcp-task-updated[\r\n]/.test(taskTail)
+                opts.serialDrainMs
+                  ? ptyTail.includes(SERIAL_READY)
+                  : opts.taskPty === "add"
+                    ? ptyTail.includes(" in the background.")
+                    : /(?:^|[\r\n])mcp-task-updated[\r\n]/.test(ptyTail)
               ) {
-                finish();
-                channel.close();
+                const close = () => {
+                  finish();
+                  channel.close();
+                };
+                if (opts.serialDrainMs) {
+                  // CHR loses queued UART bytes when the PTY closes at the initial prompt.
+                  if (idleTimer) clearTimeout(idleTimer);
+                  drain = setTimeout(close, opts.serialDrainMs);
+                } else close();
                 return;
               }
+              ptyTail = ptyTail.slice(-1024);
             }
             if (live) opts.onData?.(live.decode(d, { stream: true }));
             armIdle();
           })
           .stderr.on("data", (d: Buffer) => {
-            if (settled) return;
+            if (settled || drain) return;
             if (!following) stderrBuf.push(d);
             armIdle();
           });
@@ -617,7 +634,7 @@ export class MikroTikSSHClient {
         const channel = stream;
         finish();
         try {
-          channel?.signal("INT");
+          if (!opts.serialDrainMs) channel?.signal("INT");
         } catch {
           /* RouterOS may not honour signals */
         }
@@ -630,7 +647,7 @@ export class MikroTikSSHClient {
       if (opts.signal?.aborted) return onAbort();
       opts.signal?.addEventListener("abort", onAbort, { once: true });
       try {
-        if (opts.taskPty)
+        if (opts.taskPty || opts.serialDrainMs)
           connection.exec(command, { pty: { term: "dumb", cols: 220, rows: 50 } }, onChannel);
         else connection.exec(command, onChannel);
       } catch (error) {

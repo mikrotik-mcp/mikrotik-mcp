@@ -1,6 +1,6 @@
 {
   "version": "7.21.2",
-  "toolCount": 1481,
+  "toolCount": 1482,
   "moduleCount": 197,
   "dashboardCount": 61,
   "modules": [
@@ -1686,6 +1686,7 @@
         "set_ntp_server",
         "change_password",
         "list_ports",
+        "use_serial_terminal",
         "get_port",
         "set_port",
         "get_regulatory",

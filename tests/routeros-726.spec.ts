@@ -1726,6 +1726,102 @@ test.each(["", "ipv6_"])("%smangle distinguishes action values, zero and unset",
   ).toBe(true);
 });
 
+test("serial terminal checks the channel and prepares an interactive Shell without opening it", async () => {
+  for (const q of ["/system serial-terminal port=serial1", "/system/serial-terminal"])
+    expect(cliToolForQuery(q)).toBe("use_serial_terminal");
+  const name = "use_serial_terminal";
+  command.mockResolvedValueOnce("*2,9600\r\n");
+  expect(await run(name, { port: "serial1" })).toContain(
+    "/system serial-terminal port=*2 channel=0",
+  );
+  expect(command.mock.calls[0]?.[0]).toContain('inactive=no and used-by="" and channels>0');
+  expect(command).toHaveBeenCalledOnce();
+  for (const row of ["", "*2,9600\n*3,9600", "*2,no", "unknown"]) {
+    command.mockResolvedValueOnce(row);
+    expect(await run(name, { port: "serial1", write: "OK" })).toContain("unused port");
+  }
+  for (const args of [
+    { channel: -1 },
+    { channel: 0.1 },
+    { port: "x\n" },
+    { write: "" },
+    { write: "آ".repeat(513) },
+    { write: "\uD800" },
+  ])
+    await expect(run(name, { port: "serial1", ...args })).rejects.toThrow();
+});
+
+test("serial writes bind UTF-8 bytes and line speed to one device and check again in the PTY", async () => {
+  const { redactSecrets } = await import("../src/utils/redact-secrets");
+  const { auditArguments } = await import("../src/observability/event");
+  const name = "use_serial_terminal",
+    input = { port: "serial1", channel: 2, write: 'آ"$\r\n' };
+  command.mockResolvedValue("*A,9600");
+  const result = await run(name, input);
+  if (typeof result !== "string") throw new TypeError("Missing serial preview");
+  const preview = JSON.parse(result);
+  expect(preview).toMatchObject({
+    device: "fixture",
+    port: "serial1",
+    id: "*A",
+    channel: 2,
+    bytes: 6,
+    baud: "9600",
+  });
+  expect(preview.write).toBeUndefined();
+  const args = { ...input, confirm_target: preview.confirm_target };
+  for (const change of [{ port: "serial2" }, { channel: 1 }, { write: "other" }])
+    expect(await run(name, { ...args, ...change })).toContain("changed");
+  for (const row of ["*A,115200", "*B,9600"]) {
+    command.mockResolvedValueOnce(row);
+    expect(await run(name, args)).toContain("changed");
+  }
+  expect(command.mock.calls.every(([c]) => c.startsWith(":foreach "))).toBe(true);
+  command.mockResolvedValueOnce("*A,9600").mockResolvedValueOnce("[Ctrl-A is the prefix key]");
+  expect(await run(name, args)).toContain("Verify receipt");
+  const last = command.mock.calls.at(-1)!;
+  const cmd = last[0];
+  expect(cmd).toContain("channels>2 and data-bits=8 and .id=*A and baud-rate=9600");
+  expect(cmd).toContain(
+    '/system serial-terminal port=*A channel=2 write="\\D8\\A2\\22\\24\\0D\\0A"',
+  );
+  expect(last).toHaveLength(3);
+  expect(last).toContainEqual({ serialDrainMs: 508, maxMs: 25508 });
+  expect(redactSecrets(cmd)).not.toContain("\\D8");
+  expect(JSON.stringify(auditArguments(name, input, false))).not.toContain("آ");
+  expect(
+    JSON.stringify(auditArguments("invoke_tool", { name, arguments: input }, true)),
+  ).not.toContain("آ");
+});
+
+test("serial failures do not expose a peripheral response or retry the write", async () => {
+  const name = "use_serial_terminal",
+    input = { port: "serial1", write: "status" };
+  command.mockResolvedValue("*2,9600");
+  const preview = await run(name, input);
+  if (typeof preview !== "string") throw new TypeError("Missing serial preview");
+  const { confirm_target } = JSON.parse(preview);
+  for (const result of [
+    "mcp-port-unavailable",
+    "unexpected response",
+    "failure: console failure",
+    new Error("serial data"),
+  ]) {
+    command.mockClear().mockResolvedValueOnce("*2,9600");
+    if (result instanceof Error) command.mockRejectedValueOnce(result);
+    else command.mockResolvedValueOnce(result);
+    const out = await run(name, { ...input, confirm_target });
+    expect(out).toMatch(/^Error:/);
+    expect(out).not.toContain(String(result));
+    expect(command).toHaveBeenCalledTimes(2);
+  }
+  const { hasConsoleError, looksLikeError } = await import("../src/core/routeros");
+  const error =
+    "action cancelled, serial-terminal cannot be scripted in interactive mode (/system/serial-terminal; line 1)";
+  expect(looksLikeError(error)).toBe(true);
+  expect(hasConsoleError(error)).toBe(true);
+});
+
 test("serial port reads support named fields, stable IDs and bare formatting options", async () => {
   expect(cliToolForQuery("/port get serial0 baud-rate")).toBe("get_port");
   await run("list_ports", { show_ids: true });

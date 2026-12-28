@@ -159,6 +159,22 @@ Choose **Back to prompt** (B) to return without closing the task. At an empty pr
 **Prepare quit** types `/quit`. Press Enter to close this session. These shortcuts
 stay disabled while you edit a command or see a Safe Mode prompt.
 
+### Serial peripherals
+
+Use `use_serial_terminal` with the port name from `list_ports` and a zero-based channel
+(default 0). With no `write` value, it returns the command for this router's Shell.
+Press Ctrl+A, then Q to disconnect from the serial session.
+
+For a single transmission, supply up to 1024 bytes of non-secret UTF-8 text in
+`write`. Include any required line ending. Verify the peripheral and the exact
+text before repeating the request with the returned `confirm_target`. The tool
+rechecks that the port is active and unused. It requires SSH outside Safe Mode.
+The terminal stays open long enough for the configured line speed, assuming
+50 baud for automatic detection. Flow control can delay delivery. Check the
+peripheral before repeating a transmission, especially after an interruption.
+
+### Shell limits
+
 - Each Shell pane has its own SSH connection. At most 12 are open at a time.
 - A session closes when you close the pane, and after 30 minutes without a key or an output.
 - A router that is reached over MAC-Telnet has no Shell pane, because the shell needs SSH.

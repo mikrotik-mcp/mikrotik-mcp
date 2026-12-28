@@ -604,6 +604,7 @@ tableRoutes.set("system script environment set", "apply_routeros_row_operation")
 tableRoutes.set("system resource hardware authorize", "apply_routeros_row_operation");
 tableRoutes.set("system license renew", "manage_chr_license");
 tableRoutes.set("system license generate-new-id", "manage_chr_license");
+tableRoutes.set("system serial-terminal", "use_serial_terminal");
 tableRoutes.set("task add", "add_routeros_task");
 tableRoutes.set("routing nexthop dump-dot", "run_routeros_health_check");
 tableRoutes.set("system sup-output", "run_routeros_health_check");

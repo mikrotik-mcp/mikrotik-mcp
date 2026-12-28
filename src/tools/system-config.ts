@@ -9,6 +9,7 @@
  * message when `commandUnsupported(result)`.
  */
 import { z } from "zod";
+import { fingerprintOf } from "../core/approvals";
 import { resolveSingleRowId, rowId } from "./_row-operation";
 import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
 import { ntpKeyReference } from "../core/schema";
@@ -16,6 +17,7 @@ import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, defineTool, DANGEROUS } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import {
+  SERIAL_READY,
   readBackUnavailable,
   whereClause,
   looksLikeError,
@@ -23,7 +25,14 @@ import {
   commandUnsupported,
   Cmd,
   quoted,
+  quoteValue,
 } from "../core/routeros";
+
+// Raw non-ASCII text is lost during PTY negotiation. RouterOS accepts \XX byte escapes.
+function serialLiteral(bytes: Buffer): string {
+  const escaped = bytes.toString("hex").toUpperCase().replace(/../g, "\\$&");
+  return `"${escaped}"`;
+}
 
 export const systemConfigTools: ToolModule = [
   // ── Console `/system console` ───────────────────────────────────────────
@@ -318,6 +327,107 @@ export const systemConfigTools: ToolModule = [
       return isEmpty(result)
         ? "No serial ports found matching the criteria."
         : `SERIAL PORTS:\n\n${result}`;
+    },
+  }),
+
+  defineTool({
+    name: "use_serial_terminal",
+    title: "Prepare a Serial Session or Write to a Serial Port",
+    annotations: DANGEROUS,
+    description:
+      "Check /system serial-terminal port and channel availability. Omit write to get the interactive command for this router's Shell. " +
+      "With write, preview one exact text transmission to an attached peripheral. Confirm only after verifying the physical target and text. " +
+      "No newline is added. Never send secrets. Requires SSH outside Safe Mode. Serial output cannot be rolled back. Do not retry an uncertain result.",
+    inputSchema: {
+      port: z
+        .string()
+        .min(1)
+        .max(128)
+        .refine(
+          (value) => !/[\p{Cc}]/u.test(value),
+          "Port names cannot contain control characters.",
+        )
+        .describe("Exact port name from list_ports."),
+      channel: z.int().nonnegative().default(0).describe("Zero-based serial channel."),
+      write: z
+        .string()
+        .min(1)
+        .max(1024)
+        .refine(
+          (v) => Buffer.byteLength(v) <= 1024 && Buffer.from(v).toString() === v,
+          "Use up to 1024 bytes of valid UTF-8.",
+        )
+        .optional()
+        .describe(
+          "Exact non-secret UTF-8 text up to 1024 bytes, including any required line ending.",
+        ),
+      confirm_target: z
+        .string()
+        .optional()
+        .describe(
+          "Repeat the confirmation from the write preview for this router, port, channel and text.",
+        ),
+    },
+    async handler(a, ctx) {
+      if (a.confirm_target !== undefined && a.write === undefined)
+        return "Error: A confirmation requires write.";
+      const bytes = Buffer.from(a.write ?? "");
+      const channel = a.channel;
+      const find = new Cmd("/port find where")
+        .raw(`name=${serialLiteral(Buffer.from(a.port))}`)
+        .raw(`and inactive=no and used-by="" and channels>${quoteValue(channel)}`)
+        .raw(bytes.some((b) => b > 127) ? "and data-bits=8" : undefined)
+        .build();
+      const resolved = await executeMikrotikCommand(
+        `:foreach p in=[${find}] do={:put ([:tostr $p] . "," . [/port get $p baud-rate])}`,
+        ctx,
+      );
+      const match = /^(\*[0-9a-fA-F]+),(auto|[1-9]\d*)$/.exec(resolved.trim());
+      if (!match)
+        return "Error: Expected one active, unused port with this channel. Non-ASCII requires 8 data bits. Check list_ports.";
+      const [, id, baud] = match;
+      const terminal = new Cmd("/system serial-terminal").set("port", id).set("channel", channel);
+      if (a.write === undefined)
+        return `In this router's interactive Shell, run ${terminal.build()}. To disconnect press Ctrl+A, then Q.`;
+      const token = fingerprintOf("use_serial_terminal", ctx.device, [
+        id,
+        a.port,
+        baud,
+        channel,
+        a.write,
+      ]);
+      if (a.confirm_target === undefined)
+        return JSON.stringify({
+          device: ctx.device,
+          port: a.port,
+          id,
+          baud,
+          channel,
+          bytes: bytes.length,
+          confirm_target: token,
+        });
+      if (a.confirm_target !== token)
+        return "Error: Serial target or text changed. Review a new preview.";
+      // Allow 12 bits per byte (start, 8 data, parity, 2 stop) at the slowest rate for auto.
+      const serialDrainMs =
+        500 + Math.ceil((bytes.length * 12000) / (baud === "auto" ? 50 : Number(baud)));
+      const cmd = terminal.raw(`write=${serialLiteral(bytes)}`).build();
+      const guard = `:if ([:len [${find} and .id=${id} and baud-rate=${baud}]]=1) do={${
+        cmd
+      }} else={:put "mcp-port-unavailable"}`;
+      try {
+        const out = await executeMikrotikCommand(guard, ctx, {
+          serialDrainMs,
+          maxMs: 25000 + serialDrainMs,
+        });
+        if (!out.includes(SERIAL_READY) && out.includes("mcp-port-unavailable"))
+          return "Error: Serial port changed or in use. No write sent.";
+        if (out.includes(SERIAL_READY) && !looksLikeError(out))
+          return "RouterOS opened the serial port for the write. Verify receipt at the peripheral before sending again.";
+      } catch {
+        // A transport error may contain a command echo or data received from the peripheral.
+      }
+      return "Error: Serial write unconfirmed. Verify the device and SSH availability outside Safe Mode. Do not retry blindly.";
     },
   }),
 

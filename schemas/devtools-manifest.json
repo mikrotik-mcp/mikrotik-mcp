@@ -2248,6 +2248,7 @@
         "set_ntp_server",
         "change_password",
         "list_ports",
+        "use_serial_terminal",
         "get_port",
         "set_port",
         "get_regulatory",
@@ -13377,6 +13378,14 @@
         "visibility": ["model", "app"],
         "automatic": true
       }
+    },
+    {
+      "name": "use_serial_terminal",
+      "module": "system-config",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
     },
     {
       "name": "get_port",

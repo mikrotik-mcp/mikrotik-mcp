@@ -210,3 +210,42 @@ test("task PTY closes after a split background acknowledgement without interrupt
   expect(channel.signal).not.toHaveBeenCalled();
   client.disconnect();
 });
+
+test.each([false, true])(
+  "serial writes drain before PTY close and detect an early disconnect (%s)",
+  async (early) => {
+    const client = new MikroTikSSHClient({ host: "up.invalid", username: "test" });
+    expect(await client.connect()).toBe(true);
+    vi.useFakeTimers();
+    const channel = Object.assign(new EventEmitter(), {
+      stderr: new EventEmitter(),
+      signal: vi.fn(),
+      close: vi.fn(),
+    });
+    const exec = vi.fn(
+      (_text: string, _opts: unknown, cb: (error: undefined, channel: EventEmitter) => void) =>
+        cb(undefined, channel),
+    );
+    Object.assign(state.made[0]!, { exec });
+    const response = client.run("/system serial-terminal port=*2 write=test", {
+      serialDrainMs: 1000,
+      maxMs: 26000,
+    });
+    expect(exec.mock.calls[0]?.[1]).toMatchObject({ pty: { term: "dumb" } });
+    channel.emit("data", Buffer.from("[Ctrl-A is the "));
+    channel.emit("data", Buffer.from("prefix key]"));
+    channel.emit("data", Buffer.from("peripheral reply"));
+    await vi.advanceTimersByTimeAsync(999);
+    expect(channel.close).not.toHaveBeenCalled();
+    if (early) {
+      channel.emit("close", 0);
+      await expect(response).rejects.toThrow("before transmission finished");
+    } else {
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(response).resolves.toBe("[Ctrl-A is the prefix key]");
+    }
+    expect(channel.close).toHaveBeenCalledOnce();
+    expect(channel.signal).not.toHaveBeenCalled();
+    client.disconnect();
+  },
+);

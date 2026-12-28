@@ -110,7 +110,10 @@ function redactValue(value: unknown, broad: boolean): unknown {
   if (value && typeof value === "object") {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      const sensitive = CREDENTIAL_KEY.test(k) || (broad && /pass/i.test(k));
+      const sensitive =
+        (k === "write" && typeof v === "string") ||
+        CREDENTIAL_KEY.test(k) ||
+        (broad && /pass/i.test(k));
       out[k] = sensitive && v != null && v !== "" ? REDACTED : redactValue(v, broad);
     }
     return out;

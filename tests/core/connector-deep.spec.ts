@@ -165,17 +165,24 @@ describe("connector transport lifecycle", () => {
   });
 });
 
-test("task creation requires SSH and cannot replace a Safe Mode shell", async () => {
-  const submit = (device = "default") =>
-    executeMikrotikCommand("/task add source=test", createContext(undefined, device), {
-      taskPty: "add",
-    });
-  await expect(submit("layer2")).rejects.toThrow("SSH");
-  mocks.safe.isActive = true;
-  await expect(submit()).rejects.toThrow("Safe Mode");
-  mocks.safe.isActive = false;
-  mocks.safe.requiresRecovery = true;
-  await expect(submit()).rejects.toThrow("Safe Mode");
-  expect(mocks.run).not.toHaveBeenCalled();
-  expect(mocks.safe.execute).not.toHaveBeenCalled();
-});
+test.each([{ taskPty: "add" as const }, { serialDrainMs: 500 }])(
+  "PTY %j requires SSH and cannot replace a Safe Mode shell",
+  async (options) => {
+    const submit = (device = "default") =>
+      executeMikrotikCommand(
+        "taskPty" in options
+          ? "/task add source=test"
+          : "/system serial-terminal port=serial1 write=test",
+        createContext(undefined, device),
+        options,
+      );
+    await expect(submit("layer2")).rejects.toThrow("SSH");
+    mocks.safe.isActive = true;
+    await expect(submit()).rejects.toThrow("Safe Mode");
+    mocks.safe.isActive = false;
+    mocks.safe.requiresRecovery = true;
+    await expect(submit()).rejects.toThrow("Safe Mode");
+    expect(mocks.run).not.toHaveBeenCalled();
+    expect(mocks.safe.execute).not.toHaveBeenCalled();
+  },
+);

@@ -362,9 +362,11 @@ export function readBackUnavailable(details: string): boolean {
 }
 
 // CHR can return a runtime diagnostic on stdout, with or without a command path.
+export const SERIAL_READY = "[Ctrl-A is the prefix key]";
+
 // Require the whole line so log records and exported comments stay data.
 const RUNTIME_DIAGNOSTIC =
-  /^[ \t]*(?:(?:missing values|no such item|error - contact MikroTik support and send a supout file|item referred by '[\w.-]+' does not exist) \(\d+\)|value of [\w.-]+ (?:is )?out of range \([^()\r\n]+\))(?: \(\/[^;\r\n]+; line \d+\))?[ \t]*$/im;
+  /^[ \t]*(?:action cancelled, serial-terminal cannot be scripted in interactive mode|(?:missing values|no such item|error - contact MikroTik support and send a supout file|item referred by '[\w.-]+' does not exist) \(\d+\)|value of [\w.-]+ (?:is )?out of range \([^()\r\n]+\))(?: \(\/[^;\r\n]+; line \d+\))?[ \t]*$/im;
 
 /**
  * Heuristic: did the device reject the command? Covers RouterOS console parser
