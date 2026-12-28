@@ -69,3 +69,49 @@ test("disable one matching scheduler by name and ID and verify it", async () => 
   );
   expect(command.mock.calls[3][0]).toContain("and disabled=yes");
 });
+
+test.each([
+  ["list_scripts", "/system script"],
+  ["list_script_environment", "/system script environment"],
+])("%s counts exact names without reading any value", async (tool, menu) => {
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
+  expect(await run(tool, { exact_name: "cache.1", count_only: true })).toBe("1");
+  expect(command.mock.lastCall?.[0]).toBe(`${menu} print count-only where name="cache.1"`);
+  expect(await run(tool, { exact_name: "cache", count_only: true })).toBe("0");
+  expect(await run(tool, { exact_name: "cache", name_filter: "cache" })).toContain("Error:");
+  expect(command).toHaveBeenCalledTimes(2);
+});
+test("script repository exact reads exclude source and partial matches", async () => {
+  command.mockResolvedValueOnce("name=cache");
+  expect(await run("list_scripts", { exact_name: "cache" })).toContain("name=cache");
+  expect(command.mock.lastCall?.[0]).toContain(
+    'proplist=name,owner,policy,last-started,run-count where name="cache"',
+  );
+  expect(command.mock.lastCall?.[0]).not.toMatch(/source|name~/);
+});
+test("typed environment reads preserve arrays, strings and nanoseconds and never create missing globals", async () => {
+  const read = (exact_name: string) => run("list_script_environment", { exact_name, typed: true });
+  for (const [type, value] of [
+    ["array", []],
+    ["array", { n: 2 }],
+    ["str", "0007"],
+  ]) {
+    const raw = JSON.stringify({ type, value, timestamp_ns: "1798487113767281986" });
+    command.mockResolvedValueOnce(raw);
+    expect(await read("cache")).toBe(raw);
+    expect(command.mock.lastCall?.[0]).toContain(
+      'find where name="cache"]]=1) do={ :global "cache"',
+    );
+    expect(command.mock.lastCall?.[0]).toContain("[:tonsec [:timestamp]]");
+  }
+  command
+    .mockResolvedValueOnce("missing")
+    .mockResolvedValueOnce('{"type":"array","value":{"password":"abc"},"timestamp_ns":"1"}');
+  expect(await read("cache")).toContain("No script");
+  expect(await read("cache")).toContain("Error:");
+  for (const bad of ["apiToken", 'bad"; :put 1', ""]) {
+    if (bad) expect(await read(bad)).toContain("Error:");
+    else expect(await run("list_script_environment", { typed: true })).toContain("Error:");
+  }
+  expect(command).toHaveBeenCalledTimes(5);
+});

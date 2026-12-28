@@ -69202,7 +69202,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Lists all scheduler entries (`/system scheduler print`) — every time-driven task configured on the device. Optionally filters by partial name match via name_filter. To retrieve full detail for a single entry use get_scheduler. To list stored scripts (not schedulers) use list_scripts.",
+      "description": "Lists all scheduler entries (`/system scheduler print`) — every time-driven task configured on the device. Filter by exact_name or partial name_filter. Returns metadata without source, or just a count with count_only. To retrieve full detail for a single entry use get_scheduler. To list stored scripts (not schedulers) use list_scripts.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -69426,6 +69426,15 @@
           "name_filter": {
             "description": "Partial name match",
             "type": "string"
+          },
+          "exact_name": {
+            "description": "Exact name instead of name_filter.",
+            "type": "string",
+            "minLength": 1
+          },
+          "count_only": {
+            "description": "Return just the number of matches.",
+            "type": "boolean"
           }
         }
       }
@@ -69611,6 +69620,19 @@
           "name_filter": {
             "description": "Partial variable name match",
             "type": "string"
+          },
+          "exact_name": {
+            "description": "Exact name instead of name_filter.",
+            "type": "string",
+            "minLength": 1
+          },
+          "count_only": {
+            "description": "Return just the number of matches.",
+            "type": "boolean"
+          },
+          "typed": {
+            "description": "Read one approved, non-sensitive exact_name as native JSON with type, value and decimal timestamp_ns. Requires RouterOS 7 with :serialize.",
+            "type": "boolean"
           },
           "format": {
             "type": "string",

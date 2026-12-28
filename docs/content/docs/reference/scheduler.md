@@ -49,7 +49,7 @@ Creates a scheduler entry (`/system scheduler add`) — time-driven automation t
 
 **List Scheduler Entries** · Risk: **read**
 
-Lists all scheduler entries (`/system scheduler print`) — every time-driven task configured on the device. Optionally filters by partial name match via name_filter. To retrieve full detail for a single entry use get_scheduler. To list stored scripts (not schedulers) use list_scripts.
+Lists all scheduler entries (`/system scheduler print`) — every time-driven task configured on the device. Filter by exact_name or partial name_filter. Returns metadata without source, or just a count with count_only. To retrieve full detail for a single entry use get_scheduler. To list stored scripts (not schedulers) use list_scripts.
 
 | Parameter     | Required | Definition                             |
 | ------------- | -------- | -------------------------------------- |
@@ -136,9 +136,11 @@ Stores a named script in the system script repository (`/system script add`) —
 
 Lists all stored scripts in the system script repository (`/system script print`). Optionally filters by partial name match via name_filter. Use this to see what named scripts are available for run_script or for referencing in a scheduler's on_event. To list scheduled tasks (not stored scripts) use list_schedulers.
 
-| Parameter     | Required | Definition                             |
-| ------------- | -------- | -------------------------------------- |
-| `name_filter` | No       | Partial name match `{"type":"string"}` |
+| Parameter     | Required | Definition                                                           |
+| ------------- | -------- | -------------------------------------------------------------------- |
+| `name_filter` | No       | Partial name match `{"type":"string"}`                               |
+| `exact_name`  | No       | Exact name instead of name_filter. `{"type":"string","minLength":1}` |
+| `count_only`  | No       | Return just the number of matches. `{"type":"boolean"}`              |
 
 ## count_script_references
 
@@ -213,11 +215,14 @@ Executes a named script from the system script repository immediately (`/system 
 
 Lists live RouterOS global script variables (`/system script environment print detail`) — inspect runtime state, locks, counters, or cached alert text stored in `:global` variables by scripts and schedulers. Use format=environment for /environment print with native values. Use show_ids in detail mode for stable IDs. name_filter is only available in detail mode. If the output may contain credentials, only variable names are shown.
 
-| Parameter     | Required | Definition                                           |
-| ------------- | -------- | ---------------------------------------------------- |
-| `name_filter` | No       | Partial variable name match `{"type":"string"}`      |
-| `format`      | No       | `{"type":"string","enum":["detail","environment"]}`  |
-| `show_ids`    | No       | Show stable IDs in detail mode. `{"type":"boolean"}` |
+| Parameter     | Required | Definition                                                                                                                                                      |
+| ------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name_filter` | No       | Partial variable name match `{"type":"string"}`                                                                                                                 |
+| `exact_name`  | No       | Exact name instead of name_filter. `{"type":"string","minLength":1}`                                                                                            |
+| `count_only`  | No       | Return just the number of matches. `{"type":"boolean"}`                                                                                                         |
+| `typed`       | No       | Read one approved, non-sensitive exact_name as native JSON with type, value and decimal timestamp_ns. Requires RouterOS 7 with :serialize. `{"type":"boolean"}` |
+| `format`      | No       | `{"type":"string","enum":["detail","environment"]}`                                                                                                             |
+| `show_ids`    | No       | Show stable IDs in detail mode. `{"type":"boolean"}`                                                                                                            |
 
 ## remove_script_environment
 

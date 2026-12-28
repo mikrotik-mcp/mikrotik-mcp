@@ -119,6 +119,59 @@ async function inheritedScheduleError(
   }
 }
 
+const environmentSecret =
+  /password|passwd|passphrase|secret|token|key|credential|cookie|authorization|(?:^|[^a-z])(?:pin|pwd|pass)(?:[^a-z]|$)/i;
+const scriptSelection = {
+  exact_name: z.string().min(1).optional().describe("Exact name instead of name_filter."),
+  count_only: z.boolean().optional().describe("Return just the number of matches."),
+};
+
+function scriptWhere(a: { exact_name?: string; name_filter?: string }) {
+  return a.exact_name
+    ? ` where name=${quoted(a.exact_name)}`
+    : a.name_filter
+      ? ` where name~${quoted(a.name_filter)}`
+      : "";
+}
+
+async function scriptCount(menu: string, where: string, ctx: ToolContext) {
+  const cmd = new Cmd(menu).raw("print count-only").raw(where.trim());
+  const raw = (await executeMikrotikCommand(cmd.build(), ctx)).trim();
+  return /^\d+$/.test(raw) ? raw : "Error: Script count unavailable.";
+}
+
+async function typedVariable(name: string, ctx: ToolContext) {
+  if (!/^[a-zA-Z0-9_.-]{1,128}$/.test(name) || environmentSecret.test(name))
+    return "Error: Choose one approved, non-sensitive variable name.";
+  if (await isRouterOS6(ctx)) return "Error: Typed reads require RouterOS 7 with :serialize.";
+  // The environment menu stringifies arrays. Declaring a missing global would create it.
+  const key = quoted(name);
+  const find = new Cmd("/system script environment find where").raw(`name=${key}`).build();
+  const cmd = new Cmd(`:if ([:len [${find}]]=1) do={ :global ${key};`)
+    .raw(
+      `:put [:serialize to=json options=json.no-string-conversion value={"type"=[:typeof $${key}];"value"=$${key};"timestamp_ns"=[:tostr [:tonsec [:timestamp]]]}]`,
+    )
+    .raw('} else={:put "missing"}');
+  const unavailable = "Error: Typed variable unavailable or sensitive.";
+  try {
+    const raw = (await executeMikrotikCommand(cmd.build(), ctx)).trim();
+    if (raw === "missing") return "No script environment variables found.";
+    if (raw.length > 65536 || environmentSecret.test(raw) || redactSecrets(raw) !== raw)
+      return unavailable;
+    const result = z
+      .strictObject({
+        type: z.string(),
+        value: z.json(),
+        timestamp_ns: z.string().regex(/^\d+$/),
+      })
+      .parse(JSON.parse(raw));
+    if (environmentSecret.test(JSON.stringify(result))) return unavailable;
+    return raw;
+  } catch {
+    return unavailable;
+  }
+}
+
 export const schedulerTools: ToolModule = [
   defineTool({
     name: "create_scheduler",
@@ -195,7 +248,7 @@ export const schedulerTools: ToolModule = [
     annotations: READ,
     description:
       "Lists all scheduler entries (`/system scheduler print`) — every time-driven task configured on the device. " +
-      "Optionally filters by partial name match via name_filter. " +
+      "Filter by exact_name or partial name_filter. Returns metadata without source, or just a count with count_only. " +
       "To retrieve full detail for a single entry use get_scheduler. " +
       "To list stored scripts (not schedulers) use list_scripts.",
     inputSchema: {
@@ -465,16 +518,25 @@ export const schedulerTools: ToolModule = [
       "To list scheduled tasks (not stored scripts) use list_schedulers.",
     inputSchema: {
       name_filter: z.string().optional().describe("Partial name match"),
+      ...scriptSelection,
     },
     async handler(a, ctx) {
       ctx.info("Listing scripts");
-      const filters: string[] = [];
-      if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
-
+      if (a.exact_name && a.name_filter !== undefined)
+        return "Error: Choose exact_name or name_filter.";
+      const where = scriptWhere(a);
+      if (a.count_only) return scriptCount("/system script", where, ctx);
+      const legacy = await isRouterOS6(ctx);
+      const fields = "name,owner,policy,last-started,run-count";
+      const cmd = new Cmd("/system script print");
+      if (legacy) cmd.raw("as-value");
+      else cmd.set("proplist", fields);
+      cmd.raw(where.trim());
       const result = await executeMikrotikCommand(
-        `/system script print${whereClause(filters)}`,
+        legacy ? legacyPrint(cmd.build(), fields) : cmd.build(),
         ctx,
       );
+      if (looksLikeError(result)) return "Error: Script list unavailable.";
       return isEmpty(result) ? "No scripts found matching the criteria." : `SCRIPTS:\n\n${result}`;
     },
   }),
@@ -681,15 +743,30 @@ export const schedulerTools: ToolModule = [
       "by scripts and schedulers. Use format=environment for /environment print with native values. Use show_ids in detail mode for stable IDs. name_filter is only available in detail mode. If the output may contain credentials, only variable names are shown.",
     inputSchema: {
       name_filter: z.string().optional().describe("Partial variable name match"),
+      ...scriptSelection,
+      typed: z
+        .boolean()
+        .optional()
+        .describe(
+          "Read one approved, non-sensitive exact_name as native JSON with type, value and decimal timestamp_ns. Requires RouterOS 7 with :serialize.",
+        ),
       format: z.enum(["detail", "environment"]).optional(),
       show_ids: z.boolean().optional().describe("Show stable IDs in detail mode."),
     },
     async handler(a, ctx) {
       ctx.info("Listing script environment variables");
       const compact = a.format === "environment";
-      if (compact && a.name_filter !== undefined)
-        return "Error: name_filter requires format=detail.";
-      const where = a.name_filter ? whereClause([`name~${quoted(a.name_filter)}`]) : "";
+      if (compact && (a.name_filter !== undefined || a.exact_name || a.count_only || a.typed))
+        return "Error: Filters and scoped reads require format=detail.";
+      if (a.exact_name && a.name_filter !== undefined)
+        return "Error: Choose exact_name or name_filter.";
+      if (a.typed) {
+        if (!a.exact_name || a.count_only || a.show_ids)
+          return "Error: Use typed with exact_name alone.";
+        return typedVariable(a.exact_name, ctx);
+      }
+      const where = scriptWhere(a);
+      if (a.count_only) return scriptCount("/system script environment", where, ctx);
       if (compact && a.show_ids) return "Error: show_ids requires format=detail.";
       const legacy = a.show_ids && (await isRouterOS6(ctx));
       const ids = a.show_ids ? " show-ids" : "";
@@ -703,11 +780,7 @@ export const schedulerTools: ToolModule = [
       if (looksLikeError(result)) return "Error: Script environment unavailable.";
       if (isEmpty(result)) return "No script environment variables found.";
       // Native strings can contain literal newlines, so line-based masking is unsafe here.
-      if (
-        /password|passwd|passphrase|secret|token|key|credential|cookie|authorization|(?:^|[^a-z])(?:pin|pwd|pass)(?:[^a-z]|$)/i.test(
-          result,
-        )
-      ) {
+      if (environmentSecret.test(result)) {
         const names = await executeMikrotikCommand(
           legacy
             ? legacyPrint(cmd, ".id,name")
