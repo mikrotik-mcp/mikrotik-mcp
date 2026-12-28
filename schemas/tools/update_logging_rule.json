@@ -19,8 +19,8 @@
       }
     },
     "topics": {
-      "type": "string",
-      "minLength": 1
+      "description": "Empty string matches all topics including debug. Omit to keep the current topics.",
+      "type": "string"
     },
     "action": {
       "type": "string",
@@ -30,7 +30,12 @@
       "type": "string"
     },
     "regex": {
+      "description": "Message pattern. Use regex_negated=true to exclude matches.",
       "type": "string"
+    },
+    "regex_negated": {
+      "description": "Invert the regex match on RouterOS 7.26+. Supply regex without the negation operator.",
+      "type": "boolean"
     },
     "comment": {
       "type": "string"

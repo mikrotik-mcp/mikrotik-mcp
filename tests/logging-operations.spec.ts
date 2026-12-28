@@ -185,3 +185,22 @@ test("edit script on an existing script action checks the target before touching
   expect(await run("edit_routeros_item", args)).toContain("accepted");
   expect(command.mock.calls[4]?.[0]).toBe("/system logging action set numbers=*4 script=notify");
 });
+
+test("logging rule creation reads just its new ID even when several rules share the same topics", async () => {
+  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("*F X topics=info");
+  expect(await run("add_logging_rule", { topics: "info", disabled: true })).toContain(
+    "successfully: *F",
+  );
+  expect(command.mock.calls[0]?.[0]).toBe(":put [/system logging add topics=info disabled=yes]");
+  expect(command.mock.calls[1]?.[0]).toBe("/system logging print detail show-ids where .id=*F");
+  command.mockResolvedValueOnce("*F;*D");
+  expect(await run("add_logging_rule", { topics: "info" })).toContain("unconfirmed");
+  expect(command).toHaveBeenCalledTimes(3);
+});
+test("an explicit empty topic list and regex clear both filters", async () => {
+  command.mockResolvedValue("1");
+  expect(
+    await run("update_logging_rule", { id: "*B", confirm: true, topics: "", regex: "" }),
+  ).toContain("accepted");
+  expect(command.mock.calls[1]?.[0]).toContain('topics="" regex=""');
+});

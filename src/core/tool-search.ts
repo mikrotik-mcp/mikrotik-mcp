@@ -733,7 +733,6 @@ tableRoutes.set("interface wireless info country-list", "get_legacy_wireless_inf
 tableRoutes.set("interface wifi radio reg-info", "get_wifi_radio_reg_info");
 tableRoutes.set("ip dhcp-server alert add", "add_dhcp_alert");
 tableRoutes.set("container envs set", "update_container_env");
-tableRoutes.set("system logging set", "update_logging_rule");
 tableRoutes.set("ipv6 route set", "update_ipv6_route");
 tableRoutes.set("ip ipsec policy set", "update_ipsec_policy");
 function registerMenus(menus: readonly string[], verb: string, tool: string) {

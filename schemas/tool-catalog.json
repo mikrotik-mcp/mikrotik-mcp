@@ -67483,20 +67483,25 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates a system logging rule (`/system logging add`) that routes log messages matching specified topics to a named logging action — defines WHICH topics go WHERE. The `topics` field accepts comma-separated RouterOS topic strings (e.g. `\"info\"`, `\"firewall,!debug\"`). The referenced action must already exist; to define a physical log destination (memory, disk, remote syslog, email, echo or script) use `add_logging_action`. To inspect existing rules use `list_logging_rules`. Returns the created rule's detail.",
+      "description": "Creates a system logging rule (`/system logging add`) that routes log messages matching specified topics to a named logging action — defines WHICH topics go WHERE. The `topics` field accepts comma-separated RouterOS topic strings (e.g. `\"info\"`, `\"firewall,!debug\"`). The referenced action must already exist; to define a physical log destination (memory, disk, remote syslog, email, echo or script) use `add_logging_action`. To inspect existing rules use `list_logging_rules`. Returns the created rule's detail by stable ID. A rule with empty topics matches all messages including debug.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "regex": {
+            "description": "Message pattern. Use regex_negated=true to exclude matches.",
             "type": "string"
+          },
+          "regex_negated": {
+            "description": "Invert the regex match on RouterOS 7.26+. Supply regex without the negation operator.",
+            "type": "boolean"
           },
           "comment": {
             "type": "string"
           },
           "topics": {
             "type": "string",
-            "description": "Comma-separated log topics, e.g. \"info\", \"firewall,!debug\""
+            "description": "Comma-separated required topics, e.g. \"info,!debug\". The empty string matches every topic including debug."
           },
           "action": {
             "description": "Logging action name (default 'memory')",
@@ -67856,8 +67861,8 @@
             }
           },
           "topics": {
-            "type": "string",
-            "minLength": 1
+            "description": "Empty string matches all topics including debug. Omit to keep the current topics.",
+            "type": "string"
           },
           "action": {
             "type": "string",
@@ -67867,7 +67872,12 @@
             "type": "string"
           },
           "regex": {
+            "description": "Message pattern. Use regex_negated=true to exclude matches.",
             "type": "string"
+          },
+          "regex_negated": {
+            "description": "Invert the regex match on RouterOS 7.26+. Supply regex without the negation operator.",
+            "type": "boolean"
           },
           "comment": {
             "type": "string"

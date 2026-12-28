@@ -4,14 +4,19 @@
   "type": "object",
   "properties": {
     "regex": {
+      "description": "Message pattern. Use regex_negated=true to exclude matches.",
       "type": "string"
+    },
+    "regex_negated": {
+      "description": "Invert the regex match on RouterOS 7.26+. Supply regex without the negation operator.",
+      "type": "boolean"
     },
     "comment": {
       "type": "string"
     },
     "topics": {
       "type": "string",
-      "description": "Comma-separated log topics, e.g. \"info\", \"firewall,!debug\""
+      "description": "Comma-separated required topics, e.g. \"info,!debug\". The empty string matches every topic including debug."
     },
     "action": {
       "description": "Logging action name (default 'memory')",

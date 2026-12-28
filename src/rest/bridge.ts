@@ -131,7 +131,12 @@ export function unquote(value: string): string {
 function splitPair(token: string): [string, string] | null {
   const eq = token.indexOf("=");
   if (eq <= 0) return null;
-  return [token.slice(0, eq), unquote(token.slice(eq + 1))];
+  const key = token.slice(0, eq),
+    value = token.slice(eq + 1);
+  // RouterOS 7.26 puts the regex negation operator outside the quoted pattern.
+  if (key === "regex" && value.startsWith('!"') && value.endsWith('"'))
+    return [key, `!${unquote(value.slice(1))}`];
+  return [key, unquote(value)];
 }
 
 /**
@@ -153,6 +158,8 @@ export function toRequest(command: string): RestRequest | null {
 
   const tokens = tokenize(cmd);
   if (tokens.length === 0) return null;
+  // REST cannot distinguish a quoted literal bang from a negated pattern.
+  if (tokens.some((token) => token.startsWith('regex="!'))) return null;
 
   // Walk the leading tokens, expanding each on `/` so `/ip address print` and
   // `/ip/address/print` parse identically. Menu segments accumulate until a

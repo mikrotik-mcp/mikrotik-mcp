@@ -228,3 +228,15 @@ describe("toConsoleText", () => {
     expect(toConsoleText([{ a: "1", b: null }])).toBe(" 0 a=1");
   });
 });
+
+test("a negated logging pattern keeps the operator without embedding console quotes in REST", () => {
+  const regex = '^disk "full" path';
+  const cmd = `/system logging set numbers=*F regex=!${quoted(regex)}`;
+  expect(toRequest(cmd)).toMatchObject({
+    method: "PATCH",
+    path: "system/logging/*F",
+    body: { regex: `!${regex}` },
+  });
+  expect(toRequest('/system logging set numbers=*F regex="!literal"')).toBeNull();
+  expect(toRequest('/system logging set numbers=*F regex=!"audit$"')).toBeNull();
+});

@@ -19,16 +19,17 @@ description: "Logging rules + actions: where each topic is logged (`/system logg
 
 **Add System Logging Rule** · Risk: **write**
 
-Creates a system logging rule (`/system logging add`) that routes log messages matching specified topics to a named logging action — defines WHICH topics go WHERE. The `topics` field accepts comma-separated RouterOS topic strings (e.g. `"info"`, `"firewall,!debug"`). The referenced action must already exist; to define a physical log destination (memory, disk, remote syslog, email, echo or script) use `add_logging_action`. To inspect existing rules use `list_logging_rules`. Returns the created rule's detail.
+Creates a system logging rule (`/system logging add`) that routes log messages matching specified topics to a named logging action — defines WHICH topics go WHERE. The `topics` field accepts comma-separated RouterOS topic strings (e.g. `"info"`, `"firewall,!debug"`). The referenced action must already exist; to define a physical log destination (memory, disk, remote syslog, email, echo or script) use `add_logging_action`. To inspect existing rules use `list_logging_rules`. Returns the created rule's detail by stable ID. A rule with empty topics matches all messages including debug.
 
-| Parameter  | Required | Definition                                                                     |
-| ---------- | -------- | ------------------------------------------------------------------------------ |
-| `regex`    | No       | `{"type":"string"}`                                                            |
-| `comment`  | No       | `{"type":"string"}`                                                            |
-| `topics`   | Yes      | Comma-separated log topics, e.g. "info", "firewall,!debug" `{"type":"string"}` |
-| `action`   | No       | Logging action name (default 'memory') `{"type":"string"}`                     |
-| `prefix`   | No       | Text prepended to each matching log message `{"type":"string"}`                |
-| `disabled` | No       | `{"default":false,"type":"boolean"}`                                           |
+| Parameter       | Required | Definition                                                                                                                     |
+| --------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `regex`         | No       | Message pattern. Use regex_negated=true to exclude matches. `{"type":"string"}`                                                |
+| `regex_negated` | No       | Invert the regex match on RouterOS 7.26+. Supply regex without the negation operator. `{"type":"boolean"}`                     |
+| `comment`       | No       | `{"type":"string"}`                                                                                                            |
+| `topics`        | Yes      | Comma-separated required topics, e.g. "info,!debug". The empty string matches every topic including debug. `{"type":"string"}` |
+| `action`        | No       | Logging action name (default 'memory') `{"type":"string"}`                                                                     |
+| `prefix`        | No       | Text prepended to each matching log message `{"type":"string"}`                                                                |
+| `disabled`      | No       | `{"default":false,"type":"boolean"}`                                                                                           |
 
 ## list_logging_rules
 
@@ -131,18 +132,19 @@ Permanently removes a system logging action (`/system logging action remove`) by
 
 Edit topics, action, prefix or regex on a single existing logging rule. Check that the selected logging action exists first. Confirm a fresh stable .id. Only supplied properties change. Clear the comment with unset.
 
-| Parameter  | Required | Definition                                                                                                                                                                        |
-| ---------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`       | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                                 |
-| `confirm`  | Yes      | `{"type":"boolean"}`                                                                                                                                                              |
-| `unset`    | No       | `{"maxItems":1,"type":"array","items":{"type":"string","const":"comment"}}`                                                                                                       |
-| `topics`   | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
-| `action`   | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
-| `prefix`   | No       | `{"type":"string"}`                                                                                                                                                               |
-| `regex`    | No       | `{"type":"string"}`                                                                                                                                                               |
-| `comment`  | No       | `{"type":"string"}`                                                                                                                                                               |
-| `disabled` | No       | `{"type":"boolean"}`                                                                                                                                                              |
-| `reason`   | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
+| Parameter       | Required | Definition                                                                                                                                                                        |
+| --------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`            | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                                 |
+| `confirm`       | Yes      | `{"type":"boolean"}`                                                                                                                                                              |
+| `unset`         | No       | `{"maxItems":1,"type":"array","items":{"type":"string","const":"comment"}}`                                                                                                       |
+| `topics`        | No       | Empty string matches all topics including debug. Omit to keep the current topics. `{"type":"string"}`                                                                             |
+| `action`        | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `prefix`        | No       | `{"type":"string"}`                                                                                                                                                               |
+| `regex`         | No       | Message pattern. Use regex_negated=true to exclude matches. `{"type":"string"}`                                                                                                   |
+| `regex_negated` | No       | Invert the regex match on RouterOS 7.26+. Supply regex without the negation operator. `{"type":"boolean"}`                                                                        |
+| `comment`       | No       | `{"type":"string"}`                                                                                                                                                               |
+| `disabled`      | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `reason`        | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## reset_diagnostic_log_fixture
 

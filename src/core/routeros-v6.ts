@@ -21,6 +21,21 @@ export async function isRouterOS725OrLater(ctx: { device?: string }) {
   return !!v && (v.major > 7 || (v.major === 7 && v.minor >= 25));
 }
 
+export async function loggingVersionError(
+  ctx: { device?: string },
+  a: { target?: unknown; topics?: string; regex_negated?: boolean },
+) {
+  if (
+    a.target !== "cmr" &&
+    !a.regex_negated &&
+    !a.topics?.split(",").some((t) => /^!?(?:cmr|cmrclnt|synce|usb)$/i.test(t.trim()))
+  )
+    return;
+  const version = await routerOSVersion(ctx.device);
+  if (!version || version.major < 7 || (version.major === 7 && version.minor < 26))
+    return "Error: Selected logging options require a verified RouterOS 7.26 or later.";
+}
+
 // On 7.25.3 only VPN and IP services accept tls-version, with two values.
 // Never substitute a less restrictive setting for the requested policy.
 export async function tlsVersionError(

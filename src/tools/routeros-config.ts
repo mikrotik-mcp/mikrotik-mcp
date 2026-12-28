@@ -31,7 +31,7 @@ import {
   ntpKeyReference,
   portNumber,
 } from "../core/schema";
-import { routerOSVersion, tlsVersionError } from "../core/routeros-v6";
+import { routerOSVersion, tlsVersionError, loggingVersionError } from "../core/routeros-v6";
 import { wifiVersionError } from "./_wifi-options";
 import { configChoices } from "./_config-choices";
 import { Cmd, quoted, looksLikeError } from "../core/routeros";
@@ -585,6 +585,8 @@ export const routerConfigTools: ToolModule = [
       const problem = await applyFields(ctx, menu, cmd, spec, changes, unset);
       if (problem) return problem;
       if (menu === "/system/logging/action") {
+        const versionError = await loggingVersionError(ctx, { target: changes.target });
+        if (versionError) return versionError;
         if (
           changes.target !== undefined &&
           (changes.target === "script") !== (changes.script !== undefined)

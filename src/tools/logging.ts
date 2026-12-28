@@ -12,12 +12,36 @@ import {
   syslogFacility,
   syslogSeverity,
 } from "../core/schema";
-import { isRouterOS725OrLater } from "../core/routeros-v6";
+import {
+  isRouterOS725OrLater,
+  legacyPrint,
+  isRouterOS6,
+  loggingVersionError,
+} from "../core/routeros-v6";
 import { DANGEROUS, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
 import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
+
+const ruleFilter = {
+  regex: z
+    .string()
+    .optional()
+    .describe("Message pattern. Use regex_negated=true to exclude matches."),
+  regex_negated: z
+    .boolean()
+    .optional()
+    .describe(
+      "Invert the regex match on RouterOS 7.26+. Supply regex without the negation operator.",
+    ),
+};
+function setLogRegex(cmd: Cmd, a: { regex?: string; regex_negated?: boolean }) {
+  if (a.regex_negated !== undefined) {
+    if (!a.regex) return "Error: Supply a nonempty regex with regex_negated.";
+    cmd.raw((a.regex_negated ? "regex=!" : "regex=") + quoted(a.regex));
+  } else if (a.regex !== undefined) cmd.set("regex", a.regex);
+}
 
 export const systemLoggingTools: ToolModule = [
   defineTool({
@@ -29,12 +53,16 @@ export const systemLoggingTools: ToolModule = [
       ' The `topics` field accepts comma-separated RouterOS topic strings (e.g. `"info"`, `"firewall,!debug"`).' +
       " The referenced action must already exist; to define a physical log destination (memory, disk, remote syslog, email, echo or script) use `add_logging_action`." +
       " To inspect existing rules use `list_logging_rules`." +
-      " Returns the created rule's detail.",
+      " Returns the created rule's detail by stable ID. A rule with empty topics matches all messages including debug.",
     inputSchema: {
-      regex: z.string().optional(),
+      ...ruleFilter,
       comment: z.string().optional(),
 
-      topics: z.string().describe('Comma-separated log topics, e.g. "info", "firewall,!debug"'),
+      topics: z
+        .string()
+        .describe(
+          'Comma-separated required topics, e.g. "info,!debug". The empty string matches every topic including debug.',
+        ),
       action: z.string().optional().describe("Logging action name (default 'memory')"),
       prefix: z.string().optional().describe("Text prepended to each matching log message"),
       disabled: z.boolean().default(false),
@@ -44,22 +72,28 @@ export const systemLoggingTools: ToolModule = [
       const cmd = new Cmd("/system logging add")
         .set("topics", a.topics)
         .opt("action", a.action)
-        .opt("regex", a.regex)
         .opt("comment", a.comment)
         .opt("prefix", a.prefix)
-        .flag("disabled", a.disabled)
-        .build();
-
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to add logging rule: ${result}`;
-
+        .flag("disabled", a.disabled);
+      const invalid = setLogRegex(cmd, a) ?? (await loggingVersionError(ctx, a));
+      if (invalid) return invalid;
+      const id = (
+        await executeMikrotikCommand(new Cmd(":put").raw(`[${cmd.build()}]`).build(), ctx).catch(
+          () => "",
+        )
+      ).trim();
+      if (looksLikeError(id)) return "Error: RouterOS rejected the logging rule.";
+      const unconfirmed =
+        "Error: Logging rule creation unconfirmed. Verify with list_logging_rules before retrying.";
+      if (!/^\*[0-9a-fA-F]+$/.test(id)) return unconfirmed;
+      const read = new Cmd("/system logging print detail show-ids where").set(".id", id).build();
       const details = await executeMikrotikCommand(
-        `/system logging print detail where topics=${quoted(a.topics)}`,
+        (await isRouterOS6(ctx)) ? legacyPrint(read) : read,
         ctx,
-      );
-      return details.trim()
-        ? `Logging rule added successfully:\n\n${details}`
-        : "Logging rule add completed but unable to verify.";
+      ).catch(() => "");
+      return isEmpty(details) || looksLikeError(details)
+        ? unconfirmed
+        : `Logging rule added successfully: ${id}\n\n${details}`;
     },
   }),
 
@@ -196,7 +230,9 @@ export const systemLoggingTools: ToolModule = [
     async handler(a, ctx) {
       if ((a.target === "script") !== (a.script !== undefined))
         return "Error: Supply script exactly when target=script.";
-      const error = await eventScriptError(ctx, [a.script], a.confirm_scripts);
+      const error =
+        (await loggingVersionError(ctx, a)) ??
+        (await eventScriptError(ctx, [a.script], a.confirm_scripts));
       if (error) return error;
       if (a.bsd_syslog !== undefined && a.remote_log_format !== undefined)
         return "Error: Choose one syslog format input.";
@@ -390,10 +426,15 @@ export const systemLoggingTools: ToolModule = [
       id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
       confirm: z.boolean(),
       unset: z.array(z.literal("comment")).max(1).optional(),
-      topics: z.string().min(1).optional(),
+      topics: z
+        .string()
+        .optional()
+        .describe(
+          "Empty string matches all topics including debug. Omit to keep the current topics.",
+        ),
       action: z.string().min(1).optional(),
       prefix: z.string().optional(),
-      regex: z.string().optional(),
+      ...ruleFilter,
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
@@ -407,7 +448,8 @@ export const systemLoggingTools: ToolModule = [
       if (a.topics !== undefined) cmd.set("topics", a.topics);
       if (a.action !== undefined) cmd.set("action", a.action);
       if (a.prefix !== undefined) cmd.set("prefix", a.prefix);
-      if (a.regex !== undefined) cmd.set("regex", a.regex);
+      const invalid = setLogRegex(cmd, a) ?? (await loggingVersionError(ctx, a));
+      if (invalid) return invalid;
       if (a.comment !== undefined) cmd.set("comment", a.comment);
       if (a.disabled !== undefined) cmd.bool("disabled", a.disabled);
       cmd.unset(a.unset);

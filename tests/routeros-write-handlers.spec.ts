@@ -327,6 +327,8 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
     if (tool.name === "create_l2tp_client") args.allow_fast_path = false;
     if (tool.name === "add_ospf_area") args.type = "nssa";
     if (tool.name === "add_rip_interface_template") delete args.passive;
+    if (tool.name === "add_logging_rule" || tool.name === "update_logging_rule")
+      args.regex_negated = false; // 7.17.2 has no inverse message filter.
     if (tool.name === "add_logging_action") {
       delete args.bsd_syslog;
       delete args.script; // This fixture uses the memory target.

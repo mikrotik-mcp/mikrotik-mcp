@@ -2612,6 +2612,7 @@ export const dedicatedOperations = new Map<string, string>([
   ["/system/logging/action/add", "add_logging_action"],
   ["/system/logging/action/remove", "remove_logging_action"],
   ["/system/logging/add", "add_logging_rule"],
+  ["/system/logging/set", "update_logging_rule"],
   ["/system/logging/print", "list_logging_rules"],
   ["/system/logging/remove", "remove_logging_rule"],
   ["/system/note/print", "get_note"],

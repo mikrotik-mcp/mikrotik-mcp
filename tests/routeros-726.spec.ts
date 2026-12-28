@@ -2976,3 +2976,46 @@ test("7.26 preserves Wi-Fi VLAN zero and checks NTP labels without reading key m
     ).toContain(checked === "true" ? "Edit accepted" : "unconfirmed");
   }
 });
+
+test("7.26 logging gates new topics, CMR destinations and inverse regex on older routers", async () => {
+  const menu = "/system/logging/action";
+  version.minor = 25;
+  for (const topics of ["cmr", "info,!cmrclnt", "usb", "synce"]) {
+    expect(await run("add_logging_rule", { topics })).toContain("7.26");
+    expect(await run("update_logging_rule", { topics, id: "*1", confirm: true })).toContain("7.26");
+  }
+  expect(await run("add_logging_action", { target: "cmr", name: "audit" })).toContain("7.26");
+  expect(
+    await run("edit_routeros_item", {
+      menu,
+      id: "*A",
+      confirm_target: `${menu} *A`,
+      properties: { target: "cmr" },
+    }),
+  ).toContain("7.26");
+  expect(
+    await run("add_logging_rule", { topics: "info", regex: "private", regex_negated: true }),
+  ).toContain("7.26");
+  expect(command).not.toHaveBeenCalled();
+  version.minor = 26;
+  await run("add_logging_action", { name: "audit", target: "cmr" });
+  expect(command.mock.calls[0]?.[0]).toContain("target=cmr");
+});
+test("negation is outside the quoted regex, including spaces, quotes and dollar signs", async () => {
+  const regex = '^message "test" [0-9]+$';
+  expect(await run("add_logging_rule", { topics: "cmr", regex_negated: true })).toContain(
+    "nonempty",
+  );
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("*2").mockResolvedValueOnce("*2 topics=cmr");
+  await run("add_logging_rule", { topics: "cmr", regex, regex_negated: true });
+  await run("update_logging_rule", {
+    id: "*2",
+    confirm: true,
+    topics: "info,!usb",
+    regex,
+    regex_negated: true,
+  });
+  for (const i of [0, 3])
+    expect(command.mock.calls[i]?.[0]).toContain('regex=!"^message \\"test\\" [0-9]+\\$"');
+});

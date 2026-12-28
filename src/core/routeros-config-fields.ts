@@ -1520,6 +1520,7 @@ export const rowEditFields: FieldMap = editable;
 type EditorSpec = FieldList & { selector?: string; fixed?: Readonly<Record<string, string>> };
 const netwatchUnset = `${dedicatedUnset["/tool/netwatch"]} up-script down-script test-script`;
 export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
+  "/system/logging": { values: "action comment prefix regex topics", selector: "id" },
   "/tool/netwatch": {
     values: `host name type comment ${netwatchUnset}`,
     selector: "host",
