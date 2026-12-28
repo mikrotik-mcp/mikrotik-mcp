@@ -12134,7 +12134,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Scope active HotSpot walled garden rules with a match condition. When listed in the preview, copy-from and place-before take stable .id strings in properties. Supply a new name for named copies, a distinct /scep/ path for SCEP, a new sni for reverse proxies, a free port/channel pair for consoles and an unused mac-address for VPLS. Review inherited settings and enabled state before confirming. For Btrfs supply fs and name. To snapshot content, use parent. A copy duplicates settings. HotSpot profile copies omit login/logout scripts and require a replacement for any MAC password. Stage Wi-Fi copies disabled where supported. For OSPF copies use disabled=true and supply the destination interface or virtual link neighbor. Copies can inherit secrets. Use only the separate credential inputs listed in the menu preview. Order is verified after insertion.",
+      "description": "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Scope active HotSpot walled garden rules with a match condition. When listed in the preview, copy-from and place-before take stable .id strings in properties. Supply a new name for named copies, a distinct /scep/ path for SCEP, a new sni for reverse proxies, a free port/channel pair for consoles and an unused mac-address for VPLS. Review inherited settings and enabled state before confirming. For Btrfs supply fs and name. To snapshot content, use parent. A copy duplicates settings. Serial PPP copies require a port, start disabled and clear omitted passwords and PINs. L2TP Ethernet copies require a distinct MAC, connect-to and a replacement IPsec secret. HotSpot profile copies omit login/logout scripts and require a replacement for any MAC password. Stage Wi-Fi copies disabled where supported. For OSPF copies use disabled=true and supply the destination interface or virtual link neighbor. Copies can inherit secrets. Use only the separate credential inputs listed in the menu preview. Order is verified after insertion.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -12148,6 +12148,23 @@
           },
           "wifi_eap_password": {
             "description": "Wi-Fi station password. Set security.authentication-types, security.eap-username, PEAP or TTLS and certificate verification. Use a trusted client.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "ppp_password": {
+            "description": "Serial PPP client password. Supply user and disabled=true.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "sim_pin": {
+            "description": "Serial PPP client SIM PIN. Stage disabled and verify before enabling.",
+            "type": "string",
+            "pattern": "^[0-9]{4,8}$"
+          },
+          "ipsec_secret": {
+            "description": "L2TP Ethernet shared secret. Set use-ipsec and disabled to true.",
             "type": "string",
             "minLength": 1,
             "maxLength": 512
@@ -52898,6 +52915,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Stable source .id. Set disabled=true. Supply a new password. Use IPsec with a new ipsec_secret. Copies disable FastPath.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "use_peer_dns": {
             "anyOf": [
               {
@@ -52954,7 +52976,7 @@
             "description": "Password for authentication"
           },
           "profile": {
-            "default": "default-encryption",
+            "description": "Defaults to default-encryption on new interfaces. Inherited on copy.",
             "type": "string"
           },
           "add_default_route": {
@@ -53458,6 +53480,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Stable source .id. Set disabled=true. Supply a new password. Copies verify the server certificate.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "add_sni": {
             "type": "boolean"
           },
@@ -54156,6 +54183,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Stable source .id. Set disabled=true. Supply an unused mac_address. Specify the destination port.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "name": {
             "type": "string",
             "pattern": "^\\S+$",
@@ -54214,7 +54246,7 @@
             "enum": ["disabled", "def1", "ipv6", "def1,ipv6"]
           },
           "port": {
-            "default": 1194,
+            "description": "Defaults to 1194 for fresh instances. Copies inherit the client port or require an explicit server port.",
             "type": "integer",
             "minimum": 1,
             "maximum": 65535
@@ -54505,6 +54537,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Stable source .id. Set disabled=true. Supply a new password. Supply an unused mac_address. Copies verify the server certificate.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "name": {
             "type": "string",
             "pattern": "^\\S+$",
@@ -54515,7 +54552,7 @@
             "description": "Remote OpenVPN server address"
           },
           "port": {
-            "default": 1194,
+            "description": "Defaults to 1194 for fresh instances. Copies inherit the client port or require an explicit server port.",
             "type": "integer",
             "minimum": 1,
             "maximum": 65535

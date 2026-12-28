@@ -47,12 +47,27 @@ export async function tunnelMacError(
   ctx: ToolContext,
   mac: unknown,
   field: "mac_address" | "mac-address",
+  checkOvpnServers = false,
 ) {
-  if (typeof mac !== "string" || !z.mac().safeParse(mac).success)
+  if (
+    typeof mac !== "string" ||
+    !z.mac().safeParse(mac).success ||
+    mac === "00:00:00:00:00:00" ||
+    Number.parseInt(mac.slice(0, 2), 16) & 1
+  )
     return `Error: Supply a distinct ${field} when copying this interface. RouterOS otherwise duplicates the source MAC.`;
   const count = new Cmd("/interface print count-only where").set("mac-address", mac);
   if ((await executeMikrotikCommand(count.build(), ctx)).trim() !== "0")
     return "Error: MAC address in use or uniqueness unconfirmed.";
+  // OVPN listeners do not appear in /interface print.
+  if (checkOvpnServers) {
+    const servers = new Cmd("/interface ovpn-server server print count-only where").set(
+      "mac-address",
+      mac,
+    );
+    if ((await executeMikrotikCommand(servers.build(), ctx).catch(() => "")).trim() !== "0")
+      return "Error: OpenVPN server MAC in use or uniqueness unconfirmed.";
+  }
 }
 
 export async function copyTunnel(

@@ -2729,6 +2729,22 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & Pick<Editor
       values:
         "address comment copy-from disabled email limit-bytes-in limit-bytes-out limit-bytes-total limit-uptime mac-address name otp-secret password profile routes server",
     },
+    "/interface/ovpn-client": {
+      values:
+        "add-default-route auth certificate cipher comment connect-to copy-from disabled disconnect-notify mac-address max-mtu mode name password port profile protocol route-nopull tls-version use-peer-dns user verify-server-certificate",
+    },
+    "/interface/ovpn-server/server": {
+      values:
+        "auth certificate cipher comment copy-from default-profile disabled enable-tun-ipv6 ipv6-prefix-len keepalive-timeout mac-address max-mtu mode name netmask port protocol push-routes push-routes-ipv6 redirect-gateway reneg-sec require-client-certificate tls-version tun-server-ipv6 user-auth-method vrf",
+    },
+    "/interface/sstp-client": {
+      values:
+        "add-default-route add-sni authentication certificate ciphers comment connect-to copy-from default-route-distance dial-on-demand disabled http-proxy keepalive-timeout max-mru max-mtu mrru name password pfs port profile proxy-port tls-version user verify-server-address-from-certificate verify-server-certificate",
+    },
+    "/interface/l2tp-client": {
+      values:
+        "add-default-route allow allow-fast-path comment connect-to copy-from default-route-distance dial-on-demand disabled ipsec-secret keepalive-timeout l2tp-proto-version l2tpv3-circuit-id l2tpv3-cookie-length l2tpv3-digest-hash max-mru max-mtu mrru name password profile random-source-port src-address use-ipsec use-peer-dns user",
+    },
     "/interface/dot1x/client": {
       values:
         "anon-identity certificate check-certificate comment copy-from disabled eap-methods identity interface password",
@@ -2994,7 +3010,7 @@ export const rowAddFields: FieldMap = {
   },
   "/interface/l2tp-ether": {
     values:
-      "circuit-id comment connect-to cookie-length digest-hash l2tp-proto-version local-address local-session-id local-tunnel-id mac-address mtu name peer-cookie remote-session-id remote-tunnel-id send-cookie",
+      "circuit-id comment connect-to cookie-length digest-hash l2tp-proto-version local-address local-session-id local-tunnel-id mac-address mtu name peer-cookie remote-session-id remote-tunnel-id send-cookie copy-from",
     switches: "allow-fast-path disabled unmanaged-mode use-ipsec use-l2-specific-sublayer",
   },
   "/interface/l2tp-server": {
@@ -3028,12 +3044,12 @@ export const rowAddFields: FieldMap = {
   },
   "/interface/ppp-client": {
     values:
-      "allow apn comment data-channel default-route-distance info-channel keepalive-timeout max-mru max-mtu modem-init mrru name network-mode phone port profile remote-address user",
+      "allow apn comment data-channel default-route-distance info-channel keepalive-timeout max-mru max-mtu modem-init mrru name network-mode phone port profile remote-address user dial-command copy-from",
     switches: "add-default-route dial-on-demand disabled null-modem use-peer-dns",
   },
   "/interface/ppp-server": {
     values:
-      "authentication comment data-channel max-mru max-mtu modem-init mrru name port profile ring-count",
+      "authentication comment data-channel max-mru max-mtu modem-init mrru name port profile ring-count copy-from",
     switches: "disabled null-modem",
   },
   "/interface/pppoe-server": {

@@ -16,6 +16,23 @@
       "minLength": 1,
       "maxLength": 512
     },
+    "ppp_password": {
+      "description": "Serial PPP client password. Supply user and disabled=true.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "sim_pin": {
+      "description": "Serial PPP client SIM PIN. Stage disabled and verify before enabling.",
+      "type": "string",
+      "pattern": "^[0-9]{4,8}$"
+    },
+    "ipsec_secret": {
+      "description": "L2TP Ethernet shared secret. Set use-ipsec and disabled to true.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
     "mac_auth_password": {
       "description": "HotSpot profile password for login-by=mac and mac-auth-mode=mac-as-username. Use a trusted client.",
       "type": "string",

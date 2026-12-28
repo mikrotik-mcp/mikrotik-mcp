@@ -58,6 +58,7 @@ Creates an L2TP dial-out client interface (`/interface l2tp-client add`) that co
 
 | Parameter                | Required | Definition                                                                                                                                                                   |
 | ------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`              | No       | Stable source .id. Set disabled=true. Supply a new password. Use IPsec with a new ipsec_secret. Copies disable FastPath. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`   |
 | `use_peer_dns`           | No       | `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","no","exclusively"]}]}`                                                                                         |
 | `l2tpv3_circuit_id`      | No       | `{"type":"string","minLength":1}`                                                                                                                                            |
 | `allow_fast_path`        | No       | `{"type":"boolean"}`                                                                                                                                                         |
@@ -70,7 +71,7 @@ Creates an L2TP dial-out client interface (`/interface l2tp-client add`) that co
 | `connect_to`             | Yes      | Remote L2TP server address `{"type":"string"}`                                                                                                                               |
 | `user`                   | Yes      | Username for authentication `{"type":"string"}`                                                                                                                              |
 | `password`               | Yes      | Password for authentication `{"type":"string"}`                                                                                                                              |
-| `profile`                | No       | `{"default":"default-encryption","type":"string"}`                                                                                                                           |
+| `profile`                | No       | Defaults to default-encryption on new interfaces. Inherited on copy. `{"type":"string"}`                                                                                     |
 | `add_default_route`      | No       | `{"type":"boolean"}`                                                                                                                                                         |
 | `default_route_distance` | No       | Distance of the auto-added default route `{"type":"integer","minimum":1,"maximum":255}`                                                                                      |
 | `use_ipsec`              | No       | `{"type":"string","enum":["yes","no"]}`                                                                                                                                      |

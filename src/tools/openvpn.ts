@@ -1,7 +1,9 @@
 /** OpenVPN (OVPN) — `/interface ovpn-server` + `/interface ovpn-client`. RouterOS 7 supports UDP + TCP. */
 import { tlsVersionError, routerOSVersion, isRouterOS6, legacyPrint } from "../core/routeros-v6";
+import { tunnelMacError } from "./ipv6-tunnels";
 import { peerDnsOptions } from "./_interface-options";
 import { cliOptions } from "./_cli-options";
+import { addSelectors, copyVpnRow } from "./_create-rule";
 import { z } from "zod";
 import { interfaceName, mtuBytes, tlsVersion, portNumber, unsetProperties } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
@@ -302,9 +304,16 @@ export const openvpnTools: ToolModule = [
       " named server use remove_ovpn_server; to list them use list_ovpn_servers. For outbound tunnels" +
       " use create_ovpn_client. Returns the created server's detail including its name.",
     inputSchema: {
+      copy_from: addSelectors.copy_from.describe(
+        "Stable source .id. Set disabled=true. Supply an unused mac_address. Specify the destination port.",
+      ),
       name: interfaceName("Unique name for the new OpenVPN server instance"),
       ...serverRoutingFields,
-      port: portNumber().default(1194),
+      port: portNumber()
+        .optional()
+        .describe(
+          "Defaults to 1194 for fresh instances. Copies inherit the client port or require an explicit server port.",
+        ),
       protocol: z.enum(["tcp", "udp"]).optional(),
       mode: z.enum(["ip", "ethernet"]).optional(),
       netmask: z.number().int().min(0).max(32).optional(),
@@ -325,7 +334,7 @@ export const openvpnTools: ToolModule = [
       ctx.info(`Adding OpenVPN server: name=${a.name}`);
       const builder = new Cmd("/interface ovpn-server server add")
         .set("name", a.name)
-        .opt("port", a.port)
+        .opt("port", a.port ?? (a.copy_from ? undefined : 1194))
         .opt("protocol", a.protocol)
         .opt("mode", a.mode)
         .opt("netmask", a.netmask)
@@ -343,9 +352,16 @@ export const openvpnTools: ToolModule = [
         // `.bool` so `disabled=false` emits an explicit `disabled=no` rather than
         // omitting it (which can leave the new interface/server disabled).
         .bool("disabled", a.disabled);
-      const cmd = serverOptions.append(builder, a).build();
+      serverOptions.append(builder, a);
 
-      const result = await executeMikrotikCommand(cmd, ctx);
+      if (a.copy_from) {
+        if (!a.disabled) return "Error: Stage copies with disabled=true.";
+        if (!a.port) return "Error: Specify the destination listener port.";
+        const macError = await tunnelMacError(ctx, a.mac_address, "mac_address", true);
+        if (macError) return macError;
+        return copyVpnRow("/interface ovpn-server server", builder, ctx, a.copy_from, a.name);
+      }
+      const result = await executeMikrotikCommand(builder.build(), ctx);
       if (containsRawParserError(result)) {
         return (
           "Failed to add OpenVPN server: this RouterOS build does not support named OpenVPN" +
@@ -573,9 +589,16 @@ export const openvpnTools: ToolModule = [
       " inbound OVPN server configuration use set_ovpn_server. Returns the created interface detail" +
       " including its name.",
     inputSchema: {
+      copy_from: addSelectors.copy_from.describe(
+        "Stable source .id. Set disabled=true. Supply a new password. Supply an unused mac_address. Copies verify the server certificate.",
+      ),
       name: interfaceName("Name for the new OpenVPN client interface"),
       connect_to: z.string().describe("Remote OpenVPN server address"),
-      port: portNumber().default(1194),
+      port: portNumber()
+        .optional()
+        .describe(
+          "Defaults to 1194 for fresh instances. Copies inherit the client port or require an explicit server port.",
+        ),
       user: z.string().trim().min(1),
       ...clientOptions.schema,
       ...peerDnsOptions.schema,
@@ -595,22 +618,35 @@ export const openvpnTools: ToolModule = [
       const builder = new Cmd("/interface ovpn-client add")
         .set("name", a.name)
         .set("connect-to", a.connect_to)
-        .opt("port", a.port)
+        .opt("port", a.port ?? (a.copy_from ? undefined : 1194))
         .set("user", a.user)
         .opt("protocol", a.protocol)
         .opt("max-mtu", a.max_mtu)
         .opt("profile", a.profile)
         .bool("add-default-route", a.add_default_route)
         .bool("route-nopull", a.route_nopull)
-        .bool("verify-server-certificate", a.verify_server_certificate)
+        .bool(
+          "verify-server-certificate",
+          a.verify_server_certificate ?? (a.copy_from ? true : undefined),
+        )
         .opt("comment", a.comment)
         // `.bool` so `disabled=false` emits an explicit `disabled=no` rather than
         // omitting it (which can leave the new interface/server disabled).
         .bool("disabled", a.disabled);
       clientOptions.append(builder, a);
-      const cmd = peerDnsOptions.append(builder, a).build();
+      peerDnsOptions.append(builder, a);
 
-      const result = await executeMikrotikCommand(cmd, ctx);
+      if (a.copy_from) {
+        if (!a.disabled) return "Error: Stage copies with disabled=true.";
+        if (!a.user.trim() || !a.password || !a.connect_to.trim())
+          return "Error: Supply the destination, user and replacement password for the copy.";
+        if (a.verify_server_certificate === false)
+          return "Error: Verify the server certificate when copying a TLS client.";
+        const macError = await tunnelMacError(ctx, a.mac_address, "mac_address", true);
+        if (macError) return macError;
+        return copyVpnRow("/interface ovpn-client", builder, ctx, a.copy_from, a.name);
+      }
+      const result = await executeMikrotikCommand(builder.build(), ctx);
       if (looksLikeError(result))
         return `Failed to create OpenVPN client: ${redactSecrets(result)}`;
 

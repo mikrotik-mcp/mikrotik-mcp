@@ -3,6 +3,11 @@
   "title": "create_l2tp_client",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Stable source .id. Set disabled=true. Supply a new password. Use IPsec with a new ipsec_secret. Copies disable FastPath.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "use_peer_dns": {
       "anyOf": [
         {
@@ -59,7 +64,7 @@
       "description": "Password for authentication"
     },
     "profile": {
-      "default": "default-encryption",
+      "description": "Defaults to default-encryption on new interfaces. Inherited on copy.",
       "type": "string"
     },
     "add_default_route": {

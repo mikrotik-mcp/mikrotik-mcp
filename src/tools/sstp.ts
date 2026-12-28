@@ -1,6 +1,7 @@
 /** SSTP VPN (TLS) — `/interface sstp-server` + `/interface sstp-client`. */
 import { tlsVersionError, isRouterOS725OrLater } from "../core/routeros-v6";
 import { SstpPfs } from "./_interface-options";
+import { addSelectors, copyVpnRow } from "./_create-rule";
 import { z } from "zod";
 import { interfaceName, mtuBytes, tlsVersion, portNumber, routeDistance } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
@@ -129,6 +130,9 @@ export const sstpTools: ToolModule = [
       "Credentials are accepted but redacted from return values. " +
       "Returns the created interface detail (name, status, remote address); use the interface `name` with `get_sstp_client` or `remove_sstp_client`.",
     inputSchema: {
+      copy_from: addSelectors.copy_from.describe(
+        "Stable source .id. Set disabled=true. Supply a new password. Copies verify the server certificate.",
+      ),
       add_sni: z.boolean().optional(),
       verify_server_address_from_certificate: z.boolean().optional(),
       proxy_port: portNumber().optional(),
@@ -197,7 +201,10 @@ export const sstpTools: ToolModule = [
         .set("password", a.password)
         .opt("profile", a.profile)
         .opt("certificate", a.certificate)
-        .bool("verify-server-certificate", a.verify_server_certificate)
+        .bool(
+          "verify-server-certificate",
+          a.verify_server_certificate ?? (a.copy_from ? true : undefined),
+        )
         .opt("authentication", a.authentication)
         .opt("tls-version", a.tls_version)
         .opt("pfs", typeof a.pfs === "boolean" ? yesno(a.pfs) : a.pfs)
@@ -209,7 +216,10 @@ export const sstpTools: ToolModule = [
         .opt("mrru", a.mrru)
         .opt("keepalive-timeout", a.keepalive_timeout)
         .bool("add-sni", a.add_sni)
-        .bool("verify-server-address-from-certificate", a.verify_server_address_from_certificate)
+        .bool(
+          "verify-server-address-from-certificate",
+          a.verify_server_address_from_certificate ?? (a.copy_from ? true : undefined),
+        )
         .opt("proxy-port", a.proxy_port)
         .opt("ciphers", a.ciphers)
         .opt("http-proxy", a.http_proxy)
@@ -217,10 +227,20 @@ export const sstpTools: ToolModule = [
         // `.bool` (not `.flag`) so `disabled=false` emits an explicit
         // `disabled=no` — otherwise the parameter is omitted and the new
         // interface can come up disabled, the opposite of what was asked.
-        .bool("disabled", a.disabled)
-        .build();
+        .bool("disabled", a.disabled);
 
-      const result = await executeMikrotikCommand(cmd, ctx);
+      if (a.copy_from) {
+        if (!a.disabled) return "Error: Stage copies with disabled=true.";
+        if (!a.user.trim() || !a.password || !a.connect_to.trim())
+          return "Error: Supply the destination, user and replacement password for the copy.";
+        if (
+          a.verify_server_certificate === false ||
+          a.verify_server_address_from_certificate === false
+        )
+          return "Error: Verify the server certificate when copying a TLS client.";
+        return copyVpnRow("/interface sstp-client", cmd, ctx, a.copy_from, a.name);
+      }
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to create SSTP client: ${redactSecrets(result)}`;
 
       const details = await executeMikrotikCommand(

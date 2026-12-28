@@ -392,6 +392,15 @@ test("generic add validates selectors and verifies the inserted position in each
     "/openflow": { name: "new-entry", "datapath-id": "2/02:00:00:00:00:02" },
     "/openflow/port": { "port-id": 2, interface: "ether2" },
     "/interface/vpls": { name: "new-entry", "mac-address": "02:00:00:00:00:01" },
+    "/interface/l2tp-ether": {
+      name: "lab",
+      "mac-address": "02:00:00:00:00:01",
+      "connect-to": "192.0.2.1",
+      "use-ipsec": true,
+      disabled: true,
+    },
+    "/interface/ppp-client": { name: "lab", port: "serial0", disabled: true },
+    "/interface/ppp-server": { name: "lab", port: "serial0", disabled: true },
     "/ip/hotspot": { interface: "br", name: "new-entry", disabled: true },
     "/cmr/layout/link": { comment: "new link" },
     "/cmr/device": { ids: "lab172" },
@@ -409,7 +418,7 @@ test("generic add validates selectors and verifies the inserted position in each
     "/system/ntp/client/servers": { address: "192.0.2.156" },
   };
   for (const [field, total] of [
-    ["copy-from", 126],
+    ["copy-from", 129],
     ["place-before", 21],
   ] as const) {
     const menus = Object.entries(rowAddFields).filter(([, spec]) =>
@@ -429,6 +438,7 @@ test("generic add validates selectors and verifies the inserted position in each
           menu,
           confirm_menu: menu,
           properties: { ...patch, [field]: id },
+          ipsec_secret: menu === "/interface/l2tp-ether" ? "fixture" : undefined,
         });
       const info = JSON.parse(
         z.string().parse(await run("describe_routeros_fields", { menu, operation: "add", field })),
@@ -442,15 +452,21 @@ test("generic add validates selectors and verifies the inserted position in each
         "/certificate/scep-server",
         "/system/console",
       ].includes(menu);
-      if (menu === "/ip/hotspot/profile") command.mockResolvedValueOnce("true");
-      if (uniqueCheck) command.mockResolvedValueOnce("0");
+      const checks =
+        menu === "/interface/l2tp-ether"
+          ? ["0", "0"]
+          : uniqueCheck
+            ? ["0"]
+            : menu === "/ip/hotspot/profile"
+              ? ["true"]
+              : [];
+      for (const check of checks) command.mockResolvedValueOnce(check);
       command.mockResolvedValueOnce("0");
       expect(await create("*A")).toContain("missing");
-      expect(command).toHaveBeenCalledTimes(uniqueCheck || menu === "/ip/hotspot/profile" ? 2 : 1);
+      expect(command).toHaveBeenCalledTimes(checks.length + 1);
       command.mockClear();
       const subvolume = menu === "/disk/btrfs/subvolume";
-      if (menu === "/ip/hotspot/profile") command.mockResolvedValueOnce("true");
-      if (uniqueCheck) command.mockResolvedValueOnce("0");
+      for (const check of checks) command.mockResolvedValueOnce(check);
       command.mockResolvedValueOnce("1");
       if (subvolume) command.mockResolvedValueOnce("0").mockResolvedValueOnce("*E");
       command
@@ -458,9 +474,9 @@ test("generic add validates selectors and verifies the inserted position in each
         .mockResolvedValueOnce("1")
         .mockResolvedValueOnce("*F\n*A");
       const result = await create("*A");
-      expect(
-        command.mock.calls[uniqueCheck || subvolume || menu === "/ip/hotspot/profile" ? 2 : 1]?.[0],
-      ).toContain(` ${field}=*A`);
+      expect(command.mock.calls[checks.length + (subvolume ? 2 : 1)]?.[0]).toContain(
+        ` ${field}=*A`,
+      );
       expect(result).toContain(field === "copy-from" ? "verified *F" : "was applied");
     }
   }
@@ -4330,4 +4346,86 @@ test("L2TP copies reject duplicate ranges and send an explicit replacement secre
   expect(command.mock.calls[2]?.[0]).toContain(
     "copy-from=*1 address=192.0.2.1/32 secret=testphrase",
   );
+});
+
+const vpnInput = {
+  name: "lab",
+  user: "lab",
+  password: "testphrase",
+  connect_to: "192.0.2.1",
+  disabled: true,
+  copy_from: "*A",
+};
+test.each([
+  ["create_sstp_client", {}, "verify-server-address-from-certificate=yes"],
+  ["create_ovpn_client", { mac_address: "02:00:00:00:00:01" }, "verify-server-certificate=yes"],
+  ["add_ovpn_server", { mac_address: "02:00:00:00:00:02", port: 2194 }, "port=2194"],
+  ["create_l2tp_client", { use_ipsec: "yes", ipsec_secret: "testipsec" }, "allow-fast-path=no"],
+] as const)("stage %s copies and verify by name", async (name, fields, expected) => {
+  const args = { ...vpnInput, ...fields };
+  expect(await run(name, { ...args, disabled: false })).toContain("disabled=true");
+  expect(command).not.toHaveBeenCalled();
+  if ("mac_address" in fields) command.mockResolvedValueOnce("0").mockResolvedValueOnce("0");
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("*F");
+  const result = await run(name, args);
+  expect(result).toContain("verified *F");
+  expect(result).not.toContain("testphrase");
+  const write = command.mock.calls.find(([value]) => value.includes(" add "))?.[0];
+  for (const part of ["disabled=yes", expected, "copy-from=*A"]) expect(write).toContain(part);
+  expect(write).not.toMatch(/port=1194|profile=default-encryption/);
+});
+
+test("VPN copies stop on duplicate MACs, missing credentials or unverified TLS", async () => {
+  const input = { ...vpnInput, mac_address: "02:00:00:00:00:01" };
+  expect(await run("create_ovpn_client", { ...input, verify_server_certificate: false })).toContain(
+    "certificate",
+  );
+  expect(
+    await run("create_sstp_client", { ...input, verify_server_address_from_certificate: false }),
+  ).toContain("certificate");
+  expect(await run("create_l2tp_client", input)).toContain("ipsec_secret");
+  expect(
+    await run("add_ovpn_server", { ...input, port: 2194, mac_address: "FF:FF:FF:FF:FF:FF" }),
+  ).toContain("distinct");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0").mockResolvedValueOnce("1");
+  expect(await run("create_ovpn_client", input)).toContain("server MAC in use");
+  expect(command.mock.calls[1]?.[0]).toContain("ovpn-server server print count-only");
+});
+
+test("serial PPP copies clear omitted credentials, preserve explicit PIN zeros and validate dialing", async () => {
+  const menu = "/interface/ppp-client";
+  const properties = {
+    name: "lab",
+    user: "test",
+    port: "serial0",
+    disabled: true,
+    "copy-from": "*A",
+  };
+  const input = { menu, confirm_menu: menu, properties };
+  expect(
+    await run("add_routeros_item", {
+      ...input,
+      properties: { ...properties, "dial-command": "ATDT;other" },
+    }),
+  ).toMatch(/^Error:/);
+  await expect(run("add_routeros_item", { ...input, sim_pin: "abc" })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  await run("add_routeros_item", input);
+  expect(command.mock.calls[1]?.[0]).toContain('password="" pin=""');
+  command.mockClear().mockResolvedValueOnce("1").mockRejectedValueOnce(new Error("testphrase"));
+  const result = await run("add_routeros_item", {
+    ...input,
+    ppp_password: "testphrase",
+    sim_pin: "0102",
+    properties: { ...properties, "dial-command": "ATDT" },
+  });
+  expect(result).not.toContain("testphrase");
+  expect(result).toMatch(/^Error:/);
+  expect(command.mock.calls[1]?.[0]).toContain("password=testphrase pin=0102");
 });

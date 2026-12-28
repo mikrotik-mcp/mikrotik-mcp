@@ -81,6 +81,13 @@ export async function addVerifiedRow(
   return `${created} ${position?.text ?? "WARNING: Order unconfirmed. Inspect the table before retrying."}`;
 }
 
+export function copyVpnRow(path: string, cmd: Cmd, ctx: ToolContext, source: string, name: string) {
+  const findCreated = new Cmd(`${path} find where`).set("name", name);
+  return addVerifiedRow(path, cmd, ctx, { copy_from: source, findCreated }).catch(
+    () => "Error: VPN copy unconfirmed. Verify state before retrying.",
+  );
+}
+
 export const rulePreview = z
   .boolean()
   .optional()

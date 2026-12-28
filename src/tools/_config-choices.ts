@@ -357,7 +357,10 @@ export const configChoices: Readonly<Record<string, Readonly<Record<string, read
     },
     "/interface/mesh": { arp: Arp.options },
     "/interface/mesh/port": { "port-type": ["WDS", "auto", "ethernet", "wireless"] },
-    "/interface/ppp-client": { "network-mode": ["auto", "lte-m", "nb-iot"] },
+    "/interface/ppp-client": {
+      "dial-command": ["ATD", "ATDT", "ATDP"],
+      "network-mode": ["auto", "lte-m", "nb-iot"],
+    },
     "/interface/pptp-client": { "use-peer-dns": ["exclusively", "no", "yes"] },
     "/interface/sstp-client": { pfs: SstpPfs.options, "tls-version": tlsVersion.options },
     "/interface/vpls": { arp: Arp.options, "pw-control-word": pwControl, "pw-type": pwType },

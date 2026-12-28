@@ -3,6 +3,11 @@
   "title": "create_ovpn_client",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Stable source .id. Set disabled=true. Supply a new password. Supply an unused mac_address. Copies verify the server certificate.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "name": {
       "type": "string",
       "pattern": "^\\S+$",
@@ -13,7 +18,7 @@
       "description": "Remote OpenVPN server address"
     },
     "port": {
-      "default": 1194,
+      "description": "Defaults to 1194 for fresh instances. Copies inherit the client port or require an explicit server port.",
       "type": "integer",
       "minimum": 1,
       "maximum": 65535

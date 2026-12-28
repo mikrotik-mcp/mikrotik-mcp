@@ -1,5 +1,6 @@
 /** L2TP VPN server and clients — `/interface l2tp-server` and `/interface l2tp-client`. Users come from `/ppp secret`. */
 import { peerDnsOptions } from "./_interface-options";
+import { addSelectors, copyVpnRow } from "./_create-rule";
 import { z } from "zod";
 import { interfaceName, mtuBytes, routeDistance } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
@@ -133,6 +134,9 @@ export const l2tpTools: ToolModule = [
       "`connect_to` takes the remote server address; set `use_ipsec='yes'` and `ipsec_secret` to layer IPsec on top. " +
       "Returns the created interface details with passwords redacted.",
     inputSchema: {
+      copy_from: addSelectors.copy_from.describe(
+        "Stable source .id. Set disabled=true. Supply a new password. Use IPsec with a new ipsec_secret. Copies disable FastPath.",
+      ),
       ...peerDnsOptions.schema,
       l2tpv3_circuit_id: z.string().trim().min(1).optional(),
       allow_fast_path: z.boolean().optional(),
@@ -146,7 +150,10 @@ export const l2tpTools: ToolModule = [
       connect_to: z.string().describe("Remote L2TP server address"),
       user: z.string().describe("Username for authentication"),
       password: z.string().describe("Password for authentication"),
-      profile: z.string().default("default-encryption"),
+      profile: z
+        .string()
+        .optional()
+        .describe("Defaults to default-encryption on new interfaces. Inherited on copy."),
       add_default_route: z.boolean().optional(),
       default_route_distance: routeDistance()
         .optional()
@@ -186,11 +193,11 @@ export const l2tpTools: ToolModule = [
         .set("connect-to", a.connect_to)
         .set("user", a.user)
         .set("password", a.password)
-        .opt("profile", a.profile)
+        .opt("profile", a.profile ?? (a.copy_from ? undefined : "default-encryption"))
         .bool("add-default-route", a.add_default_route)
         .opt("default-route-distance", a.default_route_distance)
         .opt("l2tpv3-circuit-id", a.l2tpv3_circuit_id)
-        .bool("allow-fast-path", a.allow_fast_path)
+        .bool("allow-fast-path", a.allow_fast_path ?? (a.copy_from ? false : undefined))
         .opt("l2tpv3-cookie-length", a.l2tpv3_cookie_length)
         .opt("l2tpv3-digest-hash", a.l2tpv3_digest_hash)
         .bool("random-source-port", a.random_source_port)
@@ -208,9 +215,17 @@ export const l2tpTools: ToolModule = [
         // `.bool` so `disabled=false` emits an explicit `disabled=no` rather than
         // omitting it (which can leave the new interface disabled).
         .bool("disabled", a.disabled);
-      const cmd = peerDnsOptions.append(builder, a).build();
+      peerDnsOptions.append(builder, a);
 
-      const result = await executeMikrotikCommand(cmd, ctx);
+      if (a.copy_from) {
+        if (!a.disabled) return "Error: Stage copies with disabled=true.";
+        if (!a.user.trim() || !a.password || !a.connect_to.trim())
+          return "Error: Supply the destination, user and replacement password for the copy.";
+        if (a.use_ipsec !== "yes" || !a.ipsec_secret)
+          return "Error: Supply use_ipsec=yes and a replacement ipsec_secret.";
+        return copyVpnRow("/interface l2tp-client", builder, ctx, a.copy_from, a.name);
+      }
+      const result = await executeMikrotikCommand(builder.build(), ctx);
       if (looksLikeError(result)) return `Failed to create L2TP client: ${redactSecrets(result)}`;
 
       const details = await executeMikrotikCommand(

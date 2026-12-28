@@ -104,20 +104,22 @@ const wifiPskFields: Record<string, string> = {
   "/interface/wifi/network": "security.passphrase",
 };
 
+const credentialInputs: Record<string, string[]> = {
+  "/ip/hotspot/profile": ["mac_auth_password"],
+  "/routing/ospf/interface": ["ospf_auth_key"],
+  "/interface/ppp-client": ["ppp_password", "sim_pin"],
+  "/interface/l2tp-ether": ["ipsec_secret"],
+};
 function preview(menu: string, spec: FieldList, creating = false) {
+  const inputs = wifiPskFields[menu]
+    ? modernWifiMenus.has(menu)
+      ? ["wifi_passphrase", "wifi_eap_password"]
+      : ["wifi_passphrase"]
+    : credentialInputs[menu];
   return JSON.stringify({
     menu,
     ...fieldsOf(spec, creating),
-    credential_inputs:
-      creating && menu === "/ip/hotspot/profile"
-        ? ["mac_auth_password"]
-        : creating && menu === "/routing/ospf/interface"
-          ? ["ospf_auth_key"]
-          : creating && wifiPskFields[menu]
-            ? modernWifiMenus.has(menu)
-              ? ["wifi_passphrase", "wifi_eap_password"]
-              : ["wifi_passphrase"]
-            : undefined,
+    credential_inputs: creating ? inputs : undefined,
     required_on_create_7_26: creating ? requiredOnCreate[menu]?.split(" ") : undefined,
     note: "Field names only. Check the target RouterOS version for required combinations and valid values. No command executed.",
   });
@@ -677,6 +679,23 @@ async function commentRow(path: string, id: string, value: string, ctx: ToolCont
 
 const createInput = {
   ...wifiCredentials,
+  ppp_password: z
+    .string()
+    .min(1)
+    .max(512)
+    .optional()
+    .describe("Serial PPP client password. Supply user and disabled=true."),
+  sim_pin: z
+    .string()
+    .regex(/^[0-9]{4,8}$/)
+    .optional()
+    .describe("Serial PPP client SIM PIN. Stage disabled and verify before enabling."),
+  ipsec_secret: z
+    .string()
+    .min(1)
+    .max(512)
+    .optional()
+    .describe("L2TP Ethernet shared secret. Set use-ipsec and disabled to true."),
   mac_auth_password: z
     .string()
     .min(1)
@@ -1366,7 +1385,7 @@ export const routerConfigTools: ToolModule = [
     title: "Create a single RouterOS configuration row",
     annotations: DANGEROUS,
     description:
-      "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Scope active HotSpot walled garden rules with a match condition. When listed in the preview, copy-from and place-before take stable .id strings in properties. Supply a new name for named copies, a distinct /scep/ path for SCEP, a new sni for reverse proxies, a free port/channel pair for consoles and an unused mac-address for VPLS. Review inherited settings and enabled state before confirming. For Btrfs supply fs and name. To snapshot content, use parent. A copy duplicates settings. HotSpot profile copies omit login/logout scripts and require a replacement for any MAC password. Stage Wi-Fi copies disabled where supported. For OSPF copies use disabled=true and supply the destination interface or virtual link neighbor. Copies can inherit secrets. Use only the separate credential inputs listed in the menu preview. Order is verified after insertion.",
+      "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Scope active HotSpot walled garden rules with a match condition. When listed in the preview, copy-from and place-before take stable .id strings in properties. Supply a new name for named copies, a distinct /scep/ path for SCEP, a new sni for reverse proxies, a free port/channel pair for consoles and an unused mac-address for VPLS. Review inherited settings and enabled state before confirming. For Btrfs supply fs and name. To snapshot content, use parent. A copy duplicates settings. Serial PPP copies require a port, start disabled and clear omitted passwords and PINs. L2TP Ethernet copies require a distinct MAC, connect-to and a replacement IPsec secret. HotSpot profile copies omit login/logout scripts and require a replacement for any MAC password. Stage Wi-Fi copies disabled where supported. For OSPF copies use disabled=true and supply the destination interface or virtual link neighbor. Copies can inherit secrets. Use only the separate credential inputs listed in the menu preview. Order is verified after insertion.",
     inputSchema: createInput,
     async handler(input, ctx) {
       const {
@@ -1377,6 +1396,9 @@ export const routerConfigTools: ToolModule = [
         wifi_eap_password,
         ospf_auth_key,
         mac_auth_password,
+        ipsec_secret,
+        ppp_password,
+        sim_pin,
       } = z.object(createInput).parse(input);
       const spec = rowAddFields[menu]!;
       if (changes === undefined) return preview(menu, spec, true);
@@ -1400,6 +1422,10 @@ export const routerConfigTools: ToolModule = [
           return "Error: Supply a HotSpot profile with mac-as-username and include mac in login-by.";
         cmd.set("mac-auth-password", mac_auth_password);
       }
+      if ((ppp_password || sim_pin) && menu !== "/interface/ppp-client")
+        return "Error: Serial credentials require /interface/ppp-client.";
+      if (ipsec_secret && menu !== "/interface/l2tp-ether")
+        return "Error: ipsec_secret requires /interface/l2tp-ether.";
       if (ospf_auth_key && menu !== "/routing/ospf/interface")
         return "Error: ospf_auth_key requires /routing/ospf/interface.";
       const problem = await applyFields(ctx, menu, cmd, spec, changes);
@@ -1521,6 +1547,38 @@ export const routerConfigTools: ToolModule = [
           return "Error: Source missing or protected. Supply a new MAC authentication password for a protected profile.";
         cmd.set("mac-auth-password", "");
       }
+      if (menu === "/interface/l2tp-ether" && (source || ipsec_secret)) {
+        if (
+          changes.disabled !== true ||
+          changes["use-ipsec"] !== true ||
+          !ipsec_secret ||
+          changes["allow-fast-path"] === true
+        )
+          return "Error: Stage disabled with use-ipsec=true, an ipsec_secret and FastPath off.";
+        if (source) {
+          if (!String(changes["connect-to"] ?? "").trim())
+            return "Error: Supply connect-to for the L2TP copy.";
+          const error = await tunnelMacError(ctx, changes["mac-address"], "mac-address", true);
+          if (error) return error;
+        }
+        if (changes["allow-fast-path"] === undefined) cmd.bool("allow-fast-path", false);
+        cmd.set("ipsec-secret", ipsec_secret);
+      }
+      if (menu === "/interface/ppp-client" || menu === "/interface/ppp-server") {
+        if (
+          (source || ppp_password || sim_pin || changes["dial-command"] !== undefined) &&
+          changes.disabled !== true
+        )
+          return "Error: Stage serial PPP copies, credentials and dial commands with disabled=true.";
+        if (source && !String(changes.port ?? "").trim())
+          return "Error: Supply the destination serial port.";
+        if (ppp_password && !String(changes.user ?? "").trim())
+          return "Error: Supply the PPP username.";
+        if (menu === "/interface/ppp-client") {
+          if (source || ppp_password) cmd.set("password", ppp_password ?? "");
+          if (source || sim_pin) cmd.set("pin", sim_pin ?? "");
+        }
+      }
       if (source && menu === "/interface/vpls") {
         const error = await tunnelMacError(ctx, changes["mac-address"], "mac-address");
         if (error) return error;
@@ -1531,7 +1589,13 @@ export const routerConfigTools: ToolModule = [
         copy_from: typeof source === "string" ? source : undefined,
         place_before: typeof before === "string" ? before : undefined,
       });
-      return wifi_passphrase || wifi_eap_password || ospf_auth_key || mac_auth_password
+      return wifi_passphrase ||
+        wifi_eap_password ||
+        ospf_auth_key ||
+        mac_auth_password ||
+        ppp_password ||
+        sim_pin ||
+        ipsec_secret
         ? result.catch(() => "Error: Creation unconfirmed. Verify state before retrying.")
         : result;
     },

@@ -53,6 +53,7 @@ Create an outbound SSTP client tunnel interface (`/interface sstp-client add`) s
 
 | Parameter                                | Required | Definition                                                                                                                                              |
 | ---------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`                              | No       | Stable source .id. Set disabled=true. Supply a new password. Copies verify the server certificate. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`    |
 | `add_sni`                                | No       | `{"type":"boolean"}`                                                                                                                                    |
 | `verify_server_address_from_certificate` | No       | `{"type":"boolean"}`                                                                                                                                    |
 | `proxy_port`                             | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                        |
