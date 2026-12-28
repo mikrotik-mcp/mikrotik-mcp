@@ -36,6 +36,7 @@ import {
   dedicatedSetFields,
   alternateEditor,
 } from "../../core/routeros-config-fields";
+import { wizardFields } from "../_filter-wizard";
 export const pathName = z
   .string()
   .max(170)
@@ -72,6 +73,8 @@ const reads = new Map(
 // Only mark arguments wired to a handler. Do not infer fields from a matching path.
 const wifiFilters = "address bssid event time time-start time-end";
 const dedicatedFields: Readonly<Record<string, string>> = {
+  "/routing/filter/test-as-path-regexp": "regexp as-path",
+  "/routing/filter/filter-wizard": wizardFields,
   "/special-login/remove": "numbers",
   "/system/script/set": "numbers comment dont-require-permissions name policy source",
   "/system/scheduler/set":

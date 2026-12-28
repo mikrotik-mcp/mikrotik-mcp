@@ -19,6 +19,33 @@ test("AS path testing performs one bounded query", async () => {
   expect(command.mock.calls[0]?.[0]).toContain("as-path=64512,64513");
   expect(command).toHaveBeenCalledTimes(1);
 });
+test.each([
+  ["[[:test:]] 5678$", [1234, 5678], 'regexp="[[:test:]] 5678\\$" as-path=1234,5678'],
+  ["^[^[:private-as:]]", [1234], 'regexp="^[^[:private-as:]]" as-path=1234'],
+  ["^$", [], 'regexp="^\\$" as-path=""'],
+] as const)("tests number lists and empty paths with %s", async (regexp, path, args) => {
+  command.mockResolvedValueOnce(" match\r\n");
+  expect(
+    await run("review_routing_filter", { request: { operation: "test", regexp, path } }),
+  ).toContain("match");
+  expect(command.mock.calls[0]?.[0]).toBe(`/routing filter test-as-path-regexp ${args}`);
+});
+test("rejects malformed number lists and unsupported repetition before I/O", async () => {
+  for (const regexp of [
+    " ",
+    "^1234{2}$",
+    "[:test:]",
+    "[[:bad;name:]]",
+    "[[:bad name:]]",
+    "[[:test:]",
+    "[[:test:]]\n",
+  ]) {
+    await expect(
+      run("review_routing_filter", { request: { operation: "test", regexp, path: [] } }),
+    ).rejects.toThrow();
+  }
+  expect(command).not.toHaveBeenCalled();
+});
 test("wizard refuses existing chains and verifies the new row", async () => {
   const request = {
     operation: "wizard",
@@ -47,6 +74,10 @@ const wizard = (input: Record<string, unknown>) =>
   });
 
 test.each([
+  [
+    { afi: "ip,ipv6", dst: "2001:db8::/32", bgp_as_path: "[[:test:]] 5678$", action: "reject" },
+    'afi=ip,ipv6 dst=2001:db8::/32 bgp-as-path="[[:test:]] 5678\\$" action=reject',
+  ],
   [
     {
       afi: "ip",
@@ -194,6 +225,11 @@ test("wizard refuses combinations that would silently drop a condition or action
     { jump_target_chain: "other" },
     { prefix: "2001:db8::/32" },
     { dst_len: "24-33" },
+    { dst: "192.0.2.1", afi: undefined, dst_len: 120 },
+    { dst: "192.0.2.0/24", afi: "ipv6" },
+    { dst: "2001:db8::1" },
+    { dst: "2001:db8::/32", afi: "ip,vpnv4" },
+    { afi: "vpnv4", dst_len: 33 },
     { prefix: "192.0.2.0/24", dst: "lab" },
     { bgp_communities: "no-export" },
     { bgp_ext_communities_match: "any" },

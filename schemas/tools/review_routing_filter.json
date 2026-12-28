@@ -13,20 +13,28 @@
               "const": "test"
             },
             "path": {
-              "minItems": 1,
               "maxItems": 64,
               "type": "array",
               "items": {
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 4294967295
-              }
+              },
+              "description": "Ordered AS numbers. Use [] for an empty AS path."
             },
             "regexp": {
               "type": "string",
               "minLength": 1,
               "maxLength": 128,
-              "pattern": "^[0-9 ^$.*+?()|[\\]{}-]+$"
+              "allOf": [
+                {
+                  "pattern": "\\S"
+                },
+                {
+                  "pattern": "^(?:[0-9 ^$.*+?()|]|\\[\\^?(?:[0-9 -]|\\[:[A-Za-z0-9_][A-Za-z0-9_.-]{0,62}:\\])+\\])+$"
+                }
+              ],
+              "description": "Numeric RouterOS AS path expression. Use [[:name:]] for a number list and ^$ for an empty path."
             }
           },
           "required": ["operation", "path", "regexp"],
@@ -134,7 +142,15 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 128,
-              "pattern": "^[0-9 ^$.*+?()|[\\]{}-]+$"
+              "allOf": [
+                {
+                  "pattern": "\\S"
+                },
+                {
+                  "pattern": "^(?:[0-9 ^$.*+?()|]|\\[\\^?(?:[0-9 -]|\\[:[A-Za-z0-9_][A-Za-z0-9_.-]{0,62}:\\])+\\])+$"
+                }
+              ],
+              "description": "Numeric RouterOS AS path expression. Use [[:name:]] for a number list and ^$ for an empty path."
             },
             "bgp_communities_match": {
               "type": "string",

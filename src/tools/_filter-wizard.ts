@@ -23,7 +23,11 @@ const asPath = z
   .string()
   .min(1)
   .max(128)
-  .regex(/^[0-9 ^$.*+?()|[\]{}-]+$/);
+  .regex(/\S/)
+  .regex(/^(?:[0-9 ^$.*+?()|]|\[\^?(?:[0-9 -]|\[:[A-Za-z0-9_][A-Za-z0-9_.-]{0,62}:\])+\])+$/)
+  .describe(
+    "Numeric RouterOS AS path expression. Use [[:name:]] for a number list and ^$ for an empty path.",
+  );
 const numericProperty = z.enum([
   "distance",
   "scope",
@@ -226,10 +230,24 @@ const changes = cliOptions({
   "set-bgp-large-communities": large,
 });
 
+export const wizardFields = [
+  "chain",
+  "dst",
+  "afi",
+  ...matches.names.values(),
+  ...changes.names.values(),
+  "action",
+  "jump-target-chain",
+  "rpki-verify",
+].join(" ");
+
 export const reviewRequest = z.discriminatedUnion("operation", [
   z.strictObject({
     operation: z.literal("test"),
-    path: z.array(z.number().int().min(1).max(uint32)).min(1).max(64),
+    path: z
+      .array(z.number().int().min(1).max(uint32))
+      .max(64)
+      .describe("Ordered AS numbers. Use [] for an empty AS path."),
     regexp: asPath,
   }),
   z.strictObject({
@@ -273,7 +291,13 @@ export function wizardCommand(r: Wizard): Cmd | string {
   if (family && r.afi && family !== r.afi) return "Error: AFI does not match prefix.";
   const afi = r.afi ?? family;
   const dst = r.prefix ?? r.dst;
-  const ipv4 = afi === "ip" || (dst && z.cidrv4().safeParse(withoutNot(dst)).success);
+  const families = afi && !afi.startsWith("!") ? afi.split(",") : [];
+  const ipv4Only = families.length > 0 && families.every((v) => v === "ip" || v === "vpnv4");
+  const ipv6Only = families.length > 0 && families.every((v) => v === "ipv6" || v === "vpnv6");
+  const literal = dst && (ip.safeParse(dst).success || prefix.safeParse(dst).success);
+  if (literal && (dst.includes(":") ? ipv4Only : ipv6Only))
+    return "Error: AFI does not match destination.";
+  const ipv4 = ipv4Only || (literal && !dst.includes(":"));
   if (
     ipv4 &&
     r.dst_len !== undefined &&

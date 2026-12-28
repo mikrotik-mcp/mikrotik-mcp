@@ -78,6 +78,35 @@ test("audit_routeros_coverage handles scoped evidence", async () => {
   );
 });
 
+test("coverage maps filter commands to their CLI arguments, excluding MCP-only guards", async () => {
+  const { report } = await json("audit_routeros_coverage", {
+    operations: [
+      { path: "/routing/filter/test-as-path-regexp", arguments: ["regexp", "as-path", "path"] },
+      {
+        path: "/routing/filter/filter-wizard",
+        arguments: [
+          "chain",
+          "afi",
+          "dst",
+          "bgp-as-path",
+          "set-distance",
+          "action",
+          "jump-target-chain",
+          "rpki-verify",
+          "prefix",
+          "confirm_unused_chain",
+        ],
+      },
+    ],
+  });
+  for (const item of report)
+    expect(item.tools).toContainEqual({ name: "review_routing_filter", source: "dedicated" });
+  expect(report.map((item: { unmapped_arguments: string[] }) => item.unmapped_arguments)).toEqual([
+    ["path"],
+    ["prefix", "confirm_unused_chain"],
+  ]);
+  expect(command).not.toHaveBeenCalled();
+});
 test("diff_routeros_capabilities handles scoped evidence", async () => {
   const x = { path: "/ip/dns/set", arguments: ["servers"] };
   const snap = await json("audit_routeros_coverage", {

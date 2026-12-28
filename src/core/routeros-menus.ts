@@ -2692,6 +2692,8 @@ export const dedicatedOperations = new Map<string, string>([
   ["/routing/bfd/session/print", "list_bfd_sessions"],
   ["/routing/bgp/advertisements/print", "list_bgp_advertisements"],
   ["/routing/bgp/session/print", "list_bgp_sessions"],
+  ["/routing/filter/test-as-path-regexp", "review_routing_filter"],
+  ["/routing/filter/filter-wizard", "review_routing_filter"],
   ["/routing/filter/num-list/add", "add_routing_filter_num_list"],
   ["/routing/filter/num-list/print", "list_routing_filter_num_lists"],
   ["/routing/filter/num-list/remove", "remove_routing_filter_num_list"],
