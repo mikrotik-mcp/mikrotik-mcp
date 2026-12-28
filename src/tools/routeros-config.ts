@@ -137,7 +137,9 @@ const graphFields = z.object({ "allow-address": graphAddress }).partial();
 const vlanFields = z
   .object({ "vlan-ids": z.union([vlanRanges, z.int().min(1).max(4094)]) })
   .partial();
+const appNetwork = z.enum(["default", "internal", "lan"]);
 const fieldChecks: Readonly<Record<string, z.ZodType>> = {
+  "/app": z.object({ network: appNetwork, "network-pvid": numericField(vlanId()) }).partial(),
   "/certificate/scep-server": z.object({ path: z.string().startsWith("/scep/") }).partial(),
   "/ip/proxy/access": z
     .object({
@@ -752,6 +754,50 @@ const netinstallRange = z
   }, "Use a single IPv4 address, an ordered start-end range or a network CIDR.")
   .describe("Address or IPv4 range for the selected MAC. Use the network address for CIDR.");
 
+const appRequest = z.discriminatedUnion("action", [
+  z.strictObject({
+    action: z.literal("setup"),
+    disk: z.string().regex(/^[A-Za-z0-9._-]{1,63}$/),
+    bridge: z.string().regex(/^[A-Za-z0-9._-]{1,63}$/),
+    router_ip: z.ipv4(),
+  }),
+  z.strictObject({
+    action: z.literal("add"),
+    copy_from: addSelectors.copy_from.describe(
+      "Disabled custom app ID without environment, devices, secrets, redirects, configs or mounts. Supply new name and image.",
+    ),
+    network: appNetwork.optional().describe("Internal uses NAT. LAN requires a bridge with DHCP."),
+    network_pvid: vlanId("App bridge port VLAN ID").optional(),
+    network_outgoing_access: z.boolean().optional(),
+    use_https: z
+      .boolean()
+      .optional()
+      .describe("Use the app certificate and HTTPS reverse proxy for web access."),
+    environment: z
+      .array(
+        z.strictObject({
+          key: z.string().regex(/^[A-Za-z_][A-Za-z_0-9]{0,127}$/),
+          value: z
+            .string()
+            .max(512)
+            .regex(/^[^\p{Cc}[\],;]*$/u),
+        }),
+      )
+      .min(1)
+      .max(32)
+      .refine(
+        (rows) => new Set(rows.map((row) => row.key)).size === rows.length,
+        "Duplicate environment variable.",
+      )
+      .optional()
+      .describe("Non-secret main service variables. No RouterOS placeholders or list separators."),
+    name: z.string().regex(/^[a-z][a-z0-9-]{0,40}$/),
+    image: z
+      .string()
+      .max(256)
+      .regex(/^[a-z0-9][a-z0-9_.-]*(?:\/[a-z0-9][a-z0-9_.-]*)*:[A-Za-z0-9_][A-Za-z0-9_.-]*$/),
+  }),
+]);
 const stageServiceInput = {
   request: z.discriminatedUnion("menu", [
     z.strictObject({
@@ -1084,7 +1130,19 @@ export const routerConfigTools: ToolModule = [
           if (error) return error;
         }
       }
-      if (!(await exists(path, id, ctx))) return "Error: Expected a single accessible row.";
+      const appNetworkChange =
+        menu === "/app" &&
+        Object.keys(changes).some((key) => key === "network" || key.startsWith("network-"));
+      if (appNetworkChange) {
+        const disabled = new Cmd("/app print count-only where")
+          .set(".id", id)
+          .raw("and disabled=yes");
+        if (
+          changes.disabled === false ||
+          (await executeMikrotikCommand(disabled.build(), ctx)).trim() !== "1"
+        )
+          return "Error: Change app network settings only on a disabled app. Activate separately.";
+      } else if (!(await exists(path, id, ctx))) return "Error: Expected a single accessible row.";
       if (menu === "/ip/firewall/address-list" || menu === "/ipv6/firewall/address-list") {
         const error = await listLifetimeError(ctx, path, changes, id);
         if (error) return error;
@@ -1111,6 +1169,17 @@ export const routerConfigTools: ToolModule = [
         return "Error: MQTT broker edit unconfirmed. Check the row before retrying.";
       }
       if (looksLikeError(raw)) return "Error: RouterOS rejected the edit.";
+      if (appNetworkChange) {
+        const check = new Cmd("/app print count-only where").set(".id", id).raw("and disabled=yes");
+        for (const [field, value] of Object.entries(changes)) {
+          check.raw("and");
+          if (typeof value === "boolean") check.bool(field, value);
+          else check.set(field, value);
+        }
+        if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+          return "Error: App network settings unconfirmed. Verify the app before enabling.";
+        return "Disabled app network settings verified.";
+      }
       if (!(await exists(path, id, ctx)))
         return "Error: Row unavailable after edit. Refresh before retrying.";
       if (menu === "/system/logging/action" && typeof changes.script === "string") {
@@ -1466,32 +1535,22 @@ export const routerConfigTools: ToolModule = [
     title: "Prepare native RouterOS app settings or a disabled app",
     annotations: DANGEROUS,
     description:
-      "Set disk, LAN bridge and IPv4 address via /app settings instead of the interactive setup wizard, or add a disabled single-service native app from a reviewed tagged image. Requires container package and /app support. No ports, command overrides, mounts or auto-update. Preview by omitting confirm_target. Does not enable device mode or install packages.",
+      "Set disk, LAN bridge and IPv4 address via /app settings instead of the interactive setup wizard, or add a disabled single-service native app from a reviewed tagged image. Requires container package and /app support. Optional network, PVID, outgoing access, HTTPS and non-secret environment values. Disabling outgoing access can add a firewall rule on activation. No ports, command overrides, mounts or auto-update. Preview by omitting confirm_target. Does not enable device mode or install packages.",
     inputSchema: {
-      request: z.discriminatedUnion("action", [
-        z.strictObject({
-          action: z.literal("setup"),
-          disk: z.string().regex(/^[A-Za-z0-9._-]{1,63}$/),
-          bridge: z.string().regex(/^[A-Za-z0-9._-]{1,63}$/),
-          router_ip: z.ipv4(),
-        }),
-        z.strictObject({
-          action: z.literal("add"),
-          name: z.string().regex(/^[a-z][a-z0-9-]{0,40}$/),
-          image: z
-            .string()
-            .max(256)
-            .regex(/^[a-z0-9][a-z0-9_.-]*(?:\/[a-z0-9][a-z0-9_.-]*)*:[A-Za-z0-9_][A-Za-z0-9_.-]*$/),
-        }),
-      ]),
+      request: appRequest,
       confirm_target: z.string().optional(),
     },
     async handler(a, ctx) {
-      const r = a.request;
+      const r = appRequest.parse(a.request);
       const setup = r.action === "setup";
-      const target = setup
+      let target = setup
         ? ["setup", r.disk, r.bridge, r.router_ip].join(" ")
         : ["add", r.name, r.image].join(" ");
+      if (!setup && Object.keys(r).some((key) => !["action", "name", "image"].includes(key))) {
+        target += ` ${createHash("sha256")
+          .update(JSON.stringify([ctx.device, r]))
+          .digest("hex")}`;
+      }
       if (!a.confirm_target)
         return `Preview only. Review the container package and confirm ${target}.`;
       if (a.confirm_target !== target) return "Error: App target changed.";
@@ -1523,21 +1582,65 @@ export const routerConfigTools: ToolModule = [
         }
         return "Error: Settings unconfirmed. Verify app settings manually.";
       }
-      const check = new Cmd("/app print count-only where").set("name", r.name);
-      if ((await count(check)) !== "0") return "Error: App name already present or unsupported.";
+      const env = r.environment?.map(({ key, value }) => `${key}=${value}`);
+      // The CLI accepts environment= on add but 7.25.3 rebuilds it from the service YAML.
       const yaml = [
         `name: ${JSON.stringify(r.name)}`,
         "services:",
         "  main:",
         `    image: ${JSON.stringify(r.image)}`,
+        ...(env
+          ? ["    environment:", ...env.map((pair) => `      - ${JSON.stringify(pair)}`)]
+          : []),
       ].join("\n");
+      if (Buffer.byteLength(yaml) > 4096) return "Error: App YAML exceeds 4096 bytes.";
+      const check = new Cmd("/app print count-only where").set("name", r.name);
+      if ((await count(check)) !== "0") return "Error: App name already present or unsupported.";
+      if (r.copy_from) {
+        const source = new Cmd("/app print count-only where")
+          .set(".id", r.copy_from)
+          .raw(
+            "and disabled=yes and custom=yes and !devices and !extra-mounts and !firewall-redirects and !environment and !secrets and !required-mounts and !required-hw-devices and !configs",
+          );
+        if ((await count(source)) !== "1")
+          return "Error: Expected one disabled custom app without additional resources.";
+      }
       const cmd = new Cmd("/app add")
         .set("yaml", yaml)
         .bool("disabled", true)
-        .bool("auto-update", false);
-      const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 30000 });
-      if (looksLikeError(result) || (await count(check.raw("and disabled=yes"))) !== "1")
-        return "Error: Creation unconfirmed. Check app inventory before retrying.";
+        .bool("auto-update", false)
+        .opt("copy-from", r.copy_from)
+        .opt("network", r.network)
+        .opt("network-pvid", r.network_pvid)
+        .bool("network-outgoing-access", r.network_outgoing_access)
+        .bool("use-https", r.use_https);
+      // A copy can retain the old image even when RouterOS stores the new YAML.
+      if (r.copy_from) cmd.set("container-command-lines", "");
+      check
+        .raw("and disabled=yes and auto-update=no and")
+        .set("yaml", yaml)
+        .raw("and")
+        .set("container-command-lines", `main:none:${r.image}`);
+      if (r.network) check.raw("and").set("network", r.network);
+      if (r.network_pvid !== undefined) check.raw("and").set("network-pvid", r.network_pvid);
+      if (r.network_outgoing_access !== undefined)
+        check.raw("and").bool("network-outgoing-access", r.network_outgoing_access);
+      if (r.use_https !== undefined) check.raw("and").bool("use-https", r.use_https);
+      const unknown = "Error: Creation unconfirmed. Check app inventory before retrying.";
+      try {
+        const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 30000 });
+        if (looksLikeError(result) || (await count(check)) !== "1") return unknown;
+        if (env) {
+          const find = new Cmd("/app find where").set("name", r.name).raw("and disabled=yes");
+          const expected = env.map((pair) => `main:${pair.replace(/^([^=]+)=$/, "$1")}`).join(";");
+          const compare = new Cmd(":put").raw(
+            `([:tostr [/app get [${find.build()}] environment]] = ${quoted(expected)})`,
+          );
+          if ((await count(compare)) !== "true") return unknown;
+        }
+      } catch {
+        return unknown;
+      }
       return "Disabled app verified. Review image and network access before activation.";
     },
   }),

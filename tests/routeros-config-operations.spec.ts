@@ -1,6 +1,9 @@
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { z } from "zod";
 import type { ToolContext } from "../src/core/context";
+import { auditArguments } from "../src/observability/event";
+import { formatLogMessage } from "../src/logger";
+import { redactSecrets } from "../src/utils/redact-secrets";
 import { moduleCatalog } from "../src/tools";
 
 const command = vi.hoisted(() => vi.fn<(text: string, ctx: ToolContext) => Promise<string>>());
@@ -795,4 +798,101 @@ test("Netinstall guards configuration replacement, ranges and disabled readback"
     expect(await submit({ ip })).toContain("verified");
     expect(command.mock.calls.at(-1)?.[0]).toContain("ip-range=192.0.2.77 and version=");
   }
+});
+
+test("app copies regenerate the image, bind approval to settings and verify YAML environment privately", async () => {
+  const tool = "prepare_routeros_app";
+  const request = {
+    action: "add",
+    name: "docs",
+    image: "example/demo:2",
+    copy_from: "*B",
+    network: "internal",
+    network_pvid: 31,
+    network_outgoing_access: false,
+    use_https: true,
+    environment: [
+      { key: "MODE", value: 'blue "sky"' },
+      { key: "EMPTY", value: "" },
+    ],
+  };
+  const preview = z.string().parse(await run(tool, { request }));
+  expect(preview).not.toContain("sky");
+  const confirm_target = preview.match(/confirm (add .+)\.$/)![1];
+  const submit = () => run(tool, { request, confirm_target });
+  expect(await run(tool, { request: { ...request, network_pvid: 32 }, confirm_target })).toContain(
+    "changed",
+  );
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0").mockResolvedValueOnce("0");
+  expect(await submit()).toContain("without additional resources");
+  expect(command.mock.calls[1][0]).toContain("and !environment and !secrets");
+  command
+    .mockReset()
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("true");
+  expect(await submit()).toContain("verified");
+  const add = command.mock.calls[2][0];
+  expect(add).toContain(
+    'copy-from=*B network=internal network-pvid=31 network-outgoing-access=no use-https=yes container-command-lines=""',
+  );
+  expect(add).toContain("environment:");
+  expect(command.mock.calls[3][0]).toContain("container-command-lines=main:none:example/demo:2");
+  expect(command.mock.calls[4][0]).toContain(";main:EMPTY");
+  for (const [text] of command.mock.calls.slice(2)) {
+    expect(formatLogMessage(text)).not.toContain("sky");
+    expect(redactSecrets(text)).not.toContain("sky");
+  }
+  expect(JSON.stringify(auditArguments(tool, { request }, false))).not.toContain("sky");
+  command
+    .mockReset()
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("1")
+    .mockRejectedValueOnce(new Error(add));
+  expect(await submit()).toContain("unconfirmed");
+});
+test("app input rejects invalid PVID, placeholders, duplicate variables and malformed IDs", async () => {
+  for (const bad of [
+    { copy_from: "0" },
+    { network_pvid: 0 },
+    { network_pvid: 4095 },
+    { network: "global" },
+    { environment: [{ key: "APP", value: "[accessIP]" }] },
+    {
+      environment: [
+        { key: "APP", value: "1" },
+        { key: "APP", value: "2" },
+      ],
+    },
+  ])
+    await expect(
+      run("prepare_routeros_app", {
+        request: { action: "add", name: "docs", image: "example/demo:2", ...bad },
+      }),
+    ).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
+test("network changes require a disabled app and matching readback", async () => {
+  const edit = (properties: Record<string, unknown>) =>
+    run("edit_routeros_item", { menu: "/app", id: "*A", confirm_target: "/app *A", properties });
+  for (const props of [
+    { network: "other" },
+    { "network-pvid": 4095 },
+    { network: "internal", disabled: false },
+  ])
+    expect(await edit(props)).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+  const props = { network: "internal", "network-outgoing-access": false, "network-pvid": 73 };
+  command.mockResolvedValueOnce("0");
+  expect(await edit(props)).toContain("disabled app");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("0");
+  expect(await edit(props)).toContain("unconfirmed");
+  expect(command.mock.calls[3][0]).toContain(
+    "disabled=yes and network=internal and network-outgoing-access=no and network-pvid=73",
+  );
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(await edit(props)).toContain("verified");
 });

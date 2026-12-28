@@ -246,7 +246,8 @@ export const inventoryFields = {
   "/tool/netinstall/cache": "path,status",
   "/tool/traffic-generator/stats/latency-distribution": "count,latency,share",
   "/user-manager/payment": "currency,method,price,profile,trans-end,trans-start,trans-status,user",
-  "/app": "disabled,interface,ip-address,name,network,running,status",
+  "/app":
+    "auto-update,disabled,interface,ip-address,name,network,network-outgoing-access,network-pvid,running,status,use-https",
   "/app/network": "invalid,name,network,status",
   "/caps-man/actual-interface-configuration":
     "disabled,dynamic,mac-address,master-interface,mtu,name,radio-mac,running",
@@ -2066,6 +2067,7 @@ export const dedicatedOperations = new Map<string, string>([
   ["/system/ntp/server/set", "set_ntp_server"],
   ["/system/reset-configuration", "reset_configuration"],
   ["/system/watchdog/set", "set_watchdog"],
+  ["/app/add", "prepare_routeros_app"],
   ["/app/check-update", "check_routeros_image_update"],
   ["/certificate/scep-server/requests/grant", "request_certificate_operation"],
   ["/certificate/sign-certificate-request", "request_certificate_operation"],

@@ -15,6 +15,8 @@
  */
 const SENSITIVE_KEYS = [
   "write",
+  "yaml",
+  "environment",
   "password",
   "otp-secret",
   "activation-code",
@@ -84,6 +86,8 @@ const REDACT_RE = new RegExp(
 );
 
 export function redactSecrets(text: string): string {
+  if (text.includes("/app get [") && text.includes(" environment]]"))
+    return "/app [environment check omitted]";
   if (text.includes("contents=") && (text.includes("/file add ") || text.includes("/file set ")))
     return "/file [content write omitted]";
   if (text.includes(":local dohResult [/tool fetch ")) return "/tool fetch [DoH request omitted]";

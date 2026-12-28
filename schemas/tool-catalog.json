@@ -12650,7 +12650,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Set disk, LAN bridge and IPv4 address via /app settings instead of the interactive setup wizard, or add a disabled single-service native app from a reviewed tagged image. Requires container package and /app support. No ports, command overrides, mounts or auto-update. Preview by omitting confirm_target. Does not enable device mode or install packages.",
+      "description": "Set disk, LAN bridge and IPv4 address via /app settings instead of the interactive setup wizard, or add a disabled single-service native app from a reviewed tagged image. Requires container package and /app support. Optional network, PVID, outgoing access, HTTPS and non-secret environment values. Disabling outgoing access can add a firewall rule on activation. No ports, command overrides, mounts or auto-update. Preview by omitting confirm_target. Does not enable device mode or install packages.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -12687,6 +12687,51 @@
                   "action": {
                     "type": "string",
                     "const": "add"
+                  },
+                  "copy_from": {
+                    "description": "Disabled custom app ID without environment, devices, secrets, redirects, configs or mounts. Supply new name and image.",
+                    "type": "string",
+                    "pattern": "^\\*[0-9a-fA-F]+$"
+                  },
+                  "network": {
+                    "description": "Internal uses NAT. LAN requires a bridge with DHCP.",
+                    "type": "string",
+                    "enum": ["default", "internal", "lan"]
+                  },
+                  "network_pvid": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4094,
+                    "description": "App bridge port VLAN ID"
+                  },
+                  "network_outgoing_access": {
+                    "type": "boolean"
+                  },
+                  "use_https": {
+                    "description": "Use the app certificate and HTTPS reverse proxy for web access.",
+                    "type": "boolean"
+                  },
+                  "environment": {
+                    "description": "Non-secret main service variables. No RouterOS placeholders or list separators.",
+                    "minItems": 1,
+                    "maxItems": 32,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z_][A-Za-z_0-9]{0,127}$"
+                        },
+                        "value": {
+                          "type": "string",
+                          "maxLength": 512,
+                          "pattern": "^[^\\p{Cc}[\\],;]*$"
+                        }
+                      },
+                      "required": ["key", "value"],
+                      "additionalProperties": false
+                    }
                   },
                   "name": {
                     "type": "string",

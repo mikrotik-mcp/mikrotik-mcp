@@ -607,7 +607,6 @@ tableRoutes.set("system check-disk", "run_routeros_health_check");
 tableRoutes.set("system check-installation", "run_routeros_health_check");
 tableRoutes.set("disk scan", "run_routeros_health_check");
 tableRoutes.set("app setup", "prepare_routeros_app");
-tableRoutes.set("app add", "prepare_routeros_app");
 tableRoutes.set("interface lte esim esim-id", "inspect_lte_modem");
 tableRoutes.set("interface lte at-chat", "inspect_lte_modem");
 tableRoutes.set("interface ppp-client at-chat", "inspect_lte_modem");

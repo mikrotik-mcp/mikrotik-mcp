@@ -335,7 +335,8 @@ export const rowSetFields: FieldMap = {
 
   "/app": {
     unset: "auto-update",
-    switches: "auto-update disabled use-https",
+    values: "network network-pvid",
+    switches: "auto-update disabled network-outgoing-access use-https",
   },
   "/file/sync": {
     values: "comment",

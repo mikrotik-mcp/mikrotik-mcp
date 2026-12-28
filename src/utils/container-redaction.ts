@@ -21,6 +21,8 @@ export function redactContainerText(text: string): string {
 
 /** Keep command bytes intact for transport; log only the container command path. */
 export function containerCommandForLog(command: string): string {
+  if (command.includes("/app ") && (command.includes("yaml=") || command.includes(" environment")))
+    return "/app [arguments omitted]";
   if (!/\/container(?:[\s/]|$)/.test(command)) return command;
   const prefix =
     command.match(/^\[[^\]\r\n]+\] Executing (?:MikroTik command|\(safe mode\)): /)?.[0] ?? "";
@@ -29,7 +31,12 @@ export function containerCommandForLog(command: string): string {
 
 /** Tool-specific fields whose generic names would bypass normal key redaction. */
 export function redactContainerInput(tool: string, args: unknown): unknown {
-  if (!/(?:^|_)container(?:_|$)/.test(tool) || !args || typeof args !== "object") return args;
+  if (
+    (tool !== "prepare_routeros_app" && !/(?:^|_)container(?:_|$)/.test(tool)) ||
+    !args ||
+    typeof args !== "object"
+  )
+    return args;
   if (Array.isArray(args)) return args.map((item) => redactContainerInput(tool, item));
   return Object.fromEntries(
     Object.entries(args).map(([key, value]) => [
@@ -37,6 +44,7 @@ export function redactContainerInput(tool: string, args: unknown): unknown {
       [
         "env",
         "env-current",
+        "environment",
         "value",
         "cmd",
         "entrypoint",
