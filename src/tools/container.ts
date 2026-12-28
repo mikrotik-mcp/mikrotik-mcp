@@ -3,6 +3,7 @@
  * changes. Current CLI fields and explicit legacy aliases, never write-and-retry.
  */
 import { peerHost, tlsProbe, tlsReport } from "./_container-tls";
+import { dependencyProbe, dependencyReport } from "./_container-dependency";
 import { memoryProbe, memoryReport } from "./_container-memory";
 import { routerOSVersion } from "../core/routeros-v6";
 import { terse, tersePrint } from "./_terse";
@@ -251,8 +252,14 @@ const diagnosticInput = {
     "listeners",
     "memory",
     "tls_peer",
+    "dns",
+    "https",
   ]),
-  host: peerHost.optional().describe("Approved DNS hostname for tls_peer only, HTTPS port 443."),
+  host: peerHost
+    .optional()
+    .describe(
+      "One approved hostname for tls_peer, dns (resolve only) or https (verified HEAD / on port 443, no redirects). dns and https require sh, timeout and Python 3. Limit 5 seconds.",
+    ),
   confirm: z.boolean(),
 };
 
@@ -398,27 +405,37 @@ const deviceTools: ToolModule = [
     title: "Run a fixed diagnostic inside a container",
     annotations: DANGEROUS,
     description:
-      "Run one fixed diagnostic inside one confirmed running container by exact ID, name or tag. Use trusted images only. The memory diagnostic requires sh and awk. It reads cgroup usage, limit, anonymous and file bytes plus up to 32 procfs PID/RSS pairs, excluding command lines, environment and raw file contents. Missing counters are unavailable. tls_peer checks one approved HTTPS host in 5 seconds using sh, timeout, awk and OpenSSL with hostname and chain verification. Returns public subject, issuer and validity only. Other choices use no-sh for uptime, architecture, UTC, TCP listeners or disk space. No caller-supplied shell commands.",
+      "Run one fixed diagnostic inside one confirmed running container by exact ID, name or tag. Use trusted images only. The memory diagnostic requires sh and awk. It reads cgroup usage, limit, anonymous and file bytes plus up to 32 procfs PID/RSS pairs, excluding command lines, environment and raw file contents. Missing counters are unavailable. tls_peer checks one approved HTTPS host in 5 seconds using sh, timeout, awk and OpenSSL with hostname and chain verification. Returns public subject, issuer and validity only. dns and https check one approved dependency without returning addresses, headers or bodies. Other choices use no-sh for uptime, architecture, UTC, TCP listeners or disk space. No caller-supplied shell commands.",
     inputSchema: diagnosticInput,
     async handler(input, ctx) {
       const a = z.object(diagnosticInput).strict().parse(input);
       if (!a.confirm) return "Error: Confirm the container and diagnostic.";
-      if ((a.diagnostic === "tls_peer") !== (a.host !== undefined))
-        return "Error: Specify host only for tls_peer and always supply it for that diagnostic.";
+      const { diagnostic } = a;
+      const dependency = diagnostic === "dns" || diagnostic === "https";
+      if ((dependency || diagnostic === "tls_peer") !== (a.host !== undefined))
+        return "Error: Specify one approved host only for tls_peer, dns or https.";
       const id = await target(a, ctx);
       const running = `{ :local c [/container get ${id}]; :if ((($c->"status")="running") || (($c->"running")=true) || (($c->".running")=true)) do={:put 1} else={:put 0} }`;
       if ((await containerRead(running, ctx)).trim() !== "1")
         return "Error: Select one running container.";
       const cmd = new Cmd("/container shell")
         .raw(id)
-        .raw(a.diagnostic === "memory" || a.diagnostic === "tls_peer" ? undefined : "no-sh")
-        .set("cmd", a.diagnostic === "tls_peer" ? tlsProbe(a.host!) : diagnostics[a.diagnostic])
+        .raw(diagnostic === "memory" || a.host ? undefined : "no-sh")
+        .set(
+          "cmd",
+          dependency
+            ? dependencyProbe(diagnostic, a.host!)
+            : diagnostic === "tls_peer"
+              ? tlsProbe(a.host!)
+              : diagnostics[diagnostic],
+        )
         .set("timeout", 5);
       const result = await containerRead(cmd.build(), ctx);
-      if (a.diagnostic === "tls_peer") return tlsReport(result);
+      if (dependency) return dependencyReport(diagnostic, result);
+      if (diagnostic === "tls_peer") return tlsReport(result);
       if (!result.trim() || result.length > 4096)
         return "Error: Empty or excessive diagnostic output.";
-      return a.diagnostic === "memory" ? memoryReport(result) : redactContainerText(result);
+      return diagnostic === "memory" ? memoryReport(result) : redactContainerText(result);
     },
   }),
   defineTool({

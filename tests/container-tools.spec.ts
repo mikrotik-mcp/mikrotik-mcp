@@ -916,3 +916,41 @@ test.each([
     expect(calls()[4]).not.toContain("value=");
   },
 );
+
+test.each([
+  ["dns", "ok 12 0", '{"dns":"ok","elapsed_ms":12,"http_status":null}'],
+  ["https", "ok 30 503", '{"dns":"ok","elapsed_ms":30,"http_status":503}'],
+  ["https", "ok 10 302", '"http_status":302'],
+  ["https", "dns 3 0", "DNS resolution"],
+  ["https", "tls 24 0", "TLS verification"],
+  ["https", "unavailable", "unavailable"],
+  ["dns", "ok 10 0\nAuthorization: secret", "unavailable"],
+])(
+  "fixed dependency %s accepts only bounded status output %s",
+  async (diagnostic, reply, expected) => {
+    exec.mockResolvedValueOnce("1\n*A").mockResolvedValueOnce("1").mockResolvedValueOnce(reply);
+    const out = await run("exec_container_command", { ...peer, diagnostic });
+    expect(out).toContain(expected);
+    expect(out).not.toContain("secret");
+    const probe = calls()[2];
+    expect(probe).toContain("timeout 4 python3 -I -B -S");
+    expect(probe).toContain("timeout=5");
+    if (diagnostic === "dns") expect(probe).not.toContain("conn.request");
+    else {
+      expect(probe).toContain("ssl.create_default_context()");
+      expect(probe).toContain("HEAD");
+      expect(probe).not.toMatch(/\.read\(|getheaders|Location/);
+    }
+  },
+);
+test("dependency probes require a single approved hostname", async () => {
+  for (const diagnostic of ["dns", "https"]) {
+    expect(await run("exec_container_command", { ...peer, diagnostic, host: undefined })).toContain(
+      "Error:",
+    );
+    await expect(
+      run("exec_container_command", { ...peer, diagnostic, host: "bad.example/path" }),
+    ).rejects.toThrow();
+  }
+  expect(exec).not.toHaveBeenCalled();
+});

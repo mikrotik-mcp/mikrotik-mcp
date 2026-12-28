@@ -20,10 +20,20 @@
     },
     "diagnostic": {
       "type": "string",
-      "enum": ["uptime", "architecture", "utc", "storage", "listeners", "memory", "tls_peer"]
+      "enum": [
+        "uptime",
+        "architecture",
+        "utc",
+        "storage",
+        "listeners",
+        "memory",
+        "tls_peer",
+        "dns",
+        "https"
+      ]
     },
     "host": {
-      "description": "Approved DNS hostname for tls_peer only, HTTPS port 443.",
+      "description": "One approved hostname for tls_peer, dns (resolve only) or https (verified HEAD / on port 443, no redirects). dns and https require sh, timeout and Python 3. Limit 5 seconds.",
       "type": "string",
       "maxLength": 253,
       "allOf": [
