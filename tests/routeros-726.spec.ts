@@ -3725,6 +3725,91 @@ test("NTP sources reject invalid addresses, key references and polling intervals
   );
 });
 
+test.each([
+  [
+    "/interface/lte/apn",
+    "password",
+    'and !default and (authentication=chap or authentication=pap) and user~"."',
+  ],
+  [
+    "/iot/mqtt/brokers",
+    "password",
+    'and connected=no and auto-connect=no and ssl=yes and username~"."',
+  ],
+  [
+    "/ip/hotspot/profile",
+    "mac-auth-password",
+    'and !default and mac-auth-mode=mac-as-username and login-by~"(^|[,;])mac([,;]|\\$)"',
+  ],
+])(
+  "password-only edits verify %s eligibility before and after the write",
+  async (menu, field, guard) => {
+    const edit = (extra = {}) =>
+      run("edit_routeros_item", {
+        menu,
+        id: "*A",
+        confirm_target: `${menu} *A`,
+        secret: "fixture-secret",
+        ...extra,
+      });
+    const lookup = JSON.parse(
+      z.string().parse(await run("describe_routeros_fields", { menu, operation: "set", field })),
+    );
+    expect(lookup.fields).toMatchObject([{ name: field, input_key: "secret", sensitive: true }]);
+    for (const bad of [
+      { properties: { [field]: "secret" } },
+      { properties: { name: "other" } },
+      { secret: "x\0y" },
+      { unset: ["comment"] },
+    ])
+      expect(await edit(bad)).toMatch(/^Error:/);
+    if (menu === "/ip/hotspot/profile")
+      expect(await edit({ secret: "a".repeat(256) })).toMatch(/^Error:/);
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("0");
+    expect(await edit()).toContain("Error: Expected");
+    expect(command).toHaveBeenCalledTimes(1);
+    command
+      .mockClear()
+      .mockResolvedValueOnce("1")
+      .mockRejectedValueOnce(new Error("fixture-secret"));
+    expect(await edit()).toBe(
+      "Error: Credential change unconfirmed. Verify state before retrying.",
+    );
+    expect(command).toHaveBeenCalledTimes(2);
+    for (const count of ["0", "1"]) {
+      command
+        .mockClear()
+        .mockResolvedValueOnce("1")
+        .mockResolvedValueOnce("")
+        .mockResolvedValueOnce(count);
+      expect(await edit()).toContain(count === "1" ? "without reading" : "unconfirmed");
+      const calls = command.mock.calls.map(([cmd]) => cmd);
+      expect(calls[0]).toContain(`where .id=*A ${guard}`);
+      expect(calls[1]).toContain(`set numbers=*A ${field}=fixture-secret`);
+      expect(calls[2]).toBe(calls[0]);
+      expect(calls[0]).not.toContain("fixture-secret");
+    }
+  },
+);
+test.each([
+  [
+    "create_lte_apn_profile",
+    { name: "fixture", apn: "example", user: "lab", authentication: "chap" },
+  ],
+  [
+    "add_iot_mqtt_broker",
+    { name: "fixture", address: "192.0.2.1", username: "lab", ssl: true, auto_connect: false },
+  ],
+] as const)("password-bearing %s verifies only the created ID", async (tool, input) => {
+  const create = () => run(tool, { ...input, password: "fixture-secret" });
+  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  expect(await create()).toContain("Created and verified *F");
+  expect(command.mock.calls[0]?.[0]).toContain("password=fixture-secret");
+  expect(command.mock.calls[1]?.[0]).not.toMatch(/password|fixture-secret|print detail/);
+  command.mockRejectedValueOnce(new Error("fixture-secret"));
+  expect(await create()).toContain("unconfirmed");
+});
 test("MQTT edits support explicit last will clearing, zero QoS, and the off limit", async () => {
   const menu = "/iot/mqtt/brokers";
   const args = { menu, id: "*A", confirm_target: `${menu} *A` };

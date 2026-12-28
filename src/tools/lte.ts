@@ -269,9 +269,9 @@ export const lteTools: ToolModule = [
         .opt("passthrough-subnet-size", a.passthrough_subnet_size)
         .opt("passthrough-interface", a.passthrough_interface)
         .opt("comment", a.comment);
-      if (a.copy_from)
+      if (a.copy_from || a.password !== undefined)
         return addVerifiedRow("/interface lte apn", cmd, ctx, a).catch(
-          () => "Error: Copy unconfirmed. Check the table before retrying.",
+          () => "Error: APN creation unconfirmed. Check the table before retrying.",
         );
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result))

@@ -3045,11 +3045,16 @@ const sharedCredentials = {
   "/certificate/scep-server/ra": { "challenge-password": "scep_challenge_password" },
   "/iot/lora/servers": { key: "lora_auth_key" },
 };
-// These provisioned records support rotation while disabled. Never add their
-// secrets to the generic properties or the interactive edit allowlist.
+// Keep secrets outside properties and edit. Profiles without a disabled flag
+// need an explicit eligibility check instead of the default disabled=yes.
 export const stagedCredentials = new Map<
   string,
-  { field: string; kind?: keyof typeof provisionMenus; guard?: string }
+  {
+    field: string;
+    kind?: keyof typeof provisionMenus;
+    guard?: string;
+    profile?: { check: string; requirement: string };
+  }
 >([
   ...(["smb", "socks", "rip", "wifi"] as const).map((kind) => {
     const [menu, field] = provisionMenus[kind];
@@ -3058,6 +3063,38 @@ export const stagedCredentials = new Map<
       { kind, field, guard: kind === "smb" ? "and !default" : undefined },
     ] as const;
   }),
+  [
+    "/iot/mqtt/brokers",
+    {
+      field: "password",
+      profile: {
+        check: 'and connected=no and auto-connect=no and ssl=yes and username~"."',
+        requirement: "a disconnected TLS broker with a username and auto-connect=no",
+      },
+    },
+  ],
+  [
+    "/interface/lte/apn",
+    {
+      field: "password",
+      profile: {
+        check: 'and !default and (authentication=chap or authentication=pap) and user~"."',
+        requirement: "a non-default APN with a username and PAP or CHAP authentication",
+      },
+    },
+  ],
+  [
+    "/ip/hotspot/profile",
+    {
+      field: "mac-auth-password",
+      profile: {
+        check:
+          'and !default and mac-auth-mode=mac-as-username and login-by~"(^|[,;])mac([,;]|\\$)"',
+        requirement:
+          "a non-default HotSpot profile with login-by including mac and mac-auth-mode=mac-as-username",
+      },
+    },
+  ],
   ["/user-manager/router", { field: "shared-secret" }],
   ["/tool/romon/port", { field: "secrets", guard: "and !default and !dynamic" }],
   ["/routing/rip/interface-template", { field: "password", guard: "and !key-chain" }],

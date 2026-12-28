@@ -63,7 +63,7 @@
       "maxLength": 512
     },
     "secret": {
-      "description": "Replace a credential on a disabled, non-default SMB user, SOCKS user, RIP key, Wi-Fi multi-passphrase, User Manager router, static RoMON port (comma-separated secrets) or RIP template without a key chain (plain text on the wire, 16 bytes max). Use only a trusted client and transport. Enable separately.",
+      "description": "Replace a credential on a disabled, non-default SMB user, SOCKS user, RIP key, Wi-Fi multi-passphrase, User Manager router, static RoMON port (comma-separated secrets) or RIP template without a key chain (plain text on the wire, 16 bytes max). For password-only edits on MQTT brokers, LTE APNs and HotSpot MAC login profiles, omit properties. This can affect subsequent authentication. Use only a trusted client and transport. Enable separately.",
       "type": "string",
       "minLength": 1,
       "maxLength": 512

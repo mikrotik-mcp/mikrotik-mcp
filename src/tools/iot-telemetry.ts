@@ -130,6 +130,8 @@ export const iotTelemetryTools: ToolModule = [
             },
           );
         }
+        if (a.password !== undefined || a.will_message !== undefined)
+          return await addVerifiedRow("/iot mqtt brokers", builder, ctx, {});
         result = await executeMikrotikCommand(builder.build(), ctx);
       } catch (error) {
         if (!a.copy_from && a.password === undefined && a.will_message === undefined) throw error;
