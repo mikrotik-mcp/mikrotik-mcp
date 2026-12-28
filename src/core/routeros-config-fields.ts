@@ -1515,9 +1515,73 @@ for (const [menu, unset] of Object.entries(dedicatedUnset))
   editable[menu] = { ...editable[menu], unset };
 export const rowEditFields: FieldMap = editable;
 
-// Only expose singleton edit completions with a matching dedicated setter input.
+// Only expose edit completions with a matching dedicated setter input.
 // Keep these names out of globalSetFields so the dedicated policy and validation always apply.
-export const dedicatedEditFields: FieldMap = {
+type EditorSpec = FieldList & { selector?: string; fixed?: Readonly<Record<string, string>> };
+export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
+  "/file": { values: "name", selector: "source", fixed: { action: "rename" } },
+  "/interface/ethernet/switch": {
+    values: "cpu-flow-control name switch-all-ports",
+    selector: "switch_id",
+  },
+  "/interface/ethernet/switch/host": {
+    values: "drop mac-address ports share-vlan-learned switch vlan-id",
+    selector: "id",
+    fixed: { action: "set" },
+  },
+  "/interface/ethernet/switch/port": {
+    values: "default-vlan-id egress-rate ingress-rate vlan-header vlan-mode",
+    selector: "port_id",
+  },
+  "/interface/ethernet/switch/port-isolation": {
+    values: "forwarding-override",
+    selector: "isolation_id",
+  },
+  "/ip/dhcp-relay": {
+    values:
+      "add-relay-info delay-threshold dhcp-server dhcp-server-vrf interface local-address local-address-as-src-ip name relay-info-remote-id",
+    selector: "name",
+  },
+  "/ip/ipsec/profile": {
+    values:
+      "dh-group dpd-interval dpd-maximum-failures enc-algorithm hash-algorithm lifebytes lifetime name nat-traversal ppk prf-algorithm proposal-check",
+    selector: "name",
+  },
+  "/ip/service": {
+    values: "address available-from certificate max-sessions port tls-version vrf",
+    selector: "name",
+  },
+  "/mpls/ldp/local-mapping": {
+    values: "comment dst-address label vrf",
+    selector: "id",
+    fixed: { action: "set", direction: "local" },
+  },
+  "/mpls/ldp/neighbor": {
+    values: "comment send-targeted transport",
+    selector: "id",
+    fixed: { action: "set" },
+  },
+  "/mpls/ldp/remote-mapping": {
+    values: "comment dst-address label nexthop vrf",
+    selector: "id",
+    fixed: { action: "set", direction: "remote" },
+  },
+  "/port": {
+    values: "baud-rate data-bits flow-control latency-timer name parity stop-bits",
+    selector: "numbers",
+  },
+  "/queue/interface": { values: "queue", selector: "interface_id" },
+  "/queue/type": {
+    values:
+      "bfifo-limit cake-ack-filter cake-atm cake-autorate-ingress cake-bandwidth cake-diffserv cake-flowmode cake-memlimit cake-mpu cake-nat cake-overhead cake-overhead-scheme cake-rtt cake-rtt-scheme cake-wash codel-ce-threshold codel-ecn codel-interval codel-limit codel-target fq-codel-ce-threshold fq-codel-ecn fq-codel-flows fq-codel-interval fq-codel-limit fq-codel-memlimit fq-codel-quantum fq-codel-target kind mq-pfifo-limit name pcq-burst-rate pcq-burst-threshold pcq-burst-time pcq-classifier pcq-dst-address-mask pcq-dst-address6-mask pcq-limit pcq-rate pcq-src-address-mask pcq-src-address6-mask pcq-total-limit pfifo-limit red-avg-packet red-burst red-limit red-max-threshold red-min-threshold sfq-allot sfq-perturb",
+    selector: "name",
+  },
+  "/routing/rip/instance": {
+    values:
+      "afi in-filter-chain name originate-default out-filter-chain out-filter-select redistribute route-gc-timeout route-timeout routing-table update-interval vrf",
+    selector: "name",
+  },
+  "/routing/route": { values: "comment", selector: "route_id", fixed: { action: "set" } },
   "/container/config": {
     values: "layer-dir memory-high memory-max registry-url swap-max tmpdir username",
   },
@@ -1621,6 +1685,11 @@ export const dedicatedEditFields: FieldMap = {
 };
 
 export function editorInputName(menu: string, name: string) {
+  if (name === "name") {
+    const selector = dedicatedEditFields[menu]?.selector;
+    if (selector === "source") return "destination";
+    if (selector === "name" || selector === "numbers") return "new_name";
+  }
   return menu === "/ip/dns" && name === "use-doh-server" ? "doh_server" : name.replaceAll("-", "_");
 }
 

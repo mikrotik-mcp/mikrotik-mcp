@@ -233,14 +233,21 @@ test("editor discovery only offers permitted properties and a confirmed noninter
     if (dedicated) {
       const shape = moduleCatalog.flatMap((m) => m.tools).find((t) => t.name === tool)?.inputSchema;
       expect(shape, menu).toBeDefined();
+      if (info.edit.selector_key)
+        expect(Object.hasOwn(shape!, info.edit.selector_key), menu).toBe(true);
+      for (const [key, value] of Object.entries(info.edit.fixed_arguments ?? {}))
+        expect(z.safeParse(shape![key]!, value).success, `${menu} ${key}`).toBe(true);
       for (const field of info.fields) {
         expect(cliToolForQuery(`${menu}/edit value-name=${field.name}`), menu).toBe(tool);
+        expect(field.input_key, menu).not.toBe(info.edit.selector_key);
         expect(Object.hasOwn(shape!, field.input_key), `${menu} ${field.name}`).toBe(true);
       }
     }
     expect(new Set(info.fields.map((f: { name: string }) => f.name)), menu).toEqual(fields);
   }
   for (const [menu, field] of [
+    ["/file", "contents"],
+    ["/mpls/ldp/neighbor", "tcp-md5-key"],
     ["/tool/e-mail", "password"],
     ["/tool/romon", "secrets"],
     ["/tool/sms", "sim-pin"],
@@ -259,6 +266,40 @@ test("editor discovery only offers permitted properties and a confirmed noninter
   }
   expect(command).not.toHaveBeenCalled();
 });
+test.each([
+  ["/file", "name", "source", "destination", { action: "rename" }],
+  ["/interface/ethernet/switch", "name", "switch_id", "name", undefined],
+  [
+    "/interface/ethernet/switch/port-isolation",
+    "forwarding-override",
+    "isolation_id",
+    "forwarding_override",
+    undefined,
+  ],
+  ["/routing/rip/instance", "name", "name", "new_name", undefined],
+  ["/queue/type", "kind", "name", "kind", undefined],
+  ["/port", "name", "numbers", "new_name", undefined],
+  [
+    "/mpls/ldp/local-mapping",
+    "dst-address",
+    "id",
+    "dst_address",
+    { action: "set", direction: "local" },
+  ],
+  ["/mpls/ldp/remote-mapping", "nexthop", "id", "nexthop", { action: "set", direction: "remote" }],
+  ["/routing/route", "comment", "route_id", "comment", { action: "set" }],
+] as const)(
+  "dedicated edit distinguishes current selection and replacement for %s",
+  async (menu, field, selector, key, fixed) => {
+    const result = JSON.parse(
+      (await run("describe_routeros_fields", { menu, operation: "edit", field })) as string,
+    );
+    expect(result.edit.selector_key).toBe(selector);
+    expect(result.edit.fixed_arguments).toEqual(fixed);
+    expect(result.fields).toEqual([expect.objectContaining({ name: field, input_key: key })]);
+    expect(command).not.toHaveBeenCalled();
+  },
+);
 test("dedicated edit explains aliases and server requirements without widening generic write access", async () => {
   const tool = moduleCatalog
     .flatMap((m) => m.tools)

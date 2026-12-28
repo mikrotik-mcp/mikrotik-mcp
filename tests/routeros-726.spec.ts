@@ -1889,6 +1889,9 @@ test.each([
 });
 
 test.each([
+  ["/queue/type/edit", "update_queue_type", "number"],
+  ["/file/edit", "manage_router_file", "number"],
+  ["/interface/ethernet/switch/port-isolation/edit", "update_switch_port_isolation", "value-name"],
   ["/ip/dns/edit", "set_dns_servers", "value-name"],
   ["/system/note/edit", "set_note", "value-name"],
   ["/interface/gre6/edit", "edit_routeros_item", "number"],

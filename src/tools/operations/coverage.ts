@@ -258,7 +258,13 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
   if (op === "edit" && editorFields.has(menu)) {
     if (Object.hasOwn(dedicatedEditFields, menu)) {
       const tool = dedicatedOperations.get(`${menu}/set`);
-      if (tool) result.push({ path, tool, source: "dedicated", fields: ["value-name"] });
+      if (tool)
+        result.push({
+          path,
+          tool,
+          source: "dedicated",
+          fields: dedicatedEditFields[menu]?.selector ? ["number", "value-name"] : ["value-name"],
+        });
     } else if (Object.hasOwn(globalSetFields, menu))
       add("configure_routeros_settings", ["value-name"]);
     else add("edit_routeros_item", ["number", "value-name"]);

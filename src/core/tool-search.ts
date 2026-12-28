@@ -688,7 +688,6 @@ tableRoutes.set("file recursive-print", "preview_router_file");
 tableRoutes.set("file read", "preview_router_file");
 tableRoutes.set("file tail", "preview_router_file");
 tableRoutes.set("file head", "preview_router_file");
-tableRoutes.set("file set", "manage_router_file");
 tableRoutes.set("file copy", "manage_router_file");
 for (const view of ["", ...defaultScripts]) {
   const path = view ? `system default-configuration ${view}` : "system default-configuration";

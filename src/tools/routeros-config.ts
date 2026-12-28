@@ -871,7 +871,7 @@ export const routerConfigTools: ToolModule = [
     title: "Discover permitted RouterOS fields",
     annotations: READ,
     description:
-      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. Choose edit or unset to list allowed value-name entries. For edit, the response identifies the tool that can replace one property without opening the interactive editor. For dedicated settings, input_key maps each CLI name to the tool argument. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. Choose edit or unset to list allowed value-name entries. For edit, the response identifies the tool that can replace one property without opening the interactive editor. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
     inputSchema: {
       menu: menuOf({
         ...globalSetFields,
@@ -891,7 +891,7 @@ export const routerConfigTools: ToolModule = [
         if (supportsRowEdit(a.menu, "comment")) spec = { values: "comment" };
       } else if (a.operation === "unset") spec = rowEditFields[a.menu];
       else if (a.operation === "edit" && editorFields.has(a.menu))
-        spec = rowEditFields[a.menu] ?? globalSetFields[a.menu] ?? dedicatedEditFields[a.menu];
+        spec = dedicatedEditFields[a.menu] ?? rowEditFields[a.menu] ?? globalSetFields[a.menu];
       else if (a.operation === "set") spec = rowSetFields[a.menu] ?? globalSetFields[a.menu];
       if (!spec) return "Error: Unsupported menu and operation.";
       const { values, switches, unset } = fieldsOf(spec, a.operation === "add");
@@ -900,6 +900,7 @@ export const routerConfigTools: ToolModule = [
         a.operation === "edit" && Object.hasOwn(dedicatedEditFields, a.menu)
           ? dedicatedOperations.get(`${a.menu}/set`)
           : undefined;
+      const editor = setter ? dedicatedEditFields[a.menu] : undefined;
       const schema = setter ? ctx.tools?.schema(setter) : undefined;
       const inputs = schema?.properties as Record<string, { type?: string }> | undefined;
       const names = (a.operation === "unset" ? unset : [...values, ...switches]).filter(
@@ -978,10 +979,13 @@ export const routerConfigTools: ToolModule = [
           ? {
               tool: setter,
               menu: a.menu,
+              selector_key: editor?.selector,
+              fixed_arguments: editor?.fixed,
               required: schema?.required,
               available: ctx.tools ? !!schema : undefined,
-              input:
-                "Use the dedicated tool with the listed input_key. Check its schema for required inputs. Do not send menu or properties.",
+              input: editor?.selector
+                ? "Use selector_key for the current target and input_key for its replacement value. Include fixed_arguments when present. Check the tool schema for required inputs and confirmations."
+                : "Use the dedicated tool with the listed input_key. Check its schema for required inputs. Do not send menu or properties.",
             }
           : a.operation === "edit"
             ? {
@@ -1014,7 +1018,9 @@ export const routerConfigTools: ToolModule = [
                   : choice && !choice.some((v) => /^\d+(?:\.\d+)?$/.test(v))
                     ? "string"
                     : "string | number",
-            can_unset: unset.includes(name),
+            can_unset: editor
+              ? (rowEditFields[a.menu]?.unset?.split(" ").includes(name) ?? false)
+              : unset.includes(name),
             cli_type: r?.type,
             enum: choice ?? r?.type.match(/^enum \(([^)]+)\)/)?.[1]?.split(" | "),
             since: r?.since,
