@@ -601,6 +601,14 @@ export const configChoices: Readonly<Record<string, Readonly<Record<string, read
     "/routing/pimsm/instance": { afi: ["ip", "ipv6"] },
     "/routing/rip/interface-template": { mode: ["passive", "strict"] },
     "/snmp": { "trap-version": ["1", "2", "3"] },
+    "/port": {
+      "data-bits": ["7", "8"],
+      "stop-bits": ["1", "2"],
+      parity: ["even", "none", "odd"],
+      "flow-control": ["hardware", "none", "xon-xoff"],
+    },
+    "/system/leds/settings": { "all-leds-off": ["after-1h", "after-1min", "immediate", "never"] },
+    "/system/ntp/client": { mode: ["broadcast", "manycast", "multicast", "unicast"] },
     "/system/console/screen": {
       "blank-interval": ["10min", "1min", "60min", "never"],
       "line-count": ["25", "40", "50"],

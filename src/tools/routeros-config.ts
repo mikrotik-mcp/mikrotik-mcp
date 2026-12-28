@@ -14,6 +14,7 @@ import {
   globalSetFields,
 } from "../core/routeros-config-fields";
 import { dedicatedOperations } from "../core/routeros-menus";
+import { clockDate, clockTime, clockZone, clockDateError, clockMatches } from "./_clock";
 import { snoopingVlans } from "./bridge";
 import { verifyTunnelDscp } from "./ipv6-tunnels";
 import { eventScriptError, inspectArguments } from "./_checked-write";
@@ -144,6 +145,12 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
     .partial(),
   "/ip/dns": z
     .object({ "max-udp-packet-size": integer(512, 65535), "cache-size": integer(64, 4294967295) })
+    .partial(),
+  "/system/clock": z
+    .object({ date: clockDate, time: clockTime, "time-zone-name": clockZone })
+    .partial(),
+  "/system/ntp/server": z
+    .object({ "auth-key": ntpKeyReference, "local-clock-stratum": integer(1, 16) })
     .partial(),
   "/ip/route": routeFields,
   "/ipv6/route": routeFields,
@@ -396,6 +403,9 @@ const resetHasDynamic = new Set([
   "/ip/dns/static",
   "/ipv6/dhcp-server/binding",
   "/ipv6/neighbor",
+  "/caps-man/manager/interface",
+  "/interface/wireless/wds",
+  "/system/ntp/client/servers",
   "/interface/bridge/mdb",
   "/interface/bridge/msti",
   "/interface/bridge/port/mst-override",
@@ -724,8 +734,13 @@ export const routerConfigTools: ToolModule = [
       const { menu, id, properties, confirm_target } = z.object(resetInput).parse(input);
       const spec = resetFields[menu]!;
       const row = !Object.hasOwn(resetSettingsFields, menu);
-      const warning =
-        "Omitted properties can revert to device defaults. This can rename or enable the target, change routing or disconnect management access.";
+      const warning = `Omitted properties can revert to device defaults. This can rename or enable the target, change routing or disconnect management access.${
+        menu.startsWith("/tool/graphing/")
+          ? " Omitted allow-address can expose graphs to all clients."
+          : menu === "/system/clock"
+            ? " RouterOS can interpret a combined time change using the old UTC offset. Use set_system_clock to change the zone, date and time separately."
+            : ""
+      }`;
       if (properties === undefined)
         return JSON.stringify({ menu, ...fieldsOf(spec, true), id_required: row, warning });
       if (row !== (id !== undefined))
@@ -749,6 +764,18 @@ export const routerConfigTools: ToolModule = [
         properties["last-member-query-interval"] !== undefined
       )
         return "Error: Use last-member-query-interval without its deprecated alias.";
+      if (menu === "/system/ntp/client/servers") {
+        const issue = await ntpSourceError(
+          { "min-poll": 6, "max-poll": 10, ...properties },
+          false,
+          ctx,
+        );
+        if (issue) return issue;
+      }
+      if (menu === "/system/clock" && typeof properties.date === "string") {
+        const issue = await clockDateError(properties.date, ctx);
+        if (issue) return issue;
+      }
       const args = await inspectArguments(`${menu}/reset`, ctx, true);
       if (!args?.size || args.has("numbers") !== row || keys.some((k) => !args.has(k)))
         return "Error: Cannot verify reset and its arguments on this router.";
@@ -790,16 +817,41 @@ export const routerConfigTools: ToolModule = [
           ? "Error: Cannot verify one readable, static reset target."
           : "Error: Check the static interface ID and current name. Rename the interface separately.";
       const command = cmd.build();
+      // Natural clock ticks must not invalidate an otherwise unchanged preview.
+      const state = menu === "/system/clock" ? before.replace(/^[ \t]*time:.*$/gm, "") : before;
       const approval = createHash("sha256")
-        .update(JSON.stringify([ctx.device, command, before]))
+        .update(JSON.stringify([ctx.device, command, state]))
         .digest("hex");
       if (confirm_target === undefined)
         return JSON.stringify({ menu, id, command, warning, confirm_target: approval });
       if (confirm_target !== approval)
         return "Error: Device, command or target state changed. Preview again.";
       try {
+        const sent = performance.now();
         const reply = await executeMikrotikCommand(command, ctx);
-        if (!reply.trim() && (await snapshot()))
+        const after = reply.trim() ? undefined : await snapshot();
+        if (
+          after &&
+          menu === "/system/clock" &&
+          !clockMatches(
+            after,
+            {
+              date: typeof properties.date === "string" ? properties.date : undefined,
+              time: typeof properties.time === "string" ? properties.time : undefined,
+              time_zone_name:
+                typeof properties["time-zone-name"] === "string"
+                  ? properties["time-zone-name"]
+                  : undefined,
+              time_zone_autodetect:
+                typeof properties["time-zone-autodetect"] === "boolean"
+                  ? properties["time-zone-autodetect"]
+                  : undefined,
+            },
+            performance.now() - sent,
+          )
+        )
+          return "Error: Clock reset did not match the requested local settings. Check get_system_clock before retrying.";
+        if (after)
           return "Reset accepted. Read the target again to verify effective defaults and overrides.";
       } catch {
         // A reset may disconnect the session before the readback.

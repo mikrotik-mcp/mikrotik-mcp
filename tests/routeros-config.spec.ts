@@ -1207,3 +1207,45 @@ test.each([
   read(`${config}\r\n  ${b}`).mockResolvedValueOnce("").mockResolvedValueOnce(config);
   expect(await run(resetTool, confirmed)).toContain("Reset accepted");
 });
+
+test("NTP reset validates the combination of explicit polling intervals and router defaults", async () => {
+  for (const properties of [
+    { "min-poll": 11 },
+    { "max-poll": 5 },
+    { "auth-key": "bad" },
+    { address: "" },
+  ])
+    expect(
+      await run(resetTool, { menu: "/system/ntp/client/servers", id: "*A", properties }),
+    ).toMatch(/^Error:/);
+  for (const properties of [{ "auth-key": 0 }, { "local-clock-stratum": 17 }])
+    expect(await run(resetTool, { menu: "/system/ntp/server", properties })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+});
+test("clock reset ignores natural ticks but rejects stale settings and a silently shifted result", async () => {
+  const listing = "self reset cmd\nchild time arg";
+  const config = "date: 2026-12-29\r\ntime-zone-name: manual";
+  const input = { menu: "/system/clock", properties: { time: "11:39:42" } };
+  const read = (state: string) =>
+    command.mockResolvedValueOnce(listing).mockResolvedValueOnce(state);
+  read(`time: 12:00:00\r\n${config}`);
+  const plan = JSON.parse((await run(resetTool, input)) as string);
+  const confirmed = { ...input, confirm_target: plan.confirm_target };
+  read(`time: 12:00:01\r\n${config.replace("manual", "Europe/Riga")}`);
+  expect(await run(resetTool, confirmed)).toContain("Preview again");
+  read(`time: 12:00:02\r\n${config}`)
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce(`time: 13:39:42\r\n${config}`);
+  expect(await run(resetTool, confirmed)).toContain("did not match");
+  expect(command.mock.calls.filter(([s]) => s === plan.command)).toHaveLength(1);
+});
+test("clock reset validates the calendar date and installed build before the command", async () => {
+  for (const properties of [{ date: "2027-02-29" }, { time: "24:00:00" }])
+    expect(await run(resetTool, { menu: "/system/clock", properties })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("2026-12-07 12:09:26");
+  expect(
+    await run(resetTool, { menu: "/system/clock", properties: { date: "2026-01-02" } }),
+  ).toContain("precedes");
+  expect(command).toHaveBeenCalledOnce();
+});
