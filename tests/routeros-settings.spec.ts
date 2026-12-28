@@ -144,6 +144,8 @@ test.each([
   ["/system/license", "system-id"],
   ["/tool/sms", "sim-pin"],
   ["/user-manager/advanced", "paypal-signature"],
+  ["/user-manager/advanced", "paypal-password"],
+  ["/user-manager/advanced", "web-private-password"],
 ])("blocks sensitive %s %s before I/O", async (menu, key) => {
   for (const selector of [{ value_name: key }, { fields: [key] }]) {
     expect(await run("read_routeros_settings", { menu, ...selector })).toMatch(/^Error/);

@@ -175,7 +175,7 @@ async function inheritedScheduleError(
 }
 
 const environmentSecret =
-  /password|passwd|passphrase|secret|token|key|credential|cookie|authorization|(?:^|[^a-z])(?:pin|pwd|pass)(?:[^a-z]|$)/i;
+  /password|passwd|passphrase|secret|paypal[-_]?signature|token|key|credential|cookie|authorization|(?:^|[^a-z])(?:pin|pwd|pass)(?:[^a-z]|$)/i;
 const scriptSelection = {
   exact_name: z.string().min(1).optional().describe("Exact name instead of name_filter."),
   count_only: z.boolean().optional().describe("Return just the number of matches."),

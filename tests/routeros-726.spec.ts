@@ -6912,6 +6912,109 @@ test("SNMP trap community uses a stable ID and compares names only on the router
   }
 });
 
+test("User Manager credentials use their own inputs, confirmation and redaction", async () => {
+  const menu = "/user-manager/advanced";
+  const name = "configure_routeros_settings";
+  const { redactSecrets } = await import("../src/utils/redact-secrets");
+  const { assertMemorySafe } = await import("../src/memory/knowledge");
+  const fields = ["web-private-password", "paypal-password", "paypal-signature"];
+  const keys = fields.map((field) => field.replaceAll("-", "_"));
+  expect(JSON.parse(z.string().parse(await run(name, { menu })))).toMatchObject({
+    credential_inputs: keys,
+  });
+  expect(bindings(`${menu}/set`, [])).toContainEqual(
+    expect.objectContaining({ tool: name, fields: expect.arrayContaining(fields) }),
+  );
+  for (const [i, field] of fields.entries()) {
+    const key = keys[i]!;
+    expect(() => assertMemorySafe(JSON.stringify({ [key]: "fixture" }))).toThrow(
+      "credential vault",
+    );
+    expect(
+      JSON.parse(
+        z.string().parse(await run("describe_routeros_fields", { menu, operation: "set", field })),
+      ),
+    ).toMatchObject({ fields: [{ name: field, sensitive: true, input_key: key }] });
+    expect(
+      await run(name, { menu, confirm_menu: menu, properties: { [field]: "fixture" } }),
+    ).toMatch(/^Error/);
+    const input = { menu, confirm_menu: menu, [key]: 'fixture "quoted" $; end' };
+    for (const bad of [
+      { confirm_menu: "wrong" },
+      { properties: { "paypal-allow": true } },
+      { unset: ["paypal-user"] },
+      { secret: "fixture" },
+      { trap_community_id: "*1" },
+      { menu: "/snmp", confirm_menu: "/snmp" },
+      { [key]: "x\0y" },
+    ])
+      expect(await run(name, { ...input, ...bad })).toMatch(/^Error/);
+    await expect(run(name, { ...input, [key]: "" })).rejects.toThrow();
+    for (const broad of [true, false]) {
+      expect(JSON.stringify(auditArguments(name, input, broad))).not.toContain("fixture");
+      expect(
+        JSON.stringify(
+          auditArguments(
+            "invoke_tool",
+            { name, arguments: { properties: { [field]: "fixture" } } },
+            broad,
+          ),
+        ),
+      ).not.toContain("fixture");
+    }
+    expect(redactAuditText(JSON.stringify(input))).not.toContain("fixture");
+    expect(redactSecrets(`${field}: fixture with spaces`)).not.toContain("fixture");
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("updated\r\n");
+    expect(await run(name, input)).toContain("without reading back");
+    const cmd = command.mock.calls[0]![0];
+    expect(cmd).toContain(`${field}="fixture`);
+    expect(cmd.includes("get paypal-allow")).toBe(i !== 0);
+    expect(cmd).not.toContain(`get ${field}`);
+    expect(redactSecrets(cmd)).not.toMatch(/fixture|quoted|end/);
+    command.mockClear();
+  }
+  expect(
+    redactSecrets('/ip dhcp-server config set radius-password="fixture with spaces"'),
+  ).not.toContain("fixture");
+  expect(() => assertMemorySafe("paypal-signature=fixture")).toThrow("credential vault");
+  expect(() => assertMemorySafe("paypal_signature: fixture")).toThrow("credential vault");
+});
+
+test("PayPal changes share one guarded write and never echo failures", async () => {
+  const menu = "/user-manager/advanced";
+  const edit = (extra = {}) =>
+    run("configure_routeros_settings", {
+      menu,
+      confirm_menu: menu,
+      paypal_signature: "fixtureSig",
+      paypal_password: "fixturePass",
+      ...extra,
+    });
+  expect(await edit({ web_private_password: "fixtureWeb" })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("payments-active")
+    .mockRejectedValueOnce(new Error("fixturePass"))
+    .mockResolvedValueOnce("fixtureSig")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("updated");
+  expect(await edit()).toContain("require paypal-allow=no");
+  for (let n = 0; n < 3; n++)
+    expect(await edit()).toMatch(
+      /^Error: User Manager credential change unconfirmed\. Verify state before retrying\.$/,
+    );
+  expect(await edit()).toContain("accepted");
+  expect(command).toHaveBeenCalledTimes(5);
+  for (const [cmd] of command.mock.calls) {
+    expect(cmd).toContain("get paypal-allow] != false");
+    expect(cmd).toContain(
+      "else={ /user-manager advanced set paypal-password=fixturePass paypal-signature=fixtureSig",
+    );
+    expect(cmd).not.toContain("paypal-allow=");
+  }
+});
+
 test.each([
   ["/ip/dhcp-server/config", "radius-password"],
   ["/system/package/local-update/mirror", "password"],

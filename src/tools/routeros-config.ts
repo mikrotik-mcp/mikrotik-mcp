@@ -965,7 +965,17 @@ async function applyFields(
     return wifiVersionError(ctx, changes, unset);
 }
 
+const settingsCredential = z.string().min(1).max(512).optional();
 const settingsInput = {
+  web_private_password: settingsCredential.describe(
+    "User Manager /um/PRIVATE/ report password. Set separately from PayPal and public settings.",
+  ),
+  paypal_password: settingsCredential.describe(
+    "User Manager PayPal API password. Requires paypal-allow=no. May accompany paypal_signature.",
+  ),
+  paypal_signature: settingsCredential.describe(
+    "User Manager PayPal API signature. Requires paypal-allow=no. May accompany paypal_password.",
+  ),
   confirm_routerboot: confirmRouterBoot,
   confirm_scripts: confirmScripts,
   trap_community_id: stableId
@@ -973,14 +983,9 @@ const settingsInput = {
     .describe(
       "For /snmp only. Select an existing /snmp/community by stable .id from read_routeros_table. Never pass the community name. Check the trap targets and version before changing the community.",
     ),
-  secret: z
-    .string()
-    .min(1)
-    .max(512)
-    .optional()
-    .describe(
-      "Supply alone with menu and confirm_menu. Fixed DHCP RADIUS password (applies immediately, excludes empty and same-as-user) or replacement password for a disabled local update mirror with a username and primary server.",
-    ),
+  secret: settingsCredential.describe(
+    "Supply alone with menu and confirm_menu. Fixed DHCP RADIUS password (applies immediately, excludes empty and same-as-user) or replacement password for a disabled local update mirror with a username and primary server.",
+  ),
   menu: menuOf(globalSetFields),
   unset: unsetFields,
   properties,
@@ -2214,7 +2219,7 @@ export const routerConfigTools: ToolModule = [
 
     title: "Configure a RouterOS singleton",
     annotations: DANGEROUS,
-    description: `${routerBootHelp} Change supported global settings, e.g. /user/settings, DHCP server defaults, SNMP, IPv6 ND, Wi-Fi CAP or bridge settings. For CLI edit, put the value-name and replacement in properties. Use unset to clear listed overrides. First supply only menu to see the allowed properties without device I/O. Confirm the exact menu after operator review. For /app/settings, review trust and per-app update overrides. With auto-update off, use comma-separated HTTPS app-store-urls and registry-mirrors in source:destination form. A wildcard source applies to every registry. An empty string clears the list. For RouterBOARD buttons supply hold-time as a range (3..5 or 0s..1m). For on-event use a reviewed saved script with confirm_scripts=true or an empty string to clear it. Check existing bindings before enabling a button. Use seconds with s for fan and boot delays. Fan switch supports auto or on. On supported boards cpu-overtemp-check accepts true only, cpu-overtemp-threshold accepts 0..105 and cpu-overtemp-startup-delay accepts 30s..5m. Check fan-on-threshold against the board specifications. Review Modbus access rules first and set disable-security-rules=false when enabling it. Modbus timeout is in milliseconds. Boot, cooling and service changes can interrupt access. For built-in certificate authorities use configure_builtin_trust_store. On /snmp use trap_community_id for trap-community. Never put credentials in properties. Use secret alone for a fixed DHCP RADIUS password or a disabled local update mirror. Verify the trusted server before changing its password.`,
+    description: `${routerBootHelp} Change supported global settings, e.g. /user/settings, DHCP server defaults, SNMP, IPv6 ND, Wi-Fi CAP or bridge settings. For CLI edit, put the value-name and replacement in properties. Use unset to clear listed overrides. First supply only menu to see the allowed properties without device I/O. Confirm the exact menu after operator review. For /app/settings, review trust and per-app update overrides. With auto-update off, use comma-separated HTTPS app-store-urls and registry-mirrors in source:destination form. A wildcard source applies to every registry. An empty string clears the list. For RouterBOARD buttons supply hold-time as a range (3..5 or 0s..1m). For on-event use a reviewed saved script with confirm_scripts=true or an empty string to clear it. Check existing bindings before enabling a button. Use seconds with s for fan and boot delays. Fan switch supports auto or on. On supported boards cpu-overtemp-check accepts true only, cpu-overtemp-threshold accepts 0..105 and cpu-overtemp-startup-delay accepts 30s..5m. Check fan-on-threshold against the board specifications. Review Modbus access rules first and set disable-security-rules=false when enabling it. Modbus timeout is in milliseconds. Boot, cooling and service changes can interrupt access. For built-in certificate authorities use configure_builtin_trust_store. On /snmp use trap_community_id for trap-community. Never put credentials in properties. On /user-manager/advanced use web_private_password separately or paypal_password and/or paypal_signature while payments are disabled. Verify the account first. Use secret alone for a fixed DHCP RADIUS password or a disabled local update mirror. Verify the trusted server before changing its password.`,
     inputSchema: settingsInput,
     async handler(input, ctx) {
       const {
@@ -2223,11 +2228,51 @@ export const routerConfigTools: ToolModule = [
         unset,
         confirm_menu,
         secret,
+        web_private_password,
+        paypal_password,
+        paypal_signature,
         trap_community_id,
         confirm_scripts,
         confirm_routerboot,
       } = z.object(settingsInput).parse(input);
       const spec = globalSetFields[menu]!;
+      const paypal = paypal_password || paypal_signature;
+      if (web_private_password || paypal) {
+        if (menu !== "/user-manager/advanced" || confirm_menu !== menu)
+          return "Error: Confirm /user-manager/advanced before changing User Manager credentials.";
+        if (properties || unset || secret || trap_community_id || (web_private_password && paypal))
+          return "Error: Change the private report password, PayPal credentials and public settings separately.";
+        if (
+          [web_private_password, paypal_password, paypal_signature].some((value) =>
+            value?.includes("\0"),
+          )
+        )
+          return "Error: User Manager credentials cannot contain NUL.";
+        const change = new Cmd("/user-manager advanced set")
+          .opt("web-private-password", web_private_password)
+          .opt("paypal-password", paypal_password)
+          .opt("paypal-signature", paypal_signature);
+        const write = new Cmd(":do {")
+          .raw(
+            paypal
+              ? ':if ([/user-manager advanced get paypal-allow] != false) do={ :put "payments-active" } else={'
+              : undefined,
+          )
+          .raw(change.build())
+          .raw('; :put "updated"')
+          .raw(paypal ? "}" : undefined)
+          .raw("}");
+        try {
+          const status = (await executeMikrotikCommand(write.build(), ctx)).trim();
+          if (status === "payments-active")
+            return "Error: PayPal credential changes require paypal-allow=no.";
+          if (status === "updated")
+            return "User Manager accepted the change without reading back credentials.";
+        } catch {
+          // RouterOS and transport errors can include the command.
+        }
+        return "Error: User Manager credential change unconfirmed. Verify state before retrying.";
+      }
       if (properties === undefined && !unset && !secret && !trap_community_id)
         return preview(menu, spec);
       if (trap_community_id && (menu !== "/snmp" || secret))

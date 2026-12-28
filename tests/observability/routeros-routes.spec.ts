@@ -171,6 +171,51 @@ test("all reviewed operations expose a live schema with an audit reason when req
   }
 });
 
+test("settings reviews bind hidden User Manager inputs to their selected menu", async () => {
+  const tool = "configure_routeros_settings";
+  const url = new URL("https://lab.invalid/api/routeros/schema?tool=configure_routeros_settings");
+  const schema = await (await routerosRoutes(new Request(url), url)).json();
+  const menu = "/user-manager/advanced";
+  expect(schema.credentialMenus).toMatchObject({
+    paypal_signature: [menu],
+    paypal_password: [menu],
+    web_private_password: [menu],
+    secret: expect.arrayContaining([
+      "/ip/dhcp-server/config",
+      "/system/package/local-update/mirror",
+    ]),
+  });
+  const args = {
+    menu,
+    confirm_menu: menu,
+    paypal_signature: "fixture-signature",
+    paypal_password: "fixture-password",
+    reason: "Change lab credentials",
+  };
+  const request = { device: "lab", tool, args };
+  expect((await review({ ...request, args: { ...args, confirm_menu: "wrong" } })).status).toBe(400);
+  expect(
+    (await review({ ...request, args: { ...args, menu: "/snmp", confirm_menu: "/snmp" } })).status,
+  ).toBe(400);
+  const { summary, confirmation } = await review(request);
+  expect(confirmation).toBeTruthy();
+  expect(JSON.stringify(summary)).not.toContain("fixture");
+  expect(
+    (await call({ ...request, confirmation, args: { ...args, paypal_signature: "changed" } }))
+      .status,
+  ).toBe(409);
+  expect(command).not.toHaveBeenCalled();
+  command.mockImplementation(async (cmd: string) =>
+    cmd.includes("/user-manager advanced set") ? "updated" : "",
+  );
+  expect(
+    (await call({ ...request, confirmation: (await review(request)).confirmation })).status,
+  ).toBe(200);
+  expect(
+    command.mock.calls.filter(([cmd]) => cmd.includes("/user-manager advanced set")),
+  ).toHaveLength(1);
+});
+
 test("confirmed HTTPS review masks secrets and binds the exact body", async () => {
   const tool = "send_routeros_https_request";
   const url = "https://example.org/private";

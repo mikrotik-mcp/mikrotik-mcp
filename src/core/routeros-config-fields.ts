@@ -3273,6 +3273,11 @@ export const editableCredentials: Readonly<Record<string, Record<string, string>
   "/snmp": { "trap-community": "trap_community_id" },
   "/interface/wireless/access-list": { "private-pre-shared-key": "wifi_passphrase" },
   "/ip/dhcp-server/config": { "radius-password": "secret" },
+  "/user-manager/advanced": {
+    "web-private-password": "web_private_password",
+    "paypal-password": "paypal_password",
+    "paypal-signature": "paypal_signature",
+  },
   "/system/package/local-update/mirror": { password: "secret" },
   "/interface/l2tp-client": { password: "ppp_password", "ipsec-secret": "ipsec_secret" },
   "/interface/sstp-client": { password: "ppp_password" },

@@ -3,6 +3,24 @@
   "title": "configure_routeros_settings",
   "type": "object",
   "properties": {
+    "web_private_password": {
+      "description": "User Manager /um/PRIVATE/ report password. Set separately from PayPal and public settings.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "paypal_password": {
+      "description": "User Manager PayPal API password. Requires paypal-allow=no. May accompany paypal_signature.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "paypal_signature": {
+      "description": "User Manager PayPal API signature. Requires paypal-allow=no. May accompany paypal_password.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
     "confirm_routerboot": {
       "description": "Confirm physical recovery access, a backup and board compatibility. Boot changes may prevent remote access. Network boot may reinstall the OS. Reformat thresholds control irreversible erasure on a physical reset. Overclocking can damage hardware.",
       "type": "boolean"

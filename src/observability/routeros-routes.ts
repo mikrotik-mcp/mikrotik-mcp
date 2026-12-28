@@ -1,5 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
-import { rowEditFields, rowAddFields, globalSetFields } from "../core/routeros-config-fields";
+import {
+  rowEditFields,
+  rowAddFields,
+  globalSetFields,
+  editableCredentials,
+} from "../core/routeros-config-fields";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { ToolModule } from "../core/registry";
@@ -134,6 +139,11 @@ const fileTools = new Set([
   "fetch_from_router",
   "send_routeros_https_request",
 ]);
+const credentialMenus: Record<string, string[]> = {};
+for (const menu of Object.keys(globalSetFields))
+  for (const input of Object.values(editableCredentials[menu] ?? {}))
+    (credentialMenus[input] ??= []).push(menu);
+
 const configMaps = new Map([
   ["add_routeros_item", rowAddFields],
   ["edit_routeros_item", rowEditFields],
@@ -213,7 +223,11 @@ export async function routerosRoutes(req: Request, url: URL): Promise<Response> 
       const name = url.searchParams.get("tool") ?? "";
       const schema = bind(name)?.schema(name);
       return schema
-        ? reply({ ...schema, menuFields: configMaps.get(name) })
+        ? reply({
+            ...schema,
+            menuFields: configMaps.get(name),
+            credentialMenus: name === "configure_routeros_settings" ? credentialMenus : undefined,
+          })
         : reply({ error: "Operation unavailable." }, 403);
     }
     if (url.pathname === "/api/routeros/catalog" && req.method === "GET") {
@@ -282,7 +296,16 @@ export async function routerosRoutes(req: Request, url: URL): Promise<Response> 
     }
     // The configuration tools also support menu-only field discovery. Their
     // confirmations become mandatory once a request includes changed fields.
-    if (configMaps.has(tool) && (args.properties !== undefined || args.unset !== undefined)) {
+    const credentials =
+      tool === "configure_routeros_settings"
+        ? Object.keys(credentialMenus).filter((key) => args[key] !== undefined)
+        : [];
+    if (credentials.some((key) => !credentialMenus[key]!.includes(String(args.menu))))
+      return reply({ error: "Select credentials for this settings menu." }, 400);
+    if (
+      configMaps.has(tool) &&
+      (args.properties !== undefined || args.unset !== undefined || credentials.length)
+    ) {
       if (
         args.properties !== undefined &&
         !Object.keys(args.properties as Record<string, unknown>).length

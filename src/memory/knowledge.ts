@@ -218,7 +218,7 @@ export function assertMemorySafe(...values: string[]): void {
       const begin = line.search(/-----BEGIN/i);
       return begin !== -1 && /PRIVATE KEY-----/i.test(line.slice(begin));
     }) ||
-    /\b(?:password|passwd|private[-_ ]?key|api[-_ ]?key|access[-_ ]?token|secret)\s*[:=]\s*["']?[^\s"']+|\bBearer\s+[A-Za-z0-9._~+/-]{12,}/i.test(
+    /\b(?:password|passwd|paypal[-_ ]?signature|(?:paypal|web[-_]private)[-_]password|private[-_ ]?key|api[-_ ]?key|access[-_ ]?token|secret)["']?\s*[:=]\s*["']?[^\s"']+|\bBearer\s+[A-Za-z0-9._~+/-]{12,}/i.test(
       value,
     )
   ) {

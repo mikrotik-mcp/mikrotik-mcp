@@ -12229,11 +12229,29 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "For advanced RouterBOOT settings, set confirm_routerboot=true after reviewing recovery access. Use live field discovery for board-specific choices. Supply both reformat thresholds, pair preboot time with a trusted server IPv4 and change protected-routerboot alone. No reboot or device-mode update. Change supported global settings, e.g. /user/settings, DHCP server defaults, SNMP, IPv6 ND, Wi-Fi CAP or bridge settings. For CLI edit, put the value-name and replacement in properties. Use unset to clear listed overrides. First supply only menu to see the allowed properties without device I/O. Confirm the exact menu after operator review. For /app/settings, review trust and per-app update overrides. With auto-update off, use comma-separated HTTPS app-store-urls and registry-mirrors in source:destination form. A wildcard source applies to every registry. An empty string clears the list. For RouterBOARD buttons supply hold-time as a range (3..5 or 0s..1m). For on-event use a reviewed saved script with confirm_scripts=true or an empty string to clear it. Check existing bindings before enabling a button. Use seconds with s for fan and boot delays. Fan switch supports auto or on. On supported boards cpu-overtemp-check accepts true only, cpu-overtemp-threshold accepts 0..105 and cpu-overtemp-startup-delay accepts 30s..5m. Check fan-on-threshold against the board specifications. Review Modbus access rules first and set disable-security-rules=false when enabling it. Modbus timeout is in milliseconds. Boot, cooling and service changes can interrupt access. For built-in certificate authorities use configure_builtin_trust_store. On /snmp use trap_community_id for trap-community. Never put credentials in properties. Use secret alone for a fixed DHCP RADIUS password or a disabled local update mirror. Verify the trusted server before changing its password.",
+      "description": "For advanced RouterBOOT settings, set confirm_routerboot=true after reviewing recovery access. Use live field discovery for board-specific choices. Supply both reformat thresholds, pair preboot time with a trusted server IPv4 and change protected-routerboot alone. No reboot or device-mode update. Change supported global settings, e.g. /user/settings, DHCP server defaults, SNMP, IPv6 ND, Wi-Fi CAP or bridge settings. For CLI edit, put the value-name and replacement in properties. Use unset to clear listed overrides. First supply only menu to see the allowed properties without device I/O. Confirm the exact menu after operator review. For /app/settings, review trust and per-app update overrides. With auto-update off, use comma-separated HTTPS app-store-urls and registry-mirrors in source:destination form. A wildcard source applies to every registry. An empty string clears the list. For RouterBOARD buttons supply hold-time as a range (3..5 or 0s..1m). For on-event use a reviewed saved script with confirm_scripts=true or an empty string to clear it. Check existing bindings before enabling a button. Use seconds with s for fan and boot delays. Fan switch supports auto or on. On supported boards cpu-overtemp-check accepts true only, cpu-overtemp-threshold accepts 0..105 and cpu-overtemp-startup-delay accepts 30s..5m. Check fan-on-threshold against the board specifications. Review Modbus access rules first and set disable-security-rules=false when enabling it. Modbus timeout is in milliseconds. Boot, cooling and service changes can interrupt access. For built-in certificate authorities use configure_builtin_trust_store. On /snmp use trap_community_id for trap-community. Never put credentials in properties. On /user-manager/advanced use web_private_password separately or paypal_password and/or paypal_signature while payments are disabled. Verify the account first. Use secret alone for a fixed DHCP RADIUS password or a disabled local update mirror. Verify the trusted server before changing its password.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "web_private_password": {
+            "description": "User Manager /um/PRIVATE/ report password. Set separately from PayPal and public settings.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "paypal_password": {
+            "description": "User Manager PayPal API password. Requires paypal-allow=no. May accompany paypal_signature.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "paypal_signature": {
+            "description": "User Manager PayPal API signature. Requires paypal-allow=no. May accompany paypal_password.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
           "confirm_routerboot": {
             "description": "Confirm physical recovery access, a backup and board compatibility. Boot changes may prevent remote access. Network boot may reinstall the OS. Reformat thresholds control irreversible erasure on a physical reset. Overclocking can damage hardware.",
             "type": "boolean"

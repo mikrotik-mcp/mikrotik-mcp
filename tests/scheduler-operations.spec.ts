@@ -109,7 +109,7 @@ test("typed environment reads preserve arrays, strings and nanoseconds and never
     .mockResolvedValueOnce('{"type":"array","value":{"password":"abc"},"timestamp_ns":"1"}');
   expect(await read("cache")).toContain("No script");
   expect(await read("cache")).toContain("Error:");
-  for (const bad of ["apiToken", 'bad"; :put 1', ""]) {
+  for (const bad of ["apiToken", "paypal_signature", "paypal-signature", 'bad"; :put 1', ""]) {
     if (bad) expect(await read(bad)).toContain("Error:");
     else expect(await run("list_script_environment", { typed: true })).toContain("Error:");
   }

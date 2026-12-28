@@ -18,6 +18,7 @@ export interface Parameter {
 export interface FormSchema {
   properties: Record<string, Parameter>;
   required?: string[];
+  credentialMenus?: Record<string, string[]>;
   menuFields?: Record<string, { values?: string; switches?: string; unset?: string }>;
 }
 export type Values = Record<string, unknown>;
@@ -59,7 +60,10 @@ function Control({
       />
     );
   }
-  if (field.type === "string" && /password|secret|passphrase|^value$|^data_hex$|^url$/i.test(name))
+  if (
+    field.type === "string" &&
+    /password|secret|passphrase|^paypal_signature$|^value$|^data_hex$|^url$/i.test(name)
+  )
     return (
       <SecretInput
         label={name}
@@ -209,7 +213,10 @@ export function RouterosFields({
   values: Values;
   onChange: (v: Values) => void;
 }) {
-  const names = Object.keys(schema.properties).filter((name) => name !== "device");
+  const names = Object.keys(schema.properties).filter((name) => {
+    const menus = schema.credentialMenus?.[name];
+    return name !== "device" && (!menus || menus.includes(String(values.menu)));
+  });
   return (
     <div className="grid min-w-0 gap-4">
       {names.map((name) => {
@@ -223,6 +230,7 @@ export function RouterosFields({
             delete next.id;
             delete next.confirm_target;
             delete next.confirm_menu;
+            for (const key of Object.keys(schema.credentialMenus ?? {})) delete next[key];
           }
           onChange(next);
         };
