@@ -1968,3 +1968,92 @@ test("handles pre-7.26 and CHR-specific get limitations", async () => {
     }),
   ).toContain("switch hardware");
 });
+
+test("from intersects exact filters before paging and strips extra columns on the device", async () => {
+  const menu = "/interface/bridge";
+  const args = {
+    menu,
+    fields: ["name", "disabled"],
+    from: ["*b", "*A"],
+    filters: [{ field: "disabled", value: "yes" }],
+    limit: 1,
+  };
+  command.mockResolvedValueOnce(
+    JSON.stringify({
+      total: 2,
+      rows: [{ ".id": "*B", name: "zzz", disabled: true, comment: "private" }],
+    }),
+  );
+  const page = JSON.parse((await run("read_routeros_table", args)) as string);
+  expect(page.rows).toEqual([{ ".id": "*B", name: "zzz", disabled: true }]);
+  expect(page.next).toBe(1);
+  const cmd = command.mock.calls[0]![0];
+  expect(cmd).toContain('find where disabled="yes" and .id in {"*B";"*A"}');
+  expect(cmd).toContain(':foreach ref in={"*B";"*A"}');
+  expect(cmd).toContain(":if ([:tostr ($matched->$ref)]=$ref)");
+  expect(cmd).toContain("[:pick $ids 0 1]");
+  expect(cmd).toContain("print as-value proplist=name,disabled from=$page");
+  expect(cmd).toContain(':foreach field in={".id";"name";"disabled"}');
+  expect(cmd).toContain(":set ($rows->$idx) $selected");
+  expect(cmd).not.toContain("comment");
+  expect(
+    bindings(`${menu}/print`, []).find((x) => x.tool === "read_routeros_table")?.fields,
+  ).toContain("from");
+});
+test("rejects ambiguous from selections and attempts to project private properties", async () => {
+  const tool = "read_routeros_table";
+  for (const options of [
+    { from: ["*A", "*a"] },
+    { from: ["*B"], id: "*A" },
+    { from: ["*A"], ids_only: true },
+    { from: ["*A"], menu: "/log" },
+    { from: ["**opaque"] },
+    { from: ["*A"], value_name: "name" },
+    { fields: ["comment"] },
+    { fields: ["name"], config: true },
+    { menu: "/interface/wifi", ids_only: true, config: true },
+  ])
+    expect(await run(tool, { menu: "/interface/bridge", ...options })).toContain("Error:");
+  for (const from of [[], ["*A;"], Array.from({ length: 101 }, () => "*1")])
+    await expect(run(tool, { menu: "/file", from })).rejects.toThrow();
+  expect(
+    await run("read_routeros_settings", { menu: "/tool/e-mail", fields: ["password"] }),
+  ).toContain("Error:");
+  expect(
+    await run("read_routeros_settings", {
+      menu: "/system/device-mode",
+      value_name: "mode",
+      config: true,
+    }),
+  ).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+});
+test("print config uses a matching find source and typed projections", async () => {
+  command
+    .mockResolvedValueOnce('{"total":0,"rows":[]}')
+    .mockResolvedValueOnce('{"mode":"advanced","unknown":true}');
+  const menu = "/interface/wifi";
+  await run("read_routeros_table", { menu, config: true, fields: ["name"] });
+  const cmd = command.mock.calls[0]![0];
+  expect(cmd).toContain("find values=config");
+  expect(cmd).toContain("print as-value config proplist=name");
+  const settings = await run("read_routeros_settings", {
+    menu: "/system/device-mode",
+    config: true,
+    fields: ["mode"],
+  });
+  expect(command.mock.calls[1]![0]).toContain("print as-value config");
+  expect(JSON.parse(settings as string).values).toEqual({ mode: "advanced" });
+});
+test("from on Ethernet only degrades implicit switch fields, never an explicit request", async () => {
+  const menu = "/interface/ethernet",
+    from = ["*2"];
+  command
+    .mockResolvedValueOnce('{"total":1,"reduced":true,"rows":[{".id":"*2","name":"ether1"}]}')
+    .mockResolvedValueOnce("failure: no switch");
+  const result = await run("read_routeros_table", { menu, from });
+  expect(JSON.parse(result as string).fields).not.toContain("switch");
+  expect(command.mock.calls[0]![0]).toContain("on-error=");
+  expect(await run("read_routeros_table", { menu, from, fields: ["switch"] })).toContain("Error:");
+  expect(command.mock.calls[1]![0]).not.toContain("on-error=");
+});

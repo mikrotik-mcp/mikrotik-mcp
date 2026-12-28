@@ -14,19 +14,14 @@ import {
   inventoryFields,
   valueSourceMenus,
   tableQueryFields,
+  filterById,
+  rowId,
+  fileId,
+  validId,
   settingsQueryFields,
 } from "../core/routeros-menus";
 export { inventoryFields };
 
-// On CHR 7.25.3 these tables reject from= or interrupt populated reads.
-// Filter by the already bounded set of internal IDs instead.
-const filterById = new Set<string>([
-  "/ip/proxy/cache-contents",
-  "/routing/route",
-  "/routing/stats/memory",
-  "/routing/stats/pcap",
-  "/tool/traffic-generator/stats/latency-distribution",
-]);
 type Menu = keyof typeof tableQueryFields;
 const legacyFields: Partial<Record<Menu, string>> = {
   "/system/resource/hardware":
@@ -35,13 +30,6 @@ const legacyFields: Partial<Record<Menu, string>> = {
   "/routing/stats/memory": "name,object-size,objects,pages,procid,unused,used",
 };
 
-// CHR file IDs are opaque and case-sensitive, e.g. **NQMkAHLmXTJHX.
-const rowId = /^\*[0-9a-fA-F]+$/;
-const fileId = /^\*\*[A-Za-z0-9]{1,512}$/;
-function validId(menu: Menu, id: string) {
-  return rowId.test(id) || (menu === "/file" && fileId.test(id));
-}
-
 const menus = Object.keys(tableQueryFields) as [Menu, ...Menu[]];
 
 const selection = z
@@ -49,8 +37,14 @@ const selection = z
   .min(1)
   .max(64)
   .optional()
-  .describe("Subset of the menu's public field names. Omit for all allowed fields.");
+  .describe("Public columns to return. Omit for defaults on menus without dedicated summaries.");
 const valueInput = {
+  config: z
+    .boolean()
+    .optional()
+    .describe(
+      "Use print config on Wi-Fi, CMR, IGMP proxy interface, apptraffic and device mode menus that support it. For get or find use values instead.",
+    ),
   value_name: z
     .string()
     .min(1)
@@ -76,7 +70,7 @@ type ValueInput = z.infer<z.ZodObject<typeof valueInput>> & {
 };
 
 async function readValue(a: ValueInput, available: string[], ctx: ToolContext) {
-  if (!a.value_name || !available.includes(a.value_name) || a.fields)
+  if (!a.value_name || !available.includes(a.value_name) || a.fields || a.config)
     return "Error: Select one public value_name without fields for get.";
   if (a.values && !valueSourceMenus.has(a.menu)) return "Error: This menu does not support values.";
   if (
@@ -111,6 +105,8 @@ async function readValue(a: ValueInput, available: string[], ctx: ToolContext) {
   });
 }
 
+const idInput = z.union([z.string().regex(rowId), z.string().regex(fileId)]);
+
 const inventoryInput = {
   ...valueInput,
   ids_only: z
@@ -120,10 +116,17 @@ const inventoryInput = {
       "Use find to return one page of stable row IDs and total count without reading row contents.",
     ),
   fields: selection,
-  id: z
-    .union([z.string().regex(rowId), z.string().regex(fileId)])
+  from: z
+    .array(idInput)
+    .min(1)
+    .max(100)
     .optional()
-    .describe("Match one stable .id before pagination"),
+    .describe(
+      "Select up to 100 distinct stable IDs in the requested order before pagination. Print only. Omit id.",
+    ),
+  id: idInput
+    .optional()
+    .describe("Match one stable .id before pagination. Use from to select several IDs."),
   filters: z
     .array(z.object({ field: z.string().min(1), value: z.string().max(512) }).strict())
     .min(1)
@@ -140,6 +143,10 @@ const inventoryInput = {
   limit: z.number().int().min(1).max(100).default(25),
   count_only: z.boolean().default(false),
 };
+function projectFields(fields: string[], source: "item" | "values") {
+  const names = fields.map(quoted).join(";");
+  return `:local selected [:toarray ""]; :foreach field in={${names}} do={ :if ([:typeof ($${source}->$field)]!="nil" && [:typeof ($${source}->$field)]!="nothing") do={ :set ($selected->$field) ($${source}->$field) } }`;
+}
 const settingsInput = {
   ...valueInput,
   fields: selection,
@@ -175,11 +182,24 @@ export const inventoryTools: ToolModule = [
     title: "Read a RouterOS Inventory Table",
     annotations: READ,
     description:
-      "Read public fields and .id values from a supported RouterOS table. For find use ids_only with optional exact filters. For get select one stable id and value_name. Menus with dedicated print tools may require get or find. Includes User Manager payments, routing tables, DNS cache metadata, Dude inventory, bridge MST, VXLAN VTEPs, DNS adlists and forwarders, HotSpot, DHCP options, routing, Wi-Fi, container layers, switch host/VLAN tables, switch QoS ports and profiles, powerline, PTP, BFD key metadata, EVPN and optional packages. Use the exact slash-separated menu enum. Results are projections, not full configurations. Missing package or device support returns an error.",
+      "Read public fields and .id values from a supported RouterOS table. For find use ids_only with optional exact filters. For get select one stable id and value_name. Use fields for print proplist or from for selected stable IDs. Menus with dedicated summaries require explicit selectors. Includes User Manager payments, routing tables, DNS cache metadata, Dude inventory, bridge MST, VXLAN VTEPs, DNS adlists and forwarders, HotSpot, DHCP options, routing, Wi-Fi, container layers, switch host/VLAN tables, switch QoS ports and profiles, powerline, PTP, BFD key metadata, EVPN and optional packages. Use the exact slash-separated menu enum. Results are projections, not full configurations. Missing package or device support returns an error.",
     inputSchema: inventoryInput,
     async handler(input, ctx) {
       const a = z.object(inventoryInput).parse(input);
       if (a.id && !validId(a.menu, a.id)) return "Error: Invalid ID for this menu.";
+      const from = a.from?.map((id) => (id.startsWith("**") ? id : id.toUpperCase()));
+      if (
+        from &&
+        (a.id ||
+          a.ids_only ||
+          a.value_name ||
+          filterById.has(a.menu) ||
+          from.some((id) => !validId(a.menu, id)) ||
+          new Set(from).size !== from.length)
+      )
+        return "Error: Use distinct supported from IDs for print, without id, get or find.";
+      if (a.config && (a.ids_only || !valueSourceMenus.has(a.menu)))
+        return "Error: Use config only with print on a supported menu.";
       const previous = legacyFields[a.menu];
       const version = previous ? await routerOSVersion(ctx.device) : null;
       const older = version && (version.major < 7 || (version.major === 7 && version.minor < 26));
@@ -197,8 +217,15 @@ export const inventoryTools: ToolModule = [
           return "Error: Table get requires a single id without filters, sorting, pagination or count options.";
         return readValue(a, available, ctx);
       }
-      if (!a.ids_only && !Object.hasOwn(inventoryFields, a.menu))
-        return `Error: Use the dedicated print tool, ids_only or id with value_name. Public fields: ${available.join(", ")}.`;
+      if (
+        !a.ids_only &&
+        !a.fields &&
+        !a.count_only &&
+        !a.config &&
+        !from &&
+        !Object.hasOwn(inventoryFields, a.menu)
+      )
+        return `Error: Select fields for print, ids_only for find or id with value_name for get. Public fields: ${available.join(", ")}.`;
       if (a.values && (!a.ids_only || !valueSourceMenus.has(a.menu)))
         return "Error: Use values only with get or find on a supported menu.";
       if (a.ids_only && (a.fields || a.order_by || a.count_only))
@@ -213,12 +240,15 @@ export const inventoryTools: ToolModule = [
       const fields = selected.join(",");
       const conditions = (a.filters ?? []).map(({ field, value }) => `${field}=${quoted(value)}`);
       if (a.id) conditions.push(`.id=${a.id}`);
+      const requested = from ? `{${from.map((id) => quoted(id)).join(";")}}` : undefined;
+      if (requested) conditions.push(`.id in ${requested}`);
       const where = conditions.length ? ` where ${conditions.join(" and ")}` : "";
       const path = a.menu.replaceAll("/", " ").trimStart();
       const base = `/${path}`;
+      const config = a.config ? " config" : "";
       if (a.count_only) {
         const count = await executeMikrotikCommand(
-          new Cmd(`${base} print count-only${where}`).build(),
+          new Cmd(`${base} print count-only${config}${where}`).build(),
           ctx,
           { maxMs: 10000 },
         );
@@ -227,7 +257,10 @@ export const inventoryTools: ToolModule = [
         return count.trim();
       }
       const end = a.offset + a.limit;
-      const find = new Cmd(`${base} find`).opt("values", a.values).raw(where.trim()).build();
+      const find = new Cmd(`${base} find`)
+        .opt("values", a.config ? "config" : a.values)
+        .raw(where.trim())
+        .build();
       if (a.ids_only) {
         const query = new Cmd(
           `:local ids [${find}]; :put [:len $ids]; :foreach entry in=[:pick $ids ${a.offset} ${end}] do={:put $entry}`,
@@ -253,32 +286,45 @@ export const inventoryTools: ToolModule = [
           ids,
         });
       }
+      // find returns table order. Rebuild the requested order using only matching IDs.
+      const resolve = requested
+        ? `:local matched [:toarray ""]; :foreach item in=[${find}] do={ :set ($matched->[:tostr $item]) $item }; :local ids [:toarray ""]; :foreach ref in=${requested} do={ :if ([:tostr ($matched->$ref)]=$ref) do={ :set ($ids->[:len $ids]) ($matched->$ref) } }`
+        : `:local ids [${find}]`;
       // Limit rows on the router. An empty "from" needs a guard because it can select all records.
       const read = (columns: string) =>
-        new Cmd(`${base} print as-value`)
+        new Cmd(`${base} print as-value${config}`)
           // CHR emits .id implicitly for as-value. Listing it as a CLI value-name rejects nonempty pages.
           .set("proplist", columns)
           .raw(filterById.has(a.menu) ? "where .id in $page" : "from=$page")
           .build();
-      // overcurrent requires usb-hub even on 7.26. Only the default projection can omit it.
+      // Optional hardware columns can break the entire print on CHR. Retry only defaults.
+      const hardwareField =
+        a.menu === "/system/resource/hardware"
+          ? "overcurrent"
+          : a.menu === "/interface/ethernet"
+            ? "switch"
+            : undefined;
       const fallback =
-        a.menu === "/system/resource/hardware" &&
+        hardwareField &&
         !a.fields &&
-        a.order_by !== "overcurrent" &&
-        !a.filters?.some((f) => f.field === "overcurrent") &&
-        selected.includes("overcurrent");
+        a.order_by !== hardwareField &&
+        !a.filters?.some((f) => f.field === hardwareField) &&
+        selected.includes(hardwareField);
       const assign = `:set rows [${read(fields)}]`;
       const fetch = fallback
-        ? `:do { ${assign} } on-error={ :set rows [${read(selected.filter((k) => k !== "overcurrent").join(","))}]; :set reduced true }`
+        ? `:do { ${assign} } on-error={ :set rows [${read(selected.filter((k) => k !== hardwareField).join(","))}]; :set reduced true }`
         : assign;
+      const keys = [".id", ...selected];
+      // RouterOS can include comments even with proplist and !comments. Strip
+      // unrequested keys on-device before serializing the page over SSH.
+      const project = `:foreach idx,item in=$rows do={ ${projectFields(keys, "item")}; :set ($rows->$idx) $selected }`;
       const command = new Cmd(
-        `:do { :local ids [${find}]; :local page [:pick $ids ${a.offset} ${end}]; :local rows [:toarray ""]; ${fallback ? ":local reduced false; " : ""}:if ([:len $page]>0) do={ ${fetch} }; :put [:serialize to=json options=json.no-string-conversion value={"rows"=$rows;"total"=[:len $ids]${fallback ? ';"reduced"=$reduced' : ""}}] }`,
+        `:do { ${resolve}; :local page [:pick $ids ${a.offset} ${end}]; :local rows [:toarray ""]; ${fallback ? ":local reduced false; " : ""}:if ([:len $page]>0) do={ ${fetch}; ${project} }; :put [:serialize to=json options=json.no-string-conversion value={"rows"=$rows;"total"=[:len $ids]${fallback ? ';"reduced"=$reduced' : ""}}] }`,
       ).build();
       const legacy = await isRouterOS6(ctx);
-      const keys = [".id", ...fields.split(",")];
       const request = legacy
         ? new Cmd(
-            `:local ids [${find}]; :put [:len $ids]; :local page [:pick $ids ${a.offset} ${end}]; :if ([:len $page]>0) do={ :foreach row in=[${base} print as-value from=$page] do={ ${legacyProjection(keys)} } }`,
+            `${resolve}; :put [:len $ids]; :local page [:pick $ids ${a.offset} ${end}]; :if ([:len $page]>0) do={ :foreach row in=[${base} print as-value${config} ${filterById.has(a.menu) ? "where .id in $page" : "from=$page"}] do={ ${legacyProjection(keys)} } }`,
           ).build()
         : command;
       const raw = await executeMikrotikCommand(request, ctx, { maxMs: 15000 });
@@ -303,8 +349,8 @@ export const inventoryTools: ToolModule = [
                 }
               : JSON.parse(raw),
           );
-        const allowed = new Set([".id", ...fields.split(",")]);
-        if (fallback && result.reduced) allowed.delete("overcurrent");
+        const allowed = new Set(keys);
+        if (fallback && result.reduced) allowed.delete(hardwareField);
         const rows = result.rows.map((row) =>
           Object.fromEntries(Object.entries(row).filter(([k]) => allowed.has(k))),
         );
@@ -337,25 +383,26 @@ export const inventoryTools: ToolModule = [
     title: "Read one RouterOS settings menu",
     annotations: READ,
     description:
-      "Read selected properties and status of a supported singleton. Use value_name for one public get field. Menus with dedicated print tools may require value_name. Supports menus including DHCP server defaults, IPsec settings, User Manager database usage, proxy statistics, clock, Wi-Fi, EasyMesh, CMR, PoE power limits, hardware routing, fans, RouterBOARD boot settings and button status. No button event scripts. No table selector. Passwords and credentials are omitted.",
+      "Read selected properties and status of a supported singleton. Use value_name for one public get field. Use fields for explicit print projections on menus with dedicated summaries. Supports menus including DHCP server defaults, IPsec settings, User Manager database usage, proxy statistics, clock, Wi-Fi, EasyMesh, CMR, PoE power limits, hardware routing, fans, RouterBOARD boot settings and button status. No button event scripts. No table selector. Passwords and credentials are omitted.",
     inputSchema: settingsInput,
     async handler(input, ctx) {
       const a = z.object(settingsInput).parse(input);
       const { menu, fields: requested } = a;
       if (a.value_name || a.as_string || a.as_string_value || a.values)
         return readValue(a, settingsQueryFields[menu].split(","), ctx);
-      if (!Object.hasOwn(settingsFields, menu))
-        return `Error: Use the dedicated print tool or choose value_name from: ${settingsQueryFields[menu]}.`;
+      if (a.config && !valueSourceMenus.has(menu))
+        return "Error: This menu does not support print config.";
+      if (!requested && !a.config && !Object.hasOwn(settingsFields, menu))
+        return `Error: Choose fields or a value_name from: ${settingsQueryFields[menu]}.`;
       const path = `/${menu.slice(1).replaceAll("/", " ")}`;
       const available = settingsQueryFields[menu].split(",");
       const fields = [...new Set(requested ?? available)];
       if (fields.some((k) => !available.includes(k)))
         return "Error: Select only public settings of this menu.";
       // Project on the device so unselected settings never cross the transport.
-      const names = fields.map((k) => `"${k}"`).join(";");
-      const read = new Cmd(`${path} print as-value`).build();
+      const read = new Cmd(`${path} print as-value`).raw(a.config ? "config" : undefined).build();
       const command = new Cmd(
-        `:do { :local values [${read}]; :local selected [:toarray ""]; :foreach field in={${names}} do={ :if ([:typeof ($values->$field)]!="nil") do={ :set ($selected->$field) ($values->$field) } }; :put [:serialize to=json options=json.no-string-conversion value=$selected] }`,
+        `:do { :local values [${read}]; ${projectFields(fields, "values")}; :put [:serialize to=json options=json.no-string-conversion value=$selected] }`,
       );
       const legacy = await isRouterOS6(ctx);
       const raw = await executeMikrotikCommand(

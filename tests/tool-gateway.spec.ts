@@ -160,6 +160,27 @@ describe("find_tools", () => {
     }
   });
 
+  test.each([
+    [
+      "/interface/bridge/print proplist=name,mtu from=*B,*A",
+      "read_routeros_table",
+      { menu: "/interface/bridge", fields: ["name", "mtu"], from: ["*B", "*A"] },
+    ],
+    ["/file print from=**ABcd", "read_routeros_table", { menu: "/file", from: ["**ABcd"] }],
+    [
+      "/system device-mode print config",
+      "read_routeros_settings",
+      { menu: "/system/device-mode", config: true },
+    ],
+    [
+      "/interface ethernet print count-only",
+      "read_routeros_table",
+      { menu: "/interface/ethernet", count_only: true },
+    ],
+  ] as const)("keeps public print selectors in examples for %s", async (query, name, args) => {
+    const text = await run("find_tools", { query, limit: 1 });
+    expect(text).toContain(`invoke_tool ${JSON.stringify({ name, arguments: args })}`);
+  });
   test("keeps server-required fields and does not infer a read from extra text", async () => {
     const ctx = createContext();
     const find = (query: string) =>

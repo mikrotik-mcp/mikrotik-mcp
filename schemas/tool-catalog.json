@@ -8286,11 +8286,15 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read public fields and .id values from a supported RouterOS table. For find use ids_only with optional exact filters. For get select one stable id and value_name. Menus with dedicated print tools may require get or find. Includes User Manager payments, routing tables, DNS cache metadata, Dude inventory, bridge MST, VXLAN VTEPs, DNS adlists and forwarders, HotSpot, DHCP options, routing, Wi-Fi, container layers, switch host/VLAN tables, switch QoS ports and profiles, powerline, PTP, BFD key metadata, EVPN and optional packages. Use the exact slash-separated menu enum. Results are projections, not full configurations. Missing package or device support returns an error.",
+      "description": "Read public fields and .id values from a supported RouterOS table. For find use ids_only with optional exact filters. For get select one stable id and value_name. Use fields for print proplist or from for selected stable IDs. Menus with dedicated summaries require explicit selectors. Includes User Manager payments, routing tables, DNS cache metadata, Dude inventory, bridge MST, VXLAN VTEPs, DNS adlists and forwarders, HotSpot, DHCP options, routing, Wi-Fi, container layers, switch host/VLAN tables, switch QoS ports and profiles, powerline, PTP, BFD key metadata, EVPN and optional packages. Use the exact slash-separated menu enum. Results are projections, not full configurations. Missing package or device support returns an error.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "config": {
+            "description": "Use print config on Wi-Fi, CMR, IGMP proxy interface, apptraffic and device mode menus that support it. For get or find use values instead.",
+            "type": "boolean"
+          },
           "value_name": {
             "type": "string",
             "minLength": 1,
@@ -8314,7 +8318,7 @@
             "type": "boolean"
           },
           "fields": {
-            "description": "Subset of the menu's public field names. Omit for all allowed fields.",
+            "description": "Public columns to return. Omit for defaults on menus without dedicated summaries.",
             "minItems": 1,
             "maxItems": 64,
             "type": "array",
@@ -8323,8 +8327,26 @@
               "minLength": 1
             }
           },
+          "from": {
+            "description": "Select up to 100 distinct stable IDs in the requested order before pagination. Print only. Omit id.",
+            "minItems": 1,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\*[0-9a-fA-F]+$"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\*\\*[A-Za-z0-9]{1,512}$"
+                }
+              ]
+            }
+          },
           "id": {
-            "description": "Match one stable .id before pagination",
+            "description": "Match one stable .id before pagination. Use from to select several IDs.",
             "anyOf": [
               {
                 "type": "string",
@@ -8880,11 +8902,15 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read selected properties and status of a supported singleton. Use value_name for one public get field. Menus with dedicated print tools may require value_name. Supports menus including DHCP server defaults, IPsec settings, User Manager database usage, proxy statistics, clock, Wi-Fi, EasyMesh, CMR, PoE power limits, hardware routing, fans, RouterBOARD boot settings and button status. No button event scripts. No table selector. Passwords and credentials are omitted.",
+      "description": "Read selected properties and status of a supported singleton. Use value_name for one public get field. Use fields for explicit print projections on menus with dedicated summaries. Supports menus including DHCP server defaults, IPsec settings, User Manager database usage, proxy statistics, clock, Wi-Fi, EasyMesh, CMR, PoE power limits, hardware routing, fans, RouterBOARD boot settings and button status. No button event scripts. No table selector. Passwords and credentials are omitted.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "config": {
+            "description": "Use print config on Wi-Fi, CMR, IGMP proxy interface, apptraffic and device mode menus that support it. For get or find use values instead.",
+            "type": "boolean"
+          },
           "value_name": {
             "type": "string",
             "minLength": 1,
@@ -8904,7 +8930,7 @@
             "enum": ["all", "config"]
           },
           "fields": {
-            "description": "Subset of the menu's public field names. Omit for all allowed fields.",
+            "description": "Public columns to return. Omit for defaults on menus without dedicated summaries.",
             "minItems": 1,
             "maxItems": 64,
             "type": "array",

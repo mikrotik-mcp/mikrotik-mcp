@@ -3,6 +3,10 @@
   "title": "read_routeros_settings",
   "type": "object",
   "properties": {
+    "config": {
+      "description": "Use print config on Wi-Fi, CMR, IGMP proxy interface, apptraffic and device mode menus that support it. For get or find use values instead.",
+      "type": "boolean"
+    },
     "value_name": {
       "type": "string",
       "minLength": 1,
@@ -22,7 +26,7 @@
       "enum": ["all", "config"]
     },
     "fields": {
-      "description": "Subset of the menu's public field names. Omit for all allowed fields.",
+      "description": "Public columns to return. Omit for defaults on menus without dedicated summaries.",
       "minItems": 1,
       "maxItems": 64,
       "type": "array",

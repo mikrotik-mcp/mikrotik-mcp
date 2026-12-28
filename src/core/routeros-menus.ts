@@ -1025,7 +1025,32 @@ export const settingsFields = {
   "/user-manager/database": "db-path,db-size,found-legacy-db-path,free-disk-space",
 } as const;
 
-// Additional menus already have dedicated print tools. Only get and find use these public fields.
+// CHR file IDs are opaque and case-sensitive, e.g. **NQMkAHLmXTJHX.
+export const rowId = /^\*[0-9a-fA-F]+$/;
+export const fileId = /^\*\*[A-Za-z0-9]{1,512}$/;
+export function validId(menu: string, id: string) {
+  return rowId.test(id) || (menu === "/file" && fileId.test(id));
+}
+
+// Avoid from= on tables that lack it or interrupt populated reads on CHR.
+// A bounded .id filter can still page the table, but cannot preserve caller ID order.
+export const filterById = new Set([
+  "/container/log",
+  "/interface/mesh/fdb",
+  "/ip/pool/used",
+  "/ip/proxy/cache-contents",
+  "/ipv6/pool/used",
+  "/log",
+  "/routing/bgp/advertisements",
+  "/routing/nexthop",
+  "/routing/route",
+  "/routing/stats/memory",
+  "/routing/stats/pcap",
+  "/system/history",
+  "/tool/traffic-generator/stats/latency-distribution",
+]);
+
+// Additional menus already have dedicated summaries. Allow explicit public projections.
 export const tableQueryFields = {
   ...inventoryFields,
   "/certificate": "name,dynamic,state,status,expires-after,key-size,trusted,revoked,fingerprint",

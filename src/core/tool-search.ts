@@ -37,6 +37,9 @@ import {
   monitorMenus,
   inventoryFields,
   tableQueryFields,
+  filterById,
+  valueSourceMenus,
+  validId,
   settingsQueryFields,
   settingsFields,
 } from "./routeros-menus";
@@ -784,6 +787,35 @@ tableRoutes.set("system logging action find", "list_logging_actions");
 for (const [path, tool] of dedicatedOperations)
   tableRoutes.set(path.slice(1).replaceAll("/", " "), tool);
 
+/** Only translate a complete print selection. Never discard filters to produce a broader example. */
+export function printSelection(query: string) {
+  const tokens = query.trim().split(/[ /\t]+/);
+  const pos = tokens.findIndex((t) => t.toLowerCase() === "print");
+  if (tokens[0] !== "" || pos < 2 || pos === tokens.length - 1) return;
+  const menu = `/${tokens.slice(1, pos).join("/").toLowerCase()}`;
+  const table = Object.hasOwn(tableQueryFields, menu);
+  if (!table && !Object.hasOwn(settingsQueryFields, menu)) return;
+  const columns: Readonly<Record<string, string>> = table ? tableQueryFields : settingsQueryFields;
+  const args: Record<string, string | string[] | boolean> = { menu };
+  for (const token of tokens.slice(pos + 1)) {
+    if (token === "as-value" || token === "without-paging") continue;
+    if (token === "config" && valueSourceMenus.has(menu)) args.config = true;
+    else if (table && token === "count-only") args.count_only = true;
+    else if (table && token.startsWith("proplist=") && !args.fields) {
+      const fields = token.slice(9).split(",");
+      const allowed = columns[menu]!.split(",");
+      if (fields.length > 64 || fields.some((k) => !allowed.includes(k))) return;
+      args.fields = fields;
+    } else if (table && token.startsWith("from=") && !args.from && !filterById.has(menu)) {
+      const ids = token.slice(5).split(",");
+      if (ids.length > 100 || ids.some((id) => !validId(menu, id))) return;
+      args.from = ids;
+    } else return;
+  }
+  if (Object.keys(args).length === 1) return;
+  return { tool: table ? "read_routeros_table" : "read_routeros_settings", args };
+}
+
 export function cliToolForQuery(query: string): string | undefined {
   const q = query.trim().toLowerCase();
   if (!q.startsWith("/") || /[;\r\n]/.test(q)) return undefined;
@@ -810,6 +842,10 @@ export function cliToolForQuery(query: string): string | undefined {
     Object.hasOwn(tableQueryFields, `/${words.slice(0, find).join("/")}`)
   )
     return "read_routeros_table";
+  if (words.includes("print")) {
+    const selection = printSelection(query);
+    if (selection) return selection.tool;
+  }
   const menu = menuDefaults.get(words.join(" "));
   if (menu) return menu;
   for (let n = words.length; n >= 1; n--) {

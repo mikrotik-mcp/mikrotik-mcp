@@ -164,7 +164,7 @@ export function toolAccess(server: McpServer, surface: "full" | "core"): ToolAcc
 export function invokeCall(
   name: string,
   schema?: Record<string, unknown>,
-  examples?: Readonly<Record<string, string | boolean>>,
+  examples?: Readonly<Record<string, string | string[] | boolean>>,
 ): string {
   const required = Array.isArray(schema?.required) ? (schema.required as string[]) : [];
   const properties = (schema?.properties ?? {}) as Record<string, { type?: string }>;
@@ -173,7 +173,7 @@ export function invokeCall(
   const args = Object.fromEntries(
     [...keys].map((key) => {
       const value = examples && Object.hasOwn(examples, key) ? examples[key] : `<${key}>`;
-      return [key, properties[key]?.type === "array" ? [value] : value];
+      return [key, properties[key]?.type === "array" && !Array.isArray(value) ? [value] : value];
     }),
   );
   return `invoke_tool ${JSON.stringify({ name, arguments: args })}`;

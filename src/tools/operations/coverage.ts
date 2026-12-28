@@ -1,10 +1,9 @@
 import { z } from "zod";
 import {
-  inventoryFields,
+  filterById,
   tableQueryFields,
   settingsQueryFields,
   valueSourceMenus,
-  settingsFields,
   removableMenus,
   moveMenus,
   monitorMenus,
@@ -233,9 +232,18 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
   if (op === "print") {
     const tool = reads.get(menu);
     if (tool && tool !== dedicated) result.push({ path, tool, source: "dedicated", fields: [] });
-    if (Object.hasOwn(inventoryFields, menu))
-      add("read_routeros_table", ["count-only", "proplist"]);
-    if (Object.hasOwn(settingsFields, menu)) add("read_routeros_settings");
+    const config = valueSourceMenus.has(menu) ? ["config"] : [];
+    if (Object.hasOwn(tableQueryFields, menu))
+      add("read_routeros_table", [
+        "as-value",
+        "count-only",
+        "proplist",
+        "where",
+        ...(filterById.has(menu) ? [] : ["from"]),
+        ...config,
+      ]);
+    if (Object.hasOwn(settingsQueryFields, menu))
+      add("read_routeros_settings", ["as-value", ...config]);
   }
   if ((op === "comment" || op === "unset") && supportsRowEdit(menu, op))
     add("edit_routeros_item", ["numbers", op === "comment" ? "comment" : "value-name"]);

@@ -31,7 +31,12 @@ import { z } from "zod";
 import type { ToolContext } from "../core/context";
 import { DANGEROUS, READ, defineTool, invokeCall, withAuditReason } from "../core/registry";
 import type { RegisterableTool, ToolModule } from "../core/registry";
-import { buildToolIndex, cliToolForQuery, searchToolIndex } from "../core/tool-search";
+import {
+  buildToolIndex,
+  cliToolForQuery,
+  searchToolIndex,
+  printSelection,
+} from "../core/tool-search";
 import type { ScoredTool, ToolForIndex, ToolSearchIndex } from "../core/tool-search";
 import {
   fuseRanks,
@@ -231,7 +236,10 @@ export function resetToolGatewayCache(): void {
 }
 
 /** Never drop a selector or filter from a CLI example and suggest an unfiltered print. */
-function inventoryExamples(name: string, query: string): Record<string, string | boolean>[] {
+function inventoryExamples(
+  name: string,
+  query: string,
+): Record<string, string | string[] | boolean>[] {
   const fields =
     name === "read_routeros_table"
       ? inventoryFields
@@ -239,6 +247,8 @@ function inventoryExamples(name: string, query: string): Record<string, string |
         ? settingsFields
         : undefined;
   if (!fields) return [];
+  const selected = printSelection(query);
+  if (selected?.tool === name) return [selected.args];
   const path = query
     .trim()
     .toLowerCase()
