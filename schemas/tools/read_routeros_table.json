@@ -456,6 +456,7 @@
         "/interface/dot1x/client",
         "/interface/dot1x/server",
         "/interface/eoip",
+        "/interface/ethernet/poe",
         "/interface/ethernet",
         "/interface/ethernet/switch",
         "/interface/ethernet/switch/port",

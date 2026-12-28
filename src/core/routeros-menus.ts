@@ -1176,6 +1176,7 @@ export const tableSummaryFields = {
   "/interface/dot1x/server": "disabled,interface,accounting",
   "/interface/eoip":
     "name,disabled,running,local-address,remote-address,mac-address,mtu,actual-mtu,l2mtu,arp,arp-timeout,tunnel-id,keepalive,dont-fragment,allow-fast-path",
+  "/interface/ethernet/poe": "name,poe-out,poe-priority,poe-voltage,port-type",
   "/interface/ethernet":
     "name,disabled,running,default-name,mac-address,mtu,l2mtu,arp,arp-timeout,rx-packet,tx-packet,rx-drop,tx-drop,speed,auto-negotiation,switch,advertise,driver-rx-byte,driver-rx-packet,driver-tx-byte,driver-tx-packet,rx-bytes,tx-bytes",
   "/interface/ethernet/switch":
@@ -1467,6 +1468,8 @@ const dhcpClientFields =
 
 export const tableQueryFields = {
   ...tableSummaryFields,
+  "/interface/ethernet/poe": `${tableSummaryFields["/interface/ethernet/poe"]},power-cycle-interval,power-cycle-ping-address,power-cycle-ping-enabled,power-cycle-ping-timeout`,
+  "/system/resource/hardware": `${tableSummaryFields["/system/resource/hardware"]},device-id,device-path,io,irq,manufacturer-reported-max-power,memory,vendor-id`,
   "/ip/ipsec/key/rsa": `${tableSummaryFields["/ip/ipsec/key/rsa"]},key-size`,
   "/interface/w60g": `${tableSummaryFields["/interface/w60g"]},disabled,running,rx-mpdu-crc-err,rx-mpdu-crc-ok,rx-ppdu,tx-fw-msdu,tx-io-msdu,tx-mpdu-new,tx-mpdu-retry,tx-mpdu-total,tx-ppdu,tx-ppdu-from-q,tx-sw-msdu`,
   "/ip/kid-control/device": `${tableSummaryFields["/ip/kid-control/device"]},activity,blocked,dynamic,idle-time,inactive,ip-address,limited,rate-down,rate-up`,
@@ -1647,7 +1650,7 @@ export const tableQueryFields = {
   "/interface/wireless/security-profiles": `${tableSummaryFields["/interface/wireless/security-profiles"]},authentication-types,disable-pmkid,eap-methods,group-ciphers,group-key-update,interim-update,management-protection,radius-called-format,radius-eap-accounting,radius-mac-accounting,radius-mac-authentication,radius-mac-caching,radius-mac-format,radius-mac-mode,static-algo-0,static-algo-1,static-algo-2,static-algo-3,static-sta-private-algo,tls-certificate,tls-mode,unicast-ciphers`,
   "/interface/wireless/wds": `${tableSummaryFields["/interface/wireless/wds"]},arp,arp-timeout,disable-running-check,l2mtu,wds-address`,
   "/app/network": `${tableSummaryFields["/app/network"]},allow-outgoing-access,bridge-interface,ip,used-ips`,
-  "/certificate": `${tableSummaryFields["/certificate"]},ca,ca-fingerprint,days-valid,digest-algorithm,invalid-after,invalid-before,key-type,key-usage,req-fingerprint,trust-store`,
+  "/certificate": `${tableSummaryFields["/certificate"]},ca,ca-fingerprint,days-valid,digest-algorithm,invalid-after,invalid-before,key-type,key-usage,req-fingerprint,trust-store,acme-status,akid,skid`,
   "/certificate/builtin": `${tableSummaryFields["/certificate/builtin"]},key-size,key-type,key-usage,state`,
   "/certificate/crl": `${tableSummaryFields["/certificate/crl"]},fingerprint,next-update,num,revoked,trust-store`,
   "/certificate/scep-server/ra": `${tableSummaryFields["/certificate/scep-server/ra"]},ca-fingerprint,fingerprint-algorithm,on-smart-card,ra-transaction-lifetime,req-fingerprint,template`,
@@ -1744,7 +1747,7 @@ export const tableQueryFields = {
   "/system/package": `${tableSummaryFields["/system/package"]},bundle`,
   "/system/package/local-update": `${tableSummaryFields["/system/package/local-update"]},completed,download`,
   "/system/resource/cpu": `${tableSummaryFields["/system/resource/cpu"]},disk`,
-  "/system/resource/irq": `${tableSummaryFields["/system/resource/irq"]},active-cpu,per-cpu-count`,
+  "/system/resource/irq": `${tableSummaryFields["/system/resource/irq"]},active-cpu,per-cpu-count,users`,
   "/system/scheduler": `${tableSummaryFields["/system/scheduler"]},policy`,
   "/system/ups": `${tableSummaryFields["/system/ups"]},alarm-setting,check-capabilities,manufacture-date,min-runtime,nominal-battery-voltage,offline-after,offline-time,on-line`,
   "/tool/apptraffic/stats": `${tableSummaryFields["/tool/apptraffic/stats"]},${appTrafficFields}`,
@@ -1764,7 +1767,7 @@ export const tableQueryFields = {
   "/user-manager/user-profile": `${tableSummaryFields["/user-manager/user-profile"]},end-time`,
   "/user-manager/user/group": `${tableSummaryFields["/user-manager/user/group"]},allowed-auth-methods,inner-auths,offered-eap-methods,outer-auths`,
   "/user/active": `${tableSummaryFields["/user/active"]},by-romon,via,when`,
-  "/user/group": `${tableSummaryFields["/user/group"]},policy`,
+  "/user/group": `${tableSummaryFields["/user/group"]},policy,skin`,
   "/user/ssh-keys": `${tableSummaryFields["/user/ssh-keys"]},bits,key-type`,
   "/zerotier": `${tableSummaryFields["/zerotier"]},backup-priorities`,
   "/zerotier/controller": `${tableSummaryFields["/zerotier/controller"]},ip6-6plane,ip6-range,ip6-rfc4193,multicast-limit,routes`,

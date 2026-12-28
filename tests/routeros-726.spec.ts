@@ -3854,6 +3854,34 @@ test("PWR-LINE firmware verifies the adapter, staged files, parser and exact con
   expect(command.mock.calls.at(-1)?.[0]).toBe(cmd);
 });
 
+test.each([
+  [
+    "/system/resource/hardware",
+    "device-id,device-path,io,irq,manufacturer-reported-max-power,memory,vendor-id",
+  ],
+  ["/system/resource/irq", "users"],
+  [
+    "/interface/ethernet/poe",
+    "name,poe-out,poe-priority,poe-voltage,port-type,power-cycle-interval,power-cycle-ping-address,power-cycle-ping-enabled,power-cycle-ping-timeout",
+  ],
+  ["/user/group", "skin"],
+  ["/certificate", "acme-status,akid,skid"],
+])("projects optional %s columns and keeps the existing summary tool", async (menu, columns) => {
+  version.minor = 25;
+  const fields = columns.split(",");
+  command.mockResolvedValueOnce(
+    JSON.stringify({
+      total: 1,
+      rows: [{ ".id": "*2", [fields[0]!]: "test", comment: "not requested" }],
+    }),
+  );
+  const result = JSON.parse(z.string().parse(await run("read_routeros_table", { menu, fields })));
+  expect(result.rows).toEqual([{ ".id": "*2", [fields[0]!]: "test" }]);
+  expect(command.mock.calls[0]?.[0]).toContain(`print as-value proplist=${columns} from=$page`);
+  expect(cliToolForQuery(`${menu}/print proplist=${columns}`)).toBe("read_routeros_table");
+  if (menu === "/interface/ethernet/poe") expect(cliToolForQuery(`${menu}/print`)).toBe("list_poe");
+});
+
 test("USB hub metadata degrades only the default projection on hardware without overcurrent", async () => {
   const menu = "/system/resource/hardware";
   command.mockResolvedValueOnce(
@@ -5225,6 +5253,7 @@ test.each([
 });
 
 test.each([
+  ["/system/resource/hardware", "overcurrent"],
   ["/interface/bridge/port", "host-moves"],
   ["/ip/dhcp-client", "cmr-address"],
   ["/ipv6/dhcp-server", "dns-none"],

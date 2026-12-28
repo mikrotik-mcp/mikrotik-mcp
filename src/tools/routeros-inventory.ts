@@ -37,13 +37,12 @@ export { inventoryFields };
 
 type Menu = keyof typeof tableQueryFields;
 const legacyFields: Partial<Record<Menu, string>> = {
-  "/system/resource/hardware":
-    "name,owner,speed,type,category,device-name,location,parent,ports,usb-version,vendor",
   "/interface/ethernet/pon": "name,status",
   "/routing/stats/memory": "name,object-size,objects,pages,procid,unused,used",
 };
 
 const since726: Partial<Record<Menu, readonly string[]>> = {
+  "/system/resource/hardware": ["overcurrent"],
   "/container": ["check-update-result"],
   "/iot/lora": ["ftime-mode"],
   "/ip/dhcp-client": ["cmr-address"],
