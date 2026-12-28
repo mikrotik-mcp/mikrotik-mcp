@@ -8,6 +8,8 @@ import {
   editorFields,
   globalSetFields,
 } from "../core/routeros-config-fields";
+import { verifyTunnelDscp } from "./ipv6-tunnels";
+import { TunnelDscp } from "./_interface-options";
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
 import {
@@ -94,7 +96,12 @@ const milliseconds = (min: number) =>
     (v) => (typeof v === "string" && /^\d+(?:ms)?$/.test(v) ? Number.parseInt(v, 10) : v),
     z.int().min(min).max(10240),
   );
+const tunnelFields = z.object({ dscp: TunnelDscp.optional() });
 const fieldChecks: Readonly<Record<string, z.ZodType>> = {
+  "/interface/gre6": tunnelFields,
+  "/interface/eoipv6": tunnelFields,
+  "/interface/ipipv6": tunnelFields,
+  "/interface/6to4": tunnelFields,
   "/cmr/alert": z
     .object({
       "cpu-above": percent,
@@ -539,6 +546,10 @@ export const routerConfigTools: ToolModule = [
       if (looksLikeError(raw)) return "Error: RouterOS rejected the edit.";
       if (!(await exists(path, id, ctx)))
         return "Error: Row unavailable after edit. Refresh before retrying.";
+      if (fieldChecks[menu] === tunnelFields && changes.dscp !== undefined) {
+        const error = await verifyTunnelDscp(ctx, path, { id }, TunnelDscp.parse(changes.dscp));
+        if (error) return error;
+      }
       return "Edit accepted. Row still present. Read the row to check effective values.";
     },
   }),

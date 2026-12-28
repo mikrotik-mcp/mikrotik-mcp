@@ -77,7 +77,10 @@ test("IPv6 tunnel checks type-specific inputs before writing and masks secrets",
   await run("create_ipv6_tunnel", { name: "g1", type: "gre6" });
   await run("update_ipv6_tunnel", { name: "g1", type: "gre6", arp_accept: false });
   expect(command).not.toHaveBeenCalled();
-  command.mockResolvedValueOnce("").mockResolvedValueOnce('name=t1 ipsec-secret="secret value"');
+  command
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce('name=t1 ipsec-secret="secret value"')
+    .mockResolvedValueOnce("0");
   const result = await run("create_ipv6_tunnel", {
     ...base,
     tunnel_id: 0,
@@ -99,6 +102,66 @@ test("IPv6 tunnel checks type-specific inputs before writing and masks secrets",
   expect(() => parse("create_ipv6_tunnel", { ...base, dscp: 64 })).toThrow();
 });
 
+test("GRE6 empty DSCP readback after creation never reports success or retries", async () => {
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("name=t1").mockResolvedValueOnce("\r\n");
+  const result = await run("create_ipv6_tunnel", {
+    name: "t1",
+    type: "gre6",
+    remote_address: "2001:db8::1",
+    dscp: 21,
+  });
+  expect(result).toMatch(/^Error: Tunnel DSCP/);
+  expect(command).toHaveBeenCalledTimes(3);
+  expect(command.mock.calls[2]?.[0]).toBe(
+    ":put [/interface gre6 get number=[find where name=t1] value-name=dscp]",
+  );
+});
+test.each([
+  ["256", true],
+  ["inherit", true],
+  ["0", false],
+  ["", false],
+] as const)("DSCP readback %s after rename uses the new name", async (actual, ok) => {
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("name=t2").mockResolvedValueOnce(actual);
+  const result = await run("update_ipv6_tunnel", {
+    name: "t1",
+    type: "ipipv6",
+    new_name: "t2",
+    dscp: "inherit",
+  });
+  expect(result).toContain(ok ? "updated successfully" : "Error: Tunnel DSCP");
+  expect(command.mock.calls[2]?.[0]).toContain("number=[find where name=t2]");
+});
+test.each(["gre6", "eoipv6", "ipipv6", "6to4"])(
+  "generic %s edits validate DSCP and confirm the exact row",
+  async (type) => {
+    const menu = `/interface/${type}`;
+    const change = (dscp: number | string | boolean) =>
+      run("edit_routeros_item", {
+        menu,
+        id: "*A",
+        confirm_target: `${menu} *A`,
+        properties: { dscp },
+      });
+    for (const bad of [false, -1, 64, 256, "256", "auto", 1.5])
+      expect(await change(bad)).toMatch(/^Error:/);
+    expect(command).not.toHaveBeenCalled();
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("63");
+    expect(await change("63")).toContain("Edit accepted");
+    expect(command.mock.calls[3]?.[0]).toContain("number=[find where .id=*A]");
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("1")
+      .mockRejectedValueOnce(new Error("lost reply"));
+    expect(await change(0)).toMatch(/^Error: Tunnel DSCP/);
+    expect(command).toHaveBeenCalledTimes(8);
+  },
+);
 test("proxy accepts multiple listener ports and a disabled parent port while retaining the enable guard", async () => {
   for (const port of ["0,80", "3128,", "80,65536", "1e3"])
     expect(() => parse("update_web_proxy", { port })).toThrow();

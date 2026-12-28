@@ -3,6 +3,7 @@ import { redactSecrets } from "../utils/redact-secrets";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
+import type { ToolContext } from "../core/context";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
 import { interfaceName, mtuBytes, unsetProperties } from "../core/schema";
@@ -19,6 +20,27 @@ const eoipv6Options = cliOptions({
 });
 
 const TunnelType = z.enum(["gre6", "ipipv6", "eoipv6", "6to4"]);
+
+// CHR 7.25.3 accepts GRE6 DSCP writes but can return an empty value. Never replay a write.
+export async function verifyTunnelDscp(
+  ctx: ToolContext,
+  path: string,
+  target: { id: string } | { name: string },
+  expected: string | number,
+) {
+  const selector =
+    "id" in target
+      ? new Cmd("where").set(".id", target.id)
+      : new Cmd("where").set("name", target.name);
+  const read = new Cmd(`${path} get`)
+    .raw(`number=[find ${selector.build()}]`)
+    .set("value-name", "dscp");
+  const actual = await executeMikrotikCommand(`:put [${read.build()}]`, ctx)
+    .then((v) => v.trim())
+    .catch(() => "");
+  if (actual === String(expected) || (expected === "inherit" && actual === "256")) return;
+  return "Error: Tunnel DSCP was not confirmed. Changes may have applied. Inspect the interface before retrying.";
+}
 
 export const ipv6TunnelTools: ToolModule = [
   defineTool({
@@ -39,7 +61,9 @@ export const ipv6TunnelTools: ToolModule = [
       local_address: z.string().optional().describe("Local endpoint address"),
       ...eoipv6Options.schema,
       dont_fragment: DontFragment.optional(),
-      dscp: TunnelDscp.optional(),
+      dscp: TunnelDscp.optional().describe(
+        "0–63 or inherit. The tool reads this back after writing. Some GRE6 versions return no DSCP value.",
+      ),
       keepalive: z.string().optional(),
       clamp_tcp_mss: z.boolean().optional(),
       ipsec_secret: z.string().optional(),
@@ -74,6 +98,12 @@ export const ipv6TunnelTools: ToolModule = [
         `/interface ${a.type} print detail where name=${quoted(a.name)}`,
         ctx,
       );
+      if (isEmpty(details) || looksLikeError(details))
+        return "Error: Tunnel creation unconfirmed. Inspect the interface before retrying.";
+      if (a.dscp !== undefined) {
+        const error = await verifyTunnelDscp(ctx, `/interface ${a.type}`, { name: a.name }, a.dscp);
+        if (error) return error;
+      }
       return `${a.type.toUpperCase()} tunnel created successfully:\n\n${redactSecrets(details)}`;
     },
   }),
@@ -121,7 +151,9 @@ export const ipv6TunnelTools: ToolModule = [
       local_address: z.string().optional(),
       ...eoipv6Options.schema,
       dont_fragment: DontFragment.optional(),
-      dscp: TunnelDscp.optional(),
+      dscp: TunnelDscp.optional().describe(
+        "0–63 or inherit. The tool reads this back after writing. Some GRE6 versions return no DSCP value.",
+      ),
       keepalive: z.string().optional(),
       clamp_tcp_mss: z.boolean().optional(),
       ipsec_secret: z.string().optional(),
@@ -157,9 +189,19 @@ export const ipv6TunnelTools: ToolModule = [
         `/interface ${a.type} print detail where name=${quoted(a.new_name ?? a.name)}`,
         ctx,
       );
-      return isEmpty(details)
-        ? `${a.type.toUpperCase()} tunnel '${a.name}' not found.`
-        : `${a.type.toUpperCase()} tunnel updated successfully:\n\n${redactSecrets(details)}`;
+      if (isEmpty(details)) return `${a.type.toUpperCase()} tunnel '${a.name}' not found.`;
+      if (looksLikeError(details))
+        return "Error: Tunnel update unconfirmed. Inspect the interface before retrying.";
+      if (a.dscp !== undefined) {
+        const error = await verifyTunnelDscp(
+          ctx,
+          `/interface ${a.type}`,
+          { name: a.new_name ?? a.name },
+          a.dscp,
+        );
+        if (error) return error;
+      }
+      return `${a.type.toUpperCase()} tunnel updated successfully:\n\n${redactSecrets(details)}`;
     },
   }),
 

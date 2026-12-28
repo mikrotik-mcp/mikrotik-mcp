@@ -15226,6 +15226,7 @@
             "enum": ["inherit", "no"]
           },
           "dscp": {
+            "description": "0–63 or inherit. The tool reads this back after writing. Some GRE6 versions return no DSCP value.",
             "anyOf": [
               {
                 "type": "integer",
@@ -15359,6 +15360,7 @@
             "enum": ["inherit", "no"]
           },
           "dscp": {
+            "description": "0–63 or inherit. The tool reads this back after writing. Some GRE6 versions return no DSCP value.",
             "anyOf": [
               {
                 "type": "integer",
