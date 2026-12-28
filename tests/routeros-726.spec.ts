@@ -394,10 +394,16 @@ test("generic add validates selectors and verifies the inserted position in each
     "/interface/vpls": { name: "new-entry", "mac-address": "02:00:00:00:00:01" },
     "/ip/hotspot": { interface: "br", name: "new-entry", disabled: true },
     "/cmr/layout/link": { comment: "new link" },
+    "/cmr/device": { ids: "lab172" },
+    "/dude/ros/address": { device: "lab" },
+    "/dude/ros/arp": { device: "lab" },
+    "/dude/ros/lease": { device: "lab" },
+    "/dude/ros/queue": { device: "lab", name: "new-entry" },
+    "/dude/ros/route": { device: "lab" },
     "/system/ntp/client/servers": { address: "192.0.2.156" },
   };
   for (const [field, total] of [
-    ["copy-from", 103],
+    ["copy-from", 116],
     ["place-before", 21],
   ] as const) {
     const menus = Object.entries(rowAddFields).filter(([, spec]) =>
@@ -435,14 +441,16 @@ test("generic add validates selectors and verifies the inserted position in each
       expect(await create("*A")).toContain("missing");
       expect(command).toHaveBeenCalledTimes(uniqueCheck ? 2 : 1);
       command.mockClear();
+      const subvolume = menu === "/disk/btrfs/subvolume";
       if (uniqueCheck) command.mockResolvedValueOnce("0");
+      command.mockResolvedValueOnce("1");
+      if (subvolume) command.mockResolvedValueOnce("0").mockResolvedValueOnce("*E");
       command
-        .mockResolvedValueOnce("1")
         .mockResolvedValueOnce("*F")
         .mockResolvedValueOnce("1")
         .mockResolvedValueOnce("*F\n*A");
       const result = await create("*A");
-      expect(command.mock.calls[uniqueCheck ? 2 : 1]?.[0]).toContain(` ${field}=*A`);
+      expect(command.mock.calls[uniqueCheck || subvolume ? 2 : 1]?.[0]).toContain(` ${field}=*A`);
       expect(result).toContain(field === "copy-from" ? "verified *F" : "was applied");
     }
   }
@@ -481,6 +489,65 @@ test.each([
   },
 );
 
+test("Btrfs verifies a unique path in the source filesystem when the temporary ID changes", async () => {
+  const menu = "/disk/btrfs/subvolume";
+  const create = (properties: Record<string, unknown>) =>
+    run("add_routeros_item", { menu, confirm_menu: menu, properties });
+  const props = { "copy-from": "*6", name: "snapshots/child" };
+  const find =
+    "/disk btrfs subvolume find where fs=[/disk btrfs subvolume get number=*6 value-name=fs] and fullname=snapshots/child";
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("*C")
+    .mockResolvedValueOnce("*D")
+    .mockResolvedValueOnce("1");
+  expect(await create(props)).toContain("verified *D");
+  expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([
+    "/disk btrfs subvolume print count-only where .id=*6",
+    `:put [:len [${find}]]`,
+    ":put [/disk btrfs subvolume add name=snapshots/child copy-from=*6]",
+    `:put [${find}]`,
+    "/disk btrfs subvolume print count-only where .id=*D",
+  ]);
+  command.mockReset().mockResolvedValue("1");
+  expect(await create(props)).toContain("No row added");
+  expect(command).toHaveBeenCalledTimes(2);
+  for (const lookup of ["", "*D;*E", "invalid"]) {
+    command
+      .mockReset()
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce("*C")
+      .mockResolvedValueOnce(lookup);
+    expect(await create(props)).toContain("unconfirmed");
+    expect(command).toHaveBeenCalledTimes(4);
+  }
+});
+
+test("7.25.3 guards failed or silently discarded Btrfs and Dude operations before writing", async () => {
+  Object.assign(version, { minor: 25, patch: 3 });
+  const menu = "/disk/btrfs/subvolume";
+  const create = (m: string, properties: Record<string, unknown>) =>
+    run("add_routeros_item", { menu: m, confirm_menu: m, properties });
+  const edit = (m: string, properties: Record<string, unknown>) =>
+    run("edit_routeros_item", { menu: m, id: "*6", confirm_target: `${m} *6`, properties });
+  expect(await create(menu, { fs: "data" })).toContain("name");
+  expect(await create(menu, { name: "sub" })).toContain("fs");
+  expect(await create(menu, { name: "sub", fs: "data", "read-only": true })).toContain("parent");
+  for (const props of [{ name: "new" }, { parent: "old" }, { "read-only": true }])
+    expect(await edit(menu, props)).toContain("cannot change");
+  expect(await create("/dude/agent", { name: "lab" })).toContain("does not implement");
+  for (const key of ["device", "device-type", "notification", "probe", "service"]) {
+    expect(await create(`/dude/${key}`, { name: "lab", comment: "text" })).toContain(
+      "ignores comments",
+    );
+    expect(await edit(`/dude/${key}`, { comment: "text" })).toContain("ignores comments");
+  }
+  expect(await create("/dude/ros/address", { "copy-from": "*1" })).toContain("managed device");
+  expect(await create("/cmr/device", { "copy-from": "*1" })).toContain("identities");
+  expect(command).not.toHaveBeenCalled();
+});
 test("SCEP checks the path prefix for both add and edit", async () => {
   const menu = "/certificate/scep-server";
   const properties = { path: "/scep" };

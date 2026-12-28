@@ -35,7 +35,11 @@ export async function addVerifiedRow(
   path: string,
   cmd: Cmd,
   ctx: ToolContext,
-  { copy_from: source, place_before: before }: { copy_from?: string; place_before?: string },
+  {
+    copy_from: source,
+    place_before: before,
+    findCreated,
+  }: { copy_from?: string; place_before?: string; findCreated?: Cmd },
   afterCreate?: (id: string) => Promise<string | undefined>,
 ) {
   const appendsOnly =
@@ -54,11 +58,19 @@ export async function addVerifiedRow(
     if (id !== undefined && (!rowId.safeParse(id).success || !(await resolve(id, ctx))))
       return "Error: Source or insertion point missing. Refresh the table.";
   }
+  const lookup = findCreated?.build();
+  if (lookup && (await executeMikrotikCommand(`:put [:len [${lookup}]]`, ctx)).trim() !== "0")
+    return "Error: Destination already exists or could not be verified. No row added.";
   cmd.opt("copy-from", source).opt("place-before", before);
   const reply = (await executeMikrotikCommand(`:put [${cmd.build()}]`, ctx)).trim();
   if (looksLikeError(reply))
     return "Error: RouterOS rejected creation. Check the table before retrying.";
-  const id = rowId.safeParse(reply);
+  // CHR may replace a Btrfs subvolume's temporary add ID immediately.
+  const id = rowId.safeParse(
+    lookup && rowId.safeParse(reply).success
+      ? (await executeMikrotikCommand(`:put [${lookup}]`, ctx).catch(() => "")).trim()
+      : reply,
+  );
   if (!id.success || !(await resolve(id.data, ctx)))
     return "Error: Creation unconfirmed. Check the table before retrying to avoid duplicates.";
   const error = await afterCreate?.(id.data);

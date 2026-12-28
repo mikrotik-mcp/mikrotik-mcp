@@ -593,8 +593,10 @@ test("all creation menus discover their own fields and check the returned stable
     const preview = await run("add_routeros_item", { menu });
     expect(JSON.parse(preview as string).menu).toBe(menu);
     expect(command).not.toHaveBeenCalled();
-    const { properties, expected } =
-      menu === "/ip/hotspot"
+    const subvolume = menu === "/disk/btrfs/subvolume";
+    const { properties, expected } = subvolume
+      ? { properties: { fs: "data", name: "sub" }, expected: "fs=data name=sub" }
+      : menu === "/ip/hotspot"
         ? { properties: { interface: "bridge1" }, expected: "interface=bridge1" }
         : menu === "/system/ntp/client/servers"
           ? { properties: { address: "192.0.2.1" }, expected: "address=192.0.2.1" }
@@ -602,13 +604,17 @@ test("all creation menus discover their own fields and check the returned stable
             ? { properties: { "dst-host": "portal.test" }, expected: "dst-host=portal.test" }
             : sample(menu, spec);
     expect(cliToolForQuery(`${menu}/add`)).toBe("add_routeros_item");
+    const find = "/disk btrfs subvolume find where fs=data and fullname=sub";
+    if (subvolume) command.mockResolvedValueOnce("0").mockResolvedValueOnce("*E");
     command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
     expect(await run("add_routeros_item", { menu, confirm_menu: menu, properties })).toContain(
       "verified *F",
     );
     const path = `/${menu.slice(1).replaceAll("/", " ")}`;
     expect(command.mock.calls.map(([text]) => text)).toEqual([
+      ...(subvolume ? [`:put [:len [${find}]]`] : []),
       `:put [${path} add ${expected}]`,
+      ...(subvolume ? [`:put [${find}]`] : []),
       `${path} print count-only where .id=*F`,
     ]);
   }

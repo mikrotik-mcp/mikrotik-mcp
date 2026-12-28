@@ -2763,13 +2763,13 @@ export const rowAddFields: FieldMap = {
     switches: "mirror svl",
   },
   "/cmr/alert": rowSetFields["/cmr/alert"]!,
-  "/cmr/device": rowSetFields["/cmr/device"]!,
+  "/cmr/device": copyable(rowSetFields["/cmr/device"]!),
   "/cmr/layout": copyable(rowSetFields["/cmr/layout"]!),
   "/cmr/layout/node": copyable(rowSetFields["/cmr/layout/node"]!),
   "/cmr/layout/link": copyable(rowSetFields["/cmr/layout/link"]!),
   "/cmr/upgrade": {
     ...rowSetFields["/cmr/upgrade"]!,
-    values: `${rowSetFields["/cmr/upgrade"]!.values} place-before`,
+    values: `${rowSetFields["/cmr/upgrade"]!.values} copy-from place-before`,
   },
   "/cmr/vlan": copyable(rowSetFields["/cmr/vlan"]!),
   "/cmr/wifi": rowSetFields["/cmr/wifi"]!,
@@ -2857,47 +2857,29 @@ export const rowAddFields: FieldMap = {
   "/disk/btrfs/transfer": {
     values: "fs send-parent send-subvolumes ssh-address ssh-port ssh-receive-mount ssh-user type",
   },
-  "/dude/agent": {
-    values: "comment name",
-  },
-  "/dude/device": {
-    values: "comment name",
-  },
-  "/dude/device-type": {
-    values: "comment name",
-  },
-  "/dude/notification": {
-    values: "comment name",
-  },
-  "/dude/probe": {
-    values: "comment name",
-  },
-  "/dude/ros/address": {
-    values: "address broadcast comment device interface netmask network",
-    switches: "disabled",
-  },
-  "/dude/ros/arp": {
-    values: "address comment device interface mac-address",
-    switches: "disabled published",
-  },
+  "/dude/agent": copyable(rowSetFields["/dude/agent"]!),
+  "/dude/device": copyable(rowSetFields["/dude/device"]!),
+  "/dude/device-type": copyable(rowSetFields["/dude/device-type"]!),
+  "/dude/notification": copyable(rowSetFields["/dude/notification"]!),
+  "/dude/probe": copyable(rowSetFields["/dude/probe"]!),
+  "/dude/ros/address": copyable(rowSetFields["/dude/ros/address"]!),
+  "/dude/ros/arp": copyable(rowSetFields["/dude/ros/arp"]!),
   "/dude/ros/lease": {
     values:
-      "address address-lists client-id comment device dhcp-option dhcp-option-set insert-queue-before lease-time mac-address rate-limit server",
+      "address address-lists client-id comment copy-from device dhcp-option dhcp-option-set insert-queue-before lease-time mac-address rate-limit server",
     switches: "always-broadcast block-access disabled use-src-mac",
   },
   "/dude/ros/queue": {
     values:
-      "bucket-size burst-limit burst-threshold burst-time comment device dst limit-at max-limit name packet-marks parent priority queue target time total-bucket-size total-burst-limit total-burst-threshold total-burst-time total-limit-at total-max-limit total-priority total-queue",
+      "bucket-size burst-limit burst-threshold burst-time comment copy-from device dst limit-at max-limit name packet-marks parent priority queue target time total-bucket-size total-burst-limit total-burst-threshold total-burst-time total-limit-at total-max-limit total-priority total-queue",
     switches: "disabled",
   },
   "/dude/ros/route": {
     values:
-      "bgp-as-path bgp-communities bgp-local-pref bgp-med bgp-origin bgp-prepend check-gateway comment device distance dst-address gateway pref-src route-tag routing-mark scope target-scope type vrf-interface",
+      "bgp-as-path bgp-communities bgp-local-pref bgp-med bgp-origin bgp-prepend check-gateway comment copy-from device distance dst-address gateway pref-src route-tag routing-mark scope target-scope type vrf-interface",
     switches: "bgp-atomic-aggregate disabled",
   },
-  "/dude/service": {
-    values: "comment name",
-  },
+  "/dude/service": copyable(rowSetFields["/dude/service"]!),
   "/interface/bridge/host": {
     values: "bridge comment interface mac-address vid copy-from",
     switches: "disabled",

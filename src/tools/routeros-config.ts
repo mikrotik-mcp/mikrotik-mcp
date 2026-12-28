@@ -417,6 +417,19 @@ async function applyFields(
     } else if (changes.action !== "redirect" && changes.action !== "url-append")
       return "Error: action-data requires action=redirect or url-append.";
   }
+  if (
+    menu === "/disk/btrfs/subvolume" &&
+    row &&
+    ["name", "parent", "read-only"].some((key) => key in changes) &&
+    (await isRouterOS7253(ctx))
+  )
+    return "Error: RouterOS 7.25.3 cannot change a subvolume's name, parent or read-only flag.";
+  if (menu.startsWith("/dude/") && !menu.startsWith("/dude/ros/") && (await isRouterOS7253(ctx))) {
+    if (menu === "/dude/agent" && !row)
+      return "Error: RouterOS 7.25.3 does not implement Dude agent creation.";
+    if (menu !== "/dude/agent" && changes.comment !== undefined)
+      return "Error: RouterOS 7.25.3 ignores comments on these Dude objects. Omit comment.";
+  }
   if (fieldChecks[menu] === graphFields) return graphCommentError(ctx, changes.comment);
   if (menu === "/system/ups" && changes.comment !== undefined && (await isRouterOS7253(ctx)))
     return "Error: RouterOS 7.25.3 ignores UPS comments. Omit comment.";
@@ -1088,7 +1101,7 @@ export const routerConfigTools: ToolModule = [
     title: "Create a single RouterOS configuration row",
     annotations: DANGEROUS,
     description:
-      "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Scope active HotSpot walled garden rules with a match condition. When listed in the preview, copy-from and place-before take stable .id strings in properties. Supply a new name for named copies, a distinct /scep/ path for SCEP, a new sni for reverse proxies, a free port/channel pair for consoles and an unused mac-address for VPLS. Review inherited settings and enabled state before confirming. Order is verified after insertion.",
+      "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Scope active HotSpot walled garden rules with a match condition. When listed in the preview, copy-from and place-before take stable .id strings in properties. Supply a new name for named copies, a distinct /scep/ path for SCEP, a new sni for reverse proxies, a free port/channel pair for consoles and an unused mac-address for VPLS. Review inherited settings and enabled state before confirming. For Btrfs supply fs and name. To snapshot content, use parent. A copy duplicates settings. Order is verified after insertion.",
     inputSchema: createInput,
     async handler(input, ctx) {
       const { menu, properties: changes, confirm_menu } = z.object(createInput).parse(input);
@@ -1123,6 +1136,32 @@ export const routerConfigTools: ToolModule = [
       const before = changes["place-before"];
       if (source && spec.values?.split(" ").includes("name") && !String(changes.name ?? "").trim())
         return "Error: Supply a new name for the copy.";
+      if (menu === "/disk/btrfs/subvolume") {
+        if (typeof changes.name !== "string" || !changes.name.trim())
+          return "Error: Supply the subvolume name or relative path.";
+        if (
+          !source &&
+          changes["read-only"] === true &&
+          !changes.parent &&
+          (await isRouterOS7253(ctx))
+        )
+          return "Error: Only a snapshot with a parent can be created read-only on RouterOS 7.25.3.";
+        const find = new Cmd(`${path} find where`);
+        if (typeof changes.fs === "string" && changes.fs.trim()) find.set("fs", changes.fs);
+        else if (typeof source === "string" && changes.fs === undefined) {
+          const read = new Cmd(`${path} get`).set("number", source).set("value-name", "fs");
+          find.raw(`fs=[${read.build()}]`);
+        } else return "Error: Supply the Btrfs filesystem label in fs.";
+        find.raw("and").set("fullname", changes.name);
+        return addVerifiedRow(path, cmd, ctx, {
+          copy_from: typeof source === "string" ? source : undefined,
+          findCreated: find,
+        });
+      }
+      if (source && menu.startsWith("/dude/ros/") && !String(changes.device ?? "").trim())
+        return "Error: Supply the managed device for the copy.";
+      if (source && menu === "/cmr/device" && !String(changes.ids ?? "").trim())
+        return "Error: Supply the managed device identities in ids for the copy.";
       if (source && (menu === "/certificate/scep-server" || menu === "/ip/reverse-proxy")) {
         const key = menu === "/certificate/scep-server" ? "path" : "sni";
         const value = changes[key];
