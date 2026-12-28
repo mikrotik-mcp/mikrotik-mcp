@@ -24,7 +24,13 @@ import { resolveDeviceName, getDevice } from "../core/runtime";
 import { DEFAULT_SNAPSHOT_DB } from "../config";
 import { noteDriftResult } from "../drift/alert";
 import { analyzeDrift, attributeChanges, renderDriftReport } from "../drift/engine";
-import { contentSha, countLines, normalizeExport, parseExportMeta } from "../snapshots/format";
+import {
+  contentSha,
+  countLines,
+  newSnapshotId,
+  normalizeExport,
+  parseExportMeta,
+} from "../snapshots/format";
 import { openSnapshotStore } from "../snapshots/store";
 import type { Snapshot, SnapshotStore } from "../snapshots/store";
 import { exportToCommands } from "../backups/vault";
@@ -64,7 +70,7 @@ function makeSnapshot(device: string, body: string, label?: string): Snapshot {
   const sha = contentSha(normalizeExport(body));
   const ts = Date.now();
   return {
-    id: `snap_${ts}_${sha.slice(0, 8)}`,
+    id: newSnapshotId(ts, sha),
     device,
     ts,
     label,

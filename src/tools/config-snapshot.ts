@@ -18,7 +18,13 @@ import type { ToolModule } from "../core/registry";
 import { invalidExport, Cmd, menuPath } from "../core/routeros";
 import { resolveDeviceName } from "../core/runtime";
 import { DEFAULT_SNAPSHOT_DB } from "../config";
-import { contentSha, countLines, normalizeExport, parseExportMeta } from "../snapshots/format";
+import {
+  contentSha,
+  countLines,
+  newSnapshotId,
+  normalizeExport,
+  parseExportMeta,
+} from "../snapshots/format";
 import { openSnapshotStore } from "../snapshots/store";
 import type { Snapshot, SnapshotStore } from "../snapshots/store";
 import {
@@ -153,7 +159,7 @@ export const configSnapshotTools: ToolModule = [
 
       const ts = Date.now();
       const snap: Snapshot = {
-        id: `snap_${ts}_${sha.slice(0, 8)}`,
+        id: newSnapshotId(ts, sha),
         device,
         ts,
         label: a.label,

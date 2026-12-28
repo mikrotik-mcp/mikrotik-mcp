@@ -12,7 +12,7 @@ import type { ToolContext } from "../core/context";
 import { resolveDeviceName } from "../core/runtime";
 import { invalidExport } from "../core/routeros";
 import { DEFAULT_SNAPSHOT_DB } from "../config";
-import { contentSha, countLines, normalizeExport, parseExportMeta } from "./format";
+import { contentSha, countLines, newSnapshotId, normalizeExport, parseExportMeta } from "./format";
 import { openSnapshotStore } from "./store";
 import type { Snapshot, SnapshotStore } from "./store";
 
@@ -42,7 +42,7 @@ export async function captureSnapshot(
   const sha = contentSha(normalizeExport(body));
   const ts = Date.now();
   const snap: Snapshot = {
-    id: `snap_${ts}_${sha.slice(0, 8)}`,
+    id: newSnapshotId(ts, sha),
     device,
     ts,
     label,

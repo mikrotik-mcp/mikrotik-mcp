@@ -123,6 +123,44 @@ test("list and get distinguish absent snapshots, metadata and stored body", asyn
   );
 });
 
+test("capture output yields the complete ID for list and get", async () => {
+  const body = "/system identity\nset name=chr-template";
+  mocks.command.mockResolvedValueOnce(body);
+  const captured = await call("capture_config_snapshot", {
+    terse: true,
+    show_sensitive: false,
+    force: true,
+  });
+  // Use the same token extraction as the live CHR snapshot round trip.
+  if (typeof captured !== "string") throw new TypeError("Expected capture text");
+  const id = captured.match(/snap_\w+/)?.[0];
+  if (!id) throw new Error("Missing snapshot ID");
+  expect(id).toBe([...rows.keys()][0]);
+  expect(await call("list_config_snapshots", { limit: 10 })).toMatch(new RegExp(`^${id}\\s`, "m"));
+  const retrieved = await call("get_config_snapshot", { id, include_body: true });
+  expect(retrieved).toContain(`SNAPSHOT ${id}\n`);
+  expect(retrieved).toContain(body);
+});
+
+test("legacy snapshot IDs remain extractable and readable", async () => {
+  const legacyId = "snap_123_abcd1234";
+  const body = "/system identity\nset name=legacy";
+  rows.set(legacyId, {
+    id: legacyId,
+    device: "fixture",
+    ts: 123,
+    sha: "abcd1234",
+    bytes: Buffer.byteLength(body),
+    lines: 2,
+    body,
+  });
+  const listed = await call("list_config_snapshots", { limit: 10 });
+  if (typeof listed !== "string") throw new TypeError("Expected list text");
+  const id = listed.match(/snap_\w+/)?.[0];
+  expect(id).toBe(legacyId);
+  expect(await call("get_config_snapshot", { id, include_body: true })).toContain(body);
+});
+
 test("diff resolves latest and live and reports identical versus changed exports", async () => {
   await call("capture_config_snapshot", { terse: true, show_sensitive: false, force: false });
   expect(

@@ -4,6 +4,7 @@
 import { describe, expect, test } from "vite-plus/test";
 import {
   contentSha,
+  newSnapshotId,
   countLines,
   normalizeExport,
   parseExportMeta,
@@ -72,4 +73,12 @@ describe("countLines", () => {
     expect(countLines("")).toBe(0);
     expect(countLines("\n\n")).toBe(0);
   });
+});
+
+test("snapshot IDs differ even with identical capture time and content", () => {
+  const first = newSnapshotId(123, "abcd1234");
+  const second = newSnapshotId(123, "abcd1234");
+  expect(first).not.toBe(second);
+  expect(first).toMatch(/^snap_123_abcd1234_[0-9a-f]{32}$/);
+  expect(second).toMatch(/^snap_123_abcd1234_[0-9a-f]{32}$/);
 });
