@@ -302,6 +302,15 @@
               "type": "string",
               "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"
             },
+            "auto_reboot": {
+              "description": "After a future successful installation. Defaults to none.",
+              "type": "string",
+              "enum": ["none", "reboot", "shutdown"]
+            },
+            "install_once": {
+              "description": "Defaults to true. False permits repeated installations when enabled.",
+              "type": "boolean"
+            },
             "ip": {
               "type": "string",
               "maxLength": 31,

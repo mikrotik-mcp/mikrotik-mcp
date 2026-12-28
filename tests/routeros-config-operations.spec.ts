@@ -896,3 +896,67 @@ test("network changes require a disabled app and matching readback", async () =>
   command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("1");
   expect(await edit(props)).toContain("verified");
 });
+
+test("Netinstall edits validate unicast targets, package choices, ranges and retention before I/O", async () => {
+  const menu = "/tool/netinstall";
+  const edit = (properties: Record<string, unknown>) =>
+    run("edit_routeros_item", { menu, id: "*A", confirm_target: `${menu} *A`, properties });
+  for (const props of [
+    { "mac-address": "01:11:22:33:44:55" },
+    { "mac-address": "00:00:00:00:00:00" },
+    { "ip-range": "192.0.2.9/24" },
+    { "extra-packages": "ups,ups" },
+    { "extra-packages": "unsafe" },
+    { "auto-reboot": "now" },
+    { "apply-default-configuration": true },
+  ])
+    expect(await edit(props)).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+  const target = { "mac-address": "02:11:22:33:44:55" };
+  command.mockResolvedValueOnce("0");
+  expect(await edit(target)).toContain("disabled");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("1");
+  expect(await edit(target)).toContain("Duplicate");
+  expect(command.mock.calls[2][0]).toContain('mac-address=02:11:22:33:44:55 and .id!="*A"');
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1");
+  expect(
+    await edit({
+      ...target,
+      "ip-range": "192.0.2.117/32",
+      "extra-packages": "",
+      "allow-etherboot": true,
+      "allow-flashfig": false,
+      wait: false,
+    }),
+  ).toContain("verified");
+  expect(command.mock.calls[5][0]).toContain(
+    'ip-range=192.0.2.117 extra-packages="" allow-etherboot=yes allow-flashfig=no wait=no',
+  );
+  expect(command.mock.calls[6][0]).toContain(
+    "and !extra-packages and allow-etherboot!=no and allow-flashfig=no and wait!=yes",
+  );
+});
+
+test("Netinstall only stages future reboot and repeat-install choices and checks both", async () => {
+  const menu = "/tool/netinstall";
+  const request = {
+    menu,
+    interface: "ether1",
+    mac: "02:11:22:33:44:55",
+    ip: "192.0.2.16/28",
+    version: "7.25.3",
+    auto_reboot: "shutdown",
+    install_once: false,
+  };
+  command.mockResolvedValueOnce("0").mockResolvedValueOnce("").mockResolvedValueOnce("0");
+  expect(await run("stage_routeros_service", { confirm_menu: menu, request })).toContain(
+    "unconfirmed",
+  );
+  expect(command.mock.calls[1][0]).toContain("/tool netinstall add disabled=yes");
+  expect(command.mock.calls[1][0]).toContain("auto-reboot=shutdown install-once=no");
+  expect(command.mock.calls[2][0]).toContain("auto-reboot=shutdown and install-once=no");
+});

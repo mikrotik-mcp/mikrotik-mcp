@@ -12767,7 +12767,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Add one disabled file sync download or upload, TCP or RFC 2217 serial service restricted to one client (ip_port or tcp_port), read-only private SNMPv3 community for one manager, or Netinstall rule bound to an exact interface and MAC. Check the target service, path, authentication and local access policies separately before enabling anything. No synchronization, listener activation, automatic reboot or installation requested.",
+      "description": "Add one disabled file sync download or upload, TCP or RFC 2217 serial service restricted to one client (ip_port or tcp_port), read-only private SNMPv3 community for one manager, or Netinstall rule bound to an exact interface and MAC. Check the target service, path, authentication and local access policies separately before enabling anything. The rule defaults to a single installation with no automatic reboot. Staging does not start synchronization, activate a listener or install anything.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -13076,6 +13076,15 @@
                   "mac": {
                     "type": "string",
                     "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"
+                  },
+                  "auto_reboot": {
+                    "description": "After a future successful installation. Defaults to none.",
+                    "type": "string",
+                    "enum": ["none", "reboot", "shutdown"]
+                  },
+                  "install_once": {
+                    "description": "Defaults to true. False permits repeated installations when enabled.",
+                    "type": "boolean"
                   },
                   "ip": {
                     "type": "string",

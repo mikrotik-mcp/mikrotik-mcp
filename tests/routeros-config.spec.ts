@@ -107,11 +107,12 @@ test("every supported table edit binds exactly one present row and one selected 
       await run("edit_routeros_item", { menu, confirm_target: `${menu} *A`, id: "*A", properties }),
     ).toContain("accepted");
     const path = `/${menu.slice(1).replaceAll("/", " ")}`;
-    const check = `${path} print count-only where .id=*A`;
+    const staged = menu === "/tool/netinstall";
+    const check = `${path} print count-only where .id=*A${staged ? " and disabled=yes" : ""}`;
     expect(command.mock.calls.map(([text]) => text)).toEqual([
       check,
       `${path} set numbers=*A ${expected}`,
-      check,
+      staged ? `${check} and ${expected}` : check,
     ]);
   }
 });

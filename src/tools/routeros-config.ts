@@ -137,8 +137,59 @@ const graphFields = z.object({ "allow-address": graphAddress }).partial();
 const vlanFields = z
   .object({ "vlan-ids": z.union([vlanRanges, z.int().min(1).max(4094)]) })
   .partial();
+const serviceLabel = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/);
+const netinstallRange = z
+  .string()
+  .max(31)
+  .refine((value) => {
+    const range = addressInterval(value, 4);
+    return (
+      range !== null &&
+      (!value.includes("/") ||
+        (z.cidrv4().safeParse(value).success && numeric(value.split("/")[0]) === range.low))
+    );
+  }, "Use a single IPv4 address, an ordered start-end range or a network CIDR.")
+  .describe("Address or IPv4 range for the selected MAC. Use the network address for CIDR.");
+
+const netinstallBoot = z.enum(["none", "reboot", "shutdown"]);
+const netinstallMac = z.string().regex(/^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/);
+function netinstallIp(value: string) {
+  const range = addressInterval(value, 4)!;
+  return range.low === range.high ? value.split(/[-/]/)[0] : value;
+}
+function unicastMac(value: string) {
+  return (Number.parseInt(value.slice(0, 2), 16) & 1) === 0 && value !== "00:00:00:00:00:00";
+}
+
+// Netinstall omits the default state for Etherboot, FlashFig and wait on 7.25.3.
+function matchSettings(check: Cmd, fields: Record<string, string | number | boolean | undefined>) {
+  for (const [field, value] of Object.entries(fields)) {
+    if (value === undefined) continue;
+    check.raw("and");
+    if (field === "allow-etherboot" && value === true) check.raw("allow-etherboot!=no");
+    else if (field === "allow-flashfig" && value === true) check.raw("allow-flashfig!=no");
+    else if (field === "wait" && value === false) check.raw("wait!=yes");
+    else if (field === "extra-packages" && value === "") check.raw("!extra-packages");
+    else if (typeof value === "boolean") check.bool(field, value);
+    else check.set(field, value);
+  }
+}
 const appNetwork = z.enum(["default", "internal", "lan"]);
 const fieldChecks: Readonly<Record<string, z.ZodType>> = {
+  "/tool/netinstall": z
+    .object({
+      "auto-reboot": netinstallBoot,
+      interface: serviceLabel,
+      "ip-range": netinstallRange,
+      "mac-address": netinstallMac.refine(unicastMac, "Use one unicast hardware address."),
+      "extra-packages": z
+        .string()
+        .refine(
+          (value) => value === "" || netinstallExtras.safeParse(value.split(",")).success,
+          "Use a comma-separated list of distinct extra packages.",
+        ),
+    })
+    .partial(),
   "/app": z.object({ network: appNetwork, "network-pvid": numericField(vlanId()) }).partial(),
   "/certificate/scep-server": z.object({ path: z.string().startsWith("/scep/") }).partial(),
   "/ip/proxy/access": z
@@ -722,7 +773,6 @@ const provisionMenus = {
   socks: ["/ip/socks/users", "password"],
   package_source: ["/system/package/local-update/update-package-source", "password"],
 } as const;
-const serviceLabel = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/);
 const serviceHost = z
   .union([z.ipv4(), z.ipv6()])
   .refine(
@@ -741,19 +791,6 @@ const syncPath = z
     return dataPath.safeParse(path).success && !reservedFile.test(path);
   }, "Use a relative data file or directory path. Packages and automatic scripts are excluded.")
   .describe("Relative file or folder, e.g. disk1/reports/ or disk1/stats.txt.");
-const netinstallRange = z
-  .string()
-  .max(31)
-  .refine((value) => {
-    const range = addressInterval(value, 4);
-    return (
-      range !== null &&
-      (!value.includes("/") ||
-        (z.cidrv4().safeParse(value).success && numeric(value.split("/")[0]) === range.low))
-    );
-  }, "Use a single IPv4 address, an ordered start-end range or a network CIDR.")
-  .describe("Address or IPv4 range for the selected MAC. Use the network address for CIDR.");
-
 const appRequest = z.discriminatedUnion("action", [
   z.strictObject({
     action: z.literal("setup"),
@@ -891,7 +928,14 @@ const stageServiceInput = {
         .describe("Remove non-factory branding during installation."),
       comment: z.string().max(512).optional(),
       interface: serviceLabel,
-      mac: z.string().regex(/^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/),
+      mac: netinstallMac,
+      auto_reboot: netinstallBoot
+        .optional()
+        .describe("After a future successful installation. Defaults to none."),
+      install_once: z
+        .boolean()
+        .optional()
+        .describe("Defaults to true. False permits repeated installations when enabled."),
       ip: netinstallRange,
       version: z.string().regex(/^7\.\d{1,3}(?:\.\d{1,3})?(?:(?:beta|rc)\d{1,3})?$/),
     }),
@@ -1108,6 +1152,19 @@ export const routerConfigTools: ToolModule = [
       }
       const path = cli(menu);
       const cmd = new Cmd(`${path} set`).set("numbers", id);
+      const netinstallChange =
+        menu === "/tool/netinstall" &&
+        Object.keys(changes).some((key) => key !== "comment" && key !== "version");
+      if (netinstallChange) {
+        if (
+          changes["apply-default-configuration"] === true &&
+          changes["keep-old-configuration"] !== false
+        )
+          return "Error: Applying defaults requires keep-old-configuration=false.";
+        const range = changes["ip-range"];
+        if (typeof range === "string" && netinstallRange.safeParse(range).success)
+          changes["ip-range"] = netinstallIp(range);
+      }
       const problem = await applyFields(ctx, menu, cmd, spec, changes, unset, id);
       if (problem) return problem;
       if (menu === "/system/logging/action") {
@@ -1133,15 +1190,24 @@ export const routerConfigTools: ToolModule = [
       const appNetworkChange =
         menu === "/app" &&
         Object.keys(changes).some((key) => key === "network" || key.startsWith("network-"));
-      if (appNetworkChange) {
-        const disabled = new Cmd("/app print count-only where")
+      if (appNetworkChange || netinstallChange) {
+        const disabled = new Cmd(`${path} print count-only where`)
           .set(".id", id)
           .raw("and disabled=yes");
         if (
           changes.disabled === false ||
           (await executeMikrotikCommand(disabled.build(), ctx)).trim() !== "1"
         )
-          return "Error: Change app network settings only on a disabled app. Activate separately.";
+          return netinstallChange
+            ? "Error: Edit only a disabled Netinstall rule."
+            : "Error: Change app network settings only on a disabled app. Activate separately.";
+        if (netinstallChange && typeof changes["mac-address"] === "string") {
+          const duplicate = new Cmd("/tool netinstall print count-only where")
+            .set("mac-address", changes["mac-address"])
+            .raw(`and .id!=${quoted(id)}`);
+          if ((await executeMikrotikCommand(duplicate.build(), ctx)).trim() !== "0")
+            return "Error: Duplicate or inaccessible Netinstall target.";
+        }
       } else if (!(await exists(path, id, ctx))) return "Error: Expected a single accessible row.";
       if (menu === "/ip/firewall/address-list" || menu === "/ipv6/firewall/address-list") {
         const error = await listLifetimeError(ctx, path, changes, id);
@@ -1169,16 +1235,15 @@ export const routerConfigTools: ToolModule = [
         return "Error: MQTT broker edit unconfirmed. Check the row before retrying.";
       }
       if (looksLikeError(raw)) return "Error: RouterOS rejected the edit.";
-      if (appNetworkChange) {
-        const check = new Cmd("/app print count-only where").set(".id", id).raw("and disabled=yes");
-        for (const [field, value] of Object.entries(changes)) {
-          check.raw("and");
-          if (typeof value === "boolean") check.bool(field, value);
-          else check.set(field, value);
-        }
+      if (appNetworkChange || netinstallChange) {
+        const check = new Cmd(`${path} print count-only where`)
+          .set(".id", id)
+          .raw("and disabled=yes");
+        matchSettings(check, changes);
+        const label = netinstallChange ? "Netinstall rule" : "app network settings";
         if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
-          return "Error: App network settings unconfirmed. Verify the app before enabling.";
-        return "Disabled app network settings verified.";
+          return `Error: ${label} unconfirmed. Verify the row before enabling.`;
+        return `Edit accepted. Disabled ${label} verified.`;
       }
       if (!(await exists(path, id, ctx)))
         return "Error: Row unavailable after edit. Refresh before retrying.";
@@ -1650,7 +1715,7 @@ export const routerConfigTools: ToolModule = [
     title: "Prepare a disabled service entry for review",
     annotations: DANGEROUS,
     description:
-      "Add one disabled file sync download or upload, TCP or RFC 2217 serial service restricted to one client (ip_port or tcp_port), read-only private SNMPv3 community for one manager, or Netinstall rule bound to an exact interface and MAC. Check the target service, path, authentication and local access policies separately before enabling anything. No synchronization, listener activation, automatic reboot or installation requested.",
+      "Add one disabled file sync download or upload, TCP or RFC 2217 serial service restricted to one client (ip_port or tcp_port), read-only private SNMPv3 community for one manager, or Netinstall rule bound to an exact interface and MAC. Check the target service, path, authentication and local access policies separately before enabling anything. The rule defaults to a single installation with no automatic reboot. Staging does not start synchronization, activate a listener or install anything.",
     inputSchema: stageServiceInput,
     async handler(input, ctx) {
       const { request: r, confirm_menu } = z.object(stageServiceInput).parse(input);
@@ -1793,8 +1858,7 @@ export const routerConfigTools: ToolModule = [
             const keep = r.keep_old_configuration ?? true;
             if (keep && r.apply_default_configuration)
               return "Error: Applying defaults requires keep_old_configuration=false.";
-            if ((Number.parseInt(r.mac.slice(0, 2), 16) & 1) !== 0 || r.mac === "00:00:00:00:00:00")
-              return "Error: Use one unicast hardware address.";
+            if (!unicastMac(r.mac)) return "Error: Use one unicast hardware address.";
             if (r.copy_from) {
               const source = new Cmd("/tool netinstall print count-only where")
                 .set(".id", r.copy_from)
@@ -1804,8 +1868,7 @@ export const routerConfigTools: ToolModule = [
               if ((await executeMikrotikCommand(source.build(), ctx)).trim() !== "1")
                 return "Error: Expected one disabled Netinstall source without scripts or custom packages.";
             }
-            const range = addressInterval(r.ip, 4)!;
-            const ip = range.low === range.high ? r.ip.split(/[-/]/)[0] : r.ip;
+            const ip = netinstallIp(r.ip);
             check.set("mac-address", r.mac);
             if (r.extra_packages)
               verify.raw("and").set("extra-packages", r.extra_packages.join(","));
@@ -1816,8 +1879,8 @@ export const routerConfigTools: ToolModule = [
               .set("version", r.version)
               .opt("extra-packages", r.extra_packages?.join(","))
               .opt("comment", r.comment)
-              .set("auto-reboot", "none")
-              .bool("install-once", true)
+              .set("auto-reboot", r.auto_reboot ?? "none")
+              .bool("install-once", r.install_once ?? true)
               .bool("keep-old-configuration", keep)
               .opt("copy-from", r.copy_from)
               .bool("allow-etherboot", r.allow_etherboot)
@@ -1828,25 +1891,19 @@ export const routerConfigTools: ToolModule = [
                 r.apply_default_configuration ?? (r.copy_from ? false : undefined),
               )
               .bool("remove-branding", r.remove_branding ?? (r.copy_from ? false : undefined));
-            verify
-              .raw("and")
-              .set("interface", r.interface)
-              .raw("and")
-              .set("ip-range", ip)
-              .raw("and")
-              .set("version", r.version)
-              .raw("and auto-reboot=none and install-once=yes and")
-              .bool("keep-old-configuration", keep)
-              .raw("and")
-              .bool("apply-default-configuration", r.apply_default_configuration ?? false)
-              .raw("and")
-              .bool("remove-branding", r.remove_branding ?? false);
-            // RouterOS omits the default values from these three properties.
-            if (r.allow_etherboot !== undefined)
-              verify.raw(r.allow_etherboot ? "and allow-etherboot!=no" : "and allow-etherboot=no");
-            if (r.allow_flashfig !== undefined)
-              verify.raw(r.allow_flashfig ? "and allow-flashfig!=no" : "and allow-flashfig=no");
-            if (r.wait !== undefined) verify.raw(r.wait ? "and wait=yes" : "and wait!=yes");
+            matchSettings(verify, {
+              interface: r.interface,
+              "ip-range": ip,
+              version: r.version,
+              "auto-reboot": r.auto_reboot ?? "none",
+              "install-once": r.install_once ?? true,
+              "keep-old-configuration": keep,
+              "apply-default-configuration": r.apply_default_configuration ?? false,
+              "remove-branding": r.remove_branding ?? false,
+              "allow-etherboot": r.allow_etherboot,
+              "allow-flashfig": r.allow_flashfig,
+              wait: r.wait,
+            });
             break;
           }
         }

@@ -387,7 +387,9 @@ export const rowSetFields: FieldMap = {
     switches: "disabled",
   },
   "/tool/netinstall": {
-    values: "comment version",
+    values: "auto-reboot comment extra-packages interface ip-range mac-address version",
+    switches:
+      "allow-etherboot allow-flashfig apply-default-configuration install-once keep-old-configuration remove-branding wait",
   },
   "/interface/macsec/profile": {
     values: "name ciphers server-priority",
