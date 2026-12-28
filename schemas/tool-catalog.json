@@ -70275,7 +70275,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Edit only the mode, disabled flag or comment of one mount by ID. Review all consumers and any need for restarts first. Does not change source or destination paths or restart a container.",
+      "description": "Edit a mount by stable ID. A change to list, src or dst affects shared consumers and may populate a new source from an image. Review all consumers and any need for restarts. No container is restarted.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -70283,6 +70283,28 @@
           "id": {
             "type": "string",
             "pattern": "^\\*[\\da-fA-F]+$"
+          },
+          "list": {
+            "description": "Destination mount list on current RouterOS",
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[^\\p{Cc}]+$"
+          },
+          "src": {
+            "description": "Dedicated source directory on the router",
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[^\\\\\\p{Cc}]+$"
+          },
+          "dst": {
+            "description": "Destination directory in the container",
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[^\\\\\\p{Cc}]+$"
+          },
+          "confirm_shared_mount": {
+            "description": "Confirm review of the affected mount lists, consumers and data paths before changing list, src or dst.",
+            "type": "boolean"
           },
           "mode": {
             "type": "string",
@@ -71539,7 +71561,12 @@
           "list": {
             "description": "Current CLI mount-list name",
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "pattern": "^[^\\p{Cc}]+$"
+          },
+          "disabled": {
+            "description": "Stage a disabled mount without activating it.",
+            "type": "boolean"
           },
           "name": {
             "description": "Legacy CLI mount name; do not use for current list syntax",
@@ -71553,11 +71580,15 @@
           },
           "src": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "pattern": "^[^\\\\\\p{Cc}]+$",
+            "description": "Dedicated directory on the router. Omitting the path can select the router root."
           },
           "dst": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "pattern": "^[^\\\\\\p{Cc}]+$",
+            "description": "Destination directory in the container"
           },
           "mode": {
             "description": "Mount access mode on supported RouterOS versions. Use ro for read-only access.",

@@ -7,6 +7,28 @@
       "type": "string",
       "pattern": "^\\*[\\da-fA-F]+$"
     },
+    "list": {
+      "description": "Destination mount list on current RouterOS",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\p{Cc}]+$"
+    },
+    "src": {
+      "description": "Dedicated source directory on the router",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\\\\\p{Cc}]+$"
+    },
+    "dst": {
+      "description": "Destination directory in the container",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\\\\\p{Cc}]+$"
+    },
+    "confirm_shared_mount": {
+      "description": "Confirm review of the affected mount lists, consumers and data paths before changing list, src or dst.",
+      "type": "boolean"
+    },
     "mode": {
       "type": "string",
       "enum": ["ro", "rw", "ro,noexec", "rw,noexec"]

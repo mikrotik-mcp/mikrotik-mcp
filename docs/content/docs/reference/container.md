@@ -45,17 +45,21 @@ Read shared version-aware container knowledge: prerequisites, image compatibilit
 
 **Edit a shared container mount** · Risk: **dangerous**
 
-Edit only the mode, disabled flag or comment of one mount by ID. Review all consumers and any need for restarts first. Does not change source or destination paths or restart a container.
+Edit a mount by stable ID. A change to list, src or dst affects shared consumers and may populate a new source from an image. Review all consumers and any need for restarts. No container is restarted.
 
-| Parameter        | Required | Definition                                                                                                                                                                        |
-| ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`             | Yes      | `{"type":"string","pattern":"^\\*[\\da-fA-F]+$"}`                                                                                                                                 |
-| `mode`           | No       | `{"type":"string","enum":["ro","rw","ro,noexec","rw,noexec"]}`                                                                                                                    |
-| `disabled`       | No       | `{"type":"boolean"}`                                                                                                                                                              |
-| `comment`        | No       | `{"type":"string","maxLength":512}`                                                                                                                                               |
-| `unset`          | No       | `{"maxItems":1,"type":"array","items":{"type":"string","const":"comment"}}`                                                                                                       |
-| `confirm_target` | Yes      | Repeat the selected mount ID. `{"type":"string"}`                                                                                                                                 |
-| `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
+| Parameter              | Required | Definition                                                                                                                                                                        |
+| ---------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                   | Yes      | `{"type":"string","pattern":"^\\*[\\da-fA-F]+$"}`                                                                                                                                 |
+| `list`                 | No       | Destination mount list on current RouterOS `{"type":"string","minLength":1,"pattern":"^[^\\p{Cc}]+$"}`                                                                            |
+| `src`                  | No       | Dedicated source directory on the router `{"type":"string","minLength":1,"pattern":"^[^\\\\\\p{Cc}]+$"}`                                                                          |
+| `dst`                  | No       | Destination directory in the container `{"type":"string","minLength":1,"pattern":"^[^\\\\\\p{Cc}]+$"}`                                                                            |
+| `confirm_shared_mount` | No       | Confirm review of the affected mount lists, consumers and data paths before changing list, src or dst. `{"type":"boolean"}`                                                       |
+| `mode`                 | No       | `{"type":"string","enum":["ro","rw","ro,noexec","rw,noexec"]}`                                                                                                                    |
+| `disabled`             | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `comment`              | No       | `{"type":"string","maxLength":512}`                                                                                                                                               |
+| `unset`                | No       | `{"maxItems":1,"type":"array","items":{"type":"string","const":"comment"}}`                                                                                                       |
+| `confirm_target`       | Yes      | Repeat the selected mount ID. `{"type":"string"}`                                                                                                                                 |
+| `reason`               | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## maintain_container
 
@@ -422,14 +426,15 @@ Read mount metadata. Current CLI groups by list; legacy CLI may use name. No app
 
 Add a persistent mount using current list= OR legacy name=, never both. Verify target syntax first. Use appropriate storage; a missing source may be populated from the image. Review consumers; this neither formats storage nor restarts containers.
 
-| Parameter | Required | Definition                                                                                                                                    |
-| --------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `list`    | No       | Current CLI mount-list name `{"type":"string","minLength":1}`                                                                                 |
-| `name`    | No       | Legacy CLI mount name; do not use for current list syntax `{"type":"string","minLength":1}`                                                   |
-| `comment` | No       | Use mcp-migration:<tag> on temporary mounts, VETHs and tmpfs disks for scoped cleanup. `{"type":"string","maxLength":512}`                    |
-| `src`     | Yes      | `{"type":"string","minLength":1}`                                                                                                             |
-| `dst`     | Yes      | `{"type":"string","minLength":1}`                                                                                                             |
-| `mode`    | No       | Mount access mode on supported RouterOS versions. Use ro for read-only access. `{"type":"string","enum":["ro","rw","ro,noexec","rw,noexec"]}` |
+| Parameter  | Required | Definition                                                                                                                                       |
+| ---------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `list`     | No       | Current CLI mount-list name `{"type":"string","minLength":1,"pattern":"^[^\\p{Cc}]+$"}`                                                          |
+| `disabled` | No       | Stage a disabled mount without activating it. `{"type":"boolean"}`                                                                               |
+| `name`     | No       | Legacy CLI mount name; do not use for current list syntax `{"type":"string","minLength":1}`                                                      |
+| `comment`  | No       | Use mcp-migration:<tag> on temporary mounts, VETHs and tmpfs disks for scoped cleanup. `{"type":"string","maxLength":512}`                       |
+| `src`      | Yes      | Dedicated directory on the router. Omitting the path can select the router root. `{"type":"string","minLength":1,"pattern":"^[^\\\\\\p{Cc}]+$"}` |
+| `dst`      | Yes      | Destination directory in the container `{"type":"string","minLength":1,"pattern":"^[^\\\\\\p{Cc}]+$"}`                                           |
+| `mode`     | No       | Mount access mode on supported RouterOS versions. Use ro for read-only access. `{"type":"string","enum":["ro","rw","ro,noexec","rw,noexec"]}`    |
 
 ## remove_container_mount
 

@@ -6,7 +6,12 @@
     "list": {
       "description": "Current CLI mount-list name",
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "pattern": "^[^\\p{Cc}]+$"
+    },
+    "disabled": {
+      "description": "Stage a disabled mount without activating it.",
+      "type": "boolean"
     },
     "name": {
       "description": "Legacy CLI mount name; do not use for current list syntax",
@@ -20,11 +25,15 @@
     },
     "src": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "pattern": "^[^\\\\\\p{Cc}]+$",
+      "description": "Dedicated directory on the router. Omitting the path can select the router root."
     },
     "dst": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "pattern": "^[^\\\\\\p{Cc}]+$",
+      "description": "Destination directory in the container"
     },
     "mode": {
       "description": "Mount access mode on supported RouterOS versions. Use ro for read-only access.",

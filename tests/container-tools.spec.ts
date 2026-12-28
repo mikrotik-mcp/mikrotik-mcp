@@ -235,8 +235,10 @@ describe("container input validation and current/legacy command fields", () => {
         comment: "mcp-migration:batch1",
       }),
     ).toContain("verified");
-    expect(calls()[0]).toContain("list=helper src=/disk1/data dst=/tmp");
-    expect(calls()[2]).toBe(`${calls()[0]} comment=mcp-migration:batch1`);
+    expect(calls()[0]).toBe("/container mounts print count-only where list=helper dst=/tmp");
+    expect(calls()[2]).toBe(
+      "/container mounts print count-only where list=helper src=/disk1/data dst=/tmp comment=mcp-migration:batch1",
+    );
   });
   test("a read-only mount's mode is verified after writing and excluded from the duplicate guard", async () => {
     exec.mockResolvedValueOnce("0").mockResolvedValueOnce("").mockResolvedValueOnce("0");
@@ -249,7 +251,7 @@ describe("container input validation and current/legacy command fields", () => {
       }),
     ).toContain("UNVERIFIED");
     expect(calls()).toEqual([
-      "/container mounts print count-only where list=certs src=/usb1/certs dst=/run/certs",
+      "/container mounts print count-only where list=certs dst=/run/certs",
       "/container mounts add list=certs src=usb1/certs dst=/run/certs mode=ro",
       "/container mounts print count-only where list=certs src=/usb1/certs dst=/run/certs mode=ro",
     ]);
@@ -529,6 +531,56 @@ test("container maintenance refuses overwrite, unknown state and stale approval"
   exec.mockResolvedValueOnce("1\n*A").mockResolvedValueOnce("unknown");
   await expect(run("maintain_container", input)).rejects.toThrow(/not confirmed/);
   expect(calls().some((s) => s.startsWith("/container save"))).toBe(false);
+});
+
+test("mount path changes require explicit review and verify the exact saved paths", async () => {
+  const input = {
+    id: "*A",
+    confirm_target: "*A",
+    list: "data",
+    src: "disk1/app data/",
+    dst: "tmp/app/",
+    disabled: true,
+  };
+  expect(await run("update_container_mount", input)).toContain("confirm_shared_mount");
+  expect(exec).not.toHaveBeenCalled();
+  exec.mockResolvedValueOnce("1\n*A").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(await run("update_container_mount", { ...input, confirm_shared_mount: true })).toContain(
+    "verified",
+  );
+  expect(calls()[1]).toBe(
+    '/container mounts set numbers=*A list=data src="disk1/app data/" dst=tmp/app/ disabled=yes',
+  );
+  expect(calls()[2]).toBe(
+    '/container mounts print count-only where .id=*A and list=data and src="/disk1/app data" and dst=/tmp/app and disabled=yes',
+  );
+});
+test("mount writes reject root, traversal and ambiguous data paths before I/O", async () => {
+  for (const field of ["src", "dst"])
+    for (const path of ["/", "///", "a/../b", "./x", "a\\b", "abc\nx"]) {
+      await expect(
+        run("add_container_mount", { list: "tmp", src: "disk/data", dst: "/tmp", [field]: path }),
+      ).rejects.toThrow();
+      await expect(
+        run("update_container_mount", {
+          id: "*A",
+          confirm_target: "*A",
+          confirm_shared_mount: true,
+          [field]: path,
+        }),
+      ).rejects.toThrow();
+    }
+  expect(exec).not.toHaveBeenCalled();
+});
+test("mount creation checks destination uniqueness and verifies the explicit disabled flag", async () => {
+  const input = { list: "shared", src: "disk1/src", dst: "tmp/", disabled: true };
+  exec.mockResolvedValueOnce("1");
+  await expect(run("add_container_mount", input)).rejects.toThrow("exists");
+  expect(calls()).toEqual(["/container mounts print count-only where list=shared dst=/tmp"]);
+  exec.mockResolvedValueOnce("0").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(await run("add_container_mount", input)).toContain("verified");
+  expect(calls()[2]).toContain("disabled=yes");
+  expect(calls()[3]).toContain("src=/disk1/src dst=/tmp disabled=yes");
 });
 
 test("mount edits check the exact ID, preserve unset fields and verify each change", async () => {

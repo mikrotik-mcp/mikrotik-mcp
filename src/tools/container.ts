@@ -36,6 +36,14 @@ function mountPath(path: string) {
 }
 
 const textValue = z.string().trim().min(1);
+const mountDirectory = textValue
+  .regex(/^[^\\\p{Cc}]+$/u)
+  .refine(
+    (path) =>
+      mountPath(path) !== "/" && !path.split("/").some((part) => part === "." || part === ".."),
+    "Use a dedicated directory without dot segments or root access.",
+  );
+const mountList = textValue.regex(/^[^\p{Cc}]+$/u);
 const IDENTITY = {
   id: z
     .string()
@@ -235,9 +243,18 @@ const deviceTools: ToolModule = [
     title: "Edit a shared container mount",
     annotations: DANGEROUS,
     description:
-      "Edit only the mode, disabled flag or comment of one mount by ID. Review all consumers and any need for restarts first. Does not change source or destination paths or restart a container.",
+      "Edit a mount by stable ID. A change to list, src or dst affects shared consumers and may populate a new source from an image. Review all consumers and any need for restarts. No container is restarted.",
     inputSchema: {
       id: IDENTITY.id.unwrap(),
+      list: mountList.optional().describe("Destination mount list on current RouterOS"),
+      src: mountDirectory.optional().describe("Dedicated source directory on the router"),
+      dst: mountDirectory.optional().describe("Destination directory in the container"),
+      confirm_shared_mount: z
+        .boolean()
+        .optional()
+        .describe(
+          "Confirm review of the affected mount lists, consumers and data paths before changing list, src or dst.",
+        ),
       mode: z.enum(["ro", "rw", "ro,noexec", "rw,noexec"]).optional(),
       disabled: z.boolean().optional(),
       comment: z.string().max(512).optional(),
@@ -248,7 +265,16 @@ const deviceTools: ToolModule = [
       if (a.id !== a.confirm_target) return "Error: Confirm the exact mount.";
       if (a.comment !== undefined && a.unset?.length)
         return "Error: Cannot set and clear the comment.";
-      if (!a.mode && a.disabled === undefined && a.comment === undefined && !a.unset?.length)
+      const changesPath = a.list || a.src || a.dst;
+      if (changesPath && !a.confirm_shared_mount)
+        return "Error: Review shared consumers and set confirm_shared_mount=true.";
+      if (
+        !changesPath &&
+        !a.mode &&
+        a.disabled === undefined &&
+        a.comment === undefined &&
+        !a.unset?.length
+      )
         return "Error: No changes requested.";
       const id = await resolveContainerItem("/container mounts", { ".id": a.id }, ctx);
       const cmd = new Cmd("/container mounts set")
@@ -257,6 +283,12 @@ const deviceTools: ToolModule = [
         .opt("comment", a.comment)
         .unset(a.unset);
       const check = new Cmd("/container mounts print count-only where").set(".id", id);
+      for (const key of ["list", "src", "dst"] as const) {
+        const value = a[key];
+        if (value === undefined) continue;
+        cmd.set(key, value);
+        check.raw("and").set(key, key === "list" ? value : mountPath(value));
+      }
       if (a.disabled !== undefined) {
         cmd.bool("disabled", a.disabled);
         check.raw("and").bool("disabled", a.disabled);
@@ -896,7 +928,8 @@ const deviceTools: ToolModule = [
     description:
       "Add a persistent mount using current list= OR legacy name=, never both. Verify target syntax first. Use appropriate storage; a missing source may be populated from the image. Review consumers; this neither formats storage nor restarts containers.",
     inputSchema: {
-      list: textValue.optional().describe("Current CLI mount-list name"),
+      list: mountList.optional().describe("Current CLI mount-list name"),
+      disabled: z.boolean().optional().describe("Stage a disabled mount without activating it."),
       name: textValue
         .optional()
         .describe("Legacy CLI mount name; do not use for current list syntax"),
@@ -907,8 +940,10 @@ const deviceTools: ToolModule = [
         .describe(
           "Use mcp-migration:<tag> on temporary mounts, VETHs and tmpfs disks for scoped cleanup.",
         ),
-      src: textValue,
-      dst: textValue,
+      src: mountDirectory.describe(
+        "Dedicated directory on the router. Omitting the path can select the router root.",
+      ),
+      dst: mountDirectory.describe("Destination directory in the container"),
       mode: z
         .enum(["ro", "rw", "ro,noexec", "rw,noexec"])
         .optional()
@@ -923,10 +958,11 @@ const deviceTools: ToolModule = [
         .set("dst", a.list ? mountPath(a.dst) : a.dst)
         .build()
         .trim();
-      const count = await containerRead(
-        `/container mounts print count-only where ${selector}`,
-        ctx,
-      );
+      // Named mount lists reject duplicate destinations even when sources differ.
+      const unique = a.list
+        ? new Cmd("").set("list", a.list).set("dst", mountPath(a.dst)).build().trim()
+        : selector;
+      const count = await containerRead(`/container mounts print count-only where ${unique}`, ctx);
       if (count.trim() !== "0")
         throw new Error("Mount exists or uniqueness is unknown; no mutation performed.");
       await containerWrite(
@@ -936,6 +972,7 @@ const deviceTools: ToolModule = [
           .set("src", a.src)
           .set("dst", a.dst)
           .opt("mode", a.mode)
+          .bool("disabled", a.disabled)
           .opt("comment", a.comment)
           .build(),
         ctx,
@@ -943,6 +980,7 @@ const deviceTools: ToolModule = [
       const countAfter = await containerReadBack(
         new Cmd(`/container mounts print count-only where ${selector}`)
           .opt("mode", a.mode)
+          .bool("disabled", a.disabled)
           .opt("comment", a.comment)
           .build(),
         ctx,
