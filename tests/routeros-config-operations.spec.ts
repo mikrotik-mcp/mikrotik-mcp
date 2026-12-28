@@ -1139,6 +1139,115 @@ test("CRL copies require a source and never downgrade HTTPS on HTTP-only RouterO
   }
 });
 
+test("Netinstall requires reviewed local files and checks all names on the created disabled ID", async () => {
+  const menu = "/tool/netinstall";
+  const stage = (patch: Record<string, unknown>) =>
+    run("stage_routeros_service", {
+      confirm_menu: menu,
+      request: {
+        menu,
+        interface: "ether2",
+        version: "7.26rc4",
+        ip: "192.0.2.1",
+        mac: "02:00:00:00:00:01",
+        script_file: "default.rsc",
+        mode_file: "mode.rsc",
+        branding_and_custom_packages: ["brand.dpk", "extra.npk"],
+        keep_old_configuration: false,
+        confirm_files: true,
+        ...patch,
+      },
+    });
+  for (const patch of [
+    { script_file: "../invalid.rsc" },
+    { mode_file: "flash/lab.auto.rsc" },
+    { branding_and_custom_packages: ["a.npk", "a.npk"] },
+    { branding_and_custom_packages: ["a.rsc"] },
+  ])
+    await expect(stage(patch)).rejects.toThrow();
+  for (const patch of [
+    { confirm_files: undefined },
+    { keep_old_configuration: true },
+    { apply_default_configuration: true },
+  ])
+    expect(await stage(patch)).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await stage({})).toContain("nonempty");
+  expect(command.mock.calls[0][0]).toBe(
+    "/file print count-only where name=default.rsc and type!=directory and type!=disk and size>0",
+  );
+  command
+    .mockReset()
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1");
+  expect(await stage({})).toContain("verified");
+  expect(command.mock.calls[4][0]).toContain("mac-address=02:00:00:00:00:01");
+  expect(command.mock.calls[5][0]).toContain(
+    "/tool netinstall add disabled=yes script-file=default.rsc mode-file=mode.rsc branding-and-custom-packages=brand.dpk,extra.npk",
+  );
+  expect(command.mock.calls[6][0]).toContain(
+    "disabled=yes and script-file=default.rsc and mode-file=mode.rsc and branding-and-custom-packages=brand.dpk,extra.npk",
+  );
+  expect(command.mock.calls[6][0]).toContain("and .id=*F");
+  const data = JSON.parse(
+    (await run("describe_routeros_fields", { menu, operation: "add" })) as string,
+  );
+  for (const name of ["mode-file", "script-file", "branding-and-custom-packages"])
+    expect(data.fields).toContainEqual(
+      expect.objectContaining({ name, input_key: `request.${name.replaceAll("-", "_")}` }),
+    );
+});
+
+test("Netinstall edits validate disabled rules, clear files as absent and cannot activate a row", async () => {
+  const menu = "/tool/netinstall";
+  const edit = (properties: Record<string, unknown>, confirm_files?: boolean) =>
+    run("edit_routeros_item", {
+      menu,
+      properties,
+      confirm_files,
+      id: "*F",
+      confirm_target: `${menu} *F`,
+    });
+  for (const props of [
+    { disabled: false },
+    { version: "latest" },
+    { "mode-file": "../x.rsc" },
+    { "branding-and-custom-packages": "a.dpk,../x.npk" },
+    { "script-file": "x.rsc" },
+    {
+      "script-file": "x.rsc",
+      "keep-old-configuration": false,
+      "apply-default-configuration": true,
+    },
+  ])
+    expect(await edit(props, true)).toContain("Error:");
+  const files = { "script-file": "flash/test.rsc", "keep-old-configuration": false };
+  expect(await edit(files)).toContain("confirm_files");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
+  expect(await edit(files, true)).toContain("disabled");
+  expect(command.mock.calls[1][0]).toContain("disabled=yes and apply-default-configuration=no");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("0");
+  expect(
+    await edit({ "script-file": "", "mode-file": "", "branding-and-custom-packages": "" }),
+  ).toContain("unconfirmed");
+  expect(command.mock.calls[4][0]).toContain(
+    "and disabled=yes and !script-file and !mode-file and !branding-and-custom-packages",
+  );
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(await edit({ disabled: true })).toContain("verified");
+  expect(command.mock.calls[6][0]).toBe("/tool netinstall set numbers=*F disabled=yes");
+  expect(command.mock.calls[7][0]).toBe(
+    "/tool netinstall print count-only where .id=*F and disabled=yes",
+  );
+});
+
 test("Netinstall copies a disabled, script-free rule and verifies sparse BOOTP defaults", async () => {
   const menu = "/tool/netinstall";
   const request = {

@@ -12071,11 +12071,16 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Edit only selected properties of one row in a supported menu. Use cmr_actions alone for script or HTTPS webhook changes on a disabled CMR alert. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys, Wi-Fi multi-passphrases, User Manager routers, static RoMON ports or RIP templates without a key chain. RIP template passwords travel unencrypted. Use secret alone for a disconnected TLS MQTT broker with auto-connect=no and a username, a non-default APN with PAP or CHAP and a username, or a non-default HotSpot profile with MAC login and mac-as-username. Supply secret alone for an NTP key, L2TP secret or local package source. These changes apply immediately. For disabled L2TP, SSTP or legacy PPTP clients with usernames, omit properties and supply ppp_password or (L2TP only) ipsec_secret. Keep L2TP IPsec on and FastPath off. Require both SSTP certificate checks. For disabled private read-only SNMPv3 rows supply authentication_password, encryption_password and both protocols in properties. You may include name, security=private and write-access=false. Use socks5_password separately on a disabled SOCKSify service with a username. Change RIP chain, key-id (0 to 254) or Wi-Fi passphrase group on disabled rows only. Enable separately. For non-default legacy wireless security profiles in dynamic-keys mode or shared CAPsMAN security or configuration profiles already set to WPA2-PSK, send wifi_passphrase alone. All users of that profile may disconnect. For Wi-Fi interface rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept (authentication=true on legacy wireless). For PPP dialing or credentials, L2TP Ethernet secrets and OSPF keys, select a disabled interface and supply disabled=true. For disabled remote serial rows supply port with channel, or protocol, ip-port, local-address and remote-addresses together. Use one peer (host@port for tcp-client). Only an empty log-file is supported. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason.",
+      "description": "Edit only selected properties of one row in a supported menu. On disabled Netinstall rules use reviewed .rsc files or comma-separated .dpk/.npk paths with confirm_files=true. Set keep-old-configuration=false with scripts. Use an empty string to clear a file field. To disable a rule, send disabled=true alone. Use cmr_actions alone for script or HTTPS webhook changes on a disabled CMR alert. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys, Wi-Fi multi-passphrases, User Manager routers, static RoMON ports or RIP templates without a key chain. RIP template passwords travel unencrypted. Use secret alone for a disconnected TLS MQTT broker with auto-connect=no and a username, a non-default APN with PAP or CHAP and a username, or a non-default HotSpot profile with MAC login and mac-as-username. Supply secret alone for an NTP key, L2TP secret or local package source. These changes apply immediately. For disabled L2TP, SSTP or legacy PPTP clients with usernames, omit properties and supply ppp_password or (L2TP only) ipsec_secret. Keep L2TP IPsec on and FastPath off. Require both SSTP certificate checks. For disabled private read-only SNMPv3 rows supply authentication_password, encryption_password and both protocols in properties. You may include name, security=private and write-access=false. Use socks5_password separately on a disabled SOCKSify service with a username. Change RIP chain, key-id (0 to 254) or Wi-Fi passphrase group on disabled rows only. Enable separately. For non-default legacy wireless security profiles in dynamic-keys mode or shared CAPsMAN security or configuration profiles already set to WPA2-PSK, send wifi_passphrase alone. All users of that profile may disconnect. For Wi-Fi interface rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept (authentication=true on legacy wireless). For PPP dialing or credentials, L2TP Ethernet secrets and OSPF keys, select a disabled interface and supply disabled=true. For disabled remote serial rows supply port with channel, or protocol, ip-port, local-address and remote-addresses together. Use one peer (host@port for tcp-client). Only an empty log-file is supported. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "confirm_files": {
+            "description": "Confirm review of every referenced Netinstall file and its source. Verify contents again before enabling. Only file names and presence are checked.",
+            "type": "boolean",
+            "const": true
+          },
           "cmr_actions": {
             "description": "Only for /cmr/alert. Add with name and disabled=true, or edit actions alone on a disabled row. Each supplied group replaces its settings. Use null to clear a group. Copies clear both groups unless supplied.",
             "type": "object",
@@ -13801,6 +13806,58 @@
                   "version": {
                     "type": "string",
                     "pattern": "^7\\.\\d{1,3}(?:\\.\\d{1,3})?(?:(?:beta|rc)\\d{1,3})?$"
+                  },
+                  "confirm_files": {
+                    "description": "Confirm review of every referenced Netinstall file and its source. Verify contents again before enabling. Only file names and presence are checked.",
+                    "type": "boolean",
+                    "const": true
+                  },
+                  "script_file": {
+                    "description": "Existing custom default script reused after resets. Requires keep_old_configuration=false and no default configuration.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 240,
+                    "allOf": [
+                      {
+                        "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"
+                      },
+                      {
+                        "pattern": "\\.rsc$"
+                      }
+                    ]
+                  },
+                  "mode_file": {
+                    "description": "Existing first-boot script. May change device mode and cause a reboot. Requires keep_old_configuration=false.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 240,
+                    "allOf": [
+                      {
+                        "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"
+                      },
+                      {
+                        "pattern": "\\.rsc$"
+                      }
+                    ]
+                  },
+                  "branding_and_custom_packages": {
+                    "description": "Existing .dpk or .npk files on the server.",
+                    "minItems": 1,
+                    "maxItems": 32,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 240,
+                      "allOf": [
+                        {
+                          "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"
+                        },
+                        {
+                          "pattern": "\\.(?:dpk|npk)$"
+                        }
+                      ]
+                    }
                   }
                 },
                 "required": ["menu", "interface", "mac", "ip", "version"],
@@ -61112,7 +61169,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Download selected Netinstall packages to cache for an architecture (omit version to use the update channel unless using copy_from with a verified cache ID), request installation on one verified Netinstall client without automatic reboot, or request a local downgrade and reboot using verified uploaded packages. Installation can erase the target. Require explicit physical recovery and backups for installation or downgrade. Confirm the selected device and target version. A timeout or reboot prompt does not prove success.",
+      "description": "Download selected Netinstall packages to cache for an architecture (omit version to use the update channel unless using copy_from with a verified cache ID), request installation on one verified Netinstall client with no automatic reboot by default, or request a local downgrade and reboot using verified uploaded packages. Installation can erase the target. Require explicit physical recovery and backups for installation or downgrade. Confirm the selected device and target version. A timeout or reboot prompt does not prove success.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -61194,6 +61251,11 @@
                   "action": {
                     "type": "string",
                     "const": "install"
+                  },
+                  "auto_reboot": {
+                    "description": "After successful installation. Defaults to none. Explicit reboot or shutdown requires matching confirmation.",
+                    "type": "string",
+                    "enum": ["none", "reboot", "shutdown"]
                   },
                   "extra_packages": {
                     "description": "Additional packages supported by the target architecture. RouterOS is implicit.",
@@ -61301,7 +61363,7 @@
           },
           "confirm_target": {
             "type": "string",
-            "description": "Repeat action and version (latest for cache without version), then architecture for cache, ID and MAC for install, or reboot for downgrade. For cache and install append any selected package names joined by commas in input order. For a cache copy append copy-from=*ID as a final part. Separate parts with spaces."
+            "description": "Repeat action and version (latest for cache without version), then architecture for cache, ID and MAC for install, or reboot for downgrade. For cache and install append any selected package names joined by commas in input order. For a cache copy append copy-from=*ID as a final part. For install with reboot or shutdown append auto-reboot=reboot or auto-reboot=shutdown. Separate parts with spaces."
           },
           "reason": {
             "type": "string",

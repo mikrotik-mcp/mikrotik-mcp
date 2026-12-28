@@ -174,7 +174,7 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/system/script/environment/set": "numbers value",
   "/certificate/crl/set": "numbers url",
   "/ip/ssh/known-hosts/add": "host key comment",
-  "/tool/netinstall/devices/install": "numbers version extra-packages",
+  "/tool/netinstall/devices/install": "numbers version extra-packages auto-reboot",
   "/user-manager/user/add-batch-users":
     "username-prefix number-of-users username-length username-characters password-length password-characters profile group caller-id shared-users comment disabled",
   "/user-manager/user/generate-voucher": "numbers voucher-template",

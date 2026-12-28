@@ -13,7 +13,7 @@ import { inspectArguments } from "./_checked-write";
 import { checkUpdates, ignoreMissingDescription } from "./_update-check";
 import { terse, tersePrint } from "./_terse";
 import { z } from "zod";
-import { netinstallExtras, netinstallCachePackages } from "../core/schema";
+import { netinstallExtras, netinstallCachePackages, netinstallBoot } from "../core/schema";
 import { redactSecrets } from "../utils";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE, READ, defineTool, DANGEROUS } from "../core/registry";
@@ -777,7 +777,7 @@ export const systemTools: ToolModule = [
     title: "Review a downgrade, Netinstall cache or selected installation",
     annotations: DANGEROUS,
     description:
-      "Download selected Netinstall packages to cache for an architecture (omit version to use the update channel unless using copy_from with a verified cache ID), request installation on one verified Netinstall client without automatic reboot, or request a local downgrade and reboot using verified uploaded packages. Installation can erase the target. Require explicit physical recovery and backups for installation or downgrade. Confirm the selected device and target version. A timeout or reboot prompt does not prove success.",
+      "Download selected Netinstall packages to cache for an architecture (omit version to use the update channel unless using copy_from with a verified cache ID), request installation on one verified Netinstall client with no automatic reboot by default, or request a local downgrade and reboot using verified uploaded packages. Installation can erase the target. Require explicit physical recovery and backups for installation or downgrade. Confirm the selected device and target version. A timeout or reboot prompt does not prove success.",
     inputSchema: {
       version: z
         .string()
@@ -801,6 +801,11 @@ export const systemTools: ToolModule = [
         }),
         z.strictObject({
           action: z.literal("install"),
+          auto_reboot: netinstallBoot
+            .optional()
+            .describe(
+              "After successful installation. Defaults to none. Explicit reboot or shutdown requires matching confirmation.",
+            ),
           extra_packages: netinstallExtras,
           id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
           mac: z.string().regex(/^(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$/),
@@ -822,7 +827,7 @@ export const systemTools: ToolModule = [
       confirm_target: z
         .string()
         .describe(
-          "Repeat action and version (latest for cache without version), then architecture for cache, ID and MAC for install, or reboot for downgrade. For cache and install append any selected package names joined by commas in input order. For a cache copy append copy-from=*ID as a final part. Separate parts with spaces.",
+          "Repeat action and version (latest for cache without version), then architecture for cache, ID and MAC for install, or reboot for downgrade. For cache and install append any selected package names joined by commas in input order. For a cache copy append copy-from=*ID as a final part. For install with reboot or shutdown append auto-reboot=reboot or auto-reboot=shutdown. Separate parts with spaces.",
         ),
     },
     async handler(a, ctx) {
@@ -841,6 +846,9 @@ export const systemTools: ToolModule = [
         r.action === "cache" ? r.arch : r.action === "install" ? `${r.id} ${r.mac}` : "reboot",
         ...(packages ? [packages] : []),
         ...(source ? [`copy-from=${source}`] : []),
+        ...(r.action === "install" && r.auto_reboot && r.auto_reboot !== "none"
+          ? [`auto-reboot=${r.auto_reboot}`]
+          : []),
       ].join(" ");
       if (a.confirm_target !== target) return "Error: Confirm the exact installation target.";
       let cmd: Cmd;
@@ -874,7 +882,7 @@ export const systemTools: ToolModule = [
           .set("numbers", r.id)
           .set("version", a.version!)
           .opt("extra-packages", packages)
-          .set("auto-reboot", "none");
+          .set("auto-reboot", r.auto_reboot ?? "none");
       } else {
         if (!r.backup_verified || !r.physical_recovery || !r.confirm_reboot)
           return "Error: Verify backups, recovery and reboot.";

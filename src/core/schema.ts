@@ -64,6 +64,7 @@ export const packetPriority = z.union([
   z.enum(["from-dscp", "from-ingress", "from-dscp-high-3-bits"]),
 ]);
 
+export const netinstallBoot = z.enum(["none", "reboot", "shutdown"]);
 const netinstallExtra = z.enum([
   "container",
   "dude",

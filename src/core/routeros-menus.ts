@@ -2046,7 +2046,7 @@ export const nestedAddFields: Readonly<
   },
   "/tool/netinstall": {
     values:
-      "interface mac-address ip-range version extra-packages comment place-before copy-from allow-etherboot allow-flashfig wait keep-old-configuration apply-default-configuration remove-branding auto-reboot install-once",
+      "interface mac-address ip-range version extra-packages comment place-before copy-from allow-etherboot allow-flashfig wait keep-old-configuration apply-default-configuration remove-branding auto-reboot install-once script-file mode-file branding-and-custom-packages",
     aliases: { "mac-address": "mac", "ip-range": "ip" },
   },
 };

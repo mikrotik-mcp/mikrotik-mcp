@@ -315,7 +315,35 @@ test("install requires the explicit version, exact packages and recovery consent
   );
 });
 
-test("Netinstall cache does not install and installation never enables auto-reboot", async () => {
+test.each(["reboot", "shutdown"])(
+  "Netinstall binds %s to the reviewed client and packages",
+  async (auto_reboot) => {
+    const tool = "request_routeros_installation";
+    const request = {
+      action: "install",
+      id: "*A",
+      mac: "02:11:22:33:44:55",
+      extra_packages: ["ups"],
+      backup_verified: true,
+      physical_recovery: true,
+      confirm_erase: true,
+      auto_reboot,
+    };
+    const target = "install 7.25.3 *A 02:11:22:33:44:55 ups";
+    const input = { request, version: "7.25.3", confirm_target: target };
+    expect(await run(tool, input)).toContain("Confirm");
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("");
+    expect(
+      await run(tool, { ...input, confirm_target: `${target} auto-reboot=${auto_reboot}` }),
+    ).toContain("sent");
+    expect(command.mock.calls[1]?.[0]).toBe(
+      `/tool netinstall devices install numbers=*A version=7.25.3 extra-packages=ups auto-reboot=${auto_reboot}`,
+    );
+  },
+);
+
+test("Netinstall cache does not install and installation defaults to no automatic reboot", async () => {
   const input = {
     version: "7.25.3",
     request: { action: "cache", arch: "arm64" },

@@ -3,6 +3,11 @@
   "title": "edit_routeros_item",
   "type": "object",
   "properties": {
+    "confirm_files": {
+      "description": "Confirm review of every referenced Netinstall file and its source. Verify contents again before enabling. Only file names and presence are checked.",
+      "type": "boolean",
+      "const": true
+    },
     "cmr_actions": {
       "description": "Only for /cmr/alert. Add with name and disabled=true, or edit actions alone on a disabled row. Each supplied group replaces its settings. Use null to clear a group. Copies clear both groups unless supplied.",
       "type": "object",

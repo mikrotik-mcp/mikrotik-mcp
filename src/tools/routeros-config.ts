@@ -55,6 +55,7 @@ import {
   mqttScriptLimit,
   ntpKeyReference,
   netinstallExtras,
+  netinstallBoot,
   portNumber,
   zerotierHintFields,
 } from "../core/schema";
@@ -229,7 +230,42 @@ const netinstallRange = z
   }, "Use a single IPv4 address, an ordered start-end range or a network CIDR.")
   .describe("Address or IPv4 range for the selected MAC. Use the network address for CIDR.");
 
-const netinstallBoot = z.enum(["none", "reboot", "shutdown"]);
+const netinstallVersion = z.string().regex(/^7\.\d{1,3}(?:\.\d{1,3})?(?:(?:beta|rc)\d{1,3})?$/);
+const netinstallScript = dataPath.regex(/\.rsc$/i).refine((name) => !reservedFile.test(name));
+const netinstallPackages = z
+  .array(dataPath.regex(/\.(?:dpk|npk)$/i))
+  .min(1)
+  .max(32)
+  .refine((files) => new Set(files).size === files.length, "Use distinct package paths.");
+const confirmFiles = z
+  .literal(true)
+  .optional()
+  .describe(
+    "Confirm review of every referenced Netinstall file and its source. Verify contents again before enabling. Only file names and presence are checked.",
+  );
+async function netinstallFileError(
+  ctx: ToolContext,
+  confirmed: boolean | undefined,
+  fields: Record<string, unknown>,
+) {
+  const script = fields["script-file"],
+    mode = fields["mode-file"],
+    packages = fields["branding-and-custom-packages"];
+  if (!script && !mode && !packages) return;
+  if (!confirmed) return "Error: Review Netinstall files and supply confirm_files=true.";
+  if ((script || mode) && fields["keep-old-configuration"] !== false)
+    return "Error: Netinstall scripts require keep-old-configuration=false.";
+  if (script && fields["apply-default-configuration"] === true)
+    return "Error: Choose either script-file or apply-default-configuration.";
+  for (const name of [script, mode, ...(typeof packages === "string" ? packages.split(",") : [])]) {
+    if (typeof name !== "string" || !name) continue;
+    const check = new Cmd("/file print count-only where")
+      .set("name", name)
+      .raw("and type!=directory and type!=disk and size>0");
+    if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "1")
+      return "Error: Expected existing, nonempty Netinstall files.";
+  }
+}
 const netinstallMac = z.string().regex(/^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/);
 function netinstallIp(value: string) {
   const range = addressInterval(value, 4)!;
@@ -247,7 +283,11 @@ function matchSettings(check: Cmd, fields: Record<string, string | number | bool
     if (field === "allow-etherboot" && value === true) check.raw("allow-etherboot!=no");
     else if (field === "allow-flashfig" && value === true) check.raw("allow-flashfig!=no");
     else if (field === "wait" && value === false) check.raw("wait!=yes");
-    else if (field === "extra-packages" && value === "") check.raw("!extra-packages");
+    else if (
+      value === "" &&
+      ["extra-packages", "script-file", "mode-file", "branding-and-custom-packages"].includes(field)
+    )
+      check.switch(field, false);
     // A LoRa server with certificate=none omits the certificate field on 7.25.3.
     else if (field === "certificate" && value === "none")
       check.raw("(!certificate or certificate=none)");
@@ -335,6 +375,15 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
   "/tool/netinstall": z
     .object({
       "auto-reboot": netinstallBoot,
+      version: netinstallVersion,
+      "script-file": netinstallScript.or(z.literal("")),
+      "mode-file": netinstallScript.or(z.literal("")),
+      "branding-and-custom-packages": z
+        .string()
+        .refine(
+          (value) => !value || netinstallPackages.safeParse(value.split(",")).success,
+          "Use distinct comma-separated .dpk or .npk file paths.",
+        ),
       interface: serviceLabel,
       "ip-range": netinstallRange,
       "mac-address": netinstallMac.refine(unicastMac, "Use one unicast hardware address."),
@@ -945,6 +994,7 @@ const editCredentialInputs = {
     ),
 };
 const rowInput = {
+  confirm_files: confirmFiles,
   cmr_actions: cmrActions,
   ...editCredentialInputs,
   menu: menuOf(rowEditFields),
@@ -1696,7 +1746,21 @@ const stageServiceInput = {
         .optional()
         .describe("Defaults to true. False permits repeated installations when enabled."),
       ip: netinstallRange,
-      version: z.string().regex(/^7\.\d{1,3}(?:\.\d{1,3})?(?:(?:beta|rc)\d{1,3})?$/),
+      version: netinstallVersion,
+      confirm_files: confirmFiles,
+      script_file: netinstallScript
+        .optional()
+        .describe(
+          "Existing custom default script reused after resets. Requires keep_old_configuration=false and no default configuration.",
+        ),
+      mode_file: netinstallScript
+        .optional()
+        .describe(
+          "Existing first-boot script. May change device mode and cause a reboot. Requires keep_old_configuration=false.",
+        ),
+      branding_and_custom_packages: netinstallPackages
+        .optional()
+        .describe("Existing .dpk or .npk files on the server."),
     }),
   ]),
   confirm_menu: z.string(),
@@ -2028,7 +2092,7 @@ export const routerConfigTools: ToolModule = [
     title: "Edit one existing RouterOS configuration row",
     annotations: DANGEROUS,
     description:
-      "Edit only selected properties of one row in a supported menu. Use cmr_actions alone for script or HTTPS webhook changes on a disabled CMR alert. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys, Wi-Fi multi-passphrases, User Manager routers, static RoMON ports or RIP templates without a key chain. RIP template passwords travel unencrypted. Use secret alone for a disconnected TLS MQTT broker with auto-connect=no and a username, a non-default APN with PAP or CHAP and a username, or a non-default HotSpot profile with MAC login and mac-as-username. Supply secret alone for an NTP key, L2TP secret or local package source. These changes apply immediately. For disabled L2TP, SSTP or legacy PPTP clients with usernames, omit properties and supply ppp_password or (L2TP only) ipsec_secret. Keep L2TP IPsec on and FastPath off. Require both SSTP certificate checks. For disabled private read-only SNMPv3 rows supply authentication_password, encryption_password and both protocols in properties. You may include name, security=private and write-access=false. Use socks5_password separately on a disabled SOCKSify service with a username. Change RIP chain, key-id (0 to 254) or Wi-Fi passphrase group on disabled rows only. Enable separately. For non-default legacy wireless security profiles in dynamic-keys mode or shared CAPsMAN security or configuration profiles already set to WPA2-PSK, send wifi_passphrase alone. All users of that profile may disconnect. For Wi-Fi interface rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept (authentication=true on legacy wireless). For PPP dialing or credentials, L2TP Ethernet secrets and OSPF keys, select a disabled interface and supply disabled=true. For disabled remote serial rows supply port with channel, or protocol, ip-port, local-address and remote-addresses together. Use one peer (host@port for tcp-client). Only an empty log-file is supported. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason.",
+      "Edit only selected properties of one row in a supported menu. On disabled Netinstall rules use reviewed .rsc files or comma-separated .dpk/.npk paths with confirm_files=true. Set keep-old-configuration=false with scripts. Use an empty string to clear a file field. To disable a rule, send disabled=true alone. Use cmr_actions alone for script or HTTPS webhook changes on a disabled CMR alert. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys, Wi-Fi multi-passphrases, User Manager routers, static RoMON ports or RIP templates without a key chain. RIP template passwords travel unencrypted. Use secret alone for a disconnected TLS MQTT broker with auto-connect=no and a username, a non-default APN with PAP or CHAP and a username, or a non-default HotSpot profile with MAC login and mac-as-username. Supply secret alone for an NTP key, L2TP secret or local package source. These changes apply immediately. For disabled L2TP, SSTP or legacy PPTP clients with usernames, omit properties and supply ppp_password or (L2TP only) ipsec_secret. Keep L2TP IPsec on and FastPath off. Require both SSTP certificate checks. For disabled private read-only SNMPv3 rows supply authentication_password, encryption_password and both protocols in properties. You may include name, security=private and write-access=false. Use socks5_password separately on a disabled SOCKSify service with a username. Change RIP chain, key-id (0 to 254) or Wi-Fi passphrase group on disabled rows only. Enable separately. For non-default legacy wireless security profiles in dynamic-keys mode or shared CAPsMAN security or configuration profiles already set to WPA2-PSK, send wifi_passphrase alone. All users of that profile may disconnect. For Wi-Fi interface rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept (authentication=true on legacy wireless). For PPP dialing or credentials, L2TP Ethernet secrets and OSPF keys, select a disabled interface and supply disabled=true. For disabled remote serial rows supply port with channel, or protocol, ip-port, local-address and remote-addresses together. Use one peer (host@port for tcp-client). Only an empty log-file is supported. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason.",
     inputSchema: rowInput,
     async handler(input, ctx) {
       const args = z.object(rowInput).parse(input);
@@ -2055,6 +2119,8 @@ export const routerConfigTools: ToolModule = [
       if ((rotating && unset) || supplied.some((key) => !allowed.includes(key)))
         return "Error: Supply credentials for the selected menu separately from unset.";
       const spec = rowEditFields[menu]!;
+      if (args.confirm_files && menu !== "/tool/netinstall")
+        return "Error: confirm_files is for Netinstall rules only.";
       if (!rotating && properties === undefined && !unset && !args.cmr_actions)
         return preview(menu, spec);
       const changes = properties ?? {};
@@ -2095,9 +2161,12 @@ export const routerConfigTools: ToolModule = [
       const path = cli(menu);
       const cmd = new Cmd(`${path} set`).set("numbers", id);
       const netinstallChange =
-        menu === "/tool/netinstall" &&
-        Object.keys(changes).some((key) => key !== "comment" && key !== "version");
+        menu === "/tool/netinstall" && Object.keys(changes).some((key) => key !== "comment");
+      const disableRule =
+        netinstallChange && changes.disabled === true && Object.keys(changes).length === 1;
       if (netinstallChange) {
+        if (changes.disabled === false)
+          return "Error: Enable Netinstall separately after reviewing the rule.";
         if (
           changes["apply-default-configuration"] === true &&
           changes["keep-old-configuration"] !== false
@@ -2188,6 +2257,10 @@ export const routerConfigTools: ToolModule = [
           ? undefined
           : await applyFields(ctx, menu, cmd, spec, changes, unset, id);
       if (problem) return problem;
+      if (netinstallChange) {
+        const problem = await netinstallFileError(ctx, args.confirm_files, changes);
+        if (problem) return problem;
+      }
       const snmpFields = [
         "name",
         "security",
@@ -2324,16 +2397,22 @@ export const routerConfigTools: ToolModule = [
           if ((await executeMikrotikCommand(duplicate.build(), ctx)).trim() !== "0")
             return "Error: Duplicate or inaccessible RIP chain and key ID.";
         }
-      } else if (appNetworkChange || netinstallChange) {
+      } else if (appNetworkChange || (netinstallChange && !disableRule)) {
         const disabled = new Cmd(`${path} print count-only where`)
           .set(".id", id)
           .raw("and disabled=yes");
+        if (
+          netinstallChange &&
+          changes["script-file"] &&
+          changes["apply-default-configuration"] === undefined
+        )
+          disabled.raw("and apply-default-configuration=no");
         if (
           changes.disabled === false ||
           (await executeMikrotikCommand(disabled.build(), ctx)).trim() !== "1"
         )
           return netinstallChange
-            ? "Error: Edit only a disabled Netinstall rule."
+            ? "Error: Edit only a disabled Netinstall rule. Turn off apply-default-configuration for script-file."
             : "Error: Change app network settings only on a disabled app. Activate separately.";
         if (netinstallChange && typeof changes["mac-address"] === "string") {
           const duplicate = new Cmd("/tool netinstall print count-only where")
@@ -2382,7 +2461,7 @@ export const routerConfigTools: ToolModule = [
       if (appNetworkChange || netinstallChange) {
         const check = new Cmd(`${path} print count-only where`)
           .set(".id", id)
-          .raw("and disabled=yes");
+          .raw(changes.disabled === undefined ? "and disabled=yes" : undefined);
         matchSettings(check, changes);
         const label = netinstallChange ? "Netinstall rule" : "app network settings";
         if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
@@ -3263,6 +3342,19 @@ export const routerConfigTools: ToolModule = [
             if (keep && r.apply_default_configuration)
               return "Error: Applying defaults requires keep_old_configuration=false.";
             if (!unicastMac(r.mac)) return "Error: Use one unicast hardware address.";
+            const files = {
+              "script-file": r.script_file,
+              "mode-file": r.mode_file,
+              "branding-and-custom-packages": r.branding_and_custom_packages?.join(","),
+            };
+            const problem = await netinstallFileError(ctx, r.confirm_files, {
+              ...files,
+              "keep-old-configuration": keep,
+              "apply-default-configuration": r.apply_default_configuration,
+            });
+            if (problem) return problem;
+            for (const [field, name] of Object.entries(files)) cmd.opt(field, name);
+            matchSettings(verify, files);
             if (r.copy_from) {
               const source = new Cmd("/tool netinstall print count-only where")
                 .set(".id", r.copy_from)
@@ -3316,7 +3408,8 @@ export const routerConfigTools: ToolModule = [
         const before = r.menu === "/tool/netinstall" ? r.place_before : undefined;
         const needsId =
           before !== undefined ||
-          (r.menu === "/tool/netinstall" && r.copy_from !== undefined) ||
+          (r.menu === "/tool/netinstall" &&
+            (r.copy_from !== undefined || r.confirm_files === true)) ||
           r.menu === "/snmp/community" ||
           r.menu === "/file/sync";
         const raw = (

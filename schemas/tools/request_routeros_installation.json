@@ -81,6 +81,11 @@
               "type": "string",
               "const": "install"
             },
+            "auto_reboot": {
+              "description": "After successful installation. Defaults to none. Explicit reboot or shutdown requires matching confirmation.",
+              "type": "string",
+              "enum": ["none", "reboot", "shutdown"]
+            },
             "extra_packages": {
               "description": "Additional packages supported by the target architecture. RouterOS is implicit.",
               "minItems": 1,
@@ -187,7 +192,7 @@
     },
     "confirm_target": {
       "type": "string",
-      "description": "Repeat action and version (latest for cache without version), then architecture for cache, ID and MAC for install, or reboot for downgrade. For cache and install append any selected package names joined by commas in input order. For a cache copy append copy-from=*ID as a final part. Separate parts with spaces."
+      "description": "Repeat action and version (latest for cache without version), then architecture for cache, ID and MAC for install, or reboot for downgrade. For cache and install append any selected package names joined by commas in input order. For a cache copy append copy-from=*ID as a final part. For install with reboot or shutdown append auto-reboot=reboot or auto-reboot=shutdown. Separate parts with spaces."
     },
     "reason": {
       "type": "string",

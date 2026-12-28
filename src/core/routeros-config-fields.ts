@@ -390,9 +390,10 @@ export const rowSetFields: FieldMap = {
     switches: "disabled",
   },
   "/tool/netinstall": {
-    values: "auto-reboot comment extra-packages interface ip-range mac-address version",
+    values:
+      "auto-reboot comment extra-packages interface ip-range mac-address version script-file mode-file branding-and-custom-packages",
     switches:
-      "allow-etherboot allow-flashfig apply-default-configuration install-once keep-old-configuration remove-branding wait",
+      "allow-etherboot allow-flashfig apply-default-configuration install-once keep-old-configuration remove-branding wait disabled",
   },
   "/interface/macsec/profile": {
     values: "name ciphers server-priority",

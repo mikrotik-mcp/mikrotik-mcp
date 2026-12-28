@@ -340,6 +340,58 @@
             "version": {
               "type": "string",
               "pattern": "^7\\.\\d{1,3}(?:\\.\\d{1,3})?(?:(?:beta|rc)\\d{1,3})?$"
+            },
+            "confirm_files": {
+              "description": "Confirm review of every referenced Netinstall file and its source. Verify contents again before enabling. Only file names and presence are checked.",
+              "type": "boolean",
+              "const": true
+            },
+            "script_file": {
+              "description": "Existing custom default script reused after resets. Requires keep_old_configuration=false and no default configuration.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240,
+              "allOf": [
+                {
+                  "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"
+                },
+                {
+                  "pattern": "\\.rsc$"
+                }
+              ]
+            },
+            "mode_file": {
+              "description": "Existing first-boot script. May change device mode and cause a reboot. Requires keep_old_configuration=false.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240,
+              "allOf": [
+                {
+                  "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"
+                },
+                {
+                  "pattern": "\\.rsc$"
+                }
+              ]
+            },
+            "branding_and_custom_packages": {
+              "description": "Existing .dpk or .npk files on the server.",
+              "minItems": 1,
+              "maxItems": 32,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 240,
+                "allOf": [
+                  {
+                    "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"
+                  },
+                  {
+                    "pattern": "\\.(?:dpk|npk)$"
+                  }
+                ]
+              }
             }
           },
           "required": ["menu", "interface", "mac", "ip", "version"],
