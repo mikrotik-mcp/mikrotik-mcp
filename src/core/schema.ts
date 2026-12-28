@@ -8,6 +8,10 @@
  */
 import { z } from "zod";
 
+export const routerDateTime = z
+  .templateLiteral([z.iso.date(), " ", z.iso.time({ precision: 0 })])
+  .describe("YYYY-MM-DD HH:MM:SS using the clock on the router.");
+
 export const tlsVersion = z.enum(["any", "only-1.2", "only-1.3", "min-1.2", "min-1.3"]);
 
 const dscpNumber = z.number().int().min(0).max(63);

@@ -2940,3 +2940,38 @@ test("LDP instance key update requires a stable ID, confirmation and nonempty ke
   ).toContain("Confirm");
   expect(command).not.toHaveBeenCalled();
 });
+
+test("7.26 preserves Wi-Fi VLAN zero and checks NTP labels without reading key material", async () => {
+  command.mockResolvedValueOnce("*F");
+  await run("provision_routeros_credential", {
+    target: { kind: "wifi", group: "lab", vlan_id: 0 },
+    confirm_menu: "/interface/wifi/security/multi-passphrase",
+    secret: "test-secret",
+  });
+  expect(command.mock.calls[0]?.[0]).toContain("vlan-id=0");
+  const menu = "/system/ntp/key";
+  for (const checked of ["true", "false"]) {
+    command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1").mockResolvedValueOnce(checked);
+    const out = await run("provision_routeros_credential", {
+      target: { kind: "ntp", key_id: 5, comment: "lab" },
+      confirm_menu: menu,
+      secret: "test-secret",
+    });
+    expect(out).toContain(checked === "true" ? "Verified" : "Do not repeat");
+    expect(command.mock.calls.at(-1)?.[0]).toContain("get number=*F value-name=comment");
+    expect(command.mock.calls.at(-1)?.[0]).not.toContain("key-val");
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce(checked);
+    expect(
+      await run("edit_routeros_item", {
+        menu,
+        id: "*F",
+        confirm_target: `${menu} *F`,
+        properties: { comment: "label" },
+      }),
+    ).toContain(checked === "true" ? "Edit accepted" : "unconfirmed");
+  }
+});

@@ -17,6 +17,7 @@ import { TunnelDscp } from "./_interface-options";
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
 import {
+  routerDateTime,
   bgpInputAffinity,
   bgpOutputAffinity,
   bgpRouteLimit,
@@ -400,15 +401,65 @@ async function ntpSourceError(
   return "Error: min-poll must be smaller than max-poll.";
 }
 
+// 7.25.3 accepts NTP key comments on add and set but immediately reads back an empty label.
+async function ntpCommentUnsupported(ctx: ToolContext) {
+  const version = await routerOSVersion(ctx.device);
+  return version?.major === 7 && version.minor === 25 && version.patch === 3;
+}
+
+async function ntpCommentMatches(id: string, comment: string, ctx: ToolContext) {
+  const read = new Cmd("/system ntp key get").set("number", id).set("value-name", "comment");
+  const check = new Cmd(":put").raw(`([:tostr [${read.build()}]] = ${quoted(comment)})`);
+  return (await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() === "true";
+}
+
+const credentialComment = z
+  .string()
+  .max(255)
+  .optional()
+  .describe("Public comment. Never include a key or password.");
 const provisionInput = {
   target: z.discriminatedUnion("kind", [
     z.strictObject({ kind: z.literal("ipsec"), peer: label, id: label }),
-    z.strictObject({ kind: z.literal("ntp"), key_id: keyId }),
-    z.strictObject({ kind: z.literal("rip"), chain: label, key_id: keyId.max(255) }),
-    z.strictObject({ kind: z.literal("l2tp"), address: z.union([z.cidrv4(), z.cidrv6()]) }),
-    z.strictObject({ kind: z.literal("wifi"), group: label }),
-    z.strictObject({ kind: z.literal("smb"), name: label }),
-    z.strictObject({ kind: z.literal("socks"), name: label }),
+    z.strictObject({ kind: z.literal("ntp"), key_id: keyId, comment: credentialComment }),
+    z.strictObject({
+      kind: z.literal("rip"),
+      chain: label,
+      key_id: keyId.max(255),
+      valid_from: routerDateTime.optional(),
+      valid_till: routerDateTime.optional(),
+    }),
+    z.strictObject({
+      kind: z.literal("l2tp"),
+      address: z.union([z.cidrv4(), z.cidrv6()]),
+      comment: credentialComment,
+    }),
+    z.strictObject({
+      kind: z.literal("wifi"),
+      group: label,
+      vlan_id: z
+        .union([z.literal("none"), z.number().int().min(0).max(4095)])
+        .optional()
+        .describe("0 requires RouterOS 7.26+. Clients assigned a VLAN need AP VLAN offload."),
+      expires: routerDateTime.optional(),
+      isolation: z.boolean().optional(),
+      comment: credentialComment,
+    }),
+    z.strictObject({
+      kind: z.literal("smb"),
+      name: label,
+      read_only: z
+        .boolean()
+        .optional()
+        .describe("Defaults to true. False permits writes once enabled."),
+      comment: credentialComment,
+    }),
+    z.strictObject({
+      kind: z.literal("socks"),
+      name: label,
+      only_one: z.boolean().optional().describe("Defaults to true."),
+      rate_limit: label.optional().describe("RouterOS rate in bits per second, for example 64000."),
+    }),
     z.strictObject({ kind: z.literal("package_source"), address: z.ipv4(), user: label }),
   ]),
   secret: z
@@ -517,6 +568,12 @@ export const routerConfigTools: ToolModule = [
           return "Error: Select only an operation from the menu preview.";
         return commentRow(cli(menu), id, changes.comment, ctx);
       }
+      if (
+        menu === "/system/ntp/key" &&
+        changes.comment !== undefined &&
+        (await ntpCommentUnsupported(ctx))
+      )
+        return "Error: RouterOS 7.25.3 ignores NTP key comments. Omit comment.";
       if (menu === "/system/ntp/client/servers") {
         const error = await ntpSourceError(changes, false, ctx);
         if (error) return error;
@@ -554,6 +611,12 @@ export const routerConfigTools: ToolModule = [
         const error = await verifyTunnelDscp(ctx, path, { id }, TunnelDscp.parse(changes.dscp));
         if (error) return error;
       }
+      if (
+        menu === "/system/ntp/key" &&
+        typeof changes.comment === "string" &&
+        !(await ntpCommentMatches(id, changes.comment, ctx))
+      )
+        return "Error: NTP key comment unconfirmed. Other fields may have changed. Check the row before retrying.";
       return "Edit accepted. Row still present. Read the row to check effective values.";
     },
   }),
@@ -628,33 +691,67 @@ export const routerConfigTools: ToolModule = [
           cmd.set("peer", target.peer).set("id", target.id);
           break;
         case "ntp":
+          if (target.comment !== undefined && (await ntpCommentUnsupported(ctx)))
+            return "Error: RouterOS 7.25.3 ignores NTP key comments. Omit comment.";
           cmd.set("key-id", target.key_id);
           break;
         case "rip":
-          cmd.set("chain", target.chain).set("key-id", target.key_id).bool("disabled", true);
+          if (target.valid_from && target.valid_till && target.valid_from >= target.valid_till)
+            return "Error: valid_till must be after valid_from in router time.";
+          cmd
+            .set("chain", target.chain)
+            .set("key-id", target.key_id)
+            .bool("disabled", true)
+            .opt("valid-from", target.valid_from)
+            .opt("valid-till", target.valid_till);
           break;
         case "l2tp":
           cmd.set("address", target.address);
           break;
         case "wifi":
-          cmd.set("group", target.group).bool("disabled", true);
+          if (target.vlan_id === 0) {
+            const version = await routerOSVersion(ctx.device);
+            if (version && (version.major < 7 || (version.major === 7 && version.minor < 26)))
+              return "Error: Wi-Fi passphrase VLAN 0 requires RouterOS 7.26 or later.";
+          }
+          cmd
+            .set("group", target.group)
+            .bool("disabled", true)
+            .opt("vlan-id", target.vlan_id)
+            .opt("expires", target.expires)
+            .bool("isolation", target.isolation);
           break;
         case "smb":
-          cmd.set("name", target.name).bool("disabled", true).bool("read-only", true);
+          cmd
+            .set("name", target.name)
+            .bool("disabled", true)
+            .bool("read-only", target.read_only ?? true);
           break;
         case "socks":
-          cmd.set("name", target.name).bool("disabled", true).bool("only-one", true);
+          cmd
+            .set("name", target.name)
+            .bool("disabled", true)
+            .bool("only-one", target.only_one ?? true)
+            .opt("rate-limit", target.rate_limit);
           break;
         case "package_source":
           cmd.set("address", target.address).set("user", target.user);
           break;
       }
+      if ("comment" in target) cmd.opt("comment", target.comment);
       try {
         const create = new Cmd(":put").raw(`[${cmd.set(field, secret).build()}]`);
         const raw = (await executeMikrotikCommand(create.build(), ctx)).trim();
         const id = stableId.safeParse(raw);
-        if (!looksLikeError(raw) && id.success && (await exists(path, id.data, ctx)))
+        if (!looksLikeError(raw) && id.success && (await exists(path, id.data, ctx))) {
+          if (
+            target.kind === "ntp" &&
+            target.comment !== undefined &&
+            !(await ntpCommentMatches(id.data, target.comment, ctx))
+          )
+            return `Error: NTP key ${id.data} exists but the comment could not be verified. Do not repeat creation.`;
           return `Verified credential record ${id.data} in ${menu}.`;
+        }
       } catch {
         // Transport errors may contain the full command. Suppress them for this operation.
       }

@@ -14,6 +14,49 @@ beforeEach(() => command.mockReset());
 
 test.each([
   [
+    {
+      kind: "wifi",
+      group: "team",
+      expires: "2030-01-03 02:35:10",
+      isolation: false,
+      vlan_id: 4095,
+      comment: "lab",
+    },
+    "/interface/wifi/security/multi-passphrase",
+    '/interface wifi security multi-passphrase add group=team disabled=yes vlan-id=4095 expires="2030-01-03 02:35:10" isolation=no comment=lab passphrase=test-secret',
+  ],
+  [
+    { kind: "wifi", group: "lab", vlan_id: "none" },
+    "/interface/wifi/security/multi-passphrase",
+    "/interface wifi security multi-passphrase add group=lab disabled=yes vlan-id=none passphrase=test-secret",
+  ],
+  [
+    {
+      kind: "rip",
+      chain: "lab",
+      key_id: 3,
+      valid_from: "2028-01-01 09:00:00",
+      valid_till: "2030-01-03 02:35:10",
+    },
+    "/routing/rip/keys",
+    '/routing rip keys add chain=lab key-id=3 disabled=yes valid-from="2028-01-01 09:00:00" valid-till="2030-01-03 02:35:10" key=test-secret',
+  ],
+  [
+    { kind: "smb", name: "lab", read_only: false, comment: "lab" },
+    "/ip/smb/users",
+    "/ip smb users add name=lab disabled=yes read-only=no comment=lab password=test-secret",
+  ],
+  [
+    { kind: "socks", name: "lab", only_one: false, rate_limit: "64000" },
+    "/ip/socks/users",
+    "/ip socks users add name=lab disabled=yes only-one=no rate-limit=64000 password=test-secret",
+  ],
+  [
+    { kind: "l2tp", address: "192.0.2.1/32", comment: "lab" },
+    "/ppp/l2tp-secret",
+    "/ppp l2tp-secret add address=192.0.2.1/32 comment=lab secret=test-secret",
+  ],
+  [
     { kind: "ipsec", peer: "test", id: "office" },
     "/ip/ipsec/key/psk",
     "/ip ipsec key psk add peer=test id=office key=test-secret",
@@ -271,4 +314,35 @@ test.each([
   expect(command.mock.calls[1]?.[0]).toContain("add disabled=yes");
   expect(command.mock.calls[1]?.[0]).toContain(expected);
   expect(command.mock.calls[2]?.[0]).toContain("and disabled=yes");
+});
+
+test("credential provisioning checks expiration, VLAN and RIP date order before creating records", async () => {
+  for (const extra of [
+    { vlan_id: 4096 },
+    { vlan_id: -1 },
+    { expires: "2027-02-29 12:00:00" },
+    { expires: "2030-03-04 24:00:00" },
+  ]) {
+    await expect(
+      run("provision_routeros_credential", {
+        target: { kind: "wifi", group: "lab", ...extra },
+        secret: "test-secret",
+        confirm_menu: "/interface/wifi/security/multi-passphrase",
+      }),
+    ).rejects.toThrow();
+  }
+  expect(
+    await run("provision_routeros_credential", {
+      target: {
+        kind: "rip",
+        chain: "lab",
+        key_id: 2,
+        valid_from: "2030-01-01 00:00:00",
+        valid_till: "2029-01-01 00:00:00",
+      },
+      secret: "test-secret",
+      confirm_menu: "/routing/rip/keys",
+    }),
+  ).toContain("valid_till");
+  expect(command).not.toHaveBeenCalled();
 });

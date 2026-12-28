@@ -2237,3 +2237,24 @@ test("native environment preserves RouterOS types, excludes secrets and omits ac
   expect(await run(name, {})).toMatch(/^Error/);
   expect(auditOutput("invoke_tool", { name }, "counter=12345", false)).not.toContain("12345");
 });
+
+test("7.25.3 rejects unsupported credential arguments before writing", async () => {
+  const menu = "/system/ntp/key";
+  for (const [target, confirm_menu] of [
+    [{ kind: "wifi", group: "lab", vlan_id: 0 }, "/interface/wifi/security/multi-passphrase"],
+    [{ kind: "ntp", key_id: 3, comment: "lab" }, menu],
+  ]) {
+    expect(
+      await run("provision_routeros_credential", { target, confirm_menu, secret: "test-secret" }),
+    ).toMatch(/^Error:/);
+  }
+  expect(
+    await run("edit_routeros_item", {
+      menu,
+      id: "*1",
+      confirm_target: `${menu} *1`,
+      properties: { comment: "lab" },
+    }),
+  ).toContain("ignores");
+  expect(command).not.toHaveBeenCalled();
+});

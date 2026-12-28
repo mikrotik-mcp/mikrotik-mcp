@@ -24,7 +24,7 @@ import { READ, WRITE, DANGEROUS, DESTRUCTIVE, defineTool } from "../core/registr
 import type { ToolModule } from "../core/registry";
 import type { ToolContext } from "../core/context";
 
-const policyTime = z.templateLiteral([z.iso.date(), " ", z.iso.time({ precision: 0 })]);
+import { routerDateTime } from "../core/schema";
 
 export const stableId = z
   .string()
@@ -1370,7 +1370,7 @@ export const itemTools: ToolModule = [
         }, "Use a whole-second interval through 1h or 0 to resume DNS blocking.")
         .optional()
         .describe("For example 30s or 5m. Only DNS accepts 0."),
-      till: policyTime
+      till: routerDateTime
         .optional()
         .describe("Kid Control end time as YYYY-MM-DD HH:MM:SS on the router."),
       id: z
@@ -1397,7 +1397,9 @@ export const itemTools: ToolModule = [
         return "Error: Expected one Kid Control entry.";
       if (a.till) {
         const clock = new Cmd(':put ([/system clock get date]." ".[/system clock get time])');
-        const now = policyTime.safeParse((await executeMikrotikCommand(clock.build(), ctx)).trim());
+        const now = routerDateTime.safeParse(
+          (await executeMikrotikCommand(clock.build(), ctx)).trim(),
+        );
         if (!now.success) return "Error: Cannot verify router time.";
         // Compare local wall times without applying the MCP host's time zone.
         const remaining =
