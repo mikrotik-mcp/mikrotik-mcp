@@ -1053,7 +1053,16 @@ export const printSelectors: Readonly<Record<string, readonly string[]>> = {
   "/ipv6/firewall/nat": ["static", "dynamic"],
 };
 
-export const printModes = ["stats", "stats-detail", "bytes", "packets", "rate", "status"] as const;
+export const printModes = [
+  "stats",
+  "stats-detail",
+  "bytes",
+  "packets",
+  "rate",
+  "status",
+  "usage",
+  "pfc",
+] as const;
 export const menuPrintModes: Readonly<Record<string, readonly (typeof printModes)[number][]>> = {
   "/caps-man/registration-table": ["stats"],
   "/disk": ["stats", "stats-detail"],
@@ -1068,6 +1077,7 @@ export const menuPrintModes: Readonly<Record<string, readonly (typeof printModes
   "/interface/ethernet": ["stats", "stats-detail"],
   "/interface/ethernet/switch": ["stats", "stats-detail"],
   "/interface/ethernet/switch/port": ["stats", "stats-detail"],
+  "/interface/ethernet/switch/qos/port": ["stats", "usage", "pfc"],
   "/interface/ethernet/switch/rule": ["stats"],
   "/interface/macsec": ["stats"],
   "/interface/mesh/port": ["stats"],
@@ -1385,6 +1395,23 @@ const ethernetCounters = [
   "current-learned,custom-drop-packet,fc-fec-block-corrected,fc-fec-block-uncorrected,fc-fec-rx-block,not-learned,policy-drop-packet,rs-fec-codewords,rs-fec-corrected,rs-fec-symbol-error,rs-fec-uncorrected",
 ].join(",");
 
+// Hardware-specific thresholds and queue capacities are opt-in.
+export const qosPortSummaries: Partial<Record<(typeof printModes)[number], string>> = {
+  stats: "name,tx-packet,tx-bytes,tx-drop-packet,tx-drop-byte",
+  usage: "name,packet-use,byte-use,byte-max",
+  pfc: "name,pfc,pfc-rx,pfc-tx,pfc-paused-tc",
+};
+const qosPortCounters = [
+  "name,switch,tx-packet,tx-bytes,tx-drop-packet,tx-drop-byte,packet-use,byte-use,byte-max,rx-pause,tx-pause,pfc-rx,pfc-tx,pfc-unknown,pfc-paused-tc",
+  ...Array.from({ length: 8 }, (_, i) =>
+    [
+      `egress-rate-queue${i}-actual,tx-queue${i}-byte,tx-queue${i}-packet,tx-drop-queue${i}-byte,tx-drop-queue${i}-packet`,
+      `queue${i}-byte-use,queue${i}-byte-cap,queue${i}-byte-max,queue${i}-packet-use,queue${i}-packet-cap,queue${i}-shared-byte-cap,queue${i}-shared-packet-cap`,
+      `pfc${i}-use,pfc${i}-pause-threshold,pfc${i}-resume-threshold`,
+    ].join(","),
+  ),
+].join(",");
+
 const firewallMatchFields =
   "address-list-timeout,dscp,dst-address-type,dst-limit,icmp-options,in-bridge-port,in-bridge-port-list,ingress-priority,ipsec-policy,jump-target,log-prefix,nth,out-bridge-port,out-bridge-port-list,packet-mark,packet-size,per-connection-classifier,random,src-address-type,src-mac-address,tcp-mss,tos";
 const firewallStateFields =
@@ -1419,6 +1446,8 @@ const dhcpClientFields =
 
 export const tableQueryFields = {
   ...tableSummaryFields,
+  "/interface/ethernet/switch/qos/port": `${tableSummaryFields["/interface/ethernet/switch/qos/port"]},${qosPortCounters}`,
+  "/interface/pwr-line": `${tableSummaryFields["/interface/pwr-line"]},${ethernetCounters},arp,arp-accept,arp-timeout,default-name,driver-rx-byte,driver-rx-packet,driver-tx-byte,driver-tx-packet,l2mtu,loop-protect,loop-protect-disable-time,loop-protect-send-interval,orig-mac-address,rx-drop,rx-flow-control,rx-packet,switch,tx-drop,tx-flow-control,tx-packet`,
   "/disk": `${tableSummaryFields["/disk"]},active-time,available-spare,available-spare-threshold,compress,controller-busy-time,critical-temperature,critical-temperature-time,critical-warning,discard-bytes,discard-merges,discard-ops,discard-time,file-offset,file-size,flush-ops,flush-time,free-inodes,fs-label,fw-version,host-read-cmds,host-write-cmds,in-flight-ops,interface-speed,io-ops,iscsi-address,iscsi-export,iscsi-port,iscsi-server-port,last-seen,media-interface,media-sharing,mount-filesystem,mount-read-only,nfs-address,nfs-sharing,nvme-tcp-address,nvme-tcp-export,nvme-tcp-port,nvme-tcp-server-port,parent,partition-number,partition-offset,partition-size,percentage-used,power-cycles,power-on-time,raid-chunk-size,raid-device-count,raid-master,raid-max-component-size,raid-member-failed,raid-member-state,raid-role,raid-type,ramdisk-size,read-merges,read-ops,read-ops-per-second,read-rate,read-time,sector-size,slot-default,smb-address,smb-encryption,smb-server-encryption,smb-sharing,sshfs-address,sshfs-port,state,swap,temperature,temperatures,tmpfs-max-size,total-inodes,unrecovered-integrity-errors,unsafe-shutdowns,use,wait-time,warning-temperature,warning-temperature-time,write-merges,write-ops,write-ops-per-second,write-rate,write-time`,
   "/disk/btrfs/filesystem": `${tableSummaryFields["/disk/btrfs/filesystem"]},default-subvolume`,
   "/disk/btrfs/subvolume": `${tableSummaryFields["/disk/btrfs/subvolume"]},creation-time,dead,fs,mount,mountpoint,parent,recv-time,recv-trans-id,send-time,send-trans-id,snapshot,snapshots,subvolume-id,top-level`,

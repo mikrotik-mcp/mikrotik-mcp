@@ -13,7 +13,7 @@ import {
   menuPrintModes,
   settingsQueryFields,
 } from "../src/core/routeros-menus";
-import { cliToolForQuery } from "../src/core/tool-search";
+import { cliToolForQuery, printSelection } from "../src/core/tool-search";
 import { moduleCatalog } from "../src/tools";
 import { bindings } from "../src/tools/operations/coverage";
 import {
@@ -5118,6 +5118,57 @@ test("native sorting never repeats order-by on the page fetch", async () => {
   }
 });
 
+test.each([
+  ["stats", "tx-drop-packet", "tx-drop-queue7-byte"],
+  ["usage", "packet-use", "queue3-shared-byte-cap"],
+  ["pfc", "pfc-rx", "pfc3-pause-threshold"],
+])(
+  "QoS %s uses its own defaults and respects explicit queue fields",
+  async (print_mode, counter, field) => {
+    const menu = "/interface/ethernet/switch/qos/port";
+    const path = "/interface ethernet switch qos port print";
+    const query = printSelection(`${path} ${print_mode} proplist=name,${field}`)!;
+    expect(query).toEqual({
+      tool: "read_routeros_table",
+      args: { menu, print_mode, fields: ["name", field] },
+    });
+    const row = { ".id": "*2", name: "ether2", [counter]: 0, [field]: 37 };
+    for (const explicit of [false, true]) {
+      command.mockResolvedValueOnce(JSON.stringify({ total: 1, rows: [row] }));
+      const args = explicit
+        ? query.args
+        : { menu, print_mode, filters: [{ field: "name", value: "ether2" }] };
+      const result = JSON.parse((await run(query.tool, args)) as string);
+      expect(result.rows).toEqual([
+        { ".id": "*2", name: "ether2", [explicit ? field : counter]: explicit ? 37 : 0 },
+      ]);
+      const cmd = command.mock.calls.at(-1)![0];
+      expect(cmd).toContain(`${path} as-value ${print_mode} proplist=name,`);
+      if (explicit) expect(cmd).toContain(`proplist=name,${field} from=$page`);
+      else expect(cmd).toContain('where name="ether2"');
+    }
+  },
+);
+test("switch QoS and PWR-LINE expose only the documented counters", async () => {
+  const menu = "/interface/ethernet/switch/qos/port",
+    power = "/interface/pwr-line";
+  expect(tableQueryFields[menu].split(",")).toHaveLength(150);
+  expect(tableQueryFields[power].split(",")).toHaveLength(140);
+  for (const args of [
+    { menu, fields: ["queue8-byte-use"] },
+    { menu: power, print_mode: "usage" },
+    { menu: power, print_mode: "pfc" },
+  ])
+    expect(await run("read_routeros_table", args)).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("value=42\r\n");
+  expect(
+    await run("read_routeros_table", { menu: power, id: "*2", value_name: "tx-queue7-byte" }),
+  ).toContain("42");
+  expect(command.mock.calls[0][0]).toContain(
+    "/interface pwr-line get number=*2 value-name=tx-queue7-byte",
+  );
+});
 test("supported print modes reach the matching command and coverage for every menu", async () => {
   let total = 0;
   for (const [menu, modes] of Object.entries(menuPrintModes)) {
