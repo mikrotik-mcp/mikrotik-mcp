@@ -1445,6 +1445,92 @@ test.each([
   expect(command).not.toHaveBeenCalled();
 });
 
+test.each([
+  ["/interface/wifi/security", "passphrase"],
+  ["/interface/wifi/network", "security.passphrase"],
+  ["/interface/wifi/configuration", "security.passphrase"],
+  ["/cmr/wifi", "security.passphrase"],
+  ["/caps-man/interface", "security.passphrase"],
+  ["/caps-man/access-list", "private-passphrase"],
+  ["/interface/wifi/access-list", "passphrase"],
+])("rotate %s credentials only on disabled rows", async (menu, field) => {
+  const access = menu.endsWith("/access-list");
+  const props = access
+    ? { action: "accept", "mac-address": "02:00:00:00:00:01" }
+    : {
+        [menu.endsWith("/security") ? "authentication-types" : "security.authentication-types"]:
+          "wpa2-psk",
+      };
+  const edit = (patch = {}) =>
+    run("edit_routeros_item", {
+      menu,
+      id: "*A",
+      confirm_target: `${menu} *A`,
+      wifi_passphrase: "testphrase",
+      properties: { disabled: true, ...props, ...patch },
+    });
+  const meta = JSON.parse(
+    (await run("describe_routeros_fields", { menu, operation: "set", field })) as string,
+  );
+  expect(meta.fields).toMatchObject([{ sensitive: true, input_key: "wifi_passphrase" }]);
+  expect(bindings(`${menu}/set`, [])[0]?.fields).toContain(field);
+  expect(await edit({ disabled: false })).toMatch(/^Error:/);
+  expect(await edit({ [field]: "secret" })).toMatch(/^Error:/);
+  if (access) {
+    expect(await edit({ "mac-address-mask": "FF:FF:FF:FF:00:00" })).toMatch(/^Error:/);
+    expect(await edit({ action: "reject" })).toMatch(/^Error:/);
+  }
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await edit()).toContain("Expected a disabled");
+  expect(command).toHaveBeenCalledTimes(1);
+  command
+    .mockClear()
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1");
+  expect(await edit()).toContain("without reading");
+  const [before, write, after] = command.mock.calls.map(([text]) => text);
+  expect(before).toContain(".id=*A and disabled=yes");
+  if (access) expect(before).toContain("action=accept and mac-address=02:00:00:00:00:01");
+  if (menu === "/interface/wifi/access-list") expect(before).toContain("!multi-passphrase-group");
+  if (menu === "/caps-man/interface") expect(before).toContain("!dynamic");
+  expect(write).toContain(`${field}=testphrase`);
+  expect(after).toContain(before);
+  expect(after).not.toContain("testphrase");
+});
+test.each([
+  "/interface/wifi/security",
+  "/interface/wifi/configuration",
+  "/interface/wifi/network",
+  "/cmr/wifi",
+])("use the correct station EAP field names on %s", async (menu) => {
+  const plain = menu.endsWith("/security");
+  const prefix = plain ? "" : "security.";
+  const props = Object.fromEntries(
+    Object.entries(stationSettings).map(([k, v]) => [plain ? k.replace("security.", "") : k, v]),
+  );
+  const edit = (patch = {}) =>
+    run("edit_routeros_item", {
+      menu,
+      id: "*A",
+      confirm_target: `${menu} *A`,
+      wifi_eap_password: "testphrase",
+      properties: { ...props, ...patch },
+    });
+  expect(await edit({ [`${prefix}eap-methods`]: "peap,bogus" })).toMatch(/^Error:/);
+  expect(await edit({ [`${prefix}eap-certificate-mode`]: "dont-verify-certificate" })).toMatch(
+    /^Error:/,
+  );
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(await edit()).toContain("without reading");
+  expect(command.mock.calls[1]?.[0]).toContain(` ${prefix}eap-password=testphrase`);
+  expect(command.mock.calls[2]?.[0]).not.toContain("testphrase");
+  command.mockResolvedValueOnce("1").mockRejectedValueOnce(new Error("testphrase"));
+  expect(await edit()).toContain("Credential change unconfirmed");
+});
+
 test("reject unverified EAP and suppress transport errors containing secrets", async () => {
   const menu = "/interface/wifi/network";
   const input = { menu, confirm_menu: menu, wifi_eap_password: "testphrase" };

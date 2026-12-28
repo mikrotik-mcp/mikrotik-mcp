@@ -229,25 +229,24 @@ export function appendWifiCredentials(
   field = "security.passphrase",
   modern = true,
 ) {
-  const auth = String(
-    changes[field === "passphrase" ? "authentication-types" : "security.authentication-types"] ??
-      "",
-  ).split(",");
+  const prefix = field === "passphrase" ? "" : "security.";
+  const auth = String(changes[`${prefix}authentication-types`] ?? "").split(",");
   if (password) {
     if (
       !modern ||
       psk ||
       !auth.every((type) => ["wpa2-eap", "wpa3-eap"].includes(type)) ||
-      !String(changes["security.eap-username"] ?? "").trim() ||
-      !String(changes["security.eap-methods"])
+      !String(changes[`${prefix}eap-username`] ?? "").trim() ||
+      !modernMethods.safeParse(changes[`${prefix}eap-methods`]).success ||
+      !String(changes[`${prefix}eap-methods`])
         .split(",")
         .some((method) => method === "peap" || method === "ttls") ||
       !["verify-certificate", "verify-certificate-with-crl"].includes(
-        String(changes["security.eap-certificate-mode"]),
+        String(changes[`${prefix}eap-certificate-mode`]),
       )
     )
       return "Error: Use only Wi-Fi EAP authentication with a username, PEAP or TTLS and server certificate verification.";
-    cmd.set("security.eap-password", password);
+    cmd.set(`${prefix}eap-password`, password);
   }
   if (psk) {
     if (

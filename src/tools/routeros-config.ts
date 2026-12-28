@@ -695,6 +695,7 @@ const rowCredentials = {
 };
 const rowInput = {
   ...rowCredentials,
+  ...wifiCredentials,
   secret: z
     .string()
     .min(1)
@@ -813,21 +814,23 @@ const createInput = {
   confirm_menu: z.string().optional().describe("Repeat the selected menu to confirm creation."),
 };
 
-function applyWifiCreation(
+function applyWifiCredentials(
   cmd: Cmd,
   menu: string,
   changes: NonNullable<z.infer<typeof properties>>,
   psk?: string,
   password?: string,
+  editing = false,
 ) {
-  const field = Object.entries(creationCredentials[menu] ?? {}).find(
+  const credentials = (editing ? editableCredentials : creationCredentials)[menu];
+  const field = Object.entries(credentials ?? {}).find(
     ([, input]) => input === "wifi_passphrase",
   )?.[0];
   if (!field && !psk && !password) return;
   if (!field) return "Error: Wi-Fi credentials are unavailable for this menu.";
-  const modern = !!creationCredentials[menu]?.["security.eap-password"];
+  const modern = !!(credentials?.["security.eap-password"] || credentials?.["eap-password"]);
   if (
-    (modern || menu === "/caps-man/interface" || menu === "/caps-man/access-list") &&
+    (editing || modern || menu === "/caps-man/interface" || menu === "/caps-man/access-list") &&
     changes.disabled !== true
   )
     return "Error: Stage Wi-Fi copies and credentials with disabled=true.";
@@ -840,7 +843,7 @@ function applyWifiCreation(
     if (menu === "/caps-man/interface" && !changes["radio-mac"] && !changes["master-interface"])
       return "Error: Supply a radio-mac or master-interface for the copy.";
   }
-  if (menu === "/caps-man/access-list") {
+  if (menu === "/caps-man/access-list" || menu === "/interface/wifi/access-list") {
     const address = changes["mac-address"];
     const mask = "FF:FF:FF:FF:FF:FF";
     if (
@@ -854,6 +857,12 @@ function applyWifiCreation(
     if (changes["mac-address-mask"] === undefined) cmd.set("mac-address-mask", mask);
     if (psk && changes.action !== "accept")
       return "Error: Only an accept rule can have a client passphrase.";
+    if (menu === "/interface/wifi/access-list") {
+      if (!psk || password || psk.length < 8 || changes["multi-passphrase-group"] !== undefined)
+        return "Error: Supply a client passphrase of at least eight characters without a passphrase group.";
+      cmd.set(field, psk);
+      return;
+    }
   }
   return appendWifiCredentials(cmd, changes, psk, password, field, modern);
 }
@@ -1425,7 +1434,7 @@ export const routerConfigTools: ToolModule = [
     title: "Edit one existing RouterOS configuration row",
     annotations: DANGEROUS,
     description:
-      "Edit only selected properties of one row in a supported menu. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys and Wi-Fi multi-passphrases. Never include a credential in properties or the reason.",
+      "Edit only selected properties of one row in a supported menu. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys and Wi-Fi multi-passphrases. For Wi-Fi rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept. Never include a credential in properties or the reason.",
     inputSchema: rowInput,
     async handler(input, ctx) {
       const {
@@ -1437,13 +1446,17 @@ export const routerConfigTools: ToolModule = [
         scep_challenge_password,
         lora_auth_key,
         secret,
+        wifi_passphrase,
+        wifi_eap_password,
       } = z.object(rowInput).parse(input);
       const staged = stagedCredentials.get(menu);
-      const rotating = !!(scep_challenge_password || lora_auth_key || secret);
+      const wifi = !!(wifi_passphrase || wifi_eap_password);
+      const rotating = !!(scep_challenge_password || lora_auth_key || secret || wifi);
       if (
         (scep_challenge_password && menu !== "/certificate/scep-server/ra") ||
         (lora_auth_key && menu !== "/iot/lora/servers") ||
         (secret && !staged) ||
+        (wifi && !editableCredentials[menu]) ||
         (rotating && unset)
       )
         return "Error: Supply credentials for the selected menu separately from unset.";
@@ -1491,6 +1504,17 @@ export const routerConfigTools: ToolModule = [
         const range = changes["ip-range"];
         if (typeof range === "string" && netinstallRange.safeParse(range).success)
           changes["ip-range"] = netinstallIp(range);
+      }
+      if (wifi) {
+        const problem = applyWifiCredentials(
+          cmd,
+          menu,
+          changes,
+          wifi_passphrase,
+          wifi_eap_password,
+          true,
+        );
+        if (problem) return problem;
       }
       if (staged && secret) {
         if (changes.disabled === false)
@@ -1549,10 +1573,21 @@ export const routerConfigTools: ToolModule = [
             )
         : undefined;
       if (rotationCheck) {
+        if (wifi && menu === "/caps-man/interface") rotationCheck.raw("and !dynamic");
+        if (wifi && menu.endsWith("/access-list")) {
+          rotationCheck
+            .raw("and action=accept and")
+            .set("mac-address", String(changes["mac-address"]))
+            .raw("and (!mac-address-mask or mac-address-mask=FF:FF:FF:FF:FF:FF)");
+          if (menu === "/interface/wifi/access-list")
+            rotationCheck.raw("and !multi-passphrase-group");
+        }
         if ((await executeMikrotikCommand(rotationCheck.build(), ctx)).trim() !== "1")
-          return staged
-            ? "Error: Expected a disabled, non-default credential record."
-            : "Error: Expected a disabled SCEP registration authority or a TLS-enabled LoRa LNS or CUPS server.";
+          return wifi
+            ? "Error: Expected a disabled Wi-Fi record. For access rules match one existing client without a passphrase group."
+            : staged
+              ? "Error: Expected a disabled, non-default credential record."
+              : "Error: Expected a disabled SCEP registration authority or a TLS-enabled LoRa LNS or CUPS server.";
       } else if (appNetworkChange || netinstallChange) {
         const disabled = new Cmd(`${path} print count-only where`)
           .set(".id", id)
@@ -1672,7 +1707,7 @@ export const routerConfigTools: ToolModule = [
       const path = cli(menu);
       const cmd = new Cmd(`${path} add`);
       if (wifi_passphrase || wifi_eap_password || changes["copy-from"]) {
-        const error = applyWifiCreation(cmd, menu, changes, wifi_passphrase, wifi_eap_password);
+        const error = applyWifiCredentials(cmd, menu, changes, wifi_passphrase, wifi_eap_password);
         if (error) return error;
       }
       if (mac_auth_password) {
