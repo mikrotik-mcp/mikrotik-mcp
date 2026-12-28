@@ -370,6 +370,89 @@ async function writeAppSources(
 }
 
 const appNetwork = z.enum(["default", "internal", "lan"]);
+function buttonRange(value: string) {
+  const parts = value.split("..");
+  if (parts.length !== 2) return;
+  const [min, max] = parts.map((part) =>
+    exactRouterOSDurationSeconds(/^\d+$/.test(part) ? `${part}s` : part),
+  );
+  if (min != null && max != null && min <= max && max <= 60) return `${min}..${max}`;
+}
+const buttonFields = z
+  .object({
+    "hold-time": z
+      .string()
+      .refine(
+        (value) => !!buttonRange(value),
+        "Use an ordered range from 0s through 1m, e.g. 3..5.",
+      ),
+    "on-event": z.union([eventScriptName, z.literal("")]),
+  })
+  .partial();
+
+async function writeButton(
+  menu: string,
+  cmd: Cmd,
+  changes: NonNullable<z.infer<typeof properties>>,
+  confirmed: boolean | undefined,
+  ctx: ToolContext,
+) {
+  const name = changes["on-event"];
+  const hold = changes["hold-time"];
+  const path = cli(menu);
+  if (typeof name === "string" && name) {
+    const error = await eventScriptError(ctx, [name], confirmed, [
+      "ftp",
+      "reboot",
+      "read",
+      "write",
+      "test",
+      "romon",
+    ]);
+    if (error) return error;
+  }
+  // Unsupported buttons can have a command tree but no settings on the board.
+  const available = await inspectArguments(`${menu}/set`, ctx, true);
+  if (
+    !Object.keys(changes).every((key) => available?.has(key)) ||
+    (
+      await executeMikrotikCommand(
+        new Cmd(":put").raw(`([:len [${path} print as-value]]>0)`).build(),
+        ctx,
+      )
+    ).trim() !== "true"
+  )
+    return "Error: Cannot verify support for this button and its settings.";
+  const unknown = "Error: Button settings unconfirmed. Check the device before retrying.";
+  try {
+    if ((await executeMikrotikCommand(cmd.build(), ctx)).trim()) return unknown;
+    const checks: string[] = [];
+    if (typeof name === "string")
+      checks.push(`[:tostr [${path} get value-name=on-event]]=${quoted(name)}`);
+    if (typeof changes.enabled === "boolean")
+      checks.push(`[${path} get enabled]=${changes.enabled}`);
+    if (
+      checks.length &&
+      (
+        await executeMikrotikCommand(
+          new Cmd(":put").raw(`((${checks.join(") and (")}))`).build(),
+          ctx,
+        )
+      ).trim() !== "true"
+    )
+      return unknown;
+    if (typeof hold === "string") {
+      const read = new Cmd(":put").raw(`[:tostr [${path} get value-name=hold-time]]`);
+      if (
+        buttonRange((await executeMikrotikCommand(read.build(), ctx)).trim()) !== buttonRange(hold)
+      )
+        return unknown;
+    }
+    return "Button settings verified.";
+  } catch {
+    return unknown;
+  }
+}
 const fieldChecks: Readonly<Record<string, z.ZodType>> = {
   "/system/ntp/key": z.object({ "key-id": numericField(keyId) }).partial(),
   "/zerotier/peer/hint": z.object(zerotierHintFields),
@@ -611,6 +694,9 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
       "fan-control-interval": z.string().regex(/^(?:[5-9]|[12][0-9]|30)s$/, "Use 5s through 30s."),
     })
     .partial(),
+  "/system/routerboard/mode-button": buttonFields,
+  "/system/routerboard/reset-button": buttonFields,
+  "/system/routerboard/wps-button": buttonFields,
   "/system/routerboard/settings": z
     .object({
       "boot-delay": z.string().regex(/^[1-9]s$/, "Use 1s through 9s."),
@@ -758,6 +844,7 @@ async function applyFields(
 }
 
 const settingsInput = {
+  confirm_scripts: confirmScripts,
   trap_community_id: stableId
     .optional()
     .describe(
@@ -2004,12 +2091,11 @@ export const routerConfigTools: ToolModule = [
     title: "Configure a RouterOS singleton",
     annotations: DANGEROUS,
     description:
-      "Change supported global settings, e.g. /user/settings, DHCP server defaults, SNMP, IPv6 ND, Wi-Fi CAP or bridge settings. For CLI edit, put the value-name and replacement in properties. Use unset to clear listed overrides. First supply only menu to see the allowed properties without device I/O. Confirm the exact menu after operator review. For /app/settings, review trust and per-app update overrides. With auto-update off, use comma-separated HTTPS app-store-urls and registry-mirrors in source:destination form. A wildcard source applies to every registry. An empty string clears the list. Use seconds with s for fan and boot delays. Fan switch supports auto or on. On supported boards cpu-overtemp-check accepts true only, cpu-overtemp-threshold accepts 0..105 and cpu-overtemp-startup-delay accepts 30s..5m. Check fan-on-threshold against the board specifications. Review Modbus access rules first and set disable-security-rules=false when enabling it. Modbus timeout is in milliseconds. Boot, cooling and service changes can interrupt access. For built-in certificate authorities use configure_builtin_trust_store. On /snmp use trap_community_id for trap-community. Never put credentials in properties. Use secret alone for a fixed DHCP RADIUS password or a disabled local update mirror. Verify the trusted server before changing its password.",
+      "Change supported global settings, e.g. /user/settings, DHCP server defaults, SNMP, IPv6 ND, Wi-Fi CAP or bridge settings. For CLI edit, put the value-name and replacement in properties. Use unset to clear listed overrides. First supply only menu to see the allowed properties without device I/O. Confirm the exact menu after operator review. For /app/settings, review trust and per-app update overrides. With auto-update off, use comma-separated HTTPS app-store-urls and registry-mirrors in source:destination form. A wildcard source applies to every registry. An empty string clears the list. For RouterBOARD buttons supply hold-time as a range (3..5 or 0s..1m). For on-event use a reviewed saved script with confirm_scripts=true or an empty string to clear it. Check existing bindings before enabling a button. Use seconds with s for fan and boot delays. Fan switch supports auto or on. On supported boards cpu-overtemp-check accepts true only, cpu-overtemp-threshold accepts 0..105 and cpu-overtemp-startup-delay accepts 30s..5m. Check fan-on-threshold against the board specifications. Review Modbus access rules first and set disable-security-rules=false when enabling it. Modbus timeout is in milliseconds. Boot, cooling and service changes can interrupt access. For built-in certificate authorities use configure_builtin_trust_store. On /snmp use trap_community_id for trap-community. Never put credentials in properties. Use secret alone for a fixed DHCP RADIUS password or a disabled local update mirror. Verify the trusted server before changing its password.",
     inputSchema: settingsInput,
     async handler(input, ctx) {
-      const { menu, properties, unset, confirm_menu, secret, trap_community_id } = z
-        .object(settingsInput)
-        .parse(input);
+      const { menu, properties, unset, confirm_menu, secret, trap_community_id, confirm_scripts } =
+        z.object(settingsInput).parse(input);
       const spec = globalSetFields[menu]!;
       if (properties === undefined && !unset && !secret && !trap_community_id)
         return preview(menu, spec);
@@ -2078,6 +2164,8 @@ export const routerConfigTools: ToolModule = [
           return unknown;
         }
       }
+      if (fieldChecks[menu] === buttonFields)
+        return writeButton(menu, cmd, changes, confirm_scripts, ctx);
       if (menu === "/app/settings" && appSources.some((key) => changes[key] !== undefined))
         return writeAppSources(cmd, changes, ctx);
       if (
@@ -3716,31 +3804,36 @@ export const routerConfigTools: ToolModule = [
             name,
             input_key: inputKey,
             input_hint:
-              a.menu === "/app/settings" && name === "app-store-urls"
-                ? "Comma-separated trusted HTTPS catalog URLs without credentials, queries or fragments. An empty string clears all custom stores."
-                : a.menu === "/app/settings" && name === "registry-mirrors"
-                  ? "Comma-separated source:destination pairs. *:mirror.example.com applies to all registries. An empty string clears all mirrors."
-                  : a.menu === "/file/sync" && name === "remote-address" && !nested
-                    ? "Supply 1 to 32 comma-separated unicast IP addresses and a new sync_password. Keep this rule disabled."
-                    : a.menu === "/system/health/settings" && name === "cpu-overtemp-check"
-                      ? "Supply true to enable monitoring. This tool cannot disable overtemperature protection."
-                      : inputKey === "type" && name === "blackhole"
-                        ? "Use type=blackhole to discard traffic or type=unicast for next-hop routing."
-                        : a.menu === "/ip/dhcp-server/lease" && inputKey === "new_server"
-                          ? "Supply the current server and id. Set new_server to the replacement server or all."
-                          : a.menu === "/port/remote-access" && nested
-                            ? name === "remote-addresses"
-                              ? "Supply request.remote_port only for tcp-client, where it is required."
-                              : name === "ip-port"
-                                ? "Supply request.ip_port or its legacy alias request.tcp_port."
-                                : undefined
-                            : numeric?.description,
+              fieldChecks[a.menu] === buttonFields && name === "on-event"
+                ? "Use a reviewed saved script name with confirm_scripts=true or an empty string to clear. Allowed policies are ftp, reboot, read, write, test and romon."
+                : fieldChecks[a.menu] === buttonFields && name === "hold-time"
+                  ? "Use an ordered range within 0s..1m, e.g. 3..5."
+                  : a.menu === "/app/settings" && name === "app-store-urls"
+                    ? "Comma-separated trusted HTTPS catalog URLs without credentials, queries or fragments. An empty string clears all custom stores."
+                    : a.menu === "/app/settings" && name === "registry-mirrors"
+                      ? "Comma-separated source:destination pairs. *:mirror.example.com applies to all registries. An empty string clears all mirrors."
+                      : a.menu === "/file/sync" && name === "remote-address" && !nested
+                        ? "Supply 1 to 32 comma-separated unicast IP addresses and a new sync_password. Keep this rule disabled."
+                        : a.menu === "/system/health/settings" && name === "cpu-overtemp-check"
+                          ? "Supply true to enable monitoring. This tool cannot disable overtemperature protection."
+                          : inputKey === "type" && name === "blackhole"
+                            ? "Use type=blackhole to discard traffic or type=unicast for next-hop routing."
+                            : a.menu === "/ip/dhcp-server/lease" && inputKey === "new_server"
+                              ? "Supply the current server and id. Set new_server to the replacement server or all."
+                              : a.menu === "/port/remote-access" && nested
+                                ? name === "remote-addresses"
+                                  ? "Supply request.remote_port only for tcp-client, where it is required."
+                                  : name === "ip-port"
+                                    ? "Supply request.ip_port or its legacy alias request.tcp_port."
+                                    : undefined
+                                : numeric?.description,
             fixed_arguments: fileEdit ? fileAction(name) : undefined,
             input_schema: inputSchema,
             type:
               credential ||
               name === "copy-from" ||
               name === "place-before" ||
+              (fieldChecks[a.menu] === buttonFields && name !== "enabled") ||
               (a.menu === "/app/settings" && appSources.some((key) => key === name)) ||
               (a.menu === "/file/sync" && !nested && name !== "disabled")
                 ? "string"

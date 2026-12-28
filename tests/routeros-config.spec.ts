@@ -54,6 +54,7 @@ function sample(menu: string, spec: FieldList) {
 
 test("each singleton previews its exact field set and emits only the confirmed property", async () => {
   for (const [menu, spec] of Object.entries(globalSetFields)) {
+    if (menu.endsWith("-button")) continue; // Hardware probes and readback are covered below.
     command.mockClear();
     const preview = await run("configure_routeros_settings", { menu });
     expect(JSON.parse(preview as string).menu).toBe(menu);
@@ -791,11 +792,18 @@ test("HotSpot creation rejects missing matches, blank interfaces and MAC authent
   expect(await add("/ip/hotspot/walled-garden", { disabled: true })).toContain("verified");
 });
 
-test("RouterBOARD buttons exclude scripts and certificate settings exclude trust overrides", async () => {
+test("RouterBOARD buttons expose saved script bindings and certificate settings exclude trust overrides", async () => {
   for (const button of ["mode", "reset", "wps"]) {
     const menu = `/system/routerboard/${button}-button`;
     const preview = JSON.parse((await run("configure_routeros_settings", { menu })) as string);
-    expect(preview.values).toEqual(["hold-time"]);
+    expect(preview.values).toEqual(["hold-time", "on-event"]);
+    for (const operation of ["set", "edit"]) {
+      const field = JSON.parse(
+        (await run("describe_routeros_fields", { menu, operation, field: "on-event" })) as string,
+      ).fields[0];
+      expect(field.input_hint).toContain("confirm_scripts");
+      expect(field.type).toBe("string");
+    }
     expect(preview.switches).toEqual(["enabled"]);
   }
   const menu = "/certificate/settings";
@@ -803,6 +811,81 @@ test("RouterBOARD buttons exclude scripts and certificate settings exclude trust
   expect(preview.values).toEqual(["crl-store"]);
   expect(preview.switches).toEqual(["crl-download", "crl-use"]);
   expect(command).not.toHaveBeenCalled();
+});
+const buttonArgs = "self set cmd\nchild enabled arg\nchild hold-time arg\nchild on-event arg";
+test.each(["mode", "reset", "wps"])(
+  "RouterBOARD %s button verifies a saved binding and the effective interval",
+  async (button) => {
+    const menu = `/system/routerboard/${button}-button`;
+    const path = `/system routerboard ${button}-button`;
+    const apply = (properties: Record<string, unknown>) =>
+      run("configure_routeros_settings", {
+        menu,
+        confirm_menu: menu,
+        properties,
+        confirm_scripts: true,
+      });
+    command
+      .mockResolvedValueOnce("*F")
+      .mockResolvedValueOnce("ftp;reboot;read;write;test;romon")
+      .mockResolvedValueOnce(buttonArgs)
+      .mockResolvedValueOnce("true")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("true")
+      .mockResolvedValueOnce("3s..5s");
+    expect(await apply({ "on-event": "dark-mode", "hold-time": "3..5", enabled: true })).toContain(
+      "verified",
+    );
+    expect(command.mock.calls[0]![0]).toContain("name=dark-mode and dont-require-permissions=no");
+    expect(command.mock.calls[1]![0]).toContain("get number=*F value-name=policy");
+    expect(command.mock.calls[2]![0]).toContain(`system,routerboard,${button}-button,set`);
+    expect(command.mock.calls[3]![0]).toContain(`${path} print as-value`);
+    expect(command.mock.calls[4]![0]).toBe(
+      `${path} set on-event=dark-mode hold-time=3..5 enabled=yes`,
+    );
+    expect(command.mock.calls[5]![0]).toContain(`[${path} get value-name=on-event]]="dark-mode"`);
+    expect(command.mock.calls[5]![0]).toContain(`[${path} get enabled]=true`);
+    command
+      .mockResolvedValueOnce(buttonArgs)
+      .mockResolvedValueOnce("true")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("true")
+      .mockResolvedValueOnce("00:00:00..00:01:00");
+    expect(await apply({ "on-event": "", "hold-time": "0s..1m", enabled: false })).toContain(
+      "verified",
+    );
+    expect(command.mock.calls[9]![0]).toBe(`${path} set on-event="" hold-time=0s..1m enabled=no`);
+  },
+);
+test("buttons reject invalid ranges, inline scripts, excess privileges and absent hardware before writing", async () => {
+  const menu = "/system/routerboard/reset-button";
+  const apply = (properties: Record<string, unknown>, confirm_scripts = false) =>
+    run("configure_routeros_settings", { menu, confirm_menu: menu, properties, confirm_scripts });
+  for (const hold of ["5..3", "0s..61s", "1..2..3", "0s..", "-1..1", "1s", false])
+    expect(await apply({ "hold-time": hold })).toContain("hold-time");
+  expect(await apply({ "on-event": ":log info test" }, true)).toContain("on-event");
+  expect(await apply({ "on-event": "dark-mode" })).toContain("confirm_scripts");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("*1").mockResolvedValueOnce("read,policy");
+  expect(await apply({ "on-event": "dark-mode" }, true)).toContain("policy");
+  command.mockResolvedValueOnce("self set cmd\nchild enabled arg");
+  expect(await apply({ "on-event": "" })).toContain("support");
+  command.mockResolvedValueOnce(buttonArgs).mockResolvedValueOnce("false");
+  expect(await apply({ enabled: true })).toContain("support");
+  expect(command).toHaveBeenCalledTimes(5);
+  command
+    .mockResolvedValueOnce(buttonArgs)
+    .mockResolvedValueOnce("true")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("false");
+  expect(await apply({ "on-event": "" })).toContain("unconfirmed");
+  command
+    .mockResolvedValueOnce(buttonArgs)
+    .mockResolvedValueOnce("true")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1s..4s");
+  expect(await apply({ "hold-time": "1..3" })).toContain("unconfirmed");
+  expect(command).toHaveBeenCalledTimes(13);
 });
 test("no creation on missing confirmation or foreign selectors, no retry after unexpected output", async () => {
   const menu = "/ip/dns/forwarders";

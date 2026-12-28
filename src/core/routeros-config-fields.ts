@@ -209,10 +209,10 @@ export const globalSetFields: FieldMap = {
   "/system/resource/hardware/usb-settings": {
     switches: "authorization",
   },
-  "/system/routerboard/mode-button": { values: "hold-time", switches: "enabled" },
-  "/system/routerboard/reset-button": { values: "hold-time", switches: "enabled" },
+  "/system/routerboard/mode-button": { values: "hold-time on-event", switches: "enabled" },
+  "/system/routerboard/reset-button": { values: "hold-time on-event", switches: "enabled" },
   "/system/routerboard/usb": { values: "type usb-mode" },
-  "/system/routerboard/wps-button": { values: "hold-time", switches: "enabled" },
+  "/system/routerboard/wps-button": { values: "hold-time on-event", switches: "enabled" },
   "/tool/graphing": {
     values: "page-refresh store-every",
   },
