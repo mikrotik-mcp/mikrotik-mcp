@@ -122,6 +122,51 @@ Each row evaluates all direct and indirect prerequisites against its own `at`. A
 
 Missing references still yield **Incomplete** and circular dependencies yield **Cycle**. A **Review** verdict means the evidence available at the time was insufficient to justify the decision. The route itself may have worked.
 
+### Did the decision miss a newer check?
+
+Give each check a unique `name`. Set the optional `subjectId` to the same value only for repeated checks of the same property in the same scope. For example, use separate IDs for a VPN's return path and its MTU. The tool does not infer a match from similar names or summaries.
+
+In this example, the agent receives a disputed result five seconds before noon. The decision cites only the earlier success.
+
+```json
+{
+  "reasoning": [
+    {
+      "name": "use_backup",
+      "kind": "Decision",
+      "requires": ["first"],
+      "summary": "Switch to the backup VPN",
+      "state": "supported",
+      "at": 1767268800000
+    },
+    {
+      "name": "first",
+      "kind": "Check",
+      "subjectId": "branch-a/hq/vpn/return-path",
+      "requires": [],
+      "summary": "The return path works",
+      "state": "supported",
+      "at": 1767268740000,
+      "availableAt": 1767268741000
+    },
+    {
+      "name": "recheck",
+      "kind": "Check",
+      "subjectId": "branch-a/hq/vpn/return-path",
+      "requires": [],
+      "summary": "The second test disputes the return path",
+      "state": "disputed",
+      "at": 1767268790000,
+      "availableAt": 1767268795000
+    }
+  ]
+}
+```
+
+The verdict stays **Supported** and **Check** stays empty. **Newer unlinked checks** shows `recheck`, its state and both timestamps. For each `Decision`, this column compares each subject with its latest directly or indirectly cited check. Only results completed strictly later and available by the decision time qualify. The column is absent when no checks have a `subjectId`.
+
+Change `requires` to `["first", "recheck"]` and the verdict becomes **Review**. To test late delivery instead, keep the original references and set the second result's `availableAt` to `1767268801000`. It arrived after noon, so the warning disappears.
+
 ## Routing
 
 | Analysis               | What to look for                                                                                                                                                                                                                                                                                       |

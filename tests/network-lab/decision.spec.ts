@@ -110,3 +110,76 @@ test("the dashboard and tool reject invalid or misspelled availability timestamp
     expect(reviewDraft(decision, JSON.stringify(input)).status).toBe("schema");
   }
 });
+
+const first = {
+  ...check,
+  subjectId: "branch-a/hq/vpn/return-path",
+  at: noon - 60_000,
+  availableAt: noon - 59_000,
+};
+const newer = {
+  ...first,
+  name: "recheck",
+  state: "disputed",
+  at: noon - 10_000,
+  availableAt: noon - 5_000,
+};
+
+test("a known but uncited result is advisory until the decision actually cites it", async () => {
+  const tool = networkLabTools.find((t) => t.name === decision.id)!;
+  const input = { reasoning: [action, first, newer] };
+  const args = z.object(tool.inputSchema).parse(input);
+  const result = await tool.handler(args, createContext());
+  if (typeof result !== "string") throw new TypeError("Expected a JSON report.");
+  const report = JSON.parse(result);
+  expect(report.title).toBe("use_backup · Supported");
+  expect(report.columns[9]).toBe("Newer unlinked checks");
+  expect(report.rows[0].slice(3, 5)).toEqual(["Supported", null]);
+  expect(report.rows[0][9]).toBe(
+    "recheck (disputed, checked 2026-01-01T11:59:50.000Z, available 2026-01-01T11:59:55.000Z)",
+  );
+  expect(report.rows[1][9]).toBeNull();
+  const linked = { ...action, requires: [first.name, newer.name] };
+  const { rows } = decision.run({ reasoning: [linked, first, newer] });
+  expect(rows[0].slice(3, 5)).toEqual(["Review", "recheck"]);
+  expect(rows[0][9]).toBeNull();
+});
+
+test("only newer results available by each decision count, regardless of record order", () => {
+  const later = { ...action, name: "next", at: noon + 1000 };
+  const late = { ...newer, availableAt: later.at };
+  const { rows } = decision.run({ reasoning: [action, late, later, first] });
+  expect(rows[0][9]).toBeNull();
+  expect(rows[2][9]).toContain("recheck (disputed");
+  for (const candidate of [
+    { ...newer, at: first.at },
+    { ...newer, subjectId: "branch-a/hq/vpn/mtu" },
+    { ...newer, subjectId: undefined },
+    { ...newer, kind: "Decision" },
+    { ...newer, at: noon + 1, availableAt: undefined },
+  ]) {
+    expect(decision.run({ reasoning: [action, first, candidate] }).rows[0][9]).toBeNull();
+  }
+  expect(decision.run({ reasoning: [action, check, newer] }).rows[0][9]).toBeNull();
+});
+
+test("compare against the latest check per subject across the entire dependency chain", () => {
+  const nested = { ...check, name: "path", kind: "Observation", requires: [first.name] };
+  const indirect = { ...action, requires: [nested.name] };
+  const other = { ...newer, name: "confirmed", state: "supported", availableAt: undefined };
+  const report = decision.run({ reasoning: [indirect, nested, first, other] });
+  expect(report.rows[0][9]).toContain("confirmed (supported");
+  const latest = { ...first, name: "latest", at: noon - 1, availableAt: noon };
+  const all = { ...nested, requires: [latest.name, first.name] };
+  const { rows } = decision.run({ reasoning: [indirect, all, first, newer, latest] });
+  expect(rows[0][9]).toBeNull();
+  expect(rows[0][3]).toBe("Supported");
+});
+
+test("reject empty, oversized and invalid subject IDs in both input paths", () => {
+  for (const subjectId of ["  ", "x".repeat(121), 5, null]) {
+    const input = { reasoning: [action, { ...check, subjectId }] };
+    expect(() => decision.run(input)).toThrow();
+    expect(reviewDraft(decision, JSON.stringify(input)).status).toBe("schema");
+  }
+});
