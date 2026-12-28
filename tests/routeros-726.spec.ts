@@ -4344,7 +4344,7 @@ test("L2TP copies reject duplicate ranges and send an explicit replacement secre
     .mockResolvedValueOnce("1");
   expect(await run("provision_routeros_credential", input)).toContain("record *2");
   expect(command.mock.calls[2]?.[0]).toContain(
-    "copy-from=*1 address=192.0.2.1/32 secret=testphrase",
+    "address=192.0.2.1/32 copy-from=*1 secret=testphrase",
   );
 });
 

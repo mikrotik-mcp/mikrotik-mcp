@@ -815,12 +815,33 @@ const credentialComment = z
   .max(255)
   .optional()
   .describe("Public comment. Never include a key or password.");
+const credentialSource = stableId
+  .optional()
+  .describe(
+    "Copy settings from this stable .id. Supply a distinct target and a replacement secret. Review inherited settings and activation before use.",
+  );
 const provisionInput = {
   target: z.discriminatedUnion("kind", [
-    z.strictObject({ kind: z.literal("ipsec"), peer: label, id: label }),
-    z.strictObject({ kind: z.literal("ntp"), key_id: keyId, comment: credentialComment }),
+    z.strictObject({
+      kind: z.literal("ipsec"),
+      copy_from: credentialSource,
+      peer: label,
+      id: label
+        .refine(
+          (value) => new TextEncoder().encode(value).length >= 16,
+          "The IPsec key ID must contain at least 16 bytes.",
+        )
+        .describe("Peer identifier of at least 16 bytes."),
+    }),
+    z.strictObject({
+      kind: z.literal("ntp"),
+      copy_from: credentialSource,
+      key_id: keyId,
+      comment: credentialComment,
+    }),
     z.strictObject({
       kind: z.literal("rip"),
+      copy_from: credentialSource,
       chain: label,
       key_id: keyId.max(255),
       valid_from: routerDateTime.optional(),
@@ -852,6 +873,7 @@ const provisionInput = {
     }),
     z.strictObject({
       kind: z.literal("smb"),
+      copy_from: credentialSource,
       name: label,
       read_only: z
         .boolean()
@@ -861,17 +883,25 @@ const provisionInput = {
     }),
     z.strictObject({
       kind: z.literal("socks"),
+      copy_from: credentialSource,
       name: label,
       only_one: z.boolean().optional().describe("Defaults to true."),
       rate_limit: label.optional().describe("RouterOS rate in bits per second, for example 64000."),
     }),
-    z.strictObject({ kind: z.literal("package_source"), address: z.ipv4(), user: label }),
+    z.strictObject({
+      kind: z.literal("package_source"),
+      copy_from: credentialSource,
+      address: z.ipv4(),
+      user: label,
+    }),
   ]),
   secret: z
     .string()
     .min(1)
-    .max(512)
-    .describe("New value for the selected record. Use only a trusted client and transport."),
+    .max(4096)
+    .describe(
+      "New value for the selected record. For IPsec key/psk supply at least 128 bytes as pairs of hex digits. Use only a trusted client and transport.",
+    ),
   confirm_menu: z.string().describe("Repeat the exact slash-separated menu without /add."),
 };
 const provisionMenus = {
@@ -1612,24 +1642,37 @@ export const routerConfigTools: ToolModule = [
       const { target, secret, confirm_menu } = z.object(provisionInput).parse(input);
       const [menu, field] = provisionMenus[target.kind];
       if (confirm_menu !== menu) return "Error: Confirm the exact credential menu.";
+      if (target.kind === "ipsec") {
+        if (secret.length < 256 || secret.length % 2 || !/^[0-9a-f]+$/i.test(secret))
+          return "Error: IPsec keys must be hexadecimal pairs encoding at least 128 bytes.";
+      } else if (secret.length > 512) return "Error: Credential exceeds 512 characters.";
       const size = new TextEncoder().encode(secret).length;
+      if (target.kind === "socks" && size > 255)
+        return "Error: SOCKS passwords must fit in 255 bytes.";
       if (target.kind === "rip" && size > 16) return "Error: RIP keys must fit in 16 bytes.";
       if (target.kind === "wifi" && (size < 8 || size > 63))
         return "Error: Wi-Fi passphrases must contain 8 to 63 bytes.";
       const path = cli(menu);
       const cmd = new Cmd(`${path} add`);
+      const destination =
+        target.copy_from && target.kind !== "wifi"
+          ? new Cmd(`${path} print count-only where`)
+          : undefined;
       switch (target.kind) {
         case "ipsec":
+          destination?.set("peer", target.peer).raw("and").set("id", target.id);
           cmd.set("peer", target.peer).set("id", target.id);
           break;
         case "ntp":
           if (target.comment !== undefined && (await isRouterOS7253(ctx)))
             return "Error: RouterOS 7.25.3 ignores NTP key comments. Omit comment.";
+          destination?.set("key-id", target.key_id);
           cmd.set("key-id", target.key_id);
           break;
         case "rip":
           if (target.valid_from && target.valid_till && target.valid_from >= target.valid_till)
             return "Error: valid_till must be after valid_from in router time.";
+          destination?.set("chain", target.chain).raw("and").set("key-id", target.key_id);
           cmd
             .set("chain", target.chain)
             .set("key-id", target.key_id)
@@ -1638,19 +1681,10 @@ export const routerConfigTools: ToolModule = [
             .opt("valid-till", target.valid_till);
           break;
         case "l2tp":
-          if (target.copy_from) {
-            if (!(await exists(path, target.copy_from, ctx))) return "Error: L2TP source missing.";
-            const check = new Cmd(`${path} print count-only where`).set("address", target.address);
-            if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "0")
-              return "Error: L2TP address is in use or unavailable.";
-            cmd.set("copy-from", target.copy_from);
-          }
+          destination?.set("address", target.address);
           cmd.set("address", target.address);
           break;
         case "wifi":
-          if (target.copy_from && !(await exists(path, target.copy_from, ctx)))
-            return "Error: Wi-Fi source missing. Refresh the table.";
-          cmd.opt("copy-from", target.copy_from);
           if (target.vlan_id === 0) {
             const version = await routerOSVersion(ctx.device);
             if (version && (version.major < 7 || (version.major === 7 && version.minor < 26)))
@@ -1664,12 +1698,14 @@ export const routerConfigTools: ToolModule = [
             .bool("isolation", target.isolation);
           break;
         case "smb":
+          destination?.set("name", target.name);
           cmd
             .set("name", target.name)
             .bool("disabled", true)
             .bool("read-only", target.read_only ?? true);
           break;
         case "socks":
+          destination?.set("name", target.name);
           cmd
             .set("name", target.name)
             .bool("disabled", true)
@@ -1677,11 +1713,24 @@ export const routerConfigTools: ToolModule = [
             .opt("rate-limit", target.rate_limit);
           break;
         case "package_source":
+          destination?.set("address", target.address);
           cmd.set("address", target.address).set("user", target.user);
           break;
       }
       if ("comment" in target) cmd.opt("comment", target.comment);
       try {
+        if (target.copy_from) {
+          if (!(await exists(path, target.copy_from, ctx)))
+            return "Error: Credential source missing. Refresh the table.";
+          if (
+            destination &&
+            (await executeMikrotikCommand(destination.build(), ctx)).trim() !== "0"
+          )
+            return target.kind === "l2tp"
+              ? "Error: L2TP address is in use or unavailable."
+              : "Error: Credential destination in use or unavailable.";
+          cmd.set("copy-from", target.copy_from);
+        }
         const create = new Cmd(":put").raw(`[${cmd.set(field, secret).build()}]`);
         const raw = (await executeMikrotikCommand(create.build(), ctx)).trim();
         const id = stableId.safeParse(raw);

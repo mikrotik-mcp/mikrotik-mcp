@@ -2,6 +2,14 @@ import { describe, expect, test } from "vite-plus/test";
 import { redactSecrets } from "../../src/utils/redact-secrets";
 
 describe("redactSecrets", () => {
+  test("hides IPsec, RIP and NTP key values but preserves key metadata", () => {
+    expect(
+      redactSecrets(
+        'key=0123 key-val="lab secret" key="secret" key-val=abc key-id=2 public-key=abc',
+      ),
+    ).toBe('key="***" key-val="***" key="***" key-val="***" key-id=2 public-key=abc');
+  });
+
   test("masks bare, escaped and shorthand Wi-Fi secrets without losing auth evidence", () => {
     const input =
       'security.authentication-types=wpa2-psk,wpa3-psk .passphrase="a\\"b\\\\c\nline" eap-password=bare wpa2-pre-shared-key="secret" nv2-preshared-key=hidden private-passphrase=example';

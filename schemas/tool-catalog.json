@@ -12394,6 +12394,11 @@
                     "type": "string",
                     "const": "ipsec"
                   },
+                  "copy_from": {
+                    "description": "Copy settings from this stable .id. Supply a distinct target and a replacement secret. Review inherited settings and activation before use.",
+                    "type": "string",
+                    "pattern": "^\\*[0-9A-Fa-f]+$"
+                  },
                   "peer": {
                     "type": "string",
                     "minLength": 1,
@@ -12402,7 +12407,8 @@
                   "id": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 128
+                    "maxLength": 128,
+                    "description": "Peer identifier of at least 16 bytes."
                   }
                 },
                 "required": ["kind", "peer", "id"],
@@ -12414,6 +12420,11 @@
                   "kind": {
                     "type": "string",
                     "const": "ntp"
+                  },
+                  "copy_from": {
+                    "description": "Copy settings from this stable .id. Supply a distinct target and a replacement secret. Review inherited settings and activation before use.",
+                    "type": "string",
+                    "pattern": "^\\*[0-9A-Fa-f]+$"
                   },
                   "key_id": {
                     "type": "integer",
@@ -12435,6 +12446,11 @@
                   "kind": {
                     "type": "string",
                     "const": "rip"
+                  },
+                  "copy_from": {
+                    "description": "Copy settings from this stable .id. Supply a distinct target and a replacement secret. Review inherited settings and activation before use.",
+                    "type": "string",
+                    "pattern": "^\\*[0-9A-Fa-f]+$"
                   },
                   "chain": {
                     "type": "string",
@@ -12550,6 +12566,11 @@
                     "type": "string",
                     "const": "smb"
                   },
+                  "copy_from": {
+                    "description": "Copy settings from this stable .id. Supply a distinct target and a replacement secret. Review inherited settings and activation before use.",
+                    "type": "string",
+                    "pattern": "^\\*[0-9A-Fa-f]+$"
+                  },
                   "name": {
                     "type": "string",
                     "minLength": 1,
@@ -12574,6 +12595,11 @@
                   "kind": {
                     "type": "string",
                     "const": "socks"
+                  },
+                  "copy_from": {
+                    "description": "Copy settings from this stable .id. Supply a distinct target and a replacement secret. Review inherited settings and activation before use.",
+                    "type": "string",
+                    "pattern": "^\\*[0-9A-Fa-f]+$"
                   },
                   "name": {
                     "type": "string",
@@ -12601,6 +12627,11 @@
                     "type": "string",
                     "const": "package_source"
                   },
+                  "copy_from": {
+                    "description": "Copy settings from this stable .id. Supply a distinct target and a replacement secret. Review inherited settings and activation before use.",
+                    "type": "string",
+                    "pattern": "^\\*[0-9A-Fa-f]+$"
+                  },
                   "address": {
                     "type": "string",
                     "format": "ipv4",
@@ -12620,8 +12651,8 @@
           "secret": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 512,
-            "description": "New value for the selected record. Use only a trusted client and transport."
+            "maxLength": 4096,
+            "description": "New value for the selected record. For IPsec key/psk supply at least 128 bytes as pairs of hex digits. Use only a trusted client and transport."
           },
           "confirm_menu": {
             "type": "string",

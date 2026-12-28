@@ -46,6 +46,8 @@ const SENSITIVE_KEYS = [
   "passphrase",
   "private-passphrase",
   "pem",
+  "key",
+  "key-val",
   "key-passphrase",
   "challenge-passphrase",
   "export-passphrase",

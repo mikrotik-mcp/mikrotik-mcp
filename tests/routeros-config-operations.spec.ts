@@ -67,9 +67,9 @@ test.each([
     "/ppp l2tp-secret add address=192.0.2.1/32 comment=lab secret=test-secret",
   ],
   [
-    { kind: "ipsec", peer: "test", id: "office" },
+    { kind: "ipsec", peer: "test", id: "office-fixture-1" },
     "/ip/ipsec/key/psk",
-    "/ip ipsec key psk add peer=test id=office key=test-secret",
+    `/ip ipsec key psk add peer=test id=office-fixture-1 key=${"ab".repeat(128)}`,
   ],
   [
     { kind: "ntp", key_id: 1 },
@@ -109,7 +109,11 @@ test.each([
 ] as const)(
   "provisioning %j checks only the ID and discards secret output",
   async (target, confirm_menu, expected) => {
-    const input = { target, confirm_menu, secret: "test-secret" };
+    const input = {
+      target,
+      confirm_menu,
+      secret: target.kind === "ipsec" ? "ab".repeat(128) : "test-secret",
+    };
     expect(await run("provision_routeros_credential", { ...input, confirm_menu: "wrong" })).toMatch(
       /^Error/,
     );
@@ -117,8 +121,8 @@ test.each([
     command
       .mockResolvedValueOnce("*F")
       .mockResolvedValueOnce("1")
-      .mockResolvedValueOnce("failure: test-secret")
-      .mockRejectedValueOnce(new Error("test-secret"));
+      .mockResolvedValueOnce(`failure: ${input.secret}`)
+      .mockRejectedValueOnce(new Error(input.secret));
     expect(await run("provision_routeros_credential", input)).toContain(
       "Verified credential record *F",
     );
@@ -126,10 +130,80 @@ test.each([
     for (let i = 0; i < 2; i++) {
       const result = await run("provision_routeros_credential", input);
       expect(result).toMatch(/^Error/);
-      expect(result).not.toContain("test-secret");
+      expect(result).not.toContain(input.secret);
     }
   },
 );
+test.each([
+  [
+    { kind: "ipsec", peer: "test", id: "office-fixture-1" },
+    "/ip/ipsec/key/psk",
+    "peer=test and id=office-fixture-1",
+    "key",
+  ],
+  [{ kind: "ntp", key_id: 1 }, "/system/ntp/key", "key-id=1", "key-val"],
+  [{ kind: "rip", chain: "lab", key_id: 2 }, "/routing/rip/keys", "chain=lab and key-id=2", "key"],
+  [{ kind: "smb", name: "user" }, "/ip/smb/users", "name=user", "password"],
+  [{ kind: "socks", name: "user" }, "/ip/socks/users", "name=user", "password"],
+  [
+    { kind: "package_source", address: "192.0.2.1", user: "sync" },
+    "/system/package/local-update/update-package-source",
+    "address=192.0.2.1",
+    "password",
+  ],
+] as const)(
+  "checks the source and destination before copying %j with a replacement credential",
+  async (target, confirm_menu, destination, field) => {
+    const secret = target.kind === "ipsec" ? "ab".repeat(128) : "test-secret";
+    const copy = () =>
+      run("provision_routeros_credential", {
+        target: { ...target, copy_from: "*A" },
+        confirm_menu,
+        secret,
+      });
+    command.mockResolvedValueOnce("0").mockResolvedValueOnce("1").mockResolvedValueOnce("1");
+    expect(await copy()).toMatch(/source missing/);
+    expect(await copy()).toMatch(/destination in use/);
+    expect(command).toHaveBeenCalledTimes(3);
+    command
+      .mockClear()
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce("*F")
+      .mockResolvedValueOnce("1");
+    expect(await copy()).toContain("Verified credential record *F");
+    const path = `/${confirm_menu.slice(1).replaceAll("/", " ")}`;
+    expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([
+      `${path} print count-only where .id=*A`,
+      `${path} print count-only where ${destination}`,
+      expect.stringContaining(` copy-from=*A ${field}=${secret}]`),
+      `${path} print count-only where .id=*F`,
+    ]);
+  },
+);
+test("rejects invalid IPsec IDs, short or malformed hexadecimal keys and oversized SOCKS passwords", async () => {
+  const input = {
+    target: { kind: "ipsec", peer: "test", id: "office-fixture-1" },
+    confirm_menu: "/ip/ipsec/key/psk",
+  };
+  for (const secret of ["ab".repeat(127), "a".repeat(257), "zz".repeat(128)])
+    expect(await run("provision_routeros_credential", { ...input, secret })).toMatch(/^Error/);
+  await expect(
+    run("provision_routeros_credential", {
+      ...input,
+      target: { ...input.target, id: "short" },
+      secret: "ab".repeat(128),
+    }),
+  ).rejects.toThrow();
+  expect(
+    await run("provision_routeros_credential", {
+      target: { kind: "socks", name: "test" },
+      confirm_menu: "/ip/socks/users",
+      secret: "é".repeat(128),
+    }),
+  ).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+});
 test("rejects cross-service fields and wrong secret lengths", async () => {
   const input = {
     target: { kind: "wifi", group: "lab" },
