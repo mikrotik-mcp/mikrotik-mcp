@@ -1344,6 +1344,11 @@ export const rowSetFields: FieldMap = {
 
 // Reset also changes omitted properties. Only include reviewed menus with no secret or executable fields.
 export const resetSettingsFields: FieldMap = {
+  "/mpls/settings": { values: "dynamic-label-range", switches: "allow-fast-path propagate-ttl" },
+  "/routing/igmp-proxy": {
+    values: "last-member-query-interval query-interval query-response-interval robustness",
+  },
+  "/routing/settings": globalSetFields["/routing/settings"]!,
   "/system/note": { values: "note", switches: "show-at-login show-at-cli-login" },
   "/system/identity": { values: "name" },
   "/system/clock/manual": globalSetFields["/system/clock/manual"]!,
@@ -1356,6 +1361,117 @@ export const resetSettingsFields: FieldMap = {
 };
 export const resetFields: FieldMap = {
   ...resetSettingsFields,
+  "/ip/address": {
+    values: "address broadcast comment interface netmask network",
+    switches: "disabled",
+  },
+  "/ip/route": {
+    values:
+      "check-gateway comment distance dst-address gateway pref-src routing-table scope target-scope vrf-interface",
+    switches: "disabled",
+    bare: "blackhole",
+  },
+  "/ip/vrf": { values: "comment interfaces name", switches: "disabled" },
+  "/ipv6/address": rowSetFields["/ipv6/address"]!,
+  "/ipv6/nd/prefix": rowSetFields["/ipv6/nd/prefix"]!,
+  "/ipv6/nd/proxy": rowSetFields["/ipv6/nd/proxy"]!,
+  "/ipv6/nd": {
+    values:
+      "advertise-dns comment dns hop-limit interface mtu pref64 ra-delay ra-interval ra-lifetime ra-preference reachable-time retransmit-interval",
+    switches: "advertise-mac-address disabled managed-address-configuration other-configuration",
+  },
+  "/ipv6/route": {
+    values:
+      "check-gateway comment distance dst-address gateway pref-src routing-table scope target-scope vrf-interface",
+    switches: "disabled",
+    bare: "blackhole",
+  },
+  "/mpls/interface": rowSetFields["/mpls/interface"]!,
+  "/mpls/ldp/accept-filter": rowSetFields["/mpls/ldp/accept-filter"]!,
+  "/mpls/ldp/advertise-filter": rowSetFields["/mpls/ldp/advertise-filter"]!,
+  "/mpls/ldp/interface": rowSetFields["/mpls/ldp/interface"]!,
+  "/mpls/ldp/local-mapping": { values: "comment dst-address label vrf", switches: "disabled" },
+  "/mpls/ldp/remote-mapping": {
+    values: "comment dst-address label nexthop vrf",
+    switches: "disabled",
+  },
+  "/mpls/mangle": rowSetFields["/mpls/mangle"]!,
+  "/mpls/traffic-eng/interface": rowSetFields["/mpls/traffic-eng/interface"]!,
+  "/mpls/traffic-eng/path": rowSetFields["/mpls/traffic-eng/path"]!,
+  "/mpls/traffic-eng/tunnel": rowSetFields["/mpls/traffic-eng/tunnel"]!,
+  "/queue/interface": { values: "queue" },
+  "/queue/simple": {
+    values:
+      "bucket-size burst-limit burst-threshold burst-time comment dst limit-at max-limit name packet-marks parent priority queue target time total-bucket-size total-burst-limit total-burst-threshold total-burst-time total-limit-at total-max-limit total-priority total-queue",
+    switches: "disabled",
+  },
+  "/queue/tree": {
+    values:
+      "bucket-size burst-limit burst-threshold burst-time comment limit-at max-limit name packet-mark parent priority queue",
+    switches: "disabled",
+  },
+  "/queue/type": {
+    values:
+      "bfifo-limit cake-ack-filter cake-atm cake-bandwidth cake-diffserv cake-flowmode cake-memlimit cake-mpu cake-overhead cake-overhead-scheme cake-rtt cake-rtt-scheme codel-ce-threshold codel-interval codel-limit codel-target fq-codel-ce-threshold fq-codel-flows fq-codel-interval fq-codel-limit fq-codel-memlimit fq-codel-quantum fq-codel-target kind mq-pfifo-limit name pcq-burst-rate pcq-burst-threshold pcq-burst-time pcq-classifier pcq-dst-address-mask pcq-dst-address6-mask pcq-limit pcq-rate pcq-src-address-mask pcq-src-address6-mask pcq-total-limit pfifo-limit red-avg-packet red-burst red-limit red-max-threshold red-min-threshold sfq-allot sfq-perturb",
+    switches: "cake-autorate-ingress cake-nat cake-wash codel-ecn fq-codel-ecn",
+  },
+  "/routing/bfd/configuration": {
+    values: "address-list addresses comment interfaces min-rx min-tx multiplier vrf",
+    switches: "disabled forbid-bfd",
+  },
+  "/routing/bgp/evpn": rowSetFields["/routing/bgp/evpn"]!,
+  "/routing/bgp/instance": rowSetFields["/routing/bgp/instance"]!,
+  "/routing/bgp/vpls": rowSetFields["/routing/bgp/vpls"]!,
+  "/routing/bgp/vpn": rowSetFields["/routing/bgp/vpn"]!,
+  "/routing/filter/select-rule": rowSetFields["/routing/filter/select-rule"]!,
+  "/routing/gmp": rowSetFields["/routing/gmp"]!,
+  "/routing/id": {
+    values: "comment id name select-dynamic-id select-from-vrf",
+    switches: "disabled",
+  },
+  "/routing/igmp-proxy/interface": {
+    values:
+      "alternative-subnets comment interface last-member-query-interval query-interval query-response-interval robustness threshold",
+    switches: "disabled upstream",
+  },
+  "/routing/igmp-proxy/mfc": rowSetFields["/routing/igmp-proxy/mfc"]!,
+  "/routing/isis/instance": {
+    values:
+      "afi areas areas-max comment in-filter-chain l1.lsp-max-age l1.lsp-max-size l1.lsp-refresh-interval l1.lsp-update-interval l1.originate-default l1.out-filter-chain l1.out-filter-select l1.redistribute l2.lsp-max-age l2.lsp-max-size l2.lsp-refresh-interval l2.lsp-update-interval l2.originate-default l2.out-filter-chain l2.out-filter-select l2.redistribute metric-type name system-id vrf",
+    switches: "disabled",
+  },
+  "/routing/isis/interface-template": rowSetFields["/routing/isis/interface-template"]!,
+  "/routing/ospf/area/range": rowSetFields["/routing/ospf/area/range"]!,
+  "/routing/ospf/area": rowSetFields["/routing/ospf/area"]!,
+  "/routing/ospf/instance": {
+    values:
+      "comment domain-id domain-tag in-filter-chain mpls-te-address mpls-te-area name originate-default out-filter-chain out-filter-select redistribute router-id routing-table version vrf",
+    switches: "disabled use-dn",
+  },
+  "/routing/ospf/static-neighbor": rowSetFields["/routing/ospf/static-neighbor"]!,
+  "/routing/pimsm/bsr/candidate": rowSetFields["/routing/pimsm/bsr/candidate"]!,
+  "/routing/pimsm/bsr/rp-candidate": rowSetFields["/routing/pimsm/bsr/rp-candidate"]!,
+  "/routing/pimsm/igmp-interface-template": rowSetFields["/routing/pimsm/igmp-interface-template"]!,
+  "/routing/pimsm/instance": rowSetFields["/routing/pimsm/instance"]!,
+  "/routing/pimsm/interface-template": rowSetFields["/routing/pimsm/interface-template"]!,
+  "/routing/pimsm/static-rp": rowSetFields["/routing/pimsm/static-rp"]!,
+  "/routing/rip/instance": {
+    values:
+      "afi in-filter-chain name originate-default out-filter-chain out-filter-select redistribute route-gc-timeout route-timeout routing-table update-interval vrf",
+    switches: "disabled",
+  },
+  "/routing/rip/static-neighbor": rowSetFields["/routing/rip/static-neighbor"]!,
+  "/routing/rpki": {
+    values:
+      "address comment expire-interval group port preference refresh-interval retry-interval vrf",
+    switches: "disabled",
+  },
+  "/routing/rule": {
+    values:
+      "action chain comment dst-address interface min-prefix realm routing-mark src-address table vrf",
+    switches: "disabled",
+  },
+  "/routing/table": { values: "comment name", switches: "disabled", bare: "fib" },
   "/ip/pool": { values: "comment name next-pool ranges" },
   "/ipv6/pool": { values: "address-lists comment from-pool name prefix prefix-length" },
   "/system/leds": rowSetFields["/system/leds"]!,

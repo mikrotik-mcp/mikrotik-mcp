@@ -15,6 +15,7 @@ import {
   tlsVersion,
 } from "../core/schema";
 import { Arp, DontFragment, SstpPfs } from "./_interface-options";
+import { queueTypeChoices } from "./queue";
 import { wifiBand, legacyBand, wifiWidth } from "./_wifi-options";
 
 // Only closed scalar enums shared by the 7.26 reference and CLI. Named objects
@@ -485,6 +486,26 @@ export const configChoices: Readonly<Record<string, Readonly<Record<string, read
     "/ip/traffic-flow/target": { version: ["1", "5", "9", "ipfix"] },
     "/ip/upnp/interfaces": { type: ["external", "internal"] },
     "/ipv6/address": { "from-pool-policy": ["recommended", "strict", "without-acquire"] },
+    "/ip/route": { "check-gateway": checkGateway.options },
+    "/ipv6/route": { "check-gateway": checkGateway.options },
+    "/ipv6/nd": {
+      "advertise-dns": ["no", "yes", "self"],
+      "ra-preference": ["low", "medium", "high"],
+    },
+    "/queue/type": queueTypeChoices,
+    "/routing/isis/instance": {
+      "l1.originate-default": originateDefault.options,
+      "l2.originate-default": originateDefault.options,
+      "metric-type": ["old", "wide", "both"],
+    },
+    "/routing/ospf/instance": {
+      "originate-default": originateDefault.options,
+      version: ["2", "3"],
+    },
+    "/routing/rip/instance": { "originate-default": originateDefault.options, afi: ["ip", "ipv6"] },
+    "/routing/rule": {
+      action: ["lookup", "lookup-only-in-table", "unreachable", "drop", "mangle"],
+    },
     "/ipv6/dhcp-client": { "check-gateway": checkGateway.options },
     "/ipv6/dhcp-server": { "use-radius": useRadius },
     "/ipv6/dhcp-server/binding": { "ia-type": ["na", "pd"] },

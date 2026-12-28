@@ -133,6 +133,15 @@ const CakeFlowmode = z.enum([
 const CakeDiffserv = z.enum(["precedence", "besteffort", "diffserv3", "diffserv4", "diffserv8"]);
 const CakeAckFilter = z.enum(["filter", "aggressive", "none"]);
 
+export const queueTypeChoices = {
+  kind: QueueKind.options,
+  "cake-rtt-scheme": CakeRttScheme.options,
+  "cake-atm": CakeAtm.options,
+  "cake-flowmode": CakeFlowmode.options.filter((value) => canonicalFlow(value) === value),
+  "cake-diffserv": CakeDiffserv.options,
+  "cake-ack-filter": CakeAckFilter.options,
+};
+
 const treeStats = z
   .boolean()
   .optional()

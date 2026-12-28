@@ -21,6 +21,7 @@ import ipaddr from "ipaddr.js";
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
 import {
+  routeDistance,
   routerDateTime,
   eventScriptName,
   dataPath,
@@ -109,7 +110,23 @@ const milliseconds = (min: number) =>
     z.int().min(min).max(10240),
   );
 const tunnelFields = z.object({ dscp: TunnelDscp.optional() });
+const routeFields = z
+  .object({
+    distance: numericField(routeDistance()),
+    scope: integer(0, 255),
+    "target-scope": integer(0, 255),
+  })
+  .partial();
 const fieldChecks: Readonly<Record<string, z.ZodType>> = {
+  "/ip/route": routeFields,
+  "/ipv6/route": routeFields,
+  "/routing/bfd/configuration": z.object({ multiplier: integer(1, 255) }).partial(),
+  "/routing/rpki": z
+    .object({ port: numericField(portNumber()), preference: integer(0, 4294967295) })
+    .partial(),
+  "/queue/type": z
+    .object({ "cake-overhead": integer(-64, 256), "cake-mpu": integer(0, 256) })
+    .partial(),
   "/system/note": z.object({ note: z.string().optional() }),
   "/system/identity": z.object({ name: z.string().optional() }),
   "/ip/pool": z
@@ -332,6 +349,26 @@ const settingsInput = {
 };
 
 const stableId = z.string().regex(/^\*[0-9A-Fa-f]+$/);
+// Do not reset learned entries, protocol-generated records or the main routing table.
+const resetHasDynamic = new Set([
+  "/interface/bridge/mdb",
+  "/interface/bridge/msti",
+  "/interface/bridge/port/mst-override",
+  "/interface/list",
+  "/interface/list/member",
+  "/ip/address",
+  "/ipv6/address",
+  "/ipv6/nd/prefix",
+  "/ipv6/pool",
+  "/mpls/ldp/local-mapping",
+  "/mpls/ldp/remote-mapping",
+  "/queue/simple",
+  "/routing/id",
+  "/routing/igmp-proxy/interface",
+  "/routing/igmp-proxy/mfc",
+  "/routing/ospf/area",
+  "/routing/table",
+]);
 const resetInput = {
   menu: menuOf(resetFields),
   id: stableId.optional().describe("Stable .id for a row. Omit for a settings menu."),
@@ -352,8 +389,13 @@ const rowInput = {
     .optional()
     .describe("Confirm by repeating the menu, a space and the stable ID."),
 };
-async function exists(path: string, id: string, ctx: ToolContext) {
-  const count = new Cmd(`${path} print count-only where`).set(".id", id);
+async function exists(
+  path: string,
+  id: string,
+  ctx: ToolContext,
+  guard?: "and static=yes" | "and !dynamic",
+) {
+  const count = new Cmd(`${path} print count-only where`).set(".id", id).raw(guard);
   return (await executeMikrotikCommand(count.build(), ctx)).trim() === "1";
 }
 
@@ -614,14 +656,14 @@ export const routerConfigTools: ToolModule = [
     title: "Reset one RouterOS row or settings menu to defaults",
     annotations: DANGEROUS,
     description:
-      "RouterOS reset can restore omitted properties to defaults, including names and enabled state. IPv6 pools require a name and may retain their prefix source. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a row. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
+      "RouterOS reset can restore omitted properties to defaults, including names and enabled state. IPv6 pools require a name and may retain their prefix source. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
     inputSchema: resetInput,
     async handler(input, ctx) {
       const { menu, id, properties, confirm_target } = z.object(resetInput).parse(input);
       const spec = resetFields[menu]!;
       const row = !Object.hasOwn(resetSettingsFields, menu);
       const warning =
-        "Omitted properties can revert to device defaults. This can rename or enable the target.";
+        "Omitted properties can revert to device defaults. This can rename or enable the target, change routing or disconnect management access.";
       if (properties === undefined)
         return JSON.stringify({ menu, ...fieldsOf(spec, true), id_required: row, warning });
       if (row !== (id !== undefined))
@@ -645,13 +687,19 @@ export const routerConfigTools: ToolModule = [
       const read = id
         ? new Cmd(`${path} print detail show-ids where`).set(".id", id).build()
         : new Cmd(`${path} print`).build();
+      const guard =
+        menu === "/ip/route" || menu === "/ipv6/route"
+          ? "and static=yes"
+          : resetHasDynamic.has(menu)
+            ? "and !dynamic"
+            : undefined;
       const snapshot = async () => {
-        if (id && !(await exists(path, id, ctx))) return;
+        if (id && !(await exists(path, id, ctx, guard))) return;
         const raw = await executeMikrotikCommand(read, ctx);
         if (raw.trim() && !looksLikeError(raw)) return raw;
       };
       const before = await snapshot();
-      if (!before) return "Error: Cannot read the exact reset target.";
+      if (!before) return "Error: Cannot verify one readable, static reset target.";
       const command = cmd.build();
       const approval = createHash("sha256")
         .update(JSON.stringify([ctx.device, command, before]))

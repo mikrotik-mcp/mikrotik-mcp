@@ -1,5 +1,6 @@
 import {
   resetFields,
+  resetSettingsFields,
   rowAddFields,
   rowSetFields,
   rowEditFields,
@@ -909,6 +910,7 @@ test("generic add, edit and singleton writes enforce the choices shown by discov
       const set = row ?? globalSetFields[menu];
       const operations = [
         ["add", rowAddFields[menu], "add_routeros_item"],
+        ["reset", resetFields[menu], "reset_routeros_properties"],
         ["set", set, row ? "edit_routeros_item" : "configure_routeros_settings"],
       ] as const;
       const matching = operations.filter(([, spec]) => spec?.values?.split(" ").includes(key));
@@ -917,9 +919,13 @@ test("generic add, edit and singleton writes enforce the choices shown by discov
         const info = await run("describe_routeros_fields", { menu, operation, field: key });
         expect(JSON.parse(info as string).fields[0].enum).toEqual(choices);
         const confirm =
-          tool === "edit_routeros_item"
-            ? { id: "*A", confirm_target: `${menu} *A` }
-            : { confirm_menu: menu };
+          tool === "reset_routeros_properties"
+            ? resetSettingsFields[menu]
+              ? {}
+              : { id: "*A" }
+            : tool === "edit_routeros_item"
+              ? { id: "*A", confirm_target: `${menu} *A` }
+              : { confirm_menu: menu };
         expect(
           await run(tool, { menu, ...confirm, properties: { [key]: "invalid-choice" } }),
         ).toContain(`Expected ${choices.join(" or ")}`);
@@ -1063,3 +1069,75 @@ test("reset can restore singleton defaults, quotes overrides and never retries u
   );
   expect(command.mock.calls.filter(([s]) => s === plan.command)).toHaveLength(1);
 });
+
+test.each([
+  ["/ip/route", "and static=yes"],
+  ["/ipv6/route", "and static=yes"],
+  ["/routing/table", "and !dynamic"],
+  ["/queue/simple", "and !dynamic"],
+  ["/ipv6/pool", "and !dynamic"],
+])("reset rejects dynamic records before reading %s", async (menu, guard) => {
+  command
+    .mockResolvedValueOnce("self reset cmd\nchild numbers arg\nchild name arg")
+    .mockResolvedValueOnce("0");
+  expect(
+    await run(resetTool, {
+      menu,
+      id: "*0",
+      properties: menu === "/ipv6/pool" ? { name: "pool" } : {},
+    }),
+  ).toContain("static reset target");
+  expect(command.mock.calls.map(([c]) => c).slice(1)).toEqual([
+    `${`/${menu.slice(1).replaceAll("/", " ")}`} print count-only where .id=*0 ${guard}`,
+  ]);
+});
+
+test.each([
+  ["/ip/route", { distance: 256 }],
+  ["/ipv6/route", { "target-scope": -1 }],
+  ["/routing/bfd/configuration", { multiplier: 0 }],
+  ["/routing/rpki", { port: 65536 }],
+  ["/queue/type", { "cake-mpu": 257 }],
+  ["/routing/ospf/instance", { "use-dn": "yes" }],
+  ["/routing/isis/interface-template", { ptp: "auto" }],
+] as const)("reset validates %s overrides before device access", async (menu, properties) => {
+  expect(await run(resetTool, { menu, id: "*2", properties })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+});
+
+test.each([
+  [
+    "/ip/route",
+    { blackhole: true, disabled: true, distance: 17 },
+    "blackhole disabled=yes distance=17",
+  ],
+  ["/routing/table", { fib: false, disabled: false }, "!fib disabled=no"],
+  ["/routing/ospf/area", { "no-summaries": true, disabled: true }, "no-summaries disabled=yes"],
+  [
+    "/routing/isis/interface-template",
+    { "ptp.hello-3way": false, ptp: true },
+    "!ptp.hello-3way ptp",
+  ],
+  [
+    "/queue/type",
+    { kind: "cake", "cake-autorate-ingress": true },
+    "kind=cake cake-autorate-ingress=yes",
+  ],
+  [
+    "/ipv6/nd",
+    { "advertise-dns": "self", "advertise-mac-address": false },
+    "advertise-dns=self advertise-mac-address=no",
+  ],
+] as const)(
+  "reset encodes native flags and boolean values for %s",
+  async (menu, properties, expected) => {
+    const fields = ["numbers", ...Object.keys(properties)].map((k) => `child ${k} arg`).join("\n");
+    command
+      .mockResolvedValueOnce(`self reset cmd\n${fields}`)
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("*F name=lab");
+    const plan = JSON.parse((await run(resetTool, { menu, id: "*F", properties })) as string);
+    expect(plan.command).toContain(`reset numbers=*F ${expected}`);
+    expect(command).toHaveBeenCalledTimes(3);
+  },
+);
