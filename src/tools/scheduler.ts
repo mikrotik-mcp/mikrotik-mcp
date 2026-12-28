@@ -6,10 +6,12 @@ import { readScriptField } from "./_script-source";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
+import type { ToolContext } from "../core/context";
 import type { ToolModule } from "../core/registry";
 import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
 import { routerOSDurationNanos } from "../core/routeros-time";
-import { unsetProperties } from "../core/schema";
+import { copyEventRow, eventCopySource } from "./_checked-write";
+import { confirmScripts, unsetProperties } from "../core/schema";
 
 const second = 1_000_000_000n;
 const day = 86400n * second;
@@ -69,12 +71,52 @@ const scheduleFields = {
     .trim()
     .refine(validStartDate, "Use a calendar date from 1970-01-01 through 2106-02-07.")
     .optional()
-    .describe("First run date as YYYY-MM-DD or mmm/DD/YYYY, e.g. 2028-02-29 or feb/29/2028."),
+    .describe(
+      "First run date as YYYY-MM-DD or mmm/DD/YYYY, e.g. 2028-02-29 or feb/29/2028. Omit for startup.",
+    ),
 };
 const dayConflict =
   "Error: Weekday scheduling requires an interval below 1d. Use 0s for one run per selected day or unset days for continuous intervals.";
 function multiDay(interval?: string) {
   return interval !== undefined && routerOSDurationNanos(interval)! >= day;
+}
+
+const startupConflict =
+  "Error: RouterOS ignores start_date at startup. Supply a wall-clock start_time or omit start_date.";
+async function inheritedScheduleError(
+  ctx: ToolContext,
+  a: {
+    name: string;
+    copy_from?: string;
+    days?: string;
+    interval?: string;
+    start_date?: string;
+    start_time?: string;
+    unset?: string[];
+  },
+) {
+  const condition =
+    a.days && a.interval === undefined
+      ? "interval<1d"
+      : multiDay(a.interval) && !a.unset?.length
+        ? "!days"
+        : a.copy_from && !a.days && !a.interval
+          ? "(!days or interval<1d)"
+          : undefined;
+  const checks = [
+    [condition, dayConflict],
+    [a.start_date && !a.start_time ? "start-time!=startup" : undefined, startupConflict],
+  ] as const;
+  for (const [test, error] of checks) {
+    if (!test) continue;
+    const check = new Cmd("/system scheduler print count-only where")
+      .set(a.copy_from ? ".id" : "name", a.copy_from ?? a.name)
+      .raw("and")
+      .raw(test);
+    const compatible = (await executeMikrotikCommand(check.build(), ctx)).trim();
+    if (compatible === "0") return error;
+    if (compatible !== "1") return "Error: Could not verify the current scheduling constraints.";
+  }
 }
 
 export const schedulerTools: ToolModule = [
@@ -88,10 +130,12 @@ export const schedulerTools: ToolModule = [
       "For storing reusable scripts by name use add_script; to reference a stored script set on_event to its name. " +
       "interval accepts RouterOS duration strings like '00:05:00' (every 5 minutes); '0' runs once or once per selected day. " +
       "start_time accepts 'startup' or a wall-clock time like '12:00:00'; start_date accepts '2026-01-01' or 'jan/01/2026'. " +
-      "Returns the created entry's detail. To suspend without deleting use disable_scheduler; to re-activate use enable_scheduler.",
+      "For copies, use an empty on_event to clear the source script or confirm a reviewed saved script name. Copies default to policy=read and return the verified ID. To suspend without deleting use disable_scheduler; to re-activate use enable_scheduler.",
     inputSchema: {
       ...scheduleFields,
 
+      copy_from: eventCopySource,
+      confirm_scripts: confirmScripts,
       name: z.string().min(1).describe("Name for the scheduler entry"),
       on_event: z
         .string()
@@ -105,20 +149,34 @@ export const schedulerTools: ToolModule = [
     },
     async handler(a, ctx) {
       if (a.days && multiDay(a.interval)) return dayConflict;
+      if (a.start_date && a.start_time === "startup") return startupConflict;
       ctx.info(`Creating scheduler: name=${a.name}`);
-      const cmd = new Cmd("/system scheduler add")
-        .set("name", a.name)
-        .set("on-event", a.on_event)
+      const cmd = new Cmd("/system scheduler add").set("name", a.name);
+      if (!a.copy_from) cmd.set("on-event", a.on_event);
+      const policy = a.copy_from ? (a.policy ?? "read") : a.policy;
+      cmd
         .opt("interval", a.interval)
         .opt("start-time", a.start_time)
         .opt("start-date", a.start_date)
         .opt("days", a.days)
-        .opt("policy", a.policy)
+        .opt("policy", policy)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
-
-      const result = await executeMikrotikCommand(cmd, ctx);
+        .flag("disabled", a.disabled);
+      if (a.copy_from) {
+        if (!policy || !/^[a-z-]+(?:,[a-z-]+)*$/.test(policy))
+          return "Error: Use a nonempty comma-separated scheduler policy.";
+        if (!a.disabled) return "Error: Copy schedules with disabled=true.";
+        const problem = await inheritedScheduleError(ctx, a);
+        if (problem) return problem;
+        return copyEventRow(ctx, "/system scheduler", cmd, a, {
+          policy,
+          days: a.days,
+          interval: a.interval,
+          "start-date": a.start_date,
+          "start-time": a.start_time,
+        });
+      }
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to create scheduler: ${result}`;
 
       const details = await executeMikrotikCommand(
@@ -211,6 +269,7 @@ export const schedulerTools: ToolModule = [
     async handler(a, ctx) {
       if (a.days && a.unset?.length) return "Error: Cannot set and unset days together.";
       if (a.days && multiDay(a.interval)) return dayConflict;
+      if (a.start_date && a.start_time === "startup") return startupConflict;
       ctx.info(`Updating scheduler: name=${a.name}`);
       const count = await executeMikrotikCommand(
         `/system scheduler print count-only where name=${quoted(a.name)}`,
@@ -220,22 +279,8 @@ export const schedulerTools: ToolModule = [
 
       if (count.trim() !== "1") return "Error: Expected exactly one matching schedule.";
       // A partial change must also be compatible with the value kept on the router.
-      const condition =
-        a.days && a.interval === undefined
-          ? "interval<1d"
-          : multiDay(a.interval) && !a.unset?.length
-            ? "!days"
-            : undefined;
-      if (condition) {
-        const check = new Cmd("/system scheduler print count-only where")
-          .set("name", a.name)
-          .raw("and")
-          .raw(condition);
-        const compatible = (await executeMikrotikCommand(check.build(), ctx)).trim();
-        if (compatible === "0") return dayConflict;
-        if (compatible !== "1")
-          return "Error: Could not verify the current scheduling constraints.";
-      }
+      const problem = await inheritedScheduleError(ctx, a);
+      if (problem) return problem;
 
       const cmd = new Cmd(`/system scheduler set [find name=${quoted(a.name)}]`)
         .opt("name", a.new_name)

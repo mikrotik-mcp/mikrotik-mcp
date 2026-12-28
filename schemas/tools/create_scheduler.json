@@ -19,8 +19,17 @@
       "maxLength": 128
     },
     "start_date": {
-      "description": "First run date as YYYY-MM-DD or mmm/DD/YYYY, e.g. 2028-02-29 or feb/29/2028.",
+      "description": "First run date as YYYY-MM-DD or mmm/DD/YYYY, e.g. 2028-02-29 or feb/29/2028. Omit for startup.",
       "type": "string"
+    },
+    "copy_from": {
+      "description": "Copy a stable row .id to a new name with disabled=true. Use only reviewed saved script names with confirm_scripts=true. Omitted or empty event scripts are cleared. Review inherited settings before enabling.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
+    "confirm_scripts": {
+      "description": "Confirm that the named scripts have been reviewed for automatic execution.",
+      "type": "boolean"
     },
     "name": {
       "type": "string",

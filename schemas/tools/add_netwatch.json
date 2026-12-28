@@ -182,6 +182,11 @@
     "accept_icmp_time_exceeded": {
       "type": "boolean"
     },
+    "copy_from": {
+      "description": "Copy a stable row .id to a new name with disabled=true. Use only reviewed saved script names with confirm_scripts=true. Omitted or empty event scripts are cleared. Review inherited settings before enabling.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "port": {
       "description": "Target port for TCP, HTTP or HTTPS probes",
       "type": "integer",

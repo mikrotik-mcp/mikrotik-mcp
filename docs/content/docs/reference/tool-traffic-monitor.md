@@ -17,7 +17,7 @@ description: "Run scripts when interface traffic crosses a threshold (`/tool tra
 
 **Add Traffic Monitor Entry** · Risk: **write**
 
-Creates a traffic-monitor entry (`/tool traffic-monitor add`) that fires a RouterOS script when an interface's receive or transmit rate crosses a threshold — for event-driven automation such as alerting, logging, or triggering throttling. Not for real-time bandwidth measurement (use `/tool bandwidth-test`) or traffic shaping (use `create_simple_queue` or `create_queue_tree`). Returns the created entry's full detail.
+Creates a traffic-monitor entry (`/tool traffic-monitor add`) that fires a RouterOS script when an interface's receive or transmit rate crosses a threshold — for event-driven automation such as alerting, logging, or triggering throttling. Not for real-time bandwidth measurement (use `/tool bandwidth-test`) or traffic shaping (use `create_simple_queue` or `create_queue_tree`). Copies return the verified ID and clear on_event unless a reviewed saved script name is supplied.
 
 Args:
 name: unique name for this entry.
@@ -27,16 +27,18 @@ trigger: fire when rate goes `above`, `below`, or `always` relative to the thres
 threshold: rate in bits/second.
 on_event: RouterOS script source or script name to execute when the trigger fires.
 
-| Parameter   | Required | Definition                                                                                                                                                                                              |
-| ----------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`      | Yes      | `{"type":"string"}`                                                                                                                                                                                     |
-| `interface` | Yes      | `{"type":"string"}`                                                                                                                                                                                     |
-| `traffic`   | Yes      | `{"type":"string","enum":["received","transmitted"]}`                                                                                                                                                   |
-| `trigger`   | Yes      | `{"type":"string","enum":["above","below","always"]}`                                                                                                                                                   |
-| `threshold` | Yes      | Threshold in whole bits per second (0..4294967295). Accepts decimal, hex or scaled rates, e.g. 1.5M. `{"anyOf":[{"type":"integer","minimum":0,"maximum":4294967295},{"type":"string","maxLength":64}]}` |
-| `on_event`  | No       | Script source/name to run on trigger `{"type":"string"}`                                                                                                                                                |
-| `comment`   | No       | `{"type":"string"}`                                                                                                                                                                                     |
-| `disabled`  | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                                    |
+| Parameter         | Required | Definition                                                                                                                                                                                                                                                       |
+| ----------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`       | No       | Copy a stable row .id to a new name with disabled=true. Use only reviewed saved script names with confirm_scripts=true. Omitted or empty event scripts are cleared. Review inherited settings before enabling. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `confirm_scripts` | No       | Confirm that the named scripts have been reviewed for automatic execution. `{"type":"boolean"}`                                                                                                                                                                  |
+| `name`            | Yes      | `{"type":"string"}`                                                                                                                                                                                                                                              |
+| `interface`       | Yes      | `{"type":"string"}`                                                                                                                                                                                                                                              |
+| `traffic`         | Yes      | `{"type":"string","enum":["received","transmitted"]}`                                                                                                                                                                                                            |
+| `trigger`         | Yes      | `{"type":"string","enum":["above","below","always"]}`                                                                                                                                                                                                            |
+| `threshold`       | Yes      | Threshold in whole bits per second (0..4294967295). Accepts decimal, hex or scaled rates, e.g. 1.5M. `{"anyOf":[{"type":"integer","minimum":0,"maximum":4294967295},{"type":"string","maxLength":64}]}`                                                          |
+| `on_event`        | No       | Script source/name to run on trigger `{"type":"string"}`                                                                                                                                                                                                         |
+| `comment`         | No       | `{"type":"string"}`                                                                                                                                                                                                                                              |
+| `disabled`        | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                                                                                             |
 
 ## list_traffic_monitors
 

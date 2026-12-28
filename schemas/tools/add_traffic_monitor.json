@@ -3,6 +3,15 @@
   "title": "add_traffic_monitor",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy a stable row .id to a new name with disabled=true. Use only reviewed saved script names with confirm_scripts=true. Omitted or empty event scripts are cleared. Review inherited settings before enabling.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
+    "confirm_scripts": {
+      "description": "Confirm that the named scripts have been reviewed for automatic execution.",
+      "type": "boolean"
+    },
     "name": {
       "type": "string"
     },

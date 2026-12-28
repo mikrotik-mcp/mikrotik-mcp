@@ -64127,7 +64127,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates a host-monitoring entry (`/tool netwatch add`) that probes a host at a set interval and runs RouterOS scripts on up/down state transitions — use to trigger automated responses (e.g. failover scripts) when a host becomes reachable or unreachable. `interval` and `timeout` accept RouterOS time strings (e.g. `'00:00:10'`). `up_script` and `down_script` are inline RouterOS script strings executed on state change. test_script names a reviewed saved script to run after every test. Confirm this binding with confirm_scripts. Returns public details by the created ID, confirmed by a follow-up `/tool netwatch print detail` lookup. To view existing entries use `list_netwatch`; to inspect one entry's detail use `get_netwatch`; to delete use `remove_netwatch`.",
+      "description": "Creates a host-monitoring entry (`/tool netwatch add`) that probes a host at a set interval and runs RouterOS scripts on up/down state transitions — use to trigger automated responses (e.g. failover scripts) when a host becomes reachable or unreachable. `interval` and `timeout` accept RouterOS time strings (e.g. `'00:00:10'`). `up_script` and `down_script` are inline RouterOS script strings executed on state change. test_script names a reviewed saved script to run after every test. Confirm this binding with confirm_scripts. Copies require a new name and disabled=true. Use confirmed saved scripts for any replacement hooks. Copies return the verified ID. Other adds return public details by the created ID, confirmed by a follow-up `/tool netwatch print detail` lookup. To view existing entries use `list_netwatch`; to inspect one entry's detail use `get_netwatch`; to delete use `remove_netwatch`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -64310,6 +64310,11 @@
           },
           "accept_icmp_time_exceeded": {
             "type": "boolean"
+          },
+          "copy_from": {
+            "description": "Copy a stable row .id to a new name with disabled=true. Use only reviewed saved script names with confirm_scripts=true. Omitted or empty event scripts are cleared. Review inherited settings before enabling.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
           },
           "port": {
             "description": "Target port for TCP, HTTP or HTTPS probes",
@@ -67470,11 +67475,20 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates a traffic-monitor entry (`/tool traffic-monitor add`) that fires a RouterOS script when an interface's receive or transmit rate crosses a threshold — for event-driven automation such as alerting, logging, or triggering throttling. Not for real-time bandwidth measurement (use `/tool bandwidth-test`) or traffic shaping (use `create_simple_queue` or `create_queue_tree`). Returns the created entry's full detail.\n\nArgs:\n    name: unique name for this entry.\n    interface: name of the interface to watch.\n    traffic: direction to watch — `received` or `transmitted`.\n    trigger: fire when rate goes `above`, `below`, or `always` relative to the threshold.\n    threshold: rate in bits/second.\n    on_event: RouterOS script source or script name to execute when the trigger fires.",
+      "description": "Creates a traffic-monitor entry (`/tool traffic-monitor add`) that fires a RouterOS script when an interface's receive or transmit rate crosses a threshold — for event-driven automation such as alerting, logging, or triggering throttling. Not for real-time bandwidth measurement (use `/tool bandwidth-test`) or traffic shaping (use `create_simple_queue` or `create_queue_tree`). Copies return the verified ID and clear on_event unless a reviewed saved script name is supplied.\n\nArgs:\n    name: unique name for this entry.\n    interface: name of the interface to watch.\n    traffic: direction to watch — `received` or `transmitted`.\n    trigger: fire when rate goes `above`, `below`, or `always` relative to the threshold.\n    threshold: rate in bits/second.\n    on_event: RouterOS script source or script name to execute when the trigger fires.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a stable row .id to a new name with disabled=true. Use only reviewed saved script names with confirm_scripts=true. Omitted or empty event scripts are cleared. Review inherited settings before enabling.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
+          "confirm_scripts": {
+            "description": "Confirm that the named scripts have been reviewed for automatic execution.",
+            "type": "boolean"
+          },
           "name": {
             "type": "string"
           },
@@ -68617,7 +68631,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates a scheduler entry (`/system scheduler add`) — time-driven automation that runs an inline script or calls a named script at a fixed interval or date/time. Use this to trigger recurring or one-shot tasks without an interactive session. For storing reusable scripts by name use add_script; to reference a stored script set on_event to its name. interval accepts RouterOS duration strings like '00:05:00' (every 5 minutes); '0' runs once or once per selected day. start_time accepts 'startup' or a wall-clock time like '12:00:00'; start_date accepts '2026-01-01' or 'jan/01/2026'. Returns the created entry's detail. To suspend without deleting use disable_scheduler; to re-activate use enable_scheduler.",
+      "description": "Creates a scheduler entry (`/system scheduler add`) — time-driven automation that runs an inline script or calls a named script at a fixed interval or date/time. Use this to trigger recurring or one-shot tasks without an interactive session. For storing reusable scripts by name use add_script; to reference a stored script set on_event to its name. interval accepts RouterOS duration strings like '00:05:00' (every 5 minutes); '0' runs once or once per selected day. start_time accepts 'startup' or a wall-clock time like '12:00:00'; start_date accepts '2026-01-01' or 'jan/01/2026'. For copies, use an empty on_event to clear the source script or confirm a reviewed saved script name. Copies default to policy=read and return the verified ID. To suspend without deleting use disable_scheduler; to re-activate use enable_scheduler.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -68638,8 +68652,17 @@
             "maxLength": 128
           },
           "start_date": {
-            "description": "First run date as YYYY-MM-DD or mmm/DD/YYYY, e.g. 2028-02-29 or feb/29/2028.",
+            "description": "First run date as YYYY-MM-DD or mmm/DD/YYYY, e.g. 2028-02-29 or feb/29/2028. Omit for startup.",
             "type": "string"
+          },
+          "copy_from": {
+            "description": "Copy a stable row .id to a new name with disabled=true. Use only reviewed saved script names with confirm_scripts=true. Omitted or empty event scripts are cleared. Review inherited settings before enabling.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
+          "confirm_scripts": {
+            "description": "Confirm that the named scripts have been reviewed for automatic execution.",
+            "type": "boolean"
           },
           "name": {
             "type": "string",
@@ -68737,7 +68760,7 @@
             "maxLength": 128
           },
           "start_date": {
-            "description": "First run date as YYYY-MM-DD or mmm/DD/YYYY, e.g. 2028-02-29 or feb/29/2028.",
+            "description": "First run date as YYYY-MM-DD or mmm/DD/YYYY, e.g. 2028-02-29 or feb/29/2028. Omit for startup.",
             "type": "string"
           },
           "unset": {

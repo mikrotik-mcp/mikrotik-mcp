@@ -2628,12 +2628,14 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & DedicatedCr
         "append copy-from file-name max-lines max-size no-header-paging save-interval save-timestamp source switch-to",
     },
     "/system/scheduler": {
-      values: "comment days disabled interval name on-event policy start-date start-time",
+      values: "comment copy-from days disabled interval name on-event policy start-date start-time",
     },
     "/system/script": { values: "comment dont-require-permissions name policy source" },
-    "/tool/netwatch": { values: `${dedicatedEditFields["/tool/netwatch"]!.values} disabled` },
+    "/tool/netwatch": {
+      values: `${dedicatedEditFields["/tool/netwatch"]!.values} disabled copy-from`,
+    },
     "/tool/traffic-monitor": {
-      values: `${dedicatedEditFields["/tool/traffic-monitor"]!.values} disabled on-event`,
+      values: `${dedicatedEditFields["/tool/traffic-monitor"]!.values} disabled copy-from on-event`,
     },
     "/interface/wifi/access-list": {
       values:

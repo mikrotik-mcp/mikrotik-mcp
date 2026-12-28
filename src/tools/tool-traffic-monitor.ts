@@ -1,6 +1,6 @@
 /** Traffic monitor — `/tool traffic-monitor` (threshold-triggered scripts). */
-import { prepareRename, replacementName } from "./_checked-write";
-import { unsetProperties } from "../core/schema";
+import { copyEventRow, eventCopySource, prepareRename, replacementName } from "./_checked-write";
+import { confirmScripts, unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -51,7 +51,7 @@ export const trafficMonitorTools: ToolModule = [
       "such as alerting, logging, or triggering throttling. " +
       "Not for real-time bandwidth measurement (use `/tool bandwidth-test`) or traffic shaping " +
       "(use `create_simple_queue` or `create_queue_tree`). " +
-      "Returns the created entry's full detail.\n\n" +
+      "Copies return the verified ID and clear on_event unless a reviewed saved script name is supplied.\n\n" +
       "Args:\n" +
       "    name: unique name for this entry.\n" +
       "    interface: name of the interface to watch.\n" +
@@ -60,6 +60,8 @@ export const trafficMonitorTools: ToolModule = [
       "    threshold: rate in bits/second.\n" +
       "    on_event: RouterOS script source or script name to execute when the trigger fires.",
     inputSchema: {
+      copy_from: eventCopySource,
+      confirm_scripts: confirmScripts,
       name: z.string(),
       interface: z.string(),
       traffic: Traffic,
@@ -77,11 +79,17 @@ export const trafficMonitorTools: ToolModule = [
         .set("traffic", a.traffic)
         .set("trigger", a.trigger)
         .set("threshold", a.threshold)
-        .opt("on-event", a.on_event)
+        .opt("on-event", a.copy_from ? undefined : a.on_event)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
+        .flag("disabled", a.disabled);
+      if (a.copy_from)
+        return copyEventRow(ctx, "/tool traffic-monitor", cmd, a, {
+          interface: a.interface,
+          traffic: a.traffic,
+          trigger: a.trigger,
+          threshold: a.threshold,
+        });
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to add traffic-monitor: ${result}`;
       const details = await executeMikrotikCommand(
         `/tool traffic-monitor print detail where name=${quoted(a.name)}`,

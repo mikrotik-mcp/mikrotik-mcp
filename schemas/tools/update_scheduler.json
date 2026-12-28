@@ -19,7 +19,7 @@
       "maxLength": 128
     },
     "start_date": {
-      "description": "First run date as YYYY-MM-DD or mmm/DD/YYYY, e.g. 2028-02-29 or feb/29/2028.",
+      "description": "First run date as YYYY-MM-DD or mmm/DD/YYYY, e.g. 2028-02-29 or feb/29/2028. Omit for startup.",
       "type": "string"
     },
     "unset": {

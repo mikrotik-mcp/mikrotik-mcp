@@ -1915,6 +1915,99 @@ test("dotted netmasks participate in overlap checks before ID-based read-back", 
 });
 
 test.each(["create_scheduler", "update_scheduler"])(
+  "%s rejects dates RouterOS drops at startup",
+  async (name) => {
+    const args = { name: "boot", start_date: "2028-02-29", on_event: "" };
+    expect(await run(name, { ...args, start_time: "startup" })).toContain("ignores start_date");
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
+    const patch = name === "create_scheduler" ? { copy_from: "*A", disabled: true } : {};
+    expect(await run(name, { ...args, ...patch })).toContain("ignores start_date");
+    expect(issued()).toContain(
+      `${name === "create_scheduler" ? ".id=*A" : "name=boot"} and start-time!=startup`,
+    );
+    expect(issued()).not.toContain("scheduler add");
+    expect(issued()).not.toContain("scheduler set");
+  },
+);
+
+test("scheduler copies check inherited weekdays and script privileges before writing", async () => {
+  const copy = (patch: Record<string, unknown>) =>
+    run("create_scheduler", {
+      name: "job",
+      copy_from: "*A",
+      disabled: true,
+      on_event: "",
+      ...patch,
+    });
+  for (const [patch, key] of [
+    [{ days: "mon" }, "interval<1d"],
+    [{ interval: "1d" }, "!days"],
+    [{}, "(!days or interval<1d)"],
+  ] as const) {
+    command.mockClear().mockResolvedValueOnce("0");
+    expect(await copy(patch)).toContain("below 1d");
+    expect(issued()).toContain(`.id=*A and ${key}`);
+    expect(command).toHaveBeenCalledTimes(1);
+  }
+  command.mockClear().mockResolvedValueOnce("*F").mockResolvedValueOnce("read;write");
+  expect(await copy({ interval: "1h", on_event: "notify", confirm_scripts: true })).toContain(
+    "permissions outside",
+  );
+  expect(issued()).not.toContain("scheduler add");
+});
+
+test.each([
+  ["create_scheduler", "/system scheduler", { interval: "5m", on_event: "" }, "on-event"],
+  [
+    "add_traffic_monitor",
+    "/tool traffic-monitor",
+    { interface: "ether2", traffic: "received", trigger: "above", threshold: "1.25M" },
+    "on-event",
+  ],
+  ["add_netwatch", "/tool netwatch", { host: "192.0.2.19", type: "simple" }, "up-script"],
+] as const)(
+  "%s copies disabled, clears omitted scripts and verifies saved replacements",
+  async (tool, path, fields, hook) => {
+    const create = (patch: Record<string, unknown> = {}) =>
+      run(tool, { ...fields, name: "target", disabled: true, copy_from: "*A", ...patch });
+    const key = hook.replace("-", "_");
+    expect(() =>
+      parse(tool, { ...fields, name: "target", disabled: true, copy_from: "*A;quit" }),
+    ).toThrow();
+    expect(await create({ disabled: false })).toContain("disabled=true");
+    expect(await create({ [key]: ":put 1", confirm_scripts: true })).toContain("saved script");
+    expect(await create({ [key]: "notify" })).toContain("confirm_scripts");
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("0");
+    expect(await create()).toContain("missing");
+    command.mockClear().mockResolvedValueOnce("1").mockResolvedValueOnce("1");
+    expect(await create()).toContain("already exists");
+    expect(issued()).not.toContain(" add ");
+    const result = async (replace: boolean, match: string) => {
+      command.mockClear();
+      if (replace) command.mockResolvedValueOnce("*D").mockResolvedValueOnce("read");
+      for (const item of ["1", "0", "*B", "*B", "1", "1", match])
+        command.mockResolvedValueOnce(item);
+      return create(replace ? { [key]: "notify", confirm_scripts: true } : {});
+    };
+    expect(await result(false, "true")).toContain("verified *B");
+    const add = command.mock.calls[2][0];
+    expect(add).toContain(`${path} add `);
+    expect(add).toContain("disabled=yes");
+    expect(add).toContain(`${hook}=""`);
+    expect(add).toContain("copy-from=*A");
+    if (tool === "add_netwatch") expect(add).toContain('down-script="" test-script=""');
+    if (tool === "create_scheduler") expect(add).toContain("policy=read");
+    expect(command.mock.calls.at(-2)?.[0]).toContain(".id=*B and disabled=yes and name=target");
+    expect(command.mock.calls.at(-1)?.[0]).toContain(`number=*B value-name=${hook}`);
+    expect(await result(true, "false")).toContain("unconfirmed");
+    expect(issued()).toContain(`${hook}=notify`);
+    expect(issued()).not.toContain("print detail");
+  },
+);
+
+test.each(["create_scheduler", "update_scheduler"])(
   "%s rejects calendar rollover and truncation",
   async (name) => {
     const base = { name: "job", on_event: "notify", disabled: true };

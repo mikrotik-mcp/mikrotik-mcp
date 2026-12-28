@@ -1,5 +1,10 @@
 import { isIP } from "node:net";
-import { eventScriptError, eventScriptsMatch } from "./_checked-write";
+import {
+  copyEventRow,
+  eventCopySource,
+  eventScriptError,
+  eventScriptsMatch,
+} from "./_checked-write";
 import {
   confirmScripts,
   eventScriptName,
@@ -555,7 +560,7 @@ export const networkToolTools: ToolModule = [
       "Creates a host-monitoring entry (`/tool netwatch add`) that probes a host at a set interval and runs RouterOS scripts on up/down state transitions — use to trigger automated responses (e.g. failover scripts) when a host becomes reachable or unreachable. " +
       "`interval` and `timeout` accept RouterOS time strings (e.g. `'00:00:10'`). " +
       "`up_script` and `down_script` are inline RouterOS script strings executed on state change. test_script names a reviewed saved script to run after every test. Confirm this binding with confirm_scripts. " +
-      "Returns public details by the created ID, confirmed by a follow-up `/tool netwatch print detail` lookup. " +
+      "Copies require a new name and disabled=true. Use confirmed saved scripts for any replacement hooks. Copies return the verified ID. Other adds return public details by the created ID, confirmed by a follow-up `/tool netwatch print detail` lookup. " +
       "To view existing entries use `list_netwatch`; to inspect one entry's detail use `get_netwatch`; to delete use `remove_netwatch`.",
     inputSchema: {
       host: z
@@ -566,6 +571,7 @@ export const networkToolTools: ToolModule = [
           "Host to monitor. For type=dns use a DNS name such as example.org or example.org@main.",
         ),
       ...probeOptions,
+      copy_from: eventCopySource,
       port: portNumber().optional().describe("Target port for TCP, HTTP or HTTPS probes"),
       src_address: z.string().optional().describe("Source address for the probe"),
       up_script: z.string().optional().describe("Script to run when the host comes up"),
@@ -577,20 +583,32 @@ export const networkToolTools: ToolModule = [
       ctx.info(`Adding netwatch for host ${a.host}`);
       const error = await probeError(a, ctx);
       if (error) return error;
-      const invalid = await eventScriptError(ctx, [a.test_script], a.confirm_scripts, true);
-      if (invalid) return invalid;
-      const cmd = applyProbe(new Cmd("/tool netwatch add").set("host", a.host), a)
+      const cmd = applyProbe(
+        new Cmd("/tool netwatch add").set("host", a.host),
+        a.copy_from ? { ...a, test_script: undefined } : a,
+      )
         .opt("port", a.port)
         .opt("src-address", a.src_address)
         .opt("interval", a.interval)
         .opt("timeout", a.timeout)
-        .opt("up-script", a.up_script)
-        .opt("down-script", a.down_script)
+        .opt("up-script", a.copy_from ? undefined : a.up_script)
+        .opt("down-script", a.copy_from ? undefined : a.down_script)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
+        .flag("disabled", a.disabled);
+      if (a.copy_from)
+        return copyEventRow(ctx, "/tool netwatch", cmd, a, {
+          host: a.host,
+          type: a.type,
+          interval: a.interval,
+          timeout: a.timeout,
+          port: a.port,
+        });
+      const invalid = await eventScriptError(ctx, [a.test_script], a.confirm_scripts, true);
+      if (invalid) return invalid;
       const id = (
-        await executeMikrotikCommand(new Cmd(":put").raw(`[${cmd}]`).build(), ctx).catch(() => "")
+        await executeMikrotikCommand(new Cmd(":put").raw(`[${cmd.build()}]`).build(), ctx).catch(
+          () => "",
+        )
       ).trim();
       if (looksLikeError(id)) return "Error: RouterOS rejected Netwatch creation.";
       if (!rowId.safeParse(id).success)

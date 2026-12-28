@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { eventScriptName } from "../core/schema";
-import { addVerifiedRow } from "./_create-rule";
+import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { routingChangeError } from "./_switch-update";
 import type { ToolContext } from "../core/context";
 import { Cmd, commandUnsupported, looksLikeError, yesno, quoted } from "../core/routeros";
@@ -161,7 +161,7 @@ export async function eventScriptError(
   ctx: ToolContext,
   names: (string | undefined)[],
   confirmed: boolean | undefined,
-  netwatch = false,
+  policy: boolean | readonly string[] = false,
 ) {
   for (const name of new Set(names)) {
     if (name === undefined) continue;
@@ -171,17 +171,16 @@ export async function eventScriptError(
     ).trim();
     if (!/^\*[0-9a-fA-F]+$/.test(id))
       return "Error: Expected a single saved script with permission checks enabled.";
-    if (netwatch) {
+    if (policy) {
+      const allowed = policy === true ? ["read", "write", "test", "reboot"] : policy;
       const read = new Cmd("/system script get").set("number", id).set("value-name", "policy");
       const policies = (
         await executeMikrotikCommand(new Cmd(":put").raw(`[${read.build()}]`).build(), ctx)
       ).trim();
-      if (
-        !policies
-          .split(/[;,]/)
-          .every((key) => ["read", "write", "test", "reboot"].includes(key.trim()))
-      )
-        return "Error: Netwatch scripts are limited to read, write, test and reboot.";
+      if (!policies.split(/[;,]/).every((key) => allowed.includes(key.trim())))
+        return policy === true
+          ? "Error: Netwatch scripts are limited to read, write, test and reboot."
+          : "Error: The saved script requires permissions outside the event policy.";
     }
   }
 }
@@ -284,11 +283,73 @@ export async function copyDhcpRow(
   }).catch(() => "Error: DHCP copy unconfirmed. Inspect the table before retrying.");
 }
 
+export const eventCopySource = addSelectors.copy_from.describe(
+  "Copy a stable row .id to a new name with disabled=true. Use only reviewed saved script names with confirm_scripts=true. Omitted or empty event scripts are cleared. Review inherited settings before enabling.",
+);
+
+export async function copyEventRow(
+  ctx: ToolContext,
+  path: "/system scheduler" | "/tool traffic-monitor" | "/tool netwatch",
+  cmd: Cmd,
+  input: {
+    copy_from?: string;
+    name?: string;
+    disabled?: boolean;
+    confirm_scripts?: boolean;
+    policy?: string;
+    on_event?: string;
+    up_script?: string;
+    down_script?: string;
+    test_script?: string;
+  },
+  settings: Record<string, string | number | undefined>,
+) {
+  const { copy_from, name, disabled, confirm_scripts } = input;
+  if (!copy_from || !name?.trim() || !disabled)
+    return "Error: Supply a new name and disabled=true for an event copy.";
+  const events: Record<string, string> =
+    path === "/tool netwatch"
+      ? {
+          "up-script": input.up_script ?? "",
+          "down-script": input.down_script ?? "",
+          "test-script": input.test_script ?? "",
+        }
+      : { "on-event": input.on_event ?? "" };
+  const names = Object.values(events).filter(Boolean);
+  if (names.some((value) => !eventScriptName.safeParse(value).success))
+    return "Error: Use only saved script names or empty event fields when copying.";
+  const policy =
+    path === "/tool netwatch"
+      ? true
+      : path === "/tool traffic-monitor"
+        ? ["ftp", "reboot", "read", "write", "test", "romon"]
+        : (input.policy ?? "read").split(",");
+  const invalid = await eventScriptError(ctx, names, confirm_scripts, policy);
+  if (invalid) return invalid;
+  for (const [field, value] of Object.entries(events)) cmd.set(field, value);
+  const findCreated = new Cmd(`${path} find where`).set("name", name);
+  return addVerifiedRow(path, cmd, ctx, { copy_from, findCreated }, async (id) => {
+    const check = new Cmd(`${path} print count-only where`)
+      .set(".id", id)
+      .raw("and disabled=yes and")
+      .set("name", name);
+    for (const [field, value] of Object.entries(settings))
+      if (value !== undefined) check.raw("and").set(field, value);
+    if (
+      (await executeMikrotikCommand(check.build(), ctx)).trim() !== "1" ||
+      !(await eventScriptsMatch(ctx, path, id, events))
+    )
+      return "Error: Event copy unconfirmed. Verify settings and scripts before enabling.";
+  }).catch(() => "Error: Event copy unconfirmed. Inspect the table before retrying.");
+}
+
 // Check references on-device. A previous binding may contain an inline script.
 export async function eventScriptsMatch(
   ctx: ToolContext,
   path:
     | "/tool netwatch"
+    | "/system scheduler"
+    | "/tool traffic-monitor"
     | "/iot mqtt subscriptions"
     | "/ip hotspot user profile"
     | keyof typeof dhcpHooks,
@@ -299,6 +360,7 @@ export async function eventScriptsMatch(
       | "up-script"
       | "down-script"
       | "test-script"
+      | "on-event"
       | "on-message"
       | "on-login"
       | "on-logout",
