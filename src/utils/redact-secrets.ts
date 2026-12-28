@@ -98,6 +98,8 @@ const REDACT_RE = new RegExp(
 );
 
 export function redactSecrets(text: string): string {
+  if (text.includes("/cmr alert ") && text.includes("action.http-"))
+    return "/cmr alert [webhook omitted]";
   if (text.includes("/app get [") && text.includes(" environment]]"))
     return "/app [environment check omitted]";
   if (text.includes("contents=") && (text.includes("/file add ") || text.includes("/file set ")))

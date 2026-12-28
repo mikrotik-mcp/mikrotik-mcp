@@ -36,6 +36,7 @@ import {
   dedicatedSetFields,
   alternateEditor,
 } from "../../core/routeros-config-fields";
+import { cmrActionFields } from "../_cmr-actions";
 import { wizardFields } from "../_filter-wizard";
 export const pathName = z
   .string()
@@ -434,6 +435,7 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
         spec.values,
         spec.switches,
         spec.bare,
+        menu === "/cmr/alert" ? Object.keys(cmrActionFields).join(" ") : "",
         Object.keys((op === "add" ? creationCredentials : editableCredentials)[menu] ?? {}).join(
           " ",
         ),

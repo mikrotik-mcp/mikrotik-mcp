@@ -1,3 +1,4 @@
+import { cmrActions, cmrActionFields, writeCmrActions, describeCmrAction } from "./_cmr-actions";
 import { createHash } from "node:crypto";
 import { directoryUrl } from "./cert-steward";
 import { exactRouterOSDurationSeconds } from "../core/routeros-time";
@@ -107,6 +108,7 @@ function preview(menu: string, spec: FieldList, creating = false) {
     menu,
     ...fieldsOf(spec, creating),
     credential_inputs: inputs ? Object.values(inputs) : undefined,
+    cmr_actions: menu === "/cmr/alert" ? cmrActionFields : undefined,
     required_on_create_7_26: creating ? requiredOnCreate[menu]?.split(" ") : undefined,
     note: "Field names only. Check the target RouterOS version for required combinations and valid values. No command executed.",
   });
@@ -943,6 +945,7 @@ const editCredentialInputs = {
     ),
 };
 const rowInput = {
+  cmr_actions: cmrActions,
   ...editCredentialInputs,
   menu: menuOf(rowEditFields),
   unset: unsetFields,
@@ -1014,6 +1017,7 @@ async function commentRow(path: string, id: string, value: string, ctx: ToolCont
 }
 
 const createInput = {
+  cmr_actions: cmrActions,
   ...wifiCredentials,
   ...rowCredentials,
   mac_auth_password: z
@@ -2024,7 +2028,7 @@ export const routerConfigTools: ToolModule = [
     title: "Edit one existing RouterOS configuration row",
     annotations: DANGEROUS,
     description:
-      "Edit only selected properties of one row in a supported menu. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys, Wi-Fi multi-passphrases, User Manager routers, static RoMON ports or RIP templates without a key chain. RIP template passwords travel unencrypted. Use secret alone for a disconnected TLS MQTT broker with auto-connect=no and a username, a non-default APN with PAP or CHAP and a username, or a non-default HotSpot profile with MAC login and mac-as-username. Supply secret alone for an NTP key, L2TP secret or local package source. These changes apply immediately. For disabled L2TP, SSTP or legacy PPTP clients with usernames, omit properties and supply ppp_password or (L2TP only) ipsec_secret. Keep L2TP IPsec on and FastPath off. Require both SSTP certificate checks. For disabled private read-only SNMPv3 rows supply authentication_password, encryption_password and both protocols in properties. You may include name, security=private and write-access=false. Use socks5_password separately on a disabled SOCKSify service with a username. Change RIP chain, key-id (0 to 254) or Wi-Fi passphrase group on disabled rows only. Enable separately. For non-default legacy wireless security profiles in dynamic-keys mode or shared CAPsMAN security or configuration profiles already set to WPA2-PSK, send wifi_passphrase alone. All users of that profile may disconnect. For Wi-Fi interface rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept (authentication=true on legacy wireless). For PPP dialing or credentials, L2TP Ethernet secrets and OSPF keys, select a disabled interface and supply disabled=true. For disabled remote serial rows supply port with channel, or protocol, ip-port, local-address and remote-addresses together. Use one peer (host@port for tcp-client). Only an empty log-file is supported. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason.",
+      "Edit only selected properties of one row in a supported menu. Use cmr_actions alone for script or HTTPS webhook changes on a disabled CMR alert. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys, Wi-Fi multi-passphrases, User Manager routers, static RoMON ports or RIP templates without a key chain. RIP template passwords travel unencrypted. Use secret alone for a disconnected TLS MQTT broker with auto-connect=no and a username, a non-default APN with PAP or CHAP and a username, or a non-default HotSpot profile with MAC login and mac-as-username. Supply secret alone for an NTP key, L2TP secret or local package source. These changes apply immediately. For disabled L2TP, SSTP or legacy PPTP clients with usernames, omit properties and supply ppp_password or (L2TP only) ipsec_secret. Keep L2TP IPsec on and FastPath off. Require both SSTP certificate checks. For disabled private read-only SNMPv3 rows supply authentication_password, encryption_password and both protocols in properties. You may include name, security=private and write-access=false. Use socks5_password separately on a disabled SOCKSify service with a username. Change RIP chain, key-id (0 to 254) or Wi-Fi passphrase group on disabled rows only. Enable separately. For non-default legacy wireless security profiles in dynamic-keys mode or shared CAPsMAN security or configuration profiles already set to WPA2-PSK, send wifi_passphrase alone. All users of that profile may disconnect. For Wi-Fi interface rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept (authentication=true on legacy wireless). For PPP dialing or credentials, L2TP Ethernet secrets and OSPF keys, select a disabled interface and supply disabled=true. For disabled remote serial rows supply port with channel, or protocol, ip-port, local-address and remote-addresses together. Use one peer (host@port for tcp-client). Only an empty log-file is supported. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason.",
     inputSchema: rowInput,
     async handler(input, ctx) {
       const args = z.object(rowInput).parse(input);
@@ -2051,10 +2055,16 @@ export const routerConfigTools: ToolModule = [
       if ((rotating && unset) || supplied.some((key) => !allowed.includes(key)))
         return "Error: Supply credentials for the selected menu separately from unset.";
       const spec = rowEditFields[menu]!;
-      if (!rotating && properties === undefined && !unset) return preview(menu, spec);
+      if (!rotating && properties === undefined && !unset && !args.cmr_actions)
+        return preview(menu, spec);
       const changes = properties ?? {};
       if (!id || confirm_target !== `${menu} ${id}`)
         return "Error: Confirm the exact menu and row ID.";
+      if (args.cmr_actions) {
+        if (menu !== "/cmr/alert" || properties || unset || rotating)
+          return "Error: Edit cmr_actions separately on one disabled /cmr/alert.";
+        return writeCmrActions(ctx, args.cmr_actions, { id });
+      }
       if (unset && Object.hasOwn(dedicatedUnset, menu)) {
         if (Object.keys(changes).length)
           return "Error: Submit unset separately from properties on this menu.";
@@ -2415,7 +2425,7 @@ export const routerConfigTools: ToolModule = [
     title: "Create a single RouterOS configuration row",
     annotations: DANGEROUS,
     description:
-      "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Scope active HotSpot walled garden rules with a match condition. When listed in the preview, copy-from and place-before take stable .id strings in properties. Supply a new name for named copies, a distinct /scep/ path for SCEP, a new sni for reverse proxies, a free port/channel pair for consoles and an unused mac-address for VPLS. Review inherited settings and enabled state before confirming. For Btrfs subvolumes supply fs and name. Use parent for a snapshot. For a transfer supply type, fs and a relative file path or SSH destination. Send takes send-subvolumes. Transfers start immediately. Copies require a local file, the same direction and a new path. LTE creation requires RouterOS 7.26+, master and one apn-profile. Stage copies, SIM PIN and modem-init disabled. Copies clear omitted PIN and modem-init. LTE modem-init supports the documented AT%CLCMD and AT^SYSCFGEX settings. LoRa up-port, down-port, netid and joineui require UDP. Use port for LNS or CUPS and interval (600..4294967295 seconds) only for CUPS. LoRa server copies require the same protocol, a new name and address and a replacement key for LNS or CUPS. Supply the certificate again or it defaults to none. SCEP RA copies require a fresh challenge and a unique ra-path and start disabled. MQTT subscription copies require broker and topic and clear on-message. Serial PPP copies require a port, start disabled and clear omitted passwords and PINs. L2TP Ethernet copies require a distinct MAC, connect-to and a replacement IPsec secret. HotSpot profile copies omit login/logout scripts and require a replacement for any MAC password. Stage Wi-Fi copies disabled where supported. For OSPF copies use disabled=true and supply the destination interface or virtual link neighbor. Copies can inherit secrets. Use only the separate credential inputs listed in the menu preview. Order is verified after insertion.",
+      "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Scope active HotSpot walled garden rules with a match condition. When listed in the preview, copy-from and place-before take stable .id strings in properties. Supply a new name for named copies, a distinct /scep/ path for SCEP, a new sni for reverse proxies, a free port/channel pair for consoles and an unused mac-address for VPLS. Review inherited settings and enabled state before confirming. For Btrfs subvolumes supply fs and name. Use parent for a snapshot. For a transfer supply type, fs and a relative file path or SSH destination. Send takes send-subvolumes. Transfers start immediately. Copies require a local file, the same direction and a new path. LTE creation requires RouterOS 7.26+, master and one apn-profile. Stage copies, SIM PIN and modem-init disabled. Copies clear omitted PIN and modem-init. LTE modem-init supports the documented AT%CLCMD and AT^SYSCFGEX settings. LoRa up-port, down-port, netid and joineui require UDP. Use port for LNS or CUPS and interval (600..4294967295 seconds) only for CUPS. LoRa server copies require the same protocol, a new name and address and a replacement key for LNS or CUPS. Supply the certificate again or it defaults to none. SCEP RA copies require a fresh challenge and a unique ra-path and start disabled. MQTT subscription copies require broker and topic and clear on-message. Use cmr_actions for a disabled CMR alert. Alert copies require disabled=true and a new name. Omitted scripts and webhooks are cleared. Serial PPP copies require a port, start disabled and clear omitted passwords and PINs. L2TP Ethernet copies require a distinct MAC, connect-to and a replacement IPsec secret. HotSpot profile copies omit login/logout scripts and require a replacement for any MAC password. Stage Wi-Fi copies disabled where supported. For OSPF copies use disabled=true and supply the destination interface or virtual link neighbor. Copies can inherit secrets. Use only the separate credential inputs listed in the menu preview. Order is verified after insertion.",
     inputSchema: createInput,
     async handler(input, ctx) {
       const args = z.object(createInput).parse(input);
@@ -2434,6 +2444,8 @@ export const routerConfigTools: ToolModule = [
         lora_auth_key,
       } = args;
       const spec = rowAddFields[menu]!;
+      if (args.cmr_actions && (menu !== "/cmr/alert" || !changes))
+        return "Error: Supply cmr_actions with /cmr/alert properties.";
       if (changes === undefined) return preview(menu, spec, true);
       if (confirm_menu !== menu) return "Error: Confirm the exact menu before adding a row.";
       if (menu === "/system/ntp/client/servers") {
@@ -2706,6 +2718,15 @@ export const routerConfigTools: ToolModule = [
                 return "Error: Copied settings unconfirmed. Verify state before retrying.";
             }
           : undefined;
+      if (menu === "/cmr/alert" && (args.cmr_actions || source)) {
+        if (changes.disabled !== true || typeof changes.name !== "string" || !changes.name.trim())
+          return "Error: CMR alert actions and copies require a new name and disabled=true.";
+        return writeCmrActions(ctx, args.cmr_actions ?? {}, {
+          add: cmd,
+          name: changes.name,
+          source: typeof source === "string" ? source : undefined,
+        });
+      }
       const result = addVerifiedRow(
         path,
         cmd,
@@ -3408,10 +3429,14 @@ export const routerConfigTools: ToolModule = [
           : a.operation === "set"
             ? editableCredentials[a.menu]
             : undefined;
+      const cmrFields =
+        a.menu === "/cmr/alert" && (a.operation === "add" || a.operation === "set")
+          ? Object.keys(cmrActionFields)
+          : [];
       const names = (
         a.operation === "unset"
           ? unset
-          : [...values, ...switches, ...Object.keys(credentials ?? {})]
+          : [...values, ...switches, ...Object.keys(credentials ?? {}), ...cmrFields]
       ).filter(
         (k) =>
           (a.field === undefined || a.field === k) &&
@@ -3548,6 +3573,12 @@ export const routerConfigTools: ToolModule = [
         reference: a.reference ? "7.25 (since is earliest observed stable release)" : undefined,
         fields: names.map((name) => {
           const r = details.get(name);
+          if (cmrFields.includes(name))
+            return {
+              ...describeCmrAction(name),
+              cli_type: r?.type,
+              advertised: available?.has(name),
+            };
           const key = nested?.aliases?.[name] ?? name.replaceAll(/[./-]/g, "_");
           const credential = credentials?.[name];
           const rootInput =

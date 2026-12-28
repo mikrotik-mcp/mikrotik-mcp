@@ -456,6 +456,7 @@ test("generic add validates selectors and verifies the inserted position in each
     "/ip/hotspot": { interface: "br", name: "new-entry", disabled: true },
     "/cmr/layout/link": { comment: "new link" },
     "/cmr/device": { ids: "lab172" },
+    "/cmr/alert": { name: "new-entry", disabled: true },
     "/routing/ospf/interface": { interface: "lo", disabled: true },
     "/cmr/wifi": { ssid: "lab", disabled: true },
     "/interface/wifi/network": { ssid: "lab", disabled: true },
@@ -470,7 +471,7 @@ test("generic add validates selectors and verifies the inserted position in each
     "/system/ntp/client/servers": { address: "192.0.2.156" },
   };
   for (const [field, total] of [
-    ["copy-from", 134],
+    ["copy-from", 135],
     ["place-before", 21],
   ] as const) {
     const menus = Object.entries(rowAddFields).filter(([, spec]) =>
@@ -500,6 +501,7 @@ test("generic add validates selectors and verifies the inserted position in each
       for (const value of ["3", 3, "*A;quit"]) expect(await create(value)).toMatch(/^Error:/);
       expect(command).not.toHaveBeenCalled();
       const uniqueCheck = [
+        "/cmr/alert",
         "/interface/vpls",
         "/interface/lte",
         "/ip/reverse-proxy",
@@ -532,13 +534,15 @@ test("generic add validates selectors and verifies the inserted position in each
         .mockResolvedValueOnce("*F")
         .mockResolvedValueOnce("1")
         .mockResolvedValueOnce(
-          menu === "/disk/btrfs/transfer"
-            ? "done"
-            : menu === "/interface/lte" ||
-                menu === "/iot/lora/servers" ||
-                menu === "/certificate/scep-server/ra"
-              ? "1"
-              : "*F\n*A",
+          menu === "/cmr/alert"
+            ? "true"
+            : menu === "/disk/btrfs/transfer"
+              ? "done"
+              : menu === "/interface/lte" ||
+                  menu === "/iot/lora/servers" ||
+                  menu === "/certificate/scep-server/ra"
+                ? "1"
+                : "*F\n*A",
         );
       const result = await create("*A");
       expect(
@@ -3034,6 +3038,173 @@ test("SCEP registration authorities accept an explicit smart card switch", async
   expect(
     await run("edit_routeros_item", { ...target, properties: { "on-smart-card": "yes" } }),
   ).toMatch(/Expected a boolean/);
+});
+
+const alertMenu = "/cmr/alert";
+const alertEdit = { menu: alertMenu, id: "*A", confirm_target: "/cmr/alert *A" };
+const alertActions = {
+  script: { name: "reviewed", reviewed: true, variables: ["device", "version"] },
+  webhook: {
+    url: "https://example.org/private-hook",
+    method: "post",
+    body: "notify [device]",
+    headers: ["Content-Type: text/plain", "X-Example: private-header"],
+  },
+};
+test("disabled CMR alerts use reviewed named scripts and exact webhook lists without exposing actions", async () => {
+  const input = {
+    menu: alertMenu,
+    confirm_menu: alertMenu,
+    properties: { name: "cpu", disabled: true, "cpu-above": 80 },
+    cmr_actions: alertActions,
+  };
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("true");
+  expect(await run("add_routeros_item", input)).toContain("verified *F");
+  expect(command.mock.calls[0]?.[0]).toContain("script print count-only where name=reviewed");
+  const write = command.mock.calls[2]![0];
+  expect(write).toContain("action.script=reviewed action.script-vars=device,version");
+  expect(write).toContain("action.http-method=post");
+  expect(write).toContain("Content-Type: text/plain,X-Example: private-header");
+  const check = command.mock.calls[4]![0];
+  expect(check).toContain("find where .id=*F and disabled");
+  expect(check).toContain("device;version");
+  expect(check).toContain("Content-Type: text/plain;X-Example: private-header");
+  for (const body of [write, check])
+    expect(redactAuditText(body)).not.toMatch(/private-hook|private-header|notify/);
+  for (const broad of [true, false]) {
+    expect(JSON.stringify(auditArguments("add_routeros_item", input, broad))).not.toContain(
+      "private-",
+    );
+    expect(
+      JSON.stringify(
+        auditArguments("invoke_tool", { name: "add_routeros_item", arguments: input }, broad),
+      ),
+    ).not.toContain("private-");
+    expect(
+      JSON.stringify(
+        auditArguments(
+          "edit_routeros_item",
+          { properties: { "action.http-body": "hidden" } },
+          broad,
+        ),
+      ),
+    ).not.toContain("hidden");
+  }
+  expect(input.cmr_actions.webhook.body).toContain("notify");
+});
+test.each(["add", "set"])(
+  "CMR %s advertises separate action inputs, not arbitrary properties",
+  async (operation) => {
+    const describe = async (field: string) =>
+      JSON.parse(
+        z
+          .string()
+          .parse(await run("describe_routeros_fields", { menu: alertMenu, operation, field })),
+      ).fields[0];
+    expect(await describe("action.http-headers")).toMatchObject({
+      input_key: "cmr_actions.webhook.headers",
+      type: "array",
+      sensitive: true,
+    });
+    expect(await describe("action.script")).toMatchObject({
+      input_key: "cmr_actions.script.name",
+      type: "string",
+    });
+    expect((await describe("action.http-method")).enum).toContain("patch");
+    expect(command).not.toHaveBeenCalled();
+  },
+);
+test("CMR copies clear inherited actions and check every field on the new disabled row", async () => {
+  const fields = [
+    "action.script",
+    "action.script-vars",
+    "action.http-url",
+    "action.http-method",
+    "action.http-body",
+    "action.http-headers",
+  ];
+  const properties = { name: "clone", "copy-from": "*C", disabled: true };
+  const input = { menu: alertMenu, confirm_menu: alertMenu, properties };
+  for (const op of ["add", "set"])
+    expect(bindings(`${alertMenu}/${op}`, [])[0]?.fields).toEqual(expect.arrayContaining(fields));
+  const preview = await run("add_routeros_item", { menu: alertMenu });
+  expect(preview).toContain("webhook.headers");
+  expect(
+    await run("add_routeros_item", { ...input, properties: { ...properties, disabled: false } }),
+  ).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*D")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("false");
+  expect(await run("add_routeros_item", input)).toContain("unconfirmed");
+  const write = command.mock.calls[2]![0];
+  expect(write).toContain("copy-from=*C");
+  for (const field of fields) {
+    expect(write).toContain(`!${field}`);
+    expect(command.mock.calls[4]?.[0]).toContain(`get number=*D value-name=${field}`);
+  }
+});
+test("CMR action edits check the target at execution and clear only supplied groups", async () => {
+  const input = { ...alertEdit, cmr_actions: { webhook: null } };
+  command.mockResolvedValueOnce("0");
+  expect(await run("edit_routeros_item", input)).toMatch(/^Error/);
+  expect(command).toHaveBeenCalledTimes(1);
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("true");
+  expect(await run("edit_routeros_item", input)).toContain("verified");
+  const cmd = command.mock.calls[2]![0];
+  expect(cmd).toContain("/cmr alert set [/cmr alert find where .id=*A and disabled]");
+  expect(cmd).toContain("!action.http-url");
+  expect(cmd).not.toContain("action.script");
+  command.mockResolvedValueOnce("1").mockRejectedValueOnce(new Error("private-hook"));
+  const reply = await run("edit_routeros_item", {
+    ...alertEdit,
+    cmr_actions: { webhook: alertActions.webhook },
+  });
+  expect(reply).toContain("unconfirmed");
+  expect(reply).not.toContain("private-hook");
+});
+test("CMR rejects invalid webhook and script settings before any mutation", async () => {
+  const edit = (cmr_actions: unknown) => run("edit_routeros_item", { ...alertEdit, cmr_actions });
+  for (const change of [
+    { url: "http://example.org" },
+    { url: "https://user:pass@example.org" },
+    { url: "invalid" },
+    { headers: ["X-Test: ok\r\nOther: x"] },
+    { headers: ["Host: example.org"] },
+    { headers: ["X-Test: first,second"] },
+  ]) {
+    await expect(edit({ webhook: { ...alertActions.webhook, ...change } })).rejects.toThrow();
+  }
+  for (const change of [{ name: "one;two" }, { reviewed: false }, { variables: ["a,b"] }]) {
+    await expect(edit({ script: { ...alertActions.script, ...change } })).rejects.toThrow();
+  }
+  expect(
+    await run("edit_routeros_item", {
+      ...alertEdit,
+      cmr_actions: alertActions,
+      properties: { disabled: false },
+    }),
+  ).toMatch(/^Error/);
+  expect(
+    await run("add_routeros_item", {
+      menu: "/cmr/layout",
+      properties: { name: "a" },
+      confirm_menu: "/cmr/layout",
+      cmr_actions: alertActions,
+    }),
+  ).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await edit(alertActions)).toMatch(/^Error/);
+  expect(command).toHaveBeenCalledTimes(1);
 });
 
 test("CMR rejects mismatched options, arbitrary hooks and credentials", async () => {

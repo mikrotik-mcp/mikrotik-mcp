@@ -3315,7 +3315,7 @@ export const rowAddFields: FieldMap = {
     values: "action isolation-profile mac-address port qos-group vlan-id",
     switches: "mirror svl",
   },
-  "/cmr/alert": rowSetFields["/cmr/alert"]!,
+  "/cmr/alert": copyable(rowSetFields["/cmr/alert"]!),
   "/cmr/device": copyable(rowSetFields["/cmr/device"]!),
   "/cmr/layout": copyable(rowSetFields["/cmr/layout"]!),
   "/cmr/layout/node": copyable(rowSetFields["/cmr/layout/node"]!),

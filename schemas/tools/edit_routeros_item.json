@@ -3,6 +3,84 @@
   "title": "edit_routeros_item",
   "type": "object",
   "properties": {
+    "cmr_actions": {
+      "description": "Only for /cmr/alert. Add with name and disabled=true, or edit actions alone on a disabled row. Each supplied group replaces its settings. Use null to clear a group. Copies clear both groups unless supplied.",
+      "type": "object",
+      "properties": {
+        "script": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$",
+                  "description": "Existing reviewed system script. CMR requires reduced-rights execution. Permissions are never changed here."
+                },
+                "reviewed": {
+                  "type": "boolean",
+                  "const": true
+                },
+                "variables": {
+                  "minItems": 1,
+                  "maxItems": 64,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z][A-Za-z0-9_]{0,62}$"
+                  }
+                }
+              },
+              "required": ["name", "reviewed"],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "webhook": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "url": {
+                  "type": "string",
+                  "maxLength": 2048,
+                  "format": "uri"
+                },
+                "method": {
+                  "type": "string",
+                  "enum": ["get", "post", "put", "delete", "head", "patch"]
+                },
+                "body": {
+                  "description": "CMR placeholders such as [device] are supported. Add Content-Type explicitly when needed.",
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096
+                },
+                "headers": {
+                  "minItems": 1,
+                  "maxItems": 16,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 1024,
+                    "pattern": "^[A-Za-z0-9-]+: [\\x20-\\x2B\\x2D-\\x7E]+$"
+                  }
+                }
+              },
+              "required": ["url", "method"],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
     "authentication_password": {
       "description": "For disabled private read-only SNMPv3 rows. Supply both passwords and both protocols.",
       "type": "string",
