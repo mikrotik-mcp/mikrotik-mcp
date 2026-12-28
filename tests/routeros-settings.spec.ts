@@ -1,4 +1,4 @@
-import { settingsFields } from "../src/core/routeros-menus";
+import { settingsFields, settingsQueryFields } from "../src/core/routeros-menus";
 import { cliToolForQuery } from "../src/core/tool-search";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { z } from "zod";
@@ -40,6 +40,24 @@ test("every supported global settings menu selects literal fields on the device"
     );
   }
 });
+test("switch statistics preserve per-port counters only on explicit request", async () => {
+  const menu = "/interface/ethernet/switch/stats";
+  const fields = ["rs-fec-corrected", "tx-drop-queue7-packet", "rx-1024-1518"];
+  const counters = Object.fromEntries(fields.map((key) => [key, [0, 7, 42]]));
+  expect(settingsQueryFields[menu].split(",")).toHaveLength(124);
+  expect(settingsFields[menu].split(",")).toHaveLength(12);
+  command.mockResolvedValueOnce(JSON.stringify({ ...counters, "rx-bytes": [99] }));
+  const result = await run("read_routeros_settings", { menu, fields });
+  expect(JSON.parse(result as string).values).toEqual(counters);
+  expect(command.mock.calls[0][0]).toContain(
+    'in={"rs-fec-corrected";"tx-drop-queue7-packet";"rx-1024-1518"}',
+  );
+  expect(
+    await run("read_routeros_settings", { menu, value_name: "tx-drop-queue8-packet" }),
+  ).toContain("Error:");
+  expect(command).toHaveBeenCalledTimes(1);
+});
+
 test("fails closed on unknown settings paths and unrecognized replies", async () => {
   await expect(run("read_routeros_settings", { menu: "/system/script" })).rejects.toThrow();
   expect(command).not.toHaveBeenCalled();
@@ -86,6 +104,13 @@ test.each([
   ["/ip/ssh", "password-authentication"],
   ["/interface/l2tp-server/server", "l2tpv3-cookie-length"],
   ["/disk/settings", "auto-smb-user"],
+  ["/interface/lte/settings", "sim-slot"],
+  ["/interface/wifi/cap", "current-caps-man-identity"],
+  ["/ip/neighbor/discovery-settings", "lldp-poe-in-power"],
+  ["/system/routerboard/settings", "memory-data-rate"],
+  ["/system/gps", "gps-antenna-select"],
+  ["/system/license", "expires-in"],
+  ["/interface/ethernet/switch/stats", "tx-drop"],
   ["/user/settings", "minimum-password-length"],
   ["/mpls/settings", "mpls-fast-path-packets"],
   ["/ipv6/settings", "ipv6-fasttrack-bytes"],
@@ -114,6 +139,9 @@ test.each([
   ["/ip/dns", "use-doh-server"],
   ["/snmp", "trap-community"],
   ["/system/gps", "init-string"],
+  ["/system/license", "old-software-id"],
+  ["/system/license", "software-id"],
+  ["/system/license", "system-id"],
   ["/tool/sms", "sim-pin"],
   ["/user-manager/advanced", "paypal-signature"],
 ])("blocks sensitive %s %s before I/O", async (menu, key) => {

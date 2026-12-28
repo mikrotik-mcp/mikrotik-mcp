@@ -1722,16 +1722,24 @@ export const tableQueryFields = {
 
 export const settingsQueryFields = {
   ...settingsFields,
+  "/interface/ethernet/switch/stats": Array.from(
+    new Set([
+      ...settingsFields["/interface/ethernet/switch/stats"].split(","),
+      ...ethernetCounters.split(","),
+      "tx-drop",
+    ]),
+  ).join(","),
+  "/interface/lte/settings": `${settingsFields["/interface/lte/settings"]},external-antenna,external-antenna-selected,log-dir,log-file-count,log-filter-file,sim-link,sim-slot`,
   "/disk/settings": `${settingsFields["/disk/settings"]},auto-smb-user`,
   "/cmr/client": `${settingsFields["/cmr/client"]},controller-address,saved-addresses`,
-  "/interface/wifi/cap": `${settingsFields["/interface/wifi/cap"]},caps-man-certificate-common-names,certificate,current-caps-man-address,lock-to-caps-man,locked-caps-man-common-name,mld-datapath,mld-static,requested-certificate,slaves-datapath,slaves-static`,
+  "/interface/wifi/cap": `${settingsFields["/interface/wifi/cap"]},caps-man-certificate-common-names,certificate,current-caps-man-address,lock-to-caps-man,locked-caps-man-common-name,mld-datapath,mld-static,requested-certificate,slaves-datapath,slaves-static,current-caps-man-identity`,
   "/interface/wifi/easymesh": `${settingsFields["/interface/wifi/easymesh"]},bhaul-authentication-types,bhaul-encryption,decrypt-failure-counter,decrypt-failure-counter-threshold`,
   "/ip/cloud/back-to-home-file/settings": `${settingsFields["/ip/cloud/back-to-home-file/settings"]},certificate,dns-name,enabled,relay-addresses,relay-addresses-ipv6,relay-ipv4-status,relay-ipv6-status,relay-regions,relay-rtts,status`,
-  "/ip/neighbor/discovery-settings": `${settingsFields["/ip/neighbor/discovery-settings"]},add-dns-entries,add-dns-entries-suffix,dying-gasp,lldp-mac-phy-config,lldp-max-frame-size,lldp-med,lldp-med-net-policy-vlan,lldp-vlan-info`,
+  "/ip/neighbor/discovery-settings": `${settingsFields["/ip/neighbor/discovery-settings"]},add-dns-entries,add-dns-entries-suffix,dying-gasp,lldp-mac-phy-config,lldp-max-frame-size,lldp-med,lldp-med-net-policy-vlan,lldp-vlan-info,lldp-dcbx,lldp-poe-in-power,lldp-poe-power`,
   "/ip/proxy/refreshes": `${settingsFields["/ip/proxy/refreshes"]},url-requests`,
   "/mpls/settings": `${settingsFields["/mpls/settings"]},dynamic-label-range,mpls-fast-path-bytes,mpls-fast-path-packets,propagate-ttl`,
   "/system/package/update": `${settingsFields["/system/package/update"]},check-certificate`,
-  "/system/routerboard/settings": `${settingsFields["/system/routerboard/settings"]},disable-pci,enable-jumper-reset,etherboot-port,force-backup-booter,gpio-function,preboot-etherboot,preboot-etherboot-server,reformat-hold-button,reformat-hold-button-max`,
+  "/system/routerboard/settings": `${settingsFields["/system/routerboard/settings"]},disable-pci,enable-jumper-reset,etherboot-port,force-backup-booter,gpio-function,preboot-etherboot,preboot-etherboot-server,reformat-hold-button,reformat-hold-button-max,cpu-mode,memory-data-rate,memory-frequency,regulatory-domain-ce`,
   "/user/settings": `${settingsFields["/user/settings"]},minimum-password-length`,
   "/certificate/settings": "builtin-trust-store,crl-download,crl-store,crl-use,current-defaults",
   "/container/config": "memory-current,memory-high,memory-max,swap-current,swap-max",
@@ -1776,10 +1784,12 @@ export const settingsQueryFields = {
   "/system/clock": "time,date,time-zone-name,gmt-offset,dst-active,time-zone-autodetect",
   "/system/device-mode":
     "mode,container,allowed-versions,flagged,attempt-count,bandwidth-test,email,fetch,flagging-enabled,hotspot,install-any-version,ipsec,l2tp,partitions,pptp,proxy,romon,routerboard,scheduler,smb,sniffer,socks,traffic-gen,zerotier",
-  "/system/gps": "enabled,port,channel,coordinate-format,init-channel,set-system-time",
+  "/system/gps":
+    "enabled,port,channel,coordinate-format,init-channel,set-system-time,gps-antenna-select",
   "/system/identity": "name",
   "/system/leds/settings": "all-leds-off",
-  "/system/license": "level,deadline-at,limited-upgrades,next-renewal-at",
+  "/system/license":
+    "level,deadline-at,limited-upgrades,next-renewal-at,expires-in,features,nlevel",
   "/system/note": "show-at-login,show-at-cli-login",
   "/system/ntp/client":
     "enabled,status,mode,servers,synced-server,synced-stratum,system-offset,vrf,freq-drift",
