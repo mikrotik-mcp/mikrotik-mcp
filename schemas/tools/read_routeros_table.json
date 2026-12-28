@@ -108,7 +108,7 @@
       }
     },
     "order_by": {
-      "description": "Sort by a selected public field. Prefix with - for descending order. By default only this page is sorted.",
+      "description": "Sort by up to three comma-separated public fields, e.g. mtu,-pvid,name. Prefix each descending field with -. Page sorting requires selected fields. Use order_scope=table to sort before pagination.",
       "type": "string",
       "minLength": 1
     },

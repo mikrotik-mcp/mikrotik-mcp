@@ -245,6 +245,10 @@ describe("find_tools", () => {
   });
   test.each([
     [
+      "/interface bridge print order-by=mtu,-pvid,name proplist=name",
+      { order_by: "mtu,-pvid,name", order_scope: "table", fields: ["name"] },
+    ],
+    [
       "/interface bridge print order-by=-mtu proplist=name",
       { order_by: "-mtu", order_scope: "table", fields: ["name"] },
     ],

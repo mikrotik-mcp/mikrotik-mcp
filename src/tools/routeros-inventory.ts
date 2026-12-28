@@ -30,6 +30,7 @@ import {
   rowId,
   fileId,
   validId,
+  tableOrder,
   settingsQueryFields,
 } from "../core/routeros-menus";
 export { inventoryFields };
@@ -208,7 +209,7 @@ const inventoryInput = {
     .min(1)
     .optional()
     .describe(
-      "Sort by a selected public field. Prefix with - for descending order. By default only this page is sorted.",
+      "Sort by up to three comma-separated public fields, e.g. mtu,-pvid,name. Prefix each descending field with -. Page sorting requires selected fields. Use order_scope=table to sort before pagination.",
     ),
   order_scope: z
     .enum(["page", "table"])
@@ -460,14 +461,13 @@ export const inventoryTools: ToolModule = [
               .filter(supported),
         ),
       ];
-      const sortKey = a.order_by?.replace(/^-/, "");
+      const order = tableOrder(a.order_by, a.order_scope === "table" ? available : selected);
       if (
         selected.some((k) => !available.includes(k)) ||
         a.filters?.some(({ field }) => !available.includes(field)) ||
-        (sortKey !== undefined &&
-          !(a.order_scope === "table" ? available : selected).includes(sortKey))
+        !order
       )
-        return "Error: Select only public fields of this menu and sort by a selected field.";
+        return "Error: Select public fields of this menu. Sort by up to three fields, selected on the page or public for table sorting.";
       const columns = [...new Set(selected.map(column))];
       const fields = columns.join(",");
       const conditions = (a.filters ?? []).map(
@@ -530,13 +530,17 @@ export const inventoryTools: ToolModule = [
         ? `:local matched [:toarray ""]; :foreach item in=[${find}] do={ :set ($matched->[:tostr $item]) $item }; :local ids [:toarray ""]; :foreach ref in=${requested} do={ :if ([:tostr ($matched->$ref)]=$ref) do={ :set ($ids->[:len $ids]) ($matched->$ref) } }`
         : `:local ids [${find}]`;
       // Only sort keys and IDs need global ordering. Fetch the full columns for one page.
-      const nativeOrder = a.order_scope === "table" ? a.order_by : undefined;
+      const nativeOrder = a.order_scope === "table";
+      const sortColumns = order.map(({ field }) => column(field));
       // Each print of /system/script/job can itself create a new transient job ID.
       const snapshotJobs = nativeOrder && a.menu === "/system/script/job";
       const ordering = nativeOrder
         ? new Cmd(`${base} print as-value${view}`)
-            .set("proplist", snapshotJobs ? fields : column(sortKey!))
-            .set("order-by", (nativeOrder.startsWith("-") ? "-" : "") + column(sortKey!))
+            .set("proplist", snapshotJobs ? fields : sortColumns.join(","))
+            .set(
+              "order-by",
+              order.map(({ descending }, i) => (descending ? "-" : "") + sortColumns[i]).join(","),
+            )
             .raw(where.trim())
             .build()
         : undefined;
@@ -562,7 +566,7 @@ export const inventoryTools: ToolModule = [
       const fallback =
         hardwareField &&
         !a.fields &&
-        sortKey !== hardwareField &&
+        !sortColumns.includes(hardwareField) &&
         !a.filters?.some((f) => f.field === hardwareField) &&
         selected.includes(hardwareField);
       // CHR can ignore from= or return no rows when order-by is repeated.
@@ -640,14 +644,16 @@ export const inventoryTools: ToolModule = [
           (!rows.length && result.total > a.offset)
         )
           return "Error: Inventory fields unavailable or table changed. Refresh before continuing.";
-        const order = nativeOrder ? undefined : sortKey;
-        if (order) {
+        if (!nativeOrder && order.length) {
           const collator = new Intl.Collator("en", { numeric: true });
           const key = (v: unknown) => (typeof v === "string" ? v : (JSON.stringify(v ?? "") ?? ""));
-          const direction = a.order_by?.startsWith("-") ? -1 : 1;
-          rows.sort(
-            (left, right) => direction * collator.compare(key(left[order]), key(right[order])),
-          );
+          rows.sort((left, right) => {
+            for (const { field, descending } of order) {
+              const diff = collator.compare(key(left[field]), key(right[field]));
+              if (diff) return descending ? -diff : diff;
+            }
+            return 0;
+          });
         }
         return JSON.stringify({
           menu: a.menu,

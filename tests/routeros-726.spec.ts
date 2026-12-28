@@ -797,12 +797,12 @@ test.each([
     const one = await read({
       fields: [alias],
       filters: [{ field: alias, value }],
-      order_by: `-${alias}`,
+      order_by: `name,-${alias}`,
       order_scope: "table",
     });
     expect(one.rows).toEqual([{ ".id": "*A", [alias]: value }]);
     const query = command.mock.calls[1]![0];
-    expect(query).toContain(`order-by=-${stored}`);
+    expect(query).toContain(`order-by=name,-${stored}`);
     expect(query).toContain(`where ${stored}="${value}"`);
     expect(query).not.toContain(alias);
     expect((await read({ fields: [stored, alias] })).rows).toEqual([
@@ -5038,6 +5038,66 @@ test("native order-by sorts matching IDs before slicing without overriding from"
   expect(local.rows[0].name).toBe("zzz");
 });
 
+test("three-key ordering uses every direction and keeps native sort columns out of the result", async () => {
+  const menu = "/interface/bridge";
+  const args = { menu, order_by: "mtu,-pvid,name" };
+  const page = JSON.stringify({
+    total: 4,
+    rows: [
+      { name: "br1", mtu: 1500, pvid: 14 },
+      { name: "br3", mtu: 1400, pvid: 11 },
+      { name: "br10", mtu: 1400, pvid: 12 },
+      { name: "br2", mtu: 1400, pvid: 12 },
+    ],
+  });
+  command.mockResolvedValueOnce(page).mockResolvedValueOnce(page);
+  const local = JSON.parse(
+    (await run("read_routeros_table", { ...args, fields: ["name", "mtu", "pvid"] })) as string,
+  );
+  expect(local.rows.map((r: { name: string }) => r.name)).toEqual(["br2", "br10", "br3", "br1"]);
+  expect(command.mock.calls[0][0]).not.toContain("order-by=");
+  const native = JSON.parse(
+    (await run("read_routeros_table", {
+      ...args,
+      order_scope: "table",
+      fields: ["name"],
+    })) as string,
+  );
+  expect(native.rows).toEqual([
+    { name: "br1" },
+    { name: "br3" },
+    { name: "br10" },
+    { name: "br2" },
+  ]);
+  const cmd = command.mock.calls[1][0];
+  expect(cmd).toContain("proplist=mtu,pvid,name order-by=mtu,-pvid,name");
+  expect(cmd.match(/order-by=/g)).toHaveLength(1);
+  expect(cmd).toContain("proplist=name from=$page");
+});
+
+test("validates every sort term before reading a table", async () => {
+  const menu = "/interface/bridge";
+  for (const order_by of [
+    "name,mtu,pvid,disabled",
+    "name,",
+    "name,,mtu",
+    "name,-",
+    "name,--mtu",
+    "name,private-key",
+    "name,-comment",
+    "mtu,name,comment",
+    "name,-mtu;:put",
+  ]) {
+    expect(printSelection(`${menu}/print order-by=${order_by}`)).toBeUndefined();
+    expect(await run("read_routeros_table", { menu, order_scope: "table", order_by })).toContain(
+      "Error:",
+    );
+  }
+  expect(
+    await run("read_routeros_table", { menu, fields: ["name"], order_by: "name,mtu" }),
+  ).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+});
 test("group-by counts include a group named total without colliding with the total", async () => {
   const args = { menu: "/interface/bridge", group_by: "name", count_only: true };
   command.mockResolvedValueOnce(

@@ -1039,6 +1039,18 @@ export function validId(menu: string, id: string) {
   return rowId.test(id) || (menu === "/file" && fileId.test(id));
 }
 
+export function tableOrder(order: string | undefined, allowed: readonly string[]) {
+  if (order === undefined) return [];
+  const keys = order.split(",", 4);
+  if (keys.length > 3) return;
+  const terms = keys.map((key) => ({
+    field: key.replace(/^-/, ""),
+    descending: key.startsWith("-"),
+  }));
+  if (terms.some(({ field }) => !allowed.includes(field))) return;
+  return terms;
+}
+
 // IPv6 NAT has static/dynamic but no all or chain. The IPv6 filter supports chain only.
 const ruleSelectors = ["static", "dynamic", "all", "chain"];
 export const printSelectors: Readonly<Record<string, readonly string[]>> = {

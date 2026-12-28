@@ -48,6 +48,7 @@ import {
   filterById,
   valueSourceMenus,
   validId,
+  tableOrder,
   settingsQueryFields,
   settingsFields,
 } from "./routeros-menus";
@@ -789,7 +790,7 @@ export function printSelection(query: string) {
       args.group_by = group;
     } else if (table && token.startsWith("order-by=") && !args.order_by) {
       const order = token.slice(9);
-      if (!allowed.includes(order.replace(/^-/, ""))) return;
+      if (!tableOrder(order, allowed)) return;
       args.order_by = order;
       args.order_scope = "table";
     } else if (table && token.startsWith("proplist=") && !args.fields) {
