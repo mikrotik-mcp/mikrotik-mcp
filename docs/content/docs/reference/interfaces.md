@@ -147,12 +147,13 @@ Reset traffic counters for one stable interface .id from list_interfaces with sh
 
 **Edit an existing interface** · Risk: **destructive**
 
-Update one interface by exact name. Supports name, MTU and comment where the driver allows it. Only supplied settings change. Only comment can be unset. Changes may interrupt connectivity. Confirm explicitly.
+Update one interface by exact name. Supports disabled, name, MTU, L2 MTU and comment where the driver allows it. Only supplied settings change. Only comment can be unset. Disabling an interface can disconnect management access. Confirm explicitly.
 
 | Parameter  | Required | Definition                                                                                                                                                                                                                                                   |
 | ---------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `name`     | Yes      | Existing interface name `{"type":"string","pattern":"^\\S+$"}`                                                                                                                                                                                               |
 | `confirm`  | Yes      | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `disabled` | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 | `unset`    | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
 | `comment`  | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `new_name` | No       | New unique interface name `{"type":"string","pattern":"^\\S+$"}`                                                                                                                                                                                             |

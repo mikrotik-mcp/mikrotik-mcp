@@ -34,6 +34,30 @@ test("resets just one confirmed stable interface ID", async () => {
   expect(command.mock.calls[2]?.[0]).toBe("/interface reset-counters numbers=*A");
 });
 
+test.each([true, false])(
+  "update_interface verifies disabled=%s after a rename",
+  async (disabled) => {
+    const args = { name: "wan1", new_name: "lan1", disabled, confirm: true };
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("1");
+    expect(await run("update_interface", args)).toContain("accepted");
+    const value = disabled ? "yes" : "no";
+    expect(command.mock.calls[2]?.[0]).toBe(
+      `/interface set [find name=wan1] name=lan1 disabled=${value}`,
+    );
+    expect(command.mock.calls[3]?.[0]).toBe(
+      `/interface print count-only where name=lan1 and disabled=${value}`,
+    );
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("0");
+    expect(await run("update_interface", { name: "wan1", disabled, confirm: true })).toContain(
+      "unconfirmed",
+    );
+  },
+);
+
 test("update_interface changes only supplied fields for one confirmed name", async () => {
   const input = { name: "wan1", confirm: true };
   expect(await run("update_interface", input)).toContain("Error:");

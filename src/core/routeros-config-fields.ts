@@ -367,7 +367,7 @@ export const rowSetFields: FieldMap = {
   },
   "/interface/wifi/security/multi-passphrase": {
     unset: "expires isolation vlan-id",
-    values: "comment expires vlan-id",
+    values: "comment expires group vlan-id",
     switches: "disabled isolation",
   },
   "/tool/calea": {
@@ -398,7 +398,7 @@ export const rowSetFields: FieldMap = {
     values: "name ciphers server-priority",
   },
   "/routing/rip/keys": {
-    values: "valid-from valid-till",
+    values: "chain key-id valid-from valid-till",
     switches: "disabled",
   },
   "/ip/smb/users": {
@@ -1870,7 +1870,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
     values: "comment key list",
   },
   "/container/mounts": { setOnly: "disabled", selector: "id", values: "comment dst list mode src" },
-  "/interface": { selector: "name", values: "comment l2mtu mtu name" },
+  "/interface": { setOnly: "disabled", selector: "name", values: "comment l2mtu mtu name" },
   "/interface/ethernet/switch/vlan": {
     setOnly: "disabled",
     selector: "id",

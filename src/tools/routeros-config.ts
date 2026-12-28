@@ -160,6 +160,8 @@ async function writeThermalSettings(
 const numericField = (schema: z.ZodType) =>
   z.preprocess((v) => (typeof v === "string" && /^-?\d+$/.test(v) ? Number(v) : v), schema);
 const integer = (min: number, max: number) => numericField(z.int().min(min).max(max));
+const label = z.string().trim().min(1).max(128);
+const ripKeyId = z.int().min(0).max(254);
 const percent = integer(0, 100);
 const wifiVlan = z.union([integer(1, 4095), z.literal("none")]);
 const domainId = z.union([integer(0, 65535), z.string().regex(/^0[xX][0-9a-fA-F]{1,4}$/)]);
@@ -400,6 +402,7 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
   "/queue/type": z
     .object({ "cake-overhead": integer(-64, 256), "cake-mpu": integer(0, 256) })
     .partial(),
+  "/routing/rip/keys": z.object({ chain: label, "key-id": numericField(ripKeyId) }).partial(),
   "/system/note": z.object({ note: z.string().optional() }),
   "/system/identity": z.object({ name: z.string().optional() }),
   "/ip/pool": z
@@ -446,7 +449,7 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
   "/interface/wifi/network/radio": wifiRadio,
   "/interface/wifi/security": z.object({ "ft-mobility-domain": domainId }).partial(),
   "/interface/wifi/security/multi-passphrase": z
-    .object({ "vlan-id": z.union([integer(0, 4095), z.literal("none")]) })
+    .object({ group: label, "vlan-id": z.union([integer(0, 4095), z.literal("none")]) })
     .partial(),
   "/interface/wireless/interworking-profiles": z
     .object({
@@ -1094,7 +1097,6 @@ async function addBtrfsTransfer(
     return `Transfer row ${id} created. Completion unconfirmed. Check status before retrying.`;
   });
 }
-const label = z.string().trim().min(1).max(128);
 async function ntpSourceError(
   changes: NonNullable<z.infer<typeof properties>>,
   creating: boolean,
@@ -1185,7 +1187,7 @@ const provisionInput = {
       kind: z.literal("rip"),
       copy_from: credentialSource,
       chain: label,
-      key_id: keyId.max(255),
+      key_id: ripKeyId,
       valid_from: routerDateTime.optional(),
       valid_till: routerDateTime.optional(),
     }),
@@ -1752,7 +1754,7 @@ export const routerConfigTools: ToolModule = [
     title: "Edit one existing RouterOS configuration row",
     annotations: DANGEROUS,
     description:
-      "Edit only selected properties of one row in a supported menu. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys and Wi-Fi multi-passphrases. For Wi-Fi rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept. For PPP dialing or credentials, L2TP Ethernet secrets and OSPF keys, select a disabled interface and supply disabled=true. For disabled remote serial rows supply port with channel, or protocol, ip-port, local-address and remote-addresses together. Use one peer (host@port for tcp-client). Only an empty log-file is supported. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason.",
+      "Edit only selected properties of one row in a supported menu. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys and Wi-Fi multi-passphrases. Change RIP chain, key-id (0 to 254) or Wi-Fi passphrase group on disabled rows only. Enable separately. For Wi-Fi rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept. For PPP dialing or credentials, L2TP Ethernet secrets and OSPF keys, select a disabled interface and supply disabled=true. For disabled remote serial rows supply port with channel, or protocol, ip-port, local-address and remote-addresses together. Use one peer (host@port for tcp-client). Only an empty log-file is supported. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason.",
     inputSchema: rowInput,
     async handler(input, ctx) {
       const args = z.object(rowInput).parse(input);
@@ -1900,8 +1902,13 @@ export const routerConfigTools: ToolModule = [
       const appNetworkChange =
         menu === "/app" &&
         Object.keys(changes).some((key) => key === "network" || key.startsWith("network-"));
+      const ripChange =
+        staged?.kind === "rip" && (changes.chain !== undefined || changes["key-id"] !== undefined);
+      const groupChange = staged?.kind === "wifi" && changes.group !== undefined;
+      if ((ripChange || groupChange) && changes.disabled === false)
+        return "Error: Keep the record disabled during this change.";
       const rotationCheck =
-        rotating || dialChange
+        rotating || dialChange || ripChange || groupChange
           ? new Cmd(`${path} print count-only where`)
               .set(".id", id)
               .raw(
@@ -1930,6 +1937,21 @@ export const routerConfigTools: ToolModule = [
               : !lora_auth_key && !scep_challenge_password
                 ? "Error: Expected a disabled interface."
                 : "Error: Expected a disabled SCEP registration authority or a TLS-enabled LoRa LNS or CUPS server.";
+        if (ripChange) {
+          // RouterOS allows duplicate pairs. Use the existing half for a partial edit.
+          const duplicate = new Cmd(`${path} print count-only where`).raw(`.id!=${quoted(id)}`);
+          for (const key of ["chain", "key-id"]) {
+            duplicate.raw("and");
+            const value = changes[key];
+            if (value !== undefined) duplicate.set(key, value);
+            else {
+              const current = new Cmd(`${path} get`).set("number", id).set("value-name", key);
+              duplicate.raw(`${key}=[${current.build()}]`);
+            }
+          }
+          if ((await executeMikrotikCommand(duplicate.build(), ctx)).trim() !== "0")
+            return "Error: Duplicate or inaccessible RIP chain and key ID.";
+        }
       } else if (appNetworkChange || netinstallChange) {
         const disabled = new Cmd(`${path} print count-only where`)
           .set(".id", id)

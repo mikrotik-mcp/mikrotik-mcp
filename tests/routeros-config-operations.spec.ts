@@ -22,6 +22,66 @@ beforeEach(() => {
   command.mockReset();
 });
 
+test.each([0, 254])(
+  "RIP accepts key ID %i when creating or editing a disabled key",
+  async (key_id) => {
+    const menu = "/routing/rip/keys";
+    const request = (id: number) =>
+      run("provision_routeros_credential", {
+        target: { kind: "rip", chain: "lab", key_id: id },
+        secret: "test-secret",
+        confirm_menu: menu,
+      });
+    await expect(request(255)).rejects.toThrow();
+    const edit = (properties: Record<string, unknown>) =>
+      run("edit_routeros_item", { menu, id: "*A", confirm_target: `${menu} *A`, properties });
+    expect(await edit({ "key-id": 255 })).toMatch(/^Error:/);
+    expect(await edit({ chain: "team", disabled: false })).toMatch(/^Error:/);
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("1");
+    expect(await edit({ chain: "team" })).toContain("Duplicate");
+    expect(command.mock.calls[1]?.[0]).toContain(
+      "chain=team and key-id=[/routing rip keys get number=*A value-name=key-id]",
+    );
+    command
+      .mockClear()
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("1");
+    expect(await edit({ "key-id": key_id })).toContain("verified");
+    expect(command.mock.calls[1]?.[0]).toContain(
+      `chain=[/routing rip keys get number=*A value-name=chain] and key-id=${key_id}`,
+    );
+    expect(command.mock.calls[2]?.[0]).toContain(` key-id=${key_id}`);
+    expect(command.mock.calls[3]?.[0]).toContain(`and disabled=yes and key-id=${key_id}`);
+    command.mockClear().mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+    await request(key_id);
+    expect(command.mock.calls[0]?.[0]).toContain(` key-id=${key_id} `);
+  },
+);
+test("Wi-Fi passphrase group edits require a disabled record and verified group", async () => {
+  const menu = "/interface/wifi/security/multi-passphrase";
+  const edit = (group: string) =>
+    run("edit_routeros_item", {
+      menu,
+      id: "*A",
+      confirm_target: `${menu} *A`,
+      properties: { group },
+    });
+  expect(await edit(" ")).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await edit("team")).toContain("Expected a disabled");
+  command
+    .mockClear()
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("0");
+  expect(await edit("team")).toContain("unconfirmed");
+  expect(command.mock.calls[2]?.[0]).toContain("disabled=yes and group=team");
+});
+
 test.each([
   [
     {

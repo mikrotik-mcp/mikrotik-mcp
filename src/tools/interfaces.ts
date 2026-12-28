@@ -366,10 +366,11 @@ export const interfaceTools: ToolModule = [
     title: "Edit an existing interface",
     annotations: DESTRUCTIVE,
     description:
-      "Update one interface by exact name. Supports name, MTU and comment where the driver allows it. Only supplied settings change. Only comment can be unset. Changes may interrupt connectivity. Confirm explicitly.",
+      "Update one interface by exact name. Supports disabled, name, MTU, L2 MTU and comment where the driver allows it. Only supplied settings change. Only comment can be unset. Disabling an interface can disconnect management access. Confirm explicitly.",
     inputSchema: {
       name: interfaceName("Existing interface name"),
       confirm: z.boolean(),
+      disabled: z.boolean().optional(),
       unset: unsetProperties,
       comment: z.string().optional(),
       new_name: interfaceName("New unique interface name").optional(),
@@ -386,7 +387,7 @@ export const interfaceTools: ToolModule = [
       if (a.comment !== undefined) cmd.set("comment", a.comment);
       if (a.new_name !== undefined) cmd.set("name", a.new_name);
       if (a.mtu !== undefined) cmd.set("mtu", a.mtu);
-      cmd.opt("l2mtu", a.l2mtu);
+      cmd.opt("l2mtu", a.l2mtu).bool("disabled", a.disabled);
       cmd.unset(a.unset);
       if (cmd.build() === before) return "Error: No changes requested.";
       const count = new Cmd("/interface print count-only where").set("name", a.name).build();
@@ -405,6 +406,14 @@ export const interfaceTools: ToolModule = [
         return "Error: New interface name unavailable.";
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return "Error: RouterOS rejected the interface change.";
+      if (a.disabled !== undefined) {
+        const check = new Cmd("/interface print count-only where")
+          .set("name", a.new_name ?? a.name)
+          .raw("and")
+          .bool("disabled", a.disabled);
+        if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "1")
+          return "Error: Interface state unconfirmed. Verify connectivity before retrying.";
+      }
       return "Update accepted. Check the interface with get_interface.";
     },
   }),
