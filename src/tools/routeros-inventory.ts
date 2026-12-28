@@ -557,11 +557,14 @@ export const inventoryTools: ToolModule = [
         return readValue(a, settingsQueryFields[menu].split(","), ctx);
       if (a.config && !valueSourceMenus.has(menu))
         return "Error: This menu does not support print config.";
-      if (!requested && !a.config && !Object.hasOwn(settingsFields, menu))
+      const defaults = Object.hasOwn(settingsFields, menu)
+        ? settingsFields[menu as keyof typeof settingsFields]
+        : undefined;
+      if (!requested && !a.config && !defaults)
         return `Error: Choose fields or a value_name from: ${settingsQueryFields[menu]}.`;
       const path = `/${menu.slice(1).replaceAll("/", " ")}`;
       const available = settingsQueryFields[menu].split(",");
-      const fields = [...new Set(requested ?? available)];
+      const fields = [...new Set(requested ?? defaults?.split(",") ?? available)];
       if (fields.some((k) => !available.includes(k)))
         return "Error: Select only public settings of this menu.";
       // Project on the device so unselected settings never cross the transport.

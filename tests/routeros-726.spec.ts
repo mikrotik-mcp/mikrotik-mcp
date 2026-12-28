@@ -1995,7 +1995,10 @@ test("public queries preserve dedicated prints and expose only approved fields",
       expect(
         projection
           .split(",")
-          .filter((k) => k !== "tcp-syncookies")
+          .filter(
+            (k) =>
+              !["tcp-syncookies", "l2tpv3-cookie-length", "password-authentication"].includes(k),
+          )
           .join(","),
       ).not.toMatch(
         /password|passphrase|secret|script|payload|cookie|private-key|token|command|(?:^|,)(?:key|identity|message|source|note|data)(?:,|$)/,

@@ -32,7 +32,12 @@ test("every supported global settings menu selects literal fields on the device"
     const cli = command.mock.calls.at(-1)?.[0];
     expect(cli).toContain(`[${menu.replaceAll("/", " ").trim().replace(/^/, "/")} print as-value]`);
     expect(cli).not.toContain("show-sensitive");
-    expect(cli).toContain(`"${first}"`);
+    expect(cli).toContain(
+      `in={${projection
+        .split(",")
+        .map((key) => `"${key}"`)
+        .join(";")}}`,
+    );
   }
 });
 test("fails closed on unknown settings paths and unrecognized replies", async () => {
@@ -72,4 +77,47 @@ test("distinguishes empty projections and interrupted hardware reads from malfor
     /^Error: RouterOS interrupted.*hardware/,
   );
   expect(await run("read_routeros_settings", { menu })).toMatch(/^Error: Expected RouterOS JSON/);
+});
+
+test.each([
+  ["/ip/ipsec/statistics", "in-state-mismatches"],
+  ["/ip/firewall/connection/tracking", "total-ip6-entries"],
+  ["/system/resource", "write-sect-since-reboot"],
+  ["/ip/ssh", "password-authentication"],
+  ["/interface/l2tp-server/server", "l2tpv3-cookie-length"],
+  ["/user/settings", "minimum-password-length"],
+  ["/mpls/settings", "mpls-fast-path-packets"],
+  ["/ipv6/settings", "ipv6-fasttrack-bytes"],
+])("reads public %s %s via get and explicit print", async (menu, key) => {
+  const name = "read_routeros_settings";
+  expect(cliToolForQuery(`${menu}/get value-name=${key}`)).toBe(name);
+  command.mockResolvedValueOnce("value=0\r\n");
+  expect(JSON.parse((await run(name, { menu, value_name: key })) as string)).toEqual({
+    menu,
+    values: { [key]: "0" },
+  });
+  expect(command.mock.calls[0]?.[0]).toContain(`get value-name=${key}`);
+  command.mockResolvedValueOnce(JSON.stringify({ [key]: 0, password: "hidden" }));
+  expect(JSON.parse((await run(name, { menu, fields: [key] })) as string)).toEqual({
+    menu,
+    values: { [key]: 0 },
+  });
+  expect(command.mock.calls[1]?.[0]).toContain(`in={"${key}"}`);
+});
+
+test.each([
+  ["/ip/cloud", "vpn-wireguard-client-config"],
+  ["/ip/cloud", "vpn-peer-private-key"],
+  ["/interface/l2tp-server/server", "ipsec-secret"],
+  ["/interface/wifi/easymesh", "dpp-priv-proto-key"],
+  ["/ip/dns", "use-doh-server"],
+  ["/snmp", "trap-community"],
+  ["/system/gps", "init-string"],
+  ["/tool/sms", "sim-pin"],
+  ["/user-manager/advanced", "paypal-signature"],
+])("blocks sensitive %s %s before I/O", async (menu, key) => {
+  for (const selector of [{ value_name: key }, { fields: [key] }]) {
+    expect(await run("read_routeros_settings", { menu, ...selector })).toMatch(/^Error/);
+  }
+  expect(command).not.toHaveBeenCalled();
 });

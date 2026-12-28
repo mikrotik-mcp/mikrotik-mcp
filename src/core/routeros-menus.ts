@@ -1373,63 +1373,88 @@ export const tableQueryFields = {
 
 export const settingsQueryFields = {
   ...settingsFields,
-  "/certificate/settings": "builtin-trust-store,crl-download,crl-store,crl-use",
-  "/container/config": "memory-current,memory-high,memory-max",
+  "/cmr/client": `${settingsFields["/cmr/client"]},controller-address,saved-addresses`,
+  "/interface/wifi/cap": `${settingsFields["/interface/wifi/cap"]},caps-man-certificate-common-names,certificate,current-caps-man-address,lock-to-caps-man,locked-caps-man-common-name,mld-datapath,mld-static,requested-certificate,slaves-datapath,slaves-static`,
+  "/interface/wifi/easymesh": `${settingsFields["/interface/wifi/easymesh"]},bhaul-authentication-types,bhaul-encryption,decrypt-failure-counter,decrypt-failure-counter-threshold`,
+  "/ip/cloud/back-to-home-file/settings": `${settingsFields["/ip/cloud/back-to-home-file/settings"]},certificate,dns-name,enabled,relay-addresses,relay-addresses-ipv6,relay-ipv4-status,relay-ipv6-status,relay-regions,relay-rtts,status`,
+  "/ip/neighbor/discovery-settings": `${settingsFields["/ip/neighbor/discovery-settings"]},add-dns-entries,add-dns-entries-suffix,dying-gasp,lldp-mac-phy-config,lldp-max-frame-size,lldp-med,lldp-med-net-policy-vlan,lldp-vlan-info`,
+  "/ip/proxy/refreshes": `${settingsFields["/ip/proxy/refreshes"]},url-requests`,
+  "/mpls/settings": `${settingsFields["/mpls/settings"]},dynamic-label-range,mpls-fast-path-bytes,mpls-fast-path-packets,propagate-ttl`,
+  "/system/package/update": `${settingsFields["/system/package/update"]},check-certificate`,
+  "/system/routerboard/settings": `${settingsFields["/system/routerboard/settings"]},disable-pci,enable-jumper-reset,etherboot-port,force-backup-booter,gpio-function,preboot-etherboot,preboot-etherboot-server,reformat-hold-button,reformat-hold-button-max`,
+  "/user/settings": `${settingsFields["/user/settings"]},minimum-password-length`,
+  "/certificate/settings": "builtin-trust-store,crl-download,crl-store,crl-use,current-defaults",
+  "/container/config": "memory-current,memory-high,memory-max,swap-current,swap-max",
   "/dude": "enabled,status",
   "/interface/detect-internet":
     "detect-interface-list,internet-interface-list,lan-interface-list,request-interval,wan-interface-list",
-  "/interface/l2tp-server/server": "enabled,keepalive-timeout,max-sessions,allow-fast-path",
-  "/interface/pptp-server/server": "enabled,keepalive-timeout",
-  "/interface/sstp-server/server": "enabled,port,keepalive-timeout,certificate,ciphers,tls-version",
-  "/iot/modbus": "disabled,timeout",
-  "/ip/cloud": "status,update-time,ddns-enabled,ddns-update-interval,dns-name",
+  "/interface/l2tp-server/server":
+    "enabled,keepalive-timeout,max-sessions,allow-fast-path,accept-proto-version,accept-pseudowire-type,authentication,caller-id-type,default-profile,l2tpv3-circuit-id,l2tpv3-cookie-length,l2tpv3-digest-hash,l2tpv3-ether-interface-list,max-mru,max-mtu,mrru,one-session-per-host,use-ipsec",
+  "/interface/pptp-server/server":
+    "enabled,keepalive-timeout,authentication,default-profile,max-mru,max-mtu,mrru",
+  "/interface/sstp-server/server":
+    "enabled,port,keepalive-timeout,certificate,ciphers,tls-version,authentication,default-profile,max-mru,max-mtu,mrru,pfs,verify-client-certificate",
+  "/iot/modbus":
+    "disabled,timeout,disable-security-rules,hardware-port,interframe-gap,rx-switch-offset,tcp-port",
+  "/ip/cloud":
+    "status,update-time,ddns-enabled,ddns-update-interval,dns-name,back-to-home-vpn,public-address,public-address-ipv6,vpn-dns-name,vpn-interface,vpn-port,vpn-prefer-relay-code,vpn-relay-addresses,vpn-relay-addresses-ipv6,vpn-relay-ipv4-status,vpn-relay-ipv6-status,vpn-relay-regions,vpn-relay-rtts,vpn-status",
   "/ip/dns":
-    "vrf,servers,dynamic-servers,allow-remote-requests,cache-size,cache-used,cache-max-ttl",
+    "vrf,servers,dynamic-servers,allow-remote-requests,cache-size,cache-used,cache-max-ttl,address-list-extra-time,doh-max-concurrent-queries,doh-max-server-connections,doh-timeout,max-concurrent-queries,max-concurrent-tcp-sessions,max-udp-packet-size,mdns-repeat-ifaces,query-server-timeout,query-total-timeout,verify-doh-cert",
   "/ip/firewall/connection/tracking":
-    "enabled,total-entries,max-entries,tcp-established-timeout,udp-timeout",
+    "enabled,total-entries,max-entries,tcp-established-timeout,udp-timeout,active-ipv4,active-ipv6,generic-timeout,icmp-timeout,liberal-tcp-tracking,loose-tcp-tracking,tcp-close-timeout,tcp-close-wait-timeout,tcp-fin-wait-timeout,tcp-last-ack-timeout,tcp-max-retrans-timeout,tcp-syn-received-timeout,tcp-syn-sent-timeout,tcp-time-wait-timeout,tcp-unacked-timeout,total-ip4-entries,total-ip6-entries,udp-stream-timeout",
   "/ip/ipsec/statistics":
-    "in-buffer-errors,in-errors,in-header-errors,in-no-policies,in-no-states,out-errors,out-no-states",
+    "in-buffer-errors,in-errors,in-header-errors,in-no-policies,in-no-states,out-errors,out-no-states,in-policy-blocked,in-policy-errors,in-state-expired,in-state-invalid,in-state-mismatches,in-state-mode-errors,in-state-protocol-errors,in-state-sequence-errors,in-template-mismatches,out-bundle-check-errors,out-bundle-errors,out-policy-blocked,out-policy-dead,out-policy-errors,out-state-expired,out-state-mode-errors,out-state-protocol-errors,out-state-sequence-errors",
   "/ip/media/settings": "thumbnails",
-  "/ip/proxy": "enabled,port,src-address",
+  "/ip/proxy":
+    "enabled,port,src-address,always-from-cache,anonymous,cache-hit-dscp,cache-on-disk,max-cache-object-size,max-cache-size,max-client-connections,max-fresh-time,max-server-connections,parent-proxy,parent-proxy-port,serialize-connections",
   "/ip/settings":
-    "arp-timeout,ip-forward,accept-redirects,accept-source-route,rp-filter,tcp-syncookies,max-neighbor-entries,allow-fast-path,icmp-rate-limit",
+    "arp-timeout,ip-forward,accept-redirects,accept-source-route,rp-filter,tcp-syncookies,max-neighbor-entries,allow-fast-path,icmp-rate-limit,icmp-errors-use-inbound-interface-address,icmp-rate-mask,ipv4-fast-path-active,ipv4-fast-path-bytes,ipv4-fast-path-packets,ipv4-fasttrack-active,ipv4-fasttrack-bytes,ipv4-fasttrack-packets,ipv4-fragment-time,ipv4-high-fragment-thresh,ipv4-multipath-hash-policy,secure-redirects,send-redirects,tcp-timestamps",
   "/ip/smb": "enabled,status,interfaces,domain",
-  "/ip/socks": "enabled,port,vrf,version,auth-method",
-  "/ip/ssh": "ciphers,host-key-type,host-key-size",
+  "/ip/socks": "enabled,port,vrf,version,auth-method,connection-idle-timeout,max-connections",
+  "/ip/ssh":
+    "ciphers,host-key-type,host-key-size,forwarding-enabled,host-key-fingerprint,known-hosts-trusted-subnets,known-hosts-validation,password-authentication,publickey-authentication-options,strong-crypto",
   "/ip/traffic-flow":
-    "enabled,interfaces,cache-entries,sampling-interval,packet-sampling,active-flow-timeout,inactive-flow-timeout",
+    "enabled,interfaces,cache-entries,sampling-interval,packet-sampling,active-flow-timeout,inactive-flow-timeout,sampling-space",
   "/ipv6/settings":
-    "forward,accept-redirects,accept-router-advertisements,max-neighbor-entries,allow-fast-path",
-  "/ppp/aaa": "use-radius,accounting",
-  "/radius/incoming": "port,vrf",
-  "/routing/igmp-proxy": "query-interval",
-  "/snmp": "enabled,src-address,vrf",
+    "forward,accept-redirects,accept-router-advertisements,max-neighbor-entries,allow-fast-path,accept-router-advertisements-on,disable-ipv6,disable-link-local-address,ipv6-fast-path-active,ipv6-fast-path-bytes,ipv6-fast-path-packets,ipv6-fasttrack-active,ipv6-fasttrack-bytes,ipv6-fasttrack-packets,min-neighbor-entries,multipath-hash-policy,soft-max-neighbor-entries,stale-neighbor-detect-interval,stale-neighbor-timeout",
+  "/ppp/aaa":
+    "use-radius,accounting,enable-ipv6-accounting,interim-update,use-circuit-id-in-nas-port-id",
+  "/radius/incoming": "port,vrf,accept",
+  "/routing/igmp-proxy":
+    "query-interval,last-member-query-interval,query-response-interval,robustness",
+  "/snmp": "enabled,src-address,vrf,trap-generators,trap-interfaces,trap-target,trap-version",
   "/system/clock": "time,date,time-zone-name,gmt-offset,dst-active,time-zone-autodetect",
-  "/system/device-mode": "mode,container,allowed-versions,flagged",
-  "/system/gps": "enabled,port,channel",
+  "/system/device-mode":
+    "mode,container,allowed-versions,flagged,attempt-count,bandwidth-test,email,fetch,flagging-enabled,hotspot,install-any-version,ipsec,l2tp,partitions,pptp,proxy,romon,routerboard,scheduler,smb,sniffer,socks,traffic-gen,zerotier",
+  "/system/gps": "enabled,port,channel,coordinate-format,init-channel,set-system-time",
   "/system/identity": "name",
   "/system/leds/settings": "all-leds-off",
-  "/system/license": "level",
+  "/system/license": "level,deadline-at,limited-upgrades,next-renewal-at",
   "/system/note": "show-at-login,show-at-cli-login",
   "/system/ntp/client":
-    "enabled,status,mode,servers,synced-server,synced-stratum,system-offset,vrf",
-  "/system/ntp/server": "enabled,vrf,manycast,multicast,broadcast,local-clock-stratum",
+    "enabled,status,mode,servers,synced-server,synced-stratum,system-offset,vrf,freq-drift",
+  "/system/ntp/server":
+    "enabled,vrf,manycast,multicast,broadcast,local-clock-stratum,auth-key,broadcast-addresses,use-local-clock",
   "/system/resource":
-    "version,uptime,board-name,architecture-name,free-memory,total-memory,cpu-count,cpu-load,free-hdd-space,total-hdd-space",
-  "/system/routerboard": "board-name,model,firmware-type,current-firmware,upgrade-firmware",
-  "/system/routerboard/usb": "type",
+    "version,uptime,board-name,architecture-name,free-memory,total-memory,cpu-count,cpu-load,free-hdd-space,total-hdd-space,bad-blocks,build-time,cpu,cpu-frequency,minimum-version,platform,write-sect-since-reboot,write-sect-total",
+  "/system/routerboard":
+    "board-name,model,firmware-type,current-firmware,upgrade-firmware,minimum-firmware,revision,routerboard",
+  "/system/routerboard/usb": "type,auto-type,bootstrap,usb-mode",
   "/system/watchdog":
-    "auto-send-supout,automatic-supout,ping-start-after-boot,ping-timeout,watchdog-timer",
-  "/tool/bandwidth-server": "enabled,max-sessions",
-  "/tool/e-mail": "port,server,vrf,tls-version",
+    "auto-send-supout,automatic-supout,ping-start-after-boot,ping-timeout,watchdog-timer,send-smtp-server,watch-address",
+  "/tool/bandwidth-server":
+    "enabled,max-sessions,allocate-udp-ports-from,allowed-addresses4,allowed-addresses6,authenticate",
+  "/tool/e-mail": "port,server,vrf,tls-version,certificate-verification,last-status,tls",
   "/tool/mac-server": "allowed-interface-list",
   "/tool/mac-server/mac-winbox": "allowed-interface-list",
   "/tool/mac-server/ping": "enabled",
-  "/tool/romon": "enabled",
-  "/tool/sms": "status,port,channel",
-  "/tr069-client": "enabled,status,vrf",
-  "/user-manager": "enabled,certificate",
-  "/user/aaa": "use-radius,accounting",
+  "/tool/romon": "enabled,current-id,id",
+  "/tool/sms": "status,port,channel,polling,receive-enabled,remove-sent-sms-after-send,sms-storage",
+  "/tr069-client":
+    "enabled,status,vrf,check-certificate,client-certificate,connection-request-port,periodic-inform-enabled,periodic-inform-interval,retry-count",
+  "/user-manager":
+    "enabled,certificate,accounting-port,authentication-port,radsec-certificate,require-message-auth,use-profiles",
+  "/user/aaa": "use-radius,accounting,default-group,exclude-groups,interim-update",
 } as const;
 
 export function itemSelector(action: string) {
