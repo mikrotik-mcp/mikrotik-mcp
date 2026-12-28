@@ -10,6 +10,69 @@
           "properties": {
             "action": {
               "type": "string",
+              "const": "/cmr/device/run-script"
+            },
+            "script": {
+              "type": "string",
+              "enum": [
+                "/system resource print",
+                "/system resource cpu print",
+                "/system health print",
+                "/system clock print",
+                "/system identity print",
+                "/system/resource/print",
+                "/system/resource/cpu/print",
+                "/system/health/print",
+                "/system/clock/print",
+                "/system/identity/print"
+              ],
+              "description": "One fixed status command. CMR executes it with elevated permissions."
+            },
+            "numbers": {
+              "description": "Stable CMR IDs. When combined with labels, only matching IDs run.",
+              "minItems": 1,
+              "maxItems": 16,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^\\*[0-9A-Fa-f]+$",
+                "description": "Stable .id from a fresh device listing, never a row number"
+              }
+            },
+            "labels": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "description": "Comma-separated CMR labels. Plain entries use OR, +label requires a match and -label excludes it. Check automatic labels before use."
+            },
+            "order": {
+              "description": "Device label groups in execution order. Required for continue-order.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "strategy": {
+              "type": "string",
+              "enum": ["parallel", "sequential"]
+            },
+            "fail_policy": {
+              "type": "string",
+              "enum": ["stop", "continue", "continue-order"]
+            },
+            "timeout": {
+              "description": "Per-device RouterOS timeout from 20ms to 20s. Defaults to 5s.",
+              "type": "string",
+              "maxLength": 32
+            }
+          },
+          "required": ["action", "script"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
               "const": "/cmr/client/pair"
             },
             "controller_address": {
@@ -175,10 +238,18 @@
               "description": "Comma-separated CMR labels. Plain entries use OR, +label requires a match and -label excludes it. Check automatic labels before use."
             },
             "order": {
-              "description": "Label groups in execution order, for example edge,core. Required with continue-order.",
+              "description": "Device label groups in execution order. Required for continue-order.",
               "type": "string",
               "minLength": 1,
               "maxLength": 512
+            },
+            "strategy": {
+              "type": "string",
+              "enum": ["parallel", "sequential"]
+            },
+            "fail_policy": {
+              "type": "string",
+              "enum": ["stop", "continue", "continue-order"]
             },
             "channel": {
               "anyOf": [
@@ -195,14 +266,6 @@
             "schedule_time": {
               "type": "string",
               "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:@(sun|mon|tue|wed|thu|fri|sat))?$"
-            },
-            "strategy": {
-              "type": "string",
-              "enum": ["parallel", "sequential"]
-            },
-            "fail_policy": {
-              "type": "string",
-              "enum": ["stop", "continue", "continue-order"]
             },
             "packages": {
               "minItems": 1,

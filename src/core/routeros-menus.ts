@@ -2317,6 +2317,7 @@ export const dedicatedOperations = new Map<string, string>([
   ["/cmr/layout/add-devices", "manage_cmr_operation"],
   ["/cmr/layout/rebuild-links", "manage_cmr_operation"],
   ["/cmr/device/reboot", "manage_cmr_operation"],
+  ["/cmr/device/run-script", "manage_cmr_operation"],
   ["/cmr/device/upgrade", "manage_cmr_operation"],
   ["/cmr/upgrade/job/run-next", "manage_cmr_operation"],
   ["/beep", "control_routerboard_panel"],

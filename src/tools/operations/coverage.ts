@@ -250,6 +250,8 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/cmr/device/pair": "numbers labels username password duration proplist",
   "/cmr/client/push-button": "interface once",
   "/cmr/device/reboot": "numbers labels",
+  "/cmr/device/run-script":
+    "numbers script labels order strategy fail-policy timeout duration proplist as-value",
   "/cmr/device/upgrade": "numbers labels order channel schedule-time strategy fail-policy packages",
   "/cmr/device/wifi-logs": `numbers labels once ${wifiFilters}`,
   "/cmr/layout/add-devices": "numbers devices labels",

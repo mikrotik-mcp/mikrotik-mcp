@@ -4106,6 +4106,138 @@ test.each(["/cmr/device/apptraffic", "/cmr/device/dashboard"])(
   },
 );
 
+test("CMR client pairing checks the single pending controller when the active address is empty", async () => {
+  const request = { action: "/cmr/client/pair", controller_address: "192.0.2.1" };
+  const confirm_target = "/cmr/client/pair 192.0.2.1 local";
+  const pending = {
+    "controller-addresses": ["192.0.2.1"],
+    "pairing-status": ["192.0.2.1: cmr:ok, device:waiting confirmation"],
+    status: "waiting-for-pairing,connected",
+  };
+  const approve = () => run("manage_cmr_operation", { request, confirm_target });
+  for (const change of [
+    { "controller-addresses": ["192.0.2.2"] },
+    { "controller-addresses": ["192.0.2.1", "192.0.2.2"] },
+    { "pairing-status": ["192.0.2.10: cmr:ok"] },
+    { "pairing-status": [...pending["pairing-status"], "192.0.2.2: cmr:ok"] },
+    { status: "searching" },
+  ]) {
+    command
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(JSON.stringify({ ...pending, ...change }));
+    expect(await approve()).toMatch(/^Error:/);
+  }
+  expect(command.mock.calls.every(([c]) => c.startsWith(":put "))).toBe(true);
+  command
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce(JSON.stringify(pending))
+    .mockResolvedValueOnce("status: success");
+  expect(await approve()).toContain("pairing requested");
+  expect(command.mock.calls.at(-1)?.[0]).toBe("/cmr client pair duration=5s proplist=status");
+});
+const cmrAction = "/cmr/device/run-script";
+const cmrRead = { action: cmrAction, script: "/system identity print" };
+const cmrRow = { ".id": "*1", device: "edge", status: "success", output: "name: edge" };
+test("CMR label runs confirm all parameters and keep results structured", async () => {
+  expect(cliToolForQuery(cmrAction)).toBe("manage_cmr_operation");
+  expect(bindings(cmrAction, [])[0]?.fields).toEqual(
+    expect.arrayContaining([
+      "script",
+      "numbers",
+      "labels",
+      "order",
+      "strategy",
+      "fail-policy",
+      "timeout",
+    ]),
+  );
+  const request = {
+    ...cmrRead,
+    labels: "office,+edge,-lab",
+    order: "edge,core",
+    strategy: "sequential",
+    fail_policy: "continue-order",
+    timeout: "1500ms",
+  };
+  const confirm_target =
+    '/cmr device run-script numbers="" labels="office,+edge,-lab" script="/system identity print" order=edge,core strategy=sequential fail-policy=continue-order timeout=1500ms duration=25s proplist=device,status,output as-value';
+  expect(await run("manage_cmr_operation", { request })).toContain(confirm_target);
+  for (const change of [
+    { script: "/system clock print" },
+    { labels: "all" },
+    { order: "core,edge" },
+    { strategy: "parallel" },
+    { fail_policy: "continue" },
+    { timeout: "1s" },
+  ])
+    expect(
+      await run("manage_cmr_operation", { request: { ...request, ...change }, confirm_target }),
+    ).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce(JSON.stringify(cmrRow));
+  expect(await run("manage_cmr_operation", { request, confirm_target })).toEqual({
+    isError: false,
+    text: JSON.stringify({ untrusted_results: [cmrRow], missing: [] }),
+  });
+  expect(command.mock.calls[0]?.[0]).toBe(
+    `:put [:serialize to=json options=json.no-string-conversion value=[${confirm_target}]]`,
+  );
+});
+test("CMR status requires a fixed script, selector, bounded timeout and fresh paired IDs", async () => {
+  const invoke = (changes: Record<string, unknown>) =>
+    run("manage_cmr_operation", { request: { ...cmrRead, ...changes } });
+  for (const change of [
+    { script: "/system identity print; /quit" },
+    { script: "/export" },
+    { timeout: "21s" },
+    { numbers: ["2"] },
+    { labels: "edge,;bad" },
+    { script: "/system/clock/print\n" },
+  ])
+    await expect(invoke({ labels: "lab", ...change })).rejects.toThrow();
+  for (const change of [
+    {},
+    { numbers: ["*A", "*a"] },
+    { labels: "lab", fail_policy: "continue-order" },
+  ])
+    expect(await invoke(change)).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await invoke({ numbers: ["*A"] })).toMatch(/^Error:/);
+  expect(command.mock.calls[0][0]).toContain(
+    "where .id=*A and (controller or (connected and !pending and !remote-pending))",
+  );
+});
+test("CMR status reports partial or failed rows and rejects unexpected IDs", async () => {
+  const request = { ...cmrRead, script: "/system/identity/print", numbers: ["*1", "*2"] };
+  const preview = await run("manage_cmr_operation", { request });
+  if (typeof preview !== "string") throw new TypeError("Expected the CMR preview");
+  const confirm_target = preview.split("Confirm ")[1];
+  expect(confirm_target).toContain('numbers=*1,*2 script="/system/identity/print"');
+  const execute = async (value: unknown) => {
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce(JSON.stringify(value));
+    return run("manage_cmr_operation", { request, confirm_target });
+  };
+  const other = { ...cmrRow, ".id": "*2", device: "router" };
+  expect(await execute([cmrRow, other])).toMatchObject({ isError: false });
+  expect(await execute(cmrRow)).toMatchObject({
+    isError: true,
+    text: expect.stringContaining('"missing":["*2"]'),
+  });
+  expect(await execute([cmrRow, { ...other, status: "running" }])).toMatchObject({ isError: true });
+  for (const rows of [
+    [],
+    [cmrRow, cmrRow],
+    { ...cmrRow, ".id": "*3" },
+    { ...cmrRow, output: "x".repeat(8192) },
+    null,
+  ])
+    expect(await execute(rows)).toMatch(/^Error:/);
+});
+
 test("CMR group upgrade confirms the entire ordered job before submission", async () => {
   const request = {
     action: "/cmr/device/upgrade",

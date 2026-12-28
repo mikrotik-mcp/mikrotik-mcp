@@ -828,8 +828,43 @@ const cmrCredentials = {
   username: z.string().trim().min(1).max(128).optional(),
   password: z.string().min(1).max(512).optional(),
 };
+const statusCommand = z.enum([
+  "/system resource print",
+  "/system resource cpu print",
+  "/system health print",
+  "/system clock print",
+  "/system identity print",
+]);
+const cmrExecution = {
+  order: cmrLabels
+    .optional()
+    .describe("Device label groups in execution order. Required for continue-order."),
+  strategy: z.enum(["parallel", "sequential"]).optional(),
+  fail_policy: z.enum(["stop", "continue", "continue-order"]).optional(),
+};
+const cmrStatus = z.strictObject({
+  action: z.literal("/cmr/device/run-script"),
+  script: z
+    .enum([
+      ...statusCommand.options,
+      ...statusCommand.options.map((command) => command.replaceAll(" ", "/")),
+    ])
+    .describe("One fixed status command. CMR executes it with elevated permissions."),
+  numbers: z
+    .array(stableId)
+    .min(1)
+    .max(16)
+    .optional()
+    .describe("Stable CMR IDs. When combined with labels, only matching IDs run."),
+  labels: cmrLabels.optional(),
+  ...cmrExecution,
+  timeout: measurementTime(20, 20000).describe(
+    "Per-device RouterOS timeout from 20ms to 20s. Defaults to 5s.",
+  ),
+});
 const cmrInput = {
   request: z.discriminatedUnion("action", [
+    cmrStatus,
     z.strictObject({
       action: z.literal("/cmr/client/pair"),
       controller_address: z
@@ -872,11 +907,7 @@ const cmrInput = {
       action: z.literal("/cmr/device/upgrade"),
       id: stableId.optional(),
       labels: cmrLabels.optional(),
-      order: cmrLabels
-        .optional()
-        .describe(
-          "Label groups in execution order, for example edge,core. Required with continue-order.",
-        ),
+      ...cmrExecution,
       channel: z
         .enum(["long-term", "stable", "testing", "development"])
         .or(z.string().regex(/^7\.\d+(?:\.\d+)?$/))
@@ -885,8 +916,6 @@ const cmrInput = {
         .string()
         .regex(/^(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:@(sun|mon|tue|wed|thu|fri|sat))?$/)
         .optional(),
-      strategy: z.enum(["parallel", "sequential"]).optional(),
-      fail_policy: z.enum(["stop", "continue", "continue-order"]).optional(),
       packages: z
         .array(z.string().regex(/^[a-z0-9-]{1,64}$/))
         .min(1)
@@ -899,6 +928,73 @@ const cmrInput = {
     .optional()
     .describe("Repeat the exact target from the preview after reviewing the operation."),
 };
+
+const cmrResult = z.object({
+  ".id": stableId,
+  device: z.string().min(1),
+  status: z.string().min(1),
+  output: z.string().optional(),
+});
+async function runCmrStatus(
+  r: z.infer<typeof cmrStatus>,
+  confirmation: string | undefined,
+  ctx: ToolContext,
+) {
+  if (!r.numbers && !r.labels) return "Error: Choose CMR device IDs or labels.";
+  const ids = new Set(r.numbers?.map((id) => id.toUpperCase()));
+  if (r.numbers && ids.size !== r.numbers.length) return "Error: Duplicate CMR device ID.";
+  // On 7.26rc4, labels alone fail with as-value unless numbers is explicitly empty.
+  const cmd = new Cmd("/cmr device run-script")
+    .set("numbers", r.numbers?.join(",") ?? "")
+    .opt("labels", r.labels)
+    // A slash-separated script is parsed as syntax unless it is explicitly quoted.
+    .raw(`script=${quoted(r.script)}`)
+    .opt("order", r.order)
+    .opt("strategy", r.strategy)
+    .opt("fail-policy", r.fail_policy)
+    .set("timeout", r.timeout ?? "5s")
+    .set("duration", "25s")
+    .set("proplist", "device,status,output")
+    .raw("as-value");
+  if (confirmation !== undefined && confirmation !== cmd.build())
+    return "Error: Confirm the exact CMR status command and selection.";
+  for (const id of r.numbers ?? []) {
+    if (
+      (await countById(
+        "/cmr device",
+        id,
+        ctx,
+        "(controller or (connected and !pending and !remote-pending))",
+      )) !== 1
+    )
+      return "Error: Expected a controller or a connected, paired CMR device for each ID.";
+  }
+  if (!confirmation)
+    return `Preview only. Labels select current members at execution time. Confirm ${cmd.build()}`;
+  try {
+    const reply = await executeMikrotikCommand(cmd.jsonResult(true), ctx, { maxMs: 30000 });
+    const raw: unknown = JSON.parse(reply);
+    const rows = z
+      .array(cmrResult)
+      .min(1)
+      .parse(Array.isArray(raw) ? raw : [raw]);
+    const seen = new Set<string>();
+    for (const row of rows) {
+      const id = row[".id"].toUpperCase();
+      if (seen.has(id) || (ids.size && !ids.has(id)))
+        return "Error: Unexpected CMR result IDs. Verify the device list.";
+      seen.add(id);
+      if (row.output !== undefined) row.output = redactSecrets(row.output);
+    }
+    const missing = r.labels ? [] : [...ids].filter((id) => !seen.has(id));
+    const text = JSON.stringify({ untrusted_results: rows, missing });
+    if (text.length > 8192)
+      return "Error: CMR results exceed 8192 characters. Select fewer devices.";
+    return { text, isError: missing.length > 0 || rows.some((row) => row.status !== "success") };
+  } catch {
+    return "Error: No verified CMR status result. Check selection, package and connectivity.";
+  }
+}
 
 type PairRequest = Extract<
   z.infer<typeof cmrInput.request>,
@@ -929,9 +1025,26 @@ async function pairCmr(r: PairRequest, confirmation: string | undefined, ctx: To
       new Cmd(":put [/cmr client get controller-address]").build(),
       ctx,
     );
-    if (active.trim() !== r.controller_address)
+    if (!active.trim()) {
+      // While waiting for local confirmation, 7.26 can expose the peer only in pairing-status.
+      const state = new Cmd("/cmr client print as-value");
+      const raw = await executeMikrotikCommand(state.jsonResult(true), ctx);
+      try {
+        const pending = z
+          .object({
+            "controller-addresses": z.tuple([z.literal(r.controller_address)]),
+            "pairing-status": z.tuple([z.string().startsWith(`${r.controller_address}: `)]),
+            status: z.string(),
+          })
+          .parse(JSON.parse(raw));
+        if (!pending.status.split(",").includes("waiting-for-pairing"))
+          return "Error: No pending CMR pairing.";
+      } catch {
+        return "Error: Verify one configured and pending CMR controller before approval.";
+      }
+    } else if (active.trim() !== r.controller_address)
       return "Error: Active controller address did not match.";
-    if (auth) {
+    else if (auth) {
       const configured = await executeMikrotikCommand(
         new Cmd(":put [:tostr [/cmr client get controller-addresses]]").build(),
         ctx,
@@ -962,13 +1075,7 @@ async function pairCmr(r: PairRequest, confirmation: string | undefined, ctx: To
 }
 
 const taskInput = {
-  source: z.enum([
-    "/system resource print",
-    "/system resource cpu print",
-    "/system health print",
-    "/system clock print",
-    "/system identity print",
-  ]),
+  source: statusCommand,
   file_name: z
     .string()
     .regex(/^mcp-task-[A-Za-z0-9_-]{1,48}\.txt$/)
@@ -1107,12 +1214,15 @@ export const itemTools: ToolModule = [
     title: "Pair CMR peers, edit a layout or maintain a CMR device",
     annotations: DANGEROUS,
     description:
-      "Pair trusted CMR peers, open physical pairing, add or relink devices on a layout, reboot or upgrade managed devices, or advance an upgrade job. Pairing grants local approval. Credentials require one trusted peer. Review label membership, backups and recovery before group changes. Omit confirm_target to preview. For labels, device lists or ordered upgrades, confirm the full preview command. Labels select current members at execution time.",
+      "Run one fixed status command via /cmr/device/run-script, pair trusted CMR peers, open physical pairing, add or relink devices on a layout, reboot or upgrade managed devices, or advance an upgrade job. Pairing grants local approval. Credentials require one trusted peer. Review label membership, backups and recovery before group changes. Omit confirm_target to preview. For status commands, labels, device lists or ordered upgrades, confirm the full preview command. Labels select current members at execution time.",
     inputSchema: cmrInput,
     async handler(input, ctx) {
       const { request: r, confirm_target } = z.object(cmrInput).parse(input);
       if (r.action === "/cmr/client/pair" || r.action === "/cmr/device/pair")
         return pairCmr(r, confirm_target, ctx);
+      if ("fail_policy" in r && r.fail_policy === "continue-order" && !r.order)
+        return "Error: continue-order requires order.";
+      if (r.action === "/cmr/device/run-script") return runCmrStatus(r, confirm_target, ctx);
       const cmd = new Cmd(cliMenu(r.action));
       const layout =
         r.action === "/cmr/layout/add-devices" || r.action === "/cmr/layout/rebuild-links";
@@ -1129,8 +1239,6 @@ export const itemTools: ToolModule = [
         Boolean(r.id) === Boolean(labels)
       )
         return "Error: Choose one device ID or labels.";
-      if (r.action === "/cmr/device/upgrade" && r.fail_policy === "continue-order" && !r.order)
-        return "Error: continue-order requires order.";
       if ("interface" in r) cmd.set("interface", r.interface).raw("once");
       else cmd.opt(r.action === "/cmr/upgrade/job/run-next" ? "number" : "numbers", r.id);
       cmd.opt("devices", devices?.join(",")).opt("labels", labels);
