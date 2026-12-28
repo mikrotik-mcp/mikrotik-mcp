@@ -107,6 +107,15 @@ Use only values assigned to this unit by the operator. Supply `equipment-id`, `v
 
 The [Netinstall package](https://manual.mikrotik.com/docs/getting-started/installation-and-upgrade/netinstall/netinstall-package/) populates `/tool/netinstall/devices` from client BOOTP requests. Use `read_routeros_table` to check observed clients. On CHR 7.26rc4, console inspection listed `devices add copy-from`, but adding an empty record or copying a nonexistent ID failed. A standard iPXE boot did not populate this list. No copy of a real RouterBOOT client has been verified. For an offline server specify a package version and check the rule's `invalid` flag. An unavailable update channel can invalidate the rule.
 
+## IPsec keys
+
+Use `manage_ipsec_key_material` with a trusted local file or an existing peer. Confirm the exact action and target. The tool returns no key material.
+
+- For `/ip/ipsec/key/psk/generate peer=edge count=10 size=256`, use `request: { action: "generate-psk", peer: "edge", count: 10, size: 256 }` and `confirm_target: "generate-psk edge count=10 size=256"`. The tool checks the change in the peer's key count. Avoid concurrent edits. It limits one batch to 256 keys. Omit both options to generate one key at the router's default size. Explicit sizes are in bytes.
+- For RSA generation, use `action: "generate"` and supply `name`. The default is 4096 bits. An 8192-bit request requires adding `bits=8192` to the confirmation, for example `generate edge bits=8192`. Key generation can block management access for minutes. After a timeout, wait and check the key name and size before retrying.
+- Use `export-public` with the source private key name and a new `.pub` file. To import the public PEM on the other router, select `import-public` with a new key name and the local filename. For example, confirm with `import-public edge edge.pub`.
+- For a private `.pem` or `.key` file, `import` requires a passphrase. CHR 7.26rc4 rejected the encrypted PKCS#1 and PKCS#8 samples used in testing. The tool never retries without the passphrase. Use `import-unencrypted` only for an existing trusted unencrypted file on the router. Protect the file and remove it when no longer needed.
+
 ## Certificate import and public export
 
 RouterOS 7.26rc4 accepts `/certificate set pem` but left the original fingerprint and template unchanged in CHR tests. Use `create_certificate` to add one new public certificate, or `import_certificate` to import a certificate and its private key. See the [RouterOS certificate guide](https://manual.mikrotik.com/docs/authentication-authorization-accounting/certificates/).

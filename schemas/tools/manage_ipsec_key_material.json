@@ -19,7 +19,7 @@
             "bits": {
               "default": "4096",
               "type": "string",
-              "enum": ["2048", "4096"]
+              "enum": ["2048", "4096", "8192"]
             }
           },
           "required": ["action", "name"],
@@ -54,6 +54,44 @@
           "properties": {
             "action": {
               "type": "string",
+              "const": "import-unencrypted"
+            },
+            "name": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"
+            },
+            "file": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,60}\\.(?:pem|key)$"
+            }
+          },
+          "required": ["action", "name", "file"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "import-public"
+            },
+            "name": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"
+            },
+            "file": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,60}\\.pub$"
+            }
+          },
+          "required": ["action", "name", "file"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
               "const": "export-public"
             },
             "name": {
@@ -78,6 +116,18 @@
             "peer": {
               "type": "string",
               "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"
+            },
+            "count": {
+              "description": "Batch limit of 256 keys per call. Defaults to one.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 256
+            },
+            "size": {
+              "description": "Explicit key size in bytes. Omit for the RouterOS default.",
+              "type": "integer",
+              "minimum": 256,
+              "maximum": 1024
             }
           },
           "required": ["action", "peer"],
@@ -87,7 +137,7 @@
     },
     "confirm_target": {
       "type": "string",
-      "description": "Repeat action, name or peer, then applicable filename separated by spaces."
+      "description": "Repeat action, name or peer, then filename if applicable. Append supplied PSK count=N then size=N, or bits=8192 for 8192-bit RSA. Separate with spaces."
     },
     "reason": {
       "type": "string",

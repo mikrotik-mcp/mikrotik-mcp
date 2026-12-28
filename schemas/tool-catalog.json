@@ -53789,7 +53789,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Generate a new RSA key, import a trusted encrypted key from a local file, export only the public portion to a new .pub, or request one generated PSK for an existing peer. Confirm the peer or key and any file. No secret output. Verify the configured peer before changing keys.",
+      "description": "Manage one IPsec peer's PSKs or local RSA keys. Generate RSA (8192 bits can block management for minutes), import a trusted local private file with a passphrase or explicitly import-unencrypted, import-public from a .pub or export only public PEM to a new .pub. No key output. Verify the peer first and inspect state after a timeout before retrying.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -53810,7 +53810,7 @@
                   "bits": {
                     "default": "4096",
                     "type": "string",
-                    "enum": ["2048", "4096"]
+                    "enum": ["2048", "4096", "8192"]
                   }
                 },
                 "required": ["action", "name"],
@@ -53845,6 +53845,44 @@
                 "properties": {
                   "action": {
                     "type": "string",
+                    "const": "import-unencrypted"
+                  },
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"
+                  },
+                  "file": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,60}\\.(?:pem|key)$"
+                  }
+                },
+                "required": ["action", "name", "file"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "import-public"
+                  },
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"
+                  },
+                  "file": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,60}\\.pub$"
+                  }
+                },
+                "required": ["action", "name", "file"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
                     "const": "export-public"
                   },
                   "name": {
@@ -53869,6 +53907,18 @@
                   "peer": {
                     "type": "string",
                     "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"
+                  },
+                  "count": {
+                    "description": "Batch limit of 256 keys per call. Defaults to one.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 256
+                  },
+                  "size": {
+                    "description": "Explicit key size in bytes. Omit for the RouterOS default.",
+                    "type": "integer",
+                    "minimum": 256,
+                    "maximum": 1024
                   }
                 },
                 "required": ["action", "peer"],
@@ -53878,7 +53928,7 @@
           },
           "confirm_target": {
             "type": "string",
-            "description": "Repeat action, name or peer, then applicable filename separated by spaces."
+            "description": "Repeat action, name or peer, then filename if applicable. Append supplied PSK count=N then size=N, or bits=8192 for 8192-bit RSA. Separate with spaces."
           },
           "reason": {
             "type": "string",

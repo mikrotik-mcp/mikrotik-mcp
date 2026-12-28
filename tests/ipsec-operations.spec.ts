@@ -1,6 +1,8 @@
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { z } from "zod";
 import type { ToolContext } from "../src/core/context";
+import { cliToolForQuery } from "../src/core/tool-search";
+import { bindings } from "../src/tools/operations/coverage";
 import { moduleCatalog } from "../src/tools";
 
 const command = vi.hoisted(() => vi.fn<(text: string, ctx: ToolContext) => Promise<string>>());
@@ -94,40 +96,179 @@ test.each([
     "generate vpn",
     ["0"],
     "rsa generate-key name=vpn key-size=4096",
+    ["1"],
+  ],
+  [
+    { action: "generate", name: "vpn", bits: "8192" },
+    "generate vpn bits=8192",
+    ["0"],
+    "rsa generate-key name=vpn key-size=8192",
+    ["1"],
   ],
   [
     { action: "import", name: "vpn", file: "vpn.pem", passphrase: "hidden" },
     "import vpn vpn.pem",
     ["0", "1"],
-    "rsa import name=vpn file-name=vpn.pem",
+    "rsa import name=vpn file-name=vpn.pem passphrase=hidden",
+    ["1"],
+  ],
+  [
+    { action: "import-public", name: "vpn", file: "vpn.pub" },
+    "import-public vpn vpn.pub",
+    ["0", "1", "true"],
+    "rsa import name=vpn file-name=vpn.pub",
+    ["1"],
+  ],
+  [
+    { action: "import-unencrypted", name: "vpn", file: "vpn.key" },
+    "import-unencrypted vpn vpn.key",
+    ["0", "1"],
+    "rsa import name=vpn file-name=vpn.key",
+    ["1"],
   ],
   [
     { action: "export-public", name: "vpn", file: "vpn.pub" },
     "export-public vpn vpn.pub",
-    ["1", "0"],
+    ["1", "0", "1"],
     "rsa export-pub-key key=vpn file-name=vpn.pub",
+    ["1", "true"],
   ],
   [
     { action: "generate-psk", peer: "edge" },
     "generate-psk edge",
-    ["1"],
+    ["1", "7"],
     "psk generate peer=edge count=1",
+    ["8"],
+  ],
+  [
+    { action: "generate-psk", peer: "edge", count: 3, size: 257 },
+    "generate-psk edge count=3 size=257",
+    ["1", "7"],
+    "psk generate peer=edge count=3 size=257",
+    ["10"],
   ],
 ] as const)(
   "IPsec %j restricts target and drops key output",
-  async (request, confirm_target, checks, commandText) => {
-    expect(await run("manage_ipsec_key_material", { request, confirm_target: "other" })).toMatch(
-      /^Error/,
-    );
+  async (request, confirm_target, checks, commandText, after) => {
+    expect(
+      await run("manage_ipsec_key_material", {
+        request,
+        confirm_target: confirm_target.includes("=")
+          ? confirm_target.split(" ").slice(0, 2).join(" ")
+          : "other",
+      }),
+    ).toMatch(/^Error/);
     expect(command).not.toHaveBeenCalled();
-    for (const count of checks) command.mockResolvedValueOnce(count);
-    command.mockResolvedValueOnce("key=hidden");
+    for (const value of [...checks, "key=hidden", ...after]) command.mockResolvedValueOnce(value);
     const result = await run("manage_ipsec_key_material", { request, confirm_target });
     expect(result).toContain("submitted");
     expect(result).not.toContain("hidden");
-    expect(command.mock.calls.at(-1)?.[0]).toContain(`/ip ipsec key ${commandText}`);
+    expect(command.mock.calls[checks.length]?.[0]).toContain(`/ip ipsec key ${commandText}`);
+    if (request.action === "generate")
+      expect(command.mock.calls.at(-1)?.[0]).toContain(
+        `name=vpn and private-key=yes and key-size=${"bits" in request ? request.bits : "4096"}`,
+      );
+    if (request.action === "import-public")
+      expect(command.mock.calls.at(-1)?.[0]).toContain("name=vpn and private-key=no");
+    if (request.action === "generate-psk")
+      expect(command.mock.calls.at(-1)?.[0]).toBe(
+        "/ip ipsec key psk print count-only where peer=edge",
+      );
   },
 );
+
+test.each([{ count: 0 }, { count: 257 }, { count: 1.5 }, { size: 255 }, { size: 1025 }])(
+  "invalid PSK batch %j is refused before SSH",
+  async (options) => {
+    await expect(
+      run("manage_ipsec_key_material", {
+        request: { action: "generate-psk", peer: "edge", ...options },
+        confirm_target: "generate-psk edge",
+      }),
+    ).rejects.toThrow();
+    expect(command).not.toHaveBeenCalled();
+  },
+);
+
+test("incomplete peer count, invalid files and interrupted writes never trigger an automatic retry", async () => {
+  for (const s of ["1", "8", "", "9"]) command.mockResolvedValueOnce(s);
+  expect(
+    await run("manage_ipsec_key_material", {
+      request: { action: "generate-psk", peer: "edge", count: 2 },
+      confirm_target: "generate-psk edge count=2",
+    }),
+  ).toContain("unconfirmed");
+  expect(command.mock.calls.filter(([c]) => c.includes("psk generate"))).toHaveLength(1);
+  command.mockReset();
+  for (const s of ["0", "1", "false"]) command.mockResolvedValueOnce(s);
+  expect(
+    await run("manage_ipsec_key_material", {
+      request: { action: "import-public", name: "vpn", file: "vpn.pub" },
+      confirm_target: "import-public vpn vpn.pub",
+    }),
+  ).toMatch(/^Error/);
+  expect(command.mock.calls.at(-1)?.[0]).toContain("BEGIN PUBLIC KEY");
+  expect(command.mock.calls.some(([c]) => c.includes("rsa import"))).toBe(false);
+  command.mockReset();
+  command
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("1")
+    .mockRejectedValueOnce(new Error("passphrase=hidden"));
+  const result = await run("manage_ipsec_key_material", {
+    request: { action: "import", name: "vpn", file: "vpn.pem", passphrase: "hidden" },
+    confirm_target: "import vpn vpn.pem",
+  });
+  expect(result).toContain("unconfirmed");
+  expect(result).not.toContain("hidden");
+  expect(command).toHaveBeenCalledTimes(3);
+});
+
+test("a rejected encrypted file never falls back to a plain import", async () => {
+  command
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("1")
+    .mockRejectedValueOnce(new Error("failure: key import failed! passphrase=hidden"));
+  const result = await run("manage_ipsec_key_material", {
+    request: { action: "import", name: "vpn", file: "vpn.pem", passphrase: "hidden" },
+    confirm_target: "import vpn vpn.pem",
+  });
+  expect(result).toContain("rejected the key file");
+  expect(result).not.toContain("hidden");
+  expect(command).toHaveBeenCalledTimes(3);
+});
+
+test("legacy RSA menu fallback is read-only before a single verified write", async () => {
+  command
+    .mockRejectedValueOnce(new Error("bad command name rsa"))
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1");
+  expect(
+    await run("manage_ipsec_key_material", {
+      request: { action: "generate", name: "vpn" },
+      confirm_target: "generate vpn",
+    }),
+  ).toContain("submitted");
+  expect(command.mock.calls.map(([c]) => c)).toEqual([
+    "/ip ipsec key rsa print count-only where name=vpn",
+    "/ip ipsec key print count-only where name=vpn",
+    "/ip ipsec key generate-key name=vpn key-size=4096",
+    "/ip ipsec key print count-only where name=vpn and private-key=yes and key-size=4096",
+  ]);
+});
+
+test.each([
+  ["psk/generate", "peer count size"],
+  ["rsa/export-pub-key", "key file-name"],
+  ["rsa/generate-key", "name key-size"],
+  ["rsa/import", "name file-name passphrase"],
+])("IPsec discovery and argument coverage agree for %s", (suffix, fields) => {
+  const path = `/ip/ipsec/key/${suffix}`;
+  expect(cliToolForQuery(path)).toBe("manage_ipsec_key_material");
+  expect(bindings(path, [])).toContainEqual(
+    expect.objectContaining({ tool: "manage_ipsec_key_material", fields: fields.split(" ") }),
+  );
+});
 
 test.each([
   ["profile", { name: "site" }, "dh-group=modp2048 hash-algorithm=sha256", "name=site"],

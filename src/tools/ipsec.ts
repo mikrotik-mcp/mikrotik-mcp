@@ -21,6 +21,7 @@ import {
 import { portNumber, unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
+import type { ToolContext } from "../core/context";
 import type { ToolModule } from "../core/registry";
 import {
   whereClause,
@@ -89,30 +90,58 @@ const identityOptions = cliOptions({
 });
 
 const keyLabel = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$/);
+const privateFile = z.string().regex(/^[A-Za-z0-9_-]{1,60}\.(?:pem|key)$/);
+const publicFile = z.string().regex(/^[A-Za-z0-9_-]{1,60}\.pub$/);
 const materialInput = {
   request: z.discriminatedUnion("action", [
     z.strictObject({
       action: z.literal("generate"),
       name: keyLabel,
-      bits: z.enum(["2048", "4096"]).default("4096"),
+      bits: z.enum(["2048", "4096", "8192"]).default("4096"),
     }),
     z.strictObject({
       action: z.literal("import"),
       name: keyLabel,
-      file: z.string().regex(/^[A-Za-z0-9_-]{1,60}\.(?:pem|key)$/),
+      file: privateFile,
       passphrase: z.string().min(1).max(512),
     }),
+    z.strictObject({ action: z.literal("import-unencrypted"), name: keyLabel, file: privateFile }),
+    z.strictObject({ action: z.literal("import-public"), name: keyLabel, file: publicFile }),
+    z.strictObject({ action: z.literal("export-public"), name: keyLabel, file: publicFile }),
     z.strictObject({
-      action: z.literal("export-public"),
-      name: keyLabel,
-      file: z.string().regex(/^[A-Za-z0-9_-]{1,60}\.pub$/),
+      action: z.literal("generate-psk"),
+      peer: keyLabel,
+      count: z
+        .number()
+        .int()
+        .min(1)
+        .max(256)
+        .optional()
+        .describe("Batch limit of 256 keys per call. Defaults to one."),
+      size: z
+        .number()
+        .int()
+        .min(256)
+        .max(1024)
+        .optional()
+        .describe("Explicit key size in bytes. Omit for the RouterOS default."),
     }),
-    z.strictObject({ action: z.literal("generate-psk"), peer: keyLabel }),
   ]),
   confirm_target: z
     .string()
-    .describe("Repeat action, name or peer, then applicable filename separated by spaces."),
+    .describe(
+      "Repeat action, name or peer, then filename if applicable. Append supplied PSK count=N then size=N, or bits=8192 for 8192-bit RSA. Separate with spaces.",
+    ),
 };
+
+async function isPublicKeyFile(file: string, ctx: ToolContext) {
+  // Check the entire envelope on the device so a mislabeled private key never crosses SSH.
+  const pem = "^-----BEGIN PUBLIC KEY-----[A-Za-z0-9/+ =\r\n]+-----END PUBLIC KEY-----[\r\n]*$";
+  const probe = new Cmd(":local pem [/file get")
+    .raw(quoted(file))
+    .raw(`contents]; :put ($pem~${quoted(pem)})`);
+  return (await executeMikrotikCommand(probe.build(), ctx)).trim() === "true";
+}
 export const ipsecTools: ToolModule = [
   // ── Profile (phase 1) — /ip ipsec profile ─────────────────────────────────
   defineTool({
@@ -1266,63 +1295,112 @@ export const ipsecTools: ToolModule = [
     title: "Provision an IPsec key on the router",
     annotations: DANGEROUS,
     description:
-      "Generate a new RSA key, import a trusted encrypted key from a local file, export only the public portion to a new .pub, or request one generated PSK for an existing peer. Confirm the peer or key and any file. No secret output. Verify the configured peer before changing keys.",
+      "Manage one IPsec peer's PSKs or local RSA keys. Generate RSA (8192 bits can block management for minutes), import a trusted local private file with a passphrase or explicitly import-unencrypted, import-public from a .pub or export only public PEM to a new .pub. No key output. Verify the peer first and inspect state after a timeout before retrying.",
     inputSchema: materialInput,
     async handler(input, ctx) {
       const { request: r, confirm_target } = z.object(materialInput).parse(input);
       const psk = r.action === "generate-psk";
       const label = psk ? r.peer : r.name;
-      if (
-        confirm_target !==
-        [r.action, label, "file" in r ? r.file : undefined].filter(Boolean).join(" ")
-      )
-        return "Error: Confirm the exact key action and target.";
-      let menu = psk ? "/ip ipsec peer" : "/ip ipsec key rsa";
-      const count = () =>
-        executeMikrotikCommand(
-          new Cmd(`${menu} print count-only where`).set("name", label).build(),
-          ctx,
-        );
-      let found = await count();
-      // Older RouterOS exposes RSA operations directly under key. Only probe with reads.
-      if (!psk && commandUnsupported(found)) {
-        menu = "/ip ipsec key";
-        found = await count();
-      }
       const exporting = r.action === "export-public";
-      if (found.trim() !== (psk || exporting ? "1" : "0"))
-        return "Error: Key name conflict or missing peer or key.";
-      if ("file" in r) {
-        const fileCount = new Cmd("/file print count-only where").set("name", r.file);
-        if (
-          (await executeMikrotikCommand(fileCount.build(), ctx)).trim() !== (exporting ? "0" : "1")
-        )
-          return "Error: Verify local file or destination.";
-      }
+      const target = [
+        r.action,
+        label,
+        "file" in r && r.file,
+        psk && r.count !== undefined && `count=${r.count}`,
+        psk && r.size !== undefined && `size=${r.size}`,
+        r.action === "generate" && r.bits === "8192" && "bits=8192",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      if (confirm_target !== target) return "Error: Confirm the exact key action and target.";
+
+      const uncertain = "Error: Key operation unconfirmed. Verify state before retrying.";
       try {
+        let menu = psk ? "/ip ipsec peer" : "/ip ipsec key rsa";
+        const named = () => new Cmd(`${menu} print count-only where`).set("name", label);
+        const count = () => executeMikrotikCommand(named().build(), ctx);
+        // Older RouterOS exposes RSA commands under key. Only fall back on the read.
+        let found = await count().catch((error: unknown) => {
+          if (!psk && commandUnsupported(String(error))) return "bad command name";
+          throw error;
+        });
+        if (!psk && commandUnsupported(found)) {
+          menu = "/ip ipsec key";
+          found = await count();
+        }
+        if (found.trim() !== (psk || exporting ? "1" : "0"))
+          return "Error: Key name conflict or missing peer or key.";
+        if ("file" in r) {
+          const fileCount = new Cmd("/file print count-only where").set("name", r.file);
+          if (
+            (await executeMikrotikCommand(fileCount.build(), ctx)).trim() !==
+            (exporting ? "0" : "1")
+          )
+            return "Error: Verify local file or destination.";
+        }
         let cmd: Cmd;
+        let check: Cmd;
+        let expected = 1;
         switch (r.action) {
           case "generate":
             cmd = new Cmd(`${menu} generate-key`).set("name", label).set("key-size", r.bits);
+            check = named().raw("and private-key=yes and").set("key-size", r.bits);
             break;
-          case "import":
+          case "import-public":
+          case "import-unencrypted":
+          case "import": {
+            const publicOnly = r.action === "import-public";
+            if (publicOnly && !(await isPublicKeyFile(r.file, ctx)))
+              return "Error: Expected one public PEM key.";
             cmd = new Cmd(`${menu} import`)
               .set("name", label)
               .set("file-name", r.file)
-              .set("passphrase", r.passphrase);
+              .opt("passphrase", r.action === "import" ? r.passphrase : undefined);
+            check = named()
+              .raw("and")
+              .set("private-key", publicOnly ? "no" : "yes");
             break;
+          }
           case "export-public":
-            cmd = new Cmd(`${menu} export-pub-key`).set("key", label).set("file-name", r.file);
+            if (
+              (
+                await executeMikrotikCommand(named().raw("and private-key=yes").build(), ctx)
+              ).trim() !== "1"
+            )
+              return "Error: Export requires a private key.";
+            cmd = new Cmd(":if ([:len [/file find where")
+              .set("name", r.file)
+              .raw(']] != 0) do={ :error "destination exists" };')
+              .raw(`${menu} export-pub-key`)
+              .set("key", label)
+              .set("file-name", r.file);
+            check = new Cmd("/file print count-only where").set("name", r.file).raw("and size>0");
             break;
-          case "generate-psk":
-            cmd = new Cmd("/ip ipsec key psk generate").set("peer", label).set("count", 1);
+          case "generate-psk": {
+            check = new Cmd("/ip ipsec key psk print count-only where").set("peer", label);
+            const before = (await executeMikrotikCommand(check.build(), ctx)).trim();
+            if (!/^\d+$/.test(before)) return "Error: Could not count the peer's existing keys.";
+            const amount = r.count ?? 1;
+            expected = Number(before) + amount;
+            cmd = new Cmd("/ip ipsec key psk generate")
+              .set("peer", label)
+              .set("count", amount)
+              .opt("size", r.size);
             break;
+          }
         }
         const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 60000 });
         if (looksLikeError(result)) return "Error: IPsec key operation rejected.";
-        return "Request submitted. Verify local key or file metadata before proceeding.";
-      } catch {
-        return "Error: Key operation unconfirmed. Verify state before retrying.";
+        if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== String(expected))
+          return uncertain;
+        if (exporting && !(await isPublicKeyFile(r.file, ctx))) return uncertain;
+        return psk
+          ? `Request submitted. Peer key count increased by ${r.count ?? 1}.`
+          : "Request submitted. Verified the resulting key or public file on the router.";
+      } catch (error) {
+        if (r.action === "import" && /failure: key import failed/i.test(String(error)))
+          return "Error: RouterOS rejected the key file. Verify the encryption format and passphrase. No unencrypted import was attempted.";
+        return uncertain;
       }
     },
   }),
