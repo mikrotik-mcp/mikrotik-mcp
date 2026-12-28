@@ -3,6 +3,11 @@
   "title": "create_pptp_client",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Stable source .id. Set disabled=true and supply a replacement password.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "use_peer_dns": {
       "anyOf": [
         {
@@ -28,8 +33,9 @@
       "description": "Username for authentication"
     },
     "password": {
+      "description": "Required for copies and enabled clients.",
       "type": "string",
-      "description": "Password for authentication"
+      "minLength": 1
     },
     "profile": {
       "type": "string"
@@ -77,5 +83,5 @@
       "type": "boolean"
     }
   },
-  "required": ["name", "connect_to", "user", "password"]
+  "required": ["name", "connect_to", "user"]
 }

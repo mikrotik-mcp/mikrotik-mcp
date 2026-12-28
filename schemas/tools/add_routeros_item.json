@@ -22,7 +22,7 @@
       "minLength": 1
     },
     "ppp_password": {
-      "description": "Serial PPP client password. Supply user and disabled=true.",
+      "description": "For serial PPP supply user and disabled=true. For a disabled L2TP, SSTP or legacy PPTP client with a username, omit properties. L2TP requires IPsec and no FastPath. SSTP requires certificate and address verification.",
       "type": "string",
       "minLength": 1,
       "maxLength": 512
@@ -33,7 +33,7 @@
       "pattern": "^\\d{4,8}$"
     },
     "ipsec_secret": {
-      "description": "L2TP Ethernet shared secret. Set use-ipsec and disabled to true. Supply circuit-id for managed L2TPv3 if the row has none.",
+      "description": "For disabled L2TP clients with a username and IPsec on, turn off FastPath and omit properties. For L2TP Ethernet use this shared secret. Set use-ipsec and disabled to true. Supply circuit-id for managed L2TPv3 if the row has none.",
       "type": "string",
       "minLength": 1,
       "maxLength": 512

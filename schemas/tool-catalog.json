@@ -11752,7 +11752,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Edit only selected properties of one row in a supported menu. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys, Wi-Fi multi-passphrases, User Manager routers, static RoMON ports or RIP templates without a key chain. RIP template passwords travel unencrypted. Use secret alone for a disconnected TLS MQTT broker with auto-connect=no and a username, a non-default APN with PAP or CHAP and a username, or a non-default HotSpot profile with MAC login and mac-as-username. Use socks5_password separately on a disabled SOCKSify service with a username. Change RIP chain, key-id (0 to 254) or Wi-Fi passphrase group on disabled rows only. Enable separately. For shared CAPsMAN security or configuration profiles already set to WPA2-PSK, send wifi_passphrase alone. All users of that profile may disconnect. For Wi-Fi interface rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept. For PPP dialing or credentials, L2TP Ethernet secrets and OSPF keys, select a disabled interface and supply disabled=true. For disabled remote serial rows supply port with channel, or protocol, ip-port, local-address and remote-addresses together. Use one peer (host@port for tcp-client). Only an empty log-file is supported. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason.",
+      "description": "Edit only selected properties of one row in a supported menu. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys, Wi-Fi multi-passphrases, User Manager routers, static RoMON ports or RIP templates without a key chain. RIP template passwords travel unencrypted. Use secret alone for a disconnected TLS MQTT broker with auto-connect=no and a username, a non-default APN with PAP or CHAP and a username, or a non-default HotSpot profile with MAC login and mac-as-username. Supply secret alone for an NTP key, L2TP secret or local package source. These changes apply immediately. For disabled L2TP, SSTP or legacy PPTP clients with usernames, omit properties and supply ppp_password or (L2TP only) ipsec_secret. Keep L2TP IPsec on and FastPath off. Require both SSTP certificate checks. Use socks5_password separately on a disabled SOCKSify service with a username. Change RIP chain, key-id (0 to 254) or Wi-Fi passphrase group on disabled rows only. Enable separately. For shared CAPsMAN security or configuration profiles already set to WPA2-PSK, send wifi_passphrase alone. All users of that profile may disconnect. For Wi-Fi interface rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept. For PPP dialing or credentials, L2TP Ethernet secrets and OSPF keys, select a disabled interface and supply disabled=true. For disabled remote serial rows supply port with channel, or protocol, ip-port, local-address and remote-addresses together. Use one peer (host@port for tcp-client). Only an empty log-file is supported. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -11769,7 +11769,7 @@
             "minLength": 1
           },
           "ppp_password": {
-            "description": "Serial PPP client password. Supply user and disabled=true.",
+            "description": "For serial PPP supply user and disabled=true. For a disabled L2TP, SSTP or legacy PPTP client with a username, omit properties. L2TP requires IPsec and no FastPath. SSTP requires certificate and address verification.",
             "type": "string",
             "minLength": 1,
             "maxLength": 512
@@ -11780,7 +11780,7 @@
             "pattern": "^\\d{4,8}$"
           },
           "ipsec_secret": {
-            "description": "L2TP Ethernet shared secret. Set use-ipsec and disabled to true. Supply circuit-id for managed L2TPv3 if the row has none.",
+            "description": "For disabled L2TP clients with a username and IPsec on, turn off FastPath and omit properties. For L2TP Ethernet use this shared secret. Set use-ipsec and disabled to true. Supply circuit-id for managed L2TPv3 if the row has none.",
             "type": "string",
             "minLength": 1,
             "maxLength": 512
@@ -11817,7 +11817,7 @@
             "maxLength": 512
           },
           "secret": {
-            "description": "Replace a credential on a disabled, non-default SMB user, SOCKS user, RIP key, Wi-Fi multi-passphrase, User Manager router, static RoMON port (comma-separated secrets) or RIP template without a key chain (plain text on the wire, 16 bytes max). For password-only edits on MQTT brokers, LTE APNs and HotSpot MAC login profiles, omit properties. This can affect subsequent authentication. Use only a trusted client and transport. Enable separately.",
+            "description": "Replace a credential on a disabled, non-default SMB user, SOCKS user, RIP key, Wi-Fi multi-passphrase, User Manager router, static RoMON port (comma-separated secrets) or RIP template without a key chain (plain text on the wire, 16 bytes max). For credential-only edits on NTP keys, L2TP secrets, local package sources, MQTT brokers, LTE APNs and HotSpot MAC login profiles, omit properties. This can affect subsequent authentication. Use only a trusted client and transport. Enable separately.",
             "type": "string",
             "minLength": 1,
             "maxLength": 512
@@ -12238,7 +12238,7 @@
             "minLength": 1
           },
           "ppp_password": {
-            "description": "Serial PPP client password. Supply user and disabled=true.",
+            "description": "For serial PPP supply user and disabled=true. For a disabled L2TP, SSTP or legacy PPTP client with a username, omit properties. L2TP requires IPsec and no FastPath. SSTP requires certificate and address verification.",
             "type": "string",
             "minLength": 1,
             "maxLength": 512
@@ -12249,7 +12249,7 @@
             "pattern": "^\\d{4,8}$"
           },
           "ipsec_secret": {
-            "description": "L2TP Ethernet shared secret. Set use-ipsec and disabled to true. Supply circuit-id for managed L2TPv3 if the row has none.",
+            "description": "For disabled L2TP clients with a username and IPsec on, turn off FastPath and omit properties. For L2TP Ethernet use this shared secret. Set use-ipsec and disabled to true. Supply circuit-id for managed L2TPv3 if the row has none.",
             "type": "string",
             "minLength": 1,
             "maxLength": 512
@@ -12596,6 +12596,16 @@
                         "type": "string",
                         "format": "cidrv6",
                         "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))\\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$"
+                      },
+                      {
+                        "type": "string",
+                        "format": "ipv4",
+                        "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+                      },
+                      {
+                        "type": "string",
+                        "format": "ipv6",
+                        "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
                       }
                     ]
                   },
@@ -12730,9 +12740,18 @@
                     "pattern": "^\\*[0-9A-Fa-f]+$"
                   },
                   "address": {
-                    "type": "string",
-                    "format": "ipv4",
-                    "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "ipv4",
+                        "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+                      },
+                      {
+                        "type": "string",
+                        "format": "ipv6",
+                        "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+                      }
+                    ]
                   },
                   "user": {
                     "type": "string",
@@ -53241,7 +53260,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates an L2TP dial-out client interface (`/interface l2tp-client add`) that connects this router to a remote L2TP server. Use when this router is the tunnel initiator (client side). For PPTP tunnels use `create_pptp_client`, for SSTP use `create_sstp_client`, for OpenVPN use `create_ovpn_client`. `connect_to` takes the remote server address; set `use_ipsec='yes'` and `ipsec_secret` to layer IPsec on top. Returns the created interface details with passwords redacted.",
+      "description": "Creates an L2TP dial-out client interface (`/interface l2tp-client add`) that connects this router to a remote L2TP server. Use when this router is the tunnel initiator (client side). For PPTP tunnels use `create_pptp_client`, for SSTP use `create_sstp_client`, for OpenVPN use `create_ovpn_client`. `connect_to` takes the remote server address; set `use_ipsec='yes'` and `ipsec_secret` to layer IPsec on top. Returns the verified interface ID. Omit password only for a new disabled client.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -53303,8 +53322,9 @@
             "description": "Username for authentication"
           },
           "password": {
+            "description": "Required for copies and enabled clients.",
             "type": "string",
-            "description": "Password for authentication"
+            "minLength": 1
           },
           "profile": {
             "description": "Defaults to default-encryption on new interfaces. Inherited on copy.",
@@ -53367,7 +53387,7 @@
             "type": "boolean"
           }
         },
-        "required": ["name", "connect_to", "user", "password"]
+        "required": ["name", "connect_to", "user"]
       }
     },
     {
@@ -53545,11 +53565,16 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates a PPTP dial-out client interface (`/interface pptp-client add`) — adds a new named tunnel that connects outward to a remote PPTP server. For L2TP dial-out use create_l2tp_client; for SSTP dial-out use create_sstp_client; for OpenVPN dial-out use create_ovpn_client. `name` sets the interface name; `connect_to` is the remote server address; `password` is redacted in returned output. `add_default_route` installs a default route via this tunnel when set to true. NOTE: PPTP is cryptographically weak (MS-CHAPv2/MPPE); prefer L2TP/IPsec, SSTP, or WireGuard for new deployments. Returns the created client's detail including its `.id`.",
+      "description": "Creates a PPTP dial-out client interface (`/interface pptp-client add`) — adds a new named tunnel that connects outward to a remote PPTP server. For L2TP dial-out use create_l2tp_client; for SSTP dial-out use create_sstp_client; for OpenVPN dial-out use create_ovpn_client. `name` sets the interface name; `connect_to` is the remote server address. `add_default_route` installs a default route via this tunnel when set to true. NOTE: PPTP is cryptographically weak (MS-CHAPv2/MPPE); prefer L2TP/IPsec, SSTP, or WireGuard for new deployments. Returns the verified interface ID. Omit password only for a new disabled client.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Stable source .id. Set disabled=true and supply a replacement password.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "use_peer_dns": {
             "anyOf": [
               {
@@ -53575,8 +53600,9 @@
             "description": "Username for authentication"
           },
           "password": {
+            "description": "Required for copies and enabled clients.",
             "type": "string",
-            "description": "Password for authentication"
+            "minLength": 1
           },
           "profile": {
             "type": "string"
@@ -53624,7 +53650,7 @@
             "type": "boolean"
           }
         },
-        "required": ["name", "connect_to", "user", "password"]
+        "required": ["name", "connect_to", "user"]
       }
     },
     {
@@ -53806,7 +53832,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Create an outbound SSTP client tunnel interface (`/interface sstp-client add`) so this router dials out to a remote SSTP server over TLS. Use when this device must act as a VPN client, not the VPN server — for server-side settings use `set_sstp_server`. `connect_to` is the remote server address (IP or DNS name); the TCP port is separate. You may pass the port in `port` or inline as `host:port` in `connect_to` (it is split out automatically — RouterOS rejects a port embedded in connect-to). SSTP defaults to 443. For L2TP outbound tunnels use `create_l2tp_client`, for OpenVPN use `create_ovpn_client`, for PPTP use `create_pptp_client`. Credentials are accepted but redacted from return values. Returns the created interface detail (name, status, remote address); use the interface `name` with `get_sstp_client` or `remove_sstp_client`.",
+      "description": "Create an outbound SSTP client tunnel interface (`/interface sstp-client add`) so this router dials out to a remote SSTP server over TLS. Use when this device must act as a VPN client, not the VPN server — for server-side settings use `set_sstp_server`. `connect_to` is the remote server address (IP or DNS name); the TCP port is separate. You may pass the port in `port` or inline as `host:port` in `connect_to` (it is split out automatically — RouterOS rejects a port embedded in connect-to). SSTP defaults to 443. For L2TP outbound tunnels use `create_l2tp_client`, for OpenVPN use `create_ovpn_client`, for PPTP use `create_pptp_client`. Returns the verified interface ID. Omit password only for a new disabled client.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -53855,7 +53881,9 @@
             "type": "string"
           },
           "password": {
-            "type": "string"
+            "description": "Required for copies and enabled clients.",
+            "type": "string",
+            "minLength": 1
           },
           "profile": {
             "type": "string"
@@ -53935,7 +53963,7 @@
             "type": "boolean"
           }
         },
-        "required": ["name", "connect_to", "user", "password"]
+        "required": ["name", "connect_to", "user"]
       }
     },
     {

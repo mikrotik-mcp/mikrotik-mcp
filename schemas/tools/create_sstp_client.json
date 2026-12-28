@@ -47,7 +47,9 @@
       "type": "string"
     },
     "password": {
-      "type": "string"
+      "description": "Required for copies and enabled clients.",
+      "type": "string",
+      "minLength": 1
     },
     "profile": {
       "type": "string"
@@ -127,5 +129,5 @@
       "type": "boolean"
     }
   },
-  "required": ["name", "connect_to", "user", "password"]
+  "required": ["name", "connect_to", "user"]
 }

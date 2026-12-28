@@ -334,6 +334,7 @@ function fixture(name: string) {
   const tool = toolsByName.get(name);
   if (!tool) throw new Error(`Unknown tool ${name}`);
   const input = buildValidArgs(tool.inputSchema);
+  if (/^create_(l2tp|sstp|pptp)_client$/.test(name)) input.password = "fixture-password";
   // An update with no optional fields stops before contacting RouterOS.
   if (/^(update_|set_)/.test(name)) {
     for (const [key, field] of Object.entries(tool.inputSchema ?? {})) {

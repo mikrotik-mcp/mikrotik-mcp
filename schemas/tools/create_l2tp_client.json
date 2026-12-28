@@ -60,8 +60,9 @@
       "description": "Username for authentication"
     },
     "password": {
+      "description": "Required for copies and enabled clients.",
       "type": "string",
-      "description": "Password for authentication"
+      "minLength": 1
     },
     "profile": {
       "description": "Defaults to default-encryption on new interfaces. Inherited on copy.",
@@ -124,5 +125,5 @@
       "type": "boolean"
     }
   },
-  "required": ["name", "connect_to", "user", "password"]
+  "required": ["name", "connect_to", "user"]
 }

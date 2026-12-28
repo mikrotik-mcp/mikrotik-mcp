@@ -54,7 +54,7 @@ Applies global L2TP server settings (`/interface l2tp-server server set`). Use t
 
 **Create L2TP Client Interface** · Risk: **write**
 
-Creates an L2TP dial-out client interface (`/interface l2tp-client add`) that connects this router to a remote L2TP server. Use when this router is the tunnel initiator (client side). For PPTP tunnels use `create_pptp_client`, for SSTP use `create_sstp_client`, for OpenVPN use `create_ovpn_client`. `connect_to` takes the remote server address; set `use_ipsec='yes'` and `ipsec_secret` to layer IPsec on top. Returns the created interface details with passwords redacted.
+Creates an L2TP dial-out client interface (`/interface l2tp-client add`) that connects this router to a remote L2TP server. Use when this router is the tunnel initiator (client side). For PPTP tunnels use `create_pptp_client`, for SSTP use `create_sstp_client`, for OpenVPN use `create_ovpn_client`. `connect_to` takes the remote server address; set `use_ipsec='yes'` and `ipsec_secret` to layer IPsec on top. Returns the verified interface ID. Omit password only for a new disabled client.
 
 | Parameter                | Required | Definition                                                                                                                                                                   |
 | ------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -70,7 +70,7 @@ Creates an L2TP dial-out client interface (`/interface l2tp-client add`) that co
 | `name`                   | Yes      | Name for the new L2TP client interface `{"type":"string","pattern":"^\\S+$"}`                                                                                                |
 | `connect_to`             | Yes      | Remote L2TP server address `{"type":"string"}`                                                                                                                               |
 | `user`                   | Yes      | Username for authentication `{"type":"string"}`                                                                                                                              |
-| `password`               | Yes      | Password for authentication `{"type":"string"}`                                                                                                                              |
+| `password`               | No       | Required for copies and enabled clients. `{"type":"string","minLength":1}`                                                                                                   |
 | `profile`                | No       | Defaults to default-encryption on new interfaces. Inherited on copy. `{"type":"string"}`                                                                                     |
 | `add_default_route`      | No       | `{"type":"boolean"}`                                                                                                                                                         |
 | `default_route_distance` | No       | Distance of the auto-added default route `{"type":"integer","minimum":1,"maximum":255}`                                                                                      |

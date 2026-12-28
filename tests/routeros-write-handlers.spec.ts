@@ -120,6 +120,8 @@ function argsFor(shape: z.ZodRawShape): Record<string, unknown> | null {
     ]);
   }
   if ("comment" in shape) input.comment = "coverage-contract";
+  if ("connect_to" in shape && "password" in shape && "user" in shape)
+    input.password = "fixture-password";
   if ("new_name" in shape && Object.keys(input).length === 1) input.new_name = "fixture-renamed";
   if ("action" in shape && "chain" in input && input.chain === "srcnat")
     input.action = "masquerade";

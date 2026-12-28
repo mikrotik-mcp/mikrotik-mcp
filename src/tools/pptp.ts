@@ -4,6 +4,7 @@
  * NOTE: PPTP is legacy and cryptographically weak (MS-CHAPv2/MPPE). Prefer
  * L2TP/IPsec, SSTP, or WireGuard for new deployments.
  */
+import { addSelectors, addVpnClient } from "./_create-rule";
 import { peerDnsOptions } from "./_interface-options";
 import { z } from "zod";
 import { interfaceName, mtuBytes, routeDistance } from "../core/schema";
@@ -89,16 +90,19 @@ export const pptpTools: ToolModule = [
       "Creates a PPTP dial-out client interface (`/interface pptp-client add`) — adds a new named tunnel that " +
       "connects outward to a remote PPTP server. For L2TP dial-out use create_l2tp_client; for SSTP dial-out use " +
       "create_sstp_client; for OpenVPN dial-out use create_ovpn_client. " +
-      "`name` sets the interface name; `connect_to` is the remote server address; `password` is redacted in returned output. " +
+      "`name` sets the interface name; `connect_to` is the remote server address. " +
       "`add_default_route` installs a default route via this tunnel when set to true. " +
       "NOTE: PPTP is cryptographically weak (MS-CHAPv2/MPPE); prefer L2TP/IPsec, SSTP, or WireGuard for new deployments. " +
-      "Returns the created client's detail including its `.id`.",
+      "Returns the verified interface ID. Omit password only for a new disabled client.",
     inputSchema: {
+      copy_from: addSelectors.copy_from.describe(
+        "Stable source .id. Set disabled=true and supply a replacement password.",
+      ),
       ...peerDnsOptions.schema,
       name: interfaceName("Name for the new PPTP client interface"),
       connect_to: z.string().describe("Remote PPTP server address"),
       user: z.string().describe("Username for authentication"),
-      password: z.string().describe("Password for authentication"),
+      password: z.string().min(1).optional().describe("Required for copies and enabled clients."),
       profile: z.string().optional(),
       add_default_route: z.boolean().optional(),
       default_route_distance: routeDistance()
@@ -128,7 +132,7 @@ export const pptpTools: ToolModule = [
         .set("name", a.name)
         .set("connect-to", a.connect_to)
         .set("user", a.user)
-        .set("password", a.password)
+        .opt("password", a.password)
         .opt("profile", a.profile)
         .bool("add-default-route", a.add_default_route)
         .opt("default-route-distance", a.default_route_distance)
@@ -142,18 +146,8 @@ export const pptpTools: ToolModule = [
         // `.bool` so `disabled=false` emits an explicit `disabled=no` rather than
         // omitting it (which can leave the new interface disabled).
         .bool("disabled", a.disabled);
-      const cmd = peerDnsOptions.append(builder, a).build();
-
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to create PPTP client: ${redactSecrets(result)}`;
-
-      const details = await executeMikrotikCommand(
-        `/interface pptp-client print detail where name=${quoted(a.name)}`,
-        ctx,
-      );
-      return details.trim()
-        ? `PPTP client created successfully:\n\n${redactSecrets(details)}`
-        : "PPTP client creation completed but unable to verify.";
+      peerDnsOptions.append(builder, a);
+      return addVpnClient("/interface pptp-client", builder, ctx, a);
     },
   }),
 

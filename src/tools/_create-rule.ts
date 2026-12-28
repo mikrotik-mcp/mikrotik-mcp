@@ -81,6 +81,38 @@ export async function addVerifiedRow(
   return `${created} ${position?.text ?? "WARNING: Order unconfirmed. Inspect the table before retrying."}`;
 }
 
+export function addVpnClient(
+  path: string,
+  cmd: Cmd,
+  ctx: ToolContext,
+  {
+    name,
+    copy_from,
+    disabled,
+    password,
+    user,
+    connect_to,
+  }: {
+    name: string;
+    copy_from?: string;
+    disabled?: boolean;
+    password?: string;
+    user: string;
+    connect_to: string;
+  },
+) {
+  if (!user.trim() || !connect_to.trim()) return "Error: Supply the destination and user.";
+  if (copy_from) {
+    if (!disabled) return "Error: Stage copies with disabled=true.";
+    if (!password) return "Error: Supply a replacement password for the copy.";
+    return copyVpnRow(path, cmd, ctx, copy_from, name);
+  }
+  if (!password && !disabled) return "Error: Supply a password or stage with disabled=true.";
+  return addVerifiedRow(path, cmd, ctx, {}).catch(
+    () => "Error: VPN client creation unconfirmed. Verify state before retrying.",
+  );
+}
+
 export function copyVpnRow(path: string, cmd: Cmd, ctx: ToolContext, source: string, name: string) {
   const findCreated = new Cmd(`${path} find where`).set("name", name);
   return addVerifiedRow(path, cmd, ctx, { copy_from: source, findCreated }).catch(

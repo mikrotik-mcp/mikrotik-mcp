@@ -2935,6 +2935,10 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & Pick<Editor
       values:
         "auth certificate cipher comment copy-from default-profile disabled enable-tun-ipv6 ipv6-prefix-len keepalive-timeout mac-address max-mtu mode name netmask port protocol push-routes push-routes-ipv6 redirect-gateway reneg-sec require-client-certificate tls-version tun-server-ipv6 user-auth-method vrf",
     },
+    "/interface/pptp-client": {
+      values:
+        "add-default-route allow comment connect-to copy-from default-route-distance dial-on-demand disabled keepalive-timeout max-mru max-mtu mrru name password profile use-peer-dns user",
+    },
     "/interface/sstp-client": {
       values:
         "add-default-route add-sni authentication certificate ciphers comment connect-to copy-from default-route-distance dial-on-demand disabled http-proxy keepalive-timeout max-mru max-mtu mrru name password pfs port profile proxy-port tls-version user verify-server-address-from-certificate verify-server-certificate",
@@ -3120,12 +3124,42 @@ export const stagedCredentials = new Map<
       },
     },
   ],
+  [
+    "/system/ntp/key",
+    {
+      field: "key-val",
+      profile: {
+        check: "and key-id>=1 and key-id<=65535",
+        requirement: "an NTP key with ID 1 to 65535",
+      },
+    },
+  ],
+  [
+    "/ppp/l2tp-secret",
+    {
+      field: "secret",
+      profile: { check: 'and address~"."', requirement: "an L2TP secret with an address" },
+    },
+  ],
+  [
+    "/system/package/local-update/update-package-source",
+    {
+      field: "password",
+      profile: {
+        check: 'and address~"." and user~"."',
+        requirement: "a package source with an address and username",
+      },
+    },
+  ],
   ["/user-manager/router", { field: "shared-secret" }],
   ["/tool/romon/port", { field: "secrets", guard: "and !default and !dynamic" }],
   ["/routing/rip/interface-template", { field: "password", guard: "and !key-chain" }],
 ]);
 export const editableCredentials: Readonly<Record<string, Record<string, string>>> = {
   ...sharedCredentials,
+  "/interface/l2tp-client": { password: "ppp_password", "ipsec-secret": "ipsec_secret" },
+  "/interface/sstp-client": { password: "ppp_password" },
+  "/interface/pptp-client": { password: "ppp_password" },
   "/caps-man/actual-interface-configuration": { "security.passphrase": "wifi_passphrase" },
   "/routing/ospf/interface-template": { "auth-key": "ospf_auth_key" },
   "/interface/wifi/security": {

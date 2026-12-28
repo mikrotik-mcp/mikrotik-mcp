@@ -1,6 +1,6 @@
 /** L2TP VPN server and clients — `/interface l2tp-server` and `/interface l2tp-client`. Users come from `/ppp secret`. */
 import { peerDnsOptions } from "./_interface-options";
-import { addSelectors, copyVpnRow } from "./_create-rule";
+import { addSelectors, addVpnClient } from "./_create-rule";
 import { z } from "zod";
 import { interfaceName, mtuBytes, routeDistance } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
@@ -132,7 +132,7 @@ export const l2tpTools: ToolModule = [
       "Use when this router is the tunnel initiator (client side). " +
       "For PPTP tunnels use `create_pptp_client`, for SSTP use `create_sstp_client`, for OpenVPN use `create_ovpn_client`. " +
       "`connect_to` takes the remote server address; set `use_ipsec='yes'` and `ipsec_secret` to layer IPsec on top. " +
-      "Returns the created interface details with passwords redacted.",
+      "Returns the verified interface ID. Omit password only for a new disabled client.",
     inputSchema: {
       copy_from: addSelectors.copy_from.describe(
         "Stable source .id. Set disabled=true. Supply a new password. Use IPsec with a new ipsec_secret. Copies disable FastPath.",
@@ -149,7 +149,7 @@ export const l2tpTools: ToolModule = [
       name: interfaceName("Name for the new L2TP client interface"),
       connect_to: z.string().describe("Remote L2TP server address"),
       user: z.string().describe("Username for authentication"),
-      password: z.string().describe("Password for authentication"),
+      password: z.string().min(1).optional().describe("Required for copies and enabled clients."),
       profile: z
         .string()
         .optional()
@@ -192,7 +192,7 @@ export const l2tpTools: ToolModule = [
         .set("name", a.name)
         .set("connect-to", a.connect_to)
         .set("user", a.user)
-        .set("password", a.password)
+        .opt("password", a.password)
         .opt("profile", a.profile ?? (a.copy_from ? undefined : "default-encryption"))
         .bool("add-default-route", a.add_default_route)
         .opt("default-route-distance", a.default_route_distance)
@@ -218,23 +218,10 @@ export const l2tpTools: ToolModule = [
       peerDnsOptions.append(builder, a);
 
       if (a.copy_from) {
-        if (!a.disabled) return "Error: Stage copies with disabled=true.";
-        if (!a.user.trim() || !a.password || !a.connect_to.trim())
-          return "Error: Supply the destination, user and replacement password for the copy.";
         if (a.use_ipsec !== "yes" || !a.ipsec_secret)
           return "Error: Supply use_ipsec=yes and a replacement ipsec_secret.";
-        return copyVpnRow("/interface l2tp-client", builder, ctx, a.copy_from, a.name);
       }
-      const result = await executeMikrotikCommand(builder.build(), ctx);
-      if (looksLikeError(result)) return `Failed to create L2TP client: ${redactSecrets(result)}`;
-
-      const details = await executeMikrotikCommand(
-        `/interface l2tp-client print detail where name=${quoted(a.name)}`,
-        ctx,
-      );
-      return details.trim()
-        ? `L2TP client created successfully:\n\n${redactSecrets(details)}`
-        : "L2TP client creation completed but unable to verify.";
+      return addVpnClient("/interface l2tp-client", builder, ctx, a);
     },
   }),
 

@@ -15,7 +15,7 @@
       "minLength": 1
     },
     "ppp_password": {
-      "description": "Serial PPP client password. Supply user and disabled=true.",
+      "description": "For serial PPP supply user and disabled=true. For a disabled L2TP, SSTP or legacy PPTP client with a username, omit properties. L2TP requires IPsec and no FastPath. SSTP requires certificate and address verification.",
       "type": "string",
       "minLength": 1,
       "maxLength": 512
@@ -26,7 +26,7 @@
       "pattern": "^\\d{4,8}$"
     },
     "ipsec_secret": {
-      "description": "L2TP Ethernet shared secret. Set use-ipsec and disabled to true. Supply circuit-id for managed L2TPv3 if the row has none.",
+      "description": "For disabled L2TP clients with a username and IPsec on, turn off FastPath and omit properties. For L2TP Ethernet use this shared secret. Set use-ipsec and disabled to true. Supply circuit-id for managed L2TPv3 if the row has none.",
       "type": "string",
       "minLength": 1,
       "maxLength": 512
@@ -63,7 +63,7 @@
       "maxLength": 512
     },
     "secret": {
-      "description": "Replace a credential on a disabled, non-default SMB user, SOCKS user, RIP key, Wi-Fi multi-passphrase, User Manager router, static RoMON port (comma-separated secrets) or RIP template without a key chain (plain text on the wire, 16 bytes max). For password-only edits on MQTT brokers, LTE APNs and HotSpot MAC login profiles, omit properties. This can affect subsequent authentication. Use only a trusted client and transport. Enable separately.",
+      "description": "Replace a credential on a disabled, non-default SMB user, SOCKS user, RIP key, Wi-Fi multi-passphrase, User Manager router, static RoMON port (comma-separated secrets) or RIP template without a key chain (plain text on the wire, 16 bytes max). For credential-only edits on NTP keys, L2TP secrets, local package sources, MQTT brokers, LTE APNs and HotSpot MAC login profiles, omit properties. This can affect subsequent authentication. Use only a trusted client and transport. Enable separately.",
       "type": "string",
       "minLength": 1,
       "maxLength": 512

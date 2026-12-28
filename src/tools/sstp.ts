@@ -1,7 +1,7 @@
 /** SSTP VPN (TLS) — `/interface sstp-server` + `/interface sstp-client`. */
 import { tlsVersionError, isRouterOS725OrLater } from "../core/routeros-v6";
 import { SstpPfs } from "./_interface-options";
-import { addSelectors, copyVpnRow } from "./_create-rule";
+import { addSelectors, addVpnClient } from "./_create-rule";
 import { z } from "zod";
 import { interfaceName, mtuBytes, tlsVersion, portNumber, routeDistance } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
@@ -127,8 +127,7 @@ export const sstpTools: ToolModule = [
       "You may pass the port in `port` or inline as `host:port` in `connect_to` (it is split out " +
       "automatically — RouterOS rejects a port embedded in connect-to). SSTP defaults to 443. " +
       "For L2TP outbound tunnels use `create_l2tp_client`, for OpenVPN use `create_ovpn_client`, for PPTP use `create_pptp_client`. " +
-      "Credentials are accepted but redacted from return values. " +
-      "Returns the created interface detail (name, status, remote address); use the interface `name` with `get_sstp_client` or `remove_sstp_client`.",
+      "Returns the verified interface ID. Omit password only for a new disabled client.",
     inputSchema: {
       copy_from: addSelectors.copy_from.describe(
         "Stable source .id. Set disabled=true. Supply a new password. Copies verify the server certificate.",
@@ -151,7 +150,7 @@ export const sstpTools: ToolModule = [
         .describe("Remote SSTP server address (IP or DNS name; host:port also accepted)"),
       port: portNumber().optional().describe("TCP port (default 443 if omitted)"),
       user: z.string(),
-      password: z.string(),
+      password: z.string().min(1).optional().describe("Required for copies and enabled clients."),
       profile: z.string().optional(),
       certificate: z.string().optional().describe("Client TLS certificate name"),
       verify_server_certificate: z.boolean().optional(),
@@ -198,7 +197,7 @@ export const sstpTools: ToolModule = [
         .set("connect-to", host)
         .opt("port", a.port ?? port)
         .set("user", a.user)
-        .set("password", a.password)
+        .opt("password", a.password)
         .opt("profile", a.profile)
         .opt("certificate", a.certificate)
         .bool(
@@ -230,26 +229,13 @@ export const sstpTools: ToolModule = [
         .bool("disabled", a.disabled);
 
       if (a.copy_from) {
-        if (!a.disabled) return "Error: Stage copies with disabled=true.";
-        if (!a.user.trim() || !a.password || !a.connect_to.trim())
-          return "Error: Supply the destination, user and replacement password for the copy.";
         if (
           a.verify_server_certificate === false ||
           a.verify_server_address_from_certificate === false
         )
           return "Error: Verify the server certificate when copying a TLS client.";
-        return copyVpnRow("/interface sstp-client", cmd, ctx, a.copy_from, a.name);
       }
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
-      if (looksLikeError(result)) return `Failed to create SSTP client: ${redactSecrets(result)}`;
-
-      const details = await executeMikrotikCommand(
-        `/interface sstp-client print detail where name=${quoted(a.name)}`,
-        ctx,
-      );
-      return details.trim()
-        ? `SSTP client created successfully:\n\n${redactSecrets(details)}`
-        : "SSTP client creation completed but unable to verify.";
+      return addVpnClient("/interface sstp-client", cmd, ctx, a);
     },
   }),
 

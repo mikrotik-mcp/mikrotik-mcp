@@ -3726,6 +3726,32 @@ test("NTP sources reject invalid addresses, key references and polling intervals
 });
 
 test.each([
+  ["/system/ntp/key", "key-val", "and key-id>=1 and key-id<=65535"],
+  ["/ppp/l2tp-secret", "secret", 'and address~"."'],
+  [
+    "/system/package/local-update/update-package-source",
+    "password",
+    'and address~"." and user~"."',
+  ],
+  [
+    "/interface/l2tp-client",
+    "ipsec-secret",
+    'and disabled=yes and user~"." and use-ipsec=yes and allow-fast-path=no',
+    "ipsec_secret",
+  ],
+  [
+    "/interface/l2tp-client",
+    "password",
+    'and disabled=yes and user~"." and use-ipsec=yes and allow-fast-path=no',
+    "ppp_password",
+  ],
+  ["/interface/pptp-client", "password", 'and disabled=yes and user~"."', "ppp_password"],
+  [
+    "/interface/sstp-client",
+    "password",
+    'and disabled=yes and user~"." and verify-server-certificate=yes and verify-server-address-from-certificate=yes',
+    "ppp_password",
+  ],
   [
     "/interface/lte/apn",
     "password",
@@ -3743,23 +3769,23 @@ test.each([
   ],
 ])(
   "password-only edits verify %s eligibility before and after the write",
-  async (menu, field, guard) => {
+  async (menu, field, guard, input = "secret") => {
     const edit = (extra = {}) =>
       run("edit_routeros_item", {
         menu,
         id: "*A",
         confirm_target: `${menu} *A`,
-        secret: "fixture-secret",
+        [input]: "fixture-secret",
         ...extra,
       });
     const lookup = JSON.parse(
       z.string().parse(await run("describe_routeros_fields", { menu, operation: "set", field })),
     );
-    expect(lookup.fields).toMatchObject([{ name: field, input_key: "secret", sensitive: true }]);
+    expect(lookup.fields).toMatchObject([{ name: field, input_key: input, sensitive: true }]);
     for (const bad of [
       { properties: { [field]: "secret" } },
       { properties: { name: "other" } },
-      { secret: "x\0y" },
+      { [input]: "x\0y" },
       { unset: ["comment"] },
     ])
       expect(await edit(bad)).toMatch(/^Error:/);
@@ -5468,6 +5494,7 @@ const vpnInput = {
 };
 test.each([
   ["create_sstp_client", {}, "verify-server-address-from-certificate=yes"],
+  ["create_pptp_client", {}, "user=lab"],
   ["create_ovpn_client", { mac_address: "02:00:00:00:00:01" }, "verify-server-certificate=yes"],
   ["add_ovpn_server", { mac_address: "02:00:00:00:00:02", port: 2194 }, "port=2194"],
   ["create_l2tp_client", { use_ipsec: "yes", ipsec_secret: "testipsec" }, "allow-fast-path=no"],
@@ -5487,6 +5514,38 @@ test.each([
   const write = command.mock.calls.find(([value]) => value.includes(" add "))?.[0];
   for (const part of ["disabled=yes", expected, "copy-from=*A"]) expect(write).toContain(part);
   expect(write).not.toMatch(/port=1194|profile=default-encryption/);
+});
+
+test.each(["create_sstp_client", "create_l2tp_client", "create_pptp_client"])(
+  "%s accepts omitted credentials only for new disabled rows",
+  async (name) => {
+    const args = { ...vpnInput, password: undefined, copy_from: undefined };
+    expect(await run(name, { ...args, disabled: false })).toContain("disabled=true");
+    expect(await run(name, { ...args, copy_from: "*A" })).toMatch(/^Error:/);
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+    expect(await run(name, args)).toContain("verified *F");
+    expect(command.mock.calls[0]?.[0]).toContain("disabled=yes");
+    expect(command.mock.calls.flat().join(" ")).not.toMatch(/password=|print detail/);
+    command.mockRejectedValueOnce(new Error("testphrase"));
+    expect(await run(name, { ...args, password: "testphrase" })).toBe(
+      "Error: VPN client creation unconfirmed. Verify state before retrying.",
+    );
+  },
+);
+
+test("NTP key IDs must fit the RouterOS range", async () => {
+  const menu = "/system/ntp/key";
+  for (const id of [0, 65536])
+    expect(
+      await run("edit_routeros_item", {
+        menu,
+        id: "*A",
+        confirm_target: `${menu} *A`,
+        properties: { "key-id": id },
+      }),
+    ).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
 });
 
 test("VPN copies stop on duplicate MACs, missing credentials or unverified TLS", async () => {

@@ -309,6 +309,7 @@ async function writeAppSources(
 
 const appNetwork = z.enum(["default", "internal", "lan"]);
 const fieldChecks: Readonly<Record<string, z.ZodType>> = {
+  "/system/ntp/key": z.object({ "key-id": numericField(keyId) }).partial(),
   "/zerotier/peer/hint": z.object(zerotierHintFields),
   "/tool/netinstall": z
     .object({
@@ -789,7 +790,9 @@ const rowCredentials = {
     .min(1)
     .max(512)
     .optional()
-    .describe("Serial PPP client password. Supply user and disabled=true."),
+    .describe(
+      "For serial PPP supply user and disabled=true. For a disabled L2TP, SSTP or legacy PPTP client with a username, omit properties. L2TP requires IPsec and no FastPath. SSTP requires certificate and address verification.",
+    ),
   sim_pin: ltePin
     .optional()
     .describe(
@@ -801,7 +804,7 @@ const rowCredentials = {
     .max(512)
     .optional()
     .describe(
-      "L2TP Ethernet shared secret. Set use-ipsec and disabled to true. Supply circuit-id for managed L2TPv3 if the row has none.",
+      "For disabled L2TP clients with a username and IPsec on, turn off FastPath and omit properties. For L2TP Ethernet use this shared secret. Set use-ipsec and disabled to true. Supply circuit-id for managed L2TPv3 if the row has none.",
     ),
   ospf_auth_key: z
     .string()
@@ -843,7 +846,7 @@ const editCredentialInputs = {
     .max(512)
     .optional()
     .describe(
-      "Replace a credential on a disabled, non-default SMB user, SOCKS user, RIP key, Wi-Fi multi-passphrase, User Manager router, static RoMON port (comma-separated secrets) or RIP template without a key chain (plain text on the wire, 16 bytes max). For password-only edits on MQTT brokers, LTE APNs and HotSpot MAC login profiles, omit properties. This can affect subsequent authentication. Use only a trusted client and transport. Enable separately.",
+      "Replace a credential on a disabled, non-default SMB user, SOCKS user, RIP key, Wi-Fi multi-passphrase, User Manager router, static RoMON port (comma-separated secrets) or RIP template without a key chain (plain text on the wire, 16 bytes max). For credential-only edits on NTP keys, L2TP secrets, local package sources, MQTT brokers, LTE APNs and HotSpot MAC login profiles, omit properties. This can affect subsequent authentication. Use only a trusted client and transport. Enable separately.",
     ),
 };
 const rowInput = {
@@ -1213,7 +1216,7 @@ const provisionInput = {
         .describe(
           "Stable source .id. Supply a new address range and a replacement secret. Takes effect immediately.",
         ),
-      address: z.union([z.cidrv4(), z.cidrv6()]),
+      address: z.union([z.cidrv4(), z.cidrv6(), z.ipv4(), z.ipv6()]),
       comment: credentialComment,
     }),
     z.strictObject({
@@ -1250,7 +1253,7 @@ const provisionInput = {
     z.strictObject({
       kind: z.literal("package_source"),
       copy_from: credentialSource,
-      address: z.ipv4(),
+      address: z.union([z.ipv4(), z.ipv6()]),
       user: label,
     }),
   ]),
@@ -1769,7 +1772,7 @@ export const routerConfigTools: ToolModule = [
     title: "Edit one existing RouterOS configuration row",
     annotations: DANGEROUS,
     description:
-      "Edit only selected properties of one row in a supported menu. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys, Wi-Fi multi-passphrases, User Manager routers, static RoMON ports or RIP templates without a key chain. RIP template passwords travel unencrypted. Use secret alone for a disconnected TLS MQTT broker with auto-connect=no and a username, a non-default APN with PAP or CHAP and a username, or a non-default HotSpot profile with MAC login and mac-as-username. Use socks5_password separately on a disabled SOCKSify service with a username. Change RIP chain, key-id (0 to 254) or Wi-Fi passphrase group on disabled rows only. Enable separately. For shared CAPsMAN security or configuration profiles already set to WPA2-PSK, send wifi_passphrase alone. All users of that profile may disconnect. For Wi-Fi interface rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept. For PPP dialing or credentials, L2TP Ethernet secrets and OSPF keys, select a disabled interface and supply disabled=true. For disabled remote serial rows supply port with channel, or protocol, ip-port, local-address and remote-addresses together. Use one peer (host@port for tcp-client). Only an empty log-file is supported. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason.",
+      "Edit only selected properties of one row in a supported menu. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys, Wi-Fi multi-passphrases, User Manager routers, static RoMON ports or RIP templates without a key chain. RIP template passwords travel unencrypted. Use secret alone for a disconnected TLS MQTT broker with auto-connect=no and a username, a non-default APN with PAP or CHAP and a username, or a non-default HotSpot profile with MAC login and mac-as-username. Supply secret alone for an NTP key, L2TP secret or local package source. These changes apply immediately. For disabled L2TP, SSTP or legacy PPTP clients with usernames, omit properties and supply ppp_password or (L2TP only) ipsec_secret. Keep L2TP IPsec on and FastPath off. Require both SSTP certificate checks. Use socks5_password separately on a disabled SOCKSify service with a username. Change RIP chain, key-id (0 to 254) or Wi-Fi passphrase group on disabled rows only. Enable separately. For shared CAPsMAN security or configuration profiles already set to WPA2-PSK, send wifi_passphrase alone. All users of that profile may disconnect. For Wi-Fi interface rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept. For PPP dialing or credentials, L2TP Ethernet secrets and OSPF keys, select a disabled interface and supply disabled=true. For disabled remote serial rows supply port with channel, or protocol, ip-port, local-address and remote-addresses together. Use one peer (host@port for tcp-client). Only an empty log-file is supported. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason.",
     inputSchema: rowInput,
     async handler(input, ctx) {
       const args = z.object(rowInput).parse(input);
@@ -1887,6 +1890,20 @@ export const routerConfigTools: ToolModule = [
         if (problem) return problem;
         cmd.set(staged.field, secret);
       }
+      const vpn =
+        rotating &&
+        (menu === "/interface/l2tp-client" ||
+          menu === "/interface/sstp-client" ||
+          menu === "/interface/pptp-client");
+      if (vpn) {
+        if (
+          Object.keys(changes).length ||
+          args.ppp_password?.includes("\0") ||
+          args.ipsec_secret?.includes("\0")
+        )
+          return "Error: Rotate VPN credentials separately without NUL characters.";
+        cmd.opt("password", args.ppp_password).opt("ipsec-secret", args.ipsec_secret);
+      }
       if (args.socks5_password) {
         if (Object.keys(changes).length)
           return "Error: Rotate the SOCKSify password separately from other properties.";
@@ -1953,6 +1970,15 @@ export const routerConfigTools: ToolModule = [
           : undefined;
       if (rotationCheck) {
         if (staged?.guard) rotationCheck.raw(staged.guard);
+        if (vpn) {
+          rotationCheck.raw('and user~"."');
+          if (menu === "/interface/l2tp-client")
+            rotationCheck.raw("and use-ipsec=yes and allow-fast-path=no");
+          if (menu === "/interface/sstp-client")
+            rotationCheck.raw(
+              "and verify-server-certificate=yes and verify-server-address-from-certificate=yes",
+            );
+        }
         if (args.socks5_password) rotationCheck.raw('and !dynamic and socks5-user!=""');
         if (
           wifi &&
@@ -1968,17 +1994,19 @@ export const routerConfigTools: ToolModule = [
             rotationCheck.raw("and !multi-passphrase-group");
         }
         if ((await executeMikrotikCommand(rotationCheck.build(), ctx)).trim() !== "1")
-          return wifi
-            ? "Error: Expected a disabled Wi-Fi record. For access rules match one existing client without a passphrase group."
-            : args.socks5_password
-              ? "Error: Expected a disabled static SOCKSify service with a username."
-              : staged?.profile
-                ? `Error: Expected ${staged.profile.requirement}.`
-                : staged
-                  ? "Error: Expected a disabled, non-default credential record. Check the menu-specific requirements."
-                  : !lora_auth_key && !scep_challenge_password
-                    ? "Error: Expected a disabled interface."
-                    : "Error: Expected a disabled SCEP registration authority or a TLS-enabled LoRa LNS or CUPS server.";
+          return vpn
+            ? "Error: Expected a disabled client with a username. Check IPsec and FastPath for L2TP or both certificate checks for SSTP."
+            : wifi
+              ? "Error: Expected a disabled Wi-Fi record. For access rules match one existing client without a passphrase group."
+              : args.socks5_password
+                ? "Error: Expected a disabled static SOCKSify service with a username."
+                : staged?.profile
+                  ? `Error: Expected ${staged.profile.requirement}.`
+                  : staged
+                    ? "Error: Expected a disabled, non-default credential record. Check the menu-specific requirements."
+                    : !lora_auth_key && !scep_challenge_password
+                      ? "Error: Expected a disabled interface."
+                      : "Error: Expected a disabled SCEP registration authority or a TLS-enabled LoRa LNS or CUPS server.";
         if (ripChange) {
           // RouterOS allows duplicate pairs. Use the existing half for a partial edit.
           const duplicate = new Cmd(`${path} print count-only where`).raw(`.id!=${quoted(id)}`);

@@ -166,6 +166,16 @@ test.each([
     "/system/package/local-update/update-package-source",
     "/system package local-update update-package-source add address=192.0.2.1 user=sync password=test-secret",
   ],
+  [
+    { kind: "package_source", address: "2001:db8::1", user: "sync" },
+    "/system/package/local-update/update-package-source",
+    "/system package local-update update-package-source add address=2001:db8::1 user=sync password=test-secret",
+  ],
+  [
+    { kind: "l2tp", address: "192.0.2.2" },
+    "/ppp/l2tp-secret",
+    "/ppp l2tp-secret add address=192.0.2.2 secret=test-secret",
+  ],
 ] as const)(
   "provisioning %j checks only the ID and discards secret output",
   async (target, confirm_menu, expected) => {
