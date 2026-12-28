@@ -236,7 +236,11 @@ export class Cmd {
 
   /** A RouterOS switch is a bare token, with ! for an explicit negative. */
   switch(key: string, value: boolean | undefined): this {
-    if (!/^[a-z][a-z0-9.-]*$/.test(key) && !Cmd.rateFields.has(key))
+    if (
+      !/^[a-z][a-z0-9.-]*$/.test(key) &&
+      !Cmd.rateFields.has(key) &&
+      !["2g-probe-delay", "3gpp-info", "3gpp-info-raw"].includes(key)
+    )
       throw new Error("Invalid RouterOS switch name.");
     if (value !== undefined) this.parts.push(value ? key : `!${key}`);
     return this;

@@ -69,6 +69,15 @@
         "/user/settings"
       ]
     },
+    "unset": {
+      "description": "Exact CLI names from the preview's unset list. Clear an explicit value to inherit settings or restore the device default. Omit these keys from properties.",
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9.-]*$"
+      }
+    },
     "properties": {
       "description": "RouterOS field names and scalar values. Omit to inspect available fields. Use booleans for switches.",
       "type": "object",

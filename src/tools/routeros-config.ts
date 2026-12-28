@@ -48,6 +48,13 @@ const properties = z
   .describe(
     "RouterOS field names and scalar values. Omit to inspect available fields. Use booleans for switches.",
   );
+const unsetFields = z
+  .array(z.string().regex(/^[a-z0-9][a-z0-9.-]*$/))
+  .min(1)
+  .optional()
+  .describe(
+    "Exact CLI names from the preview's unset list. Clear an explicit value to inherit settings or restore the device default. Omit these keys from properties.",
+  );
 // The CLI labels dont-fragment as bool on some tunnels but accepts only no or inherit.
 function editEnum(menu: string, key: string) {
   if (menu === "/system/logging/action") {
@@ -81,6 +88,7 @@ function editEnum(menu: string, key: string) {
 function fieldsOf(spec: FieldList) {
   return {
     values: spec.values?.split(" ") ?? [],
+    unset: spec.unset?.split(" ") ?? [],
     switches: [spec.switches, spec.bare].filter(Boolean).join(" ").split(" ").filter(Boolean),
   };
 }
@@ -175,15 +183,23 @@ function applyFields(
   cmd: Cmd,
   spec: FieldList,
   changes: NonNullable<z.infer<typeof properties>>,
+  unset: string[] = [],
 ) {
-  const { values, switches } = fieldsOf(spec);
+  const { values, switches, unset: clearable } = fieldsOf(spec);
+  if (new Set(unset).size !== unset.length) return "Error: Duplicate unset field.";
+  for (const key of unset) {
+    if (!clearable.includes(key))
+      return "Error: Field cannot be unset here. Preview the menu to see supported fields.";
+    if (Object.hasOwn(changes, key)) return "Error: Cannot set and unset the same field.";
+    cmd.switch(key, false);
+  }
   const checked = fieldChecks[menu]?.safeParse(changes);
   if (checked && !checked.success) {
     const issue = checked.error.issues[0]!;
     return `Error: ${issue.path.join(".") || menu} — ${issue.message}`;
   }
   const entries = Object.entries(changes);
-  if (!entries.length) return "Error: Supply at least one property.";
+  if (!entries.length && !unset.length) return "Error: Supply at least one property.";
   for (const [key, value] of entries) {
     if (spec.bare?.split(" ").includes(key)) {
       if (typeof value !== "boolean" && value !== "yes" && value !== "no")
@@ -203,6 +219,7 @@ function applyFields(
 
 const settingsInput = {
   menu: menuOf(globalSetFields),
+  unset: unsetFields,
   properties,
   confirm_menu: z
     .string()
@@ -213,6 +230,7 @@ const settingsInput = {
 const stableId = z.string().regex(/^\*[0-9A-Fa-f]+$/);
 const rowInput = {
   menu: menuOf(rowSetFields),
+  unset: unsetFields,
   id: stableId.optional().describe("Stable .id, required for changes."),
   properties,
   confirm_target: z
@@ -329,15 +347,16 @@ export const routerConfigTools: ToolModule = [
     title: "Configure a RouterOS singleton",
     annotations: DANGEROUS,
     description:
-      "Change supported global settings, e.g. /user/settings, DHCP server defaults, SNMP, IPv6 ND, Wi-Fi CAP or bridge settings. First supply only menu to see the allowed properties without device I/O. Confirm the exact menu after operator review. Use seconds with s for fan and boot delays. Fan switch supports auto or on. Review Modbus access rules first and set disable-security-rules=false when enabling it. Modbus timeout is in milliseconds. Boot, cooling and service changes can interrupt access. Never put secrets in these fields.",
+      "Change supported global settings, e.g. /user/settings, DHCP server defaults, SNMP, IPv6 ND, Wi-Fi CAP or bridge settings. Use unset to clear listed overrides. First supply only menu to see the allowed properties without device I/O. Confirm the exact menu after operator review. Use seconds with s for fan and boot delays. Fan switch supports auto or on. Review Modbus access rules first and set disable-security-rules=false when enabling it. Modbus timeout is in milliseconds. Boot, cooling and service changes can interrupt access. Never put secrets in these fields.",
     inputSchema: settingsInput,
     async handler(input, ctx) {
-      const { menu, properties: changes, confirm_menu } = z.object(settingsInput).parse(input);
+      const { menu, properties, unset, confirm_menu } = z.object(settingsInput).parse(input);
       const spec = globalSetFields[menu]!;
-      if (changes === undefined) return preview(menu, spec);
+      if (properties === undefined && !unset) return preview(menu, spec);
+      const changes = properties ?? {};
       if (confirm_menu !== menu) return "Error: Confirm the exact settings menu.";
       const cmd = new Cmd(`${cli(menu)} set`);
-      const problem = applyFields(menu, cmd, spec, changes);
+      const problem = applyFields(menu, cmd, spec, changes, unset);
       if (problem) return problem;
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       return looksLikeError(result)
@@ -351,12 +370,13 @@ export const routerConfigTools: ToolModule = [
     title: "Edit one existing RouterOS configuration row",
     annotations: DANGEROUS,
     description:
-      "Edit only selected properties of one row in a supported menu. Supply only menu for the accepted field names. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Excludes free-form scripts and credentials.",
+      "Edit only selected properties of one row in a supported menu. Supply only menu for field names and available unset operations. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Excludes free-form scripts and credentials.",
     inputSchema: rowInput,
     async handler(input, ctx) {
-      const { menu, id, properties: changes, confirm_target } = z.object(rowInput).parse(input);
+      const { menu, id, properties, unset, confirm_target } = z.object(rowInput).parse(input);
       const spec = rowSetFields[menu]!;
-      if (changes === undefined) return preview(menu, spec);
+      if (properties === undefined && !unset) return preview(menu, spec);
+      const changes = properties ?? {};
       if (!id || confirm_target !== `${menu} ${id}`)
         return "Error: Confirm the exact menu and row ID.";
       if (menu === "/system/ntp/client/servers") {
@@ -377,7 +397,7 @@ export const routerConfigTools: ToolModule = [
         }
       }
       const cmd = new Cmd(`${path} set`).set("numbers", id);
-      const problem = applyFields(menu, cmd, spec, changes);
+      const problem = applyFields(menu, cmd, spec, changes, unset);
       if (problem) return problem;
       if (!(await exists(path, id, ctx))) return "Error: Expected a single accessible row.";
       if (
@@ -722,7 +742,7 @@ export const routerConfigTools: ToolModule = [
     title: "Discover permitted RouterOS fields",
     annotations: READ,
     description:
-      "Read the property allowlist for a specific menu and operation without write privileges. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
     inputSchema: {
       menu: menuOf({ ...globalSetFields, ...rowAddFields, ...rowSetFields }),
       operation: z.enum(["add", "set"]),
@@ -736,7 +756,7 @@ export const routerConfigTools: ToolModule = [
           ? rowAddFields[a.menu]
           : (rowSetFields[a.menu] ?? globalSetFields[a.menu]);
       if (!spec) return "Error: Unsupported menu and operation.";
-      const { values, switches } = fieldsOf(spec);
+      const { values, switches, unset } = fieldsOf(spec);
       const path = `${a.menu}/${a.operation}`;
       const names = [...values, ...switches].filter((k) => a.field === undefined || a.field === k);
       if (!names.length) return "Error: Field is outside this operation's allowlist.";
@@ -789,6 +809,7 @@ export const routerConfigTools: ToolModule = [
           return {
             name,
             type: choice ? "string" : switches.includes(name) ? "boolean" : "string | number",
+            can_unset: unset.includes(name),
             cli_type: r?.type,
             enum: choice?.options ?? r?.type.match(/^enum \(([^)]+)\)/)?.[1]?.split(" | "),
             since: r?.since,

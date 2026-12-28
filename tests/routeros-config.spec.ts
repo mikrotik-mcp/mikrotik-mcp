@@ -442,3 +442,67 @@ test.each([
     ).toMatch(/^Error:/);
   expect(command).not.toHaveBeenCalled();
 });
+
+test("only documented writable properties can be cleared, including dotted and numeric keys", async () => {
+  let menus = 0,
+    fields = 0;
+  for (const [menu, spec] of Object.entries({ ...globalSetFields, ...rowSetFields })) {
+    if (!spec.unset) continue;
+    const row = menu in rowSetFields;
+    const tool = row ? "edit_routeros_item" : "configure_routeros_settings";
+    const unset = spec.unset.split(" ");
+    const preview = JSON.parse((await run(tool, { menu })) as string);
+    expect(preview.unset).toEqual(unset);
+    const writable = new Set([...preview.values, ...preview.switches]);
+    expect(unset.every((key) => writable.has(key))).toBe(true);
+    const info = JSON.parse(
+      (await run("describe_routeros_fields", { menu, operation: "set" })) as string,
+    );
+    expect(
+      new Set(
+        info.fields
+          .filter((field: { can_unset: boolean }) => field.can_unset)
+          .map((field: { name: string }) => field.name),
+      ),
+    ).toEqual(new Set(unset));
+    command.mockClear().mockResolvedValue("1");
+    const confirm = row ? { id: "*A", confirm_target: `${menu} *A` } : { confirm_menu: menu };
+    await run(tool, { menu, ...confirm, unset });
+    const base = `/${menu.slice(1).replaceAll("/", " ")} set${row ? " numbers=*A" : ""}`;
+    expect(command.mock.calls[row ? 1 : 0]?.[0]).toBe(`${base} !${unset.join(" !")}`);
+    menus++;
+    fields += unset.length;
+  }
+  expect(menus).toBeGreaterThanOrEqual(64);
+  expect(fields).toBeGreaterThanOrEqual(890);
+});
+
+test("clearing configuration requires an exact menu, no conflicting values, and the original confirmation", async () => {
+  const menu = "/interface/wifi/configuration";
+  const target = { menu, id: "*1", confirm_target: `${menu} *1` };
+  const tool = "edit_routeros_item";
+  for (const options of [
+    { unset: ["security.passphrase"] },
+    { unset: ["not-supported"] },
+    { unset: ["channel.frequency", "channel.frequency"] },
+    { unset: ["hide-ssid"], properties: { "hide-ssid": false } },
+    { unset: ["channel.frequency"], confirm_target: undefined },
+  ])
+    expect(await run(tool, { ...target, ...options })).toContain("Error:");
+  for (const key of ["!hide-ssid", "channel.frequency;", "a b", "a/b", "a\n"])
+    await expect(run(tool, { ...target, unset: [key] })).rejects.toThrow();
+  expect(
+    await run("configure_routeros_settings", {
+      menu: "/interface/wifi/cap",
+      unset: ["caps-man-names"],
+    }),
+  ).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValue("1");
+  await run(tool, { ...target, unset: ["channel.frequency"], properties: { "hide-ssid": false } });
+  expect(command.mock.calls[1]?.[0]).toBe(
+    "/interface wifi configuration set numbers=*1 !channel.frequency hide-ssid=no",
+  );
+  const creation = JSON.parse((await run("add_routeros_item", { menu })) as string);
+  expect(creation.unset).toEqual([]);
+});
