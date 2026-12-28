@@ -288,6 +288,55 @@ async function readProbes(
   );
 }
 
+function torchAddress(schema: z.ZodType<string>, description: string) {
+  return z
+    .union([
+      schema,
+      z
+        .string()
+        .max(64)
+        .regex(/^!/)
+        .refine((v) => schema.safeParse(v.slice(1)).success),
+    ])
+    .optional()
+    .describe(`${description} Prefix with ! to exclude.`);
+}
+const torchIPv4 = z.union([z.ipv4(), z.cidrv4()]);
+const torchIPv6 = z.union([z.ipv6(), z.cidrv6()]);
+// Torch accepts RouterOS service and protocol names from the 7.25 and 7.26 consoles.
+const torchPortName = z.enum(
+  `any acap activision afpovertcp agentx aol apple-licman appleqtc appleqtcsrvr appleugcontrol
+arcp asia asip-webadmin asipregistry aurp auth avt-profile-1 avt-profile-2 bdp bftp bgp biff
+bootpc bootps btserv buddyphone ccmail cfdptkt chargen cops cpq-wbem csnet-ns daytime dict
+discard discovery distributed-net dixie dlsrap dlsrpn dlswpn dns dns2go doom dsp dtspcd echo
+epmap eppc esro-emsdp esro-gen etftp fcp-addr-srvr1 fcp-addr-srvr2 fcp-cics-gw1 fcp-srvr-inst1
+fcp-srvr-inst2 finger ftp ftp-data glimpse gopher h323gatestat h323hostcall half-life hbci
+hostname hotsync-1 hotsync-2 hsrp htcp http http-alt https ica icabrowser icpv2 icq imail-www
+imap3 imaps ipp irc isakmp iso-tsap kerberos klogin l2tp ldap ldaps link linuxconf liquidaudio
+lotusnote lpr mac-srvr-admin madcap matip-type-a matip-type-b mc-ftp mgcp-callagent
+mgcp-gateway microcom-sbp mobileip mountd mpp ms-rpc ms-sql-m ms-sql-s ms-streaming
+ms-wbt-server msbd msg-auth msg-icp msql mtp mysql mzap name napster napster-2 napster-3
+net-assistant netbios-dgm netbios-ns netbios-ssn netrek netstat nextstep nfile nfs nicname
+nntp nntps ntp odette-ftp odmr oracle-sql pcanywheredata pcanywherestat pdap-np pgp5-key
+photuris pop2 pop3 pop3s poppassd pptp prospero-np pwdgen qotd quake quake-world quake3 radius
+radius-acct rap re-mail-ck realsecure reftek rip ripng rje rlogin rlp rrp rsvp-tunnel rtp rtsp
+rwhois rwp secureid sftp sgmp sift-uft sip slmail smb smtp smux snmp snpp socks sql*net
+sql-net squid ssh statsrv sunrpc supdup swat syslog systat t.120 tacacs talk tcp-id-port
+tcpmux telnet tftp tftp-mcast timbuktu timbuktu-srv1 timbuktu-srv2 timbuktu-srv3 timbuktu-srv4
+time tinc tlisrv uls unreal uucp-path vemmi veracity virtualuser vmnet vnc-1 vnc-2 webobjects
+whois++ winbox winbox-old winbox-old-tls wingate wlbs xdmcp yahoo z39.50`.split(/\s+/),
+);
+const torchIpProtocol = z.enum(
+  `any dccp ddp egp encap etherip ggp gre hmp icmp icmpv6 idpr-cmtp igmp ipencap ipip ipsec-ah
+ipsec-esp ipv6-encap ipv6-frag ipv6-nonxt ipv6-opts ipv6-route iso-tp4 l2tp ospf pim pup rdp
+rspf rsvp sctp st tcp udp udp-lite vmtp vrrp xns-idp xtp`.split(/\s+/),
+);
+const torchMacProtocol = z.enum(
+  `any 802.2 arp capsman dot1x homeplug-av ip ipv6 ipx lacp lldp loop-protect macsec
+mpls-multicast mpls-unicast mvrp packing-compr packing-simple pppoe pppoe-discovery rarp romon
+service-vlan vlan`.split(/\s+/),
+);
+
 const fetchInput = z.object({
   url: z
     .url()
@@ -604,28 +653,118 @@ export const networkToolTools: ToolModule = [
     annotations: READ,
     description:
       "Run a bounded RouterOS Torch sample on one interface. Shows live flow addresses, ports and rates. " +
-      "Torch temporarily suspends FastTrack and may increase CPU load. Its port filter accepts one TCP or UDP port per sample.",
+      "Torch suspends FastTrack and IP fast path during sampling. Hardware-offloaded flows may be absent. Use mac_protocol to restrict the address family. A port filter alone still shows flows without ports.",
     inputSchema: {
       interface: z.string().min(1),
-      ip_protocol: z.enum(["tcp", "udp", "icmp"]).optional(),
-      port: z.number().int().min(1).max(65535).optional(),
-      src_address: z.union([z.ipv4(), z.cidrv4()]).optional(),
-      dst_address: z.union([z.ipv4(), z.cidrv4()]).optional(),
+      ip_protocol: z
+        .union([torchIpProtocol, z.number().int().min(0).max(255)])
+        .optional()
+        .describe("IP protocol name, number or any."),
+      port: z
+        .union([z.number().int().min(1).max(65535), torchPortName])
+        .optional()
+        .describe("One port on either end of a flow, RouterOS service name or any."),
+      src_address: torchAddress(torchIPv4, "Far-side IPv4 host or prefix."),
+      dst_address: torchAddress(torchIPv4, "Other end of the IPv4 flow, host or prefix."),
+      src_address6: torchAddress(torchIPv6, "Far-side IPv6 host or prefix."),
+      dst_address6: torchAddress(torchIPv6, "Other end of the IPv6 flow, host or prefix."),
+      mac_protocol: z
+        .union([torchMacProtocol, z.number().int().min(1536).max(65535)])
+        .optional()
+        .describe(
+          "MAC protocol name or decimal EtherType. Use ip for IPv4, ipv6 for IPv6 or any for both.",
+        ),
+      vlan_id: z
+        .union([z.number().int().min(0).max(4095), z.literal("any")])
+        .optional()
+        .describe("Match a tag on the parent interface. VLAN interfaces receive untagged frames."),
+      dscp: z.union([z.number().int().min(0).max(63), z.literal("any")]).optional(),
+      cpu: z
+        .union([z.literal("any"), z.number().int().min(0).max(999)])
+        .optional()
+        .describe(
+          "Use any to group by CPU. Numeric values also showed other cores on CHR 7.26rc4.",
+        ),
       duration_seconds: z.number().int().min(1).max(15).default(5),
+      freeze_frame_interval: z
+        .number()
+        .min(0.02)
+        .max(30)
+        .multipleOf(0.001)
+        .optional()
+        .describe(
+          "Seconds between updates, shorter than duration_seconds. Defaults to 0.5 for a one-second sample.",
+        ),
+      proplist: z
+        .array(
+          z.enum(
+            "cpu dscp dst-address dst-port ip-protocol mac-protocol rx rx-packets src-address src-port tx tx-packets vlan-id".split(
+              " ",
+            ),
+          ),
+        )
+        .min(1)
+        .max(13)
+        .optional()
+        .describe("Limit output to selected columns."),
+      as_value: z
+        .boolean()
+        .optional()
+        .describe("Return the final sample as JSON on RouterOS with :serialize support."),
+      without_paging: z.boolean().optional(),
     },
     async handler(a, ctx) {
-      if (a.ip_protocol === "icmp" && a.port !== undefined)
+      const mac = a.mac_protocol;
+      const both = mac === undefined || mac === "any";
+      const ipv4 = both || mac === "ip" || mac === 0x0800;
+      const ipv6 = both || mac === "ipv6" || mac === 0x86dd;
+      const ip = ipv4 || ipv6;
+      const icmp = a.ip_protocol === "icmp" || a.ip_protocol === 1;
+      const icmp6 = a.ip_protocol === "icmpv6" || a.ip_protocol === 58;
+      if (
+        (!ipv4 && (a.src_address || a.dst_address || icmp)) ||
+        (!ipv6 && (a.src_address6 || a.dst_address6 || icmp6))
+      )
+        throw new Error("Address family conflicts with mac_protocol.");
+      if (!ip && (a.ip_protocol !== undefined || a.port !== undefined || a.dscp !== undefined))
+        throw new Error("IP protocol, port and DSCP require IP traffic.");
+      if ((icmp || icmp6) && a.port !== undefined && a.port !== "any")
         throw new Error("ICMP does not use ports. Select TCP or UDP to filter by port.");
+      const interval = a.freeze_frame_interval ?? (a.duration_seconds === 1 ? 0.5 : undefined);
+      if (interval !== undefined && interval >= a.duration_seconds)
+        throw new Error("Frame interval must be shorter than the sampling duration.");
       const cmd = new Cmd("/tool torch")
         .set("interface", a.interface)
         .set("duration", `${a.duration_seconds}s`)
         .opt("ip-protocol", a.ip_protocol)
         .opt("port", a.port)
         .opt("src-address", a.src_address)
-        .opt("dst-address", a.dst_address);
-      const raw = await executeMikrotikCommand(cmd.build(), ctx, {
-        maxMs: (a.duration_seconds + 5) * 1000,
-      });
+        .opt("dst-address", a.dst_address)
+        .opt("src-address6", a.src_address6)
+        .opt("dst-address6", a.dst_address6)
+        .opt("mac-protocol", mac)
+        .opt("vlan-id", a.vlan_id)
+        .opt("dscp", a.dscp)
+        .opt("cpu", a.cpu)
+        .opt(
+          "freeze-frame-interval",
+          interval === undefined ? undefined : `${Math.round(interval * 1000)}ms`,
+        )
+        .opt("proplist", a.proplist?.join(","))
+        .switch("without-paging", a.without_paging || undefined);
+      // Torch enables both families by default and rejects incompatible classifiers.
+      if (!ipv4) cmd.switch("src-address", false).switch("dst-address", false);
+      if (!ipv6) cmd.switch("src-address6", false).switch("dst-address6", false);
+      if (!ip) cmd.switch("ip-protocol", false).switch("port", false).switch("dscp", false);
+      const raw = await executeMikrotikCommand(
+        a.as_value
+          ? `:put [:serialize to=json options=json.no-string-conversion value=[${cmd.build()} as-value]]`
+          : cmd.build(),
+        ctx,
+        {
+          maxMs: (a.duration_seconds + 5) * 1000,
+        },
+      );
       if (looksLikeError(raw)) return { text: raw, isError: true };
       return flattenLiveOutput(raw) || "Torch returned no flow data during this sample.";
     },

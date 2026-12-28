@@ -66,6 +66,115 @@ test("Torch reports device errors and empty samples distinctly", async () => {
   );
 });
 
+const torchSchema = z.object(
+  networkToolTools.find((t) => t.name === "torch_interface")!.inputSchema,
+);
+const torch = (filter: Record<string, unknown>) =>
+  call("torch_interface", torchSchema.parse({ interface: "ether1", ...filter }));
+
+test("Torch turns off the opposite classifiers and produces a frame within one second", async () => {
+  execute.mockResolvedValueOnce('{"ip-protocol":"icmpv6"}');
+  const result = await torch({
+    mac_protocol: "ipv6",
+    ip_protocol: "icmpv6",
+    src_address6: "!2001:db8::/32",
+    dst_address6: "fe80::2",
+    duration_seconds: 1,
+    port: "any",
+    cpu: "any",
+    dscp: 0,
+    vlan_id: 0,
+    proplist: ["cpu", "ip-protocol", "rx", "tx"],
+    as_value: true,
+    without_paging: true,
+  });
+  expect(result).toBe('{"ip-protocol":"icmpv6"}');
+  expect(execute).toHaveBeenCalledWith(
+    ":put [:serialize to=json options=json.no-string-conversion value=[/tool torch interface=ether1 duration=1s ip-protocol=icmpv6 port=any src-address6=!2001:db8::/32 dst-address6=fe80::2 mac-protocol=ipv6 vlan-id=0 dscp=0 cpu=any freeze-frame-interval=500ms proplist=cpu,ip-protocol,rx,tx without-paging !src-address !dst-address as-value]]",
+    ctx,
+    { maxMs: 6000 },
+  );
+});
+test("Torch handles named ports, protocol numbers, VLAN and DSCP edges and CPU zero", async () => {
+  await torch({
+    mac_protocol: 2048,
+    ip_protocol: 6,
+    port: "ssh",
+    cpu: 0,
+    vlan_id: 4095,
+    dscp: 63,
+    src_address: "!192.0.2.0/24",
+    freeze_frame_interval: 0.02,
+  });
+  expect(execute.mock.calls[0]![0]).toContain(
+    "ip-protocol=6 port=ssh src-address=!192.0.2.0/24 mac-protocol=2048 vlan-id=4095 dscp=63 cpu=0 freeze-frame-interval=20ms !src-address6 !dst-address6",
+  );
+  await torch({ mac_protocol: "arp", vlan_id: "any" });
+  expect(execute.mock.calls[1]![0]).toContain(
+    "mac-protocol=arp vlan-id=any !src-address !dst-address !src-address6 !dst-address6 !ip-protocol !port !dscp",
+  );
+  await torch({
+    mac_protocol: "any",
+    ip_protocol: "sctp",
+    dscp: "any",
+    port: 65535,
+    src_address: "192.0.2.2",
+    dst_address6: "2001:db8::/32",
+  });
+  expect(execute.mock.calls[2]![0]).not.toContain("!");
+});
+test("Torch rejects invalid filters and contradictory classifiers before sampling", async () => {
+  for (const bad of [
+    { src_address6: "192.0.2.1" },
+    { dst_address6: "!::/129" },
+    { src_address: "!!192.0.2.1" },
+    { port: "ssh,https" },
+    { port: "not-a-service" },
+    { dscp: 64 },
+    { vlan_id: 4096 },
+    { cpu: 1000 },
+    { cpu: -1 },
+    { ip_protocol: 256 },
+    { mac_protocol: "bad" },
+    { mac_protocol: 65536 },
+    { freeze_frame_interval: 0.019 },
+    { proplist: ["secret"] },
+  ])
+    expect(torchSchema.safeParse({ interface: "ether1", ...bad }).success).toBe(false);
+  for (const bad of [
+    { mac_protocol: "ip", dst_address6: "::1" },
+    { mac_protocol: 34525, src_address: "192.0.2.2" },
+    { mac_protocol: "ipv6", ip_protocol: "icmp" },
+    { mac_protocol: "arp", dscp: 0 },
+    { mac_protocol: "lldp", port: 80 },
+    { ip_protocol: 58, port: "https" },
+    { freeze_frame_interval: 1, duration_seconds: 1 },
+  ])
+    await expect(torch(bad)).rejects.toThrow();
+  expect(execute).not.toHaveBeenCalled();
+});
+test("Torch registers all eleven documented CLI filters", async () => {
+  const { bindings } = await import("../src/tools/operations/coverage");
+  expect(bindings("/tool/torch", [])).toContainEqual(
+    expect.objectContaining({
+      tool: "torch_interface",
+      fields: expect.arrayContaining([
+        "interface",
+        "src-address",
+        "dst-address",
+        "src-address6",
+        "dst-address6",
+        "mac-protocol",
+        "ip-protocol",
+        "port",
+        "vlan-id",
+        "dscp",
+        "cpu",
+      ]),
+    }),
+  );
+});
+
 test("ping bounds execution time and reports success, empty response, and router error", async () => {
   execute.mockResolvedValueOnce("sent=2 received=2 avg-rtt=12ms");
   expect(await call("ping", { address: "192.0.2.1", count: 2, interface: "ether2" })).toContain(
