@@ -706,6 +706,11 @@ async function applyFields(
 }
 
 const settingsInput = {
+  trap_community_id: stableId
+    .optional()
+    .describe(
+      "For /snmp only. Select an existing /snmp/community by stable .id from read_routeros_table. Never pass the community name. Check the trap targets and version before changing the community.",
+    ),
   secret: z
     .string()
     .min(1)
@@ -1126,7 +1131,11 @@ function applyWifiCredentials(
     if (menu === "/caps-man/interface" && !changes["radio-mac"] && !changes["master-interface"])
       return "Error: Supply a radio-mac or master-interface for the copy.";
   }
-  if (menu === "/caps-man/access-list" || menu === "/interface/wifi/access-list") {
+  if (
+    menu === "/caps-man/access-list" ||
+    menu === "/interface/wifi/access-list" ||
+    menu === "/interface/wireless/access-list"
+  ) {
     const address = changes["mac-address"];
     const mask = "FF:FF:FF:FF:FF:FF";
     if (
@@ -1137,6 +1146,18 @@ function applyWifiCredentials(
       String(changes["mac-address-mask"] ?? mask).toUpperCase() !== mask
     )
       return "Error: Match one unicast MAC address.";
+    if (menu === "/interface/wireless/access-list") {
+      if (
+        !psk ||
+        psk.length < 8 ||
+        changes.authentication !== true ||
+        changes["mac-address-mask"] !== undefined ||
+        changes.action !== undefined
+      )
+        return "Error: Supply authentication=true and a client passphrase of at least eight characters for a single legacy MAC.";
+      cmd.set(field, psk);
+      return;
+    }
     if (changes["mac-address-mask"] === undefined) cmd.set("mac-address-mask", mask);
     if (psk && changes.action !== "accept")
       return "Error: Only an accept rule can have a client passphrase.";
@@ -1910,14 +1931,17 @@ export const routerConfigTools: ToolModule = [
     title: "Configure a RouterOS singleton",
     annotations: DANGEROUS,
     description:
-      "Change supported global settings, e.g. /user/settings, DHCP server defaults, SNMP, IPv6 ND, Wi-Fi CAP or bridge settings. For CLI edit, put the value-name and replacement in properties. Use unset to clear listed overrides. First supply only menu to see the allowed properties without device I/O. Confirm the exact menu after operator review. For /app/settings, review trust and per-app update overrides. With auto-update off, use comma-separated HTTPS app-store-urls and registry-mirrors in source:destination form. A wildcard source applies to every registry. An empty string clears the list. Use seconds with s for fan and boot delays. Fan switch supports auto or on. On supported boards cpu-overtemp-check accepts true only, cpu-overtemp-threshold accepts 0..105 and cpu-overtemp-startup-delay accepts 30s..5m. Check fan-on-threshold against the board specifications. Review Modbus access rules first and set disable-security-rules=false when enabling it. Modbus timeout is in milliseconds. Boot, cooling and service changes can interrupt access. For built-in certificate authorities use configure_builtin_trust_store. Never put credentials in properties. Use secret alone for a fixed DHCP RADIUS password or a disabled local update mirror. Verify the trusted server before changing its password.",
+      "Change supported global settings, e.g. /user/settings, DHCP server defaults, SNMP, IPv6 ND, Wi-Fi CAP or bridge settings. For CLI edit, put the value-name and replacement in properties. Use unset to clear listed overrides. First supply only menu to see the allowed properties without device I/O. Confirm the exact menu after operator review. For /app/settings, review trust and per-app update overrides. With auto-update off, use comma-separated HTTPS app-store-urls and registry-mirrors in source:destination form. A wildcard source applies to every registry. An empty string clears the list. Use seconds with s for fan and boot delays. Fan switch supports auto or on. On supported boards cpu-overtemp-check accepts true only, cpu-overtemp-threshold accepts 0..105 and cpu-overtemp-startup-delay accepts 30s..5m. Check fan-on-threshold against the board specifications. Review Modbus access rules first and set disable-security-rules=false when enabling it. Modbus timeout is in milliseconds. Boot, cooling and service changes can interrupt access. For built-in certificate authorities use configure_builtin_trust_store. On /snmp use trap_community_id for trap-community. Never put credentials in properties. Use secret alone for a fixed DHCP RADIUS password or a disabled local update mirror. Verify the trusted server before changing its password.",
     inputSchema: settingsInput,
     async handler(input, ctx) {
-      const { menu, properties, unset, confirm_menu, secret } = z
+      const { menu, properties, unset, confirm_menu, secret, trap_community_id } = z
         .object(settingsInput)
         .parse(input);
       const spec = globalSetFields[menu]!;
-      if (properties === undefined && !unset && !secret) return preview(menu, spec);
+      if (properties === undefined && !unset && !secret && !trap_community_id)
+        return preview(menu, spec);
+      if (trap_community_id && (menu !== "/snmp" || secret))
+        return "Error: Use trap_community_id only on /snmp without secret.";
       const changes = properties ?? {};
       if (confirm_menu !== menu) return "Error: Confirm the exact settings menu.";
       const cmd = new Cmd(`${cli(menu)} set`);
@@ -1949,8 +1973,38 @@ export const routerConfigTools: ToolModule = [
           return unknown;
         }
       }
-      const problem = await applyFields(ctx, menu, cmd, spec, changes, unset);
-      if (problem) return problem;
+      if (!trap_community_id || properties || unset) {
+        const problem = await applyFields(ctx, menu, cmd, spec, changes, unset);
+        if (problem) return problem;
+      }
+      if (trap_community_id) {
+        const path = "/snmp community";
+        if (!(await exists(path, trap_community_id, ctx)))
+          return "Error: Refresh /snmp/community and select an existing stable ID.";
+        // RouterOS accepts a stable ID but returns a name. Compare on-device only.
+        const get = new Cmd(`${path} get`)
+          .set("number", trap_community_id)
+          .set("value-name", "name")
+          .build();
+        const check = `:put ([/snmp get trap-community]=[${get}])`;
+        const unknown = "Error: SNMP trap community unconfirmed. Verify settings before retrying.";
+        try {
+          if (
+            (
+              await executeMikrotikCommand(
+                cmd.set("trap-community", trap_community_id).build(),
+                ctx,
+              )
+            ).trim()
+          )
+            return unknown;
+          return (await executeMikrotikCommand(check, ctx)).trim() === "true"
+            ? "SNMP trap community verified. Read the other settings to verify effective values."
+            : unknown;
+        } catch {
+          return unknown;
+        }
+      }
       if (menu === "/app/settings" && appSources.some((key) => changes[key] !== undefined))
         return writeAppSources(cmd, changes, ctx);
       if (
@@ -1970,7 +2024,7 @@ export const routerConfigTools: ToolModule = [
     title: "Edit one existing RouterOS configuration row",
     annotations: DANGEROUS,
     description:
-      "Edit only selected properties of one row in a supported menu. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys, Wi-Fi multi-passphrases, User Manager routers, static RoMON ports or RIP templates without a key chain. RIP template passwords travel unencrypted. Use secret alone for a disconnected TLS MQTT broker with auto-connect=no and a username, a non-default APN with PAP or CHAP and a username, or a non-default HotSpot profile with MAC login and mac-as-username. Supply secret alone for an NTP key, L2TP secret or local package source. These changes apply immediately. For disabled L2TP, SSTP or legacy PPTP clients with usernames, omit properties and supply ppp_password or (L2TP only) ipsec_secret. Keep L2TP IPsec on and FastPath off. Require both SSTP certificate checks. For disabled private read-only SNMPv3 rows supply authentication_password, encryption_password and both protocols in properties. You may include name, security=private and write-access=false. Use socks5_password separately on a disabled SOCKSify service with a username. Change RIP chain, key-id (0 to 254) or Wi-Fi passphrase group on disabled rows only. Enable separately. For shared CAPsMAN security or configuration profiles already set to WPA2-PSK, send wifi_passphrase alone. All users of that profile may disconnect. For Wi-Fi interface rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept. For PPP dialing or credentials, L2TP Ethernet secrets and OSPF keys, select a disabled interface and supply disabled=true. For disabled remote serial rows supply port with channel, or protocol, ip-port, local-address and remote-addresses together. Use one peer (host@port for tcp-client). Only an empty log-file is supported. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason.",
+      "Edit only selected properties of one row in a supported menu. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys, Wi-Fi multi-passphrases, User Manager routers, static RoMON ports or RIP templates without a key chain. RIP template passwords travel unencrypted. Use secret alone for a disconnected TLS MQTT broker with auto-connect=no and a username, a non-default APN with PAP or CHAP and a username, or a non-default HotSpot profile with MAC login and mac-as-username. Supply secret alone for an NTP key, L2TP secret or local package source. These changes apply immediately. For disabled L2TP, SSTP or legacy PPTP clients with usernames, omit properties and supply ppp_password or (L2TP only) ipsec_secret. Keep L2TP IPsec on and FastPath off. Require both SSTP certificate checks. For disabled private read-only SNMPv3 rows supply authentication_password, encryption_password and both protocols in properties. You may include name, security=private and write-access=false. Use socks5_password separately on a disabled SOCKSify service with a username. Change RIP chain, key-id (0 to 254) or Wi-Fi passphrase group on disabled rows only. Enable separately. For non-default legacy wireless security profiles in dynamic-keys mode or shared CAPsMAN security or configuration profiles already set to WPA2-PSK, send wifi_passphrase alone. All users of that profile may disconnect. For Wi-Fi interface rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept (authentication=true on legacy wireless). For PPP dialing or credentials, L2TP Ethernet secrets and OSPF keys, select a disabled interface and supply disabled=true. For disabled remote serial rows supply port with channel, or protocol, ip-port, local-address and remote-addresses together. Use one peer (host@port for tcp-client). Only an empty log-file is supported. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason.",
     inputSchema: rowInput,
     async handler(input, ctx) {
       const args = z.object(rowInput).parse(input);
@@ -2218,10 +2272,12 @@ export const routerConfigTools: ToolModule = [
         )
           rotationCheck.raw("and !dynamic");
         if (wifi && menu.endsWith("/access-list")) {
+          const legacy = menu === "/interface/wireless/access-list";
           rotationCheck
-            .raw("and action=accept and")
-            .set("mac-address", String(changes["mac-address"]))
-            .raw("and (!mac-address-mask or mac-address-mask=FF:FF:FF:FF:FF:FF)");
+            .raw(legacy ? "and authentication=yes and" : "and action=accept and")
+            .set("mac-address", String(changes["mac-address"]));
+          if (!legacy)
+            rotationCheck.raw("and (!mac-address-mask or mac-address-mask=FF:FF:FF:FF:FF:FF)");
           if (menu === "/interface/wifi/access-list")
             rotationCheck.raw("and !multi-passphrase-group");
         }

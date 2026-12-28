@@ -6254,6 +6254,57 @@ test("L2TP copies reject duplicate ranges and send an explicit replacement secre
   );
 });
 
+test("SNMP trap community uses a stable ID and compares names only on the router", async () => {
+  const menu = "/snmp";
+  const name = "configure_routeros_settings";
+  const input = { menu, confirm_menu: menu, trap_community_id: "*A" };
+  const edit = (extra = {}) => run(name, { ...input, ...extra });
+  expect(JSON.parse(z.string().parse(await run(name, { menu })))).toMatchObject({
+    credential_inputs: ["trap_community_id"],
+  });
+  expect(
+    JSON.parse(
+      z.string().parse(
+        await run("describe_routeros_fields", {
+          menu,
+          operation: "set",
+          field: "trap-community",
+        }),
+      ),
+    ),
+  ).toMatchObject({ fields: [{ sensitive: true, input_key: "trap_community_id" }] });
+  expect(bindings("/snmp/set", [])[0]?.fields).toContain("trap-community");
+  for (const bad of [
+    { confirm_menu: "wrong" },
+    { menu: "/user/settings", confirm_menu: "/user/settings" },
+    { properties: { "trap-community": "raw" } },
+    { secret: "fixture-secret" },
+    { unset: ["trap-community"] },
+  ])
+    expect(await edit(bad)).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await edit()).toContain("existing stable ID");
+  expect(command).toHaveBeenCalledTimes(1);
+  for (const failure of ["exception", "echo", "mismatch", "ok"]) {
+    command.mockClear().mockResolvedValueOnce("1");
+    if (failure === "exception") command.mockRejectedValueOnce(new Error("sensitive-name"));
+    else if (failure === "echo") command.mockResolvedValueOnce("sensitive-name");
+    else
+      command.mockResolvedValueOnce("").mockResolvedValueOnce(failure === "ok" ? "true" : "false");
+    const result = await edit({ properties: { "trap-version": "3" } });
+    expect(result).not.toContain("sensitive-name");
+    expect(result).toContain(failure === "ok" ? "verified" : "unconfirmed");
+    const [before, write, after] = command.mock.calls.map(([cmd]) => cmd);
+    expect(before).toBe("/snmp community print count-only where .id=*A");
+    expect(write).toBe("/snmp set trap-version=3 trap-community=*A");
+    if (failure === "ok")
+      expect(after).toBe(
+        ":put ([/snmp get trap-community]=[/snmp community get number=*A value-name=name])",
+      );
+  }
+});
+
 test.each([
   ["/ip/dhcp-server/config", "radius-password"],
   ["/system/package/local-update/mirror", "password"],

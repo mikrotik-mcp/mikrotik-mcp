@@ -19,9 +19,9 @@ describe("redactSecrets", () => {
 
   test("masks bare, escaped and shorthand Wi-Fi secrets without losing auth evidence", () => {
     const input =
-      'security.authentication-types=wpa2-psk,wpa3-psk .passphrase="a\\"b\\\\c\nline" eap-password=bare wpa2-pre-shared-key="secret" nv2-preshared-key=hidden private-passphrase=example';
+      'security.authentication-types=wpa2-psk,wpa3-psk .passphrase="a\\"b\\\\c\nline" eap-password=bare wpa2-pre-shared-key="secret" nv2-preshared-key=hidden private-passphrase=example private-pre-shared-key=client';
     expect(redactSecrets(input)).toBe(
-      'security.authentication-types=wpa2-psk,wpa3-psk .passphrase="***" eap-password="***" wpa2-pre-shared-key="***" nv2-preshared-key="***" private-passphrase="***"',
+      'security.authentication-types=wpa2-psk,wpa3-psk .passphrase="***" eap-password="***" wpa2-pre-shared-key="***" nv2-preshared-key="***" private-passphrase="***" private-pre-shared-key="***"',
     );
   });
 

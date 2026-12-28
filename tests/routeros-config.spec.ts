@@ -1643,10 +1643,14 @@ test.each([
 });
 
 test.each([
+  ["/interface/wireless/security-profiles", ""],
   ["/caps-man/security", ""],
   ["/caps-man/configuration", "security."],
 ])("rotate only a WPA2 PSK on %s without rewriting profile settings", async (menu, prefix) => {
-  const field = `${prefix}passphrase`,
+  const field =
+      menu === "/interface/wireless/security-profiles"
+        ? "wpa2-pre-shared-key"
+        : `${prefix}passphrase`,
     auth = `${prefix}authentication-types`;
   const input = { menu, id: "*A", confirm_target: `${menu} *A`, wifi_passphrase: "fixture-pass" };
   const edit = (patch = {}) => run("edit_routeros_item", { ...input, ...patch });
@@ -1680,6 +1684,8 @@ test.each([
   expect(await edit()).toContain("without reading");
   const [before, write, after] = command.mock.calls.map(([cmd]) => cmd);
   expect(before).toContain(`where .id=*A and ${auth}=wpa2-psk`);
+  if (menu === "/interface/wireless/security-profiles")
+    expect(before).toContain("mode=dynamic-keys and !default");
   expect(write).toContain(`set numbers=*A ${field}=fixture-pass`);
   expect(write).not.toContain(auth);
   expect(after).toBe(before);
@@ -1695,10 +1701,15 @@ test.each([
   ["/caps-man/interface", "security.passphrase"],
   ["/caps-man/access-list", "private-passphrase"],
   ["/interface/wifi/access-list", "passphrase"],
+  ["/interface/wireless/access-list", "private-pre-shared-key"],
 ])("rotate %s credentials only on disabled rows", async (menu, field) => {
   const access = menu.endsWith("/access-list");
+  const legacy = menu === "/interface/wireless/access-list";
   const props = access
-    ? { action: "accept", "mac-address": "02:00:00:00:00:01" }
+    ? {
+        ...(legacy ? { authentication: true } : { action: "accept" }),
+        "mac-address": "02:00:00:00:00:01",
+      }
     : {
         [menu.endsWith("/security") ? "authentication-types" : "security.authentication-types"]:
           "wpa2-psk",
@@ -1721,6 +1732,10 @@ test.each([
   if (access) {
     expect(await edit({ "mac-address-mask": "FF:FF:FF:FF:00:00" })).toMatch(/^Error:/);
     expect(await edit({ action: "reject" })).toMatch(/^Error:/);
+    if (legacy) {
+      expect(await edit({ authentication: false })).toMatch(/^Error:/);
+      expect(await edit({ "mac-address": "FF:FF:FF:FF:FF:FF" })).toMatch(/^Error:/);
+    }
   }
   expect(command).not.toHaveBeenCalled();
   command.mockResolvedValueOnce("0");
@@ -1734,7 +1749,10 @@ test.each([
   expect(await edit()).toContain("without reading");
   const [before, write, after] = command.mock.calls.map(([text]) => text);
   expect(before).toContain(".id=*A and disabled=yes");
-  if (access) expect(before).toContain("action=accept and mac-address=02:00:00:00:00:01");
+  if (legacy) {
+    expect(before).toContain("authentication=yes and mac-address=02:00:00:00:00:01");
+    expect([before, write, after].join(" ")).not.toMatch(/mac-address-mask|action=/);
+  } else if (access) expect(before).toContain("action=accept and mac-address=02:00:00:00:00:01");
   if (menu === "/interface/wifi/access-list") expect(before).toContain("!multi-passphrase-group");
   if (menu === "/caps-man/interface" || menu === "/caps-man/actual-interface-configuration")
     expect(before).toContain("!dynamic");

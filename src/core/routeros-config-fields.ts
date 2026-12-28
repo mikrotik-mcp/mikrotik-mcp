@@ -3131,6 +3131,18 @@ export const stagedCredentials = new Map<
     ] as const;
   }),
   [
+    "/interface/wireless/security-profiles",
+    {
+      field: "wpa2-pre-shared-key",
+      input: "wifi_passphrase",
+      kind: "wifi",
+      profile: {
+        check: "and authentication-types=wpa2-psk and mode=dynamic-keys and !default",
+        requirement: "a non-default dynamic-keys WPA2-PSK wireless security profile",
+      },
+    },
+  ],
+  [
     "/caps-man/security",
     {
       field: "passphrase",
@@ -3223,6 +3235,8 @@ export const editableCredentials: Readonly<Record<string, Record<string, string>
     "authentication-password": "authentication_password",
     "encryption-password": "encryption_password",
   },
+  "/snmp": { "trap-community": "trap_community_id" },
+  "/interface/wireless/access-list": { "private-pre-shared-key": "wifi_passphrase" },
   "/ip/dhcp-server/config": { "radius-password": "secret" },
   "/system/package/local-update/mirror": { password: "secret" },
   "/interface/l2tp-client": { password: "ppp_password", "ipsec-secret": "ipsec_secret" },
