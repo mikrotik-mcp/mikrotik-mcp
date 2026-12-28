@@ -1029,9 +1029,12 @@ export const settingsFields = {
 export const tableQueryFields = {
   ...inventoryFields,
   "/certificate": "name,dynamic,state,status,expires-after,key-size,trusted,revoked,fingerprint",
+  "/container":
+    "name,running,interface,arch,healthcheck-status,cpu-usage,memory-current,restart-count",
   "/container/envs": "disabled,list",
   "/container/log": "time,container",
   "/container/mounts": "disabled,list,mode",
+  "/disk": "slot,type,interface,disabled,size,free,fs,model,mount-point,mounted",
   "/file": "name,type,size,last-modified",
   "/interface":
     "name,disabled,running,dynamic,default-name,type,mac-address,mtu,actual-mtu,l2mtu,max-l2mtu,link-downs,last-link-down-time,last-link-up-time,rx-byte,tx-byte,rx-packet,tx-packet,rx-error,tx-error,rx-drop,tx-drop",
@@ -1189,6 +1192,7 @@ export const tableQueryFields = {
   "/mpls/traffic-eng/interface": "disabled,invalid,interface,bandwidth",
   "/mpls/traffic-eng/path": "name,disabled",
   "/mpls/traffic-eng/tunnel": "name,disabled,invalid,vrf,bandwidth,primary",
+  "/ppp/active": "service,address,uptime,encoding",
   "/ppp/profile":
     "name,default,local-address,remote-address,bridge,queue-type,dns-server,interface-list,address-list,parent-queue",
   "/queue/interface": "interface,queue",
@@ -1246,6 +1250,8 @@ export const tableQueryFields = {
   "/system/package": "name,disabled,version,size,build-time,scheduled",
   "/system/resource/cpu": "cpu,load,irq",
   "/system/resource/irq": "cpu,irq,count",
+  "/system/scheduler": "name,disabled,days,interval,next-run,run-count,start-time,start-date",
+  "/system/script/environment": "name",
   "/system/script/job": "type,owner,parent,started",
   "/system/ups": "name,disabled,invalid,port,version,model,load",
   "/tool/bandwidth-server/session": "protocol",
@@ -1257,6 +1263,7 @@ export const tableQueryFields = {
   "/tool/traffic-monitor": "name,disabled,invalid,interface,threshold",
   "/user": "name,disabled,address,group",
   "/user-manager/profile-limitation": "profile",
+  "/user-manager/session": "active,status,started,ended,uptime,download,upload",
   "/user-manager/user-profile": "state,profile",
   "/user-manager/user/group": "name,default,default-name",
   "/user/active": "name,address,group",
@@ -1302,13 +1309,18 @@ export const settingsQueryFields = {
   "/radius/incoming": "port,vrf",
   "/routing/igmp-proxy": "query-interval",
   "/snmp": "enabled,src-address,vrf",
+  "/system/clock": "time,date,time-zone-name,gmt-offset,dst-active,time-zone-autodetect",
   "/system/device-mode": "mode,container,allowed-versions,flagged",
   "/system/gps": "enabled,port,channel",
   "/system/identity": "name",
   "/system/leds/settings": "all-leds-off",
   "/system/license": "level",
   "/system/note": "show-at-login,show-at-cli-login",
+  "/system/ntp/client":
+    "enabled,status,mode,servers,synced-server,synced-stratum,system-offset,vrf",
   "/system/ntp/server": "enabled,vrf,manycast,multicast,broadcast,local-clock-stratum",
+  "/system/resource":
+    "version,uptime,board-name,architecture-name,free-memory,total-memory,cpu-count,cpu-load,free-hdd-space,total-hdd-space",
   "/system/routerboard": "board-name,model,firmware-type,current-firmware,upgrade-firmware",
   "/system/routerboard/usb": "type",
   "/system/watchdog":

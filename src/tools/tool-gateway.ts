@@ -47,6 +47,8 @@ import {
   runtimeCopyNote,
   inventoryFields,
   settingsFields,
+  tableQueryFields,
+  settingsQueryFields,
 } from "../core/routeros-menus";
 import { evaluateAccess, getAccessPolicy } from "../core/access";
 import { callSummary, context, historyDenial } from "../observability/history";
@@ -228,8 +230,8 @@ export function resetToolGatewayCache(): void {
   cache = null;
 }
 
-/** Only complete menu paths and plain prints can be represented by an unfiltered read. */
-function inventoryExamples(name: string, query: string): string[] {
+/** Never drop a selector or filter from a CLI example and suggest an unfiltered print. */
+function inventoryExamples(name: string, query: string): Record<string, string | boolean>[] {
   const fields =
     name === "read_routeros_table"
       ? inventoryFields
@@ -242,9 +244,28 @@ function inventoryExamples(name: string, query: string): string[] {
     .toLowerCase()
     .replace(/[ /\t]+/g, "/");
   if (path === "/interface/ethernet/switch/qos" && fields === inventoryFields)
-    return Object.keys(fields).filter((menu) => menu.startsWith(`${path}/`));
+    return Object.keys(fields)
+      .filter((menu) => menu.startsWith(`${path}/`))
+      .map((menu) => ({ menu }));
+  if (path.endsWith("/find") && fields === inventoryFields) {
+    const menu = path.slice(0, -5);
+    return Object.hasOwn(tableQueryFields, menu) ? [{ menu, ids_only: true }] : [];
+  }
+  const get = path.match(/^(\/[a-z0-9/-]+)\/get(?:\/value-name=([a-z0-9.-]+))?$/);
+  if (get) {
+    const menu = get[1]!;
+    const table = fields === inventoryFields;
+    const queries: Readonly<Record<string, string>> = table
+      ? tableQueryFields
+      : settingsQueryFields;
+    if (!Object.hasOwn(queries, menu)) return [];
+    const allowed = queries[menu]!.split(",");
+    const value_name = get[2] ?? allowed[0]!;
+    if (!allowed.includes(value_name)) return [];
+    return table ? [{ menu, id: "<id>", value_name }] : [{ menu, value_name }];
+  }
   const menu = path.replace(/\/print$/, "");
-  return Object.hasOwn(fields, menu) ? [menu] : [];
+  return Object.hasOwn(fields, menu) ? [{ menu }] : [];
 }
 
 /**
@@ -254,11 +275,9 @@ function inventoryExamples(name: string, query: string): string[] {
  */
 export function howToRun(name: string, ctx: Pick<ToolContext, "tools">, query = ""): string {
   const schema = ctx.tools?.schema(name);
-  const menus = inventoryExamples(name, query);
-  const call = menus.length
-    ? menus
-        .map((menu) => invokeCall(name, schema ?? { required: ["menu"] }, { menu }))
-        .join("\n   Or: ")
+  const examples = inventoryExamples(name, query);
+  const call = examples.length
+    ? examples.map((args) => invokeCall(name, schema, args)).join("\n   Or: ")
     : invokeCall(name, schema);
   return ctx.tools?.direct(name) ? `call ${name} directly, or ${call}` : call;
 }

@@ -164,13 +164,14 @@ export function toolAccess(server: McpServer, surface: "full" | "core"): ToolAcc
 export function invokeCall(
   name: string,
   schema?: Record<string, unknown>,
-  examples?: Readonly<Record<string, string>>,
+  examples?: Readonly<Record<string, string | boolean>>,
 ): string {
   const required = Array.isArray(schema?.required) ? (schema.required as string[]) : [];
   const properties = (schema?.properties ?? {}) as Record<string, { type?: string }>;
   // A list is shown as a list, so the call is not pasted with a plain string.
+  const keys = new Set([...required, ...Object.keys(examples ?? {})]);
   const args = Object.fromEntries(
-    required.map((key) => {
+    [...keys].map((key) => {
       const value = examples && Object.hasOwn(examples, key) ? examples[key] : `<${key}>`;
       return [key, properties[key]?.type === "array" ? [value] : value];
     }),

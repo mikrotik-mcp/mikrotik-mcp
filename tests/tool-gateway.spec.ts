@@ -129,6 +129,37 @@ describe("find_tools", () => {
     expect(calls).toEqual(menus.map((menu) => ({ name, arguments: { menu } })));
   });
 
+  test.each([
+    [
+      "/interface/ethernet/find",
+      "read_routeros_table",
+      { menu: "/interface/ethernet", ids_only: true },
+    ],
+    [
+      "/interface/ethernet/get value-name=mtu",
+      "read_routeros_table",
+      { menu: "/interface/ethernet", id: "<id>", value_name: "mtu" },
+    ],
+    [
+      "/system resource get value-name=cpu-load",
+      "read_routeros_settings",
+      { menu: "/system/resource", value_name: "cpu-load" },
+    ],
+  ] as const)("offers the correct CLI operation for %s", async (query, name, args) => {
+    const text = await run("find_tools", { query, limit: 1 });
+    expect(text).toContain(`invoke_tool ${JSON.stringify({ name, arguments: args })}`);
+  });
+  test("does not turn unsupported fields or filtered find into a broader call", async () => {
+    for (const query of [
+      "/file get value-name=contents",
+      "/interface/ethernet/find where name=ether1",
+    ]) {
+      const text = await run("find_tools", { query, limit: 1 });
+      expect(text).not.toContain('"ids_only":true');
+      expect(text).not.toContain('"value_name":');
+    }
+  });
+
   test("keeps server-required fields and does not infer a read from extra text", async () => {
     const ctx = createContext();
     const find = (query: string) =>

@@ -79,6 +79,14 @@ async function readValue(a: ValueInput, available: string[], ctx: ToolContext) {
   if (!a.value_name || !available.includes(a.value_name) || a.fields)
     return "Error: Select one public value_name without fields for get.";
   if (a.values && !valueSourceMenus.has(a.menu)) return "Error: This menu does not support values.";
+  if (
+    (a.menu === "/tool/e-mail" && a.value_name === "tls-version") ||
+    (a.menu === "/tr069-client" && a.value_name === "vrf")
+  ) {
+    const version = await routerOSVersion(ctx.device);
+    if (version && (version.major < 7 || (version.major === 7 && version.minor < 26)))
+      return `Error: ${a.value_name} in ${a.menu} requires RouterOS 7.26 or later.`;
+  }
   const path = `/${a.menu.slice(1).replaceAll("/", " ")}`;
   const get = new Cmd(`${path} get`)
     .opt("number", a.id)
@@ -91,8 +99,11 @@ async function readValue(a: ValueInput, available: string[], ctx: ToolContext) {
   const exists = a.id ? new Cmd(`${path} find where`).set(".id", a.id).build() : undefined;
   const query = exists ? `:if ([:len [${exists}]] = 1) do={ ${read} }` : read;
   const raw = await executeMikrotikCommand(query, ctx, { maxMs: 10000 }).catch(() => "");
-  if (!raw.startsWith("value="))
+  if (!raw.startsWith("value=")) {
+    if (a.menu === "/interface/ethernet" && a.value_name === "switch")
+      return "Error: Check the Ethernet ID and switch hardware. CHR does not expose this field.";
     return "Error: Value unavailable. Check the row, field and menu support.";
+  }
   return JSON.stringify({
     menu: a.menu,
     id: a.id,

@@ -790,6 +790,26 @@ export function cliToolForQuery(query: string): string | undefined {
   const words = q.slice(1).split(/[ /\t]+/, 16);
   if (words.slice(0, 3).join(" ") === "ip cloud set" && words[3]?.startsWith("back-to-home-vpn="))
     return "set_back_to_home_vpn";
+  // Keep dedicated summaries for bare commands, but route explicit CLI fields and
+  // where selectors to the tools that actually accept them.
+  const get = words.indexOf("get");
+  if (
+    get > 0 &&
+    words
+      .slice(get + 1)
+      .some((w) => w.startsWith("value-name=") || w === "as-string" || w === "as-string-value")
+  ) {
+    const path = `/${words.slice(0, get).join("/")}`;
+    if (Object.hasOwn(tableQueryFields, path)) return "read_routeros_table";
+    if (Object.hasOwn(settingsQueryFields, path)) return "read_routeros_settings";
+  }
+  const find = words.indexOf("find");
+  if (
+    find > 0 &&
+    words[find + 1] === "where" &&
+    Object.hasOwn(tableQueryFields, `/${words.slice(0, find).join("/")}`)
+  )
+    return "read_routeros_table";
   const menu = menuDefaults.get(words.join(" "));
   if (menu) return menu;
   for (let n = words.length; n >= 1; n--) {

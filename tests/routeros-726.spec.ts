@@ -1857,11 +1857,10 @@ test("public queries preserve dedicated prints and expose only approved fields",
         /password|passphrase|secret|script|payload|cookie|private-key|token|command|(?:^|,)(?:key|identity|message|source|note|data)(?:,|$)/,
       );
       expect(cliToolForQuery(`${menu}/print`)).not.toBe(tool);
-      expect(cliToolForQuery(`${menu}/get`)).toBe(tool);
+      expect(cliToolForQuery(`${menu}/get value-name=${projection.split(",")[0]}`)).toBe(tool);
       expect(bindings(`${menu}/get`, []).some((b) => b.tool === tool)).toBe(true);
       const table = tool === "read_routeros_table";
-      if (table && !["/file", "/system/logging/action"].includes(menu))
-        expect(cliToolForQuery(`${menu}/find`)).toBe(tool);
+      if (table) expect(cliToolForQuery(`${menu}/find where`)).toBe(tool);
       command.mockClear();
       expect(await run(tool, { menu })).toContain("Error:");
       expect(command).not.toHaveBeenCalled();
@@ -1936,4 +1935,36 @@ test("opaque file IDs round-trip through find and get only for /file", async () 
   expect(command).not.toHaveBeenCalled();
   command.mockResolvedValueOnce(`1\n${id}\n`);
   expect(await run(tool, { menu: "/interface", ids_only: true })).toContain("Error:");
+});
+
+test("preserves summaries and resolves explicit field and filter requests", () => {
+  expect(cliToolForQuery("/system/resource/get")).toBe("get_system_resources");
+  expect(cliToolForQuery("/system/resource/get value-name=cpu-load")).toBe(
+    "read_routeros_settings",
+  );
+  expect(cliToolForQuery("/file find where type=file")).toBe("read_routeros_table");
+  expect(cliToolForQuery("/disk/get")).toBe("get_disk");
+  for (const menu of ["/disk", "/system/scheduler", "/system/script/environment"]) {
+    expect(cliToolForQuery(`${menu}/find`)).toBe("read_routeros_table");
+  }
+});
+test("handles pre-7.26 and CHR-specific get limitations", async () => {
+  version.minor = 25;
+  for (const [menu, value_name] of [
+    ["/tool/e-mail", "tls-version"],
+    ["/tr069-client", "vrf"],
+  ]) {
+    expect(await run("read_routeros_settings", { menu, value_name })).toContain(
+      "requires RouterOS 7.26",
+    );
+  }
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("");
+  expect(
+    await run("read_routeros_table", {
+      menu: "/interface/ethernet",
+      id: "*1",
+      value_name: "switch",
+    }),
+  ).toContain("switch hardware");
 });
