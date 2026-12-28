@@ -1,0 +1,710 @@
+.ll-page {
+  --ll-rule: 1px solid var(--border);
+  --ll-mono: var(--font-mt, monospace);
+  --ll-ink: color-mix(in srgb, var(--chart-3) 11%, black);
+  --ll-space: clamp(16px, 2.1cqi, 26px);
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1fr);
+  color: var(--foreground);
+  font: 14px/1.5 var(--font-sans, sans-serif);
+  container: learning/inline-size;
+}
+.ll-page :is(h2, h3, a),
+.ll-line,
+.ll-profile,
+.ll-row,
+.ll-pin,
+.ll-path-head,
+.ll-steps,
+.ll-steps button,
+.ll-legend span,
+.ll-option,
+.ll-hint {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.ll-line {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.ll-page :is(h2, h3) {
+  font-weight: 620;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+.ll-page h2 {
+  font-size: clamp(20px, 2.2cqi, 25px);
+}
+.ll-page h2 svg,
+.ll-page a,
+.ll-steps svg {
+  color: var(--sig);
+}
+.ll-page h3 {
+  font-size: 17px;
+}
+.ll-page :is(code, pre, small, h4),
+.ll-label,
+.ll-tag,
+.ll-legend,
+.ll-profile {
+  font: 12px/1.5 var(--ll-mono);
+}
+.ll-page button:focus-visible,
+.ll-page summary:focus-visible {
+  outline: 2px solid var(--chart-1);
+  outline-offset: 3px;
+}
+.ll-page button:enabled {
+  cursor: pointer;
+}
+.ll-profile {
+  border: var(--ll-rule);
+  border-radius: 11px;
+  background: var(--surface-2);
+  padding: 8px 12px;
+  color: var(--text-secondary);
+  flex-wrap: wrap;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.ll-profile:hover,
+.ll-profile[aria-expanded="true"] {
+  background: var(--surface-3);
+  color: var(--foreground);
+}
+.ll-profile strong {
+  color: var(--foreground);
+}
+.ll-profile span {
+  padding-left: 10px;
+  border-left: var(--ll-rule);
+}
+.ll-profile[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+.ll-settings small {
+  display: block;
+  margin-top: 8px;
+  color: var(--text-secondary);
+}
+.ll-row {
+  align-items: end;
+  flex-wrap: wrap;
+}
+.ll-row > :not(button) {
+  flex: 1 1 105px;
+  min-width: 0;
+}
+.ll-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(282px, 28%, 338px);
+  align-items: start;
+  gap: 18px;
+}
+.ll-work {
+  grid-area: 1/1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.ll-panel {
+  border: var(--ll-rule);
+  border-radius: 18px;
+  padding: var(--ll-space);
+  background: var(--surface-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ll-panel p {
+  margin: 8px 0 14px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+.ll-panel a,
+.ll-footer,
+.ll-panel summary {
+  font-size: 13px;
+}
+.ll-panel a:hover {
+  text-decoration: underline;
+}
+.ll-panel summary {
+  cursor: pointer;
+  margin: 14px 0 8px;
+}
+.ll-panel pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ll-compact {
+  display: none;
+}
+
+/* The ring is divided into one segment per available step. */
+.ll-path {
+  grid-area: 1/2;
+  padding: 16px 10px 12px;
+}
+.ll-path-head {
+  gap: 14px;
+  padding: 0 10px 14px;
+  border-bottom: var(--ll-rule);
+}
+.ll-path-head svg {
+  font: 600 12px var(--ll-mono);
+}
+.ll-path-head small {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-secondary);
+}
+.ll-path h4,
+.ll-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.105em;
+  text-transform: uppercase;
+}
+.ll-path h4 {
+  margin: 20px 11px 6px;
+  color: var(--text-faint);
+}
+.ll-lesson {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  position: relative;
+  text-align: left;
+  gap: 10px;
+  padding: 10px 9px;
+  border-radius: 11px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.ll-lesson:disabled {
+  opacity: 0.62;
+}
+.ll-lesson small,
+.ll-footer {
+  color: var(--text-faint);
+}
+.ll-lesson:hover:enabled {
+  background: var(--glass-2);
+}
+.ll-lesson[aria-current="page"] {
+  background: var(--sig-soft);
+  color: var(--sig);
+}
+.ll-lesson[aria-current="page"] small {
+  color: inherit;
+}
+.ll-pin {
+  background: var(--surface-3);
+  color: var(--text-secondary);
+  border: var(--ll-rule);
+  width: 29px;
+  height: 29px;
+  border-radius: 50%;
+  justify-content: center;
+}
+.ll-path > div:not(:has(h4)) .ll-pin:before {
+  content: "";
+  position: absolute;
+  bottom: calc(50% + 15px);
+  height: 19px;
+  border-left: 1px dashed var(--input);
+}
+.ll-lesson[aria-current] .ll-pin {
+  background: var(--sig);
+  color: var(--primary-foreground);
+  box-shadow: 0 0 0 4px var(--sig-soft);
+}
+.ll-pin[data-done="true"] {
+  color: var(--sig);
+  background: var(--sig-soft);
+}
+.ll-path p {
+  padding-inline: 10px;
+  font-size: 12px;
+}
+
+/* Each scenario sits above its own circuit board. */
+.ll-practice {
+  padding: 0;
+}
+.ll-stage {
+  position: relative;
+  isolation: isolate;
+  border-radius: inherit;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  padding: var(--ll-space) var(--ll-space) 14px;
+  border-bottom: var(--ll-rule);
+  background:
+    radial-gradient(
+      ellipse at 50% 80%,
+      color-mix(in srgb, var(--chart-3) 13%, transparent),
+      transparent 70%
+    ),
+    linear-gradient(
+      110deg,
+      color-mix(in srgb, var(--chart-1) 7%, transparent),
+      transparent 55%,
+      var(--sig-soft)
+    );
+}
+.ll-label {
+  color: var(--chart-1);
+}
+.ll-stage .ll-title {
+  font-size: clamp(24px, 2.85cqi, 35px);
+  margin-top: 8px;
+  letter-spacing: -0.045em;
+}
+.ll-stage > p {
+  max-width: 72ch;
+  margin-bottom: 0;
+}
+.ll-scene {
+  position: relative;
+  container: bench/inline-size;
+}
+.ll-terrain {
+  isolation: isolate;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  padding-block: 12px 10px;
+}
+.ll-terrain:before {
+  content: "";
+  position: absolute;
+  inset: 2% calc(-1 * var(--ll-space)) 0;
+  z-index: -1;
+  background-image:
+    linear-gradient(28deg, transparent 49%, var(--input) 50%, transparent 51%),
+    linear-gradient(-28deg, transparent 49%, var(--input) 50%, transparent 51%);
+  background-size: 54px 29px;
+  opacity: 0.65;
+  mask-image: radial-gradient(ellipse 75% 51% at 50% 61%, black 10%, transparent 100%);
+}
+.ll-node {
+  display: grid;
+  justify-items: center;
+  position: relative;
+  gap: 1px;
+  outline-offset: -1px;
+  border-radius: 12px;
+  color: var(--chart-1);
+  min-width: 0;
+}
+.ll-node:nth-of-type(2) {
+  color: var(--chart-3);
+  transform: translateY(-8px);
+}
+.ll-node:last-of-type {
+  color: var(--sig);
+}
+.ll-machine {
+  color: color-mix(in srgb, currentColor 68%, white);
+  width: min(27cqi, 178px);
+  height: auto;
+  filter: drop-shadow(0 6px 6px color-mix(in srgb, black 22%, transparent));
+}
+.dark .ll-machine {
+  color: inherit;
+}
+.ll-node span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font: 550 clamp(11px, 1.9cqi, 13px)/1.4 var(--ll-mono);
+  padding: 4px 8px;
+  border-radius: 6px;
+  color: inherit;
+  background: color-mix(in srgb, var(--surface-2) 85%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+}
+.ll-node span:before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 6px currentColor;
+}
+.ll-node:is(:hover, [aria-pressed="true"]) span {
+  border-color: currentColor;
+}
+.ll-cable {
+  position: absolute;
+  width: 100%;
+  height: 44%;
+  top: 37%;
+  z-index: -1;
+  stroke-width: 1.6;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ll-in {
+  color: var(--chart-1);
+}
+.ll-out {
+  color: var(--sig);
+}
+.ll-wire {
+  stroke: currentColor;
+  stroke-dasharray: 2 3;
+  opacity: 0.79;
+}
+.ll-beam {
+  stroke: currentColor;
+  stroke-width: 4;
+  filter: drop-shadow(0 0 5px currentColor);
+  stroke-dasharray: 6 94;
+  stroke-dashoffset: -49;
+}
+.ll-scene:is([data-verdict="idle"], [data-verdict="drop"], [data-verdict="unknown"])
+  .ll-out
+  .ll-beam,
+.ll-scene[data-verdict="idle"] .ll-in .ll-beam {
+  display: none;
+}
+.ll-scene:is([data-verdict="drop"], [data-verdict="unknown"]) .ll-out {
+  color: var(--text-faint);
+}
+.ll-stop {
+  position: absolute;
+  left: 65%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  padding: 3px;
+  background: var(--destructive);
+  color: var(--primary-foreground);
+}
+.ll-legend {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+.ll-controls,
+.ll-legend button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.ll-legend button {
+  color: var(--foreground);
+  background: var(--glass);
+  border: var(--ll-rule);
+  min-height: 30px;
+  padding: 4px 9px;
+  border-radius: 8px;
+}
+.ll-legend button:disabled {
+  opacity: 0.5;
+}
+.ll-legend button:enabled:hover {
+  border-color: var(--chart-1);
+}
+.ll-legend button svg {
+  color: var(--chart-1);
+}
+.ll-scene .ll-explain {
+  margin: 8px 0 0;
+}
+.ll-explain {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  font-size: 13px;
+}
+.ll-explain strong {
+  margin-right: 5px;
+  color: var(--foreground);
+}
+.ll-bench h3 {
+  margin: 14px 0 8px;
+  font-size: 15px;
+}
+.ll-bench .ll-row {
+  margin-bottom: 14px;
+}
+.ll-flow b {
+  text-transform: uppercase;
+  color: var(--warning);
+}
+.ll-flow b[data-verdict="accept"] {
+  color: var(--success);
+}
+.ll-flow b[data-verdict="drop"] {
+  color: var(--destructive);
+}
+
+/* Exercise and feedback */
+.ll-exercise {
+  padding: var(--ll-space);
+}
+.ll-steps {
+  gap: 0;
+  flex-wrap: wrap;
+}
+.ll-steps button {
+  gap: 6px;
+  border-radius: 5px;
+  color: var(--text-faint);
+  font: 500 12px var(--ll-mono);
+  padding-block: 5px;
+}
+.ll-steps button + button:before {
+  content: "";
+  height: 1px;
+  width: clamp(8px, 2cqi, 28px);
+  margin-inline: 4px;
+  background: var(--input);
+}
+.ll-steps button:is(:hover, [aria-current="step"]) {
+  color: var(--sig);
+}
+.ll-steps i,
+.ll-option i {
+  display: block;
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--input);
+  border-radius: 50%;
+}
+.ll-steps [aria-current] i {
+  background: currentColor;
+  box-shadow: inset 0 0 0 2px var(--surface-2);
+  border-color: currentColor;
+}
+.ll-tool {
+  color: var(--chart-3);
+}
+.ll-exercise .ll-prompt {
+  margin: 12px 0 16px;
+  font-size: clamp(18px, 2cqi, 23px);
+}
+.ll-option {
+  padding: 11px 14px;
+  border: 1px solid var(--input);
+  width: 100%;
+  margin-bottom: 8px;
+  border-radius: 11px;
+  text-align: left;
+  gap: 13px;
+}
+.ll-option span {
+  flex: 1;
+  min-width: 0;
+}
+.ll-option i {
+  width: 16px;
+  height: 16px;
+}
+.ll-option:enabled:hover {
+  border-color: var(--text-faint);
+  background: var(--glass);
+}
+.ll-option[aria-pressed="true"] {
+  border-color: var(--sig);
+  background: var(--sig-soft);
+  color: var(--sig);
+}
+.ll-option code {
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--surface-3);
+  color: var(--text-secondary);
+}
+.ll-option[aria-pressed="true"] code {
+  background: var(--sig);
+  color: var(--primary-foreground);
+}
+.ll-actions {
+  justify-content: start;
+  margin-top: 18px;
+}
+.ll-footer {
+  margin-top: 18px;
+  padding-top: 13px;
+  border-top: var(--ll-rule);
+}
+.ll-response,
+.ll-flow,
+.ll-hint {
+  margin-top: 15px;
+  background: var(--surface-3);
+  padding: 14px 16px;
+  border-radius: 12px;
+}
+.ll-response p {
+  white-space: pre-line;
+}
+.ll-response strong,
+.ll-tutor h3 svg,
+.ll-tag {
+  color: var(--chart-3);
+}
+.ll-response[data-result="pass"] {
+  background: var(--sig-soft);
+}
+.ll-response[data-result="pass"] strong {
+  color: var(--success);
+}
+.ll-response[data-result="retry"],
+.ll-hint {
+  background: var(--warn-soft);
+}
+.ll-response .ll-miss,
+.ll-page [role="alert"],
+.ll-hint svg {
+  color: var(--warning);
+}
+.ll-hint svg {
+  flex: none;
+}
+.ll-evidence {
+  height: 240px;
+  margin: 10px 0;
+}
+.ll-tag {
+  font-size: 11px;
+}
+.ll-tutor summary {
+  color: var(--text-secondary);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ll-machine,
+  .ll-option,
+  .ll-lesson {
+    transition:
+      transform 0.24s ease,
+      background-color 0.2s,
+      border-color 0.2s;
+  }
+  .ll-node:is(:hover, [aria-pressed="true"]) .ll-machine {
+    transform: translateY(-5px);
+  }
+  .ll-stage,
+  .ll-exercise,
+  .ll-response,
+  .ll-explain {
+    animation: ll-enter 0.32s ease-out both;
+  }
+  .ll-beam {
+    animation: ll-packet 1.3s ease-in-out 1;
+  }
+  .ll-out .ll-beam {
+    animation-delay: 1.3s;
+    animation-fill-mode: backwards;
+  }
+  .ll-crystal {
+    animation: ll-float 2.2s ease-in-out 2;
+  }
+}
+@keyframes ll-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes ll-float {
+  50% {
+    transform: translateY(-5px);
+  }
+}
+@keyframes ll-packet {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+@container learning (max-width:860px) {
+  .ll-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ll-path {
+    display: none;
+  }
+  .ll-compact {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .ll-compact small {
+    color: var(--text-secondary);
+  }
+}
+@container learning (max-width:560px) {
+  .ll-page .ll-row > :not(button) {
+    flex-basis: 100%;
+  }
+  .ll-heading {
+    gap: 12px;
+  }
+  .ll-profile {
+    font-size: 11px;
+    padding: 7px 8px;
+    gap: 6px;
+  }
+  .ll-profile span {
+    padding-left: 6px;
+  }
+  .ll-legend {
+    font-size: 10px;
+  }
+  .ll-actions {
+    gap: 4px;
+  }
+  .ll-actions > button:first-child {
+    width: 100%;
+  }
+  .ll-node span {
+    font-size: 10px;
+    padding: 3px 4px;
+    gap: 4px;
+  }
+  .ll-node span:before {
+    display: none;
+  }
+  .ll-stop {
+    top: 46%;
+  }
+  .ll-flow {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 6px;
+  }
+  .ll-flow code:last-of-type {
+    grid-column: 1/3;
+  }
+  .ll-flow svg:last-of-type {
+    display: none;
+  }
+  .ll-flow :is(strong, b) {
+    text-align: end;
+  }
+  .ll-cable {
+    top: 32%;
+  }
+  .ll-node:nth-of-type(2) {
+    transform: translateY(-4px);
+  }
+  .ll-terrain {
+    align-items: start;
+  }
+}

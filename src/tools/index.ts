@@ -18,6 +18,7 @@ import { homeInternetTools } from "./home-internet";
 import { serviceContractTools } from "./service-contracts";
 import { serviceRoutingTools } from "./service-routing";
 import { operations } from "./operations";
+import { learningLabTools } from "./learning-lab";
 import { networkLabTools } from "./network-lab";
 import { automationTools } from "./automation";
 import { flightRecorderTools } from "./flight-recorder";
@@ -286,6 +287,14 @@ export const moduleCatalog: ModuleInfo[] = [
     description:
       "Network troubleshooting, coverage measurement and hardware operations with scoped evidence.",
     tools: operations,
+  },
+  {
+    label: "Interactive Learning Lab",
+    slug: "learning-lab",
+    group: "System & Ops",
+    description:
+      "Guided offline RouterOS exercises, packet practice, saved progress and a grounded tutor.",
+    tools: learningLabTools,
   },
   {
     label: "Network Lab",

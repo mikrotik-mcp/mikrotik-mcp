@@ -152,6 +152,20 @@
       ]
     },
     {
+      "slug": "learning-lab",
+      "label": "Interactive Learning Lab",
+      "group": "System & Ops",
+      "description": "Guided offline RouterOS exercises, packet practice, saved progress and a grounded tutor.",
+      "alwaysOn": false,
+      "tools": [
+        "learning_lab",
+        "learning_lab_packet",
+        "learning_lab_tutor",
+        "learning_lab_submit",
+        "learning_lab_reset"
+      ]
+    },
+    {
       "slug": "network-lab",
       "label": "Network Lab",
       "group": "System & Ops",
@@ -3755,6 +3769,46 @@
     {
       "name": "analyze_lte_handover",
       "module": "routeros-operations",
+      "group": "System & Ops",
+      "noDevice": true,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "learning_lab",
+      "module": "learning-lab",
+      "group": "System & Ops",
+      "noDevice": true,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "learning_lab_packet",
+      "module": "learning-lab",
+      "group": "System & Ops",
+      "noDevice": true,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "learning_lab_tutor",
+      "module": "learning-lab",
+      "group": "System & Ops",
+      "noDevice": true,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "learning_lab_submit",
+      "module": "learning-lab",
+      "group": "System & Ops",
+      "noDevice": true,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "learning_lab_reset",
+      "module": "learning-lab",
       "group": "System & Ops",
       "noDevice": true,
       "requires": null,

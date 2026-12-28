@@ -12,7 +12,7 @@ test("grouped navigation preserves every page exactly once", () => {
   const ids = NAV_GROUPS.flatMap((group) => group.views);
   expect(new Set(ids).size).toBe(ids.length);
   expect([...ids].sort()).toEqual(VIEWS.map((view) => view.id).sort());
-  expect(VIEWS).toHaveLength(92);
+  expect(VIEWS).toHaveLength(93);
   expect(NAV_GROUPS).toHaveLength(12);
   expect(new Set(NAV_GROUPS.map((group) => group.id)).size).toBe(NAV_GROUPS.length);
   for (const group of NAV_GROUPS) {
@@ -66,6 +66,7 @@ const expectedSections: [string, ViewId[]][] = [
       "bandwidth",
       "round-trip",
       "simulator",
+      "learning-lab",
       "packets",
       "flight-recorder",
       "support-bundles",

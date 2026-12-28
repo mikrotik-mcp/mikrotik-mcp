@@ -14,6 +14,7 @@ export const FEATURE_RELEASES: Record<ViewId, string | null> = {
   "address-lists": null,
   files: "6.16.0",
   logs: null,
+  "learning-lab": null,
   "network-lab": null,
   bandwidth: "6.10.0",
   "ip-intelligence": null,

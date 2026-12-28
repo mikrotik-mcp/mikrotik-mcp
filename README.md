@@ -99,6 +99,10 @@ args = ["serve", "--transport", "stdio", "--config", "/path/to/devices.json"]
 
 Import the matching **public** key into the intended RouterOS user, then verify connectivity with `auth-check` before making changes. The [setup guide](https://mikrotik-mcp.usestrict.dev/docs/guides/getting-started) covers passwords, key creation and troubleshooting. Prefer one shared process? Follow [service deployment](https://mikrotik-mcp.usestrict.dev/docs/guides/shared-service) and [client configuration](https://mikrotik-mcp.usestrict.dev/docs/guides/connecting-clients). Docker is optional.
 
+## Practice without a router connection
+
+Open [Interactive Learning Lab](docs/content/docs/dashboard/learning-lab.md) under **Diagnostics → Learning Lab** or ask your client to call `learning_lab` with `{}`. Try ten guided scenarios with synthetic data, trace a packet, check your answers and resume from either interface. The tutor uses local references by default. AI explanations require an explicit Ollama model.
+
 ## Explore the dashboard
 
 Open **Diagnostics → Automation Studio** to rehearse event workflows, compare filter policies, allocate IPv4 space, inspect incidents, parse RouterOS output and model outages. [Network automation guide](docs/network-automation.md) covers recorder privacy, optional NetBox access, Atlas fleet controls, multi-router CHR tests and one-shot service route switches with verified rollback.

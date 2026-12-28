@@ -1,8 +1,8 @@
 {
   "version": "7.21.2",
-  "toolCount": 1494,
-  "moduleCount": 197,
-  "dashboardCount": 61,
+  "toolCount": 1499,
+  "moduleCount": 198,
+  "dashboardCount": 77,
   "modules": [
     {
       "slug": "atlas",
@@ -115,6 +115,16 @@
         "get_routerboard_usb_mode",
         "inspect_snmp_configuration",
         "analyze_lte_handover"
+      ]
+    },
+    {
+      "slug": "learning-lab",
+      "tools": [
+        "learning_lab",
+        "learning_lab_packet",
+        "learning_lab_tutor",
+        "learning_lab_submit",
+        "learning_lab_reset"
       ]
     },
     {
@@ -2881,6 +2891,24 @@
         "src/observability/address-list-routes.ts"
       ],
       "reviewScope": "Read-only state, membership lookup, duplicate and dynamic row handling."
+    },
+    {
+      "id": "learning-lab",
+      "detailsReviewed": true,
+      "screenshot": true,
+      "fullPage": true,
+      "privacyCheck": "Isolated loopback dashboard with a synthetic profile. Reviewed the full capture for addresses and personal data.",
+      "reviewedSources": [
+        "ui/observability/pages/learning-lab/index.tsx",
+        "ui/observability/pages/learning-lab/scene.tsx",
+        "src/observability/learning-lab-routes.ts",
+        "src/learning/lab.ts",
+        "src/learning/lessons.ts",
+        "src/learning/practice.ts",
+        "src/learning/progress.ts",
+        "src/learning/tutor.ts"
+      ],
+      "reviewScope": "Exercises, validation, version tracks, data storage, packet traces and optional local inference."
     },
     {
       "id": "network-lab",
