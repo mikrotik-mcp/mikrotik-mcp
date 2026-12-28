@@ -1223,16 +1223,73 @@ test.each([
   expect(bindings(path, []).find((b) => b.tool === tool)?.fields).toEqual(fields.split(" "));
 });
 
-test("dedicated set audits include the editor's selectors and writable fields", () => {
+test("dedicated set discovery agrees with audited selectors and tool schemas", async () => {
   for (const [menu, spec] of Object.entries(dedicatedEditFields)) {
     const path = `${menu}/set`;
     const tool = dedicatedOperations.get(path);
     const binding = bindings(path, []).find((b) => b.tool === tool);
     if (!spec.values) throw new Error(`Missing writable fields for ${menu}`);
-    expect(binding?.fields, path).toEqual(
-      expect.arrayContaining([...(spec.selector ? ["numbers"] : []), ...spec.values.split(" ")]),
+    const info = JSON.parse(
+      z.string().parse(await run("describe_routeros_fields", { menu, operation: "set" })),
+    );
+    expect(info.edit, path).toMatchObject({ menu, tool });
+    const schema = tools.get(tool!)!.inputSchema!;
+    const expected = [...spec.values.split(" "), ...(spec.setOnly?.split(" ") ?? [])];
+    expect(
+      info.fields.map((f: { name: string }) => f.name),
+      path,
+    ).toEqual(expected);
+    expect(binding?.fields, path).toEqual([...(spec.selector ? ["numbers"] : []), ...expected]);
+    expect(expected.includes("disabled"), path).toBe(Object.hasOwn(schema, "disabled"));
+    for (const field of info.fields) {
+      expect(Object.hasOwn(schema, field.input_key), `${path} ${field.name}`).toBe(true);
+    }
+  }
+});
+
+test("dedicated set discovery keeps additional inputs out of edit and generic writes", async () => {
+  for (const [menu, field] of [
+    ["/interface/lte", "pin"],
+    ["/routing/bgp/connection", "tcp-md5-key"],
+    ["/interface/ovpn-client", "password"],
+    ["/tool/traffic-monitor", "on-event"],
+  ] as const) {
+    const set = JSON.parse(
+      z.string().parse(await run("describe_routeros_fields", { menu, operation: "set", field })),
+    );
+    expect(set.fields).toMatchObject([{ name: field, sensitive: true }]);
+    expect(await run("describe_routeros_fields", { menu, operation: "edit", field })).toMatch(
+      /^Error:/,
     );
   }
+  const file = JSON.parse(
+    z
+      .string()
+      .parse(
+        await run("describe_routeros_fields", { menu: "/file", operation: "set", field: "name" }),
+      ),
+  );
+  expect(file.edit).toMatchObject({
+    selector_key: "source",
+    fixed_arguments: { action: "rename" },
+  });
+  expect(file.fields).toMatchObject([{ input_key: "destination" }]);
+  expect(
+    await run("describe_routeros_fields", {
+      menu: "/ip/address",
+      operation: "edit",
+      field: "disabled",
+    }),
+  ).toMatch(/^Error:/);
+  expect(
+    await run("edit_routeros_item", {
+      menu: "/ip/address",
+      id: "*A",
+      confirm_target: "/ip/address *A",
+      properties: { disabled: true },
+    }),
+  ).toMatch(/only an operation from the menu preview/);
+  expect(command).not.toHaveBeenCalled();
 });
 
 test("exact CLI routes and audit bindings resolve to registered tools", () => {

@@ -11,6 +11,7 @@ import {
   creationCredentials,
   editableCredentials,
   dedicatedEditFields,
+  dedicatedSetFields,
   editorInputName,
   resetFields,
   resetSettingsFields,
@@ -2534,7 +2535,7 @@ export const routerConfigTools: ToolModule = [
     title: "Discover permitted RouterOS fields",
     annotations: READ,
     description:
-      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Choose edit or unset to list allowed value-name entries. For edit, the response identifies the tool that can replace one property without opening the interactive editor. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
     inputSchema: {
       menu: menuOf({
         ...resetFields,
@@ -2553,7 +2554,7 @@ export const routerConfigTools: ToolModule = [
     async handler(a, ctx) {
       const path = `${a.menu}/${a.operation}`;
       const setter = Object.hasOwn(dedicatedEditFields, a.menu)
-        ? a.operation === "edit"
+        ? a.operation === "edit" || a.operation === "set"
           ? dedicatedOperations.get(`${a.menu}/set`)
           : a.operation === "comment" || a.operation === "unset"
             ? dedicatedOperations.get(path)
@@ -2575,7 +2576,10 @@ export const routerConfigTools: ToolModule = [
       } else if (a.operation === "unset") spec = editor ?? rowEditFields[a.menu];
       else if (a.operation === "edit" && editorFields.has(a.menu))
         spec = dedicatedEditFields[a.menu] ?? rowEditFields[a.menu] ?? globalSetFields[a.menu];
-      else if (a.operation === "set") spec = rowSetFields[a.menu] ?? globalSetFields[a.menu];
+      else if (a.operation === "set")
+        spec = setter
+          ? dedicatedSetFields(a.menu)
+          : (rowSetFields[a.menu] ?? globalSetFields[a.menu]);
       if (!spec) return "Error: Unsupported menu and operation.";
       const { values, switches, unset } = fieldsOf(
         spec,
@@ -2610,7 +2614,8 @@ export const routerConfigTools: ToolModule = [
           (a.operation !== "edit" || editorFields.get(a.menu)?.has(k)),
       );
       if (!names.length) return "Error: Field is outside this operation's allowlist.";
-      const fileEdit = setter && a.menu === "/file" && a.operation === "edit";
+      const fileEdit =
+        setter && a.menu === "/file" && (a.operation === "edit" || a.operation === "set");
       const fileAction = (name: string) => ({ action: name === "contents" ? "write" : "rename" });
       let available: Set<string> | undefined;
       if (a.live && (a.operation === "unset" || a.operation === "edit")) {
@@ -2798,6 +2803,9 @@ export const routerConfigTools: ToolModule = [
             sensitive:
               !!credential ||
               inputKey === "secret" ||
+              name === "pin" ||
+              name === "tcp-md5-key" ||
+              name === "on-event" ||
               (name !== "token-refresh-handicap" &&
                 /password|secret|passphrase|private-key|token|key-material|will-message/i.test(
                   name,

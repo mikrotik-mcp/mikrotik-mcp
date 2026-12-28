@@ -425,7 +425,11 @@ test("dedicated edit explains aliases and server requirements without widening g
       type: "string",
     }),
   ]);
-  expect(await run("describe_routeros_fields", { ...input, operation: "set" })).toMatch(/^Error:/);
+  const set = JSON.parse(
+    (await run("describe_routeros_fields", { ...input, operation: "set" })) as string,
+  );
+  expect(set.edit.tool).toBe("set_dns_servers");
+  expect(set.fields).toMatchObject([{ input_key: "doh_server" }]);
   await expect(
     run("configure_routeros_settings", {
       menu: input.menu,
