@@ -17,6 +17,7 @@ List all switch chip ports (`/interface ethernet switch port print`) — the har
 
 | Parameter       | Required | Definition                                                  |
 | --------------- | -------- | ----------------------------------------------------------- |
+| `show_ids`      | No       | Include stable RouterOS row IDs `{"type":"boolean"}`        |
 | `name_filter`   | No       | Partial port-name match `{"type":"string"}`                 |
 | `switch_filter` | No       | Filter by owning switch, e.g. 'switch1' `{"type":"string"}` |
 
@@ -34,7 +35,7 @@ Retrieve detailed settings for a single switch chip port (`/interface ethernet s
 
 **Update Switch Chip Port VLAN Settings** · Risk: **write-idempotent**
 
-Set hardware VLAN settings on a switch chip port (`/interface ethernet switch port set`) — controls how the port handles 802.1Q VLAN tags at the chip level (PVID, enforcement mode, tag treatment). To inspect current settings first use get_switch_port or list_switch_ports. port_id accepts a port name (e.g. 'ether1') or the '.id' returned by list_switch_ports. Returns the updated port's full detail on success.
+Set VLAN settings, Prestera storm control or hardware routing on a switch port (`/interface ethernet switch port set`) — controls how the port handles 802.1Q VLAN tags at the chip level (PVID, enforcement mode, tag treatment). To inspect current settings first use get_switch_port or list_switch_ports. port_id accepts a port name (e.g. 'ether1') or the '.id' returned by list_switch_ports. Returns the updated port's full detail on success.
 
 Notes:
 vlan_mode: 'disabled' (ignore VLAN table), 'fallback', 'check', or
@@ -43,13 +44,19 @@ vlan_header: how the egress VLAN tag is handled — 'leave-as-is',
 'always-strip', or 'add-if-missing'.
 default_vlan_id: PVID for untagged ingress ('auto' or 0 to 4095).
 
-| Parameter         | Required | Definition                                                                                                                                                                                                                                                   |
-| ----------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `unset`           | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
-| `port_id`         | Yes      | Port name (e.g. 'ether1') or RouterOS '.id' `{"type":"string"}`                                                                                                                                                                                              |
-| `ingress_rate`    | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
-| `egress_rate`     | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
-| `default_vlan_id` | No       | Switch PVID, auto or 0 to 4095 `{"anyOf":[{"type":"string","const":"auto"},{"type":"integer","minimum":0,"maximum":4095},{"type":"string","pattern":"^\\d{1,4}$"}]}`                                                                                         |
-| `vlan_mode`       | No       | `{"type":"string","enum":["disabled","fallback","check","secure"]}`                                                                                                                                                                                          |
-| `vlan_header`     | No       | `{"type":"string","enum":["leave-as-is","always-strip","add-if-missing"]}`                                                                                                                                                                                   |
-| `force_vlan_id`   | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| Parameter                  | Required | Definition                                                                                                                                                           |
+| -------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `l3_hw_offloading`         | No       | Prestera hardware routing. Review firewall and NAT policy on both ingress and egress ports before enabling. `{"type":"boolean"}`                                     |
+| `confirm_l3_offloading`    | No       | Set true only after reviewing the traffic path and CPU firewall policy when enabling hardware routing. `{"type":"boolean"}`                                          |
+| `storm_rate`               | No       | Prestera storm limit as a percentage of link speed. Some 10 Gbps ports enforce limits incorrectly at lower speeds. `{"type":"integer","minimum":0,"maximum":100}`    |
+| `limit_broadcasts`         | No       | `{"type":"boolean"}`                                                                                                                                                 |
+| `limit_unknown_unicasts`   | No       | `{"type":"boolean"}`                                                                                                                                                 |
+| `limit_unknown_multicasts` | No       | On 98DX224S, 98DX226S, 98DX2528 and 98DX3236 this limits all multicast traffic. `{"type":"boolean"}`                                                                 |
+| `unset`                    | No       | `{"type":"array","items":{"type":"string","enum":["ingress-rate","ingress_rate","egress-rate","egress_rate"]}}`                                                      |
+| `port_id`                  | Yes      | Port name (e.g. 'ether1') or RouterOS '.id' `{"type":"string"}`                                                                                                      |
+| `ingress_rate`             | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
+| `egress_rate`              | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
+| `default_vlan_id`          | No       | Switch PVID, auto or 0 to 4095 `{"anyOf":[{"type":"string","const":"auto"},{"type":"integer","minimum":0,"maximum":4095},{"type":"string","pattern":"^\\d{1,4}$"}]}` |
+| `vlan_mode`                | No       | `{"type":"string","enum":["disabled","fallback","check","secure"]}`                                                                                                  |
+| `vlan_header`              | No       | `{"type":"string","enum":["leave-as-is","always-strip","add-if-missing"]}`                                                                                           |
+| `force_vlan_id`            | No       | `{"type":"boolean"}`                                                                                                                                                 |

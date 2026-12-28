@@ -3,6 +3,10 @@
   "title": "list_switches",
   "type": "object",
   "properties": {
+    "show_ids": {
+      "description": "Include stable RouterOS row IDs",
+      "type": "boolean"
+    },
     "name_filter": {
       "description": "Partial switch-name match",
       "type": "string"

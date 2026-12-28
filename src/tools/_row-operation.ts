@@ -15,6 +15,8 @@ export async function resolveSingleRowId(
   menu:
     | "/ip cloud back-to-home-user"
     | "/port"
+    | "/interface ethernet switch"
+    | "/interface ethernet switch port"
     | "/queue type"
     | "/routing rip instance"
     | "/ppp active"

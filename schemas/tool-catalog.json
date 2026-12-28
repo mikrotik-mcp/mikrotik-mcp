@@ -23263,6 +23263,10 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "show_ids": {
+            "description": "Include stable RouterOS row IDs",
+            "type": "boolean"
+          },
           "name_filter": {
             "description": "Partial switch-name match",
             "type": "string"
@@ -23305,17 +23309,24 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Modifies settings on a hardware switch chip (`/interface ethernet switch set`) — use to configure port mirroring (SPAN) or CPU flow control on the chip itself. `switch_id` accepts the chip name (e.g. 'switch1') or the RouterOS `.id` returned by list_switches.\n\ncpu_flow_control: pauses CPU-bound traffic when the CPU port is congested.\nmirror_source / mirror_target: span a port's traffic to a monitor port or 'cpu' (chip-dependent availability).\nmirror_egress: egress mirror source port on newer chips.\nPass mirror_source / mirror_target / mirror_egress='none' to disable mirroring.\n\nReturns updated switch details on success.",
+      "description": "Modifies settings on a hardware switch chip (`/interface ethernet switch set`) — use to configure port mirroring (SPAN), CPU flow control or Prestera hardware routing. QoS offloading is always enabled on current supported chips. `switch_id` accepts the chip name (e.g. 'switch1') or the RouterOS `.id` returned by list_switches.\n\ncpu_flow_control: pauses CPU-bound traffic when the CPU port is congested.\nmirror_source / mirror_target: span a port's traffic to a monitor port or 'cpu' (chip-dependent availability).\nmirror_egress: egress mirror source port on newer chips.\nPass mirror_source / mirror_target / mirror_egress='none' to disable mirroring.\n\nReturns updated switch details on success.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "l3_hw_offloading": {
+            "description": "Prestera hardware routing. Review firewall and NAT policy on both ingress and egress ports before enabling.",
+            "type": "boolean"
+          },
+          "confirm_l3_offloading": {
+            "description": "Set true only after reviewing the traffic path and CPU firewall policy when enabling hardware routing.",
+            "type": "boolean"
+          },
           "unset": {
-            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
             "type": "array",
             "items": {
               "type": "string",
-              "pattern": "^[a-z][a-z0-9_-]*$"
+              "enum": ["cpu-flow-control", "cpu_flow_control"]
             }
           },
           "switch_id": {
@@ -23367,6 +23378,10 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "show_ids": {
+            "description": "Include stable RouterOS row IDs",
+            "type": "boolean"
+          },
           "name_filter": {
             "description": "Partial port-name match",
             "type": "string"
@@ -23409,17 +23424,40 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Set hardware VLAN settings on a switch chip port (`/interface ethernet switch port set`) — controls how the port handles 802.1Q VLAN tags at the chip level (PVID, enforcement mode, tag treatment). To inspect current settings first use get_switch_port or list_switch_ports. port_id accepts a port name (e.g. 'ether1') or the '.id' returned by list_switch_ports. Returns the updated port's full detail on success.\n\nNotes:\n    vlan_mode: 'disabled' (ignore VLAN table), 'fallback', 'check', or\n        'secure' (strict VLAN table enforcement).\n    vlan_header: how the egress VLAN tag is handled — 'leave-as-is',\n        'always-strip', or 'add-if-missing'.\n    default_vlan_id: PVID for untagged ingress ('auto' or 0 to 4095).",
+      "description": "Set VLAN settings, Prestera storm control or hardware routing on a switch port (`/interface ethernet switch port set`) — controls how the port handles 802.1Q VLAN tags at the chip level (PVID, enforcement mode, tag treatment). To inspect current settings first use get_switch_port or list_switch_ports. port_id accepts a port name (e.g. 'ether1') or the '.id' returned by list_switch_ports. Returns the updated port's full detail on success.\n\nNotes:\n    vlan_mode: 'disabled' (ignore VLAN table), 'fallback', 'check', or\n        'secure' (strict VLAN table enforcement).\n    vlan_header: how the egress VLAN tag is handled — 'leave-as-is',\n        'always-strip', or 'add-if-missing'.\n    default_vlan_id: PVID for untagged ingress ('auto' or 0 to 4095).",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "l3_hw_offloading": {
+            "description": "Prestera hardware routing. Review firewall and NAT policy on both ingress and egress ports before enabling.",
+            "type": "boolean"
+          },
+          "confirm_l3_offloading": {
+            "description": "Set true only after reviewing the traffic path and CPU firewall policy when enabling hardware routing.",
+            "type": "boolean"
+          },
+          "storm_rate": {
+            "description": "Prestera storm limit as a percentage of link speed. Some 10 Gbps ports enforce limits incorrectly at lower speeds.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "limit_broadcasts": {
+            "type": "boolean"
+          },
+          "limit_unknown_unicasts": {
+            "type": "boolean"
+          },
+          "limit_unknown_multicasts": {
+            "description": "On 98DX224S, 98DX226S, 98DX2528 and 98DX3236 this limits all multicast traffic.",
+            "type": "boolean"
+          },
           "unset": {
-            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
             "type": "array",
             "items": {
               "type": "string",
-              "pattern": "^[a-z][a-z0-9_-]*$"
+              "enum": ["ingress-rate", "ingress_rate", "egress-rate", "egress_rate"]
             }
           },
           "port_id": {

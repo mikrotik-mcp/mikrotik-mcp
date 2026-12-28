@@ -3,12 +3,35 @@
   "title": "update_switch_port",
   "type": "object",
   "properties": {
+    "l3_hw_offloading": {
+      "description": "Prestera hardware routing. Review firewall and NAT policy on both ingress and egress ports before enabling.",
+      "type": "boolean"
+    },
+    "confirm_l3_offloading": {
+      "description": "Set true only after reviewing the traffic path and CPU firewall policy when enabling hardware routing.",
+      "type": "boolean"
+    },
+    "storm_rate": {
+      "description": "Prestera storm limit as a percentage of link speed. Some 10 Gbps ports enforce limits incorrectly at lower speeds.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "limit_broadcasts": {
+      "type": "boolean"
+    },
+    "limit_unknown_unicasts": {
+      "type": "boolean"
+    },
+    "limit_unknown_multicasts": {
+      "description": "On 98DX224S, 98DX226S, 98DX2528 and 98DX3236 this limits all multicast traffic.",
+      "type": "boolean"
+    },
     "unset": {
-      "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
       "type": "array",
       "items": {
         "type": "string",
-        "pattern": "^[a-z][a-z0-9_-]*$"
+        "enum": ["ingress-rate", "ingress_rate", "egress-rate", "egress_rate"]
       }
     },
     "port_id": {

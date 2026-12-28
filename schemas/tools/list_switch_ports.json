@@ -3,6 +3,10 @@
   "title": "list_switch_ports",
   "type": "object",
   "properties": {
+    "show_ids": {
+      "description": "Include stable RouterOS row IDs",
+      "type": "boolean"
+    },
     "name_filter": {
       "description": "Partial port-name match",
       "type": "string"

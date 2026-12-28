@@ -1,5 +1,5 @@
 /** Switch chip settings — `/interface ethernet switch`. */
-import { unsetProperties } from "../core/schema";
+import { applySwitchUpdate, switchRouting } from "./_switch-update";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, READ, defineTool } from "../core/registry";
@@ -17,6 +17,7 @@ export const switchSettingsTools: ToolModule = [
       "Accepts optional `name_filter` and `type_filter` for partial-match filtering. " +
       "Returns chip name, type, and mirror/flow-control configuration for each matching entry; returns an empty message if none match.",
     inputSchema: {
+      show_ids: z.boolean().optional().describe("Include stable RouterOS row IDs"),
       name_filter: z.string().optional().describe("Partial switch-name match"),
       type_filter: z.string().optional().describe("Partial switch-type match"),
     },
@@ -27,9 +28,10 @@ export const switchSettingsTools: ToolModule = [
       if (a.type_filter) filters.push(`type~${quoted(a.type_filter)}`);
 
       const result = await executeMikrotikCommand(
-        `/interface ethernet switch print${whereClause(filters)}`,
+        `/interface ethernet switch print${a.show_ids ? " show-ids" : ""}${whereClause(filters)}`,
         ctx,
       );
+      if (looksLikeError(result)) return "Error: RouterOS rejected the switch query.";
       return isEmpty(result)
         ? "No switches found matching the criteria."
         : `SWITCHES:\n\n${result}`;
@@ -60,6 +62,7 @@ export const switchSettingsTools: ToolModule = [
           ctx,
         );
       }
+      if (looksLikeError(result)) return "Error: RouterOS rejected the switch query.";
       return isEmpty(result)
         ? `Switch '${a.switch_id}' not found.`
         : `SWITCH DETAILS:\n\n${result}`;
@@ -72,7 +75,7 @@ export const switchSettingsTools: ToolModule = [
     annotations: WRITE_IDEMPOTENT,
     description:
       "Modifies settings on a hardware switch chip (`/interface ethernet switch set`) — " +
-      "use to configure port mirroring (SPAN) or CPU flow control on the chip itself. " +
+      "use to configure port mirroring (SPAN), CPU flow control or Prestera hardware routing. QoS offloading is always enabled on current supported chips. " +
       "`switch_id` accepts the chip name (e.g. 'switch1') or the RouterOS `.id` returned by list_switches.\n\n" +
       "cpu_flow_control: pauses CPU-bound traffic when the CPU port is congested.\n" +
       "mirror_source / mirror_target: span a port's traffic to a monitor port or 'cpu' (chip-dependent availability).\n" +
@@ -80,7 +83,8 @@ export const switchSettingsTools: ToolModule = [
       "Pass mirror_source / mirror_target / mirror_egress='none' to disable mirroring.\n\n" +
       "Returns updated switch details on success.",
     inputSchema: {
-      unset: unsetProperties,
+      ...switchRouting,
+      unset: z.array(z.enum(["cpu-flow-control", "cpu_flow_control"])).optional(),
       switch_id: z.string().describe("Switch name (e.g. 'switch1') or RouterOS '.id'"),
       name: z.string().optional().describe("Rename the switch"),
       cpu_flow_control: z.boolean().optional(),
@@ -101,10 +105,8 @@ export const switchSettingsTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Updating switch: switch_id=${a.switch_id}`);
-      const selector = a.switch_id.startsWith("*")
-        ? `.id=${quoted(a.switch_id)}`
-        : `name=${quoted(a.switch_id)}`;
-      const base = `/interface ethernet switch set [find ${selector}]`;
+      const path = "/interface ethernet switch";
+      const base = `${path} set`;
       const cmd = new Cmd(base)
         .opt("name", a.name)
         .bool("cpu-flow-control", a.cpu_flow_control)
@@ -114,18 +116,8 @@ export const switchSettingsTools: ToolModule = [
         .opt("mirror-egress-target", a.mirror_egress_target)
         .bool("switch-all-ports", a.switch_all_ports);
 
-      const built = cmd.unset(a.unset).build();
-      if (built === base) return "No updates specified.";
-
-      const result = await executeMikrotikCommand(built, ctx);
-      if (looksLikeError(result)) return `Failed to update switch: ${result}`;
-
-      const detailSelector = a.name ? `name=${quoted(a.name)}` : selector;
-      const details = await executeMikrotikCommand(
-        `/interface ethernet switch print detail where ${detailSelector}`,
-        ctx,
-      );
-      return `Switch updated successfully:\n\n${details}`;
+      const requested = { "l3-hw-offloading": a.l3_hw_offloading };
+      return applySwitchUpdate(ctx, path, a.switch_id, cmd, requested, a);
     },
   }),
 ];

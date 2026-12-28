@@ -152,10 +152,75 @@ test.each([
     "check-certificate=yes tls-version=min-1.3",
   ],
 ] as const)("%s emits RouterOS 7.26 arguments", async (tool, input, expected) => {
+  if (tool === "update_switch_port") command.mockResolvedValueOnce("*F");
   await run(tool, input);
   expect(command.mock.calls.map(([line]) => line).join("\n")).toContain(expected);
 });
 
+test("Prestera storm controls preserve zero and explicit false and verify settings on the same row", async () => {
+  const input = {
+    port_id: "ether5",
+    storm_rate: 0,
+    limit_broadcasts: false,
+    limit_unknown_unicasts: true,
+    limit_unknown_multicasts: false,
+  };
+  for (const value of [
+    "*A",
+    "100",
+    "true",
+    "false",
+    "true",
+    "",
+    "0",
+    "false",
+    "true",
+    "false",
+    "name=ether5",
+  ])
+    command.mockResolvedValueOnce(value);
+  expect(await run("update_switch_port", input)).toContain("updated successfully");
+  const calls = command.mock.calls.map(([cmd]) => cmd);
+  expect(calls[0]).toBe(":put [/interface ethernet switch port find where name=ether5]");
+  expect(calls[5]).toBe(
+    "/interface ethernet switch port set storm-rate=0 limit-broadcasts=no limit-unknown-unicasts=yes limit-unknown-multicasts=no numbers=*A",
+  );
+  expect(calls.slice(1, 5)).toEqual(calls.slice(6, 10));
+  expect(calls[10]).toContain("where .id=*A");
+});
+test.each([
+  ["update_switch", { switch_id: "*A" }],
+  ["update_switch_port", { port_id: "*A" }],
+] as const)(
+  "%s requires review for L3 enable and detects failed readback",
+  async (name, target) => {
+    const input = { ...target, l3_hw_offloading: true };
+    expect(await run(name, input)).toContain("confirm_l3_offloading");
+    expect(command).not.toHaveBeenCalled();
+    command
+      .mockResolvedValueOnce("*A")
+      .mockResolvedValueOnce("false")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("false");
+    expect(await run(name, { ...input, confirm_l3_offloading: true })).toContain("readback");
+    expect(command.mock.calls[2]![0]).toContain("set l3-hw-offloading=yes numbers=*A");
+    expect(command).toHaveBeenCalledTimes(4);
+  },
+);
+test("switch controls reject unsupported chips and conflicting requests before writes", async () => {
+  const update = (args: Record<string, unknown>) =>
+    run("update_switch_port", { port_id: "ether4", ...args });
+  for (const storm_rate of [-1, 101, 0.5]) await expect(update({ storm_rate })).rejects.toThrow();
+  await expect(update({ unset: ["l3-hw-offloading"] })).rejects.toThrow();
+  expect(await update({ ingress_rate: "20M", unset: ["ingress-rate"] })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("bad command name");
+  expect(await update({ storm_rate: 100, default_vlan_id: 30 })).toContain("No change sent");
+  expect(command).toHaveBeenCalledTimes(2);
+  command.mockResolvedValueOnce("*A;*B");
+  expect(await update({ storm_rate: 50 })).toMatch(/^Error:/);
+  expect(command).toHaveBeenCalledTimes(3);
+});
 test("reject malformed VLAN ranges, ESI, TLS and incompatible probe settings before I/O", async () => {
   for (const value of ["0", "4095", "25-10", "1;2"])
     await expect(
@@ -1214,6 +1279,7 @@ test.each([
   ["create_ppp_secret", { name: "lab", password: "test", service: "async" }, "service=async"],
   ["update_ppp_secret", { name: "lab", service: "async" }, "service=async"],
 ] as const)("%s sends the documented value %s", async (name, args, expected) => {
+  if (name === "update_switch_port") command.mockResolvedValueOnce("*F");
   await run(name, args);
   expect(command.mock.calls.some(([line]) => line.includes(expected))).toBe(true);
 });

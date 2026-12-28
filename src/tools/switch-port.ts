@@ -1,5 +1,5 @@
 /** Switch chip ports — `/interface ethernet switch port`. */
-import { unsetProperties } from "../core/schema";
+import { applySwitchUpdate, switchRouting } from "./_switch-update";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, READ, defineTool } from "../core/registry";
@@ -23,6 +23,7 @@ export const switchPortTools: ToolModule = [
       "Optional filters narrow results by partial port name or owning switch (e.g. 'switch1'). " +
       "Returns all matching port rows including VLAN mode, tag-header treatment, and PVID.",
     inputSchema: {
+      show_ids: z.boolean().optional().describe("Include stable RouterOS row IDs"),
       name_filter: z.string().optional().describe("Partial port-name match"),
       switch_filter: z.string().optional().describe("Filter by owning switch, e.g. 'switch1'"),
     },
@@ -33,9 +34,10 @@ export const switchPortTools: ToolModule = [
       if (a.switch_filter) filters.push(`switch=${quoted(a.switch_filter)}`);
 
       const result = await executeMikrotikCommand(
-        `/interface ethernet switch port print${whereClause(filters)}`,
+        `/interface ethernet switch port print${a.show_ids ? " show-ids" : ""}${whereClause(filters)}`,
         ctx,
       );
+      if (looksLikeError(result)) return "Error: RouterOS rejected the switch query.";
       return isEmpty(result)
         ? "No switch ports found matching the criteria."
         : `SWITCH PORTS:\n\n${result}`;
@@ -67,6 +69,7 @@ export const switchPortTools: ToolModule = [
           ctx,
         );
       }
+      if (looksLikeError(result)) return "Error: RouterOS rejected the switch query.";
       return isEmpty(result)
         ? `Switch port '${a.port_id}' not found.`
         : `SWITCH PORT DETAILS:\n\n${result}`;
@@ -78,7 +81,7 @@ export const switchPortTools: ToolModule = [
     title: "Update Switch Chip Port VLAN Settings",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Set hardware VLAN settings on a switch chip port (`/interface ethernet switch port set`) — " +
+      "Set VLAN settings, Prestera storm control or hardware routing on a switch port (`/interface ethernet switch port set`) — " +
       "controls how the port handles 802.1Q VLAN tags at the chip level (PVID, enforcement mode, tag treatment). " +
       "To inspect current settings first use get_switch_port or list_switch_ports. " +
       "port_id accepts a port name (e.g. 'ether1') or the '.id' returned by list_switch_ports. " +
@@ -90,7 +93,26 @@ export const switchPortTools: ToolModule = [
       "        'always-strip', or 'add-if-missing'.\n" +
       "    default_vlan_id: PVID for untagged ingress ('auto' or 0 to 4095).",
     inputSchema: {
-      unset: unsetProperties,
+      ...switchRouting,
+      storm_rate: z
+        .int()
+        .min(0)
+        .max(100)
+        .optional()
+        .describe(
+          "Prestera storm limit as a percentage of link speed. Some 10 Gbps ports enforce limits incorrectly at lower speeds.",
+        ),
+      limit_broadcasts: z.boolean().optional(),
+      limit_unknown_unicasts: z.boolean().optional(),
+      limit_unknown_multicasts: z
+        .boolean()
+        .optional()
+        .describe(
+          "On 98DX224S, 98DX226S, 98DX2528 and 98DX3236 this limits all multicast traffic.",
+        ),
+      unset: z
+        .array(z.enum(["ingress-rate", "ingress_rate", "egress-rate", "egress_rate"]))
+        .optional(),
       port_id: z.string().describe("Port name (e.g. 'ether1') or RouterOS '.id'"),
       ingress_rate: z.string().trim().min(1).optional(),
       egress_rate: z.string().trim().min(1).optional(),
@@ -111,10 +133,8 @@ export const switchPortTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Updating switch port: port_id=${a.port_id}`);
-      const selector = a.port_id.startsWith("*")
-        ? `.id=${quoted(a.port_id)}`
-        : `name=${quoted(a.port_id)}`;
-      const base = `/interface ethernet switch port set [find ${selector}]`;
+      const path = "/interface ethernet switch port";
+      const base = `${path} set`;
       const cmd = new Cmd(base)
         .opt("default-vlan-id", a.default_vlan_id)
         .opt("ingress-rate", a.ingress_rate)
@@ -123,17 +143,14 @@ export const switchPortTools: ToolModule = [
         .opt("vlan-header", a.vlan_header)
         .bool("force-vlan-id", a.force_vlan_id);
 
-      const built = cmd.unset(a.unset).build();
-      if (built === base) return "No updates specified.";
-
-      const result = await executeMikrotikCommand(built, ctx);
-      if (looksLikeError(result)) return `Failed to update switch port: ${result}`;
-
-      const details = await executeMikrotikCommand(
-        `/interface ethernet switch port print detail where ${selector}`,
-        ctx,
-      );
-      return `Switch port updated successfully:\n\n${details}`;
+      const requested = {
+        "l3-hw-offloading": a.l3_hw_offloading,
+        "storm-rate": a.storm_rate,
+        "limit-broadcasts": a.limit_broadcasts,
+        "limit-unknown-unicasts": a.limit_unknown_unicasts,
+        "limit-unknown-multicasts": a.limit_unknown_multicasts,
+      };
+      return applySwitchUpdate(ctx, path, a.port_id, cmd, requested, a);
     },
   }),
 ];

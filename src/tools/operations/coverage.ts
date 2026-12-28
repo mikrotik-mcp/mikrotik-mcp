@@ -82,6 +82,11 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/container/update": "number",
   "/container/repull": "number file remote-image",
   "/iot/modbus/read-holding-registers": "ip port timeout slave-id reg-addr num-regs",
+  "/interface/ethernet/switch/set":
+    "numbers name cpu-flow-control switch-all-ports l3-hw-offloading",
+  "/interface/ethernet/switch/port/set":
+    "numbers vlan-mode vlan-header default-vlan-id ingress-rate egress-rate storm-rate limit-broadcasts limit-unknown-multicasts limit-unknown-unicasts l3-hw-offloading",
+  "/interface/ethernet/switch/port-isolation/set": "numbers forwarding-override",
   "/iot/modbus/transceive": "address function data rx-switch-offset",
   "/tool/romon/ping": "id size interval count",
   "/interface/mesh/traceroute": "mesh address hoplimit",

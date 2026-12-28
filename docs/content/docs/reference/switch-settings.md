@@ -15,10 +15,11 @@ description: "Hardware switch chips: mirroring, CPU flow control (`/interface et
 
 Lists hardware switch chips (`/interface ethernet switch`). Use to discover switch chip names and types present on the device before targeting a chip with get_switch or update_switch. Accepts optional `name_filter` and `type_filter` for partial-match filtering. Returns chip name, type, and mirror/flow-control configuration for each matching entry; returns an empty message if none match.
 
-| Parameter     | Required | Definition                                    |
-| ------------- | -------- | --------------------------------------------- |
-| `name_filter` | No       | Partial switch-name match `{"type":"string"}` |
-| `type_filter` | No       | Partial switch-type match `{"type":"string"}` |
+| Parameter     | Required | Definition                                           |
+| ------------- | -------- | ---------------------------------------------------- |
+| `show_ids`    | No       | Include stable RouterOS row IDs `{"type":"boolean"}` |
+| `name_filter` | No       | Partial switch-name match `{"type":"string"}`        |
+| `type_filter` | No       | Partial switch-type match `{"type":"string"}`        |
 
 ## get_switch
 
@@ -34,7 +35,7 @@ Fetches full detail for a single hardware switch chip (`/interface ethernet swit
 
 **Update Hardware Switch Chip Settings** · Risk: **write-idempotent**
 
-Modifies settings on a hardware switch chip (`/interface ethernet switch set`) — use to configure port mirroring (SPAN) or CPU flow control on the chip itself. `switch_id` accepts the chip name (e.g. 'switch1') or the RouterOS `.id` returned by list_switches.
+Modifies settings on a hardware switch chip (`/interface ethernet switch set`) — use to configure port mirroring (SPAN), CPU flow control or Prestera hardware routing. QoS offloading is always enabled on current supported chips. `switch_id` accepts the chip name (e.g. 'switch1') or the RouterOS `.id` returned by list_switches.
 
 cpu_flow_control: pauses CPU-bound traffic when the CPU port is congested.
 mirror_source / mirror_target: span a port's traffic to a monitor port or 'cpu' (chip-dependent availability).
@@ -43,14 +44,16 @@ Pass mirror_source / mirror_target / mirror_egress='none' to disable mirroring.
 
 Returns updated switch details on success.
 
-| Parameter              | Required | Definition                                                                                                                                                                                                                                                   |
-| ---------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `unset`                | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
-| `switch_id`            | Yes      | Switch name (e.g. 'switch1') or RouterOS '.id' `{"type":"string"}`                                                                                                                                                                                           |
-| `name`                 | No       | Rename the switch `{"type":"string"}`                                                                                                                                                                                                                        |
-| `cpu_flow_control`     | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
-| `mirror_source`        | No       | Source port to mirror, or 'none' `{"type":"string"}`                                                                                                                                                                                                         |
-| `mirror_target`        | No       | Monitor port, 'cpu', or 'none' `{"type":"string"}`                                                                                                                                                                                                           |
-| `mirror_egress`        | No       | Egress mirror source port (newer chips), or 'none' `{"type":"string"}`                                                                                                                                                                                       |
-| `mirror_egress_target` | No       | Egress mirror target port (88E6393X/88E6191X/88E6190 chips), or 'none' `{"type":"string"}`                                                                                                                                                                   |
-| `switch_all_ports`     | No       | Switch all ports together (RB450G/RB435G/RB850Gx2 only) `{"type":"boolean"}`                                                                                                                                                                                 |
+| Parameter               | Required | Definition                                                                                                                       |
+| ----------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `l3_hw_offloading`      | No       | Prestera hardware routing. Review firewall and NAT policy on both ingress and egress ports before enabling. `{"type":"boolean"}` |
+| `confirm_l3_offloading` | No       | Set true only after reviewing the traffic path and CPU firewall policy when enabling hardware routing. `{"type":"boolean"}`      |
+| `unset`                 | No       | `{"type":"array","items":{"type":"string","enum":["cpu-flow-control","cpu_flow_control"]}}`                                      |
+| `switch_id`             | Yes      | Switch name (e.g. 'switch1') or RouterOS '.id' `{"type":"string"}`                                                               |
+| `name`                  | No       | Rename the switch `{"type":"string"}`                                                                                            |
+| `cpu_flow_control`      | No       | `{"type":"boolean"}`                                                                                                             |
+| `mirror_source`         | No       | Source port to mirror, or 'none' `{"type":"string"}`                                                                             |
+| `mirror_target`         | No       | Monitor port, 'cpu', or 'none' `{"type":"string"}`                                                                               |
+| `mirror_egress`         | No       | Egress mirror source port (newer chips), or 'none' `{"type":"string"}`                                                           |
+| `mirror_egress_target`  | No       | Egress mirror target port (88E6393X/88E6191X/88E6190 chips), or 'none' `{"type":"string"}`                                       |
+| `switch_all_ports`      | No       | Switch all ports together (RB450G/RB435G/RB850Gx2 only) `{"type":"boolean"}`                                                     |
