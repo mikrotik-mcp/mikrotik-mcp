@@ -11,11 +11,19 @@
       "type": "boolean"
     },
     "unset": {
-      "maxItems": 1,
+      "maxItems": 7,
       "type": "array",
       "items": {
         "type": "string",
-        "const": "comment"
+        "enum": [
+          "comment",
+          "check-gateway",
+          "distance",
+          "pref-src",
+          "scope",
+          "target-scope",
+          "vrf-interface"
+        ]
       }
     },
     "type": {

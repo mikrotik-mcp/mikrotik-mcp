@@ -5,10 +5,26 @@
   "properties": {
     "table_name": {
       "default": "main",
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "protocol_filter": {
-      "type": "string"
+      "description": "Match the route source flag. connected and isis are aliases for connect and is-is.",
+      "type": "string",
+      "enum": [
+        "static",
+        "connect",
+        "connected",
+        "rip",
+        "bgp",
+        "ospf",
+        "is-is",
+        "isis",
+        "dhcp",
+        "vpn",
+        "modem",
+        "bgp-mpls-vpn"
+      ]
     },
     "active_only": {
       "default": true,

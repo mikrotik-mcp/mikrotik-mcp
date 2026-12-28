@@ -39,7 +39,7 @@
       "maximum": 255
     },
     "routing_table": {
-      "description": "Policy-routing table name (RouterOS v7); \"\" clears it",
+      "description": "Policy-routing table name (RouterOS v7). Use \"\" to return to main.",
       "type": "string"
     },
     "routing_mark": {

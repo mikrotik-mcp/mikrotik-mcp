@@ -2761,6 +2761,7 @@ export const dedicatedOperations = new Map<string, string>([
   ["/routing/fantasy/remove", "manage_fantasy_routes"],
   // The combined menu is documented as read-only. Write the matching family-specific static route.
   ["/routing/route/set", "change_static_route"],
+  ["/routing/route/unset", "change_static_route"],
   ["/routing/route/comment", "change_static_route"],
   ["/routing/route/disable", "change_static_route"],
   ["/routing/route/enable", "change_static_route"],

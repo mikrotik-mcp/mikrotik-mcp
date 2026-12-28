@@ -1729,8 +1729,15 @@ const firewallStateUnset =
 const firewallIpUnset = "fragment hotspot ipv4-options psd ttl";
 const bridgeUnset =
   "802.3-sap 802.3-type arp-dst-address arp-dst-mac-address arp-gratuitous arp-hardware-type arp-opcode arp-packet-type arp-src-address arp-src-mac-address dst-address dst-address6 dst-mac-address dst-port in-bridge in-bridge-list in-interface in-interface-list ingress-priority ip-protocol limit mac-protocol out-bridge out-bridge-list out-interface out-interface-list packet-mark packet-type src-address src-address6 src-mac-address src-port stp-flags stp-forward-delay stp-hello-time stp-max-age stp-msg-age stp-port stp-root-address stp-root-cost stp-root-priority stp-sender-address stp-sender-priority stp-type tls-host vlan-encap vlan-id vlan-priority";
-const routeUnset =
-  "blackhole check-gateway distance gateway pref-src scope target-scope vrf-interface";
+export const staticRouteUnset = [
+  "check-gateway",
+  "distance",
+  "pref-src",
+  "scope",
+  "target-scope",
+  "vrf-interface",
+] as const;
+const routeUnset = `blackhole gateway ${staticRouteUnset.join(" ")}`;
 
 export const dedicatedUnset: Readonly<Record<string, string>> = {
   "/container":
@@ -2225,7 +2232,12 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
       "afi in-filter-chain name originate-default out-filter-chain out-filter-select redistribute route-gc-timeout route-timeout routing-table update-interval vrf",
     selector: "name",
   },
-  "/routing/route": { values: "comment", selector: "route_id", fixed: { action: "set" } },
+  "/routing/route": {
+    values: "comment",
+    unset: staticRouteUnset.join(" "),
+    selector: "route_id",
+    fixed: { action: "set" },
+  },
   "/container/config": {
     values: "layer-dir memory-high memory-max registry-url swap-max tmpdir username",
   },

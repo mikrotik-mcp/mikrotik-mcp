@@ -32,6 +32,24 @@ test("update_ipv6_route scopes a patch to the confirmed ID without defaults", as
   expect(command.mock.calls[1]?.[0]).toBe("/ipv6 route set numbers=*B distance=22 disabled=no");
   expect(command.mock.calls[0]?.[0]).toBe(command.mock.calls[2]?.[0]);
 });
+test("IPv6 checks each cleared override and rejects conflicting values", async () => {
+  const input = { id: "*B", confirm: true, unset: ["distance", "target-scope"] };
+  expect(await run("update_ipv6_route", { ...input, target_scope: 1 })).toMatch(/^Error/);
+  expect(await run("update_ipv6_route", { ...input, unset: ["distance", "distance"] })).toMatch(
+    /^Error/,
+  );
+  await expect(run("update_ipv6_route", { ...input, unset: ["routing-table"] })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("0");
+  expect(await run("update_ipv6_route", { ...input, comment: "keep" })).toContain("unconfirmed");
+  expect(command.mock.calls[1]?.[0]).toBe(
+    "/ipv6 route set numbers=*B comment=keep !distance !target-scope",
+  );
+  expect(command.mock.calls[2]?.[0]).toBe(
+    "/ipv6 route print count-only where .id=*B and static=yes and (!distance or distance=1) and (!target-scope or target-scope=10)",
+  );
+});
+
 test("update_ipv6_route stops on missing targets and RouterOS rejection", async () => {
   const input = { id: "*B", confirm: true, unset: ["comment"] };
   command

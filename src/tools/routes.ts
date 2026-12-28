@@ -3,6 +3,7 @@ import { rowId } from "./_row-operation";
 import { checkGateway, routeDistance, unsetProperties } from "../core/schema";
 import { terse, tersePrint } from "./_terse";
 import { z } from "zod";
+import { staticRouteUnset } from "../core/routeros-config-fields";
 import { isRouterOS6 } from "../core/routeros-v6";
 import { executeMikrotikCommand } from "../core/connector";
 import {
@@ -18,6 +19,7 @@ import {
   yesno,
   whereClause,
   routeTypeArg,
+  matchClearedRouteField,
   readBackUnavailable,
   quoteValue,
   looksLikeError,
@@ -37,6 +39,12 @@ import { parseItemId, notFoundMessage, ruleResolver } from "./_resolve-rule-id";
  * another.
  */
 const resolveRouteId = ruleResolver("/ip route");
+
+function inRoutingTable(cmd: Cmd, legacy: boolean, table = "main"): Cmd {
+  return legacy
+    ? cmd.set("routing-mark", table === "main" ? "" : table)
+    : cmd.set("routing-table", table);
+}
 
 const routeNotFound = (id: string): string => notFoundMessage("Route", id, "list_routes");
 
@@ -152,7 +160,7 @@ export const routeTools: ToolModule = [
     title: "Change One Static Route from the Combined Routing Table",
     annotations: DANGEROUS,
     description:
-      "Use a fresh .id and dst-address from read_routeros_table on /routing/route. Changes only static IPv4 and IPv6 routes through /ip route or /ipv6 route. Confirm the routing table and management path before changing reachability. Omit confirm_target to preview locally. Set accepts comment and disabled.",
+      "Use a fresh .id and dst-address from read_routeros_table on /routing/route. Changes only static IPv4 and IPv6 routes through /ip route or /ipv6 route. Confirm the routing table and management path before changing reachability. Omit confirm_target to preview locally. Set accepts comment, disabled and unset. Use unset to clear explicit route properties.",
     inputSchema: {
       action: z.enum(["set", "enable", "disable"]),
       route_id: rowId,
@@ -161,20 +169,24 @@ export const routeTools: ToolModule = [
         .describe("Exact destination prefix from the listing, including prefix length."),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
+      unset: z.array(z.enum(staticRouteUnset)).min(1).max(staticRouteUnset.length).optional(),
       confirm_target: z
         .string()
         .optional()
         .describe("Repeat the exact device, destination and operation from the preview."),
     },
     async handler(a, ctx) {
-      const changes = a.disabled !== undefined || a.comment !== undefined;
+      const changes = a.disabled !== undefined || a.comment !== undefined || a.unset !== undefined;
       if ((a.action === "set") !== changes)
-        return "Error: Only set accepts and requires comment or disabled.";
+        return "Error: Only set accepts and requires comment, disabled or unset.";
+      if (a.unset && new Set(a.unset).size !== a.unset.length)
+        return "Error: Duplicate unset field.";
       const path = a.dst_address.includes(":") ? "/ipv6 route" : "/ip route";
       const cmd = new Cmd(`${path} ${a.action}`)
         .set("numbers", a.route_id)
         .bool("disabled", a.disabled)
-        .opt("comment", a.comment);
+        .opt("comment", a.comment)
+        .unset(a.unset);
       const target = JSON.stringify([ctx.device ?? "default", a.dst_address, cmd.build()]);
       if (a.confirm_target === undefined) return `Preview only. Supply confirm_target: ${target}`;
       if (a.confirm_target !== target) return "Error: Confirm the exact route change.";
@@ -195,6 +207,7 @@ export const routeTools: ToolModule = [
         if (a.comment === "") match.raw('and (!comment or comment="")');
         else match.raw("and").set("comment", a.comment);
       }
+      for (const key of a.unset ?? []) matchClearedRouteField(match, key);
       const result = await executeMikrotikCommand(`:put [:len [${match.build()}]]`, ctx);
       return result.trim() === "1"
         ? `Static route ${a.route_id} change verified.`
@@ -344,7 +357,7 @@ export const routeTools: ToolModule = [
       routing_table: z
         .string()
         .optional()
-        .describe('Policy-routing table name (RouterOS v7); "" clears it'),
+        .describe('Policy-routing table name (RouterOS v7). Use "" to return to main.'),
       routing_mark: z
         .string()
         .optional()
@@ -377,8 +390,11 @@ export const routeTools: ToolModule = [
       // v7 property is `routing-table`; `routing_mark` is the v6-named alias.
       const table = a.routing_table ?? a.routing_mark;
       if (table !== undefined) {
-        const prop = (await isRouterOS6(ctx)) ? "routing-mark" : "routing-table";
-        cmd.raw(table === "" ? `!${prop}` : `${prop}=${quoteValue(table)}`);
+        // v7 requires a table name and rejects !routing-table.
+        if (await isRouterOS6(ctx)) {
+          if (table === "") cmd.switch("routing-mark", false);
+          else cmd.set("routing-mark", table);
+        } else cmd.set("routing-table", table || "main");
       }
       if (a.comment !== undefined) cmd.raw(`comment=${quoteValue(a.comment)}`);
       if (a.disabled !== undefined) cmd.bool("disabled", a.disabled);
@@ -479,30 +495,46 @@ export const routeTools: ToolModule = [
     title: "Get IPv4 Routing Table by Name",
     annotations: READ,
     description:
-      "Reads IPv4 route entries scoped by routing table (`/ip route print`) — for any `table_name` " +
-      'other than "main" adds `where routing-table=<name>`; for the implicit default "main" table ' +
-      "the routing-table filter is omitted (routes without an explicit table belong to main). " +
+      "Reads IPv4 route entries from one routing table, including an explicit main filter on RouterOS v7. " +
       'Designed for policy-routing setups with multiple tables (e.g. "main", "ISP1", "ISP2"). ' +
       'Filters by `table_name` (default "main"), optional `protocol_filter`, and `active_only` ' +
       "(default true, showing only routes currently used for forwarding). " +
       "For an unfiltered list across all tables use list_routes; for total/active/static counts " +
       "use get_route_statistics. Returns matching route entries from the specified table.",
     inputSchema: {
-      table_name: z.string().default("main"),
-      protocol_filter: z.string().optional(),
+      table_name: z.string().min(1).default("main"),
+      protocol_filter: z
+        .enum([
+          "static",
+          "connect",
+          "connected",
+          "rip",
+          "bgp",
+          "ospf",
+          "is-is",
+          "isis",
+          "dhcp",
+          "vpn",
+          "modem",
+          "bgp-mpls-vpn",
+        ])
+        .optional()
+        .describe(
+          "Match the route source flag. connected and isis are aliases for connect and is-is.",
+        ),
       active_only: z.boolean().default(true),
     },
     async handler(a, ctx) {
       ctx.info(`Getting routing table: table=${a.table_name}`);
-      const filters: string[] = [];
-      if (a.table_name && a.table_name !== "main")
-        filters.push(
-          `${(await isRouterOS6(ctx)) ? "routing-mark" : "routing-table"}=${quoted(a.table_name)}`,
-        );
-      if (a.protocol_filter) filters.push(`protocol=${quoted(a.protocol_filter)}`);
-      if (a.active_only) filters.push("active=yes");
+      const legacy = await isRouterOS6(ctx);
+      const cmd = inRoutingTable(new Cmd("/ip route print where"), legacy, a.table_name);
+      const source = a.protocol_filter;
+      if (source)
+        cmd.bool(source === "connected" ? "connect" : source === "isis" ? "is-is" : source, true);
+      if (a.active_only) cmd.bool("active", true);
 
-      const result = await executeMikrotikCommand(`/ip route print${whereClause(filters)}`, ctx);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      if (looksLikeError(result)) return `Failed to get routing table: ${result}`;
       return isEmpty(result)
         ? `No routes found in table '${a.table_name}'.`
         : `ROUTING TABLE (${a.table_name}):\n\n${result}`;
@@ -514,15 +546,15 @@ export const routeTools: ToolModule = [
     title: "Check IPv4 Route Path",
     annotations: READ,
     description:
-      "Resolves which nexthop RouterOS would use for a given IPv4 destination " +
-      '— answers "which gateway will this packet take?" without sending any traffic. ' +
+      "Lists active routes covering an IPv4 destination in one table (default main), without sending traffic. " +
       "Uses a bounded active-route query with routing-mark on v6 and routing-table on v7. " +
       "For listing all known routes use list_routes; for a named-table view use get_routing_table. " +
-      "Returns the resolved nexthop and interface detail.",
+      "More than one prefix may match. Review the most specific prefix and any equal-cost paths.",
     inputSchema: {
-      destination: z.string(),
+      destination: z.ipv4(),
       routing_table: z
         .string()
+        .min(1)
         .optional()
         .describe('Policy-routing table name (v7) or routing-mark (v6), e.g. "VPN"'),
     },
@@ -536,19 +568,15 @@ export const routeTools: ToolModule = [
       // (e.g. 0.0.0.0/0 covers 8.8.8.8).  The old `dst-address in <dest>`
       // was backwards — it checked if the route prefix was a SUBSET of the
       // target, so only an exact /32 match ever returned.
-      // Routes in the default "main" table carry no explicit `routing-table`
-      // property, so filtering by `routing-table=main` returns nothing —
-      // omit the filter for "main" (same logic as get_routing_table).
-      const where = [`${quoteValue(a.destination)} in dst-address`, "active=yes"];
-      if (table && table !== "main")
-        where.push(`${legacy ? "routing-mark" : "routing-table"}=${quoteValue(table)}`);
-      const v7Cmd = `/ip route print detail where ${where.join(" ")}`;
-      const v7Result = await executeMikrotikCommand(v7Cmd, ctx);
-      if (looksLikeError(v7Result)) return `Failed to check route to ${a.destination}: ${v7Result}`;
-      if (isEmpty(v7Result)) {
+      const cmd = new Cmd("/ip route print detail where")
+        .raw(quoteValue(a.destination))
+        .raw("in dst-address active=yes");
+      const result = await executeMikrotikCommand(inRoutingTable(cmd, legacy, table).build(), ctx);
+      if (looksLikeError(result)) return `Failed to check route to ${a.destination}: ${result}`;
+      if (isEmpty(result)) {
         return `No active route to ${a.destination}${table ? ` in table '${table}'` : ""}.`;
       }
-      return `ROUTE PATH TO ${a.destination}:\n\n${v7Result}`;
+      return `ROUTE PATH TO ${a.destination}:\n\n${result}`;
     },
   }),
 

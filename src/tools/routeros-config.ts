@@ -1634,13 +1634,15 @@ export const routerConfigTools: ToolModule = [
               required: schema?.required,
               available: ctx.tools ? !!schema : undefined,
               input:
-                a.menu === "/tool/netwatch"
-                  ? "Supply the current host and the stable id for duplicate hosts. Set a replacement using input_key, or pass field names in unset. Supply type for type-specific options. Review saved scripts before setting confirm_scripts=true."
-                  : a.operation === "unset"
-                    ? "Supply the listed names in unset with the stable id and fixed_arguments. Review the change before confirming."
-                    : editor?.selector
-                      ? "Use selector_key for the current target and input_key for its replacement value. Include fixed_arguments from the selected field or the editor when present. Check the tool schema for required inputs and confirmations."
-                      : "Use the dedicated tool with the listed input_key. Check its schema for required inputs. Do not send menu or properties.",
+                a.menu === "/routing/route"
+                  ? "Supply route_id and dst_address from the same static row with action=set. Pass names in unset to clear fields. Preview before confirming."
+                  : a.menu === "/tool/netwatch"
+                    ? "Supply the current host and the stable id for duplicate hosts. Set a replacement using input_key, or pass field names in unset. Supply type for type-specific options. Review saved scripts before setting confirm_scripts=true."
+                    : a.operation === "unset"
+                      ? "Supply the listed names in unset with the stable id and fixed_arguments. Review the change before confirming."
+                      : editor?.selector
+                        ? "Use selector_key for the current target and input_key for its replacement value. Include fixed_arguments from the selected field or the editor when present. Check the tool schema for required inputs and confirmations."
+                        : "Use the dedicated tool with the listed input_key. Check its schema for required inputs. Do not send menu or properties.",
             }
           : a.operation === "edit"
             ? {

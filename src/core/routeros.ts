@@ -170,6 +170,24 @@ export function routeTypeArg(
   return forSet ? "!blackhole" : undefined;
 }
 
+/** Enabled static routes show effective defaults. Disabled rows can omit these fields. */
+export function matchClearedRouteField(check: Cmd, field: string): void {
+  check.raw("and");
+  switch (field) {
+    case "distance":
+      check.raw("(!distance or distance=1)");
+      break;
+    case "scope":
+      check.raw("(!scope or scope=30)");
+      break;
+    case "target-scope":
+      check.raw("(!target-scope or target-scope=10)");
+      break;
+    default:
+      check.switch(field, false);
+  }
+}
+
 /**
  * Split a `host:port` string into its host and numeric port. Several RouterOS
  * menus (e.g. `/interface sstp-client`) take the server address and the port as

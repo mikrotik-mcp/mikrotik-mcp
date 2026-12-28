@@ -11,12 +11,14 @@ import {
 } from "../core/registry";
 import { parseItemId } from "./_resolve-rule-id";
 import { z } from "zod";
+import { staticRouteUnset } from "../core/routeros-config-fields";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
 import {
   yesno,
   whereClause,
   routeTypeArg,
+  matchClearedRouteField,
   looksLikeError,
   isEmpty,
   Cmd,
@@ -307,11 +309,14 @@ export const ipv6RouteTools: ToolModule = [
     title: "Edit an IPv6 static route",
     annotations: DANGEROUS,
     description:
-      "Update the destination, next hop, routing table, distance and flags on one IPv6 route. Verify management reachability before editing. Confirm a fresh stable .id. Only supplied properties change. Type blackhole drops matching traffic. Use unicast to restore next-hop routing. Clear the comment with unset.",
+      "Update the destination, next hop, routing table, distance and flags on one IPv6 route. Verify management reachability before editing. Confirm a fresh stable .id. Only supplied properties change. Type blackhole drops matching traffic. Use unicast to restore next-hop routing. Clear explicit route properties or the comment with unset.",
     inputSchema: {
       id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
       confirm: z.boolean(),
-      unset: z.array(z.literal("comment")).max(1).optional(),
+      unset: z
+        .array(z.enum(["comment", ...staticRouteUnset]))
+        .max(staticRouteUnset.length + 1)
+        .optional(),
       type: RouteType.optional(),
       suppress_hw_offload: z
         .boolean()
@@ -331,8 +336,12 @@ export const ipv6RouteTools: ToolModule = [
     },
     async handler(a, ctx) {
       if (!a.confirm) return "Error: Explicit confirmation required.";
-      if (a.unset?.length && a.comment !== undefined)
-        return "Error: Cannot set and clear the comment together.";
+      if (a.unset && new Set(a.unset).size !== a.unset.length)
+        return "Error: Duplicate unset field.";
+      for (const key of a.unset ?? []) {
+        if (a[key.replaceAll("-", "_") as keyof typeof a] !== undefined)
+          return `Error: Cannot set and clear ${key} together.`;
+      }
 
       const cmd = new Cmd("/ipv6 route set").set("numbers", a.id);
       const before = cmd.build();
@@ -367,7 +376,11 @@ export const ipv6RouteTools: ToolModule = [
       }
       if (a.suppress_hw_offload !== undefined)
         check.raw("and").switch("suppress-hw-offload", a.suppress_hw_offload);
-      if (a.unset?.length || a.comment === "") check.raw('and (!comment or comment="")');
+      for (const key of a.unset ?? []) {
+        if (key !== "comment") matchClearedRouteField(check, key);
+      }
+      if (a.unset?.includes("comment") || a.comment === "")
+        check.raw('and (!comment or comment="")');
       if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
         return "Error: Edit unconfirmed. Refresh the table before retrying.";
       return "Edit accepted. Read the row again to confirm effective values.";

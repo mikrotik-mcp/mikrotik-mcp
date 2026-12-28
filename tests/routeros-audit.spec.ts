@@ -2124,7 +2124,7 @@ test.each([
   for (const fields of [
     { action: "enable" },
     { action: "disable" },
-    { action: "set", comment: "", disabled: false },
+    { action: "set", comment: "", disabled: false, unset: ["distance", "vrf-interface"] },
   ]) {
     command.mockReset();
     const args = { ...fields, dst_address, route_id: "*8000000B" };
@@ -2147,7 +2147,12 @@ test.each([
     );
     expect(write).toContain(`${path} ${fields.action} numbers=*8000000B`);
     expect(issued()).not.toContain("/routing route");
-    if (fields.action === "set") expect(write).toContain('disabled=no comment=""');
+    if (fields.action === "set") {
+      expect(write).toContain('disabled=no comment="" !distance !vrf-interface');
+      expect(command.mock.calls.at(-1)?.[0]).toContain(
+        "and (!distance or distance=1) and !vrf-interface",
+      );
+    }
     expect(command.mock.calls.at(-1)?.[0]).toContain(
       fields.action === "disable" ? "and disabled=yes" : "and !disabled",
     );
@@ -2156,6 +2161,18 @@ test.each([
 test("combined routes reject ordinals, mismatched actions and ambiguous replies", async () => {
   const tool = "change_static_route";
   const args = { action: "set", route_id: "*1", dst_address: "192.0.2.0/24" };
+  for (const unset of [[], ["afi"], ["nexthop-id"], ["rpki"], ["rpki-aspa"], ["gateway"]])
+    expect(() => parse(tool, { ...args, unset })).toThrow();
+  expect(await run(tool, { ...args, unset: ["distance", "distance"] })).toMatch(/^Error:/);
+  expect(await run(tool, { ...args, action: "enable", unset: ["distance"] })).toMatch(/^Error:/);
+  const preview = z
+    .string()
+    .parse(await run(tool, { ...args, unset: ["distance"] }))
+    .split("confirm_target: ")[1];
+  expect(preview).toContain("!distance");
+  expect(await run(tool, { ...args, unset: ["scope"], confirm_target: preview })).toMatch(
+    /^Error:/,
+  );
   expect(() => parse(tool, { ...args, route_id: "0" })).toThrow();
   expect(() => parse(tool, { ...args, dst_address: "1;quit" })).toThrow();
   expect(await run(tool, args)).toMatch(/^Error:/);

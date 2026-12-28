@@ -66,11 +66,21 @@ test("update resolves row ID, clears fields and verifies the concrete route", as
     issued().some(
       (text) =>
         text.includes("/ip route set *B") &&
-        text.includes("!routing-table") &&
+        text.includes("routing-table=main") &&
         text.includes("!pref-src"),
     ),
   ).toBe(true);
   expect(out).toContain("Route *B updated successfully");
+});
+
+test("empty routing_mark still clears the legacy mark on v6", async () => {
+  caps.mockResolvedValue({ version: { major: 6 } });
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("*B dst-address=198.51.100.0/24");
+  await run("update_route", { route_id: "*B", routing_mark: "" });
+  expect(issued()[1]).toBe("/ip route set *B !routing-mark");
 });
 
 test("update distinguishes no changes, write error and failed read-back", async () => {
@@ -119,6 +129,34 @@ test("v6 route lookup uses a bounded query with a routing mark", async () => {
   expect(issued()).toEqual([
     "/ip route print detail where 8.8.8.8 in dst-address active=yes routing-mark=vpn",
   ]);
+});
+
+test.each([
+  [7, "main", "static", "routing-table=main static=yes"],
+  [7, "lab table", "connected", 'routing-table="lab table" connect=yes'],
+  [7, "main", "isis", "routing-table=main is-is=yes"],
+  [6, "main", "ospf", 'routing-mark="" ospf=yes'],
+  [6, "vpn", "bgp", "routing-mark=vpn bgp=yes"],
+] as const)(
+  "route reads on v%i scope %s and match %s flags",
+  async (major, table_name, protocol_filter, where) => {
+    caps.mockResolvedValue({ version: { major } });
+    command.mockResolvedValueOnce("dst-address=192.0.2.0/24");
+    await run("get_routing_table", { table_name, protocol_filter, active_only: true });
+    expect(issued()).toEqual([`/ip route print where ${where} active=yes`]);
+  },
+);
+
+test("route lookup defaults to main and surfaces table errors", async () => {
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("syntax error (line 1 column 22)");
+  await run("check_route_path", { destination: "192.0.2.1" });
+  expect(issued()[0]).toBe(
+    "/ip route print detail where 192.0.2.1 in dst-address active=yes routing-table=main",
+  );
+  expect(await run("get_routing_table", { table_name: "main", active_only: false })).toContain(
+    "Failed",
+  );
+  expect(issued()[1]).toBe("/ip route print where routing-table=main");
 });
 
 test("route cache uses the v7 fallback only when the v6 command is unsupported", async () => {

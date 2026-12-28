@@ -33,6 +33,15 @@
     "disabled": {
       "type": "boolean"
     },
+    "unset": {
+      "minItems": 1,
+      "maxItems": 6,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["check-gateway", "distance", "pref-src", "scope", "target-scope", "vrf-interface"]
+      }
+    },
     "confirm_target": {
       "description": "Repeat the exact device, destination and operation from the preview.",
       "type": "string"

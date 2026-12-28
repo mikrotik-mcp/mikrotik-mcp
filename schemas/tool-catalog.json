@@ -27400,7 +27400,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Use a fresh .id and dst-address from read_routeros_table on /routing/route. Changes only static IPv4 and IPv6 routes through /ip route or /ipv6 route. Confirm the routing table and management path before changing reachability. Omit confirm_target to preview locally. Set accepts comment and disabled.",
+      "description": "Use a fresh .id and dst-address from read_routeros_table on /routing/route. Changes only static IPv4 and IPv6 routes through /ip route or /ipv6 route. Confirm the routing table and management path before changing reachability. Omit confirm_target to preview locally. Set accepts comment, disabled and unset. Use unset to clear explicit route properties.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -27434,6 +27434,22 @@
           },
           "disabled": {
             "type": "boolean"
+          },
+          "unset": {
+            "minItems": 1,
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "check-gateway",
+                "distance",
+                "pref-src",
+                "scope",
+                "target-scope",
+                "vrf-interface"
+              ]
+            }
           },
           "confirm_target": {
             "description": "Repeat the exact device, destination and operation from the preview.",
@@ -27649,7 +27665,7 @@
             "maximum": 255
           },
           "routing_table": {
-            "description": "Policy-routing table name (RouterOS v7); \"\" clears it",
+            "description": "Policy-routing table name (RouterOS v7). Use \"\" to return to main.",
             "type": "string"
           },
           "routing_mark": {
@@ -27760,17 +27776,33 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Reads IPv4 route entries scoped by routing table (`/ip route print`) — for any `table_name` other than \"main\" adds `where routing-table=<name>`; for the implicit default \"main\" table the routing-table filter is omitted (routes without an explicit table belong to main). Designed for policy-routing setups with multiple tables (e.g. \"main\", \"ISP1\", \"ISP2\"). Filters by `table_name` (default \"main\"), optional `protocol_filter`, and `active_only` (default true, showing only routes currently used for forwarding). For an unfiltered list across all tables use list_routes; for total/active/static counts use get_route_statistics. Returns matching route entries from the specified table.",
+      "description": "Reads IPv4 route entries from one routing table, including an explicit main filter on RouterOS v7. Designed for policy-routing setups with multiple tables (e.g. \"main\", \"ISP1\", \"ISP2\"). Filters by `table_name` (default \"main\"), optional `protocol_filter`, and `active_only` (default true, showing only routes currently used for forwarding). For an unfiltered list across all tables use list_routes; for total/active/static counts use get_route_statistics. Returns matching route entries from the specified table.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "table_name": {
             "default": "main",
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "protocol_filter": {
-            "type": "string"
+            "description": "Match the route source flag. connected and isis are aliases for connect and is-is.",
+            "type": "string",
+            "enum": [
+              "static",
+              "connect",
+              "connected",
+              "rip",
+              "bgp",
+              "ospf",
+              "is-is",
+              "isis",
+              "dhcp",
+              "vpn",
+              "modem",
+              "bgp-mpls-vpn"
+            ]
           },
           "active_only": {
             "default": true,
@@ -27788,17 +27820,20 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Resolves which nexthop RouterOS would use for a given IPv4 destination — answers \"which gateway will this packet take?\" without sending any traffic. Uses a bounded active-route query with routing-mark on v6 and routing-table on v7. For listing all known routes use list_routes; for a named-table view use get_routing_table. Returns the resolved nexthop and interface detail.",
+      "description": "Lists active routes covering an IPv4 destination in one table (default main), without sending traffic. Uses a bounded active-route query with routing-mark on v6 and routing-table on v7. For listing all known routes use list_routes; for a named-table view use get_routing_table. More than one prefix may match. Review the most specific prefix and any equal-cost paths.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "destination": {
-            "type": "string"
+            "type": "string",
+            "format": "ipv4",
+            "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
           },
           "routing_table": {
             "description": "Policy-routing table name (v7) or routing-mark (v6), e.g. \"VPN\"",
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           }
         },
         "required": ["destination"]
@@ -35256,7 +35291,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Update the destination, next hop, routing table, distance and flags on one IPv6 route. Verify management reachability before editing. Confirm a fresh stable .id. Only supplied properties change. Type blackhole drops matching traffic. Use unicast to restore next-hop routing. Clear the comment with unset.",
+      "description": "Update the destination, next hop, routing table, distance and flags on one IPv6 route. Verify management reachability before editing. Confirm a fresh stable .id. Only supplied properties change. Type blackhole drops matching traffic. Use unicast to restore next-hop routing. Clear explicit route properties or the comment with unset.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -35269,11 +35304,19 @@
             "type": "boolean"
           },
           "unset": {
-            "maxItems": 1,
+            "maxItems": 7,
             "type": "array",
             "items": {
               "type": "string",
-              "const": "comment"
+              "enum": [
+                "comment",
+                "check-gateway",
+                "distance",
+                "pref-src",
+                "scope",
+                "target-scope",
+                "vrf-interface"
+              ]
             }
           },
           "type": {

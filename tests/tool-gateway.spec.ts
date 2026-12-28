@@ -181,6 +181,11 @@ describe("find_tools", () => {
       { menu: "/interface/wifi", operation: "edit", field: "configuration.ssid" },
     ],
     [
+      "/routing route unset numbers=*B value-name=distance",
+      "describe_routeros_fields",
+      { menu: "/routing/route", operation: "unset", field: "distance" },
+    ],
+    [
       "/ip pool reset numbers=*1 ranges=192.0.2.1",
       "reset_routeros_properties",
       { menu: "/ip/pool" },

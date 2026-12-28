@@ -339,6 +339,29 @@ test.each([
     expect(command).not.toHaveBeenCalled();
   },
 );
+test("combined route unset describes the guarded static route inputs", async () => {
+  const request = { menu: "/routing/route", operation: "unset" };
+  const result = JSON.parse(z.string().parse(await run("describe_routeros_fields", request)));
+  expect(result.edit).toMatchObject({
+    tool: "change_static_route",
+    selector_key: "route_id",
+    fixed_arguments: { action: "set" },
+    input: expect.stringContaining("dst_address"),
+  });
+  expect(result.fields.map((field: { name: string }) => field.name)).toEqual([
+    "check-gateway",
+    "distance",
+    "pref-src",
+    "scope",
+    "target-scope",
+    "vrf-interface",
+  ]);
+  expect(result.fields.every((field: { input_key: string }) => field.input_key === "unset")).toBe(
+    true,
+  );
+  expect(await run("describe_routeros_fields", { ...request, field: "rpki" })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+});
 test.each(["update_pppoe_server", "remove_pppoe_server"])(
   "%s never writes to ambiguous service names",
   async (name) => {

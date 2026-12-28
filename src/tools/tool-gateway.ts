@@ -331,7 +331,8 @@ export function howToRun(name: string, ctx: Pick<ToolContext, "tools">, query = 
       return invokeCall(name, ctx.tools?.schema(name), {
         menu: parts.slice(0, parts.indexOf("reset")).join("/"),
       });
-    const edit = parts.indexOf("edit");
+    const operation = name === "change_static_route" && parts[3] === "unset" ? "unset" : "edit";
+    const edit = parts.indexOf(operation);
     const describe = "describe_routeros_fields";
     if (edit > 1 && cliToolForQuery(q) === name) {
       const menu = parts.slice(0, edit).join("/");
@@ -341,7 +342,7 @@ export function howToRun(name: string, ctx: Pick<ToolContext, "tools">, query = 
       const field = q.match(/(?:^|\s)value-name=(\S+)/)?.[1];
       return invokeCall(describe, ctx.tools?.schema(describe), {
         menu,
-        operation: "edit",
+        operation,
         ...(field ? { field } : {}),
       });
     }
