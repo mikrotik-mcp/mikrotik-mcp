@@ -33,6 +33,8 @@ export const packetPriority = z.union([
   z.enum(["from-dscp", "from-ingress", "from-dscp-high-3-bits"]),
 ]);
 
+export const packageUpdateChannel = z.enum(["stable", "long-term", "testing", "development"]);
+
 export const checkGateway = z.enum(["none", "arp", "ping", "bfd"]);
 // CHR accepts intermediate values too. Larger literals are clamped, negatives wrap.
 export const bgpRouteLimit = z.int().min(0).max(2147483647);

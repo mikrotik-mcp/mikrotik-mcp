@@ -1,5 +1,6 @@
 import {
   checkGateway,
+  packageUpdateChannel,
   logProtocol,
   logTarget,
   logFormat,
@@ -622,7 +623,13 @@ export const configChoices: Readonly<Record<string, Readonly<Record<string, read
       "syslog-severity": syslogSeverity.options,
       "syslog-time-format": syslogTime.options,
     },
-    "/system/package/update": { "ip-version": ["auto", "ipv4", "ipv6"] },
+    "/system/package/update": {
+      channel: packageUpdateChannel.options,
+      // Allow hardening the package source without offering a validation downgrade.
+      mode: ["https"],
+      "check-certificate": ["yes"],
+      "ip-version": ["auto", "ipv4", "ipv6"],
+    },
     "/system/routerboard/usb": {
       type: ["USB-type-A", "auto", "mini-PCIe"],
       "usb-mode": ["automatic", "force-host"],

@@ -8,9 +8,9 @@
       "type": "boolean"
     },
     "channel": {
-      "description": "Set the update channel before downloading (default: keep current).",
+      "description": "Set the update channel before downloading. Omit to keep the current channel. Development builds are experimental.",
       "type": "string",
-      "enum": ["stable", "long-term", "testing"]
+      "enum": ["stable", "long-term", "testing", "development"]
     }
   }
 }

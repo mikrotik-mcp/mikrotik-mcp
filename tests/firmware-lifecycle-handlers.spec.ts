@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import { z } from "zod";
 import { MikrotikConfigSchema } from "../src/config";
 import type { ToolContext } from "../src/core/context";
 import { getConfig, setConfig } from "../src/core/runtime";
@@ -100,6 +101,26 @@ test("firmware stage sets a channel, downloads, and reports post-download status
     "/system package update set channel=stable",
   );
   expect(command.mock.calls.map(([text]) => text)).toContain("/system package update download");
+});
+
+test("firmware stage rejects failed checks and channel drift before or after download", async () => {
+  const stage = tool("firmware_stage");
+  const schema = z.object(stage.inputSchema!);
+  const input = schema.parse({ channel: "development" });
+  expect(() => schema.parse({ channel: "nightly" })).toThrow();
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("").mockResolvedValueOnce(available);
+  expect(await stage.handler(input as never, ctx)).toContain("channel was not confirmed");
+  expect(command.mock.calls[0]?.[0]).toBe("/system package update set channel=development");
+  command.mockResolvedValueOnce("status: ERROR: cannot resolve");
+  expect(await stage.handler({}, ctx)).toContain("Update check failed");
+  expect(command.mock.calls.some(([cmd]) => cmd.includes(" download"))).toBe(false);
+  command
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce(available.replace("stable", "development"))
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce(available.replace("New version is available", "Downloaded"));
+  expect(await stage.handler(input as never, ctx)).toContain("download was not confirmed");
 });
 
 test("firmware stage aborts after channel or download failure", async () => {

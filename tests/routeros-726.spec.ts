@@ -30,6 +30,22 @@ beforeEach(() => {
   command.mockReset().mockResolvedValue("1");
 });
 
+test("package update VRF is gated before any channel changes", async () => {
+  const menu = "/system/package/update";
+  const set = () =>
+    run("configure_routeros_settings", {
+      menu,
+      confirm_menu: menu,
+      properties: { channel: "stable", vrf: "mgmt" },
+    });
+  version.minor = 25;
+  expect(await set()).toContain("7.26");
+  expect(command).not.toHaveBeenCalled();
+  version.minor = 26;
+  expect(await set()).toContain("accepted");
+  expect(command.mock.calls[0]?.[0]).toBe("/system package update set channel=stable vrf=mgmt");
+});
+
 test.each([
   ["/ip dns static add name=example.org type=NS", "add_dns_static"],
   ["/ip/firewall/filter/add chain=forward", "create_filter_rule"],

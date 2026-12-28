@@ -8,6 +8,7 @@
  * and verify post-upgrade health — leveraging RouterOS's built-in fallback
  * mechanism for automatic reversion on failure.
  */
+import { packageUpdateChannel } from "../core/schema";
 import { checkUpdates, ignoreMissingDescription } from "./_update-check";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
@@ -31,7 +32,7 @@ import { DANGEROUS, READ, WRITE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { listDevices, resolveDeviceName } from "../core/runtime";
 import { invalidateCapabilities } from "../core/capability-cache";
-import { Cmd, isEmpty, looksLikeError, quoted, quoteValue } from "../core/routeros";
+import { Cmd, isEmpty, looksLikeError, quoted } from "../core/routeros";
 import { parseKeyValues, parseRecords } from "../core/routeros-parse";
 import { safe } from "../utils/safe-exec";
 
@@ -142,8 +143,6 @@ async function captureHealthSnapshot(ctx: ToolContext): Promise<HealthSnapshot> 
 
 // ── Tools ───────────────────────────────────────────────────────────────────
 
-const channelEnum = z.enum(["stable", "long-term", "testing"]).describe("RouterOS update channel.");
-
 export const firmwareLifecycleTools: ToolModule = [
   // ── firmware_check ────────────────────────────────────────────────────
   defineTool({
@@ -154,7 +153,7 @@ export const firmwareLifecycleTools: ToolModule = [
       "Discover available RouterOS updates for a single device or the entire fleet. " +
       "Queries the configured update channel, compares installed vs. latest version, " +
       "flags outdated firmware, and assesses upgrade readiness (CPU, memory, version jump). " +
-      "It reads only: it does not change the update channel (set one with `firmware_stage`). " +
+      "It reads only: it does not change the update channel (use configure_routeros_settings on /system/package/update to change it without staging packages). " +
       "Use `firmware_status` for detailed package/routerboard info; " +
       "use `firmware_stage` to download packages after confirming an update is available.",
     inputSchema: {
@@ -242,9 +241,11 @@ export const firmwareLifecycleTools: ToolModule = [
       "verify the download completed.",
     inputSchema: {
       ignore_missing: z.boolean().optional().describe(ignoreMissingDescription),
-      channel: channelEnum
+      channel: packageUpdateChannel
         .optional()
-        .describe("Set the update channel before downloading (default: keep current)."),
+        .describe(
+          "Set the update channel before downloading. Omit to keep the current channel. Development builds are experimental.",
+        ),
     },
     async handler(a, ctx) {
       const device = resolveDeviceName(ctx.device);
@@ -252,14 +253,15 @@ export const firmwareLifecycleTools: ToolModule = [
 
       if (a.channel) {
         const chResult = await executeMikrotikCommand(
-          `/system package update set channel=${quoteValue(a.channel)}`,
+          new Cmd("/system package update set").set("channel", a.channel).build(),
           ctx,
         );
         if (looksLikeError(chResult)) return `Failed to set channel: ${chResult}`;
       }
 
-      // Check for updates first
-      await checkUpdates(ctx);
+      const check = await checkUpdates(ctx);
+      if (looksLikeError(check) || /status:\s*(?:error|failed|unavailable)/i.test(check))
+        return "Error: Update check failed. No packages requested.";
 
       // Read update status
       const updateRaw = await safe("/system package update print", ctx);
@@ -267,6 +269,8 @@ export const firmwareLifecycleTools: ToolModule = [
 
       if (!updateInfo)
         return "Error: No verified update result. Check the update channel and run firmware_check again.";
+      if (a.channel && updateInfo.channel !== a.channel)
+        return "Error: Requested update channel was not confirmed. No packages requested.";
       if (!updateInfo.updateAvailable) {
         return (
           `No update available on '${device}'.\n` +
@@ -293,6 +297,7 @@ export const firmwareLifecycleTools: ToolModule = [
       const postStatus = parseKeyValues(postRaw);
       if (
         !/^downloaded\b/i.test(postStatus.status ?? "") ||
+        postStatus.channel !== updateInfo.channel ||
         postStatus["latest-version"] !== updateInfo.latestVersion
       )
         return "Error: Package download was not confirmed. Inspect firmware_status before installing.";

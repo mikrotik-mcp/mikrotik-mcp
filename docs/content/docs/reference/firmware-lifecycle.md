@@ -14,7 +14,7 @@ description: "Zero-touch RouterOS upgrade pipeline: discover available releases,
 
 **Check Firmware Updates** · Risk: **read**
 
-Discover available RouterOS updates for a single device or the entire fleet. Queries the configured update channel, compares installed vs. latest version, flags outdated firmware, and assesses upgrade readiness (CPU, memory, version jump). It reads only: it does not change the update channel (set one with `firmware_stage`). Use `firmware_status` for detailed package/routerboard info; use `firmware_stage` to download packages after confirming an update is available.
+Discover available RouterOS updates for a single device or the entire fleet. Queries the configured update channel, compares installed vs. latest version, flags outdated firmware, and assesses upgrade readiness (CPU, memory, version jump). It reads only: it does not change the update channel (use configure_routeros_settings on /system/package/update to change it without staging packages). Use `firmware_status` for detailed package/routerboard info; use `firmware_stage` to download packages after confirming an update is available.
 
 | Parameter | Required | Definition                                                                                                   |
 | --------- | -------- | ------------------------------------------------------------------------------------------------------------ |
@@ -27,10 +27,10 @@ Discover available RouterOS updates for a single device or the entire fleet. Que
 
 Download and pre-stage RouterOS update packages on the device WITHOUT installing or rebooting (`/system package update download`). Use after `firmware_check` confirms an update is available. Once staged, use `firmware_upgrade` to install during a maintenance window. The download runs in the background on the device; re-run `firmware_status` to verify the download completed.
 
-| Parameter        | Required | Definition                                                                                                                       |
-| ---------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `ignore_missing` | No       | Upgrade the main RouterOS package even when extra packages are missing. Review package compatibility first. `{"type":"boolean"}` |
-| `channel`        | No       | Set the update channel before downloading (default: keep current). `{"type":"string","enum":["stable","long-term","testing"]}`   |
+| Parameter        | Required | Definition                                                                                                                                                                                  |
+| ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ignore_missing` | No       | Upgrade the main RouterOS package even when extra packages are missing. Review package compatibility first. `{"type":"boolean"}`                                                            |
+| `channel`        | No       | Set the update channel before downloading. Omit to keep the current channel. Development builds are experimental. `{"type":"string","enum":["stable","long-term","testing","development"]}` |
 
 ## firmware_upgrade
 

@@ -63,7 +63,7 @@ export const globalSetFields: FieldMap = {
     switches: "single-process",
   },
   "/ip/cloud/back-to-home-file/settings": { values: "prefer-relay-code" },
-  "/system/package/update": { values: "vrf ip-version" },
+  "/system/package/update": { values: "channel mode check-certificate ip-version vrf" },
   "/interface/wireless/sniffer": {
     values: "channel-time memory-limit",
     switches: "receive-errors",

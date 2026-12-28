@@ -926,6 +926,31 @@ test("shared add and edit menus expose unset only when editing", async () => {
   expect(command).not.toHaveBeenCalled();
 });
 
+test("package update settings select a channel without staging or downgrading transport", async () => {
+  const menu = "/system/package/update";
+  const set = (properties: Record<string, unknown>) =>
+    run("configure_routeros_settings", { menu, confirm_menu: menu, properties });
+  for (const properties of [
+    { mode: "http" },
+    { "check-certificate": "no" },
+    { "check-certificate": "yes-without-crl" },
+    { channel: "nightly" },
+  ] as const)
+    expect(await set(properties)).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("");
+  expect(
+    await set({
+      channel: "development",
+      mode: "https",
+      "check-certificate": "yes",
+      "ip-version": "auto",
+    }),
+  ).toContain("accepted");
+  expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([
+    "/system package update set channel=development mode=https check-certificate=yes ip-version=auto",
+  ]);
+});
 test("generic add, edit and singleton writes enforce the choices shown by discovery", async () => {
   for (const [menu, fields] of Object.entries(configChoices)) {
     for (const [key, choices] of Object.entries(fields)) {

@@ -366,6 +366,11 @@ async function applyFields(
     } else
       return "Error: Property is unavailable for this menu. Omit properties to inspect accepted fields.";
   }
+  if (menu === "/system/package/update" && changes.vrf !== undefined) {
+    const version = await routerOSVersion(ctx.device);
+    if (version && (version.major < 7 || (version.major === 7 && version.minor < 26)))
+      return "Error: Package update VRF requires RouterOS 7.26 or later.";
+  }
   if (menu === "/interface/sstp-client" && typeof changes["tls-version"] === "string")
     return tlsVersionError(ctx, changes["tls-version"], "vpn");
   if (menu.startsWith("/interface/wifi/") || menu === "/cmr/wifi/radio")
