@@ -107,6 +107,14 @@ Use only values assigned to this unit by the operator. Supply `equipment-id`, `v
 
 The [Netinstall package](https://manual.mikrotik.com/docs/getting-started/installation-and-upgrade/netinstall/netinstall-package/) populates `/tool/netinstall/devices` from client BOOTP requests. Use `read_routeros_table` to check observed clients. On CHR 7.26rc4, console inspection listed `devices add copy-from`, but adding an empty record or copying a nonexistent ID failed. A standard iPXE boot did not populate this list. No copy of a real RouterBOOT client has been verified. For an offline server specify a package version and check the rule's `invalid` flag. An unavailable update channel can invalidate the rule.
 
+## User Manager accounting and active logins
+
+Use `list_user_manager_sessions` with `show_ids=true` to see the stable row IDs. Keep `acct_session_id` as text so that leading zeros survive. A row can contain several RADIUS messages. For example, `status_filter="stop"` finds a session that received both start and stop messages. The `status` filter on `read_routeros_table` for `/user-manager/session` uses the same membership test. Select `ended_only` or `active_only` individually.
+
+Use `copy_user_manager_session` only when you intend to duplicate a historical accounting record. **The duplicate includes usage counters and can inflate reports.** It does not reconnect the user. Match `copy_from` to the stable row ID, provide `expected_user` and `expected_acct_session_id`, supply an audit `reason`, and explicitly confirm with `confirm_duplicate_accounting=true`. The tool requires a single inactive match with an end time. If verification fails, inspect both IDs before any retry.
+
+For the current router management sessions, use `get_active_users` with `detail=true` to include group, RADIUS and RoMON information. For 802.1X sessions, select `username` and `auth-info` explicitly in `read_routeros_table` on `/interface/dot1x/server/active`. The default projection omits these fields.
+
 ## OSPF and IS-IS neighbors
 
 Use `diagnose_ospf_adjacency` with `instance` to select one OSPF process on both devices. Set `instance_a` and `instance_b` when their local names differ. The tool resolves the area name on each interface through the local area table and compares `area-id` and `instance-id`. It leaves ambiguous links unresolved. On a shared network, two routers that are neither DR nor BDR can stay in 2-Way.

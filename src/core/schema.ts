@@ -146,6 +146,7 @@ export const bridgePortPriority = z.enum([
   "0xe0",
   "0xf0",
 ]);
+export const accountingStatus = z.enum(["start", "stop", "interim", "close-acked", "expired"]);
 export const radiusProtocol = z.enum(["udp", "radsec"]);
 
 export const logCount = z.number().int().min(1).max(65535);

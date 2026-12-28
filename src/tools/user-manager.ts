@@ -1,6 +1,6 @@
 import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { routerOSVersion } from "../core/routeros-v6";
-import { rowOperation } from "./_row-operation";
+import { rowId, rowOperation } from "./_row-operation";
 import {
   DANGEROUS,
   WRITE_IDEMPOTENT,
@@ -18,7 +18,7 @@ import {
  * `user-manager` package may not be installed; read tools detect that via
  * `commandUnsupported` and return a friendly message instead of a raw error.
  */
-import { portNumber, radiusProtocol, unsetProperties } from "../core/schema";
+import { accountingStatus, portNumber, radiusProtocol, unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
@@ -35,6 +35,10 @@ import { provisionUserManagerRouter } from "./user-manager-nas";
 
 const NOT_AVAILABLE = "User Manager is not available on this device (package not installed).";
 
+const accountingId = z
+  .string()
+  .min(1)
+  .describe("Exact acct-session-id as text, including leading zeros.");
 const sessionLimit = z.union([z.number().int().min(1).max(4294967295), z.literal("unlimited")]);
 const profileLimit = z.union([
   sessionLimit,
@@ -897,7 +901,7 @@ const userManagerToolsDefs: ToolModule = [
     description:
       "Returns User Manager RADIUS accounting session records (`/user-manager session print`) — the" +
       " log of authentication and accounting events for users connecting through registered RADIUS" +
-      " clients. Optionally filter by partial `user_filter` or restrict to currently active sessions" +
+      " clients. Optionally filter by user_filter, exact_user, acct_session_id or one received status. Use show_ids for stable row IDs and ended_only for completed records. Restrict to active sessions" +
       " with `active_only=true`. Returns session data including bytes transferred, uptime, and" +
       " status. For the user accounts themselves use list_user_manager_users; for registered RADIUS" +
       " clients use list_user_manager_routers.",
@@ -908,6 +912,15 @@ const userManagerToolsDefs: ToolModule = [
         .min(1)
         .optional()
         .describe("Exact account for before/after session checks, without regex matching"),
+      acct_session_id: accountingId.optional(),
+      status_filter: accountingStatus
+        .optional()
+        .describe("Require this accounting status among the received messages."),
+      ended_only: z.boolean().default(false).describe("Only inactive sessions with an end time."),
+      show_ids: z
+        .boolean()
+        .default(false)
+        .describe("Show stable .id values instead of console row numbers."),
       active_only: z.boolean().default(false).describe("Only show currently active sessions"),
     },
     async handler(a, ctx) {
@@ -915,16 +928,68 @@ const userManagerToolsDefs: ToolModule = [
       const filters: string[] = [];
       if (a.user_filter) filters.push(`user~${quoted(a.user_filter)}`);
       if (a.exact_user) filters.push(`user=${quoted(a.exact_user)}`);
+      if (a.active_only && a.ended_only) return "Error: Choose either active_only or ended_only.";
+      if (a.acct_session_id) filters.push(`acct-session-id=${quoted(a.acct_session_id)}`);
+      if (a.status_filter) filters.push(`(${quoted(a.status_filter)} in status)`);
       if (a.active_only) filters.push("active=yes");
+      if (a.ended_only) filters.push("!active and ended");
 
       const result = await executeMikrotikCommand(
-        `/user-manager session print${whereClause(filters)}`,
+        new Cmd("/user-manager session print")
+          .raw(a.show_ids ? "show-ids" : "")
+          .raw(filters.length ? `where ${filters.join(" and ")}` : "")
+          .build(),
         ctx,
       );
       if (commandUnsupported(result)) return NOT_AVAILABLE;
       return isEmpty(result)
         ? "No User Manager sessions found matching the criteria."
         : `USER MANAGER SESSIONS:\n\n${result}`;
+    },
+  }),
+  defineTool({
+    name: "copy_user_manager_session",
+    title: "Copy a Closed User Manager Accounting Record",
+    annotations: DANGEROUS,
+    description:
+      "Duplicate one ended /user-manager session record with add copy-from. This also duplicates usage counters and can inflate accounting reports. Use only for an intentional historical duplicate. It does not reconnect a user. Inspect list_user_manager_sessions with show_ids first. A matching active or duplicate record blocks the copy.",
+    inputSchema: {
+      copy_from: rowId,
+      expected_user: z.string().min(1).describe("Exact user on the source record."),
+      expected_acct_session_id: accountingId,
+      confirm_duplicate_accounting: z
+        .boolean()
+        .describe("Confirm that duplicate usage may be counted in reports."),
+    },
+    async handler(a, ctx) {
+      if (!a.confirm_duplicate_accounting)
+        return "Error: Confirm duplication of the accounting record and its usage counters.";
+      const path = "/user-manager session";
+      const identity = `user=${quoted(a.expected_user)} and acct-session-id=${quoted(a.expected_acct_session_id)}`;
+      const matches = new Cmd(`${path} find where`).raw(identity).build();
+      const ended = (id: string) =>
+        new Cmd(`${path} find where`)
+          .set(".id", id)
+          .raw(`and !active and ended and ${identity}`)
+          .build();
+      const add = new Cmd(`${path} add`).set("copy-from", a.copy_from).build();
+      // Keep the stale-row and duplicate checks on the router with the write.
+      const cmd = `:if (([:len [${matches}]]=1) and ([:len [${ended(a.copy_from)}]]=1)) do={:put [${add}]} else={:put "changed"}`;
+      const result = (await executeMikrotikCommand(cmd, ctx).catch(() => "")).trim();
+      if (commandUnsupported(result)) return NOT_AVAILABLE;
+      if (result === "changed")
+        return "Error: No copy made. Expected one matching ended session with no duplicates.";
+      const unverified =
+        "Error: Copy unconfirmed. Inspect list_user_manager_sessions with show_ids before retrying.";
+      if (!rowId.safeParse(result).success || result.toUpperCase() === a.copy_from.toUpperCase())
+        return unverified;
+      const verified = await executeMikrotikCommand(
+        `:put (([:len [${matches}]]=2) and ([:len [${ended(a.copy_from)}]]=1) and ([:len [${ended(result)}]]=1))`,
+        ctx,
+      ).catch(() => "");
+      return verified.trim() === "true"
+        ? `Copied and verified ended accounting record ${a.copy_from} as ${result}. Reports may count its usage twice.`
+        : unverified;
     },
   }),
   defineTool({

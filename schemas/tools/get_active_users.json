@@ -2,5 +2,47 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "get_active_users",
   "type": "object",
-  "properties": {}
+  "properties": {
+    "name": {
+      "description": "Exact logged-in account name.",
+      "type": "string",
+      "minLength": 1
+    },
+    "group": {
+      "description": "Exact user group.",
+      "type": "string",
+      "minLength": 1
+    },
+    "address": {
+      "description": "Exact source IP or MAC address.",
+      "type": "string",
+      "minLength": 1
+    },
+    "via": {
+      "type": "string",
+      "enum": [
+        "unknown",
+        "winbox",
+        "console",
+        "telnet",
+        "ftp",
+        "web",
+        "ssh",
+        "mac-telnet",
+        "bandwidth-test",
+        "api",
+        "romon",
+        "rest-api"
+      ]
+    },
+    "radius": {
+      "description": "Select RADIUS logins or local logins.",
+      "type": "boolean"
+    },
+    "detail": {
+      "default": false,
+      "description": "Include group, radius and by-romon in each row.",
+      "type": "boolean"
+    }
+  }
 }

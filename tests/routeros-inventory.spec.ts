@@ -321,3 +321,23 @@ test("raw health output cannot be filtered, grouped or ordered on the router", a
     expect(await run({ menu: "/container", ...input })).toContain("healthy or unhealthy");
   expect(command).not.toHaveBeenCalled();
 });
+
+test("User Manager selects each received status without losing accounting ID zeros", async () => {
+  const menu = "/user-manager/session";
+  command.mockResolvedValueOnce('{"total":1,"ids":["*1"]}');
+  await run({
+    menu,
+    ids_only: true,
+    filters: [
+      { field: "status", value: "stop" },
+      { field: "acct-session-id", value: "00000086" },
+    ],
+  });
+  expect(command.mock.calls[0]?.[0]).toContain(
+    'where ("stop" in status) and acct-session-id="00000086"',
+  );
+  expect(
+    await run({ menu, ids_only: true, filters: [{ field: "status", value: "bogus" }] }),
+  ).toContain("Error:");
+  expect(command).toHaveBeenCalledTimes(1);
+});

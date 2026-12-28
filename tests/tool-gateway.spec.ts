@@ -261,6 +261,18 @@ describe("find_tools", () => {
       { menu: "/ip/hotspot", ids_only: true, filters: [{ field: "HTTPS", value: false }] },
     ],
     [
+      "/user-manager session get *F active",
+      { menu: "/user-manager/session", id: "*F", value_name: "active" },
+    ],
+    [
+      "/user-manager session get *1 acct-session-id",
+      { menu: "/user-manager/session", id: "*1", value_name: "acct-session-id" },
+    ],
+    [
+      "/interface dot1x server active get *4 auth-info",
+      { menu: "/interface/dot1x/server/active", id: "*4", value_name: "auth-info" },
+    ],
+    [
       "/file get number=**ABcd value-name=name as-string",
       { menu: "/file", id: "**ABcd", value_name: "name", as_string: true },
     ],

@@ -462,6 +462,7 @@
         "/user-manager",
         "/user/aaa",
         "/task",
+        "/user-manager/session",
         "/user-manager/user-profile",
         "/certificate/crl",
         "/ip/ipsec/key/psk",

@@ -28,6 +28,7 @@ description: "Built-in RADIUS server: users, profiles, routers (NAS), limitation
 - [List User Manager Limitation Templates](#list_user_manager_limitations)
 - [Remove User Manager Limitation Template](#remove_user_manager_limitation)
 - [List User Manager Accounting Sessions](#list_user_manager_sessions)
+- [Copy a Closed User Manager Accounting Record](#copy_user_manager_session)
 - [List User Manager Profile Limitations](#list_user_manager_profile_limitations)
 - [Link a User Manager Limitation to a Profile](#add_user_manager_profile_limitation)
 - [Back up the User Manager database](#save_user_manager_database)
@@ -326,13 +327,31 @@ Permanently deletes a User Manager limitation template (`/user-manager limitatio
 
 **List User Manager Accounting Sessions** · Risk: **read**
 
-Returns User Manager RADIUS accounting session records (`/user-manager session print`) — the log of authentication and accounting events for users connecting through registered RADIUS clients. Optionally filter by partial `user_filter` or restrict to currently active sessions with `active_only=true`. Returns session data including bytes transferred, uptime, and status. For the user accounts themselves use list_user_manager_users; for registered RADIUS clients use list_user_manager_routers.
+Returns User Manager RADIUS accounting session records (`/user-manager session print`) — the log of authentication and accounting events for users connecting through registered RADIUS clients. Optionally filter by user_filter, exact_user, acct_session_id or one received status. Use show_ids for stable row IDs and ended_only for completed records. Restrict to active sessions with `active_only=true`. Returns session data including bytes transferred, uptime, and status. For the user accounts themselves use list_user_manager_users; for registered RADIUS clients use list_user_manager_routers.
 
-| Parameter     | Required | Definition                                                                                              |
-| ------------- | -------- | ------------------------------------------------------------------------------------------------------- |
-| `user_filter` | No       | Partial user match `{"type":"string"}`                                                                  |
-| `exact_user`  | No       | Exact account for before/after session checks, without regex matching `{"type":"string","minLength":1}` |
-| `active_only` | No       | Only show currently active sessions `{"default":false,"type":"boolean"}`                                |
+| Parameter         | Required | Definition                                                                                                                                |
+| ----------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `user_filter`     | No       | Partial user match `{"type":"string"}`                                                                                                    |
+| `exact_user`      | No       | Exact account for before/after session checks, without regex matching `{"type":"string","minLength":1}`                                   |
+| `acct_session_id` | No       | Exact acct-session-id as text, including leading zeros. `{"type":"string","minLength":1}`                                                 |
+| `status_filter`   | No       | Require this accounting status among the received messages. `{"type":"string","enum":["start","stop","interim","close-acked","expired"]}` |
+| `ended_only`      | No       | Only inactive sessions with an end time. `{"default":false,"type":"boolean"}`                                                             |
+| `show_ids`        | No       | Show stable .id values instead of console row numbers. `{"default":false,"type":"boolean"}`                                               |
+| `active_only`     | No       | Only show currently active sessions `{"default":false,"type":"boolean"}`                                                                  |
+
+## copy_user_manager_session
+
+**Copy a Closed User Manager Accounting Record** · Risk: **dangerous**
+
+Duplicate one ended /user-manager session record with add copy-from. This also duplicates usage counters and can inflate accounting reports. Use only for an intentional historical duplicate. It does not reconnect a user. Inspect list_user_manager_sessions with show_ids first. A matching active or duplicate record blocks the copy.
+
+| Parameter                      | Required | Definition                                                                                                                                                                        |
+| ------------------------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`                    | Yes      | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                 |
+| `expected_user`                | Yes      | Exact user on the source record. `{"type":"string","minLength":1}`                                                                                                                |
+| `expected_acct_session_id`     | Yes      | Exact acct-session-id as text, including leading zeros. `{"type":"string","minLength":1}`                                                                                         |
+| `confirm_duplicate_accounting` | Yes      | Confirm that duplicate usage may be counted in reports. `{"type":"boolean"}`                                                                                                      |
+| `reason`                       | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## list_user_manager_profile_limitations
 

@@ -573,11 +573,52 @@ export const userTools: ToolModule = [
     annotations: READ,
     description:
       "List currently logged-in user sessions (`/user active print`), showing who is connected right now via SSH, Winbox, web, telnet, or API, with source address and session start time. " +
-      "For the full account list use `list_users`. To forcibly end a session use `disconnect_user` with the `.id` from this output.",
-    async handler(_a, ctx) {
+      "Filter by exact name, group, address, via or radius. Set detail to include group, RADIUS status and RoMON origin. For the full account list use `list_users`. To forcibly end a session use `disconnect_user` with the `.id` from this output.",
+    inputSchema: {
+      name: z.string().min(1).optional().describe("Exact logged-in account name."),
+      group: z.string().min(1).optional().describe("Exact user group."),
+      address: z.string().min(1).optional().describe("Exact source IP or MAC address."),
+      via: z
+        .enum([
+          "unknown",
+          "winbox",
+          "console",
+          "telnet",
+          "ftp",
+          "web",
+          "ssh",
+          "mac-telnet",
+          "bandwidth-test",
+          "api",
+          "romon",
+          "rest-api",
+        ])
+        .optional(),
+      radius: z.boolean().optional().describe("Select RADIUS logins or local logins."),
+      detail: z
+        .boolean()
+        .default(false)
+        .describe("Include group, radius and by-romon in each row."),
+    },
+    async handler(a, ctx) {
       ctx.info("Getting active users");
+      // RouterOS omits group from the default as-value response.
+      const cmd = new Cmd("/user active print as-value").raw(
+        a.detail ? "proplist=name,address,via,when,group,radius,by-romon" : "",
+      );
+      if (a.name || a.group || a.address || a.via || a.radius !== undefined)
+        cmd
+          .raw("where")
+          .opt("name", a.name)
+          .opt("group", a.group)
+          .opt("address", a.address)
+          .opt("via", a.via)
+          .bool("radius", a.radius);
+      const extra = a.detail
+        ? ' . " group=" . ($row->"group") . " radius=" . ($row->"radius") . " by-romon=" . ($row->"by-romon")'
+        : "";
       const result = await executeMikrotikCommand(
-        `:foreach row in=[/user active print as-value] do={:put (".id=" . ($row->".id") . " name=" . ($row->"name") . " address=" . ($row->"address") . " via=" . ($row->"via") . " when=" . ($row->"when"))}`,
+        `:foreach row in=[${cmd.build()}] do={:put (".id=" . ($row->".id") . " name=" . ($row->"name") . " address=" . ($row->"address") . " via=" . ($row->"via") . " when=" . ($row->"when")${extra})}`,
         ctx,
       );
       if (isEmpty(result)) return "No active users found.";

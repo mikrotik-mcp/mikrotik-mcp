@@ -97,7 +97,7 @@
       ]
     },
     "filters": {
-      "description": "Public conditions joined by AND before pagination. Use a string for field=value, true for the bare field or false for !field. A missing flag can match !field but not field=no.",
+      "description": "Public conditions joined by AND before pagination. For /user-manager/session, a status string matches one received message (start, stop, interim, close-acked or expired). Otherwise use a string for field=value, true for the bare field or false for !field. A missing flag can match !field but not field=no.",
       "minItems": 1,
       "maxItems": 8,
       "type": "array",

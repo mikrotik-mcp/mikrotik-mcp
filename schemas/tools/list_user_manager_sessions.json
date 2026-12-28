@@ -12,6 +12,26 @@
       "type": "string",
       "minLength": 1
     },
+    "acct_session_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Exact acct-session-id as text, including leading zeros."
+    },
+    "status_filter": {
+      "description": "Require this accounting status among the received messages.",
+      "type": "string",
+      "enum": ["start", "stop", "interim", "close-acked", "expired"]
+    },
+    "ended_only": {
+      "default": false,
+      "description": "Only inactive sessions with an end time.",
+      "type": "boolean"
+    },
+    "show_ids": {
+      "default": false,
+      "description": "Show stable .id values instead of console row numbers.",
+      "type": "boolean"
+    },
     "active_only": {
       "default": false,
       "description": "Only show currently active sessions",

@@ -9,6 +9,7 @@ import {
   legacyRows,
 } from "../core/routeros-v6";
 import { z } from "zod";
+import { accountingStatus } from "../core/schema";
 import { Cmd, looksLikeError, quoted } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { READ, defineTool } from "../core/registry";
@@ -244,7 +245,7 @@ const inventoryInput = {
     .max(8)
     .optional()
     .describe(
-      "Public conditions joined by AND before pagination. Use a string for field=value, true for the bare field or false for !field. A missing flag can match !field but not field=no.",
+      "Public conditions joined by AND before pagination. For /user-manager/session, a status string matches one received message (start, stop, interim, close-acked or expired). Otherwise use a string for field=value, true for the bare field or false for !field. A missing flag can match !field but not field=no.",
     ),
   order_by: z
     .string()
@@ -518,10 +519,23 @@ export const inventoryTools: ToolModule = [
         return "Error: Select public fields of this menu. Sort by up to three fields, selected on the page or public for table sorting.";
       const columns = [...new Set(selected.map(column))];
       const fields = columns.join(",");
+      const session = a.menu === "/user-manager/session";
+      if (
+        session &&
+        a.filters?.some(
+          ({ field, value }) =>
+            field === "status" &&
+            typeof value === "string" &&
+            !accountingStatus.safeParse(value).success,
+        )
+      )
+        return "Error: Select one User Manager accounting status per filter.";
       const conditions = (a.filters ?? []).map(({ field, value }) =>
         typeof value === "boolean"
           ? new Cmd("").switch(column(field), value).build().trim()
-          : `${column(field)}=${quoted(value)}`,
+          : session && field === "status"
+            ? `(${quoted(value)} in status)`
+            : `${column(field)}=${quoted(value)}`,
       );
       // Resolve the scope before paging so counts, IDs, sorting and rows agree.
       if (a.entry_type && a.entry_type !== "all")

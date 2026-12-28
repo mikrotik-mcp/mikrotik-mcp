@@ -2966,6 +2966,15 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & DedicatedCr
       values:
         "attributes caller-id comment copy-from disabled group name otp-secret password shared-users",
     },
+    "/user-manager/session": {
+      values: "copy-from",
+      requiredInputs: [
+        "copy_from",
+        "expected_user",
+        "expected_acct_session_id",
+        "confirm_duplicate_accounting",
+      ],
+    },
     "/user-manager/user-profile": { values: "copy-from profile user" },
     "/system/logging": { values: "action comment copy-from disabled prefix regex topics" },
     "/system/logging/action": {

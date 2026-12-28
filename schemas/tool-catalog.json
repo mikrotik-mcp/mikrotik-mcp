@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.21.2",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1504,
+  "toolCount": 1505,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -8679,7 +8679,7 @@
             ]
           },
           "filters": {
-            "description": "Public conditions joined by AND before pagination. Use a string for field=value, true for the bare field or false for !field. A missing flag can match !field but not field=no.",
+            "description": "Public conditions joined by AND before pagination. For /user-manager/session, a status string matches one received message (start, stop, interim, close-acked or expired). Otherwise use a string for field=value, true for the bare field or false for !field. A missing flag can match !field but not field=no.",
             "minItems": 1,
             "maxItems": 8,
             "type": "array",
@@ -15062,6 +15062,7 @@
               "/user-manager",
               "/user/aaa",
               "/task",
+              "/user-manager/session",
               "/user-manager/user-profile",
               "/certificate/crl",
               "/ip/ipsec/key/psk",
@@ -59562,7 +59563,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Returns User Manager RADIUS accounting session records (`/user-manager session print`) — the log of authentication and accounting events for users connecting through registered RADIUS clients. Optionally filter by partial `user_filter` or restrict to currently active sessions with `active_only=true`. Returns session data including bytes transferred, uptime, and status. For the user accounts themselves use list_user_manager_users; for registered RADIUS clients use list_user_manager_routers.",
+      "description": "Returns User Manager RADIUS accounting session records (`/user-manager session print`) — the log of authentication and accounting events for users connecting through registered RADIUS clients. Optionally filter by user_filter, exact_user, acct_session_id or one received status. Use show_ids for stable row IDs and ended_only for completed records. Restrict to active sessions with `active_only=true`. Returns session data including bytes transferred, uptime, and status. For the user accounts themselves use list_user_manager_users; for registered RADIUS clients use list_user_manager_routers.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -59576,12 +59577,78 @@
             "type": "string",
             "minLength": 1
           },
+          "acct_session_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Exact acct-session-id as text, including leading zeros."
+          },
+          "status_filter": {
+            "description": "Require this accounting status among the received messages.",
+            "type": "string",
+            "enum": ["start", "stop", "interim", "close-acked", "expired"]
+          },
+          "ended_only": {
+            "default": false,
+            "description": "Only inactive sessions with an end time.",
+            "type": "boolean"
+          },
+          "show_ids": {
+            "default": false,
+            "description": "Show stable .id values instead of console row numbers.",
+            "type": "boolean"
+          },
           "active_only": {
             "default": false,
             "description": "Only show currently active sessions",
             "type": "boolean"
           }
         }
+      }
+    },
+    {
+      "name": "copy_user_manager_session",
+      "title": "Copy a Closed User Manager Accounting Record",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Duplicate one ended /user-manager session record with add copy-from. This also duplicates usage counters and can inflate accounting reports. Use only for an intentional historical duplicate. It does not reconnect a user. Inspect list_user_manager_sessions with show_ids first. A matching active or duplicate record blocks the copy.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "copy_from": {
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
+          },
+          "expected_user": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Exact user on the source record."
+          },
+          "expected_acct_session_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Exact acct-session-id as text, including leading zeros."
+          },
+          "confirm_duplicate_accounting": {
+            "type": "boolean",
+            "description": "Confirm that duplicate usage may be counted in reports."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+          }
+        },
+        "required": [
+          "copy_from",
+          "expected_user",
+          "expected_acct_session_id",
+          "confirm_duplicate_accounting",
+          "reason"
+        ]
       }
     },
     {
@@ -71884,11 +71951,53 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "List currently logged-in user sessions (`/user active print`), showing who is connected right now via SSH, Winbox, web, telnet, or API, with source address and session start time. For the full account list use `list_users`. To forcibly end a session use `disconnect_user` with the `.id` from this output.",
+      "description": "List currently logged-in user sessions (`/user active print`), showing who is connected right now via SSH, Winbox, web, telnet, or API, with source address and session start time. Filter by exact name, group, address, via or radius. Set detail to include group, RADIUS status and RoMON origin. For the full account list use `list_users`. To forcibly end a session use `disconnect_user` with the `.id` from this output.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
-        "properties": {}
+        "properties": {
+          "name": {
+            "description": "Exact logged-in account name.",
+            "type": "string",
+            "minLength": 1
+          },
+          "group": {
+            "description": "Exact user group.",
+            "type": "string",
+            "minLength": 1
+          },
+          "address": {
+            "description": "Exact source IP or MAC address.",
+            "type": "string",
+            "minLength": 1
+          },
+          "via": {
+            "type": "string",
+            "enum": [
+              "unknown",
+              "winbox",
+              "console",
+              "telnet",
+              "ftp",
+              "web",
+              "ssh",
+              "mac-telnet",
+              "bandwidth-test",
+              "api",
+              "romon",
+              "rest-api"
+            ]
+          },
+          "radius": {
+            "description": "Select RADIUS logins or local logins.",
+            "type": "boolean"
+          },
+          "detail": {
+            "default": false,
+            "description": "Include group, radius and by-romon in each row.",
+            "type": "boolean"
+          }
+        }
       }
     },
     {

@@ -2140,6 +2140,7 @@
         "list_user_manager_limitations",
         "remove_user_manager_limitation",
         "list_user_manager_sessions",
+        "copy_user_manager_session",
         "list_user_manager_profile_limitations",
         "add_user_manager_profile_limitation",
         "save_user_manager_database",
@@ -12790,6 +12791,16 @@
         "visibility": ["model", "app"],
         "automatic": true
       }
+    },
+    {
+      "name": "copy_user_manager_session",
+      "module": "user-manager",
+      "group": "AAA",
+      "noDevice": false,
+      "requires": {
+        "packages": ["user-manager"]
+      },
+      "ui": null
     },
     {
       "name": "list_user_manager_profile_limitations",

@@ -129,3 +129,67 @@ test("scoped sessions bracket a single guarded unassignment", async () => {
   ]);
   expect(cmds[3]).not.toContain("/user-manager profile remove");
 });
+
+const sessionTool = (name: string, args: Record<string, unknown>) =>
+  userManagerTools.find((tool) => tool.name === name)!.handler(args as never, ctx);
+
+test("filters accounting records by exact string ID and membership in the multi-value status", async () => {
+  run.mockResolvedValueOnce("*F user=ops acct-session-id=00000086");
+  const opts = {
+    acct_session_id: "00000086",
+    status_filter: "stop",
+    ended_only: true,
+    show_ids: true,
+  };
+  expect(await sessionTool("list_user_manager_sessions", opts)).toContain("*F");
+  expect(run.mock.calls[0]?.[0]).toBe(
+    '/user-manager session print show-ids where acct-session-id="00000086" and ("stop" in status) and !active and ended',
+  );
+  expect(await sessionTool("list_user_manager_sessions", { ...opts, active_only: true })).toContain(
+    "Error:",
+  );
+  expect(run).toHaveBeenCalledTimes(1);
+});
+
+const sessionCopy = {
+  copy_from: "*1",
+  expected_user: "ops",
+  expected_acct_session_id: "00000086",
+  confirm_duplicate_accounting: true,
+};
+test("copies only a single ended accounting record with explicit approval and verifies both IDs", async () => {
+  const copy = (opts = {}) => sessionTool("copy_user_manager_session", { ...sessionCopy, ...opts });
+  expect(await copy({ confirm_duplicate_accounting: false })).toContain("Confirm");
+  expect(run).not.toHaveBeenCalled();
+  run.mockResolvedValueOnce("changed").mockResolvedValueOnce("*D").mockResolvedValueOnce("true");
+  expect(await copy()).toContain("No copy made");
+  expect(await copy()).toContain("as *D");
+  const [guard, write, check] = run.mock.calls.map(([cmd]) => cmd);
+  expect(guard).toBe(write);
+  expect(write).toContain(
+    '[:len [/user-manager session find where user="ops" and acct-session-id="00000086"]]=1',
+  );
+  expect(write).toContain('.id=*1 and !active and ended and user="ops"');
+  expect(write).toContain("do={:put [/user-manager session add copy-from=*1]}");
+  expect(check).toContain(".id=*1 and !active and ended");
+  expect(check).toContain(".id=*D and !active and ended");
+  expect(check).not.toContain(" add ");
+});
+
+test.each(["*1", "bad", "*F"])(
+  "never retries an uncertain accounting copy (%s)",
+  async (response) => {
+    run.mockResolvedValueOnce(response).mockResolvedValueOnce("false");
+    expect(
+      await sessionTool("copy_user_manager_session", {
+        ...sessionCopy,
+        expected_user: 'a"b',
+        expected_acct_session_id: "a\nb",
+      }),
+    ).toContain("unconfirmed");
+    expect(run.mock.calls.filter(([cmd]) => cmd.includes(" add "))).toHaveLength(1);
+    expect(run.mock.calls[0]?.[0]).toContain(
+      `user=${quoteValue('a"b')} and acct-session-id=${quoteValue("a\nb")}`,
+    );
+  },
+);
