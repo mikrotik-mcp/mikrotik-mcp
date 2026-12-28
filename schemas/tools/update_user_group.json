@@ -10,9 +10,51 @@
       "type": "string"
     },
     "policy": {
+      "description": "Changes only. Prefix with ! to revoke. Unlisted rights stay unchanged. dude and tikapp are legacy names.",
+      "minItems": 1,
       "type": "array",
       "items": {
-        "type": "string"
+        "type": "string",
+        "enum": [
+          "local",
+          "!local",
+          "telnet",
+          "!telnet",
+          "ssh",
+          "!ssh",
+          "ftp",
+          "!ftp",
+          "reboot",
+          "!reboot",
+          "read",
+          "!read",
+          "write",
+          "!write",
+          "policy",
+          "!policy",
+          "test",
+          "!test",
+          "winbox",
+          "!winbox",
+          "password",
+          "!password",
+          "web",
+          "!web",
+          "sniff",
+          "!sniff",
+          "sensitive",
+          "!sensitive",
+          "api",
+          "!api",
+          "romon",
+          "!romon",
+          "rest-api",
+          "!rest-api",
+          "dude",
+          "!dude",
+          "tikapp",
+          "!tikapp"
+        ]
       }
     },
     "skin": {

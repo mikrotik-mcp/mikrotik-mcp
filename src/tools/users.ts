@@ -13,7 +13,8 @@ import { rowId } from "./_row-operation";
 import type { ToolContext } from "../core/context";
 import { parseItemId } from "./_resolve-rule-id";
 import { getDevice } from "../core/runtime";
-import { routerOSDurationSeconds } from "../core/routeros-time";
+import { routerOSDurationNanos } from "../core/routeros-time";
+import { isRouterOS725OrLater } from "../core/routeros-v6";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
@@ -37,10 +38,24 @@ const VALID_POLICIES = [
   "sensitive",
   "api",
   "romon",
-  "dude",
-  "tikapp",
   "rest-api",
 ];
+const legacyPolicies = ["dude", "tikapp"];
+const policies = z.array(
+  z.enum([...VALID_POLICIES, ...legacyPolicies].flatMap((p) => [p, `!${p}`])),
+);
+async function policyError(entries: string[], ctx: ToolContext) {
+  const values = new Set(entries);
+  for (const p of values) {
+    const name = p.replace(/^!/, "");
+    if (!VALID_POLICIES.includes(name) && !legacyPolicies.includes(name))
+      return "Invalid policy. Select a supported group permission.";
+    if (values.has(name) && values.has(`!${name}`))
+      return `Error: Cannot grant and revoke ${name} together.`;
+    if (legacyPolicies.includes(name) && (await isRouterOS725OrLater(ctx)))
+      return `Error: Unsupported legacy policy ${name} on this RouterOS release.`;
+  }
+}
 
 const BUILTIN_GROUPS = ["read", "write", "full"];
 
@@ -50,10 +65,15 @@ const inactivitySettings = {
     .string()
     .trim()
     .refine((value) => {
-      const seconds = routerOSDurationSeconds(value);
-      return seconds !== null && seconds >= 60 && seconds <= 86400;
-    }, "Expected an inactivity timeout from 1m through 1d")
-    .optional(),
+      const ns = routerOSDurationNanos(value);
+      return (
+        ns !== null && ns >= 60_000_000_000n && ns <= 86_400_000_000_000n && ns % 1_000_000n === 0n
+      );
+    }, "Expected an inactivity timeout from 1m through 1d in whole milliseconds.")
+    .optional()
+    .describe(
+      "Console idle timeout from 1m through 1d. Accepts whole milliseconds, e.g. 60.5s, 60000ms or 00:01:00.",
+    ),
 };
 
 interface UpdateUserArgs {
@@ -75,24 +95,28 @@ async function runUpdateUser(
 ): Promise<string> {
   ctx.info(`Updating user: name=${a.name}`);
 
-  const updates: string[] = [];
-  if (a.new_name) updates.push(`name=${quoteValue(a.new_name)}`);
-  if (a.password) updates.push(`password=${quoteValue(a.password)}`);
-  if (a.inactivity_policy !== undefined)
-    updates.push(`inactivity-policy=${quoteValue(a.inactivity_policy)}`);
-  if (a.inactivity_timeout !== undefined)
-    updates.push(`inactivity-timeout=${quoteValue(a.inactivity_timeout)}`);
-  if (a.group) updates.push(`group=${quoteValue(a.group)}`);
-  if (a.address !== undefined)
-    updates.push(a.address === "" ? "!address" : `address=${quoteValue(a.address)}`);
-  if (a.comment !== undefined) updates.push(`comment=${quoteValue(a.comment)}`);
-  if (a.disabled !== undefined) updates.push(`disabled=${a.disabled ? "yes" : "no"}`);
-
-  if (updates.length === 0) return "No updates specified.";
-
-  const cmd = `/user set [find name=${quoted(a.name)}] ${updates.join(" ")}`;
-  const result = await executeMikrotikCommand(cmd, ctx);
-  if (looksLikeError(result)) return `Failed to update user: ${result}`;
+  const cmd = new Cmd(`/user set [find name=${quoted(a.name)}]`);
+  const base = cmd.build();
+  cmd
+    .opt("name", a.new_name)
+    .opt("password", a.password)
+    .opt("inactivity-policy", a.inactivity_policy)
+    .opt("inactivity-timeout", a.inactivity_timeout)
+    .opt("group", a.group);
+  if (a.address === "") cmd.raw("!address");
+  else cmd.opt("address", a.address);
+  if (a.comment !== undefined) cmd.set("comment", a.comment);
+  cmd.bool("disabled", a.disabled);
+  const update = cmd.build();
+  if (update === base) return "No updates specified.";
+  const result = await executeMikrotikCommand(update, ctx).catch((error) => {
+    if (a.password) return "failure: Account update unconfirmed. Verify state before retrying.";
+    throw error;
+  });
+  if (looksLikeError(result))
+    return a.password
+      ? "Error: Account update unconfirmed. Verify state before retrying."
+      : `Failed to update user: ${result}`;
 
   const detailsName = a.new_name ?? a.name;
   const details = await executeMikrotikCommand(
@@ -149,7 +173,7 @@ export const userTools: ToolModule = [
         .flag("disabled", a.disabled)
         .build();
 
-      const result = await executeMikrotikCommand(cmd, ctx);
+      const result = await executeMikrotikCommand(cmd, ctx).catch(() => "failure");
 
       if (result.trim()) {
         const userId = parseItemId(result);
@@ -161,7 +185,7 @@ export const userTools: ToolModule = [
           if (details.trim()) return `User created successfully:\n\n${redactSecrets(details)}`;
           return `User created with ID: ${result}`;
         }
-        return `Failed to create user: ${result}`;
+        return "Error: User creation unconfirmed. Check list_users before retrying.";
       }
 
       const details = await executeMikrotikCommand(
@@ -234,7 +258,7 @@ export const userTools: ToolModule = [
       ...inactivitySettings,
       name: z.string(),
       new_name: z.string().optional(),
-      password: z.string().optional(),
+      password: z.string().min(1).optional(),
       group: z.string().optional(),
       address: z.string().optional(),
       comment: z.string().optional(),
@@ -307,28 +331,28 @@ export const userTools: ToolModule = [
     annotations: WRITE,
     description:
       "Create a custom user group (`/user group add`) that defines a named permission policy for router access. " +
-      "`policy` is a list of permissions to grant from: local, telnet, ssh, ftp, reboot, read, write, policy, test, winbox, password, web, sniff, sensitive, api, romon, dude, tikapp, rest-api. " +
+      "List permissions individually. Prefix a permission with ! to deny it. Unlisted permissions are denied. Omitting policy grants no permissions. " +
       "The built-in groups (`read`, `write`, `full`) already exist on the device; this tool does not guard against those names — attempting to create a group with a duplicate name will be rejected by the device. Assign users to the new group via `add_user` or `update_user`. " +
       "Returns the created group's full detail.",
     inputSchema: {
       name: z.string(),
-      policy: z.array(z.string()),
+      policy: policies
+        .default([])
+        .describe(
+          "Permissions to grant. Unlisted rights are denied. Prefix a permission with ! to deny explicitly. dude and tikapp are legacy names.",
+        ),
       skin: z.string().optional(),
       comment: z.string().optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Adding user group: name=${a.name}`);
 
-      // Validate policies
-      for (const p of a.policy) {
-        if (!VALID_POLICIES.includes(p)) {
-          return `Invalid policy: ${p}. Valid policies: ${VALID_POLICIES.join(", ")}`;
-        }
-      }
+      const invalid = await policyError(a.policy ?? [], ctx);
+      if (invalid) return invalid;
 
       const cmd = new Cmd("/user group add")
         .set("name", a.name)
-        .set("policy", a.policy.join(","))
+        .set("policy", (a.policy ?? []).join(","))
         .opt("skin", a.skin)
         .opt("comment", a.comment)
         .build();
@@ -408,12 +432,17 @@ export const userTools: ToolModule = [
       "Modify a custom user group (`/user group set [find name=...]`). " +
       "Can change group name (`new_name`), `policy` list, `skin`, or `comment`. " +
       "Refuses to modify built-in groups (`read`, `write`, `full`). " +
-      "Valid policies: local, telnet, ssh, ftp, reboot, read, write, policy, test, winbox, password, web, sniff, sensitive, api, romon, dude, tikapp, rest-api. " +
+      'Only the listed permissions change. For example, ["read","!write"] grants read and revokes write. Omitted rights are preserved. ' +
       "Returns the updated group detail.",
     inputSchema: {
       name: z.string(),
       new_name: z.string().optional(),
-      policy: z.array(z.string()).optional(),
+      policy: policies
+        .min(1)
+        .optional()
+        .describe(
+          "Changes only. Prefix with ! to revoke. Unlisted rights stay unchanged. dude and tikapp are legacy names.",
+        ),
       skin: z.string().optional(),
       comment: z.string().optional(),
     },
@@ -423,17 +452,17 @@ export const userTools: ToolModule = [
       // Don't allow modification of built-in groups
       if (BUILTIN_GROUPS.includes(a.name)) return `Cannot modify built-in group '${a.name}'.`;
 
-      const updates: string[] = [];
-      if (a.new_name) updates.push(`name=${quoteValue(a.new_name)}`);
-      if (a.policy && a.policy.length) updates.push(`policy=${quoteValue(a.policy.join(","))}`);
-      if (a.skin !== undefined)
-        updates.push(a.skin === "" ? "!skin" : `skin=${quoteValue(a.skin)}`);
-      if (a.comment !== undefined) updates.push(`comment=${quoteValue(a.comment)}`);
-
-      if (updates.length === 0) return "No updates specified.";
-
-      const cmd = `/user group set [find name=${quoted(a.name)}] ${updates.join(" ")}`;
-      const result = await executeMikrotikCommand(cmd, ctx);
+      const invalid = await policyError(a.policy ?? [], ctx);
+      if (invalid) return invalid;
+      const cmd = new Cmd(`/user group set [find name=${quoted(a.name)}]`);
+      const base = cmd.build();
+      cmd.opt("name", a.new_name).opt("policy", a.policy?.join(","));
+      if (a.skin === "") cmd.raw("!skin");
+      else cmd.opt("skin", a.skin);
+      if (a.comment !== undefined) cmd.set("comment", a.comment);
+      const built = cmd.build();
+      if (built === base) return "No updates specified.";
+      const result = await executeMikrotikCommand(built, ctx);
       if (looksLikeError(result)) return `Failed to update user group: ${result}`;
 
       const detailsName = a.new_name ?? a.name;

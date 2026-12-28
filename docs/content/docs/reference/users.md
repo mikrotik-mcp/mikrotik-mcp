@@ -35,16 +35,16 @@ description: "Users, groups, active sessions and SSH keys (`/user`)."
 
 Create a local user account (`/user add`) — grants interactive access to the router via SSH, Winbox, web, telnet, or API. The `group` parameter (default: `read`) sets permissions; built-in groups are `read`, `write`, `full`; use `add_user_group` to create custom groups. Use `address` to restrict login to a specific IP/subnet. For PPP/dial-in credentials use `create_ppp_secret` instead. Returns the created account's full detail including its `.id`.
 
-| Parameter            | Required | Definition                                                |
-| -------------------- | -------- | --------------------------------------------------------- |
-| `inactivity_policy`  | No       | `{"type":"string","enum":["none","logout","lockscreen"]}` |
-| `inactivity_timeout` | No       | `{"type":"string"}`                                       |
-| `name`               | Yes      | `{"type":"string"}`                                       |
-| `password`           | Yes      | `{"type":"string"}`                                       |
-| `group`              | No       | `{"default":"read","type":"string"}`                      |
-| `address`            | No       | `{"type":"string"}`                                       |
-| `comment`            | No       | `{"type":"string"}`                                       |
-| `disabled`           | No       | `{"default":false,"type":"boolean"}`                      |
+| Parameter            | Required | Definition                                                                                                                |
+| -------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `inactivity_policy`  | No       | `{"type":"string","enum":["none","logout","lockscreen"]}`                                                                 |
+| `inactivity_timeout` | No       | Console idle timeout from 1m through 1d. Accepts whole milliseconds, e.g. 60.5s, 60000ms or 00:01:00. `{"type":"string"}` |
+| `name`               | Yes      | `{"type":"string"}`                                                                                                       |
+| `password`           | Yes      | `{"type":"string"}`                                                                                                       |
+| `group`              | No       | `{"default":"read","type":"string"}`                                                                                      |
+| `address`            | No       | `{"type":"string"}`                                                                                                       |
+| `comment`            | No       | `{"type":"string"}`                                                                                                       |
+| `disabled`           | No       | `{"default":false,"type":"boolean"}`                                                                                      |
 
 ## list_users
 
@@ -75,17 +75,17 @@ Fetch full detail for a single local user account (`/user print detail where nam
 
 Modify a local user account (`/user set [find name=...]`). Can change login name (`new_name`), `password`, `group`, allowed source `address` (pass empty string to remove address restriction), `comment`, or `disabled` state. For toggling enabled/disabled state only, prefer `enable_user` or `disable_user`. Returns the updated user detail with passwords redacted.
 
-| Parameter            | Required | Definition                                                |
-| -------------------- | -------- | --------------------------------------------------------- |
-| `inactivity_policy`  | No       | `{"type":"string","enum":["none","logout","lockscreen"]}` |
-| `inactivity_timeout` | No       | `{"type":"string"}`                                       |
-| `name`               | Yes      | `{"type":"string"}`                                       |
-| `new_name`           | No       | `{"type":"string"}`                                       |
-| `password`           | No       | `{"type":"string"}`                                       |
-| `group`              | No       | `{"type":"string"}`                                       |
-| `address`            | No       | `{"type":"string"}`                                       |
-| `comment`            | No       | `{"type":"string"}`                                       |
-| `disabled`           | No       | `{"type":"boolean"}`                                      |
+| Parameter            | Required | Definition                                                                                                                |
+| -------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `inactivity_policy`  | No       | `{"type":"string","enum":["none","logout","lockscreen"]}`                                                                 |
+| `inactivity_timeout` | No       | Console idle timeout from 1m through 1d. Accepts whole milliseconds, e.g. 60.5s, 60000ms or 00:01:00. `{"type":"string"}` |
+| `name`               | Yes      | `{"type":"string"}`                                                                                                       |
+| `new_name`           | No       | `{"type":"string"}`                                                                                                       |
+| `password`           | No       | `{"type":"string","minLength":1}`                                                                                         |
+| `group`              | No       | `{"type":"string"}`                                                                                                       |
+| `address`            | No       | `{"type":"string"}`                                                                                                       |
+| `comment`            | No       | `{"type":"string"}`                                                                                                       |
+| `disabled`           | No       | `{"type":"boolean"}`                                                                                                      |
 
 ## remove_user
 
@@ -121,14 +121,14 @@ Re-enable a previously disabled local user account (`/user set [find name=...] d
 
 **Add User Group** · Risk: **write**
 
-Create a custom user group (`/user group add`) that defines a named permission policy for router access. `policy` is a list of permissions to grant from: local, telnet, ssh, ftp, reboot, read, write, policy, test, winbox, password, web, sniff, sensitive, api, romon, dude, tikapp, rest-api. The built-in groups (`read`, `write`, `full`) already exist on the device; this tool does not guard against those names — attempting to create a group with a duplicate name will be rejected by the device. Assign users to the new group via `add_user` or `update_user`. Returns the created group's full detail.
+Create a custom user group (`/user group add`) that defines a named permission policy for router access. List permissions individually. Prefix a permission with ! to deny it. Unlisted permissions are denied. Omitting policy grants no permissions. The built-in groups (`read`, `write`, `full`) already exist on the device; this tool does not guard against those names — attempting to create a group with a duplicate name will be rejected by the device. Assign users to the new group via `add_user` or `update_user`. Returns the created group's full detail.
 
-| Parameter | Required | Definition                                   |
-| --------- | -------- | -------------------------------------------- |
-| `name`    | Yes      | `{"type":"string"}`                          |
-| `policy`  | Yes      | `{"type":"array","items":{"type":"string"}}` |
-| `skin`    | No       | `{"type":"string"}`                          |
-| `comment` | No       | `{"type":"string"}`                          |
+| Parameter | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`    | Yes      | `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `policy`  | No       | Permissions to grant. Unlisted rights are denied. Prefix a permission with ! to deny explicitly. dude and tikapp are legacy names. `{"default":[],"type":"array","items":{"type":"string","enum":["local","!local","telnet","!telnet","ssh","!ssh","ftp","!ftp","reboot","!reboot","read","!read","write","!write","policy","!policy","test","!test","winbox","!winbox","password","!password","web","!web","sniff","!sniff","sensitive","!sensitive","api","!api","romon","!romon","rest-api","!rest-api","dude","!dude","tikapp","!tikapp"]}}` |
+| `skin`    | No       | `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `comment` | No       | `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
 ## list_user_groups
 
@@ -155,15 +155,15 @@ Fetch full detail for a single user group (`/user group print detail where name=
 
 **Update User Group** · Risk: **write-idempotent**
 
-Modify a custom user group (`/user group set [find name=...]`). Can change group name (`new_name`), `policy` list, `skin`, or `comment`. Refuses to modify built-in groups (`read`, `write`, `full`). Valid policies: local, telnet, ssh, ftp, reboot, read, write, policy, test, winbox, password, web, sniff, sensitive, api, romon, dude, tikapp, rest-api. Returns the updated group detail.
+Modify a custom user group (`/user group set [find name=...]`). Can change group name (`new_name`), `policy` list, `skin`, or `comment`. Refuses to modify built-in groups (`read`, `write`, `full`). Only the listed permissions change. For example, ["read","!write"] grants read and revokes write. Omitted rights are preserved. Returns the updated group detail.
 
-| Parameter  | Required | Definition                                   |
-| ---------- | -------- | -------------------------------------------- |
-| `name`     | Yes      | `{"type":"string"}`                          |
-| `new_name` | No       | `{"type":"string"}`                          |
-| `policy`   | No       | `{"type":"array","items":{"type":"string"}}` |
-| `skin`     | No       | `{"type":"string"}`                          |
-| `comment`  | No       | `{"type":"string"}`                          |
+| Parameter  | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ---------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`     | Yes      | `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `new_name` | No       | `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `policy`   | No       | Changes only. Prefix with ! to revoke. Unlisted rights stay unchanged. dude and tikapp are legacy names. `{"minItems":1,"type":"array","items":{"type":"string","enum":["local","!local","telnet","!telnet","ssh","!ssh","ftp","!ftp","reboot","!reboot","read","!read","write","!write","policy","!policy","test","!test","winbox","!winbox","password","!password","web","!web","sniff","!sniff","sensitive","!sensitive","api","!api","romon","!romon","rest-api","!rest-api","dude","!dude","tikapp","!tikapp"]}}` |
+| `skin`     | No       | `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `comment`  | No       | `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 ## remove_user_group
 

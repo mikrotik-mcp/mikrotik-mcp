@@ -2591,6 +2591,9 @@ function firewallAddFields(menu: string) {
 export const dedicatedAddFields: Readonly<Record<string, FieldList & Pick<EditorSpec, "aliases">>> =
   {
     "/special-login": { values: "channel copy-from disabled port user" },
+    "/user": { values: `${dedicatedEditFields["/user"]!.values} disabled password` },
+    "/user/group": { values: dedicatedEditFields["/user/group"]!.values },
+    "/user/ssh-keys": { values: "user key info comment", aliases: { user: "username" } },
     "/task": {
       values:
         "append file-name max-lines max-size no-header-paging save-interval save-timestamp source",

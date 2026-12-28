@@ -7,9 +7,51 @@
       "type": "string"
     },
     "policy": {
+      "default": [],
+      "description": "Permissions to grant. Unlisted rights are denied. Prefix a permission with ! to deny explicitly. dude and tikapp are legacy names.",
       "type": "array",
       "items": {
-        "type": "string"
+        "type": "string",
+        "enum": [
+          "local",
+          "!local",
+          "telnet",
+          "!telnet",
+          "ssh",
+          "!ssh",
+          "ftp",
+          "!ftp",
+          "reboot",
+          "!reboot",
+          "read",
+          "!read",
+          "write",
+          "!write",
+          "policy",
+          "!policy",
+          "test",
+          "!test",
+          "winbox",
+          "!winbox",
+          "password",
+          "!password",
+          "web",
+          "!web",
+          "sniff",
+          "!sniff",
+          "sensitive",
+          "!sensitive",
+          "api",
+          "!api",
+          "romon",
+          "!romon",
+          "rest-api",
+          "!rest-api",
+          "dude",
+          "!dude",
+          "tikapp",
+          "!tikapp"
+        ]
       }
     },
     "skin": {
@@ -19,5 +61,5 @@
       "type": "string"
     }
   },
-  "required": ["name", "policy"]
+  "required": ["name"]
 }

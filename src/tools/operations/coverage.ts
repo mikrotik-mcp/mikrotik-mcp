@@ -191,7 +191,6 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/system/swos/load-config": "file",
   "/system/swos/password": "new-password confirm-new-password",
   "/system/swos/save-config": "file",
-  "/user/ssh-keys/add": "user key info comment",
   "/user/ssh-keys/import": "user public-key-file info",
   "/user/ssh-keys/remove": "numbers",
   "/user/active/remove": "numbers",

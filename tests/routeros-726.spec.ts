@@ -1401,6 +1401,65 @@ test("nested add descriptions resolve against the selected SDK schema branch", a
   }
   expect(command).not.toHaveBeenCalled();
 });
+test("group grants and revocations are separate entries, and absent grants default to none", async () => {
+  const group = { name: "lab" };
+  command.mockResolvedValue("");
+  await run("add_user_group", group);
+  expect(command.mock.calls[0]![0]).toBe('/user group add name=lab policy=""');
+  await run("add_user_group", {
+    ...group,
+    policy: ["read", "!write"],
+    skin: "default",
+    comment: "lab",
+  });
+  expect(command.mock.calls[2]![0]).toBe(
+    "/user group add name=lab policy=read,!write skin=default comment=lab",
+  );
+  await run("update_user_group", { ...group, policy: ["!read"] });
+  expect(command.mock.calls[4]![0]).toBe('/user group set [find name="lab"] policy=!read');
+});
+test.each(["add_user_group", "update_user_group"])(
+  "%s rejects conflicting and unsupported group policies before sending a write",
+  async (name) => {
+    for (const policy of [["write", "!write"], ["!read", "read"], ["dude"], ["!tikapp"]]) {
+      expect(await run(name, { name: "lab", policy })).toMatch(/^Error:/);
+    }
+    for (const policy of [["!"], ["read,write"], ["unknown"], ["!!read"]]) {
+      await expect(run(name, { name: "lab", policy })).rejects.toThrow();
+    }
+    expect(command).not.toHaveBeenCalled();
+  },
+);
+test("disabled account creation emits all fields and handles password errors without echoing arguments", async () => {
+  const input = {
+    name: "lab",
+    password: "sample-only",
+    group: "read",
+    address: "192.0.2.1/32",
+    inactivity_policy: "logout",
+    inactivity_timeout: "60001ms",
+    comment: "lab",
+    disabled: true,
+  };
+  command.mockResolvedValueOnce("failure: password=sample-only");
+  expect(await run("add_user", input)).not.toContain(input.password);
+  expect(command.mock.calls[0]![0]).toBe(
+    "/user add name=lab password=sample-only group=read address=192.0.2.1/32 inactivity-policy=logout inactivity-timeout=60001ms comment=lab disabled=yes",
+  );
+  for (const name of ["add_user", "update_user"]) {
+    command.mockRejectedValueOnce(new Error(input.password));
+    const result = await run(name, input);
+    expect(result).toContain("unconfirmed");
+    expect(result).not.toContain(input.password);
+    for (const inactivity_timeout of ["60", "0:01", "60.5s", "23:59:59.999", "1d"]) {
+      command.mockResolvedValueOnce("");
+      await run(name, { ...input, inactivity_timeout });
+      expect(command.mock.calls.at(-2)![0]).toContain(`inactivity-timeout=${inactivity_timeout}`);
+    }
+    for (const inactivity_timeout of ["59.999s", "1d1ms", "1d0.5s", "60s1us", "60.0001s"])
+      await expect(run(name, { ...input, inactivity_timeout })).rejects.toThrow();
+  }
+});
 test("special-login copies verify user, port, channel and explicit disabled state", async () => {
   const input = {
     user: "serial user",
