@@ -1,3 +1,4 @@
+import { addSelectors } from "./_create-rule";
 import { rowOperation } from "./_row-operation";
 /** GMP (Group Management Protocol: IGMP/MLD) — `/routing gmp` (RouterOS v7). */
 import { z } from "zod";
@@ -85,6 +86,7 @@ export const routingGmpTools: ToolModule = [
       "Add a configured local multicast receiver. Use comma-separated groups, interfaces and optional source addresses",
     bareSwitches: ["exclude"],
     fields: {
+      copy_from: addSelectors.copy_from,
       interfaces: z.string().trim().min(1),
       groups: z.string().trim().min(1),
       sources: z.string().trim().min(1).optional(),

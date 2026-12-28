@@ -49,6 +49,7 @@ Add a configured local multicast receiver. Use comma-separated groups, interface
 
 | Parameter    | Required | Definition                                                                                                                                                                        |
 | ------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`  | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`              |
 | `interfaces` | Yes      | `{"type":"string","minLength":1}`                                                                                                                                                 |
 | `groups`     | Yes      | `{"type":"string","minLength":1}`                                                                                                                                                 |
 | `sources`    | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |

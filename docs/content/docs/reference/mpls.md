@@ -144,6 +144,7 @@ Manage static local or remote LDP mappings. Creation requires dst_address and la
 
 | Parameter     | Required | Definition                                                                                                                                                                        |
 | ------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`   | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`              |
 | `dst_address` | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
 | `label`       | No       | `{"type":"integer","minimum":16,"maximum":1048575}`                                                                                                                               |
 | `nexthop`     | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
@@ -178,6 +179,7 @@ Manage static LDP neighbors. Creation requires a transport address. Dynamic neig
 
 | Parameter       | Required | Definition                                                                                                                                                                        |
 | --------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`     | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`              |
 | `tcp_md5_key`   | No       | TCP authentication key for RouterOS 7.26+. Both endpoints must match. Use a trusted client and transport. `{"type":"string","minLength":1,"maxLength":80}`                        |
 | `transport`     | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
 | `send_targeted` | No       | `{"type":"boolean"}`                                                                                                                                                              |

@@ -2549,6 +2549,16 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & Pick<Editor
       values:
         "clamp-tcp-mss comment copy-from disabled dont-fragment dscp ipsec-secret keepalive local-address mtu name remote-address",
     },
+    "/mpls/ldp/local-mapping": { values: "comment copy-from disabled dst-address label vrf" },
+    "/mpls/ldp/remote-mapping": {
+      values: "comment copy-from disabled dst-address label nexthop vrf",
+    },
+    "/mpls/ldp/neighbor": {
+      values: "comment copy-from disabled send-targeted tcp-md5-key transport",
+    },
+    "/interface/ethernet/switch/vlan": {
+      values: "comment copy-from disabled independent-learning ports switch vlan-id",
+    },
     "/ip/pool": { values: "comment copy-from name next-pool ranges" },
     "/ipv6/pool": { values: "address-lists comment copy-from from-pool name prefix prefix-length" },
     "/ipv6/nd/prefix": {
@@ -2616,6 +2626,11 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & Pick<Editor
     },
   };
 
+// Copy selectors must never leak into edit or reset fields shared with add.
+function copyable(fields: FieldList): FieldList {
+  return { ...fields, values: `${fields.values} copy-from` };
+}
+
 export const rowAddFields: FieldMap = {
   "/zerotier": {
     values: "backup-priorities comment interfaces name port route-distance",
@@ -2660,28 +2675,28 @@ export const rowAddFields: FieldMap = {
   },
   "/cmr/alert": rowSetFields["/cmr/alert"]!,
   "/cmr/device": rowSetFields["/cmr/device"]!,
-  "/cmr/layout": rowSetFields["/cmr/layout"]!,
-  "/cmr/layout/node": rowSetFields["/cmr/layout/node"]!,
-  "/cmr/layout/link": rowSetFields["/cmr/layout/link"]!,
+  "/cmr/layout": copyable(rowSetFields["/cmr/layout"]!),
+  "/cmr/layout/node": copyable(rowSetFields["/cmr/layout/node"]!),
+  "/cmr/layout/link": copyable(rowSetFields["/cmr/layout/link"]!),
   "/cmr/upgrade": {
     ...rowSetFields["/cmr/upgrade"]!,
     values: `${rowSetFields["/cmr/upgrade"]!.values} place-before`,
   },
-  "/cmr/vlan": rowSetFields["/cmr/vlan"]!,
+  "/cmr/vlan": copyable(rowSetFields["/cmr/vlan"]!),
   "/cmr/wifi": rowSetFields["/cmr/wifi"]!,
-  "/cmr/wifi/radio": rowSetFields["/cmr/wifi/radio"]!,
-  "/routing/gmp": rowSetFields["/routing/gmp"]!,
+  "/cmr/wifi/radio": copyable(rowSetFields["/cmr/wifi/radio"]!),
+  "/routing/gmp": copyable(rowSetFields["/routing/gmp"]!),
   "/routing/igmp-proxy/mfc": {
     values: "downstream-interfaces group source upstream-interface copy-from",
     switches: "disabled",
   },
-  "/ip/hotspot": rowSetFields["/ip/hotspot"]!,
+  "/ip/hotspot": copyable(rowSetFields["/ip/hotspot"]!),
   "/ip/hotspot/profile": rowSetFields["/ip/hotspot/profile"]!,
   "/ip/hotspot/walled-garden": {
     ...rowSetFields["/ip/hotspot/walled-garden"]!,
-    values: `${rowSetFields["/ip/hotspot/walled-garden"]!.values} place-before`,
+    values: `${rowSetFields["/ip/hotspot/walled-garden"]!.values} place-before copy-from`,
   },
-  "/ip/media": rowSetFields["/ip/media"]!,
+  "/ip/media": copyable(rowSetFields["/ip/media"]!),
   "/interface/lte": {
     values:
       "apn-profile apn-profiles band comment master mtu name network-mode nr-band operator sms-protocol",
@@ -2735,12 +2750,12 @@ export const rowAddFields: FieldMap = {
       "channel.save-selected channel.skip-dfs-channels configuration.hide-ssid datapath.client-to-client-forwarding datapath.local-forwarding disable-running-check disabled security.disable-pmkid security.eap-radius-accounting",
   },
   "/caps-man/manager/interface": {
-    values: "comment interface",
+    values: "comment interface copy-from",
     switches: "disabled forbid",
   },
   "/caps-man/provisioning": {
     values:
-      "action comment common-name-regexp hw-supported-modes identity-regexp ip-address-ranges master-configuration name-format name-prefix radio-mac slave-configurations place-before",
+      "action comment common-name-regexp hw-supported-modes identity-regexp ip-address-ranges master-configuration name-format name-prefix radio-mac slave-configurations place-before copy-from",
     switches: "disabled",
   },
   "/caps-man/rates": {
@@ -2827,7 +2842,7 @@ export const rowAddFields: FieldMap = {
     switches: "allow-fast-path disabled unmanaged-mode use-ipsec use-l2-specific-sublayer",
   },
   "/interface/l2tp-server": {
-    values: "comment name user",
+    values: "comment name user copy-from",
     switches: "disabled",
   },
   "/interface/list": {
@@ -2852,7 +2867,7 @@ export const rowAddFields: FieldMap = {
     switches: "disabled",
   },
   "/interface/ovpn-server": {
-    values: "comment name user",
+    values: "comment name user copy-from",
     switches: "disabled",
   },
   "/interface/ppp-client": {
@@ -2866,20 +2881,20 @@ export const rowAddFields: FieldMap = {
     switches: "disabled null-modem",
   },
   "/interface/pppoe-server": {
-    values: "comment name service user",
+    values: "comment name service user copy-from",
     switches: "disabled",
   },
   "/interface/pptp-server": {
-    values: "comment name user",
+    values: "comment name user copy-from",
     switches: "disabled",
   },
   "/interface/sstp-server": {
-    values: "comment name user",
+    values: "comment name user copy-from",
     switches: "disabled",
   },
   "/interface/vpls": {
     values:
-      "arp arp-timeout bridge bridge-cost bridge-horizon bridge-pvid cisco-static-id comment mac-address mtu name peer pw-control-word pw-l2mtu pw-type vpls-id",
+      "arp arp-timeout bridge bridge-cost bridge-horizon bridge-pvid cisco-static-id comment mac-address mtu name peer pw-control-word pw-l2mtu pw-type vpls-id copy-from",
     switches: "disable-running-check disabled",
   },
   "/interface/vxlan/vteps": {
@@ -2888,7 +2903,7 @@ export const rowAddFields: FieldMap = {
   },
   "/interface/wifi/aaa": {
     values:
-      "called-format calling-format comment interim-update mac-caching name nas-identifier password-format username-format",
+      "called-format calling-format comment interim-update mac-caching name nas-identifier password-format username-format copy-from",
     switches: "disabled",
   },
   "/interface/wifi/channel": {
@@ -2920,12 +2935,12 @@ export const rowAddFields: FieldMap = {
   },
   "/interface/wifi/network/radio": {
     values:
-      "channel.band channel.frequency channel.reselect-interval channel.reselect-time channel.secondary-frequency channel.skip-dfs-channels channel.width comment configuration.antenna-gain configuration.chains configuration.country configuration.distance configuration.installation configuration.tx-chains configuration.tx-power extra-labels labels security.authentication-types",
+      "channel.band channel.frequency channel.reselect-interval channel.reselect-time channel.secondary-frequency channel.skip-dfs-channels channel.width comment configuration.antenna-gain configuration.chains configuration.country configuration.distance configuration.installation configuration.tx-chains configuration.tx-power extra-labels labels security.authentication-types copy-from",
     switches: "channel.afc channel.deprioritize-unii-3-4 channel.preamble-puncturing disabled",
   },
   "/interface/wifi/provisioning": {
     values:
-      "action address-ranges comment common-name-regexp identity-regexp master-configuration multi-link-mode name-format radio-mac slave-configurations slave-name-format supported-bands supported-hw-caps place-before",
+      "action address-ranges comment common-name-regexp identity-regexp master-configuration multi-link-mode name-format radio-mac slave-configurations slave-name-format supported-bands supported-hw-caps place-before copy-from",
     switches: "disabled",
   },
   "/interface/wifi/steering": {
@@ -2939,7 +2954,7 @@ export const rowAddFields: FieldMap = {
   },
   "/interface/wireless/connect-list": {
     values:
-      "3gpp allow-signal-out-of-range area-prefix comment interface interworking iw-asra iw-authentication-types iw-connection-capabilities iw-esr iw-hessid iw-hotspot20 iw-hotspot20-dgaf iw-internet iw-ipv4-availability iw-ipv6-availability iw-network-type iw-realms iw-roaming-ois iw-uesa iw-venue mac-address security-profile signal-range ssid wireless-protocol place-before",
+      "3gpp allow-signal-out-of-range area-prefix comment interface interworking iw-asra iw-authentication-types iw-connection-capabilities iw-esr iw-hessid iw-hotspot20 iw-hotspot20-dgaf iw-internet iw-ipv4-availability iw-ipv6-availability iw-network-type iw-realms iw-roaming-ois iw-uesa iw-venue mac-address security-profile signal-range ssid wireless-protocol place-before copy-from",
     switches: "connect disabled",
   },
   "/interface/wireless/interworking-profiles": {
@@ -2957,7 +2972,7 @@ export const rowAddFields: FieldMap = {
     switches: "disable-running-check disabled",
   },
   "/interface/xfrm": {
-    values: "comment mtu name",
+    values: "comment mtu name copy-from",
     switches: "disabled",
   },
   "/iot/bluetooth/advertisers/ad-structures": {
@@ -3010,10 +3025,10 @@ export const rowAddFields: FieldMap = {
     switches: "disabled verify-doh-cert",
   },
   "/ip/firewall/layer7-protocol": {
-    values: "comment name regexp",
+    values: "comment name regexp copy-from",
   },
   "/ip/hotspot/ip-binding": {
-    values: "address comment mac-address server to-address type place-before",
+    values: "address comment mac-address server to-address type place-before copy-from",
     switches: "disabled",
   },
   "/ip/hotspot/user/profile": {
@@ -3023,16 +3038,16 @@ export const rowAddFields: FieldMap = {
   },
   "/ip/hotspot/walled-garden/ip": {
     values:
-      "action comment dst-address dst-address-list dst-host dst-port protocol server src-address src-address-list place-before",
+      "action comment dst-address dst-address-list dst-host dst-port protocol server src-address src-address-list place-before copy-from",
     switches: "disabled",
   },
   "/ip/ipsec/mode-config": {
     values:
-      "address address-pool address-prefix-length address6 address6-pool connection-mark name split-dns split-include src-address-list static-dns use-responder-dns",
+      "address address-pool address-prefix-length address6 address6-pool connection-mark name split-dns split-include src-address-list static-dns use-responder-dns copy-from",
     switches: "responder system-dns",
   },
   "/ip/ipsec/policy/group": {
-    values: "comment interface name",
+    values: "comment interface name copy-from",
   },
   "/ip/kid-control": {
     values:
@@ -3044,21 +3059,21 @@ export const rowAddFields: FieldMap = {
     switches: "disabled",
   },
   "/ip/nat-pmp/interfaces": {
-    values: "forced-ip interface type",
+    values: "forced-ip interface type copy-from",
     switches: "disabled",
   },
   "/ip/packing": {
-    values: "aggregated-size interface packing unpacking",
+    values: "aggregated-size interface packing unpacking copy-from",
     switches: "disabled",
   },
   "/ip/proxy/cache": {
     values:
-      "action comment dst-address dst-host dst-port local-port method path src-address place-before",
+      "action comment dst-address dst-host dst-port local-port method path src-address place-before copy-from",
     switches: "disabled",
   },
   "/ip/proxy/direct": {
     values:
-      "action comment dst-address dst-host dst-port local-port method path src-address place-before",
+      "action comment dst-address dst-host dst-port local-port method path src-address place-before copy-from",
     switches: "disabled",
   },
   "/ip/reverse-proxy": {
@@ -3074,7 +3089,7 @@ export const rowAddFields: FieldMap = {
     switches: "disabled",
   },
   "/ip/upnp/interfaces": {
-    values: "forced-ip interface type",
+    values: "forced-ip interface type copy-from",
     switches: "disabled",
   },
   "/ipv6/dhcp-client/option": {
@@ -3104,7 +3119,7 @@ export const rowAddFields: FieldMap = {
     switches: "advertise disabled",
   },
   "/mpls/mangle": {
-    values: "chain comment exp set-exp set-mark",
+    values: "chain comment exp set-exp set-mark copy-from",
     switches: "disabled",
   },
   "/mpls/traffic-eng/interface": {
@@ -3119,15 +3134,16 @@ export const rowAddFields: FieldMap = {
   },
   "/mpls/traffic-eng/tunnel": {
     values:
-      "affinity-exclude affinity-include-all affinity-include-any auto-bandwidth-avg-interval auto-bandwidth-range auto-bandwidth-reserve auto-bandwidth-update-interval bandwidth bandwidth-limit comment from-address holding-priority name primary-path primary-retry-interval reoptimize-interval secondary-paths setup-priority to-address vrf",
+      "affinity-exclude affinity-include-all affinity-include-any auto-bandwidth-avg-interval auto-bandwidth-range auto-bandwidth-reserve auto-bandwidth-update-interval bandwidth bandwidth-limit comment from-address holding-priority name primary-path primary-retry-interval reoptimize-interval secondary-paths setup-priority to-address vrf copy-from",
     switches: "disabled record-route secondary-standby",
   },
   "/openflow": {
-    values: "certificate comment controllers datapath-id name passive-port verify-peer version",
+    values:
+      "certificate comment controllers datapath-id name passive-port verify-peer version copy-from",
     switches: "disabled isolate-controllers",
   },
   "/openflow/port": {
-    values: "comment interface port-id switch",
+    values: "comment interface port-id switch copy-from",
     switches: "disabled",
   },
   "/routing/bgp/evpn": {
@@ -3194,7 +3210,7 @@ export const rowAddFields: FieldMap = {
     switches: "disabled",
   },
   "/system/leds": {
-    values: "color interface leds modem-signal-threshold type",
+    values: "color interface leds modem-signal-threshold type copy-from",
     switches: "disabled",
   },
   "/system/ntp/client/servers": {
@@ -3202,11 +3218,11 @@ export const rowAddFields: FieldMap = {
     switches: "disabled iburst",
   },
   "/user-manager/attribute": {
-    values: "name packet-types type-id value-type vendor-id",
+    values: "name packet-types type-id value-type vendor-id copy-from",
   },
   "/user-manager/user/group": {
     values:
-      "allowed-auth-methods attributes comment inner-auths name offered-eap-methods outer-auths",
+      "allowed-auth-methods attributes comment inner-auths name offered-eap-methods outer-auths copy-from",
   },
 };
 

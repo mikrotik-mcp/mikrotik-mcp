@@ -172,6 +172,7 @@ Manage switch-chip VLAN membership. Use only on supported chips. Add requires sw
 
 | Parameter              | Required | Definition                                                                                                                                                                        |
 | ---------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`            | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`              |
 | `switch`               | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
 | `ports`                | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
 | `vlan_id`              | No       | `{"type":"integer","minimum":1,"maximum":4094}`                                                                                                                                   |

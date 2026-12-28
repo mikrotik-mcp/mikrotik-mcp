@@ -12129,7 +12129,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Scope active HotSpot walled garden rules with a match condition. When listed in the preview, copy-from and place-before take stable .id strings in properties. Supply a new name for named copies. Review inherited settings and enabled state before confirming. Order is verified after insertion.",
+      "description": "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Scope active HotSpot walled garden rules with a match condition. When listed in the preview, copy-from and place-before take stable .id strings in properties. Supply a new name for named copies and an unused mac-address for VPLS. Review inherited settings and enabled state before confirming. Order is verified after insertion.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -24782,6 +24782,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "switch": {
             "type": "string",
             "minLength": 1
@@ -26385,6 +26390,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "path": {
             "type": "string",
             "minLength": 1,
@@ -26836,6 +26846,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "dst_address": {
             "type": "string",
             "minLength": 1
@@ -26942,6 +26957,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "tcp_md5_key": {
             "type": "string",
             "minLength": 1,
@@ -40597,6 +40617,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "group": {
             "type": "string",
             "format": "ipv4",
@@ -40793,6 +40818,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "interfaces": {
             "type": "string",
             "minLength": 1

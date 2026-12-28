@@ -133,6 +133,8 @@ export function rowOperation({
       const path = paths ? paths[String(a.direction)]! : menu;
       if ((operation === "add") !== (id === undefined))
         return "Error: Supply a stable ID only for set and remove.";
+      if (a.copy_from !== undefined && operation !== "add")
+        return "Error: copy_from is only valid for add.";
       if (operation === "add" && required.some((k) => a[k] === undefined))
         return `Error: Creation requires ${required.join(", ")}.`;
       if (operation === "remove" && Object.keys(fields).some((k) => a[k] !== undefined))
@@ -149,6 +151,8 @@ export function rowOperation({
         if (serverSelector) check.raw("and").set("server", String(a.server));
         return (await executeMikrotikCommand(check.build(), ctx)).trim();
       };
+      if (typeof a.copy_from === "string" && (await count(a.copy_from)) !== "1")
+        return "Error: Source row missing or not editable. Refresh the table.";
       const cmd = new Cmd(`${path} ${operation}`);
       if (id) cmd.set("numbers", id);
       let changes = 0;

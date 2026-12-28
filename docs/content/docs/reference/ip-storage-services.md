@@ -133,6 +133,7 @@ Add one DLNA share. Review the directory, local interface and permitted client b
 
 | Parameter          | Required | Definition                                                                                                                                                                        |
 | ------------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`        | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`              |
 | `path`             | Yes      | `{"type":"string","minLength":1,"maxLength":255}`                                                                                                                                 |
 | `interface`        | Yes      | `{"type":"string","minLength":1}`                                                                                                                                                 |
 | `friendly_name`    | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |

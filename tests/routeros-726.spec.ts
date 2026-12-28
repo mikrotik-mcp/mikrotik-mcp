@@ -117,9 +117,96 @@ test("bridge defaults apply only on creation and reset", async () => {
   await run("create_bridge", { name: "lab", protocol_mode: "mstp", vlan_filtering: true });
   expect(command.mock.calls[0]?.[0]).toContain("vlan-filtering=yes protocol-mode=mstp");
 });
+test.each([
+  ["/interface/vpls", "mac-address"],
+  ["/openflow", "datapath-id"],
+  ["/openflow/port", "port-id"],
+] as const)("copying %s requires a distinct %s", async (menu, key) => {
+  const properties = {
+    "copy-from": "*A",
+    ...(menu.endsWith("/port") ? { interface: "ether2" } : { name: "copy" }),
+  };
+  expect(await run("add_routeros_item", { menu, confirm_menu: menu, properties })).toContain(key);
+  expect(command).not.toHaveBeenCalled();
+});
+test("7.25.3 ignores IPsec policy group comments on create and edit", async () => {
+  Object.assign(version, { minor: 25, patch: 3 });
+  const menu = "/ip/ipsec/policy/group";
+  const properties = { comment: "lab" };
+  expect(
+    await run("add_routeros_item", {
+      menu,
+      confirm_menu: menu,
+      properties: { ...properties, name: "lab" },
+    }),
+  ).toContain("ignores IPsec");
+  expect(
+    await run("edit_routeros_item", { menu, id: "*A", confirm_target: `${menu} *A`, properties }),
+  ).toContain("ignores IPsec");
+  expect(command).not.toHaveBeenCalled();
+  version.minor = 26;
+  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  expect(
+    await run("add_routeros_item", {
+      menu,
+      confirm_menu: menu,
+      properties: { ...properties, name: "lab" },
+    }),
+  ).toContain("verified");
+});
+test.each([
+  ["manage_switch_vlan", { action: "add", switch: "sw", ports: "ether1", vlan_id: 22 }, ""],
+  [
+    "manage_ldp_mapping",
+    { action: "add", direction: "local", dst_address: "192.0.2.0/24", label: 101 },
+    " and !dynamic",
+  ],
+  [
+    "manage_ldp_mapping",
+    {
+      action: "add",
+      direction: "remote",
+      dst_address: "192.0.2.0/24",
+      label: 102,
+      nexthop: "192.0.2.1",
+    },
+    " and !dynamic",
+  ],
+  ["manage_ldp_neighbor", { action: "add", transport: "192.0.2.2" }, " and !dynamic"],
+  ["add_gmp_entry", { groups: "239.1.1.1", interfaces: "ether1" }, ""],
+  [
+    "add_igmp_proxy_mfc",
+    { group: "239.1.1.2", source: "192.0.2.1", upstream_interface: "ether1" },
+    " and dynamic=no",
+  ],
+  ["add_media_share", { path: "lab", interface: "ether1" }, ""],
+] as const)(
+  "%s checks a copy source with the same scope as the new row",
+  async (tool, fields, filter) => {
+    const args = { ...fields, confirm: true, copy_from: "*A" };
+    command.mockResolvedValueOnce("0");
+    expect(await run(tool, args)).toContain("missing");
+    expect(command).toHaveBeenCalledOnce();
+    expect(command.mock.calls[0]?.[0]).toContain(`count-only where .id=*A${filter}`);
+    command
+      .mockClear()
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("*F")
+      .mockResolvedValueOnce("1");
+    expect(await run(tool, args)).toContain("verified");
+    expect(command.mock.calls[1]?.[0]).toContain("copy-from=*A");
+    expect(command.mock.calls[2]?.[0]).toContain(`count-only where .id=*F${filter}`);
+    if ("action" in fields) {
+      command.mockClear();
+      for (const action of ["set", "remove"])
+        expect(await run(tool, { ...args, action, id: "*B" })).toContain("only valid for add");
+      expect(command).not.toHaveBeenCalled();
+    }
+  },
+);
 test("generic add validates selectors and verifies the inserted position in each supported menu", async () => {
   for (const [field, total] of [
-    ["copy-from", 50],
+    ["copy-from", 89],
     ["place-before", 21],
   ] as const) {
     const menus = Object.entries(rowAddFields).filter(([, spec]) =>
@@ -130,11 +217,21 @@ test("generic add validates selectors and verifies the inserted position in each
       command.mockReset();
       const names = spec.values!.split(" ");
       const patch =
-        menu === "/system/ntp/client/servers"
-          ? { address: "192.0.2.156" }
-          : field === "copy-from" && names.includes("name")
-            ? { name: "new-entry" }
-            : { disabled: true };
+        menu === "/openflow"
+          ? { name: "new-entry", "datapath-id": "2/02:00:00:00:00:02" }
+          : menu === "/openflow/port"
+            ? { "port-id": 2, interface: "ether2" }
+            : menu === "/interface/vpls"
+              ? { name: "new-entry", "mac-address": "02:00:00:00:00:01" }
+              : menu === "/ip/hotspot"
+                ? { interface: "br", name: "new-entry", disabled: true }
+                : menu === "/cmr/layout/link"
+                  ? { comment: "new link" }
+                  : menu === "/system/ntp/client/servers"
+                    ? { address: "192.0.2.156" }
+                    : field === "copy-from" && names.includes("name")
+                      ? { name: "new-entry" }
+                      : { disabled: true };
       const create = (id: string | number) =>
         run("add_routeros_item", {
           menu,
@@ -147,16 +244,20 @@ test("generic add validates selectors and verifies the inserted position in each
       expect(info.fields[0]).toMatchObject({ name: field, type: "string" });
       for (const value of ["3", 3, "*A;quit"]) expect(await create(value)).toMatch(/^Error:/);
       expect(command).not.toHaveBeenCalled();
+      const macCheck = menu === "/interface/vpls";
+      if (macCheck) command.mockResolvedValueOnce("0");
+      command.mockResolvedValueOnce("0");
+      expect(await create("*A")).toContain("missing");
+      expect(command).toHaveBeenCalledTimes(macCheck ? 2 : 1);
+      command.mockClear();
+      if (macCheck) command.mockResolvedValueOnce("0");
       command
-        .mockResolvedValueOnce("0")
         .mockResolvedValueOnce("1")
         .mockResolvedValueOnce("*F")
         .mockResolvedValueOnce("1")
         .mockResolvedValueOnce("*F\n*A");
-      expect(await create("*A")).toContain("missing");
-      expect(command).toHaveBeenCalledOnce();
       const result = await create("*A");
-      expect(command.mock.calls[2]?.[0]).toContain(` ${field}=*A`);
+      expect(command.mock.calls[macCheck ? 2 : 1]?.[0]).toContain(` ${field}=*A`);
       expect(result).toContain(field === "copy-from" ? "verified *F" : "was applied");
     }
   }

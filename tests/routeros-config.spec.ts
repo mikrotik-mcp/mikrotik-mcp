@@ -582,6 +582,11 @@ test("hardware switch menus separate settings, row changes and creation", async 
   expect(command).not.toHaveBeenCalled();
 });
 
+test("add selectors never become editable or resettable fields", () => {
+  for (const fields of [rowEditFields, rowSetFields, resetFields])
+    for (const spec of Object.values(fields))
+      expect(Object.values(spec).join(" ")).not.toMatch(/\b(copy-from|place-before)\b/);
+});
 test("all creation menus discover their own fields and check the returned stable ID", async () => {
   for (const [menu, spec] of Object.entries(rowAddFields)) {
     command.mockClear();
@@ -1193,6 +1198,7 @@ test.each([
 test.each([
   ["/interface/bridge", { "dhcp-snooping-vlan-ids": "22-20" }],
   ["/interface/bridge/vlan", { "vlan-ids": "30,40-4095" }],
+  ["/cmr/vlan", { "vlan-ids": "30-29" }],
   ["/interface/bridge", { "last-member-interval": "1s", "last-member-query-interval": "2s" }],
   ["/interface/bridge", { pvid: 4095 }],
   ["/interface/vlan", { "vlan-id": 0 }],

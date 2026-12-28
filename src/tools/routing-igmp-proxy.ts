@@ -284,6 +284,7 @@ export const routingIgmpProxyTools: ToolModule = [
     operation: "add",
     description: "Add one static multicast forwarding rule. Dynamic rows are excluded",
     fields: {
+      copy_from: addSelectors.copy_from,
       group: z.ipv4(),
       source: z.ipv4(),
       upstream_interface: z.string().trim().min(1),

@@ -331,6 +331,7 @@ export const mplsTools: ToolModule = [
       "Manage static local or remote LDP mappings. Creation requires dst_address and label. Remote creation also needs nexthop. Set accepts unset for vrf and for local dst-address. Refuse learned rows.",
     managedUnset: ["vrf", "dst-address"],
     fields: {
+      copy_from: addSelectors.copy_from,
       dst_address: z.string().trim().min(1).optional(),
       label: z.number().int().min(16).max(1048575).optional(),
       nexthop: z.string().trim().min(1).optional(),
@@ -370,6 +371,7 @@ export const mplsTools: ToolModule = [
     managedUnset: ["send-targeted"],
     validate: ldpKeyError,
     fields: {
+      copy_from: addSelectors.copy_from,
       tcp_md5_key: ldpKey.optional(),
       transport: z.string().trim().min(1).optional(),
       send_targeted: z.boolean().optional(),

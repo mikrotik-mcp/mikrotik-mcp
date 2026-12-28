@@ -17,7 +17,7 @@ import {
 import { dedicatedOperations } from "../core/routeros-menus";
 import { clockDate, clockTime, clockZone, clockDateError, clockMatches } from "./_clock";
 import { bridgeModeError, vlanRanges } from "./bridge";
-import { verifyTunnelDscp } from "./ipv6-tunnels";
+import { verifyTunnelDscp, tunnelMacError } from "./ipv6-tunnels";
 import { eventScriptError, inspectArguments } from "./_checked-write";
 import { TunnelDscp } from "./_interface-options";
 import ipaddr from "ipaddr.js";
@@ -128,12 +128,16 @@ const routeFields = z
   })
   .partial();
 const graphFields = z.object({ "allow-address": graphAddress }).partial();
+const vlanFields = z
+  .object({ "vlan-ids": z.union([vlanRanges, z.int().min(1).max(4094)]) })
+  .partial();
 const fieldChecks: Readonly<Record<string, z.ZodType>> = {
   "/tool/graphing/interface": graphFields,
   "/tool/graphing/queue": graphFields,
   "/tool/graphing/resource": graphFields,
   "/queue/simple": z.object({ "total-priority": integer(1, 8) }).partial(),
-  "/interface/bridge/vlan": z.object({ "vlan-ids": vlanRanges }).partial(),
+  "/interface/bridge/vlan": vlanFields,
+  "/cmr/vlan": vlanFields,
   "/interface/bridge": z
     .object({
       pvid: numericField(vlanId()),
@@ -391,6 +395,12 @@ async function applyFields(
       return "Error: Property is unavailable for this menu. Omit properties to inspect accepted fields.";
   }
   if (fieldChecks[menu] === graphFields) return graphCommentError(ctx, changes.comment);
+  if (
+    menu === "/ip/ipsec/policy/group" &&
+    changes.comment !== undefined &&
+    (await ignoresComments7253(ctx))
+  )
+    return "Error: RouterOS 7.25.3 ignores IPsec policy group comments. Omit comment.";
   if (menu === "/system/package/update" && changes.vrf !== undefined) {
     const version = await routerOSVersion(ctx.device);
     if (version && (version.major < 7 || (version.major === 7 && version.minor < 26)))
@@ -599,8 +609,8 @@ async function ntpSourceError(
   return "Error: min-poll must be smaller than max-poll.";
 }
 
-// 7.25.3 accepts NTP key comments on add and set but immediately reads back an empty label.
-async function ntpCommentUnsupported(ctx: ToolContext) {
+// CHR 7.25.3 accepts comments on NTP keys and IPsec policy groups but discards them.
+async function ignoresComments7253(ctx: ToolContext) {
   const version = await routerOSVersion(ctx.device);
   return version?.major === 7 && version.minor === 25 && version.patch === 3;
 }
@@ -972,7 +982,7 @@ export const routerConfigTools: ToolModule = [
       if (
         menu === "/system/ntp/key" &&
         changes.comment !== undefined &&
-        (await ntpCommentUnsupported(ctx))
+        (await ignoresComments7253(ctx))
       )
         return "Error: RouterOS 7.25.3 ignores NTP key comments. Omit comment.";
       if (menu === "/system/ntp/client/servers") {
@@ -1059,7 +1069,7 @@ export const routerConfigTools: ToolModule = [
     title: "Create a single RouterOS configuration row",
     annotations: DANGEROUS,
     description:
-      "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Scope active HotSpot walled garden rules with a match condition. When listed in the preview, copy-from and place-before take stable .id strings in properties. Supply a new name for named copies. Review inherited settings and enabled state before confirming. Order is verified after insertion.",
+      "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Scope active HotSpot walled garden rules with a match condition. When listed in the preview, copy-from and place-before take stable .id strings in properties. Supply a new name for named copies and an unused mac-address for VPLS. Review inherited settings and enabled state before confirming. Order is verified after insertion.",
     inputSchema: createInput,
     async handler(input, ctx) {
       const { menu, properties: changes, confirm_menu } = z.object(createInput).parse(input);
@@ -1094,6 +1104,19 @@ export const routerConfigTools: ToolModule = [
       const before = changes["place-before"];
       if (source && spec.values?.split(" ").includes("name") && !String(changes.name ?? "").trim())
         return "Error: Supply a new name for the copy.";
+      if (source && menu === "/openflow" && !String(changes["datapath-id"] ?? "").trim())
+        return "Error: Supply a distinct datapath-id when copying an OpenFlow switch.";
+      if (
+        source &&
+        menu === "/openflow/port" &&
+        changes["port-id"] === undefined &&
+        !String(changes.switch ?? "").trim()
+      )
+        return "Error: Supply a distinct port-id or another switch when copying an OpenFlow port.";
+      if (source && menu === "/interface/vpls") {
+        const error = await tunnelMacError(ctx, changes["mac-address"], "mac-address");
+        if (error) return error;
+      }
       if (before && Object.keys(changes).length === 1)
         return "Error: Supply properties or a copy source to insert.";
       return addVerifiedRow(path, cmd, ctx, {
@@ -1125,7 +1148,7 @@ export const routerConfigTools: ToolModule = [
           cmd.set("peer", target.peer).set("id", target.id);
           break;
         case "ntp":
-          if (target.comment !== undefined && (await ntpCommentUnsupported(ctx)))
+          if (target.comment !== undefined && (await ignoresComments7253(ctx)))
             return "Error: RouterOS 7.25.3 ignores NTP key comments. Omit comment.";
           cmd.set("key-id", target.key_id);
           break;

@@ -43,6 +43,18 @@ export async function verifyTunnelDscp(
   return "Error: Tunnel DSCP was not confirmed. Changes may have applied. Inspect the interface before retrying.";
 }
 
+export async function tunnelMacError(
+  ctx: ToolContext,
+  mac: unknown,
+  field: "mac_address" | "mac-address",
+) {
+  if (typeof mac !== "string" || !z.mac().safeParse(mac).success)
+    return `Error: Supply a distinct ${field} when copying this interface. RouterOS otherwise duplicates the source MAC.`;
+  const count = new Cmd("/interface print count-only where").set("mac-address", mac);
+  if ((await executeMikrotikCommand(count.build(), ctx)).trim() !== "0")
+    return "Error: MAC address in use or uniqueness unconfirmed.";
+}
+
 export async function copyTunnel(
   path: string,
   cmd: Cmd,
@@ -56,14 +68,8 @@ export async function copyTunnel(
   },
 ) {
   if (path === "/interface eoip" || path === "/interface eoipv6") {
-    if (!input.mac_address || !z.mac().safeParse(input.mac_address).success)
-      return "Error: Supply a distinct mac_address when copying EoIP. RouterOS otherwise duplicates the source MAC.";
-    const count = new Cmd("/interface print count-only where").set(
-      "mac-address",
-      input.mac_address,
-    );
-    if ((await executeMikrotikCommand(count.build(), ctx)).trim() !== "0")
-      return "Error: EoIP MAC address in use or uniqueness unconfirmed.";
+    const error = await tunnelMacError(ctx, input.mac_address, "mac_address");
+    if (error) return error;
   }
   // 7.25.3 silently retains the source remote-address on 6to4 add, in either argument order.
   const remote = path === "/interface 6to4" ? input.remote_address : undefined;

@@ -249,6 +249,7 @@ export const ipStorageServicesTools: ToolModule = [
     description:
       "Add one DLNA share. Review the directory, local interface and permitted client before confirming",
     fields: {
+      copy_from: addSelectors.copy_from,
       path: z
         .string()
         .trim()

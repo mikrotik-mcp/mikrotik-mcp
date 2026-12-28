@@ -480,6 +480,7 @@ export const switchRuleTools: ToolModule = [
     description:
       "Manage switch-chip VLAN membership. Use only on supported chips. Add requires switch, ports and vlan_id. Confirm management reachability first.",
     fields: {
+      copy_from: addSelectors.copy_from,
       switch: z.string().trim().min(1).optional(),
       ports: z.string().trim().min(1).optional(),
       vlan_id: z.number().int().min(1).max(4094).optional(),

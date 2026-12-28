@@ -3,6 +3,11 @@
   "title": "add_media_share",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "path": {
       "type": "string",
       "minLength": 1,
