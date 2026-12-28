@@ -29,6 +29,8 @@ const run = async (name: string, input: Record<string, unknown> = {}, context = 
 beforeEach(() => command.mockReset());
 
 function sample(menu: string, spec: FieldList) {
+  if (menu === "/system/health/settings")
+    return { properties: { "fan-mode": "auto" }, expected: "fan-mode=auto" };
   if (menu === "/interface/lte")
     return {
       properties: { master: "lte1", "apn-profile": "lab" },
@@ -885,6 +887,14 @@ test.each([
       { "use-fan": "off" },
       { "fan-switch": "off" },
       { "cpu-overtemp-check": false },
+      { "cpu-overtemp-check": "yes" },
+      { "cpu-overtemp-threshold": -1 },
+      { "cpu-overtemp-threshold": 106 },
+      { "cpu-overtemp-threshold": 90.5 },
+      { "cpu-overtemp-startup-delay": "29s" },
+      { "cpu-overtemp-startup-delay": "5m0.1s" },
+      { "cpu-overtemp-startup-delay": "invalid" },
+      { "fan-on-threshold": "auto" },
     ],
   ],
 ] as const)("rejects invalid values and unsafe overrides before I/O on %s", async (menu, cases) => {
@@ -1470,4 +1480,81 @@ test("Wi-Fi multi-passphrase copies require an existing source and a replacement
   const cmd = command.mock.calls[2]?.[0];
   for (const part of ["copy-from=*A", "disabled=yes", "passphrase=testphrase", "group=lab"])
     expect(cmd).toContain(part);
+});
+
+test("thermal controls require the exact set menu and all requested hardware fields", async () => {
+  const menu = "/system/health/settings";
+  const properties = { "cpu-overtemp-check": true, "fan-on-threshold": 45 };
+  for (const fixture of [
+    "",
+    "self settings dir\nchild cpu-overtemp-check arg\nchild fan-on-threshold arg",
+    "self set cmd\nchild cpu-overtemp-check arg",
+  ]) {
+    command.mockClear().mockResolvedValueOnce(fixture);
+    expect(
+      await run("configure_routeros_settings", { menu, confirm_menu: menu, properties }),
+    ).toContain("No settings changed");
+    expect(command).toHaveBeenCalledTimes(1);
+    expect(command.mock.calls[0]?.[0]).toContain("path=system,health,settings,set");
+  }
+  const info = JSON.parse(
+    (await run("describe_routeros_fields", {
+      menu,
+      operation: "edit",
+      field: "cpu-overtemp-check",
+    })) as string,
+  );
+  expect(info.fields[0]).toMatchObject({
+    type: "boolean",
+    input_hint: expect.stringContaining("true"),
+  });
+});
+
+test("thermal writes verify normalized durations, temperatures and enabled protection", async () => {
+  const menu = "/system/health/settings";
+  const properties = {
+    "cpu-overtemp-check": true,
+    "cpu-overtemp-threshold": 100,
+    "cpu-overtemp-startup-delay": "1m",
+    "fan-on-threshold": 45,
+    "fan-control-interval": "10s",
+  };
+  const available = ["self set cmd", ...Object.keys(properties).map((k) => `child ${k} arg`)].join(
+    "\n",
+  );
+  const apply = () => run("configure_routeros_settings", { menu, confirm_menu: menu, properties });
+  const saved = {
+    ...properties,
+    "cpu-overtemp-startup-delay": "00:01:00",
+    "fan-control-interval": "00:00:10",
+    "cpu-overtemp-threshold": "100",
+  };
+  command
+    .mockResolvedValueOnce(available)
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce(JSON.stringify(saved));
+  expect(await apply()).toContain("settings verified");
+  expect(command.mock.calls[1]?.[0]).toBe(
+    "/system health settings set cpu-overtemp-check=yes cpu-overtemp-threshold=100 cpu-overtemp-startup-delay=1m fan-on-threshold=45 fan-control-interval=10s",
+  );
+  expect(command.mock.calls[2]?.[0]).toContain("/system health settings print as-value");
+  for (const mismatch of [
+    { "cpu-overtemp-check": false },
+    { "fan-on-threshold": 46 },
+    { "cpu-overtemp-startup-delay": "59s" },
+    { "cpu-overtemp-threshold": undefined },
+  ]) {
+    command
+      .mockResolvedValueOnce(available)
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(JSON.stringify({ ...saved, ...mismatch }));
+    expect(await apply()).toContain("unconfirmed");
+  }
+  command.mockResolvedValueOnce(available).mockResolvedValueOnce("failure: invalid threshold");
+  expect(await apply()).toContain("rejected");
+  command
+    .mockResolvedValueOnce(available)
+    .mockResolvedValueOnce("")
+    .mockRejectedValueOnce(new Error("lost reply"));
+  expect(await apply()).toContain("unconfirmed");
 });

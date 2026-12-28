@@ -193,7 +193,8 @@ export const globalSetFields: FieldMap = {
   },
   "/system/health/settings": {
     values:
-      "fan-min-speed-percent fan-target-temp fan-full-speed-temp fan-control-interval fan-mode use-fan use-fan2 fan-switch",
+      "fan-min-speed-percent fan-target-temp fan-full-speed-temp fan-control-interval fan-mode use-fan use-fan2 fan-switch fan-on-threshold cpu-overtemp-threshold cpu-overtemp-startup-delay",
+    switches: "cpu-overtemp-check",
   },
   "/system/routerboard/settings": {
     values: "baud-rate boot-delay init-delay enter-setup-on",

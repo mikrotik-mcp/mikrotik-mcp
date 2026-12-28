@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { exactRouterOSDurationSeconds } from "../core/routeros-time";
 import {
   requiredOnCreate,
   rowAddFields,
@@ -108,6 +109,49 @@ function cli(menu: string) {
 }
 const fanTemp = z.int().min(-273).max(65);
 const fan = z.enum(["main", "auxiliary"]);
+const thermalFields = {
+  "cpu-overtemp-check": z.literal(true),
+  "cpu-overtemp-threshold": z.int().min(0).max(105),
+  "cpu-overtemp-startup-delay": z.string().refine((value) => {
+    const seconds = exactRouterOSDurationSeconds(value);
+    return seconds !== null && seconds >= 30 && seconds <= 300;
+  }, "Use a delay from 30s through 5m."),
+  "fan-on-threshold": z.int(),
+};
+
+async function writeThermalSettings(
+  cmd: Cmd,
+  changes: NonNullable<z.infer<typeof properties>>,
+  ctx: ToolContext,
+) {
+  const available = await inspectArguments("/system/health/settings/set", ctx, true);
+  for (const key of Object.keys(changes)) {
+    if (!available?.has(key))
+      return `Error: Cannot verify support for ${key} on this device. No settings changed.`;
+  }
+  try {
+    if (looksLikeError(await executeMikrotikCommand(cmd.build(), ctx)))
+      return "Error: RouterOS rejected the thermal settings.";
+    const read = new Cmd("/system health settings print as-value").jsonResult(true);
+    const saved = JSON.parse(await executeMikrotikCommand(read, ctx));
+    if (
+      Object.entries(changes).every(([key, value]) => {
+        const actual = saved?.[key];
+        if (key === "cpu-overtemp-startup-delay" || key === "fan-control-interval")
+          return (
+            typeof actual === "string" &&
+            exactRouterOSDurationSeconds(actual) === exactRouterOSDurationSeconds(String(value))
+          );
+        if (key === "cpu-overtemp-check") return actual === true || actual === "yes";
+        return actual === value || (typeof value === "number" && actual === String(value));
+      })
+    )
+      return "Thermal settings verified. Monitor sensor readings on the device.";
+  } catch {
+    // A disconnected session does not tell us whether the new thresholds took effect.
+  }
+  return "Error: Thermal settings unconfirmed. Read /system health settings before retrying.";
+}
 // Generic rows also accept decimal strings for numeric properties.
 const numericField = (schema: z.ZodType) =>
   z.preprocess((v) => (typeof v === "string" && /^-?\d+$/.test(v) ? Number(v) : v), schema);
@@ -390,6 +434,7 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
     .partial(),
   "/system/health/settings": z
     .object({
+      ...thermalFields,
       "fan-min-speed-percent": z.int().min(0).max(100),
       "fan-target-temp": fanTemp,
       "fan-full-speed-temp": fanTemp,
@@ -1336,7 +1381,7 @@ export const routerConfigTools: ToolModule = [
     title: "Configure a RouterOS singleton",
     annotations: DANGEROUS,
     description:
-      "Change supported global settings, e.g. /user/settings, DHCP server defaults, SNMP, IPv6 ND, Wi-Fi CAP or bridge settings. For CLI edit, put the value-name and replacement in properties. Use unset to clear listed overrides. First supply only menu to see the allowed properties without device I/O. Confirm the exact menu after operator review. Use seconds with s for fan and boot delays. Fan switch supports auto or on. Review Modbus access rules first and set disable-security-rules=false when enabling it. Modbus timeout is in milliseconds. Boot, cooling and service changes can interrupt access. Never put secrets in these fields.",
+      "Change supported global settings, e.g. /user/settings, DHCP server defaults, SNMP, IPv6 ND, Wi-Fi CAP or bridge settings. For CLI edit, put the value-name and replacement in properties. Use unset to clear listed overrides. First supply only menu to see the allowed properties without device I/O. Confirm the exact menu after operator review. Use seconds with s for fan and boot delays. Fan switch supports auto or on. On supported boards cpu-overtemp-check accepts true only, cpu-overtemp-threshold accepts 0..105 and cpu-overtemp-startup-delay accepts 30s..5m. Check fan-on-threshold against the board specifications. Review Modbus access rules first and set disable-security-rules=false when enabling it. Modbus timeout is in milliseconds. Boot, cooling and service changes can interrupt access. Never put secrets in these fields.",
     inputSchema: settingsInput,
     async handler(input, ctx) {
       const { menu, properties, unset, confirm_menu } = z.object(settingsInput).parse(input);
@@ -1347,6 +1392,11 @@ export const routerConfigTools: ToolModule = [
       const cmd = new Cmd(`${cli(menu)} set`);
       const problem = await applyFields(ctx, menu, cmd, spec, changes, unset);
       if (problem) return problem;
+      if (
+        menu === "/system/health/settings" &&
+        Object.keys(changes).some((key) => Object.hasOwn(thermalFields, key))
+      )
+        return writeThermalSettings(cmd, changes, ctx);
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       return looksLikeError(result)
         ? "Error: RouterOS rejected the settings."
@@ -2767,17 +2817,19 @@ export const routerConfigTools: ToolModule = [
             name,
             input_key: inputKey,
             input_hint:
-              inputKey === "type" && name === "blackhole"
-                ? "Use type=blackhole to discard traffic or type=unicast for next-hop routing."
-                : a.menu === "/ip/dhcp-server/lease" && inputKey === "new_server"
-                  ? "Supply the current server and id. Set new_server to the replacement server or all."
-                  : a.menu === "/port/remote-access" && nested
-                    ? name === "remote-addresses"
-                      ? "Supply request.remote_port only for tcp-client, where it is required."
-                      : name === "ip-port"
-                        ? "Supply request.ip_port or its legacy alias request.tcp_port."
-                        : undefined
-                    : undefined,
+              a.menu === "/system/health/settings" && name === "cpu-overtemp-check"
+                ? "Supply true to enable monitoring. This tool cannot disable overtemperature protection."
+                : inputKey === "type" && name === "blackhole"
+                  ? "Use type=blackhole to discard traffic or type=unicast for next-hop routing."
+                  : a.menu === "/ip/dhcp-server/lease" && inputKey === "new_server"
+                    ? "Supply the current server and id. Set new_server to the replacement server or all."
+                    : a.menu === "/port/remote-access" && nested
+                      ? name === "remote-addresses"
+                        ? "Supply request.remote_port only for tcp-client, where it is required."
+                        : name === "ip-port"
+                          ? "Supply request.ip_port or its legacy alias request.tcp_port."
+                          : undefined
+                      : undefined,
             fixed_arguments: fileEdit ? fileAction(name) : undefined,
             input_schema: inputSchema,
             type:
