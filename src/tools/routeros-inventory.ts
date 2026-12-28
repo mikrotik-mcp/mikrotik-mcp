@@ -35,6 +35,8 @@ const legacyFields: Partial<Record<Menu, string>> = {
 };
 
 const since726: Partial<Record<Menu, readonly string[]>> = {
+  "/interface/bridge/port": ["host-moves", "trusted-ipsg"],
+  "/routing/route": ["rpki-aspa"],
   "/interface/ethernet": ["hw-version", "omcc-version", "sw-version", "vendor-id"],
   "/interface/ethernet/switch/port": ["egress-rate", "ingress-rate"],
   "/interface/ethernet/switch/port-isolation": ["current-forwarding-override"],

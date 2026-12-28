@@ -2037,6 +2037,11 @@ test("get and find never accept private keys, free text bodies or credential fie
     ["/disk", "nvme-tcp-server-secret"],
     ["/interface/ethernet", "loid-password"],
     ["/interface/ethernet/pon", "registration-id"],
+    ["/routing/ospf/interface-template", "auth-key"],
+    ["/routing/bgp/connection", "tcp-md5-key"],
+    ["/routing/route", "debug.input.raw"],
+    ["/routing/ospf/lsa", "body"],
+    ["/ip/firewall/filter", "content"],
     ["/iot/lora/servers", "key"],
     ["/tool/netwatch", "up-script"],
     ["/zerotier", "identity"],
@@ -2215,6 +2220,8 @@ test.each([
 });
 
 test.each([
+  ["/interface/bridge/port", "host-moves"],
+  ["/routing/route", "rpki-aspa"],
   ["/interface/ethernet", "omcc-version"],
   ["/interface/ethernet/switch/port", "egress-rate"],
   ["/interface/ethernet/switch/port-isolation", "current-forwarding-override"],
@@ -2228,6 +2235,30 @@ test.each([
   expect(JSON.parse((await run("read_routeros_table", args)) as string).values).toEqual({
     [key]: "1",
   });
+});
+
+test.each([
+  ["/interface/bridge/filter", "802.3-sap"],
+  ["/ip/firewall/filter", "ingress-priority"],
+  ["/ipv6/firewall/mangle", "new-hop-limit"],
+  ["/routing/bgp/template", "input.limit-process-routes-ipv6"],
+  ["/routing/route", "bgp.local-pref"],
+  ["/routing/ospf/interface-template", "auth-id"],
+  ["/mpls/ldp", "hop-limit"],
+  ["/queue/type", "cake-autorate-ingress"],
+])("reads %s %s through get and print", async (menu, field) => {
+  command
+    .mockResolvedValueOnce("value=0\r\n")
+    .mockResolvedValueOnce(
+      JSON.stringify({ total: 1, rows: [{ ".id": "*2", [field]: 0, "auth-key": "hidden" }] }),
+    );
+  const name = "read_routeros_table";
+  const single = await run(name, { menu, id: "*2", value_name: field });
+  expect(JSON.parse(single as string).values).toEqual({ [field]: "0" });
+  const page = await run(name, { menu, fields: [field] });
+  expect(JSON.parse(page as string).rows).toEqual([{ ".id": "*2", [field]: 0 }]);
+  expect(command.mock.calls[1]?.[0]).toContain(`proplist=${field} `);
+  expect(cliToolForQuery(`${menu}/print proplist=${field}`)).toBe(name);
 });
 
 test("from on Ethernet only degrades implicit switch fields, never an explicit request", async () => {
