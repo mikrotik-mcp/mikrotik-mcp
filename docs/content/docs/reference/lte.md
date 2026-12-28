@@ -124,12 +124,13 @@ Activate, deactivate, rename or delete one existing profile. Refresh profiles or
 
 Select a stable interface ID. For /interface ppp-client at-chat use interface_type=ppp-client and an ID from list_serial_ppp. LTE is the default. Choose a metric or the fixed input AT+CSQ (signal) or AT+CGMR (firmware). Only LTE supports eid_suffix, which returns the last four EID digits. Results depend on modem support.
 
-| Parameter        | Required | Definition                                                      |
-| ---------------- | -------- | --------------------------------------------------------------- |
-| `id`             | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`               |
-| `interface_type` | No       | `{"default":"lte","type":"string","enum":["lte","ppp-client"]}` |
-| `metric`         | No       | `{"type":"string","enum":["signal","firmware","eid_suffix"]}`   |
-| `input`          | No       | `{"type":"string","enum":["AT+CSQ","AT+CGMR"]}`                 |
+| Parameter        | Required | Definition                                                                                                                |
+| ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `id`             | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                         |
+| `interface_type` | No       | `{"default":"lte","type":"string","enum":["lte","ppp-client"]}`                                                           |
+| `metric`         | No       | `{"type":"string","enum":["signal","firmware","eid_suffix"]}`                                                             |
+| `input`          | No       | `{"type":"string","enum":["AT+CSQ","AT+CGMR"]}`                                                                           |
+| `wait`           | No       | LTE at-chat only. Wait three seconds (default true), or return on the first modem output with false. `{"type":"boolean"}` |
 
 ## provision_lte_profile
 

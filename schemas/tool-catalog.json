@@ -14888,6 +14888,10 @@
           "input": {
             "type": "string",
             "enum": ["AT+CSQ", "AT+CGMR"]
+          },
+          "wait": {
+            "description": "LTE at-chat only. Wait three seconds (default true), or return on the first modem output with false.",
+            "type": "boolean"
           }
         },
         "required": ["id"]

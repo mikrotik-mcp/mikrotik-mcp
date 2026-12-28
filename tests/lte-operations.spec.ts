@@ -180,6 +180,35 @@ test.each([
   expect(command).toHaveBeenLastCalledWith(expect.anything(), ctx, { maxMs: 10000 });
 });
 
+test.each([
+  [{ metric: "signal" }, "AT+CSQ", "yes"],
+  [{ metric: "firmware", wait: false }, "AT+CGMR", "no"],
+  [{ input: "AT+CSQ", wait: false }, "AT+CSQ", "no"],
+  [{ input: "AT+CGMR", wait: true }, "AT+CGMR", "yes"],
+] as const)("LTE at-chat %j preserves wait", async (options, at, expected) => {
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("output: OK");
+  await run("inspect_lte_modem", { id: "*B", ...options });
+  expect(command).toHaveBeenLastCalledWith(
+    `/interface lte at-chat number=*B input="${at}" wait=${expected}`,
+    ctx,
+    { maxMs: 10000 },
+  );
+});
+
+test.each([true, false])(
+  "rejects wait=%s outside LTE at-chat before device access",
+  async (wait) => {
+    for (const fields of [
+      { interface_type: "ppp-client", input: "AT+CSQ" },
+      { metric: "eid_suffix" },
+    ])
+      expect(await run("inspect_lte_modem", { id: "*B", wait, ...fields })).toContain(
+        "Error: wait",
+      );
+    expect(command).not.toHaveBeenCalled();
+  },
+);
+
 test("modem diagnostics refuse custom commands, ambiguous inputs and unavailable devices", async () => {
   const ppp = { id: "*B", interface_type: "ppp-client" };
   const inspect = (args: Record<string, string>) => run("inspect_lte_modem", { ...ppp, ...args });

@@ -292,12 +292,20 @@ export const lteTools: ToolModule = [
       interface_type: z.enum(["lte", "ppp-client"]).default("lte"),
       metric: z.enum(["signal", "firmware", "eid_suffix"]).optional(),
       input: z.enum(["AT+CSQ", "AT+CGMR"]).optional(),
+      wait: z
+        .boolean()
+        .optional()
+        .describe(
+          "LTE at-chat only. Wait three seconds (default true), or return on the first modem output with false.",
+        ),
     },
     async handler(a, ctx) {
       if ((a.input === undefined) === (a.metric === undefined))
         return "Error: Supply exactly one of metric or input.";
       const ppp = a.interface_type === "ppp-client";
       const eid = a.metric === "eid_suffix";
+      if (a.wait !== undefined && (ppp || eid))
+        return "Error: wait is available only for LTE at-chat signal and firmware queries.";
       if (ppp && eid) return "Error: EID is only available on an LTE interface.";
       const menu = ppp ? "/interface ppp-client" : "/interface lte";
       const check = new Cmd(`${menu} print count-only where`).set(".id", a.id);
@@ -308,7 +316,7 @@ export const lteTools: ToolModule = [
         : new Cmd(`${menu} at-chat`)
             .set("number", a.id)
             .set("input", a.input === "AT+CSQ" || a.metric === "signal" ? "AT+CSQ" : "AT+CGMR")
-            .bool("wait", ppp ? undefined : true);
+            .bool("wait", ppp ? undefined : (a.wait ?? true));
       const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 10000 }).catch(() => "");
       if (
         looksLikeError(raw) ||
