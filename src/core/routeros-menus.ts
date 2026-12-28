@@ -1986,6 +1986,11 @@ export const nestedAddFields: Readonly<
 
 // Exact action bindings are shared by CLI discovery and the offline coverage audit.
 export const dedicatedOperations = new Map<string, string>([
+  ["/system/script/set", "update_script"],
+  ["/system/scheduler/set", "update_scheduler"],
+  ["/system/script/environment/set", "apply_routeros_row_operation"],
+  ["/certificate/crl/set", "configure_routeros_list_source"],
+  ["/zerotier/controller/member/set", "manage_zerotier_member"],
   ["/file/set", "manage_router_file"],
   ["/container/set", "update_container"],
   ["/container/envs/set", "update_container_env"],

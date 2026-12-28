@@ -495,7 +495,6 @@ const CLI_TOOLS = new Map<string, string>([
   ["system script find", "list_scripts"],
   ["system script get", "get_script"],
   ["system script add", "add_script"],
-  ["system script set", "update_script"],
   ["system script remove", "remove_script"],
   ["system script run", "run_script"],
   ["system script environment print", "list_script_environment"],
@@ -504,7 +503,6 @@ const CLI_TOOLS = new Map<string, string>([
   ["system scheduler print", "list_schedulers"],
   ["system scheduler get", "get_scheduler"],
   ["system scheduler add", "create_scheduler"],
-  ["system scheduler set", "update_scheduler"],
   ["system scheduler remove", "remove_scheduler"],
   ["interface reset-counters", "reset_interface_counters"],
   ["file add", "create_router_file"],
@@ -590,7 +588,6 @@ tableRoutes.set("snmp send-trap", "check_snmp_health");
 tableRoutes.set("tool snmp-walk", "check_snmp_health");
 tableRoutes.set("tool snmp-get", "check_snmp_health");
 tableRoutes.set("ip hotspot host make-binding", "apply_routeros_row_operation");
-tableRoutes.set("system script environment set", "apply_routeros_row_operation");
 tableRoutes.set("system resource hardware authorize", "apply_routeros_row_operation");
 tableRoutes.set("system license renew", "manage_chr_license");
 tableRoutes.set("system license generate-new-id", "manage_chr_license");
@@ -634,7 +631,6 @@ tableRoutes.set("caps-man remote-cap set-identity", "rename_managed_cap");
 tableRoutes.set("interface wifi capsman remote-cap set-identity", "rename_managed_cap");
 tableRoutes.set("ip dns adlist pause", "pause_routeros_policy");
 tableRoutes.set("ip kid-control pause", "pause_routeros_policy");
-tableRoutes.set("certificate crl set", "configure_routeros_list_source");
 tableRoutes.set("user-manager database migrate-legacy-db", "transfer_routeros_database");
 tableRoutes.set("user-manager database load", "transfer_routeros_database");
 tableRoutes.set("dude import-db", "transfer_routeros_database");
@@ -676,7 +672,6 @@ for (const view of ["", ...defaultScripts]) {
   for (const op of ["get", "print"])
     tableRoutes.set(`${path} ${op}`, "inspect_default_configuration");
 }
-tableRoutes.set("zerotier controller member set", "manage_zerotier_member");
 tableRoutes.set("interface ethernet poe power-cycle", "manage_poe_port");
 tableRoutes.set("interface ethernet poe settings set", "configure_poe_settings");
 tableRoutes.set("interface ethernet poe set", "manage_poe_port");

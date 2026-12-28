@@ -16,7 +16,11 @@ import {
 import { cliToolForQuery } from "../src/core/tool-search";
 import { moduleCatalog } from "../src/tools";
 import { bindings } from "../src/tools/operations/coverage";
-import { rowAddFields, dedicatedAddFields } from "../src/core/routeros-config-fields";
+import {
+  rowAddFields,
+  dedicatedAddFields,
+  dedicatedEditFields,
+} from "../src/core/routeros-config-fields";
 
 const command = vi.hoisted(() => vi.fn<(text: string) => Promise<string>>());
 const version = vi.hoisted(() => ({ major: 7, minor: 26 }));
@@ -1198,6 +1202,37 @@ test("PIM-SM v7.25+ rejects unsupported template comments before copying", async
   version.minor = 24;
   await run("add_pimsm_interface_template", { ...input, copy_from: undefined });
   expect(command.mock.calls[0]?.[0]).toContain(" comment=unsupported");
+});
+
+test.each([
+  [
+    "/system/script/set",
+    "update_script",
+    "numbers comment dont-require-permissions name policy source",
+  ],
+  [
+    "/system/scheduler/set",
+    "update_scheduler",
+    "numbers comment days disabled interval name on-event policy start-date start-time",
+  ],
+  ["/system/script/environment/set", "apply_routeros_row_operation", "numbers value"],
+  ["/certificate/crl/set", "configure_routeros_list_source", "numbers url"],
+  ["/zerotier/controller/member/set", "manage_zerotier_member", "numbers authorized"],
+])("%s exposes its supported set arguments in the audit", (path, tool, fields) => {
+  expect(cliToolForQuery(path)).toBe(tool);
+  expect(bindings(path, []).find((b) => b.tool === tool)?.fields).toEqual(fields.split(" "));
+});
+
+test("dedicated set audits include the editor's selectors and writable fields", () => {
+  for (const [menu, spec] of Object.entries(dedicatedEditFields)) {
+    const path = `${menu}/set`;
+    const tool = dedicatedOperations.get(path);
+    const binding = bindings(path, []).find((b) => b.tool === tool);
+    if (!spec.values) throw new Error(`Missing writable fields for ${menu}`);
+    expect(binding?.fields, path).toEqual(
+      expect.arrayContaining([...(spec.selector ? ["numbers"] : []), ...spec.values.split(" ")]),
+    );
+  }
 });
 
 test("exact CLI routes and audit bindings resolve to registered tools", () => {
