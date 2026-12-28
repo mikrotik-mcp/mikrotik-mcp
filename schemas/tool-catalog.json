@@ -9462,7 +9462,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Start /task add over SSH with one fixed, finite status command and save its output to a router file. No arbitrary scripts or terminal switching. Files persist after logout. Use a unique file name. Append requires an existing task file and can rotate it at max_size. Omit confirm_target to preview. Unavailable in Safe Mode. Check the file separately for the command result.",
+      "description": "Start /task add over SSH with one fixed, finite status command and save its output to a router file. Use switch_to for a snapshot of the completed task view. No arbitrary scripts. Files persist after logout. Use a unique file name. Append requires an existing task file and can rotate it at max_size. Omit confirm_target to preview. Unavailable in Safe Mode. Check the file separately for the command result.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -9481,6 +9481,15 @@
             "type": "string",
             "pattern": "^mcp-task-[A-Za-z0-9_-]{1,48}\\.txt$",
             "description": "Router-local mcp-task-<label>.txt. Use a new name unless explicitly appending."
+          },
+          "copy_from": {
+            "description": "Fresh .id of a completed task with the same permitted source. The output filename and options come from this request.",
+            "type": "string",
+            "pattern": "^\\*[0-9A-Fa-f]+$"
+          },
+          "switch_to": {
+            "description": "Open the task in its own SSH terminal and return its final screen. Does not switch an existing Shell session.",
+            "type": "boolean"
           },
           "append": {
             "default": false,

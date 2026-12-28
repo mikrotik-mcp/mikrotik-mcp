@@ -18,6 +18,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { Readable } from "node:stream";
 import { Client } from "ssh2";
+import { Terminal } from "@xterm/headless";
 import type { ConnectConfig, ClientChannel, SFTPWrapper } from "ssh2";
 import { logger } from "../logger";
 import type { EndpointOptions } from "../core/device-endpoints";
@@ -32,6 +33,7 @@ import { connectAddress } from "../core/connect-address";
  * genuinely stuck command (e.g. a malformed `/system script add`) fails fast.
  */
 const RUN_IDLE_TIMEOUT_MS = 60_000;
+const PTY_SIZE = { cols: 220, rows: 50 };
 
 /**
  * Absolute wall-clock ceiling on a single `run()` that did not ask for its own
@@ -104,7 +106,7 @@ export function decodeOutput(data: Buffer): string {
 /** Options for one command. `onData` and `signal` serve a live terminal. */
 export interface RunOptions {
   /** /task needs a dedicated PTY and redraws its prompt instead of exiting. */
-  taskPty?: "add" | "update";
+  taskPty?: "add" | "update" | "view";
   /** A serial write opens an interactive PTY. Close it without sending control bytes. */
   serialDrainMs?: number;
   /** A continuous read must supply both a consumer and a cancellation signal. */
@@ -438,6 +440,10 @@ export class MikroTikSSHClient {
     }
     const connection = this.client;
     return new Promise((resolve, reject) => {
+      const view =
+        opts.taskPty === "view"
+          ? new Terminal({ ...PTY_SIZE, scrollback: 0, allowProposedApi: true })
+          : undefined;
       const stdout: Buffer[] = [];
       const stderrBuf: Buffer[] = [];
       let stream: ClientChannel | undefined;
@@ -458,6 +464,7 @@ export class MikroTikSSHClient {
         if (idleTimer) clearTimeout(idleTimer);
         if (hardTimer) clearTimeout(hardTimer);
         unwatch();
+        view?.dispose();
       };
       const finish = (): void => {
         if (settled) return;
@@ -472,7 +479,7 @@ export class MikroTikSSHClient {
         settled = true;
         clearTimers();
         try {
-          if (!opts.serialDrainMs) stream?.signal("INT");
+          if (!opts.serialDrainMs && !view) stream?.signal("INT");
         } catch {
           /* RouterOS may not honour signals */
         }
@@ -538,7 +545,7 @@ export class MikroTikSSHClient {
             if (drain) return fail(new Error("Serial transmission timed out."));
             finish();
             try {
-              if (!opts.serialDrainMs) channel.signal("INT");
+              if (!opts.serialDrainMs && !view) channel.signal("INT");
             } catch {
               /* RouterOS may not honour signals */
             }
@@ -567,6 +574,11 @@ export class MikroTikSSHClient {
           }, RUN_HARD_TIMEOUT_MS);
         }
         let ptyTail = "";
+        // Reply only to cursor-position queries used by RouterOS terminal detection.
+        view?.onData((reply) => {
+          if (!settled && reply.startsWith("\x1B[") && /^\d{1,4};\d{1,4}R$/.test(reply.slice(2)))
+            channel.write(reply);
+        });
         channel
           .on("error", (error: Error) =>
             fail(new Error(`SSH channel error: ${error.message}. ${uncertain}`)),
@@ -598,6 +610,24 @@ export class MikroTikSSHClient {
           })
           .on("data", (d: Buffer) => {
             if (settled || drain) return;
+            if (view) {
+              // Only return a completed alternate screen. Login banners and live previews stay private.
+              view.write(d, () => {
+                if (settled) return;
+                const screen = view.buffer.active;
+                if (screen.type !== "alternate") return;
+                const line = (i: number) =>
+                  screen.getLine(i)?.translateToString(true).trimEnd() ?? "";
+                if (!/^\s*B Back\s+Q Close\s+PgUp\/PgDown Scroll/.test(line(view.rows - 1))) return;
+                const text = Array.from({ length: view.rows - 1 }, (_, i) => line(i))
+                  .join("\n")
+                  .trim();
+                stdout.push(Buffer.from(text));
+                finish();
+                channel.close();
+              });
+              return;
+            }
             if (!following) stdout.push(d);
             if (opts.taskPty || opts.serialDrainMs) {
               ptyTail += d.toString("utf8");
@@ -626,7 +656,7 @@ export class MikroTikSSHClient {
           })
           .stderr.on("data", (d: Buffer) => {
             if (settled || drain) return;
-            if (!following) stderrBuf.push(d);
+            if (!view && !following) stderrBuf.push(d);
             armIdle();
           });
       };
@@ -634,7 +664,7 @@ export class MikroTikSSHClient {
         const channel = stream;
         finish();
         try {
-          if (!opts.serialDrainMs) channel?.signal("INT");
+          if (!opts.serialDrainMs && !view) channel?.signal("INT");
         } catch {
           /* RouterOS may not honour signals */
         }
@@ -648,7 +678,11 @@ export class MikroTikSSHClient {
       opts.signal?.addEventListener("abort", onAbort, { once: true });
       try {
         if (opts.taskPty || opts.serialDrainMs)
-          connection.exec(command, { pty: { term: "dumb", cols: 220, rows: 50 } }, onChannel);
+          connection.exec(
+            command,
+            { pty: { term: view ? "xterm" : "dumb", ...PTY_SIZE } },
+            onChannel,
+          );
         else connection.exec(command, onChannel);
       } catch (error) {
         fail(error instanceof Error ? error : new Error(String(error)));

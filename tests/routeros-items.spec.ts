@@ -503,6 +503,76 @@ test("task launch binds the preview, checks file and task conflicts and verifies
     'file-name=mcp-task-lab and source="/system resource print"',
   );
 });
+test("switch-to binds the preview to a separate task view and requires an exact task", async () => {
+  const { command: cmd, confirm_target } = JSON.parse(
+    (await addTask({ switch_to: true })) as string,
+  );
+  expect(cmd).toContain(" switch-to ");
+  expect(await addTask({ confirm_target, switch_to: false })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  for (const [screen, id] of [
+    ["", "*A"],
+    ["completed", "*1;*2"],
+    ["uptime: 2h\npassword=private", "*0"],
+  ] as const) {
+    command
+      .mockReset()
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(screen)
+      .mockResolvedValueOnce(id)
+      .mockResolvedValueOnce("1");
+    const result = await addTask({ switch_to: true, confirm_target });
+    expect(command).toHaveBeenNthCalledWith(3, expect.stringContaining(cmd), ctx, {
+      taskPty: "view",
+      maxMs: 25000,
+    });
+    expect(command.mock.calls.filter(([c]) => c.includes(cmd))).toHaveLength(1);
+    if (id !== "*0") expect(result).toMatch(/^Error/);
+    else
+      expect(JSON.parse(result as string)).toEqual({
+        id,
+        file_name: task.file_name,
+        started: true,
+        file_present: true,
+        untrusted_view: 'uptime: 2h\npassword="***"',
+      });
+  }
+});
+
+test("copy-from pins a completed task with the same source through the PTY guard", async () => {
+  const copy_from = "*A";
+  await expect(addTask({ copy_from: "1" })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("12").mockResolvedValueOnce("13");
+  expect(await addTask({ copy_from })).toMatch(/^Error/);
+  const { command: cmd, confirm_target } = JSON.parse((await addTask({ copy_from })) as string);
+  expect(cmd).toContain("copy-from=*A");
+  expect(await addTask({ copy_from, confirm_target })).toMatch(/^Error/);
+  expect(
+    command.mock.calls.every(([c]) =>
+      c.includes(
+        '/task find where .id=*A and terminated and !current and source="/system resource print"',
+      ),
+    ),
+  ).toBe(true);
+  command
+    .mockReset()
+    .mockResolvedValueOnce("12")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce('Executing "/system resource print" in the background.')
+    .mockResolvedValueOnce("*B")
+    .mockResolvedValueOnce("1");
+  expect(JSON.parse((await addTask({ copy_from, confirm_target })) as string)).toMatchObject({
+    id: "*B",
+    file_present: true,
+  });
+  expect(command.mock.calls[3]?.[0]).toContain(
+    `/task find where .id=*A and terminated and !current and source="/system resource print" and task-id=12]]=1)) do={ ${cmd}`,
+  );
+});
+
 test("task autosave accepts whole seconds in mixed units without truncation", async () => {
   for (const save_interval of ["10", "10000ms", "0.5m", "0:01", "1:00", "0:00:15", "9s1000ms"]) {
     const preview = JSON.parse((await addTask({ save_interval })) as string);

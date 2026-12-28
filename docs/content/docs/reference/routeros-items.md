@@ -32,12 +32,14 @@ description: "Operate on explicitly supported RouterOS tables using stable devic
 
 **Save a background RouterOS status snapshot** · Risk: **dangerous**
 
-Start /task add over SSH with one fixed, finite status command and save its output to a router file. No arbitrary scripts or terminal switching. Files persist after logout. Use a unique file name. Append requires an existing task file and can rotate it at max_size. Omit confirm_target to preview. Unavailable in Safe Mode. Check the file separately for the command result.
+Start /task add over SSH with one fixed, finite status command and save its output to a router file. Use switch_to for a snapshot of the completed task view. No arbitrary scripts. Files persist after logout. Use a unique file name. Append requires an existing task file and can rotate it at max_size. Omit confirm_target to preview. Unavailable in Safe Mode. Check the file separately for the command result.
 
 | Parameter          | Required | Definition                                                                                                                                                                        |
 | ------------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `source`           | Yes      | `{"type":"string","enum":["/system resource print","/system resource cpu print","/system health print","/system clock print","/system identity print"]}`                          |
 | `file_name`        | Yes      | Router-local mcp-task-<label>.txt. Use a new name unless explicitly appending. `{"type":"string","pattern":"^mcp-task-[A-Za-z0-9_-]{1,48}\\.txt$"}`                               |
+| `copy_from`        | No       | Fresh .id of a completed task with the same permitted source. The output filename and options come from this request. `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`           |
+| `switch_to`        | No       | Open the task in its own SSH terminal and return its final screen. Does not switch an existing Shell session. `{"type":"boolean"}`                                                |
 | `append`           | No       | `{"default":false,"type":"boolean"}`                                                                                                                                              |
 | `save_interval`    | No       | Autosave interval from 10s to 1h in whole seconds. RouterOS reads 1:00 as one hour. `{"default":"10s","type":"string","maxLength":128}`                                           |
 | `max_lines`        | No       | `{"default":128,"type":"integer","minimum":64,"maximum":4096}`                                                                                                                    |

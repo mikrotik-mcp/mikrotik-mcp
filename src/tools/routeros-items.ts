@@ -297,6 +297,13 @@ async function deviceSelector(action: string, ctx: ToolContext) {
   }
 }
 
+async function readTaskSerial(find: Cmd, ctx: ToolContext) {
+  const read = new Cmd(
+    `:local ts [${find.build()}]; :if ([:len $ts] = 1) do={ :put [/task get $ts task-id] }`,
+  );
+  return (await executeMikrotikCommand(read.build(), ctx)).trim();
+}
+
 // CHR recycles .id after task expiry. Bind its current task-id before opening
 // a terminal, then check both IDs and the state again inside the same command.
 async function changeTask(
@@ -309,10 +316,7 @@ async function changeTask(
   const find = new Cmd("/task find where")
     .set(".id", id)
     .raw(removing ? "and terminated and !current" : "and !terminated and !current");
-  const read = new Cmd(
-    `:local ts [${find.build()}]; :if ([:len $ts] = 1) do={ :put [/task get $ts task-id] }`,
-  );
-  const serial = (await executeMikrotikCommand(read.build(), ctx)).trim();
+  const serial = await readTaskSerial(find, ctx);
   if (!/^\d{1,10}$/.test(serial))
     return "Error: Expected one eligible non-current task. Refresh /task.";
   const target = removing
@@ -759,6 +763,17 @@ const taskInput = {
     .string()
     .regex(/^mcp-task-[A-Za-z0-9_-]{1,48}\.txt$/)
     .describe("Router-local mcp-task-<label>.txt. Use a new name unless explicitly appending."),
+  copy_from: stableId
+    .optional()
+    .describe(
+      "Fresh .id of a completed task with the same permitted source. The output filename and options come from this request.",
+    ),
+  switch_to: z
+    .boolean()
+    .optional()
+    .describe(
+      "Open the task in its own SSH terminal and return its final screen. Does not switch an existing Shell session.",
+    ),
   append: z.boolean().default(false),
   save_interval: z
     .string()
@@ -796,21 +811,37 @@ export const itemTools: ToolModule = [
     title: "Save a background RouterOS status snapshot",
     annotations: DANGEROUS,
     description:
-      "Start /task add over SSH with one fixed, finite status command and save its output to a router file. No arbitrary scripts or terminal switching. Files persist after logout. Use a unique file name. Append requires an existing task file and can rotate it at max_size. Omit confirm_target to preview. Unavailable in Safe Mode. Check the file separately for the command result.",
+      "Start /task add over SSH with one fixed, finite status command and save its output to a router file. Use switch_to for a snapshot of the completed task view. No arbitrary scripts. Files persist after logout. Use a unique file name. Append requires an existing task file and can rotate it at max_size. Omit confirm_target to preview. Unavailable in Safe Mode. Check the file separately for the command result.",
     inputSchema: taskInput,
     async handler(input, ctx) {
       const a = z.object(taskInput).parse(input);
       const cmd = new Cmd("/task add")
+        .opt("copy-from", a.copy_from)
         .set("source", a.source)
         .set("file-name", a.file_name)
         .set("save-interval", a.save_interval)
         .set("max-lines", a.max_lines)
         .set("max-size", a.max_size)
+        .switch("switch-to", a.switch_to || undefined)
         .switch("append", a.append || undefined)
         .switch("save-timestamp", a.save_timestamp || undefined)
         .switch("no-header-paging", a.no_header_paging || undefined)
         .build();
-      const confirmation = JSON.stringify([ctx.device ?? "default", cmd]);
+      const target = [ctx.device ?? "default", cmd];
+      let copyCheck: string | undefined;
+      if (a.copy_from) {
+        const original = new Cmd("/task find where")
+          .set(".id", a.copy_from)
+          .raw("and terminated and !current and")
+          .set("source", a.source);
+        const serial = await readTaskSerial(original, ctx);
+        if (!/^\d{1,10}$/.test(serial))
+          return "Error: Expected a completed task matching the selected status command.";
+        target.push(serial);
+        original.raw("and").set("task-id", serial);
+        copyCheck = `&& ([:len [${original.build()}]]=1)`;
+      }
+      const confirmation = JSON.stringify(target);
       if (a.confirm_target === undefined)
         return JSON.stringify({ command: cmd, confirm_target: confirmation });
       if (a.confirm_target !== confirmation)
@@ -829,12 +860,19 @@ export const itemTools: ToolModule = [
         .raw(a.append ? "]]=1)" : "]]=0)")
         .raw("&& ([:len [/task find where")
         .set("file-name", filename)
-        .raw("]]=0)) do={")
+        .raw(copyCheck ? `]]=0) ${copyCheck}) do={` : "]]=0)) do={")
         .raw(cmd)
         .raw('} else={ :put "task-conflict" }')
         .build();
-      const output = await executeMikrotikCommand(guarded, ctx, { taskPty: "add", maxMs: 25000 });
-      if (!output.includes(`Executing "${a.source}" in the background.`))
+      const output = await executeMikrotikCommand(guarded, ctx, {
+        taskPty: a.switch_to ? "view" : "add",
+        maxMs: 25000,
+      });
+      if (
+        a.switch_to
+          ? !output.trim()
+          : !output.includes(`Executing "${a.source}" in the background.`)
+      )
         return "Error: Could not confirm task launch. Inspect /task and the output file before retrying.";
       const match = new Cmd(":put [/task find where")
         .set("file-name", filename)
@@ -849,6 +887,7 @@ export const itemTools: ToolModule = [
         id,
         file_name: a.file_name,
         started: true,
+        ...(a.switch_to ? { untrusted_view: redactSecrets(output) } : {}),
         file_present: (await executeMikrotikCommand(check, ctx)).trim() === "1",
       });
     },

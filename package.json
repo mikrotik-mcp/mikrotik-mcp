@@ -122,6 +122,7 @@
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@tikoci/centrs": "^0.1.10",
     "@toon-format/toon": "4.4.0",
+    "@xterm/headless": "6.0.0",
     "cobe": "^2.2.1",
     "dns-packet": "^5.6.1",
     "figlet": "1.13.2",

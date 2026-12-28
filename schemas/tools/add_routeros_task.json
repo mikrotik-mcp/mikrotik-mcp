@@ -18,6 +18,15 @@
       "pattern": "^mcp-task-[A-Za-z0-9_-]{1,48}\\.txt$",
       "description": "Router-local mcp-task-<label>.txt. Use a new name unless explicitly appending."
     },
+    "copy_from": {
+      "description": "Fresh .id of a completed task with the same permitted source. The output filename and options come from this request.",
+      "type": "string",
+      "pattern": "^\\*[0-9A-Fa-f]+$"
+    },
+    "switch_to": {
+      "description": "Open the task in its own SSH terminal and return its final screen. Does not switch an existing Shell session.",
+      "type": "boolean"
+    },
     "append": {
       "default": false,
       "type": "boolean"

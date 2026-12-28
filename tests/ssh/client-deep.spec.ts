@@ -187,6 +187,56 @@ test("missing private key aborts before opening a channel", async () => {
   expect(c.lastError).toContain("key");
 });
 
+test.each([true, false])(
+  "task view returns only a finished alternate screen (finished=%s)",
+  async (complete) => {
+    const client = new MikroTikSSHClient({ host: "up.invalid", username: "test" });
+    expect(await client.connect()).toBe(true);
+    const channel = Object.assign(new EventEmitter(), {
+      stderr: new EventEmitter(),
+      write: vi.fn(),
+      close: vi.fn(),
+      signal: vi.fn(),
+    });
+    const exec = vi.fn(
+      (_text: string, _opts: unknown, cb: (error: undefined, channel: EventEmitter) => void) =>
+        cb(undefined, channel),
+    );
+    Object.assign(state.made[0]!, { exec });
+    const response = client.run("/task add source=test switch-to", {
+      taskPty: "view",
+      maxMs: 3000,
+    });
+    expect(exec.mock.calls[0]?.[1]).toMatchObject({ pty: { term: "xterm", rows: 50, cols: 220 } });
+    channel.emit(
+      "data",
+      Buffer.from("login banner\x1B[50;1HB Back Q Close PgUp/PgDown Scroll\x1B[H\x1B[6"),
+    );
+    channel.emit("data", Buffer.from("n"));
+    await vi.waitFor(() => expect(channel.write).toHaveBeenCalledWith("\x1B[1;1R"));
+    channel.emit(
+      "data",
+      Buffer.from(
+        "\x1B[?1049h\x1B[Hsample\x1B[50;1HB Back Q Close Ctrl-C Stop PgUp/PgDown Scroll\x1B[6n",
+      ),
+    );
+    await vi.waitFor(() => expect(channel.write).toHaveBeenCalledTimes(2));
+    expect(channel.close).not.toHaveBeenCalled();
+    if (complete) {
+      channel.emit("data", Buffer.from("\x1B[Hfinal \x1B[50;1H\x1B[2KB Back Q Cl"));
+      channel.emit("data", Buffer.from("ose PgUp/PgDown Scroll"));
+      await expect(response).resolves.toBe("final");
+      expect(channel.close).toHaveBeenCalledOnce();
+    } else {
+      channel.stderr.emit("data", Buffer.from("private diagnostic"));
+      channel.emit("close", 0);
+      await expect(response).resolves.toBe("");
+    }
+    expect(channel.signal).not.toHaveBeenCalled();
+    client.disconnect();
+  },
+);
+
 test("task PTY closes after a split background acknowledgement without interrupting the task", async () => {
   const client = new MikroTikSSHClient({ host: "up.invalid", username: "test" });
   expect(await client.connect()).toBe(true);

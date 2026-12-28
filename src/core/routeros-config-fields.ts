@@ -2624,7 +2624,7 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & DedicatedCr
     "/user/ssh-keys": { values: "user key info comment", aliases: { user: "username" } },
     "/task": {
       values:
-        "append file-name max-lines max-size no-header-paging save-interval save-timestamp source",
+        "append copy-from file-name max-lines max-size no-header-paging save-interval save-timestamp source switch-to",
     },
     "/system/scheduler": {
       values: "comment days disabled interval name on-event policy start-date start-time",
