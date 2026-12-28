@@ -645,3 +645,73 @@ test("file sync stages explicit upload to distinct peers and does not retry an u
   expect(await stage()).not.toContain(request.password);
   expect(command).toHaveBeenCalledTimes(5);
 });
+
+test.each([
+  ["add_smb_share", { name: "backup", directory: "usb1/docs" }],
+  ["add_tftp_rule", { req_filename: "boot", real_filename: "disk1/boot" }],
+] as const)("%s stages copies without defaulting inherited permissions", async (name, args) => {
+  const input = { ...args, copy_from: "*B" };
+  expect(await run(name, { ...input, disabled: false })).toContain("disabled");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  expect(await run(name, input)).toContain("verified");
+  expect(command.mock.calls[1][0]).toContain("disabled=yes copy-from=*B");
+  expect(command.mock.calls[1][0]).not.toMatch(/read-only=|allow=/);
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  await run(name, { ...input, read_only: false });
+  expect(command.mock.calls[4][0]).toContain("read-only=no");
+});
+
+test("adlist copies guard the source kind in the add request and reject copy on set", async () => {
+  const action = "/ip/dns/adlist/add",
+    url = "https://example.org/new";
+  const input = { action, url, copy_from: "*B", confirm_target: `${action} example.org *B` };
+  const submit = (extra: Record<string, unknown> = {}) =>
+    run("configure_routeros_list_source", { ...input, ...extra });
+  expect(await submit({ confirm_target: `${action} example.org` })).toContain("Confirm");
+  expect(
+    await submit({
+      action: "/ip/dns/adlist/set",
+      id: "*B",
+      confirm_target: "/ip/dns/adlist/set example.org *B",
+    }),
+  ).toContain("Confirm");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0").mockResolvedValueOnce("skipped");
+  expect(await submit()).toContain("same source type");
+  command.mockResolvedValueOnce("0").mockResolvedValueOnce("changed").mockResolvedValueOnce("1");
+  expect(await submit()).toContain("verified");
+  const add = command.mock.calls[3][0];
+  expect(add).toContain("find where .id=*B and disabled=yes and !file");
+  expect(add).toContain("adlist add copy-from=*B url=");
+  expect(add).toContain("ssl-verify=yes disabled=yes");
+  expect(command.mock.calls[4][0]).not.toContain(".id=*B");
+});
+
+test("CRL copies require a source and never downgrade HTTPS on HTTP-only RouterOS", async () => {
+  const action = "/certificate/crl/add";
+  const submit = () =>
+    run("configure_routeros_list_source", {
+      action,
+      url: "https://example.org/new",
+      copy_from: "*A",
+      confirm_target: `${action} example.org *A`,
+    });
+  command.mockResolvedValueOnce("0");
+  expect(await submit()).toContain("unavailable");
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1");
+  expect(await submit()).toContain("verified");
+  expect(command.mock.calls[3][0]).toContain("/certificate crl add copy-from=*A url=");
+  ros.minor = 25;
+  ros.patch = 3;
+  try {
+    expect(await submit()).toContain("requires HTTPS");
+    expect(command).toHaveBeenCalledTimes(5);
+  } finally {
+    ros.patch = 2;
+  }
+});

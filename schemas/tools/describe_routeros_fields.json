@@ -461,7 +461,8 @@
         "/tr069-client",
         "/user-manager",
         "/user/aaa",
-        "/user-manager/user-profile"
+        "/user-manager/user-profile",
+        "/certificate/crl"
       ]
     },
     "operation": {

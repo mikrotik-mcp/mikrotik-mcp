@@ -3,6 +3,11 @@
   "title": "add_smb_share",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy by stable .id. Copies are staged disabled. Review inherited access restrictions before enabling.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "name": {
       "type": "string",
       "description": "Share name"
@@ -16,7 +21,6 @@
       "type": "string"
     },
     "read_only": {
-      "default": false,
       "type": "boolean"
     },
     "require_encryption": {
@@ -36,7 +40,6 @@
       "type": "string"
     },
     "disabled": {
-      "default": false,
       "type": "boolean"
     }
   },

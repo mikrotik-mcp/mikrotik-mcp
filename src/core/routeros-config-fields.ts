@@ -2681,9 +2681,15 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & Pick<Editor
       values:
         "blackhole check-gateway comment copy-from disabled distance dst-address gateway pref-src routing-table scope suppress-hw-offload target-scope vrf-interface",
     },
+    "/certificate/crl": { values: "copy-from url" },
+    "/ip/dns/adlist": { values: "comment copy-from file url" },
+    "/ip/smb/shares": {
+      values:
+        "comment copy-from directory disabled invalid-users name read-only require-encryption valid-users",
+    },
     "/ip/tftp": {
       values:
-        "allow allow-overwrite allow-rollover comment disabled ip-addresses place-before read-only reading-window-size real-filename req-filename",
+        "allow allow-overwrite allow-rollover comment copy-from disabled ip-addresses place-before read-only reading-window-size real-filename req-filename",
     },
     "/ip/traffic-flow/target": {
       values:

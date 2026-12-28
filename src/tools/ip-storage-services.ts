@@ -9,6 +9,10 @@ import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted } from "../core/routeros";
 
+const stagedCopy = addSelectors.copy_from.describe(
+  "Copy by stable .id. Copies are staged disabled. Review inherited access restrictions before enabling.",
+);
+
 export const ipStorageServicesTools: ToolModule = [
   // ── SMB — `/ip smb` ──────────────────────────────────────────────────────
   defineTool({
@@ -70,17 +74,19 @@ export const ipStorageServicesTools: ToolModule = [
     description:
       "Creates an SMB network share (`/ip smb shares add`) exposing a router disk/directory.",
     inputSchema: {
+      copy_from: stagedCopy,
       name: z.string().describe("Share name"),
       directory: z.string().describe("Directory path on router/USB disk, e.g. 'usb1/share'"),
       valid_users: z.string().optional().describe("Comma-separated allowed SMB users"),
-      read_only: z.boolean().default(false),
+      read_only: z.boolean().optional(),
       require_encryption: z.boolean().optional(),
       invalid_users: z.string().trim().min(1).optional(),
       max_sessions: z.number().int().min(0).optional().describe("Legacy SMB shares only"),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
+      if (a.copy_from && a.disabled === false) return "Error: Copies must be staged disabled.";
       if (a.max_sessions !== undefined && (await isRouterOS725OrLater(ctx)))
         return "Error: SMB shares do not accept max-sessions on this version.";
       ctx.info(`Adding SMB share: name=${a.name}, dir=${a.directory}`);
@@ -93,12 +99,12 @@ export const ipStorageServicesTools: ToolModule = [
         .opt("valid-users", a.valid_users)
         .opt("invalid-users", a.invalid_users)
         .bool("require-encryption", a.require_encryption)
-        .bool("read-only", legacy ? undefined : a.read_only)
+        .bool("read-only", legacy ? undefined : (a.read_only ?? (a.copy_from ? undefined : false)))
         .opt("max-sessions", a.max_sessions)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
+        .flag("disabled", a.copy_from ? true : a.disabled);
+      if (a.copy_from) return addVerifiedRow("/ip smb shares", cmd, ctx, a);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to add SMB share: ${result}`;
       const details = await executeMikrotikCommand(
         `/ip smb shares print detail where name=${quoted(a.name)}`,
@@ -150,12 +156,13 @@ export const ipStorageServicesTools: ToolModule = [
     description:
       "Adds a TFTP file-serving rule (`/ip tftp add`) for PXE boot or device provisioning.",
     inputSchema: {
+      copy_from: stagedCopy,
       place_before: addSelectors.place_before,
       req_filename: z.string().describe("Requested filename regex, e.g. '.*' or 'pxelinux.0'"),
       real_filename: z.string().describe("Actual path on router storage"),
       ip_addresses: z.string().optional().describe("Allowed client IP/CIDR"),
-      allow: z.boolean().default(true),
-      read_only: z.boolean().default(true),
+      allow: z.boolean().optional(),
+      read_only: z.boolean().optional(),
       allow_overwrite: z
         .boolean()
         .optional()
@@ -163,22 +170,23 @@ export const ipStorageServicesTools: ToolModule = [
       allow_rollover: z.boolean().optional(),
       reading_window_size: z.enum(["none", "pipelining"]).optional(),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
+      if (a.copy_from && a.disabled === false) return "Error: Copies must be staged disabled.";
       ctx.info(`Adding TFTP rule: req=${a.req_filename} -> ${a.real_filename}`);
       const cmd = new Cmd("/ip tftp add")
         .set("req-filename", a.req_filename)
         .set("real-filename", a.real_filename)
         .opt("ip-addresses", a.ip_addresses)
-        .bool("allow", a.allow)
-        .bool("read-only", a.read_only)
+        .bool("allow", a.allow ?? (a.copy_from ? undefined : true))
+        .bool("read-only", a.read_only ?? (a.copy_from ? undefined : true))
         .bool("allow-overwrite", a.allow_overwrite)
         .bool("allow-rollover", a.allow_rollover)
         .opt("reading-window-size", a.reading_window_size)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled);
-      if (a.place_before) return addVerifiedRow("/ip tftp", cmd, ctx, a);
+        .flag("disabled", a.copy_from ? true : a.disabled);
+      if (a.copy_from || a.place_before) return addVerifiedRow("/ip tftp", cmd, ctx, a);
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to add TFTP rule: ${result}`;
       const details = await executeMikrotikCommand("/ip tftp print detail", ctx);

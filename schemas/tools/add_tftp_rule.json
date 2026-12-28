@@ -3,6 +3,11 @@
   "title": "add_tftp_rule",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy by stable .id. Copies are staged disabled. Review inherited access restrictions before enabling.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "place_before": {
       "description": "Insert before this stable .id and check the resulting order.",
       "type": "string",
@@ -21,11 +26,9 @@
       "type": "string"
     },
     "allow": {
-      "default": true,
       "type": "boolean"
     },
     "read_only": {
-      "default": true,
       "type": "boolean"
     },
     "allow_overwrite": {
@@ -43,7 +46,6 @@
       "type": "string"
     },
     "disabled": {
-      "default": false,
       "type": "boolean"
     }
   },

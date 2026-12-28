@@ -641,8 +641,6 @@ tableRoutes.set("interface wifi capsman remote-cap set-identity", "rename_manage
 tableRoutes.set("ip dns adlist pause", "pause_routeros_policy");
 tableRoutes.set("ip kid-control pause", "pause_routeros_policy");
 tableRoutes.set("certificate crl set", "configure_routeros_list_source");
-tableRoutes.set("certificate crl add", "configure_routeros_list_source");
-tableRoutes.set("ip dns adlist add", "configure_routeros_list_source");
 tableRoutes.set("user-manager database migrate-legacy-db", "transfer_routeros_database");
 tableRoutes.set("user-manager database load", "transfer_routeros_database");
 tableRoutes.set("dude import-db", "transfer_routeros_database");

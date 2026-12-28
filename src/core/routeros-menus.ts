@@ -2192,6 +2192,8 @@ export const dedicatedOperations = new Map<string, string>([
   ["/user/ssh-keys/import", "set_user_ssh_keys"],
   // Standard menu actions handled by dedicated tools.
   ["/certificate/add", "create_certificate"],
+  ["/certificate/crl/add", "configure_routeros_list_source"],
+  ["/ip/dns/adlist/add", "configure_routeros_list_source"],
   ["/certificate/remove", "remove_certificate"],
   ["/container/config/print", "get_container_config"],
   ["/container/config/set", "set_container_config"],

@@ -12600,6 +12600,11 @@
               "/certificate/crl/set"
             ]
           },
+          "copy_from": {
+            "description": "For add only. Copy a stable .id and supply a new source. Adlists must be disabled and of the same source type.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "url": {
             "type": "string",
             "maxLength": 1024,
@@ -12622,7 +12627,7 @@
           },
           "confirm_target": {
             "type": "string",
-            "description": "Repeat the action path, hostname or exact file path, and stable ID if editing, separated by spaces."
+            "description": "Repeat the action path, hostname or exact file path, and stable ID if editing or copying, separated by spaces."
           },
           "reason": {
             "type": "string",
@@ -13491,7 +13496,8 @@
               "/tr069-client",
               "/user-manager",
               "/user/aaa",
-              "/user-manager/user-profile"
+              "/user-manager/user-profile",
+              "/certificate/crl"
             ]
           },
           "operation": {
@@ -26183,6 +26189,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy by stable .id. Copies are staged disabled. Review inherited access restrictions before enabling.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "name": {
             "type": "string",
             "description": "Share name"
@@ -26196,7 +26207,6 @@
             "type": "string"
           },
           "read_only": {
-            "default": false,
             "type": "boolean"
           },
           "require_encryption": {
@@ -26216,7 +26226,6 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
         },
@@ -26273,6 +26282,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy by stable .id. Copies are staged disabled. Review inherited access restrictions before enabling.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "place_before": {
             "description": "Insert before this stable .id and check the resulting order.",
             "type": "string",
@@ -26291,11 +26305,9 @@
             "type": "string"
           },
           "allow": {
-            "default": true,
             "type": "boolean"
           },
           "read_only": {
-            "default": true,
             "type": "boolean"
           },
           "allow_overwrite": {
@@ -26313,7 +26325,6 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
         },

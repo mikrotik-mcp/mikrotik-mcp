@@ -1315,6 +1315,9 @@ export const routerConfigTools: ToolModule = [
         "/certificate/crl/add",
         "/certificate/crl/set",
       ]),
+      copy_from: addSelectors.copy_from.describe(
+        "For add only. Copy a stable .id and supply a new source. Adlists must be disabled and of the same source type.",
+      ),
       url: z.string().url().max(1024).optional(),
       file: z
         .string()
@@ -1340,7 +1343,7 @@ export const routerConfigTools: ToolModule = [
       confirm_target: z
         .string()
         .describe(
-          "Repeat the action path, hostname or exact file path, and stable ID if editing, separated by spaces.",
+          "Repeat the action path, hostname or exact file path, and stable ID if editing or copying, separated by spaces.",
         ),
     },
     async handler(a, ctx) {
@@ -1357,10 +1360,12 @@ export const routerConfigTools: ToolModule = [
       )
         return "Error: Use an HTTPS URL without credentials, query or fragment.";
       if (
+        (editing && a.copy_from !== undefined) ||
         editing !== (a.id !== undefined) ||
-        a.confirm_target !== [a.action, url?.hostname ?? a.file, a.id].filter(Boolean).join(" ")
+        a.confirm_target !==
+          [a.action, url?.hostname ?? a.file, a.id ?? a.copy_from].filter(Boolean).join(" ")
       )
-        return "Error: Confirm the exact action, hostname or file, and ID when editing.";
+        return "Error: Confirm the exact action, hostname or file, and ID when editing or copying. Use copy_from only for add.";
       const menu = adlist ? "/ip dns adlist" : "/certificate crl";
       if (a.file !== undefined) {
         const staged = new Cmd("/file print count-only where")
@@ -1369,7 +1374,10 @@ export const routerConfigTools: ToolModule = [
         if ((await executeMikrotikCommand(staged.build(), ctx)).trim() !== "1")
           return "Error: Expected one existing adlist file.";
       }
-      if (editing && !adlist && !(await exists(menu, a.id, ctx)))
+      if (!adlist && (await isRouterOS7253(ctx)))
+        return "Error: RouterOS 7.25.3 accepts only HTTP for CRLs. This tool requires HTTPS. No change made.";
+      const selected = a.id ?? a.copy_from;
+      if (selected && !adlist && !(await exists(menu, selected, ctx)))
         return "Error: CRL ID unavailable.";
       const field = url ? "url" : "file";
       const source = url?.href ?? a.file;
@@ -1382,6 +1390,7 @@ export const routerConfigTools: ToolModule = [
         return "Error: Duplicate or inaccessible list source.";
       const cmd = new Cmd(menu + (editing ? " set" : " add"))
         .opt("numbers", a.id)
+        .opt("copy-from", a.copy_from)
         .set(field, source);
       if (adlist) {
         if (url) cmd.bool("ssl-verify", true);
@@ -1389,10 +1398,10 @@ export const routerConfigTools: ToolModule = [
         check.raw("and disabled=yes");
       }
       let raw: string;
-      if (editing && adlist) {
+      if (selected && adlist) {
         // RouterOS can retain a previous file alongside a new URL. Guard the row in the same request.
         const match = new Cmd(`${menu} find where`)
-          .set(".id", a.id)
+          .set(".id", selected)
           .raw("and disabled=yes")
           .raw(url ? "and !file" : 'and (!url or url="")');
         const update = new Cmd(`:if ([:len [${match.build()}]]=1) do={`)
@@ -1400,13 +1409,15 @@ export const routerConfigTools: ToolModule = [
           .raw('; :put "changed" } else={ :put "skipped" }');
         raw = (await executeMikrotikCommand(update.build(), ctx)).trim();
         if (raw === "skipped") return "Error: Expected a disabled adlist of the same source type.";
-        if (raw !== "changed") return "Error: Adlist update unconfirmed. Recheck before retrying.";
+        if (raw !== "changed") return "Error: Adlist change unconfirmed. Recheck before retrying.";
       } else raw = await executeMikrotikCommand(cmd.build(), ctx);
       if (editing) check.raw("and").set(".id", a.id);
       if (looksLikeError(raw) || (await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
         return "Error: List source unconfirmed. Recheck before retrying.";
       return adlist
-        ? "Disabled adlist source verified. Check list import status separately."
+        ? url
+          ? "Disabled adlist URL verified. Check TLS verification and import status separately."
+          : "Disabled adlist source verified. Check list import status separately."
         : "List URL verified. Check download and validation status separately.";
     },
   }),

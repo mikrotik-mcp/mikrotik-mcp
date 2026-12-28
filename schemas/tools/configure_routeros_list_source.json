@@ -12,6 +12,11 @@
         "/certificate/crl/set"
       ]
     },
+    "copy_from": {
+      "description": "For add only. Copy a stable .id and supply a new source. Adlists must be disabled and of the same source type.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "url": {
       "type": "string",
       "maxLength": 1024,
@@ -34,7 +39,7 @@
     },
     "confirm_target": {
       "type": "string",
-      "description": "Repeat the action path, hostname or exact file path, and stable ID if editing, separated by spaces."
+      "description": "Repeat the action path, hostname or exact file path, and stable ID if editing or copying, separated by spaces."
     },
     "reason": {
       "type": "string",

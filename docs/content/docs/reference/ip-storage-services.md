@@ -45,17 +45,18 @@ Configures global SMB server settings (`/ip smb set`) — enable/disable, domain
 
 Creates an SMB network share (`/ip smb shares add`) exposing a router disk/directory.
 
-| Parameter            | Required | Definition                                                                         |
-| -------------------- | -------- | ---------------------------------------------------------------------------------- |
-| `name`               | Yes      | Share name `{"type":"string"}`                                                     |
-| `directory`          | Yes      | Directory path on router/USB disk, e.g. 'usb1/share' `{"type":"string"}`           |
-| `valid_users`        | No       | Comma-separated allowed SMB users `{"type":"string"}`                              |
-| `read_only`          | No       | `{"default":false,"type":"boolean"}`                                               |
-| `require_encryption` | No       | `{"type":"boolean"}`                                                               |
-| `invalid_users`      | No       | `{"type":"string","minLength":1}`                                                  |
-| `max_sessions`       | No       | Legacy SMB shares only `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
-| `comment`            | No       | `{"type":"string"}`                                                                |
-| `disabled`           | No       | `{"default":false,"type":"boolean"}`                                               |
+| Parameter            | Required | Definition                                                                                                                                              |
+| -------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`          | No       | Copy by stable .id. Copies are staged disabled. Review inherited access restrictions before enabling. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `name`               | Yes      | Share name `{"type":"string"}`                                                                                                                          |
+| `directory`          | Yes      | Directory path on router/USB disk, e.g. 'usb1/share' `{"type":"string"}`                                                                                |
+| `valid_users`        | No       | Comma-separated allowed SMB users `{"type":"string"}`                                                                                                   |
+| `read_only`          | No       | `{"type":"boolean"}`                                                                                                                                    |
+| `require_encryption` | No       | `{"type":"boolean"}`                                                                                                                                    |
+| `invalid_users`      | No       | `{"type":"string","minLength":1}`                                                                                                                       |
+| `max_sessions`       | No       | Legacy SMB shares only `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                      |
+| `comment`            | No       | `{"type":"string"}`                                                                                                                                     |
+| `disabled`           | No       | `{"type":"boolean"}`                                                                                                                                    |
 
 ## remove_smb_share
 
@@ -81,19 +82,20 @@ No tool-specific parameters.
 
 Adds a TFTP file-serving rule (`/ip tftp add`) for PXE boot or device provisioning.
 
-| Parameter             | Required | Definition                                                                                                     |
-| --------------------- | -------- | -------------------------------------------------------------------------------------------------------------- |
-| `place_before`        | No       | Insert before this stable .id and check the resulting order. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
-| `req_filename`        | Yes      | Requested filename regex, e.g. '.*' or 'pxelinux.0' `{"type":"string"}`                                        |
-| `real_filename`       | Yes      | Actual path on router storage `{"type":"string"}`                                                              |
-| `ip_addresses`        | No       | Allowed client IP/CIDR `{"type":"string"}`                                                                     |
-| `allow`               | No       | `{"default":true,"type":"boolean"}`                                                                            |
-| `read_only`           | No       | `{"default":true,"type":"boolean"}`                                                                            |
-| `allow_overwrite`     | No       | Allow uploads to replace existing files on a writable rule `{"type":"boolean"}`                                |
-| `allow_rollover`      | No       | `{"type":"boolean"}`                                                                                           |
-| `reading_window_size` | No       | `{"type":"string","enum":["none","pipelining"]}`                                                               |
-| `comment`             | No       | `{"type":"string"}`                                                                                            |
-| `disabled`            | No       | `{"default":false,"type":"boolean"}`                                                                           |
+| Parameter             | Required | Definition                                                                                                                                              |
+| --------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`           | No       | Copy by stable .id. Copies are staged disabled. Review inherited access restrictions before enabling. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `place_before`        | No       | Insert before this stable .id and check the resulting order. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                          |
+| `req_filename`        | Yes      | Requested filename regex, e.g. '.*' or 'pxelinux.0' `{"type":"string"}`                                                                                 |
+| `real_filename`       | Yes      | Actual path on router storage `{"type":"string"}`                                                                                                       |
+| `ip_addresses`        | No       | Allowed client IP/CIDR `{"type":"string"}`                                                                                                              |
+| `allow`               | No       | `{"type":"boolean"}`                                                                                                                                    |
+| `read_only`           | No       | `{"type":"boolean"}`                                                                                                                                    |
+| `allow_overwrite`     | No       | Allow uploads to replace existing files on a writable rule `{"type":"boolean"}`                                                                         |
+| `allow_rollover`      | No       | `{"type":"boolean"}`                                                                                                                                    |
+| `reading_window_size` | No       | `{"type":"string","enum":["none","pipelining"]}`                                                                                                        |
+| `comment`             | No       | `{"type":"string"}`                                                                                                                                     |
+| `disabled`            | No       | `{"type":"boolean"}`                                                                                                                                    |
 
 ## remove_tftp_rule
 
