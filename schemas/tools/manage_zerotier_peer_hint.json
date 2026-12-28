@@ -3,6 +3,11 @@
   "title": "manage_zerotier_peer_hint",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy by stable .id on add only. Supply disabled=true and review inherited settings before enabling.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "instance": {
       "type": "string",
       "minLength": 1

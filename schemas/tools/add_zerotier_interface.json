@@ -3,6 +3,11 @@
   "title": "add_zerotier_interface",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy by stable .id on add only. Supply disabled=true and review inherited settings before enabling.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "arp_timeout": {
       "type": "string",
       "minLength": 1
@@ -22,6 +27,7 @@
     },
     "network": {
       "type": "string",
+      "pattern": "^[a-fA-F0-9]{16}$",
       "description": "16-character hex ZeroTier network ID"
     },
     "allow_default": {
@@ -33,8 +39,7 @@
       "type": "boolean"
     },
     "allow_managed": {
-      "default": true,
-      "description": "Accept managed IPs and routes",
+      "description": "Accept managed IPs and routes. Defaults to true for new interfaces and inherits for copies.",
       "type": "boolean"
     },
     "comment": {

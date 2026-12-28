@@ -1,4 +1,5 @@
 /** ZeroTier SD-WAN — `/zerotier` & `/zerotier interface` & `/zerotier controller`. */
+import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { rowOperation } from "./_row-operation";
 import { projectedRows } from "./_projected-rows";
 import {
@@ -15,6 +16,12 @@ import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted } from "../core/routeros";
 import { interfaceName, portNumber, routeDistance, unsetProperties } from "../core/schema";
 import type { ToolContext } from "../core/context";
+
+const copySource = addSelectors.copy_from.describe(
+  "Copy by stable .id on add only. Supply disabled=true and review inherited settings before enabling.",
+);
+
+const networkId = z.string().regex(/^[a-fA-F0-9]{16}$/);
 
 // The instance identity includes the private key. Only request its public component.
 async function publicInstances(ctx: ToolContext, name?: string) {
@@ -127,19 +134,26 @@ export const zerotierTools: ToolModule = [
     description:
       "Joins a ZeroTier 16-hex-digit network (`/zerotier interface add`) on an existing ZeroTier instance.",
     inputSchema: {
+      copy_from: copySource,
       arp_timeout: z.string().trim().min(1).optional(),
       disable_running_check: z.boolean().optional(),
 
       name: interfaceName("Interface name, e.g. 'zerotier1'"),
       instance: z.string().default("zt1").describe("ZeroTier instance name"),
-      network: z.string().describe("16-character hex ZeroTier network ID"),
+      network: networkId.describe("16-character hex ZeroTier network ID"),
       allow_default: z.boolean().optional().describe("Accept default route from ZeroTier"),
       allow_global: z.boolean().optional().describe("Accept global IP routes"),
-      allow_managed: z.boolean().default(true).describe("Accept managed IPs and routes"),
+      allow_managed: z
+        .boolean()
+        .optional()
+        .describe(
+          "Accept managed IPs and routes. Defaults to true for new interfaces and inherits for copies.",
+        ),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
+      if (a.copy_from && !a.disabled) return "Error: Stage interface copies with disabled=true.";
       ctx.info(`Adding ZeroTier interface: name=${a.name}, network=${a.network}`);
       const cmd = new Cmd("/zerotier interface add")
         .set("name", a.name)
@@ -149,11 +163,11 @@ export const zerotierTools: ToolModule = [
         .bool("disable-running-check", a.disable_running_check)
         .bool("allow-default", a.allow_default)
         .bool("allow-global", a.allow_global)
-        .bool("allow-managed", a.allow_managed)
+        .bool("allow-managed", a.allow_managed ?? (a.copy_from ? undefined : true))
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
+        .flag("disabled", a.disabled);
+      if (a.copy_from) return addVerifiedRow("/zerotier interface", cmd, ctx, a);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to add ZeroTier interface: ${result}`;
       const details = await executeMikrotikCommand(
         `/zerotier interface print detail where name=${quoted(a.name)}`,
@@ -171,10 +185,7 @@ export const zerotierTools: ToolModule = [
       "Updates a ZeroTier network interface (`/zerotier interface set [find name=...]`). Supports `unset`.",
     inputSchema: {
       instance: z.string().trim().min(1).optional(),
-      network: z
-        .string()
-        .regex(/^[a-fA-F0-9]{16}$/)
-        .optional(),
+      network: networkId.optional(),
 
       arp_timeout: z.string().trim().min(1).optional(),
       disable_running_check: z.boolean().optional(),
@@ -283,7 +294,7 @@ export const zerotierTools: ToolModule = [
     description:
       "Authorize or deauthorize a single existing ZeroTier member. Confirm the network ID and the 10-digit ZeroTier node address after checking list_zerotier_controller. May grant or interrupt network access.",
     inputSchema: {
-      network: z.string().regex(/^[a-fA-F0-9]{16}$/),
+      network: networkId,
       address: z.string().regex(/^[a-fA-F0-9]{10}$/),
       authorized: z.boolean(),
       confirm_target: z
@@ -325,12 +336,10 @@ export const zerotierTools: ToolModule = [
     description:
       "Manage a ZeroTier controller network. Creation requires name and instance. Explicitly review network privacy and routes.",
     fields: {
+      copy_from: copySource,
       instance: z.string().trim().min(1).optional(),
       name: z.string().trim().min(1).optional(),
-      network: z
-        .string()
-        .regex(/^[a-fA-F0-9]{16}$/)
-        .optional(),
+      network: networkId.optional(),
       ip_range: z.string().trim().min(1).optional(),
       ip6_range: z.string().trim().min(1).optional(),
       ip6_rfc4193: z.boolean().optional(),
@@ -345,6 +354,8 @@ export const zerotierTools: ToolModule = [
     },
     required: ["instance", "name"],
     validate: (a, op) => {
+      if (a.copy_from && (!a.network || !a.disabled))
+        return "Supply a new network ID and disabled=true when copying a controller.";
       if (op === "add" && a.private !== true)
         return "New networks must be private. Review member access before enabling.";
     },
@@ -357,6 +368,7 @@ export const zerotierTools: ToolModule = [
     description:
       "Manage a peer hint with a public identity and address/port list. Private identity material is not accepted.",
     fields: {
+      copy_from: copySource,
       instance: z.string().trim().min(1).optional(),
       addresses: z.string().trim().min(1).optional(),
       disabled: z.boolean().optional(),
@@ -367,5 +379,8 @@ export const zerotierTools: ToolModule = [
         .optional(),
     },
     required: ["instance", "identity", "addresses"],
+    validate: (a) => {
+      if (a.copy_from && !a.disabled) return "Stage peer hint copies with disabled=true.";
+    },
   }),
 ];

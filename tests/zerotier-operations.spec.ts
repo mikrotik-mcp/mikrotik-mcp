@@ -69,3 +69,77 @@ test("ZeroTier binds authorization to one network and node, then checks the resu
   );
   expect(command.mock.calls[3]?.[0]).toContain("and authorized=no");
 });
+
+test.each([
+  [
+    "manage_zerotier_controller",
+    { action: "add", name: "lan", network: "1234567890abcdef", private: true },
+  ],
+  [
+    "manage_zerotier_peer_hint",
+    { action: "add", identity: "1234567890:0:abcd", addresses: "192.0.2.1/9993" },
+  ],
+  ["add_zerotier_interface", { network: "1234567890abcdef", name: "zt-lab" }],
+] as const)("%s copies only from an existing ID into a disabled row", async (name, args) => {
+  const input = { ...args, instance: "zt1", confirm: true, copy_from: "*B", disabled: true };
+  expect(await run(name, { ...input, disabled: false })).toContain("disabled=true");
+  if (name === "manage_zerotier_controller") {
+    expect(await run(name, { ...input, private: false })).toContain("private");
+    expect(await run(name, { ...input, network: undefined })).toContain("network ID");
+  }
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await run(name, input)).toContain("missing");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  expect(await run(name, input)).toMatch(/verified/i);
+  const add = command.mock.calls[2][0];
+  expect(add).toContain("copy-from=*B");
+  expect(add).toContain("disabled=yes");
+  expect(add).not.toContain("allow-managed=yes");
+});
+
+test("ZeroTier interface creation requires a 16-digit hex network and defaults to managed routes", async () => {
+  const input = { name: "zt-lab", network: "1234567890abcdef" };
+  await expect(run("add_zerotier_interface", { ...input, network: "other" })).rejects.toThrow();
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("name=zt-lab");
+  await run("add_zerotier_interface", input);
+  expect(command.mock.calls[0][0]).toContain("allow-managed=yes");
+});
+
+test("ZeroTier member copies check the network and IPs and never inherit authorization", async () => {
+  const tool = "manage_zerotier_membership";
+  const input = {
+    action: "add",
+    network: "office",
+    zt_address: "0123456789",
+    copy_from: "*C",
+    disabled: true,
+    confirm: true,
+  };
+  const source = { ".id": "*C", network: "office", "ip-address": ["2001:db8::1", "192.0.2.10"] };
+  expect(await run(tool, { ...input, action: "set", id: "*D" })).toContain("only on add");
+  expect(await run(tool, { ...input, confirm: false })).toContain("copy-from");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce(JSON.stringify([{ ...source, network: "other" }]));
+  expect(await run(tool, input)).toContain("same network");
+  for (const ip_address of [undefined, "2001:db8:0::1", ["192.0.2.10", "192.0.2.11"]]) {
+    command.mockResolvedValueOnce(JSON.stringify([source]));
+    expect(await run(tool, { ...input, ip_address })).toContain("different member IP");
+  }
+  expect(command).toHaveBeenCalledTimes(4);
+  command
+    .mockResolvedValueOnce(JSON.stringify([source]))
+    .mockResolvedValueOnce("[]")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce('[{".id":"*F","authorized":false}]');
+  expect(await run(tool, { ...input, ip_address: "192.0.2.20" })).toContain("presence");
+  const add = command.mock.calls[6][0];
+  for (const field of [
+    "copy-from=*C",
+    "authorized=no",
+    "bridge=no",
+    "disabled=yes",
+    "ip-address=192.0.2.20",
+  ])
+    expect(add).toContain(field);
+});

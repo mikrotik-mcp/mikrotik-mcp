@@ -48,18 +48,19 @@ Enables/disables or tunes a ZeroTier instance (`/zerotier set [find name=...]`) 
 
 Joins a ZeroTier 16-hex-digit network (`/zerotier interface add`) on an existing ZeroTier instance.
 
-| Parameter               | Required | Definition                                                              |
-| ----------------------- | -------- | ----------------------------------------------------------------------- |
-| `arp_timeout`           | No       | `{"type":"string","minLength":1}`                                       |
-| `disable_running_check` | No       | `{"type":"boolean"}`                                                    |
-| `name`                  | Yes      | Interface name, e.g. 'zerotier1' `{"type":"string","pattern":"^\\S+$"}` |
-| `instance`              | No       | ZeroTier instance name `{"default":"zt1","type":"string"}`              |
-| `network`               | Yes      | 16-character hex ZeroTier network ID `{"type":"string"}`                |
-| `allow_default`         | No       | Accept default route from ZeroTier `{"type":"boolean"}`                 |
-| `allow_global`          | No       | Accept global IP routes `{"type":"boolean"}`                            |
-| `allow_managed`         | No       | Accept managed IPs and routes `{"default":true,"type":"boolean"}`       |
-| `comment`               | No       | `{"type":"string"}`                                                     |
-| `disabled`              | No       | `{"default":false,"type":"boolean"}`                                    |
+| Parameter               | Required | Definition                                                                                                                                            |
+| ----------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`             | No       | Copy by stable .id on add only. Supply disabled=true and review inherited settings before enabling. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `arp_timeout`           | No       | `{"type":"string","minLength":1}`                                                                                                                     |
+| `disable_running_check` | No       | `{"type":"boolean"}`                                                                                                                                  |
+| `name`                  | Yes      | Interface name, e.g. 'zerotier1' `{"type":"string","pattern":"^\\S+$"}`                                                                               |
+| `instance`              | No       | ZeroTier instance name `{"default":"zt1","type":"string"}`                                                                                            |
+| `network`               | Yes      | 16-character hex ZeroTier network ID `{"type":"string","pattern":"^[a-fA-F0-9]{16}$"}`                                                                |
+| `allow_default`         | No       | Accept default route from ZeroTier `{"type":"boolean"}`                                                                                               |
+| `allow_global`          | No       | Accept global IP routes `{"type":"boolean"}`                                                                                                          |
+| `allow_managed`         | No       | Accept managed IPs and routes. Defaults to true for new interfaces and inherits for copies. `{"type":"boolean"}`                                      |
+| `comment`               | No       | `{"type":"string"}`                                                                                                                                   |
+| `disabled`              | No       | `{"default":false,"type":"boolean"}`                                                                                                                  |
 
 ## update_zerotier_interface
 
@@ -124,6 +125,7 @@ Manage a ZeroTier controller network. Creation requires name and instance. Expli
 
 | Parameter         | Required | Definition                                                                                                                                                                        |
 | ----------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`       | No       | Copy by stable .id on add only. Supply disabled=true and review inherited settings before enabling. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                             |
 | `instance`        | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
 | `name`            | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
 | `network`         | No       | `{"type":"string","pattern":"^[a-fA-F0-9]{16}$"}`                                                                                                                                 |
@@ -151,6 +153,7 @@ Manage a peer hint with a public identity and address/port list. Private identit
 
 | Parameter   | Required | Definition                                                                                                                                                                        |
 | ----------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from` | No       | Copy by stable .id on add only. Supply disabled=true and review inherited settings before enabling. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                             |
 | `instance`  | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
 | `addresses` | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
 | `disabled`  | No       | `{"type":"boolean"}`                                                                                                                                                              |

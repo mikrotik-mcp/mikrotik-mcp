@@ -2681,6 +2681,18 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & Pick<Editor
       values:
         "blackhole check-gateway comment copy-from disabled distance dst-address gateway pref-src routing-table scope suppress-hw-offload target-scope vrf-interface",
     },
+    "/zerotier/controller": {
+      values:
+        "broadcast comment copy-from disabled instance ip-range ip6-6plane ip6-range ip6-rfc4193 mtu multicast-limit name network private routes",
+    },
+    "/zerotier/controller/member": {
+      values: "bridge comment copy-from disabled ip-address name network zt-address",
+    },
+    "/zerotier/interface": {
+      values:
+        "allow-default allow-global allow-managed arp-timeout comment copy-from disable-running-check disabled instance name network",
+    },
+    "/zerotier/peer/hint": { values: "addresses comment copy-from disabled identity instance" },
     "/certificate/crl": { values: "copy-from url" },
     "/ip/dns/adlist": { values: "comment copy-from file url" },
     "/ip/smb/shares": {

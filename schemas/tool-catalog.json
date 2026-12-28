@@ -3529,6 +3529,11 @@
             "description": "Preview first. Confirm only after reviewing service impact and arranging rollback.",
             "type": "boolean"
           },
+          "copy_from": {
+            "description": "Same-network source .id for add only. Supply disabled=true. Access and bridge privileges are not inherited.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "network": {
             "type": "string",
             "minLength": 1,
@@ -23642,6 +23647,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy by stable .id on add only. Supply disabled=true and review inherited settings before enabling.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "arp_timeout": {
             "type": "string",
             "minLength": 1
@@ -23661,6 +23671,7 @@
           },
           "network": {
             "type": "string",
+            "pattern": "^[a-fA-F0-9]{16}$",
             "description": "16-character hex ZeroTier network ID"
           },
           "allow_default": {
@@ -23672,8 +23683,7 @@
             "type": "boolean"
           },
           "allow_managed": {
-            "default": true,
-            "description": "Accept managed IPs and routes",
+            "description": "Accept managed IPs and routes. Defaults to true for new interfaces and inherits for copies.",
             "type": "boolean"
           },
           "comment": {
@@ -23841,6 +23851,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy by stable .id on add only. Supply disabled=true and review inherited settings before enabling.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "instance": {
             "type": "string",
             "minLength": 1
@@ -23927,6 +23942,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy by stable .id on add only. Supply disabled=true and review inherited settings before enabling.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "instance": {
             "type": "string",
             "minLength": 1

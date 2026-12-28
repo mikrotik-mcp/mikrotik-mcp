@@ -17,6 +17,11 @@
       "description": "Preview first. Confirm only after reviewing service impact and arranging rollback.",
       "type": "boolean"
     },
+    "copy_from": {
+      "description": "Same-network source .id for add only. Supply disabled=true. Access and bridge privileges are not inherited.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "network": {
       "type": "string",
       "minLength": 1,
