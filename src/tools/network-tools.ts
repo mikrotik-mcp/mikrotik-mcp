@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import { eventScriptError, eventScriptsMatch } from "./_checked-write";
 import {
   confirmScripts,
@@ -6,6 +7,7 @@ import {
   tlsVersion,
   unsetProperties,
 } from "../core/schema";
+import { routerOSDurationNanos } from "../core/routeros-time";
 import { rowId } from "./_row-operation";
 import type { ToolContext } from "../core/context";
 import { tableQueryFields } from "../core/routeros-menus";
@@ -37,7 +39,42 @@ import {
  */
 const PING_BUDGET_MS = 40_000;
 
+// RouterOS truncates probe timings to field-specific ticks before storing them.
+function probeTime(min: bigint, max: bigint, tick: bigint, description: string) {
+  return z
+    .string()
+    .trim()
+    .min(1)
+    .max(128, { abort: true })
+    .refine((value) => {
+      const time = routerOSDurationNanos(value);
+      return time !== null && time >= min && time <= max && time % tick === 0n;
+    }, description)
+    .describe(description)
+    .optional();
+}
+const ms = 1_000_000n;
+const second = 1000n * ms;
+const probeMax = 4_294_967_295n * 10n * ms;
+const latency = probeTime(
+  0n,
+  4_294_967_295n * 1000n,
+  1000n,
+  "Use 0..4294967295 whole microseconds, e.g. 1us or 200ms.",
+);
 const probeOptions = {
+  interval: probeTime(
+    second,
+    probeMax,
+    10n * ms,
+    "Probe interval from 1s to 71w2h27m52s950ms in 10ms steps, e.g. 00:00:10.",
+  ),
+  timeout: probeTime(
+    10n * ms,
+    4n * 7n * 86400n * second,
+    10n * ms,
+    "Probe timeout from 10ms to 4w in 10ms steps. Cannot exceed interval.",
+  ),
   test_script: eventScriptName
     .optional()
     .describe("Existing script to run after each probe. Requires confirm_scripts."),
@@ -60,22 +97,49 @@ const probeOptions = {
     .optional(),
   thr_fail_count: z.number().int().nonnegative().optional(),
   thr_resolve_time: z.string().trim().min(1).optional(),
-  http_codes: z.string().trim().min(1).optional(),
+  http_codes: z
+    .string()
+    .trim()
+    .refine(
+      (value) =>
+        value.split(",").every((part) => {
+          const range = /^([1-5]\d{2})(?:-([1-5]\d{2}))?$/.exec(part.trim());
+          return range !== null && (!range[2] || range[1] <= range[2]);
+        }),
+      "Expected codes or ascending ranges from 100 to 599.",
+    )
+    .describe("Comma-separated HTTP status codes or ranges, e.g. 200-299,304.")
+    .optional(),
   check_certificate: z.boolean().optional(),
   certificate: z.string().trim().min(1).optional(),
   packet_count: z.number().int().min(1).max(1000).optional(),
-  packet_interval: z.string().trim().min(1).optional(),
-  packet_size: z.number().int().min(1).max(65535).optional(),
-  thr_loss_percent: z.number().int().min(0).max(100).optional(),
-  thr_loss_count: z.number().int().min(0).max(1000).optional(),
-  thr_avg: z.string().trim().min(1).optional(),
-  thr_jitter: z.string().trim().min(1).optional(),
-  thr_max: z.string().trim().min(1).optional(),
-  thr_stdev: z.string().trim().min(1).optional(),
-  startup_delay: z.string().trim().min(1).optional(),
-  start_delay: z.string().trim().min(1).optional(),
-  thr_http_time: z.string().trim().min(1).optional(),
-  thr_tcp_conn_time: z.string().trim().min(1).optional(),
+  packet_interval: probeTime(
+    20n * ms,
+    probeMax,
+    10n * ms,
+    "Packet interval from 20ms to 71w2h27m52s950ms in 10ms steps.",
+  ),
+  packet_size: z.number().int().min(50).max(65535).optional(),
+  thr_loss_percent: z.number().min(0).max(100).multipleOf(0.1).optional(),
+  thr_loss_count: z.number().int().min(0).max(4294967295).optional(),
+  thr_avg: latency,
+  thr_jitter: latency,
+  thr_max: latency,
+  thr_stdev: latency,
+  startup_delay: probeTime(
+    0n,
+    3600n * second,
+    second,
+    "Startup delay from 0s to 1h in whole seconds.",
+  ),
+  start_delay: probeTime(0n, 3600n * second, 10n * ms, "Start delay from 0s to 1h in 10ms steps."),
+  thr_http_time: latency,
+  thr_tcp_conn_time: probeTime(
+    0n,
+    30n * second,
+    1000n,
+    "TCP connection threshold from 0s to 30s in whole microseconds.",
+  ),
   early_failure_detection: z.boolean().optional(),
   early_success_detection: z.boolean().optional(),
   ignore_initial_up: z.boolean().optional(),
@@ -84,7 +148,21 @@ const probeOptions = {
   accept_icmp_time_exceeded: z.boolean().optional(),
 };
 type ProbeOptions = { [K in keyof typeof probeOptions]?: z.infer<(typeof probeOptions)[K]> };
-async function probeError(a: ProbeOptions & { unset?: string[] }, ctx: ToolContext) {
+async function probeError(
+  a: ProbeOptions & { host: string; new_host?: string; unset?: string[] },
+  ctx: ToolContext,
+) {
+  if (a.type === "dns") {
+    const target = (a.new_host ?? a.host).split("@", 1)[0];
+    if (!target || isIP(target) || /[:/\s]/.test(target))
+      return "Error: A DNS probe requires a DNS name, optionally followed by @VRF.";
+  }
+  if (
+    a.interval &&
+    a.timeout &&
+    routerOSDurationNanos(a.interval)! < routerOSDurationNanos(a.timeout)!
+  )
+    return "Error: Netwatch interval must be at least the timeout.";
   if ((a.dns_server || a.record_type || a.thr_resolve_time) && a.type !== "dns")
     return "Error: DNS settings require type=dns.";
   if (
@@ -124,7 +202,7 @@ function applyProbe(cmd: Cmd, a: ProbeOptions) {
     .opt("test-script", a.test_script)
     .opt("dns-server", a.dns_server)
     .opt("record-type", a.record_type)
-    .opt("http-codes", a.http_codes)
+    .opt("http-codes", a.http_codes?.replace(/\s/g, ""))
     .opt("http-host", a.http_host)
     .opt("http-path", a.http_path)
     .opt("sni", a.sni)
@@ -480,12 +558,16 @@ export const networkToolTools: ToolModule = [
       "Returns public details by the created ID, confirmed by a follow-up `/tool netwatch print detail` lookup. " +
       "To view existing entries use `list_netwatch`; to inspect one entry's detail use `get_netwatch`; to delete use `remove_netwatch`.",
     inputSchema: {
-      host: z.string().trim().min(1).describe("Host to monitor"),
+      host: z
+        .string()
+        .trim()
+        .min(1)
+        .describe(
+          "Host to monitor. For type=dns use a DNS name such as example.org or example.org@main.",
+        ),
       ...probeOptions,
-      port: portNumber().optional().describe("Target port (tcp-conn/http-get types)"),
+      port: portNumber().optional().describe("Target port for TCP, HTTP or HTTPS probes"),
       src_address: z.string().optional().describe("Source address for the probe"),
-      interval: z.string().optional().describe("Probe interval, e.g. '00:00:10'"),
-      timeout: z.string().optional().describe("Probe timeout, e.g. '00:00:01'"),
       up_script: z.string().optional().describe("Script to run when the host comes up"),
       down_script: z.string().optional().describe("Script to run when the host goes down"),
       comment: z.string().optional(),
@@ -652,8 +734,6 @@ export const networkToolTools: ToolModule = [
       unset: unsetProperties,
       port: portNumber().optional(),
       src_address: z.string().trim().min(1).optional(),
-      interval: z.string().trim().min(1).optional(),
-      timeout: z.string().trim().min(1).optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
@@ -679,8 +759,6 @@ export const networkToolTools: ToolModule = [
           ![
             "src_address",
             "port",
-            "interval",
-            "timeout",
             "comment",
             "up_script",
             "down_script",

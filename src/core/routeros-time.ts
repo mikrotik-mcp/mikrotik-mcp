@@ -26,3 +26,38 @@ export function exactRouterOSDurationSeconds(value: string): number | null {
   );
   return Number.isSafeInteger(Math.floor(seconds)) ? seconds : null;
 }
+
+/** Parse RouterOS input without rounding fractional units or long intervals. */
+export function routerOSDurationNanos(value: string): bigint | null {
+  if (!value || value.length > 128) return null;
+  // RouterOS also accepts H:M, mixed units, bare seconds and subsecond units.
+  const input = value.replace(
+    /(\d+):(\d+(?:\.\d+)?)(?::(\d+(?:\.\d+)?))?$/,
+    (_, h, m, s) => `${h}h${m}m${s ? `${s}s` : ""}`,
+  );
+  const nanos: Record<string, bigint> = {
+    w: 604800000000000n,
+    d: 86400000000000n,
+    h: 3600000000000n,
+    m: 60000000000n,
+    s: 1000000000n,
+    ms: 1000000n,
+    us: 1000n,
+    ns: 1n,
+  };
+  const token = /(\d+(?:\.\d+)?|\.\d+) *(ms|us|ns|[wdhms]|$) */y;
+  let total = 0n;
+  while (token.lastIndex < input.length) {
+    const part = token.exec(input);
+    if (!part) return null;
+    const [whole, fraction = ""] = part[1].split(".");
+    const scale = nanos[part[2] || "s"];
+    const digits = fraction.replace(/0+$/, "");
+    if (digits.length > 9) return null;
+    const divisor = 10n ** BigInt(digits.length);
+    const fractional = BigInt(digits) * scale;
+    if (fractional % divisor !== 0n) return null;
+    total += BigInt(whole) * scale + fractional / divisor;
+  }
+  return total;
+}

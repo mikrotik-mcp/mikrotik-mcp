@@ -6,7 +6,7 @@
  * touches the device.
  */
 import { z } from "zod";
-import { exactRouterOSDurationSeconds } from "../core/routeros-time";
+import { routerOSDurationNanos } from "../core/routeros-time";
 import { addSelectors, addVerifiedRow, copyVpnRow } from "./_create-rule";
 import { isRouterOS725OrLater } from "../core/routeros-v6";
 import { redactSecrets } from "../utils/redact-secrets";
@@ -33,38 +33,8 @@ const peerNotFound = (id: string): string =>
 const clientListenPort = z.number().int().min(0).max(65535);
 // CHR truncates fractional keepalives, so a subsecond value would silently disable them.
 function validKeepalive(value: string) {
-  const seconds = exactRouterOSDurationSeconds(value);
-  if (seconds !== null && !value.includes(".")) return seconds <= 65535;
-  // RouterOS also accepts H:M, mixed units, bare seconds and subsecond units.
-  const input = value.replace(
-    /(\d+):(\d+(?:\.\d+)?)(?::(\d+(?:\.\d+)?))?$/,
-    (_, h, m, s) => `${h}h${m}m${s ? `${s}s` : ""}`,
-  );
-  const nanos: Record<string, number> = {
-    w: 604800e9,
-    d: 86400e9,
-    h: 3600e9,
-    m: 60e9,
-    s: 1e9,
-    ms: 1e6,
-    us: 1e3,
-    ns: 1,
-  };
-  const token = /(\d+(?:\.\d+)?|\.\d+) *(ms|us|ns|[wdhms]|$) */y;
-  let total = 0;
-  while (token.lastIndex < input.length) {
-    const part = token.exec(input);
-    if (!part) return false;
-    const [whole, fraction = ""] = part[1].split(".");
-    const scale = nanos[part[2] || "s"];
-    const digits = fraction.replace(/0+$/, "");
-    if (digits.length > 9) return false;
-    const fractional = (Number(digits) * scale) / 10 ** digits.length;
-    if (!Number.isSafeInteger(fractional)) return false;
-    total += Number(whole) * scale + fractional;
-    if (total > 65535e9) return false;
-  }
-  return total % 1e9 === 0;
+  const nanos = routerOSDurationNanos(value);
+  return nanos !== null && nanos <= 65_535_000_000_000n && nanos % 1_000_000_000n === 0n;
 }
 export const wireguardKeepalive = z
   .string()

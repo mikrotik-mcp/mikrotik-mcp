@@ -2017,6 +2017,161 @@ test("switch controls reject unsupported chips and conflicting requests before w
   expect(await update({ storm_rate: 50 })).toMatch(/^Error:/);
   expect(command).toHaveBeenCalledTimes(3);
 });
+test("Netwatch add emits the documented options for each probe type", async () => {
+  const cases = [
+    {
+      type: "icmp",
+      name: "health",
+      interval: "71w2h27m52s950ms",
+      timeout: "4w",
+      src_address: "192.0.2.2",
+      packet_interval: "20ms",
+      packet_size: 50,
+      packet_count: 1,
+      thr_avg: "1us",
+      thr_max: "4294s967295us",
+      thr_jitter: "1.5ms",
+      thr_stdev: "0.001",
+      ttl: 1,
+      accept_icmp_time_exceeded: true,
+      early_failure_detection: false,
+      early_success_detection: true,
+      thr_loss_count: 4294967295,
+      thr_loss_percent: 99.9,
+      ignore_initial_up: false,
+      ignore_initial_down: true,
+      start_delay: "10ms",
+      startup_delay: "1:00",
+      comment: "lab",
+      thr_fail_count: 0,
+    },
+    {
+      type: "https-get",
+      port: 443,
+      certificate: "none",
+      check_certificate: true,
+      sni: "example.com",
+      http_host: "example.com",
+      http_path: "/ready",
+      http_codes: "200,202-204,304",
+      thr_http_time: "4294s967295us",
+    },
+    { type: "tcp-conn", thr_tcp_conn_time: "30s" },
+    {
+      type: "dns",
+      record_type: "AAAA",
+      dns_server: "192.0.2.3",
+      thr_resolve_time: "200ms",
+      test_script: "notify",
+      up_script: "notify",
+      down_script: "notify",
+    },
+  ];
+  for (const options of cases) {
+    const input = {
+      host: options.type === "dns" ? "example.test@main" : "192.0.2.1",
+      disabled: true,
+      ...options,
+    };
+    if (options.test_script) command.mockResolvedValueOnce("*F").mockResolvedValueOnce("read;test");
+    command
+      .mockResolvedValueOnce("*B")
+      .mockResolvedValueOnce("*B status=unknown")
+      .mockResolvedValueOnce("true");
+    expect(await run("add_netwatch", { ...input, confirm_scripts: true })).toContain(
+      "added successfully",
+    );
+    const add = command.mock.calls.find(([line]) =>
+      line.startsWith(":put [/tool netwatch add "),
+    )![0];
+    const args = add.slice(0, -1).split(" ");
+    for (const [k, v] of Object.entries(input)) {
+      expect(args).toContain(
+        `${k.replaceAll("_", "-")}=${typeof v === "boolean" ? (v ? "yes" : "no") : v}`,
+      );
+    }
+    command.mockReset();
+  }
+});
+
+test.each(["add_netwatch", "update_netwatch"])(
+  "%s rejects invalid ranges and silent timing truncation before I/O",
+  async (name) => {
+    const host = "192.0.2.1";
+    for (const args of [
+      { interval: "999ms" },
+      { interval: "71w2h27m52s960ms" },
+      { interval: "1s1ns" },
+      { timeout: "15ms" },
+      { timeout: "4w1s" },
+      { packet_interval: "10ms" },
+      { packet_interval: "25ms" },
+      { start_delay: "1h10ms" },
+      { startup_delay: "0.99s" },
+      { start_delay: "1ms" },
+      { thr_tcp_conn_time: "30s1us" },
+      { thr_http_time: "4294s967296us" },
+      { thr_avg: "1ns" },
+      { thr_jitter: "bad" },
+      { packet_size: 49 },
+      { thr_loss_percent: 15.01 },
+      { thr_loss_count: 4294967296 },
+      ...[
+        "099",
+        "600",
+        "0200",
+        "200,",
+        "200-300,401-400",
+        "200..299",
+        "2xx",
+        "200;204",
+        "200 - 299",
+      ].map((http_codes) => ({ http_codes })),
+    ])
+      await expect(run(name, { host, ...args })).rejects.toThrow();
+    expect(await run(name, { host, timeout: "1.01s", interval: "1s" })).toContain("interval");
+    expect(command).not.toHaveBeenCalled();
+  },
+);
+test("Netwatch DNS validates the destination, allowing a move from a literal address to a DNS name", async () => {
+  for (const host of ["127.0.0.1", "127.0.0.1@main", "::1", "example.com:43", "192.0.2.1/32"]) {
+    expect(await run("add_netwatch", { type: "dns", host })).toContain("DNS name");
+    expect(
+      await run("update_netwatch", { type: "dns", host: "example.test", new_host: host }),
+    ).toContain("DNS name");
+  }
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(
+    await run("update_netwatch", { type: "dns", host: "192.0.2.1", new_host: "example.test@main" }),
+  ).toContain("accepted");
+  expect(command.mock.calls[1]![0]).toContain("type=dns host=example.test@main");
+});
+test("Netwatch set keeps decimal loss thresholds and the full timer precision", async () => {
+  const host = "192.0.2.1";
+  for (const options of [
+    {
+      type: "icmp",
+      thr_loss_percent: 1.5,
+      thr_loss_count: 1001,
+      packet_size: 50,
+      thr_avg: "1s2ms3us",
+    },
+    { type: "http-get", http_codes: "100 , 200-299,599", timeout: "10ms", interval: "1s" },
+    { type: "tcp-conn", thr_tcp_conn_time: "1us" },
+  ]) {
+    command.mockResolvedValueOnce("*B").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+    expect(await run("update_netwatch", { host, ...options })).toContain("accepted");
+  }
+  expect(command.mock.calls[1]![0]).toContain(
+    "packet-size=50 thr-loss-percent=1.5 thr-loss-count=1001 thr-avg=1s2ms3us",
+  );
+  expect(command.mock.calls[4]![0]).toContain(
+    "http-codes=100,200-299,599 interval=1s timeout=10ms",
+  );
+  expect(command.mock.calls[7]![0]).toContain("thr-tcp-conn-time=1us");
+});
+
 test("reject malformed VLAN ranges, ESI, TLS and incompatible probe settings before I/O", async () => {
   for (const value of ["0", "4095", "25-10", "1;2"])
     await expect(

@@ -3,6 +3,18 @@
   "title": "update_netwatch",
   "type": "object",
   "properties": {
+    "interval": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Probe interval from 1s to 71w2h27m52s950ms in 10ms steps, e.g. 00:00:10."
+    },
+    "timeout": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Probe timeout from 10ms to 4w in 10ms steps. Cannot exceed interval."
+    },
     "test_script": {
       "description": "Existing script to run after each probe. Requires confirm_scripts.",
       "type": "string",
@@ -61,7 +73,7 @@
     },
     "http_codes": {
       "type": "string",
-      "minLength": 1
+      "description": "Comma-separated HTTP status codes or ranges, e.g. 200-299,304."
     },
     "check_certificate": {
       "type": "boolean"
@@ -77,54 +89,73 @@
     },
     "packet_interval": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Packet interval from 20ms to 71w2h27m52s950ms in 10ms steps."
     },
     "packet_size": {
       "type": "integer",
-      "minimum": 1,
+      "minimum": 50,
       "maximum": 65535
     },
     "thr_loss_percent": {
-      "type": "integer",
+      "type": "number",
       "minimum": 0,
-      "maximum": 100
+      "maximum": 100,
+      "multipleOf": 0.1
     },
     "thr_loss_count": {
       "type": "integer",
       "minimum": 0,
-      "maximum": 1000
+      "maximum": 4294967295
     },
     "thr_avg": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Use 0..4294967295 whole microseconds, e.g. 1us or 200ms."
     },
     "thr_jitter": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Use 0..4294967295 whole microseconds, e.g. 1us or 200ms."
     },
     "thr_max": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Use 0..4294967295 whole microseconds, e.g. 1us or 200ms."
     },
     "thr_stdev": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Use 0..4294967295 whole microseconds, e.g. 1us or 200ms."
     },
     "startup_delay": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Startup delay from 0s to 1h in whole seconds."
     },
     "start_delay": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Start delay from 0s to 1h in 10ms steps."
     },
     "thr_http_time": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Use 0..4294967295 whole microseconds, e.g. 1us or 200ms."
     },
     "thr_tcp_conn_time": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "TCP connection threshold from 0s to 30s in whole microseconds."
     },
     "early_failure_detection": {
       "type": "boolean"
@@ -185,14 +216,6 @@
       "maximum": 65535
     },
     "src_address": {
-      "type": "string",
-      "minLength": 1
-    },
-    "interval": {
-      "type": "string",
-      "minLength": 1
-    },
-    "timeout": {
       "type": "string",
       "minLength": 1
     },
