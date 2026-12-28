@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { routerOSVersion } from "../core/routeros-v6";
 import type { Cmd } from "../core/routeros";
 import { interfaceName, mtuBytes } from "../core/schema";
 import { cliOptions } from "./_cli-options";
@@ -435,6 +436,27 @@ export const wirelessSettings = {
   comment: z.string().optional(),
 };
 type Settings = z.infer<z.ZodObject<typeof wirelessSettings>>;
+
+// Dedicated tools use snake_case, generic rows use RouterOS dotted names.
+export async function wifiVersionError(
+  ctx: { device?: string },
+  fields: Record<string, unknown>,
+  unset: string[] = [],
+) {
+  const width = fields.channel_width ?? fields["channel.width"] ?? fields.width;
+  const feature =
+    width === "1080mhz"
+      ? "1080mhz"
+      : ["datapath_batman_adv", "datapath.batman-adv", "batman-adv", "default-country"].find(
+          (key) =>
+            fields[key] !== undefined ||
+            unset.some((k) => k === key || k.replaceAll("-", "_") === key),
+        );
+  if (!feature) return;
+  const version = await routerOSVersion(ctx.device);
+  if (version && (version.major < 7 || (version.major === 7 && version.minor < 26)))
+    return `Error: ${feature} requires RouterOS 7.26 or later. No changes were made.`;
+}
 
 export function applyWirelessSettings(
   cmd: Cmd,

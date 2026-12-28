@@ -17,6 +17,7 @@ import {
   portNumber,
 } from "../core/schema";
 import { routerOSVersion, tlsVersionError } from "../core/routeros-v6";
+import { wifiVersionError } from "./_wifi-options";
 import { configChoices } from "./_config-choices";
 import { Cmd, looksLikeError } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
@@ -136,7 +137,8 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
     ),
 };
 
-function applyFields(
+async function applyFields(
+  ctx: ToolContext,
   menu: string,
   cmd: Cmd,
   spec: FieldList,
@@ -177,7 +179,10 @@ function applyFields(
     } else
       return "Error: Property is unavailable for this menu. Omit properties to inspect accepted fields.";
   }
-  return null;
+  if (menu === "/interface/sstp-client" && typeof changes["tls-version"] === "string")
+    return tlsVersionError(ctx, changes["tls-version"], "vpn");
+  if (menu.startsWith("/interface/wifi/") || menu === "/cmr/wifi/radio")
+    return wifiVersionError(ctx, changes, unset);
 }
 
 const settingsInput = {
@@ -319,7 +324,7 @@ export const routerConfigTools: ToolModule = [
       const changes = properties ?? {};
       if (confirm_menu !== menu) return "Error: Confirm the exact settings menu.";
       const cmd = new Cmd(`${cli(menu)} set`);
-      const problem = applyFields(menu, cmd, spec, changes, unset);
+      const problem = await applyFields(ctx, menu, cmd, spec, changes, unset);
       if (problem) return problem;
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       return looksLikeError(result)
@@ -348,12 +353,8 @@ export const routerConfigTools: ToolModule = [
       }
       const path = cli(menu);
       const cmd = new Cmd(`${path} set`).set("numbers", id);
-      const problem = applyFields(menu, cmd, spec, changes, unset);
+      const problem = await applyFields(ctx, menu, cmd, spec, changes, unset);
       if (problem) return problem;
-      if (menu === "/interface/sstp-client" && typeof changes["tls-version"] === "string") {
-        const error = await tlsVersionError(ctx, changes["tls-version"], "vpn");
-        if (error) return error;
-      }
       if (!(await exists(path, id, ctx))) return "Error: Expected a single accessible row.";
       if (
         menu === "/ip/hotspot/profile" &&
@@ -401,7 +402,7 @@ export const routerConfigTools: ToolModule = [
       }
       const path = cli(menu);
       const cmd = new Cmd(`${path} add`);
-      const problem = applyFields(menu, cmd, spec, changes);
+      const problem = await applyFields(ctx, menu, cmd, spec, changes);
       if (problem) return problem;
       if (
         menu === "/ip/hotspot/profile" &&

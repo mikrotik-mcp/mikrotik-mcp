@@ -20,7 +20,13 @@ import {
 } from "../core/registry";
 import { z } from "zod";
 import { runWifiSurvey } from "../core/wifi-survey";
-import { wirelessSettings, applyWirelessSettings, securityOptions, mac } from "./_wifi-options";
+import {
+  wifiVersionError,
+  wirelessSettings,
+  applyWirelessSettings,
+  securityOptions,
+  mac,
+} from "./_wifi-options";
 import { cliOptions } from "./_cli-options";
 import { interfaceName, unsetProperties } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
@@ -201,6 +207,8 @@ export const wirelessTools: ToolModule = [
         modern ? a : { ...a, mode: a.mode ?? "ap-bridge" },
       );
       if (error) return error;
+      const unsupported = await wifiVersionError(ctx, a);
+      if (unsupported) return unsupported;
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result))
         return `Failed to create wireless interface: ${redactSecrets(result)}`;
@@ -978,6 +986,8 @@ For legacy systems:
       builder.opt("name", a.new_name);
       const error = applyWirelessSettings(builder, V7_WIFI.includes(interfaceType), a, a.unset);
       if (error) return error;
+      const unsupported = await wifiVersionError(ctx, a, a.unset);
+      if (unsupported) return unsupported;
       const cmd = builder.build();
       if (cmd === stem) return "No updates specified.";
 

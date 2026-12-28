@@ -2270,3 +2270,62 @@ test("rejects unsupported print selectors and conflicting selection methods", as
     );
   expect(command).not.toHaveBeenCalled();
 });
+
+test("7.25 rejects new Wi-Fi properties before writing through either entry point", async () => {
+  version.minor = 25;
+  const channel = "/interface/wifi/channel",
+    config = "/interface/wifi/configuration",
+    radio = "/interface/wifi/radio/settings";
+  const iface = { name: "guest", driver: "wifi" };
+  for (const [tool, args] of [
+    [
+      "create_wireless_interface",
+      { ...iface, master_interface: "wifi1", channel_width: "1080mhz" },
+    ],
+    ["update_wireless_interface", { ...iface, datapath_batman_adv: "bat0" }],
+    ["update_wireless_interface", { ...iface, unset: ["datapath-batman-adv"] }],
+    [
+      "add_routeros_item",
+      { menu: channel, confirm_menu: channel, properties: { name: "wide", width: "1080mhz" } },
+    ],
+    [
+      "edit_routeros_item",
+      {
+        menu: config,
+        confirm_target: `${config} *A`,
+        id: "*A",
+        properties: { "channel.width": "1080mhz" },
+      },
+    ],
+    [
+      "edit_routeros_item",
+      { menu: config, confirm_target: `${config} *A`, id: "*A", unset: ["datapath.batman-adv"] },
+    ],
+    [
+      "configure_routeros_settings",
+      { menu: radio, confirm_menu: radio, properties: { "default-country": "latvia" } },
+    ],
+  ] as const) {
+    expect(await run(tool, args), tool).toContain("requires RouterOS 7.26");
+  }
+  for (const [cmd] of command.mock.calls) expect(cmd).toContain("print count-only");
+});
+
+test.each([
+  [25, "2160mhz"],
+  [26, "1080mhz"],
+] as const)("Wi-Fi accepts supported width on 7.%s", async (minor, width) => {
+  version.minor = minor;
+  const menu = "/interface/wifi/channel";
+  command.mockResolvedValueOnce("*F");
+  expect(
+    await run("add_routeros_item", {
+      menu,
+      confirm_menu: menu,
+      properties: { name: "wide", width },
+    }),
+  ).toContain("verified");
+  expect(command.mock.calls[0]?.[0]).toContain(`width=${width}`);
+  await run("update_wireless_interface", { name: "wifi1", driver: "wifi", channel_width: width });
+  expect(command.mock.calls.some(([cmd]) => cmd.includes(`channel.width=${width}`))).toBe(true);
+});
