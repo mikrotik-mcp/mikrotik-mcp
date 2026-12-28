@@ -76,6 +76,36 @@ const wifiGroup = ["ccmp", "ccmp-256", "gcmp", "gcmp-256", "tkip"];
 const managementEncryption = ["cmac", "cmac-256", "gmac", "gmac-256"];
 const managementProtection = ["allowed", "disabled", "required"];
 const saePwe = ["both", "hash-to-element", "hunting-and-pecking"];
+const controlWidth = ["10mhz", "20mhz", "40mhz-turbo", "5mhz"];
+const capsGuard = ["any", "long"];
+const multicastHelper = ["default", "dhcp", "disabled", "full"];
+const cookieLength = ["0", "4-bytes", "8-bytes"];
+const digestHash = ["md5", "none", "sha1"];
+const ipv4Availability = [
+  "double-nated",
+  "not-available",
+  "port-restricted",
+  "port-restricted-double-nated",
+  "port-restricted-single-nated",
+  "public",
+  "single-nated",
+  "unknown",
+];
+const ipv6Availability = ["available", "not-available", "unknown"];
+const networkType = [
+  "emergency-only",
+  "personal-device",
+  "private",
+  "private-with-guest",
+  "public-chargeable",
+  "public-free",
+  "test",
+  "wildcard",
+];
+const wanStatus = ["down", "reserved", "test", "up"];
+const ipPacking = ["compress-all", "compress-headers", "none", "simple"];
+const autoYesNo = ["auto", "no", "yes"];
+const flowControl = ["auto", "off", "on"];
 const wifiSecurity = {
   "security.beacon-protection": ["disabled", "enabled"],
   "security.eap-certificate-mode": certificateMode,
@@ -92,28 +122,60 @@ const wifiChannel = {
 };
 const capsRadio = {
   "channel.band": legacyBand.options,
+  "channel.control-channel-width": controlWidth,
   "channel.extension-channel": capsExtension,
   "security.group-encryption": capsGroup,
   "security.tls-mode": certificateMode,
 };
 const capsInterface = {
+  arp: Arp.options,
+  "configuration.guard-interval": capsGuard,
+  "configuration.hw-protection-mode": wifiProtection,
   "configuration.installation": installation,
   "configuration.keepalive-frames": keepalive,
+  "configuration.multicast-helper": multicastHelper,
+};
+const wifiTraffic = {
+  "multicast-enhance": ["disabled", "enabled"],
+  "qos-classifier": ["dscp-high-3-bits", "priority"],
+};
+const interworking = {
+  "ipv4-availability": ipv4Availability,
+  "ipv6-availability": ipv6Availability,
+  "network-type": networkType,
+  "wan-status": wanStatus,
+};
+const wifiInterworking = {
+  "interworking.ipv4-availability": ipv4Availability,
+  "interworking.ipv6-availability": ipv6Availability,
+  "interworking.network-type": networkType,
+  "interworking.wan-status": wanStatus,
 };
 
 export const configChoices: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> =
   {
-    "/caps-man/aaa": { "called-format": calledFormat },
+    "/caps-man/aaa": {
+      "called-format": calledFormat,
+      "mac-mode": ["as-username", "as-username-and-password"],
+    },
     "/caps-man/access-list": { action: accessAction, "vlan-mode": vlanMode },
     "/caps-man/actual-interface-configuration": { ...capsInterface, ...capsRadio },
-    "/caps-man/channel": { band: legacyBand.options, "extension-channel": capsExtension },
+    "/caps-man/channel": {
+      band: legacyBand.options,
+      "control-channel-width": controlWidth,
+      "extension-channel": capsExtension,
+    },
     "/caps-man/configuration": {
       ...capsRadio,
+      "datapath.arp": Arp.options,
       "datapath.vlan-mode": vlanMode,
+      "guard-interval": capsGuard,
+      "hw-protection-mode": wifiProtection,
       installation,
       "keepalive-frames": keepalive,
+      "multicast-helper": multicastHelper,
     },
-    "/caps-man/datapath": { "vlan-mode": vlanMode },
+    "/caps-man/datapath": { arp: Arp.options, "vlan-mode": vlanMode },
     "/caps-man/interface": { ...capsInterface, ...capsRadio },
     "/caps-man/manager": { "upgrade-policy": upgradePolicy },
     "/caps-man/provisioning": {
@@ -129,17 +191,37 @@ export const configChoices: Readonly<Record<string, Readonly<Record<string, read
     "/cmr/client": { "pairing-requirement": pairing },
     "/cmr/device": { "pairing-requirement": pairing },
     "/cmr/vlan": { role: ["access", "trunk"] },
-    "/cmr/wifi": { ...wifiSecurity, "hw-protection-mode": wifiProtection },
+    "/cmr/wifi": { ...wifiSecurity, ...wifiTraffic, "hw-protection-mode": wifiProtection },
     "/cmr/wifi/radio": { ...wifiChannel, "configuration.installation": ["indoor", "outdoor"] },
     "/disk/btrfs/transfer": { type: ["receive", "send"] },
     "/interface/6to4": { "dont-fragment": DontFragment.options },
     "/interface/bridge/port": {
+      edge: ["auto", "no", "no-discover", "yes", "yes-discover"],
+      "frame-types": [
+        "admit-all",
+        "admit-only-untagged-and-priority-tagged",
+        "admit-only-vlan-tagged",
+      ],
+      learn: autoYesNo,
+      "multicast-router": ["disabled", "permanent", "temporary-query"],
       "mvrp-applicant-state": mvrpApplicantState.options,
       "mvrp-registrar-state": mvrpRegistrarState.options,
+      "point-to-point": autoYesNo,
       priority: bridgePortPriority.options,
     },
-    "/interface/eoipv6": { "dont-fragment": DontFragment.options },
+    "/interface/bridge/port/mst-override": { priority: bridgePortPriority.options },
+    "/interface/eoipv6": {
+      arp: Arp.options,
+      "dont-fragment": DontFragment.options,
+      "loop-protect": ["default", "off", "on"],
+    },
     "/interface/ethernet": {
+      arp: Arp.options,
+      "cable-settings": ["default", "short", "standard"],
+      "combo-mode": ["auto", "copper", "sfp"],
+      "fec-mode": ["auto", "fec74", "fec91", "off"],
+      "loop-protect": ["default", "off", "on"],
+      "rx-flow-control": flowControl,
       "sfp-rate-select": ["high", "low"],
       speed: [
         "100G-baseCR2",
@@ -174,6 +256,7 @@ export const configChoices: Readonly<Record<string, Readonly<Record<string, read
         "50G-baseSR2-LR2",
         "5G-baseT",
       ],
+      "tx-flow-control": flowControl,
     },
     "/interface/ethernet/pon": {
       "omcc-version": [
@@ -194,6 +277,17 @@ export const configChoices: Readonly<Record<string, Readonly<Record<string, read
     },
     "/interface/gre6": { "dont-fragment": DontFragment.options },
     "/interface/ipipv6": { "dont-fragment": DontFragment.options },
+    "/interface/l2tp-client": {
+      "l2tp-proto-version": ["l2tpv2", "l2tpv3-ip", "l2tpv3-udp"],
+      "l2tpv3-cookie-length": cookieLength,
+      "l2tpv3-digest-hash": digestHash,
+      "use-peer-dns": ["exclusively", "no", "yes"],
+    },
+    "/interface/l2tp-ether": {
+      "cookie-length": cookieLength,
+      "digest-hash": digestHash,
+      "l2tp-proto-version": ["l2tpv3-ip", "l2tpv3-udp"],
+    },
     "/interface/lte": { "sms-protocol": ["at", "auto", "mbim", "qmi"] },
     "/interface/lte/apn": {
       authentication: ["chap", "none", "pap"],
@@ -203,6 +297,10 @@ export const configChoices: Readonly<Record<string, Readonly<Record<string, read
       "esim-channel": ["at", "auto"],
       mode: ["auto", "mbim", "serial", "user"],
     },
+    "/interface/mesh": { arp: Arp.options },
+    "/interface/mesh/port": { "port-type": ["WDS", "auto", "ethernet", "wireless"] },
+    "/interface/ppp-client": { "network-mode": ["auto", "lte-m", "nb-iot"] },
+    "/interface/pptp-client": { "use-peer-dns": ["exclusively", "no", "yes"] },
     "/interface/sstp-client": { pfs: SstpPfs.options, "tls-version": tlsVersion.options },
     "/interface/vpls": { arp: Arp.options, "pw-control-word": pwControl, "pw-type": pwType },
     "/interface/wifi/access-list": { action: accessAction },
@@ -214,13 +312,19 @@ export const configChoices: Readonly<Record<string, Readonly<Record<string, read
     },
     "/interface/wifi/configuration": {
       ...wifiChannel,
+      ...wifiInterworking,
       ...wifiSecurity,
+      ...wifiTraffic,
       "datapath.traffic-processing": trafficProcessing,
+      "hw-protection-mode": wifiProtection,
     },
     "/interface/wifi/datapath": { "traffic-processing": trafficProcessing },
     "/interface/wifi/easymesh": { role: ["agent", "controller", "controller-and-agent"] },
+    "/interface/wifi/interworking": { ...interworking },
     "/interface/wifi/network": {
+      ...wifiInterworking,
       ...wifiSecurity,
+      ...wifiTraffic,
       "datapath.traffic-processing": trafficProcessing,
       "hw-protection-mode": wifiProtection,
     },
@@ -256,24 +360,36 @@ export const configChoices: Readonly<Record<string, Readonly<Record<string, read
       "extension-channel": ["Ce", "Ceee", "disabled", "eC", "eCee", "eeCe", "eeeC"],
     },
     "/interface/wireless/connect-list": {
-      "iw-network-type": [
-        "emergency-only",
-        "personal-device",
-        "private",
-        "private-with-guest",
-        "public-chargeable",
-        "public-free",
-        "test",
-        "wildcard",
-      ],
+      "iw-ipv4-availability": ["any", ...ipv4Availability],
+      "iw-ipv6-availability": ["any", ...ipv6Availability],
+      "iw-network-type": networkType,
+      "wireless-protocol": ["802.11", "any", "nstreme", "tdma"],
+    },
+    "/interface/wireless/interworking-profiles": { ...interworking },
+    "/interface/wireless/nstreme": {
+      "framer-policy": ["best-fit", "dynamic-size", "exact-size", "none"],
     },
     "/interface/wireless/nstreme-dual": {
+      arp: Arp.options,
+      "framer-policy": ["best-fit", "exact-size", "none"],
+      "ht-channel-width": ["2040mhz", "20mhz", "40mhz"],
+      "ht-guard-interval": ["both", "long", "short"],
+      "ht-streams": ["both", "double", "single"],
       "rx-band": nstremeBand,
       "rx-channel-width": nstremeWidth,
       "tx-band": nstremeBand,
       "tx-channel-width": nstremeWidth,
     },
-    "/interface/wireless/security-profiles": { "radius-called-format": calledFormat },
+    "/interface/wireless/security-profiles": {
+      "management-protection": managementProtection,
+      mode: ["dynamic-keys", "none", "static-keys-optional", "static-keys-required"],
+      "radius-called-format": calledFormat,
+      "radius-mac-mode": ["as-username", "as-username-and-password"],
+      "static-transmit-key": ["key-0", "key-1", "key-2", "key-3"],
+      "tls-mode": certificateMode,
+    },
+    "/interface/wireless/wds": { arp: Arp.options },
+    "/iot/bluetooth": { antenna: ["external", "internal"] },
     "/iot/bluetooth/advertisers": {
       "own-address-type": [
         "public",
@@ -281,7 +397,25 @@ export const configChoices: Readonly<Record<string, Readonly<Record<string, read
         "rpa-fallback-to-public",
         "rpa-fallback-to-random",
       ],
+      phy: ["1M", "2M", "CODED"],
     },
+    "/iot/bluetooth/advertisers/ad-structures": {
+      type: ["complete-local-name", "manufacturer-data", "service-data", "short-local-name"],
+    },
+    "/iot/bluetooth/peripheral-devices": { "address-type": ["public", "random"] },
+    "/iot/bluetooth/scanners": {
+      "filter-duplicates": ["keep-newest", "keep-oldest", "keep-unique", "off"],
+      "filter-policy": ["default", "whitelist"],
+      "own-address-type": [
+        "public",
+        "random-static",
+        "rpa-fallback-to-public",
+        "rpa-fallback-to-random",
+      ],
+      phy: ["1M", "2M", "CODED"],
+      type: ["active", "passive"],
+    },
+    "/iot/bluetooth/whitelist": { "address-type": ["any", "public", "random"] },
     "/iot/lora": {
       antenna: ["external-antenna", "internal-antenna"],
       "channel-plan": [
@@ -322,8 +456,11 @@ export const configChoices: Readonly<Record<string, Readonly<Record<string, read
         "7.8_kHz",
         "800_kHz",
       ],
+      radio: ["radio0", "radio1", "radio2", "radio3"],
       "spread-factor": ["SF10", "SF11", "SF12", "SF5", "SF6", "SF7", "SF8", "SF9"],
     },
+    "/iot/lora/joineui": { type: ["blacklist", "whitelist"] },
+    "/iot/lora/netid": { type: ["blacklist", "whitelist"] },
     "/iot/lora/servers": { protocol: ["CUPS", "LNS", "UDP"] },
     "/ip/dhcp-server": {
       authoritative: ["after-10sec-delay", "after-2sec-delay", "no", "yes"],
@@ -331,19 +468,27 @@ export const configChoices: Readonly<Record<string, Readonly<Record<string, read
       "use-radius": useRadius,
     },
     "/ip/dhcp-server/matcher": { "matching-type": ["exact", "substring"] },
+    "/ip/hotspot/ip-binding": { type: ["blocked", "bypassed", "regular"] },
+    "/ip/hotspot/profile": { "mac-auth-mode": ["mac-as-username", "mac-as-username-and-password"] },
     "/ip/hotspot/user/profile": { "open-status-page": ["always", "http-login"] },
     "/ip/hotspot/walled-garden": { action: proxyAction },
+    "/ip/hotspot/walled-garden/ip": { action: ["accept", "drop", "reject"] },
     "/ip/ipsec/mode-config": { "use-responder-dns": ["exclusively", "no", "yes"] },
     "/ip/nat-pmp/interfaces": { type: ["external", "internal"] },
+    "/ip/packing": { packing: ipPacking, unpacking: ipPacking },
     "/ip/proxy/access": { action: ["allow", "deny", "redirect", "url-append"] },
     "/ip/proxy/cache": { action: proxyAction },
     "/ip/proxy/direct": { action: proxyAction },
     "/ip/socks": { "auth-method": ["none", "password"], version: ["4", "5"] },
+    "/ip/socks/access": { action: proxyAction },
+    "/ip/traffic-flow/target": { version: ["1", "5", "9", "ipfix"] },
+    "/ip/upnp/interfaces": { type: ["external", "internal"] },
     "/ipv6/address": { "from-pool-policy": ["recommended", "strict", "without-acquire"] },
     "/ipv6/dhcp-client": { "check-gateway": checkGateway.options },
     "/ipv6/dhcp-server": { "use-radius": useRadius },
     "/ipv6/dhcp-server/binding": { "ia-type": ["na", "pd"] },
     "/mpls/ldp": { "preferred-afi": ["ip", "ipv6"] },
+    "/mpls/mangle": { "set-exp": ["0", "1", "2", "3", "4", "5", "6", "7"] },
     "/openflow": {
       "verify-peer": ["if-cert-present", "none", "required"],
       version: ["1", "1.3", "default"],
@@ -378,6 +523,11 @@ export const configChoices: Readonly<Record<string, Readonly<Record<string, read
     },
     "/routing/pimsm/instance": { afi: ["ip", "ipv6"] },
     "/routing/rip/interface-template": { mode: ["passive", "strict"] },
+    "/snmp": { "trap-version": ["1", "2", "3"] },
+    "/system/console/screen": {
+      "blank-interval": ["10min", "1min", "60min", "never"],
+      "line-count": ["25", "40", "50"],
+    },
     "/system/keymat-provider": { type: ["hkdf", "qkd"] },
     "/system/logging/action": {
       "remote-log-format": logFormat.options,
@@ -387,7 +537,12 @@ export const configChoices: Readonly<Record<string, Readonly<Record<string, read
       "syslog-time-format": syslogTime.options,
     },
     "/system/package/update": { "ip-version": ["auto", "ipv4", "ipv6"] },
-    "/system/routerboard/usb": { type: ["USB-type-A", "auto", "mini-PCIe"] },
+    "/system/routerboard/usb": {
+      type: ["USB-type-A", "auto", "mini-PCIe"],
+      "usb-mode": ["automatic", "force-host"],
+    },
+    "/system/ups": { "alarm-setting": ["delayed", "immediate", "low-battery", "none"] },
+    "/tool/graphing": { "store-every": ["24hours", "5min", "hour"] },
     "/user-manager/attribute": {
       "value-type": ["hex", "ip-address", "ip6-prefix", "macro", "string", "uint32"],
     },

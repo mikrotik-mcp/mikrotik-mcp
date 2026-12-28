@@ -792,10 +792,57 @@ test("generic row operations distinguish switches from booleans and exclude runt
     await expect(run("edit_routeros_item", { menu: path })).rejects.toThrow();
 });
 
+test("BGP preserves numeric affinities and non-preset route limits", async () => {
+  for (const name of ["add_bgp_template", "update_bgp_connection"]) {
+    command.mockClear();
+    await run(name, {
+      name: "lab",
+      input_affinity: 0,
+      output_affinity: 3,
+      input_limit_process_routes_ipv4: 11,
+      input_limit_process_routes_ipv6: 2100,
+    });
+    const write = command.mock.calls.find(([cmd]) => cmd.includes("input.affinity="))?.[0];
+    for (const field of [
+      "input.affinity=0",
+      "output.affinity=3",
+      "input.limit-process-routes-ipv4=11",
+      "input.limit-process-routes-ipv6=2100",
+    ])
+      expect(write, name).toContain(field);
+  }
+  const menu = "/routing/bgp/template",
+    target = { menu, id: "*A", confirm_target: `${menu} *A` };
+  command.mockClear();
+  for (const properties of [
+    { "input.affinity": "input" },
+    { "output.affinity": -1 },
+    { "input.limit-process-routes-ipv4": "2147483648" },
+  ])
+    expect(await run("edit_routeros_item", { ...target, properties })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  expect(
+    await run("edit_routeros_item", {
+      ...target,
+      properties: {
+        "input.affinity": "0",
+        "output.affinity": "input",
+        "input.limit-process-routes-ipv4": 777,
+      },
+    }),
+  ).toContain("Edit accepted");
+  expect(command.mock.calls[1]?.[0]).toContain(
+    "input.affinity=0 output.affinity=input input.limit-process-routes-ipv4=777",
+  );
+});
+
 test("invalid roles, BGP limits, VLAN IDs and IP addresses never reach RouterOS", async () => {
   for (const [name, input] of [
     ["update_bgp_connection", { local_role: "typo" }],
-    ["update_bgp_connection", { input_limit_process_routes_ipv4: 11 }],
+    ["update_bgp_connection", { input_limit_process_routes_ipv4: -1 }],
+    ["update_bgp_connection", { input_limit_process_routes_ipv6: 2147483648 }],
+    ["update_bgp_connection", { input_affinity: -1 }],
+    ["update_bgp_connection", { output_affinity: 2147483648 }],
     ["update_vxlan_tunnel", { bridge_pvid: 4095 }],
     ["update_vrrp_interface", { remote_address: "router" }],
   ] as const)

@@ -9,7 +9,15 @@ import {
   DESTRUCTIVE,
   defineTool,
 } from "../core/registry";
-import { nexthopChoice, originateDefault, portNumber, unsetProperties } from "../core/schema";
+import {
+  bgpRouteLimit,
+  bgpInputAffinity,
+  bgpOutputAffinity,
+  nexthopChoice,
+  originateDefault,
+  portNumber,
+  unsetProperties,
+} from "../core/schema";
 import { cliOptions } from "./_cli-options";
 import { redactSecrets } from "../utils/redact-secrets";
 import { z } from "zod";
@@ -41,8 +49,6 @@ const UNSUPPORTED =
 
 const listName = z.string().trim().min(1);
 const addPath = z.enum(["ip", "ipv6", "ip,ipv6", "ipv6,ip"]);
-const affinity = z.enum(["main", "alone", "remote-as", "instance", "afi", "vrf"]);
-const routeLimit = z.literal([10, 100, 1000, 10000, 100000, 1000000, 10000000]);
 const role = z.enum([
   "ibgp",
   "ibgp-rr",
@@ -59,7 +65,7 @@ const policyOptions = {
   "input.accept-ext-communities": listName,
   "input.accept-large-communities": listName,
   "input.add-path": addPath,
-  "input.affinity": affinity,
+  "input.affinity": bgpInputAffinity,
   "input.attr-error-handling": z.enum(["default", "revised"]),
   "input.filter-communities": listName,
   "input.filter-ext-communities": listName,
@@ -67,7 +73,7 @@ const policyOptions = {
   "input.filter-nlri": listName,
   "input.filter-unknown": listName,
   "output.add-path": addPath,
-  "output.affinity": affinity.or(z.literal("input")),
+  "output.affinity": bgpOutputAffinity,
   "output.default-prepend": z.number().int().min(0).max(255),
   "output.filter-select": listName,
   "output.network-blackhole": z.boolean(),
@@ -108,8 +114,8 @@ const templateOptions = cliOptions({
   ...policyOptions,
   "input.accept-nlri": listName,
   "input.allow-as": z.number().int().min(0).max(255),
-  "input.limit-process-routes-ipv4": routeLimit,
-  "input.limit-process-routes-ipv6": routeLimit,
+  "input.limit-process-routes-ipv4": bgpRouteLimit,
+  "input.limit-process-routes-ipv6": bgpRouteLimit,
   "output.as-override": z.boolean(),
   "output.keep-sent-attributes": z.boolean(),
   "output.no-client-to-client-reflection": z.boolean(),
@@ -240,8 +246,8 @@ export const routingBgpTools: ToolModule = [
         .min(1)
         .optional()
         .describe("Explicit BGP instance (required for a new connection since RouterOS 7.20)"),
-      input_limit_process_routes_ipv4: routeLimit.optional(),
-      input_limit_process_routes_ipv6: routeLimit.optional(),
+      input_limit_process_routes_ipv4: bgpRouteLimit.optional(),
+      input_limit_process_routes_ipv6: bgpRouteLimit.optional(),
       remote_ttl: z.number().int().min(1).max(255).optional(),
       output_remove_private_as: z.boolean().optional(),
 
@@ -429,8 +435,8 @@ export const routingBgpTools: ToolModule = [
         .min(1)
         .optional()
         .describe("Explicit BGP instance (required for a new connection since RouterOS 7.20)"),
-      input_limit_process_routes_ipv4: routeLimit.optional(),
-      input_limit_process_routes_ipv6: routeLimit.optional(),
+      input_limit_process_routes_ipv4: bgpRouteLimit.optional(),
+      input_limit_process_routes_ipv6: bgpRouteLimit.optional(),
       remote_ttl: z.number().int().min(1).max(255).optional(),
       output_remove_private_as: z.boolean().optional(),
 

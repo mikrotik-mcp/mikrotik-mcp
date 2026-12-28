@@ -30,6 +30,13 @@ export const packetPriority = z.union([
 ]);
 
 export const checkGateway = z.enum(["none", "arp", "ping", "bfd"]);
+// CHR accepts intermediate values too. Larger literals are clamped, negatives wrap.
+export const bgpRouteLimit = z.int().min(0).max(2147483647);
+export const bgpInputAffinity = z.union([
+  z.enum(["main", "alone", "remote-as", "instance", "afi", "vrf"]),
+  z.int().min(0).max(2147483647),
+]);
+export const bgpOutputAffinity = bgpInputAffinity.or(z.literal("input"));
 export const originateDefault = z.enum(["never", "always", "if-installed"]);
 export const nexthopChoice = z.enum(["default", "force-self", "propagate"]);
 export const mvrpApplicantState = z.enum(["normal-participant", "non-participant"]);

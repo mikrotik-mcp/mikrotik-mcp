@@ -7,6 +7,9 @@ import {
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
 import {
+  bgpInputAffinity,
+  bgpOutputAffinity,
+  bgpRouteLimit,
   logCount,
   logPort,
   keyId,
@@ -68,6 +71,14 @@ const fan = z.enum(["main", "auxiliary"]);
 const numericField = (schema: z.ZodType) =>
   z.preprocess((v) => (typeof v === "string" && /^\d+$/.test(v) ? Number(v) : v), schema);
 const fieldChecks: Readonly<Record<string, z.ZodType>> = {
+  "/routing/bgp/template": z
+    .object({
+      "input.affinity": numericField(bgpInputAffinity),
+      "output.affinity": numericField(bgpOutputAffinity),
+      "input.limit-process-routes-ipv4": numericField(bgpRouteLimit),
+      "input.limit-process-routes-ipv6": numericField(bgpRouteLimit),
+    })
+    .partial(),
   "/system/logging/action": z
     .object({
       "memory-lines": numericField(logCount),

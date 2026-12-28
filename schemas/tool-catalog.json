@@ -36210,8 +36210,17 @@
             "enum": ["ip", "ipv6", "ip,ipv6", "ipv6,ip"]
           },
           "input_affinity": {
-            "type": "string",
-            "enum": ["main", "alone", "remote-as", "instance", "afi", "vrf"]
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["main", "alone", "remote-as", "instance", "afi", "vrf"]
+              },
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              }
+            ]
           },
           "input_attr_error_handling": {
             "type": "string",
@@ -36244,8 +36253,17 @@
           "output_affinity": {
             "anyOf": [
               {
-                "type": "string",
-                "enum": ["main", "alone", "remote-as", "instance", "afi", "vrf"]
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": ["main", "alone", "remote-as", "instance", "afi", "vrf"]
+                  },
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
+                  }
+                ]
               },
               {
                 "type": "string",
@@ -36274,12 +36292,14 @@
             "minLength": 1
           },
           "input_limit_process_routes_ipv4": {
-            "type": "number",
-            "enum": [10, 100, 1000, 10000, 100000, 1000000, 10000000]
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
           },
           "input_limit_process_routes_ipv6": {
-            "type": "number",
-            "enum": [10, 100, 1000, 10000, 100000, 1000000, 10000000]
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
           },
           "remote_ttl": {
             "type": "integer",
@@ -36496,8 +36516,17 @@
             "enum": ["ip", "ipv6", "ip,ipv6", "ipv6,ip"]
           },
           "input_affinity": {
-            "type": "string",
-            "enum": ["main", "alone", "remote-as", "instance", "afi", "vrf"]
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["main", "alone", "remote-as", "instance", "afi", "vrf"]
+              },
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              }
+            ]
           },
           "input_attr_error_handling": {
             "type": "string",
@@ -36530,8 +36559,17 @@
           "output_affinity": {
             "anyOf": [
               {
-                "type": "string",
-                "enum": ["main", "alone", "remote-as", "instance", "afi", "vrf"]
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": ["main", "alone", "remote-as", "instance", "afi", "vrf"]
+                  },
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
+                  }
+                ]
               },
               {
                 "type": "string",
@@ -36566,12 +36604,14 @@
             "minLength": 1
           },
           "input_limit_process_routes_ipv4": {
-            "type": "number",
-            "enum": [10, 100, 1000, 10000, 100000, 1000000, 10000000]
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
           },
           "input_limit_process_routes_ipv6": {
-            "type": "number",
-            "enum": [10, 100, 1000, 10000, 100000, 1000000, 10000000]
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
           },
           "remote_ttl": {
             "type": "integer",
@@ -36812,8 +36852,17 @@
             "enum": ["ip", "ipv6", "ip,ipv6", "ipv6,ip"]
           },
           "input_affinity": {
-            "type": "string",
-            "enum": ["main", "alone", "remote-as", "instance", "afi", "vrf"]
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["main", "alone", "remote-as", "instance", "afi", "vrf"]
+              },
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              }
+            ]
           },
           "input_attr_error_handling": {
             "type": "string",
@@ -36846,8 +36895,17 @@
           "output_affinity": {
             "anyOf": [
               {
-                "type": "string",
-                "enum": ["main", "alone", "remote-as", "instance", "afi", "vrf"]
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": ["main", "alone", "remote-as", "instance", "afi", "vrf"]
+                  },
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
+                  }
+                ]
               },
               {
                 "type": "string",
@@ -36880,12 +36938,14 @@
             "maximum": 255
           },
           "input_limit_process_routes_ipv4": {
-            "type": "number",
-            "enum": [10, 100, 1000, 10000, 100000, 1000000, 10000000]
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
           },
           "input_limit_process_routes_ipv6": {
-            "type": "number",
-            "enum": [10, 100, 1000, 10000, 100000, 1000000, 10000000]
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
           },
           "output_as_override": {
             "type": "boolean"
