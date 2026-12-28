@@ -1889,6 +1889,10 @@ test.each([
 });
 
 test.each([
+  ["/mpls/ldp/local-mapping/comment", "manage_ldp_mapping", "comment"],
+  ["/mpls/ldp/remote-mapping/unset", "manage_ldp_mapping", "value-name"],
+  ["/mpls/ldp/neighbor/unset", "manage_ldp_neighbor", "numbers"],
+  ["/routing/route/comment", "change_static_route", "comment"],
   ["/queue/type/edit", "update_queue_type", "number"],
   ["/file/edit", "manage_router_file", "number"],
   ["/interface/ethernet/switch/port-isolation/edit", "update_switch_port_isolation", "value-name"],

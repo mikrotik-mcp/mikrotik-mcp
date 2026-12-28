@@ -284,7 +284,8 @@ export const mplsTools: ToolModule = [
     path: "/mpls ldp",
     operation: "manage",
     description:
-      "Manage static local or remote LDP mappings. Creation requires dst_address and label. Remote creation also needs nexthop. Refuse learned rows.",
+      "Manage static local or remote LDP mappings. Creation requires dst_address and label. Remote creation also needs nexthop. Set accepts unset for vrf and for local dst-address. Refuse learned rows.",
+    managedUnset: ["vrf", "dst-address"],
     fields: {
       dst_address: z.string().trim().min(1).optional(),
       label: z.number().int().min(16).max(1048575).optional(),
@@ -297,6 +298,8 @@ export const mplsTools: ToolModule = [
     staticOnly: true,
     paths: { local: "/mpls ldp local-mapping", remote: "/mpls ldp remote-mapping" },
     validate: (a, op) => {
+      if (a.direction === "remote" && Array.isArray(a.unset) && a.unset.some((k) => k !== "vrf"))
+        return "Only local mappings may unset dst-address.";
       if (a.direction === "local" && a.nexthop) return "Local mappings cannot set nexthop.";
       if (a.direction === "remote" && op === "add" && !a.nexthop)
         return "Provide a remote nexthop.";
@@ -308,7 +311,8 @@ export const mplsTools: ToolModule = [
     path: "/mpls ldp neighbor",
     operation: "manage",
     description:
-      "Manage static LDP neighbors. Creation requires a transport address. Dynamic neighbors cannot be edited.",
+      "Manage static LDP neighbors. Creation requires a transport address. Dynamic neighbors cannot be edited. Set accepts unset for send-targeted to clear the explicit setting.",
+    managedUnset: ["send-targeted"],
     fields: {
       transport: z.string().trim().min(1).optional(),
       send_targeted: z.boolean().optional(),

@@ -1009,6 +1009,58 @@ test("update_vlan_interface preserves an explicit MVRP disable", async () => {
   expect(issued()).toContain("arp=local-proxy-arp");
 });
 
+test.each([
+  ["local-mapping", ["dst-address", "vrf"], "!dst-address !vrf"],
+  ["remote-mapping", ["vrf"], "!vrf"],
+  ["neighbor", ["send-targeted"], "!send-targeted"],
+] as const)(
+  "LDP %s exposes the exact unset fields and checks static ownership",
+  async (kind, keys, expected) => {
+    const menu = `/mpls/ldp/${kind}`;
+    const { edit, fields } = JSON.parse(
+      (await run("describe_routeros_fields", { menu, operation: "unset" })) as string,
+    );
+    expect(fields.map((f: { name: string }) => f.name)).toEqual(keys);
+    expect(
+      fields.every(
+        (f: { can_unset: boolean; input_key: string }) => f.can_unset && f.input_key === "unset",
+      ),
+    ).toBe(true);
+    const args = {
+      ...edit.fixed_arguments,
+      id: "*A",
+      confirm: true,
+      unset: keys.map((k) => k.replaceAll("-", "_")),
+      comment: "",
+    };
+    expect(await run(edit.tool, args)).toContain("presence verified");
+    expect(command.mock.calls[0]?.[0]).toContain("and !dynamic");
+    expect(command.mock.calls[1]?.[0]).toBe(
+      `/mpls ldp ${kind} set numbers=*A comment="" ${expected}`,
+    );
+    expect(command.mock.calls[2]?.[0]).toContain("and !dynamic");
+    command.mockClear().mockResolvedValueOnce("0");
+    expect(await run(edit.tool, args)).toMatch(/^Error:/);
+    expect(command).toHaveBeenCalledTimes(1);
+  },
+);
+test("LDP refuses incompatible unset requests before any router access", async () => {
+  const tool = "manage_ldp_mapping",
+    base = { action: "set", confirm: true, id: "*A", direction: "local", unset: ["dst-address"] };
+  for (const changes of [
+    { direction: "remote" },
+    { action: "remove" },
+    { action: "add", id: undefined, label: 101, dst_address: "192.0.2.0/24", unset: ["vrf"] },
+    { unset: ["dst-address", "dst_address"] },
+    { dst_address: "192.0.2.0/24" },
+  ])
+    expect(await run(tool, { ...base, ...changes })).toMatch(/^Error:/);
+  expect(() => parse(tool, { ...base, unset: ["label"] })).toThrow();
+  expect(() =>
+    parse("manage_ldp_neighbor", { action: "set", id: "*A", confirm: true, unset: ["transport"] }),
+  ).toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
 test("manage_ldp_mapping builds the requested command", async () => {
   command.mockResolvedValueOnce("*F");
   await run("manage_ldp_mapping", {

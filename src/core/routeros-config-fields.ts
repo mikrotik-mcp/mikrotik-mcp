@@ -1552,16 +1552,19 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
     selector: "name",
   },
   "/mpls/ldp/local-mapping": {
+    unset: "dst-address vrf",
     values: "comment dst-address label vrf",
     selector: "id",
     fixed: { action: "set", direction: "local" },
   },
   "/mpls/ldp/neighbor": {
+    unset: "send-targeted",
     values: "comment send-targeted transport",
     selector: "id",
     fixed: { action: "set" },
   },
   "/mpls/ldp/remote-mapping": {
+    unset: "vrf",
     values: "comment dst-address label nexthop vrf",
     selector: "id",
     fixed: { action: "set", direction: "remote" },

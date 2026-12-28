@@ -135,7 +135,7 @@ Updates global MPLS settings (`/mpls settings set`).
 
 **Manage ldp mapping** · Risk: **dangerous**
 
-Manage static local or remote LDP mappings. Creation requires dst_address and label. Remote creation also needs nexthop. Refuse learned rows. (/mpls ldp manage). Confirm the target. Refresh before retrying an unverified write.
+Manage static local or remote LDP mappings. Creation requires dst_address and label. Remote creation also needs nexthop. Set accepts unset for vrf and for local dst-address. Refuse learned rows. (/mpls ldp manage). Confirm the target. Refresh before retrying an unverified write.
 
 | Parameter     | Required | Definition                                                                                                                                                                        |
 | ------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -145,6 +145,7 @@ Manage static local or remote LDP mappings. Creation requires dst_address and la
 | `vrf`         | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
 | `comment`     | No       | `{"type":"string"}`                                                                                                                                                               |
 | `disabled`    | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `unset`       | No       | `{"minItems":1,"maxItems":2,"type":"array","items":{"type":"string","enum":["vrf","dst-address","dst_address"]}}`                                                                 |
 | `direction`   | Yes      | `{"type":"string","enum":["local","remote"]}`                                                                                                                                     |
 | `action`      | Yes      | `{"type":"string","enum":["add","set","remove"]}`                                                                                                                                 |
 | `id`          | No       | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                 |
@@ -155,7 +156,7 @@ Manage static local or remote LDP mappings. Creation requires dst_address and la
 
 **Manage ldp neighbor** · Risk: **dangerous**
 
-Manage static LDP neighbors. Creation requires a transport address. Dynamic neighbors cannot be edited. (/mpls ldp neighbor manage). Confirm the target. Refresh before retrying an unverified write.
+Manage static LDP neighbors. Creation requires a transport address. Dynamic neighbors cannot be edited. Set accepts unset for send-targeted to clear the explicit setting. (/mpls ldp neighbor manage). Confirm the target. Refresh before retrying an unverified write.
 
 | Parameter       | Required | Definition                                                                                                                                                                        |
 | --------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -163,6 +164,7 @@ Manage static LDP neighbors. Creation requires a transport address. Dynamic neig
 | `send_targeted` | No       | `{"type":"boolean"}`                                                                                                                                                              |
 | `comment`       | No       | `{"type":"string"}`                                                                                                                                                               |
 | `disabled`      | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `unset`         | No       | `{"minItems":1,"maxItems":1,"type":"array","items":{"type":"string","enum":["send-targeted","send_targeted"]}}`                                                                   |
 | `action`        | Yes      | `{"type":"string","enum":["add","set","remove"]}`                                                                                                                                 |
 | `id`            | No       | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                 |
 | `confirm`       | Yes      | Set true after reviewing the target and impact `{"type":"boolean"}`                                                                                                               |

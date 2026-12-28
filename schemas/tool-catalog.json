@@ -25974,7 +25974,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Manage static local or remote LDP mappings. Creation requires dst_address and label. Remote creation also needs nexthop. Refuse learned rows. (/mpls ldp manage). Confirm the target. Refresh before retrying an unverified write.",
+      "description": "Manage static local or remote LDP mappings. Creation requires dst_address and label. Remote creation also needs nexthop. Set accepts unset for vrf and for local dst-address. Refuse learned rows. (/mpls ldp manage). Confirm the target. Refresh before retrying an unverified write.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -26001,6 +26001,15 @@
           },
           "disabled": {
             "type": "boolean"
+          },
+          "unset": {
+            "minItems": 1,
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["vrf", "dst-address", "dst_address"]
+            }
           },
           "direction": {
             "type": "string",
@@ -26035,7 +26044,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Manage static LDP neighbors. Creation requires a transport address. Dynamic neighbors cannot be edited. (/mpls ldp neighbor manage). Confirm the target. Refresh before retrying an unverified write.",
+      "description": "Manage static LDP neighbors. Creation requires a transport address. Dynamic neighbors cannot be edited. Set accepts unset for send-targeted to clear the explicit setting. (/mpls ldp neighbor manage). Confirm the target. Refresh before retrying an unverified write.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -26052,6 +26061,15 @@
           },
           "disabled": {
             "type": "boolean"
+          },
+          "unset": {
+            "minItems": 1,
+            "maxItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["send-targeted", "send_targeted"]
+            }
           },
           "action": {
             "type": "string",

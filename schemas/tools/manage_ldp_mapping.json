@@ -26,6 +26,15 @@
     "disabled": {
       "type": "boolean"
     },
+    "unset": {
+      "minItems": 1,
+      "maxItems": 2,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["vrf", "dst-address", "dst_address"]
+      }
+    },
     "direction": {
       "type": "string",
       "enum": ["local", "remote"]

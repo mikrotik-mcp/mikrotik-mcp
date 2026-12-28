@@ -885,22 +885,25 @@ export const routerConfigTools: ToolModule = [
       reference: z.boolean().default(false),
     },
     async handler(a, ctx) {
+      const path = `${a.menu}/${a.operation}`;
+      const setter = Object.hasOwn(dedicatedEditFields, a.menu)
+        ? a.operation === "edit"
+          ? dedicatedOperations.get(`${a.menu}/set`)
+          : a.operation === "comment" || a.operation === "unset"
+            ? dedicatedOperations.get(path)
+            : undefined
+        : undefined;
+      const editor = setter ? dedicatedEditFields[a.menu] : undefined;
       let spec: FieldList | undefined;
       if (a.operation === "add") spec = rowAddFields[a.menu];
       else if (a.operation === "comment") {
-        if (supportsRowEdit(a.menu, "comment")) spec = { values: "comment" };
-      } else if (a.operation === "unset") spec = rowEditFields[a.menu];
+        if (setter || supportsRowEdit(a.menu, "comment")) spec = { values: "comment" };
+      } else if (a.operation === "unset") spec = editor ?? rowEditFields[a.menu];
       else if (a.operation === "edit" && editorFields.has(a.menu))
         spec = dedicatedEditFields[a.menu] ?? rowEditFields[a.menu] ?? globalSetFields[a.menu];
       else if (a.operation === "set") spec = rowSetFields[a.menu] ?? globalSetFields[a.menu];
       if (!spec) return "Error: Unsupported menu and operation.";
       const { values, switches, unset } = fieldsOf(spec, a.operation === "add");
-      const path = `${a.menu}/${a.operation}`;
-      const setter =
-        a.operation === "edit" && Object.hasOwn(dedicatedEditFields, a.menu)
-          ? dedicatedOperations.get(`${a.menu}/set`)
-          : undefined;
-      const editor = setter ? dedicatedEditFields[a.menu] : undefined;
       const schema = setter ? ctx.tools?.schema(setter) : undefined;
       const inputs = schema?.properties as Record<string, { type?: string }> | undefined;
       const names = (a.operation === "unset" ? unset : [...values, ...switches]).filter(
@@ -983,9 +986,12 @@ export const routerConfigTools: ToolModule = [
               fixed_arguments: editor?.fixed,
               required: schema?.required,
               available: ctx.tools ? !!schema : undefined,
-              input: editor?.selector
-                ? "Use selector_key for the current target and input_key for its replacement value. Include fixed_arguments when present. Check the tool schema for required inputs and confirmations."
-                : "Use the dedicated tool with the listed input_key. Check its schema for required inputs. Do not send menu or properties.",
+              input:
+                a.operation === "unset"
+                  ? "Supply the listed names in unset with the stable id and fixed_arguments. Review the change before confirming."
+                  : editor?.selector
+                    ? "Use selector_key for the current target and input_key for its replacement value. Include fixed_arguments when present. Check the tool schema for required inputs and confirmations."
+                    : "Use the dedicated tool with the listed input_key. Check its schema for required inputs. Do not send menu or properties.",
             }
           : a.operation === "edit"
             ? {
@@ -1002,7 +1008,11 @@ export const routerConfigTools: ToolModule = [
         reference: a.reference ? "7.25 (since is earliest observed stable release)" : undefined,
         fields: names.map((name) => {
           const r = details.get(name);
-          const inputKey = setter ? editorInputName(a.menu, name) : undefined;
+          const inputKey = setter
+            ? a.operation === "unset"
+              ? "unset"
+              : editorInputName(a.menu, name)
+            : undefined;
           const inputSchema = inputKey ? inputs?.[inputKey] : undefined;
           const choice = a.operation === "unset" ? undefined : configChoices[a.menu]?.[name];
           return {
@@ -1019,7 +1029,7 @@ export const routerConfigTools: ToolModule = [
                     ? "string"
                     : "string | number",
             can_unset: editor
-              ? (rowEditFields[a.menu]?.unset?.split(" ").includes(name) ?? false)
+              ? ((editor.unset ?? rowEditFields[a.menu]?.unset)?.split(" ").includes(name) ?? false)
               : unset.includes(name),
             cli_type: r?.type,
             enum: choice ?? r?.type.match(/^enum \(([^)]+)\)/)?.[1]?.split(" | "),

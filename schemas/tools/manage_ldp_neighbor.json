@@ -16,6 +16,15 @@
     "disabled": {
       "type": "boolean"
     },
+    "unset": {
+      "minItems": 1,
+      "maxItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["send-targeted", "send_targeted"]
+      }
+    },
     "action": {
       "type": "string",
       "enum": ["add", "set", "remove"]

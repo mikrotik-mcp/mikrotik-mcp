@@ -209,7 +209,13 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
       tool: dedicated,
       source: "dedicated",
       fields:
-        dedicated === "write_log_message" ? ["message"] : (dedicatedFields[path]?.split(" ") ?? []),
+        op === "comment"
+          ? ["numbers", "comment"]
+          : op === "unset"
+            ? ["numbers", "value-name"]
+            : dedicated === "write_log_message"
+              ? ["message"]
+              : (dedicatedFields[path]?.split(" ") ?? []),
     });
   if (itemActions.some((a) => a === path)) add("run_routeros_item_action", [itemSelector(path)]);
   if (serviceActions.some((a) => a === path)) add("run_routeros_service_action");

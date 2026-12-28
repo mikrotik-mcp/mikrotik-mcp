@@ -48,6 +48,7 @@ export function rowOperation({
   description,
   fields,
   bareSwitches = [],
+  managedUnset,
   staticOnly = false,
   serverSelector = false,
   required = [],
@@ -64,12 +65,22 @@ export function rowOperation({
   validate?: (a: Record<string, unknown>, op: string) => string | undefined;
   fields: z.ZodRawShape;
   bareSwitches?: readonly string[];
+  managedUnset?: readonly string[];
   staticOnly?: boolean;
   serverSelector?: boolean;
 }) {
   const inputSchema = {
     ...fields,
     ...(mode === "set" ? { unset: unsetProperties } : {}),
+    ...(mode === "manage" && managedUnset
+      ? {
+          unset: z
+            .array(z.enum(managedUnset.flatMap((k) => [k, k.replaceAll("-", "_")])))
+            .min(1)
+            .max(managedUnset.length)
+            .optional(),
+        }
+      : {}),
     ...(paths ? { direction: z.enum(Object.keys(paths) as [string, ...string[]]) } : {}),
     ...(mode === "add"
       ? {}
@@ -124,8 +135,11 @@ export function rowOperation({
         else return "Error: Unsupported field value.";
         changes++;
       }
-      if (mode === "set" && Array.isArray(a.unset)) {
+      if (Array.isArray(a.unset)) {
+        if (operation !== "set") return "Error: Only set accepts unset.";
         const unset = a.unset.map((key: string) => key.replaceAll("-", "_"));
+        if (managedUnset && new Set(unset).size !== unset.length)
+          return "Error: Duplicate unset option.";
         for (const key of unset) {
           if (!Object.hasOwn(fields, key) || (serverSelector && key === "server"))
             return "Error: Only editable properties may be unset.";
