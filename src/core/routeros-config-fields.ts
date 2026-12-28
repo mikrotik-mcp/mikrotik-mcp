@@ -2793,12 +2793,10 @@ export const rowAddFields: FieldMap = {
   },
   "/ip/proxy/access": {
     values:
-      "action comment dst-address dst-host dst-port local-port method path src-address place-before",
+      "action action-data comment dst-address dst-host dst-port local-port method path src-address copy-from place-before",
     switches: "disabled",
   },
-  "/interface/macsec/profile": {
-    values: "name ciphers server-priority",
-  },
+  "/interface/macsec/profile": copyable(rowSetFields["/interface/macsec/profile"]!),
   "/system/keymat-provider": {
     values:
       "name type key-size qkd-address qkd-certificate qkd-kme-id qkd-peer-sae-id qkd-cache-size",
@@ -2807,10 +2805,7 @@ export const rowAddFields: FieldMap = {
   "/user-manager/payment": {
     values: "currency method price profile user user-message",
   },
-  "/iot/modbus/security-rules": {
-    values: "comment ip-range allowed-function-codes",
-    switches: "disabled",
-  },
+  "/iot/modbus/security-rules": copyable(rowSetFields["/iot/modbus/security-rules"]!),
   "/caps-man/access-list": {
     values:
       "action allow-signal-out-of-range ap-tx-limit client-tx-limit comment interface mac-address mac-address-mask signal-range ssid-regexp time vlan-id vlan-mode place-before",
@@ -2856,15 +2851,9 @@ export const rowAddFields: FieldMap = {
       "authentication-types comment eap-methods encryption group-encryption group-key-update name tls-certificate tls-mode",
     switches: "disable-pmkid eap-radius-accounting",
   },
-  "/certificate/scep-server": {
-    values: "ca-cert days-valid next-ca-cert path request-lifetime",
-    switches: "disabled",
-  },
+  "/certificate/scep-server": copyable(rowSetFields["/certificate/scep-server"]!),
   "/certificate/scep-server/ra": rowSetFields["/certificate/scep-server/ra"]!,
-  "/disk/btrfs/subvolume": {
-    values: "fs mountpoint name parent",
-    switches: "mount read-only",
-  },
+  "/disk/btrfs/subvolume": copyable(rowSetFields["/disk/btrfs/subvolume"]!),
   "/disk/btrfs/transfer": {
     values: "fs send-parent send-subvolumes ssh-address ssh-port ssh-receive-mount ssh-user type",
   },
@@ -3051,34 +3040,18 @@ export const rowAddFields: FieldMap = {
       "3gpp-info 3gpp-raw authentication-types comment connection-capabilities domain-names hessid ipv4-availability ipv6-availability name network-type operational-classes operator-names realms realms-raw roaming-ois venue venue-names wan-downlink wan-downlink-load wan-measurement-duration wan-status wan-uplink wan-uplink-load copy-from",
     switches: "asra esr hotspot20 hotspot20-dgaf internet uesa wan-at-capacity wan-symmetric",
   },
-  "/interface/wireless/nstreme-dual": {
-    values:
-      "arp arp-timeout comment framer-limit framer-policy ht-channel-width ht-guard-interval ht-rates ht-streams l2mtu mtu name rates-a/g rates-b remote-mac rx-band rx-channel-width rx-frequency rx-radio tx-band tx-channel-width tx-frequency tx-radio",
-    switches: "disable-csma disable-running-check disabled",
-  },
-  "/interface/wireless/wds": {
-    values: "arp arp-timeout comment l2mtu master-interface mtu name wds-address",
-    switches: "disable-running-check disabled",
-  },
+  "/interface/wireless/nstreme-dual": copyable(rowSetFields["/interface/wireless/nstreme-dual"]!),
+  "/interface/wireless/wds": copyable(rowSetFields["/interface/wireless/wds"]!),
   "/interface/xfrm": {
     values: "comment mtu name copy-from",
     switches: "disabled",
   },
-  "/iot/bluetooth/advertisers/ad-structures": {
-    values: "data name type",
-  },
-  "/iot/bluetooth/whitelist": {
-    values: "address address-type comment device",
-    switches: "disabled",
-  },
-  "/iot/lora/joineui": {
-    values: "joineuis name type",
-    switches: "logging",
-  },
-  "/iot/lora/netid": {
-    values: "name netids type",
-    switches: "logging",
-  },
+  "/iot/bluetooth/advertisers/ad-structures": copyable(
+    rowSetFields["/iot/bluetooth/advertisers/ad-structures"]!,
+  ),
+  "/iot/bluetooth/whitelist": copyable(rowSetFields["/iot/bluetooth/whitelist"]!),
+  "/iot/lora/joineui": copyable(rowSetFields["/iot/lora/joineui"]!),
+  "/iot/lora/netid": copyable(rowSetFields["/iot/lora/netid"]!),
   "/iot/lora/servers": {
     values: "address certificate down-port interval joineui name netid port protocol up-port",
     switches: "ssl",
@@ -3165,12 +3138,9 @@ export const rowAddFields: FieldMap = {
       "action comment dst-address dst-host dst-port local-port method path src-address place-before copy-from",
     switches: "disabled",
   },
-  "/ip/reverse-proxy": {
-    values: "certificate comment ip-address port sni vrf",
-    switches: "disabled",
-  },
+  "/ip/reverse-proxy": copyable(rowSetFields["/ip/reverse-proxy"]!),
   "/ip/socks/access": {
-    values: "action comment dst-address dst-port src-address src-port place-before",
+    values: "action comment dst-address dst-port src-address src-port copy-from place-before",
     switches: "disabled",
   },
   "/ip/socksify": {
@@ -3294,10 +3264,7 @@ export const rowAddFields: FieldMap = {
       "instance interfaces last-member-query-interval query-interval query-response-interval robustness place-before copy-from",
     switches: "disabled",
   },
-  "/system/console": {
-    values: "channel port term",
-    switches: "disabled",
-  },
+  "/system/console": copyable(rowSetFields["/system/console"]!),
   "/system/leds": {
     values: "color interface leds modem-signal-threshold type copy-from",
     switches: "disabled",

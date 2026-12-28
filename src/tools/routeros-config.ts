@@ -137,6 +137,12 @@ const vlanFields = z
   .object({ "vlan-ids": z.union([vlanRanges, z.int().min(1).max(4094)]) })
   .partial();
 const fieldChecks: Readonly<Record<string, z.ZodType>> = {
+  "/certificate/scep-server": z.object({ path: z.string().startsWith("/scep/") }).partial(),
+  "/ip/proxy/access": z
+    .object({
+      "action-data": z.string(),
+    })
+    .partial(),
   "/tool/graphing/interface": graphFields,
   "/tool/graphing/queue": graphFields,
   "/tool/graphing/resource": graphFields,
@@ -353,6 +359,7 @@ async function applyFields(
   spec: FieldList,
   changes: NonNullable<z.infer<typeof properties>>,
   unset: string[] = [],
+  row?: string,
 ) {
   const { values, switches, unset: clearable } = fieldsOf(spec);
   if (new Set(unset).size !== unset.length) return "Error: Duplicate unset field.";
@@ -398,6 +405,17 @@ async function applyFields(
       } else cmd.set(key, scalar);
     } else
       return "Error: Property is unavailable for this menu. Omit properties to inspect accepted fields.";
+  }
+  if (menu === "/ip/proxy/access" && changes["action-data"] !== undefined) {
+    const source = row ?? changes["copy-from"];
+    if (changes.action === undefined && typeof source === "string") {
+      const check = new Cmd("/ip proxy access print count-only where")
+        .set(".id", source)
+        .raw("and (action=redirect or action=url-append)");
+      if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+        return "Error: action-data requires an existing redirect or url-append action.";
+    } else if (changes.action !== "redirect" && changes.action !== "url-append")
+      return "Error: action-data requires action=redirect or url-append.";
   }
   if (fieldChecks[menu] === graphFields) return graphCommentError(ctx, changes.comment);
   if (menu === "/system/ups" && changes.comment !== undefined && (await isRouterOS7253(ctx)))
@@ -992,7 +1010,7 @@ export const routerConfigTools: ToolModule = [
       }
       const path = cli(menu);
       const cmd = new Cmd(`${path} set`).set("numbers", id);
-      const problem = await applyFields(ctx, menu, cmd, spec, changes, unset);
+      const problem = await applyFields(ctx, menu, cmd, spec, changes, unset, id);
       if (problem) return problem;
       if (menu === "/system/logging/action") {
         const versionError = await loggingVersionError(ctx, { target: changes.target });
@@ -1070,7 +1088,7 @@ export const routerConfigTools: ToolModule = [
     title: "Create a single RouterOS configuration row",
     annotations: DANGEROUS,
     description:
-      "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Scope active HotSpot walled garden rules with a match condition. When listed in the preview, copy-from and place-before take stable .id strings in properties. Supply a new name for named copies and an unused mac-address for VPLS. Review inherited settings and enabled state before confirming. Order is verified after insertion.",
+      "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Scope active HotSpot walled garden rules with a match condition. When listed in the preview, copy-from and place-before take stable .id strings in properties. Supply a new name for named copies, a distinct /scep/ path for SCEP, a new sni for reverse proxies, a free port/channel pair for consoles and an unused mac-address for VPLS. Review inherited settings and enabled state before confirming. Order is verified after insertion.",
     inputSchema: createInput,
     async handler(input, ctx) {
       const { menu, properties: changes, confirm_menu } = z.object(createInput).parse(input);
@@ -1105,6 +1123,34 @@ export const routerConfigTools: ToolModule = [
       const before = changes["place-before"];
       if (source && spec.values?.split(" ").includes("name") && !String(changes.name ?? "").trim())
         return "Error: Supply a new name for the copy.";
+      if (source && (menu === "/certificate/scep-server" || menu === "/ip/reverse-proxy")) {
+        const key = menu === "/certificate/scep-server" ? "path" : "sni";
+        const value = changes[key];
+        if (typeof value !== "string" || !value.trim())
+          return `Error: Supply a distinct ${key} for the copy.`;
+        const check = new Cmd(`${path} print count-only where`).set(key, value);
+        if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "0")
+          return `Error: ${key} already in use or unavailable. Refresh the table.`;
+      }
+      if (typeof source === "string" && menu === "/system/console") {
+        // RouterOS can duplicate an occupied serial channel when copying.
+        if (changes.port === undefined && changes.channel === undefined)
+          return "Error: Supply a different port or channel for the console copy.";
+        const check = new Cmd("/system console print count-only where");
+        for (const key of ["port", "channel"]) {
+          if (key === "channel") check.raw("and");
+          const value = changes[key];
+          if (value !== undefined) check.set(key, value);
+          else {
+            const read = new Cmd("/system console get")
+              .set("number", source)
+              .set("value-name", key);
+            check.raw(`${key}=[${read.build()}]`);
+          }
+        }
+        if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "0")
+          return "Error: Console port and channel occupied or source missing.";
+      }
       if (source && menu === "/openflow" && !String(changes["datapath-id"] ?? "").trim())
         return "Error: Supply a distinct datapath-id when copying an OpenFlow switch.";
       if (

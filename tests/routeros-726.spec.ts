@@ -385,8 +385,19 @@ test.each([
   },
 );
 test("generic add validates selectors and verifies the inserted position in each supported menu", async () => {
+  const examples: Record<string, Record<string, string | number | boolean>> = {
+    "/ip/reverse-proxy": { sni: "copy.example" },
+    "/certificate/scep-server": { path: "/scep/copy" },
+    "/system/console": { channel: 2, disabled: true },
+    "/openflow": { name: "new-entry", "datapath-id": "2/02:00:00:00:00:02" },
+    "/openflow/port": { "port-id": 2, interface: "ether2" },
+    "/interface/vpls": { name: "new-entry", "mac-address": "02:00:00:00:00:01" },
+    "/ip/hotspot": { interface: "br", name: "new-entry", disabled: true },
+    "/cmr/layout/link": { comment: "new link" },
+    "/system/ntp/client/servers": { address: "192.0.2.156" },
+  };
   for (const [field, total] of [
-    ["copy-from", 89],
+    ["copy-from", 103],
     ["place-before", 21],
   ] as const) {
     const menus = Object.entries(rowAddFields).filter(([, spec]) =>
@@ -397,21 +408,10 @@ test("generic add validates selectors and verifies the inserted position in each
       command.mockReset();
       const names = spec.values!.split(" ");
       const patch =
-        menu === "/openflow"
-          ? { name: "new-entry", "datapath-id": "2/02:00:00:00:00:02" }
-          : menu === "/openflow/port"
-            ? { "port-id": 2, interface: "ether2" }
-            : menu === "/interface/vpls"
-              ? { name: "new-entry", "mac-address": "02:00:00:00:00:01" }
-              : menu === "/ip/hotspot"
-                ? { interface: "br", name: "new-entry", disabled: true }
-                : menu === "/cmr/layout/link"
-                  ? { comment: "new link" }
-                  : menu === "/system/ntp/client/servers"
-                    ? { address: "192.0.2.156" }
-                    : field === "copy-from" && names.includes("name")
-                      ? { name: "new-entry" }
-                      : { disabled: true };
+        examples[menu] ??
+        (field === "copy-from" && names.includes("name")
+          ? { name: "new-entry" }
+          : { disabled: true });
       const create = (id: string | number) =>
         run("add_routeros_item", {
           menu,
@@ -424,23 +424,106 @@ test("generic add validates selectors and verifies the inserted position in each
       expect(info.fields[0]).toMatchObject({ name: field, type: "string" });
       for (const value of ["3", 3, "*A;quit"]) expect(await create(value)).toMatch(/^Error:/);
       expect(command).not.toHaveBeenCalled();
-      const macCheck = menu === "/interface/vpls";
-      if (macCheck) command.mockResolvedValueOnce("0");
+      const uniqueCheck = [
+        "/interface/vpls",
+        "/ip/reverse-proxy",
+        "/certificate/scep-server",
+        "/system/console",
+      ].includes(menu);
+      if (uniqueCheck) command.mockResolvedValueOnce("0");
       command.mockResolvedValueOnce("0");
       expect(await create("*A")).toContain("missing");
-      expect(command).toHaveBeenCalledTimes(macCheck ? 2 : 1);
+      expect(command).toHaveBeenCalledTimes(uniqueCheck ? 2 : 1);
       command.mockClear();
-      if (macCheck) command.mockResolvedValueOnce("0");
+      if (uniqueCheck) command.mockResolvedValueOnce("0");
       command
         .mockResolvedValueOnce("1")
         .mockResolvedValueOnce("*F")
         .mockResolvedValueOnce("1")
         .mockResolvedValueOnce("*F\n*A");
       const result = await create("*A");
-      expect(command.mock.calls[macCheck ? 2 : 1]?.[0]).toContain(` ${field}=*A`);
+      expect(command.mock.calls[uniqueCheck ? 2 : 1]?.[0]).toContain(` ${field}=*A`);
       expect(result).toContain(field === "copy-from" ? "verified *F" : "was applied");
     }
   }
+});
+
+test.each([
+  ["/ip/reverse-proxy", { sni: "lab.invalid" }, "sni=lab.invalid"],
+  ["/certificate/scep-server", { path: "/scep/lab" }, "path=/scep/lab"],
+  [
+    "/system/console",
+    { channel: 2 },
+    "port=[/system console get number=*A value-name=port] and channel=2",
+  ],
+  [
+    "/system/console",
+    { port: "serial1" },
+    "port=serial1 and channel=[/system console get number=*A value-name=channel]",
+  ],
+] as const)(
+  "copying %s refuses occupied or unconfirmed destinations",
+  async (menu, fields, expected) => {
+    const create = (props: Record<string, unknown>) =>
+      run("add_routeros_item", {
+        menu,
+        confirm_menu: menu,
+        properties: { "copy-from": "*A", ...props },
+      });
+    expect(await create({})).toMatch(/^Error/);
+    expect(command).not.toHaveBeenCalled();
+    for (const count of ["1", "2", ""]) {
+      command.mockReset().mockResolvedValueOnce(count);
+      expect(await create(fields)).toMatch(/^Error/);
+      expect(command).toHaveBeenCalledOnce();
+      expect(command.mock.calls[0]?.[0]).toContain(expected);
+    }
+  },
+);
+
+test("SCEP checks the path prefix for both add and edit", async () => {
+  const menu = "/certificate/scep-server";
+  const properties = { path: "/scep" };
+  expect(await run("add_routeros_item", { menu, confirm_menu: menu, properties })).toContain(
+    "path",
+  );
+  expect(
+    await run("edit_routeros_item", { menu, id: "*A", confirm_target: `${menu} *A`, properties }),
+  ).toContain("path");
+  expect(command).not.toHaveBeenCalled();
+});
+
+test("proxy action data is only applied to redirects and URL appends, including inherited actions", async () => {
+  const menu = "/ip/proxy/access";
+  const data = { "action-data": "https://lab.invalid/blocked" };
+  const create = (props: Record<string, unknown>) =>
+    run("add_routeros_item", { menu, confirm_menu: menu, properties: { ...data, ...props } });
+  for (const props of [{ action: "allow" }, { action: "deny" }, {}])
+    expect(await create(props)).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0").mockResolvedValueOnce("0");
+  expect(await create({ "copy-from": "*A" })).toContain("existing redirect");
+  expect(
+    await run("edit_routeros_item", {
+      menu,
+      id: "*A",
+      confirm_target: `${menu} *A`,
+      properties: data,
+    }),
+  ).toContain("existing redirect");
+  const check =
+    "/ip proxy access print count-only where .id=*A and (action=redirect or action=url-append)";
+  expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([check, check]);
+  command
+    .mockReset()
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1");
+  expect(await create({ "copy-from": "*A" })).toContain("verified *F");
+  expect(command.mock.calls[2]?.[0]).toContain(
+    "action-data=https://lab.invalid/blocked copy-from=*A",
+  );
 });
 
 test("insert warns on ignored order and never repeats a write after unverifiable placement", async () => {
