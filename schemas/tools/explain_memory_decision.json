@@ -45,10 +45,17 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 8640000000000000,
-            "description": "UTC epoch milliseconds"
+            "description": "When the decision was made or the check finished, in UTC epoch milliseconds."
+          },
+          "availableAt": {
+            "description": "When the agent first had the result, in UTC epoch milliseconds. Defaults to at and cannot precede it.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8640000000000000
           }
         },
-        "required": ["name", "kind", "requires", "summary", "state", "at"]
+        "required": ["name", "kind", "requires", "summary", "state", "at"],
+        "additionalProperties": false
       }
     }
   },

@@ -343,6 +343,8 @@ Use `observed`, `inferred`, `applied`, `unverified`, `reverted` or `superseded` 
 - Call `memory_get_evidence` with the original `call_id` to follow the evidence chain. Set `includeEvidence: true` in `memory_review` or `memory_history` to inspect links for each revision. Review flags facts with no visible current verified link using `needsEvidence`.
 - Deleting or pruning an event invalidates its search projection and any assessment chain depending on it. Keeping a knowledge fact does not extend audit retention.
 
+To inspect whether a result reached an agent in time to justify a decision, use the [Memory decision tree](/docs/dashboard/network-lab#what-did-the-agent-know-when-it-decided). Supply both the check time and the time the result became available. A later confirmation cannot retroactively support the original decision.
+
 #### Compare incidents across devices
 
 Call `memory_find_similar_incidents` with `entityName` and `query`. Matching calls are grouped by task. The result lists changes, errors and counts of measured checks by tool across the displayed sample. One task can contain multiple changes. These counts describe the selected cases and cannot establish a fix's success rate across the fleet.

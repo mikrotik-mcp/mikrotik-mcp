@@ -5158,7 +5158,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Inspect a decision and its declared evidence chain. A disputed, missing or circular prerequisite prevents a supported verdict. Offline analysis of supplied evidence. No device I/O or changes. Omit credentials and sensitive content.",
+      "description": "Review a decision against the evidence available to the agent at that time. Supply availableAt for delayed results. The report separates late arrivals from checks performed later. Offline analysis of supplied evidence. No device I/O or changes. Omit credentials and sensitive content.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5205,10 +5205,17 @@
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 8640000000000000,
-                  "description": "UTC epoch milliseconds"
+                  "description": "When the decision was made or the check finished, in UTC epoch milliseconds."
+                },
+                "availableAt": {
+                  "description": "When the agent first had the result, in UTC epoch milliseconds. Defaults to at and cannot precede it.",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 8640000000000000
                 }
               },
-              "required": ["name", "kind", "requires", "summary", "state", "at"]
+              "required": ["name", "kind", "requires", "summary", "state", "at"],
+              "additionalProperties": false
             }
           }
         },

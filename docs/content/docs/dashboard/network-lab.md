@@ -75,6 +75,53 @@ The paired runner uses saved jobs as configured. It never changes MTU or routes.
 | Tool quality lab     | Inspect recent tool calls on the selected router. Check other inputs using the offline fixture allowlist without sending a router command.                                |
 | AI playbooks         | Draft a checklist from up to 20 successful calls on one router. A historical success cannot authorize a new action. Mark outcomes and review rollback steps before reuse. |
 
+### What did the agent know when it decided?
+
+Open **Memory decision tree → Edit inputs** or pass the same JSON to [`explain_memory_decision`](/docs/reference/network-lab#explain_memory_decision). Put the decision you want to inspect first. Its verdict appears in the report title. This analysis uses only the supplied records and never switches routes.
+
+Use UTC epoch milliseconds for both timestamps. Set `at` to the time of the decision or the time a check finished. Set `availableAt` to the first instant the agent could use that result. Capture this on delivery, even if a queue or a retry delays it. Use the same clock for both. The tool rejects an earlier `availableAt` and unknown fields on a record.
+
+When `availableAt` is omitted, the report assumes immediate availability at `at` for compatibility. If delivery time is unknown and matters to the decision, mark the evidence `unverified`. Imported router revisions start unverified because a revision timestamp alone cannot establish what an agent saw.
+
+In this example the return path check succeeds at 11:59:59 UTC. The agent chooses the backup VPN at noon and receives the result at 12:00:01.
+
+```json
+{
+  "reasoning": [
+    {
+      "name": "use_backup",
+      "kind": "Decision",
+      "requires": ["return_path"],
+      "summary": "Switch to the backup VPN",
+      "state": "supported",
+      "at": 1767268800000
+    },
+    {
+      "name": "return_path",
+      "kind": "Check",
+      "requires": [],
+      "summary": "Branch can reach HQ",
+      "state": "supported",
+      "at": 1767268799000,
+      "availableAt": 1767268801000
+    }
+  ]
+}
+```
+
+The report shows **use_backup · Review**. The check itself stays **Supported**. Its **Recorded** and **Available** columns show the two instants in UTC. The decision lists `return_path` under **Check** and **Received after decision**. Replaying the same input later preserves that verdict.
+
+Each row evaluates all direct and indirect prerequisites against its own `at`. A result available exactly at that instant qualifies. A later decision can use the same result once it arrives. The following cases assume a supported decision with one prerequisite.
+
+| Prerequisite                             | Decision  | Where to look           |
+| ---------------------------------------- | --------- | ----------------------- |
+| Supported and available by noon          | Supported | No blocker              |
+| Disputed or unverified by noon           | Review    | Check                   |
+| Check finished after noon                | Review    | Checked after decision  |
+| Check finished by noon but arrived later | Review    | Received after decision |
+
+Missing references still yield **Incomplete** and circular dependencies yield **Cycle**. A **Review** verdict means the evidence available at the time was insufficient to justify the decision. The route itself may have worked.
+
 ## Routing
 
 | Analysis               | What to look for                                                                                                                                                                                                                                                                                       |
