@@ -3157,6 +3157,8 @@ export const stagedCredentials = new Map<
 ]);
 export const editableCredentials: Readonly<Record<string, Record<string, string>>> = {
   ...sharedCredentials,
+  "/ip/dhcp-server/config": { "radius-password": "secret" },
+  "/system/package/local-update/mirror": { password: "secret" },
   "/interface/l2tp-client": { password: "ppp_password", "ipsec-secret": "ipsec_secret" },
   "/interface/sstp-client": { password: "ppp_password" },
   "/interface/pptp-client": { password: "ppp_password" },

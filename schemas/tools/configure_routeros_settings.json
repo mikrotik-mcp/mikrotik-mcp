@@ -3,6 +3,12 @@
   "title": "configure_routeros_settings",
   "type": "object",
   "properties": {
+    "secret": {
+      "description": "Supply alone with menu and confirm_menu. Fixed DHCP RADIUS password (applies immediately, excludes empty and same-as-user) or replacement password for a disabled local update mirror with a username and primary server.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
     "menu": {
       "type": "string",
       "enum": [

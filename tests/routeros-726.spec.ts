@@ -5484,6 +5484,64 @@ test("L2TP copies reject duplicate ranges and send an explicit replacement secre
   );
 });
 
+test.each([
+  ["/ip/dhcp-server/config", "radius-password"],
+  ["/system/package/local-update/mirror", "password"],
+])("configure_routeros_settings isolates the %s credential", async (menu, field) => {
+  const name = "configure_routeros_settings";
+  const input = { menu, confirm_menu: menu, secret: "fixture-secret" };
+  const edit = (extra = {}) => run(name, { ...input, ...extra });
+  const { auditArguments } = await import("../src/observability/event");
+  expect(JSON.stringify(auditArguments(name, input, false))).not.toContain(input.secret);
+  expect(JSON.parse(z.string().parse(await run(name, { menu })))).toMatchObject({
+    credential_inputs: ["secret"],
+  });
+  expect(
+    JSON.parse(
+      z.string().parse(await run("describe_routeros_fields", { menu, operation: "set", field })),
+    ),
+  ).toMatchObject({ fields: [{ name: field, sensitive: true, input_key: "secret" }] });
+  for (const bad of [
+    { confirm_menu: "wrong" },
+    { properties: { [field]: "secret" } },
+    { unset: ["user"] },
+    { secret: "a\0b" },
+    { menu: "/user/settings", confirm_menu: "/user/settings" },
+  ])
+    expect(await edit(bad)).toMatch(/^Error:/);
+  const mirror = field === "password";
+  if (!mirror)
+    for (const secret of ["empty", "same-as-user"])
+      expect(await edit({ secret })).toContain("fixed RADIUS");
+  expect(command).not.toHaveBeenCalled();
+  if (mirror) {
+    command.mockResolvedValueOnce("false");
+    expect(await edit()).toContain("disabled local update mirror");
+    expect(command).toHaveBeenCalledTimes(1);
+    expect(command.mock.calls[0]?.[0]).toContain("get primary-server");
+  }
+  for (const failure of ["exception", "echo", "post", "ok"]) {
+    command.mockClear();
+    if (mirror) command.mockResolvedValueOnce("true");
+    if (failure === "exception") command.mockRejectedValueOnce(new Error(input.secret));
+    else if (failure === "echo") command.mockResolvedValueOnce(input.secret);
+    else {
+      command.mockResolvedValueOnce("");
+      if (mirror) command.mockResolvedValueOnce(failure === "post" ? "false" : "true");
+    }
+    const result = await edit();
+    expect(result).not.toContain(input.secret);
+    expect(result).toContain(
+      failure === "ok" || (!mirror && failure === "post") ? "without reading" : "unconfirmed",
+    );
+    const commands = command.mock.calls.map(([cmd]) => cmd);
+    expect(commands.filter((cmd) => cmd.includes(" set "))).toEqual([
+      `/${menu.slice(1).replaceAll("/", " ")} set ${field}=fixture-secret`,
+    ]);
+    if (mirror && failure === "ok") expect(commands[2]).toBe(commands[0]);
+  }
+});
+
 const vpnInput = {
   name: "lab",
   user: "lab",

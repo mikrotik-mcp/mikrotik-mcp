@@ -698,6 +698,14 @@ async function applyFields(
 }
 
 const settingsInput = {
+  secret: z
+    .string()
+    .min(1)
+    .max(512)
+    .optional()
+    .describe(
+      "Supply alone with menu and confirm_menu. Fixed DHCP RADIUS password (applies immediately, excludes empty and same-as-user) or replacement password for a disabled local update mirror with a username and primary server.",
+    ),
   menu: menuOf(globalSetFields),
   unset: unsetFields,
   properties,
@@ -1742,15 +1750,45 @@ export const routerConfigTools: ToolModule = [
     title: "Configure a RouterOS singleton",
     annotations: DANGEROUS,
     description:
-      "Change supported global settings, e.g. /user/settings, DHCP server defaults, SNMP, IPv6 ND, Wi-Fi CAP or bridge settings. For CLI edit, put the value-name and replacement in properties. Use unset to clear listed overrides. First supply only menu to see the allowed properties without device I/O. Confirm the exact menu after operator review. For /app/settings, review trust and per-app update overrides. With auto-update off, use comma-separated HTTPS app-store-urls and registry-mirrors in source:destination form. A wildcard source applies to every registry. An empty string clears the list. Use seconds with s for fan and boot delays. Fan switch supports auto or on. On supported boards cpu-overtemp-check accepts true only, cpu-overtemp-threshold accepts 0..105 and cpu-overtemp-startup-delay accepts 30s..5m. Check fan-on-threshold against the board specifications. Review Modbus access rules first and set disable-security-rules=false when enabling it. Modbus timeout is in milliseconds. Boot, cooling and service changes can interrupt access. Never put secrets in these fields.",
+      "Change supported global settings, e.g. /user/settings, DHCP server defaults, SNMP, IPv6 ND, Wi-Fi CAP or bridge settings. For CLI edit, put the value-name and replacement in properties. Use unset to clear listed overrides. First supply only menu to see the allowed properties without device I/O. Confirm the exact menu after operator review. For /app/settings, review trust and per-app update overrides. With auto-update off, use comma-separated HTTPS app-store-urls and registry-mirrors in source:destination form. A wildcard source applies to every registry. An empty string clears the list. Use seconds with s for fan and boot delays. Fan switch supports auto or on. On supported boards cpu-overtemp-check accepts true only, cpu-overtemp-threshold accepts 0..105 and cpu-overtemp-startup-delay accepts 30s..5m. Check fan-on-threshold against the board specifications. Review Modbus access rules first and set disable-security-rules=false when enabling it. Modbus timeout is in milliseconds. Boot, cooling and service changes can interrupt access. Never put credentials in properties. Use secret alone for a fixed DHCP RADIUS password or a disabled local update mirror. Verify the trusted server before changing its password.",
     inputSchema: settingsInput,
     async handler(input, ctx) {
-      const { menu, properties, unset, confirm_menu } = z.object(settingsInput).parse(input);
+      const { menu, properties, unset, confirm_menu, secret } = z
+        .object(settingsInput)
+        .parse(input);
       const spec = globalSetFields[menu]!;
-      if (properties === undefined && !unset) return preview(menu, spec);
+      if (properties === undefined && !unset && !secret) return preview(menu, spec);
       const changes = properties ?? {};
       if (confirm_menu !== menu) return "Error: Confirm the exact settings menu.";
       const cmd = new Cmd(`${cli(menu)} set`);
+      if (secret) {
+        const field =
+          menu === "/system/package/local-update/mirror"
+            ? "password"
+            : menu === "/ip/dhcp-server/config"
+              ? "radius-password"
+              : undefined;
+        if (!field || properties || unset || secret.includes("\0"))
+          return "Error: Supply a credential separately on a supported settings menu without NUL characters.";
+        if (field === "radius-password" && /^(empty|same-as-user)$/i.test(secret))
+          return "Error: Supply a fixed RADIUS password. The empty and same-as-user modes are reserved.";
+        const path = cli(menu);
+        const guard =
+          field === "password"
+            ? `:put ([${path} get enabled]=false && [:len [${path} get user]]>0 && [${path} get primary-server]!=:: && [${path} get primary-server]!=0.0.0.0)`
+            : undefined;
+        const unknown = "Error: Credential change unconfirmed. Verify state before retrying.";
+        try {
+          if (guard && (await executeMikrotikCommand(guard, ctx)).trim() !== "true")
+            return "Error: Expected a disabled local update mirror with a username and primary server.";
+          if ((await executeMikrotikCommand(cmd.set(field, secret).build(), ctx)).trim())
+            return unknown;
+          if (guard && (await executeMikrotikCommand(guard, ctx)).trim() !== "true") return unknown;
+          return "Settings accepted without reading back the credential.";
+        } catch {
+          return unknown;
+        }
+      }
       const problem = await applyFields(ctx, menu, cmd, spec, changes, unset);
       if (problem) return problem;
       if (menu === "/app/settings" && appSources.some((key) => changes[key] !== undefined))
