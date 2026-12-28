@@ -41,6 +41,74 @@ test.each(["file", "directory"])("creates one new %s with a verified path", asyn
   expect(command.mock.calls[1]?.[0]).toBe(`/file add name=flash/reports type=${type}`);
   expect(command.mock.calls[0]?.[0]).toBe(command.mock.calls[2]?.[0]);
 });
+test("creates exact UTF-8 text with a stable, case-sensitive RouterOS file ID and verifies bytes", async () => {
+  const input = { name: "flash/lab.txt", contents: 'سلام\n$input "quoted"' };
+  command.mockResolvedValueOnce("0").mockResolvedValueOnce("**AbC").mockResolvedValueOnce("1");
+  expect(await run("create_router_file", input)).toContain("Verified");
+  expect(command.mock.calls[1]?.[0]).toBe(
+    ':put [/file add name=flash/lab.txt type=file contents="سلام\\n\\$input \\"quoted\\""]',
+  );
+  expect(command.mock.calls[2]?.[0]).toContain(
+    `name=flash/lab.txt and .id=**AbC and size=${Buffer.byteLength(input.contents)}`,
+  );
+  const { redactSecrets } = await import("../src/utils/redact-secrets");
+  expect(redactSecrets(command.mock.calls[1]![0])).not.toContain("سلام");
+  const { auditArguments } = await import("../src/observability/event");
+  for (const name of ["create_router_file", "manage_router_file"]) {
+    expect(JSON.stringify(auditArguments(name, input, false))).not.toContain("سلام");
+    expect(
+      JSON.stringify(auditArguments("invoke_tool", { name, arguments: input }, false)),
+    ).not.toContain("سلام");
+  }
+});
+test("refuses oversized UTF-8 data, directories, firmware, and startup scripts before I/O", async () => {
+  const create = (name: string, type = "file") =>
+    run("create_router_file", { name, type, contents: "x" });
+  for (const name of ["job.auto.rsc", "AUTO.RSC", "flash/upgrade.npk", "disk/fw.fwf", "lab.dpk"])
+    expect(await create(name)).toContain("Error:");
+  expect(await create("data", "directory")).toContain("Error:");
+  await expect(
+    run("create_router_file", { name: "x.txt", contents: "آ".repeat(30720) }),
+  ).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
+test("long escaped text extends only the new ID at the expected size and stops on a missed chunk", async () => {
+  const input = { name: "data.txt", contents: `${"آ".repeat(30719)}X` };
+  command
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("**idA")
+    .mockResolvedValueOnce("saved")
+    .mockResolvedValueOnce("");
+  expect(await run("create_router_file", input)).toContain("unconfirmed");
+  expect(command).toHaveBeenCalledTimes(4);
+  expect(command.mock.calls[2]?.[0]).toContain(".id=**idA and name=data.txt and size=20000");
+  expect(command.mock.calls[3]?.[0]).toContain("size=40000");
+  const { redactSecrets } = await import("../src/utils/redact-secrets");
+  const { consoleCommand } = await import("../src/core/routeros");
+  for (const [cmd] of command.mock.calls.slice(1)) {
+    expect(consoleCommand(cmd).length).toBeLessThan(65535);
+    expect(redactSecrets(cmd)).not.toContain("آ");
+  }
+});
+test("file replacement binds the preview to the selected ID, checks size and hides failures", async () => {
+  const input = { action: "write", source: "sample.txt", contents: "private" };
+  const edit = (confirm_target?: string) => run("manage_router_file", { ...input, confirm_target });
+  command.mockResolvedValueOnce("**v1").mockResolvedValueOnce("**v2");
+  const preview = await edit();
+  expect(preview).not.toContain("private");
+  if (typeof preview !== "string") throw new TypeError("Missing file preview");
+  const confirm = preview.split("Confirm ")[1];
+  expect(confirm).toBe("write sample.txt **v1 7");
+  expect(await edit(confirm)).toContain("Error:");
+  expect(command).toHaveBeenCalledTimes(2);
+  command.mockResolvedValueOnce("**v1").mockRejectedValueOnce(new Error("private"));
+  expect(await edit(confirm)).toContain("unconfirmed");
+  command.mockResolvedValueOnce("**v1").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(await edit(confirm)).toContain("Verified");
+  expect(command.mock.calls.at(-2)?.[0]).toBe("/file set numbers=**v1 contents=private");
+  expect(command.mock.calls.at(-1)?.[0]).toContain(".id=**v1 and size=7");
+});
+
 test("rejects traversal and refuses to replace an existing file", async () => {
   for (const name of ["../f", "/absolute", "flash/../x", "a;b"])
     await expect(run("create_router_file", { name, type: "file" })).rejects.toThrow();

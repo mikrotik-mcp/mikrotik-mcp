@@ -1519,7 +1519,7 @@ export const rowEditFields: FieldMap = editable;
 // Keep these names out of globalSetFields so the dedicated policy and validation always apply.
 type EditorSpec = FieldList & { selector?: string; fixed?: Readonly<Record<string, string>> };
 export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
-  "/file": { values: "name", selector: "source", fixed: { action: "rename" } },
+  "/file": { values: "name contents", selector: "source" },
   "/interface/ethernet/switch": {
     values: "cpu-flow-control name switch-all-ports",
     selector: "switch_id",

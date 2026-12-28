@@ -5,18 +5,26 @@
   "properties": {
     "action": {
       "type": "string",
-      "enum": ["copy", "rename"]
+      "enum": ["copy", "rename", "write"]
     },
     "source": {
       "type": "string",
-      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$"
+      "minLength": 1,
+      "maxLength": 240,
+      "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"
+    },
+    "contents": {
+      "type": "string",
+      "maxLength": 61439,
+      "description": "UTF-8 text up to 61439 bytes. Use upload_file for larger files or binary data."
     },
     "destination": {
+      "description": "Required for copy and rename only",
       "type": "string",
       "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$"
     },
     "confirm_target": {
-      "description": "Repeat action, source and destination separated by spaces.",
+      "description": "Repeat the exact confirmation text from the preview.",
       "type": "string"
     },
     "reason": {
@@ -24,5 +32,5 @@
       "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["action", "source", "destination", "reason"]
+  "required": ["action", "source", "reason"]
 }

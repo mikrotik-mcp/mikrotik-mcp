@@ -977,6 +977,8 @@ export const routerConfigTools: ToolModule = [
           (a.operation !== "edit" || editorFields.get(a.menu)?.has(k)),
       );
       if (!names.length) return "Error: Field is outside this operation's allowlist.";
+      const fileEdit = setter && a.menu === "/file" && a.operation === "edit";
+      const fileAction = (name: string) => ({ action: name === "contents" ? "write" : "rename" });
       let available: Set<string> | undefined;
       if (a.live && (a.operation === "unset" || a.operation === "edit")) {
         // The children describe selectors and value-name. Only completion lists the fields themselves.
@@ -1041,14 +1043,15 @@ export const routerConfigTools: ToolModule = [
               tool: setter,
               menu: a.menu,
               selector_key: editor?.selector,
-              fixed_arguments: editor?.fixed,
+              fixed_arguments:
+                fileEdit && names.length === 1 ? fileAction(names[0]!) : editor?.fixed,
               required: schema?.required,
               available: ctx.tools ? !!schema : undefined,
               input:
                 a.operation === "unset"
                   ? "Supply the listed names in unset with the stable id and fixed_arguments. Review the change before confirming."
                   : editor?.selector
-                    ? "Use selector_key for the current target and input_key for its replacement value. Include fixed_arguments when present. Check the tool schema for required inputs and confirmations."
+                    ? "Use selector_key for the current target and input_key for its replacement value. Include fixed_arguments from the selected field or the editor when present. Check the tool schema for required inputs and confirmations."
                     : "Use the dedicated tool with the listed input_key. Check its schema for required inputs. Do not send menu or properties.",
             }
           : a.operation === "edit"
@@ -1076,6 +1079,7 @@ export const routerConfigTools: ToolModule = [
           return {
             name,
             input_key: inputKey,
+            fixed_arguments: fileEdit ? fileAction(name) : undefined,
             input_schema: inputSchema,
             type: setter
               ? inputSchema?.type

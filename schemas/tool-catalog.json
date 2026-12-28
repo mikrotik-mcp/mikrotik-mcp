@@ -68140,13 +68140,13 @@
     },
     {
       "name": "create_router_file",
-      "title": "Create an empty file or directory",
+      "title": "Create a file or directory",
       "risk": "write",
       "annotations": {
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Create a new empty file or directory with /file add. Use a relative RouterOS path and an existing parent directory. Rejects existing paths and does not upload data. Use upload_file for content.",
+      "description": "Create a file or directory with /file add using a relative path under an existing parent. Optional contents writes UTF-8 text. Large escaped values may need multiple writes. Refuses existing files. Inspect any unconfirmed result before retrying.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -68159,40 +68159,54 @@
             "description": "Relative file or directory name, e.g. flash/reports"
           },
           "type": {
+            "default": "file",
             "type": "string",
             "enum": ["directory", "file"]
+          },
+          "contents": {
+            "type": "string",
+            "maxLength": 61439,
+            "description": "UTF-8 text up to 61439 bytes. Use upload_file for larger files or binary data."
           }
         },
-        "required": ["name", "type"]
+        "required": ["name"]
       }
     },
     {
       "name": "manage_router_file",
-      "title": "Copy or rename a file on the router",
+      "title": "Copy, rename or replace a file on the router",
       "risk": "dangerous",
       "annotations": {
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Copy or rename a single existing file in the router root. Omit confirm_target to preview. Uses conservative names and refuses directories, startup scripts, packages and existing destinations. Changes no file contents. Verify sufficient free space first.",
+      "description": "Copy or rename one file in the router root or use write with contents to overwrite one existing data file. Omit confirm_target to preview. Write checks the stable ID and size. An empty string truncates the file. Verify free space and back up the original first.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "action": {
             "type": "string",
-            "enum": ["copy", "rename"]
+            "enum": ["copy", "rename", "write"]
           },
           "source": {
             "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$"
+            "minLength": 1,
+            "maxLength": 240,
+            "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"
+          },
+          "contents": {
+            "type": "string",
+            "maxLength": 61439,
+            "description": "UTF-8 text up to 61439 bytes. Use upload_file for larger files or binary data."
           },
           "destination": {
+            "description": "Required for copy and rename only",
             "type": "string",
             "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$"
           },
           "confirm_target": {
-            "description": "Repeat action, source and destination separated by spaces.",
+            "description": "Repeat the exact confirmation text from the preview.",
             "type": "string"
           },
           "reason": {
@@ -68200,7 +68214,7 @@
             "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
           }
         },
-        "required": ["action", "source", "destination", "reason"]
+        "required": ["action", "source", "reason"]
       }
     },
     {

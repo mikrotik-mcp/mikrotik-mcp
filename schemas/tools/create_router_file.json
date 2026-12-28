@@ -11,9 +11,15 @@
       "description": "Relative file or directory name, e.g. flash/reports"
     },
     "type": {
+      "default": "file",
       "type": "string",
       "enum": ["directory", "file"]
+    },
+    "contents": {
+      "type": "string",
+      "maxLength": 61439,
+      "description": "UTF-8 text up to 61439 bytes. Use upload_file for larger files or binary data."
     }
   },
-  "required": ["name", "type"]
+  "required": ["name"]
 }

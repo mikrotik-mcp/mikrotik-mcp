@@ -168,6 +168,13 @@ function auditInputFor(tool: string, args: unknown): unknown {
     "data_hex" in args
   )
     return { ...args, data_hex: REDACTED };
+  if (
+    (tool === "create_router_file" || tool === "manage_router_file") &&
+    args &&
+    typeof args === "object" &&
+    "contents" in args
+  )
+    return { ...args, contents: REDACTED };
   if (tool === "upload_file" && args && typeof args === "object" && "content_base64" in args)
     return { ...args, content_base64: REDACTED };
   if (tool === "test_doh_endpoint") return { url: REDACTED, name: REDACTED };

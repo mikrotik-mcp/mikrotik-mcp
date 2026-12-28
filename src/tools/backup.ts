@@ -24,6 +24,7 @@ import { WRITE, READ, defineTool, DANGEROUS } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import {
   Cmd,
+  consoleCommand,
   invalidExport,
   isEmpty,
   looksLikeError,
@@ -33,6 +34,7 @@ import {
 } from "../core/routeros";
 import { getDevice, resolveDeviceName } from "../core/runtime";
 import { deviceSlug } from "../core/slug";
+import { validId } from "../core/routeros-menus";
 import { isMacTelnetDevice } from "../core/transport";
 
 const backupPasswordRef = z.string().regex(/^env:MIKROTIK_BACKUP_PASSWORD(?:_[A-Z0-9_]+)?$/);
@@ -157,6 +159,105 @@ const vpnFileInput = {
     .describe("Repeat action, ID or server when exporting, and filename separated by spaces."),
   sensitive_file_approved: z.literal(true),
 };
+const dataPath = z
+  .string()
+  .min(1)
+  .max(240)
+  .regex(/^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$/);
+const reservedFile = /(?:^|[./])auto\.rsc$|\.(?:npk|fwf|dpk)$/i;
+const fileText = z
+  .string()
+  .max(61439)
+  .refine((s) => Buffer.byteLength(s) <= 61439, "RouterOS contents allows up to 61439 UTF-8 bytes")
+  .describe("UTF-8 text up to 61439 bytes. Use upload_file for larger files or binary data.");
+const uncertainWrite =
+  "Error: File write unconfirmed. Inspect the file before retrying. It may be incomplete.";
+
+async function verifyFileSize(ctx: ToolContext, name: string, bytes: number, id: string) {
+  const check = new Cmd("/file print count-only where")
+    .set("name", name)
+    .raw("and")
+    .set(".id", id)
+    .raw("and")
+    .set("size", bytes)
+    .raw("and type!=directory and type!=disk");
+  return (await executeMikrotikCommand(check.build(), ctx)).trim() === "1";
+}
+
+// Non-ASCII UTF-8 bytes need three console characters each. Split at character
+// boundaries only when a single add would exceed the 65535-byte console line.
+async function createTextFile(ctx: ToolContext, name: string, contents: string) {
+  const add = (part: string) =>
+    new Cmd("/file add").set("name", name).set("type", "file").set("contents", part).build();
+  const chunks: string[] = [];
+  if (consoleCommand(add(contents)).length > 65000) {
+    let part = "",
+      bytes = 0;
+    for (const c of contents) {
+      if (bytes + Buffer.byteLength(c) > 20000) {
+        chunks.push(part);
+        part = "";
+        bytes = 0;
+      }
+      part += c;
+      bytes += Buffer.byteLength(c);
+    }
+    chunks.push(part);
+  } else chunks.push(contents);
+  try {
+    const id = (await executeMikrotikCommand(`:put [${add(chunks[0]!)}]`, ctx)).trim();
+    if (!validId("/file", id)) return uncertainWrite;
+    let size = Buffer.byteLength(chunks[0]!);
+    for (const part of chunks.slice(1)) {
+      const find = new Cmd("/file find where")
+        .set(".id", id)
+        .raw("and")
+        .set("name", name)
+        .raw("and")
+        .set("size", size);
+      const read = new Cmd("/file get").set("number", id).set("value-name", "contents");
+      const append = new Cmd("/file set")
+        .set("numbers", id)
+        .raw(`contents=([${read.build()}].${quoted(part)})`);
+      const result = await executeMikrotikCommand(
+        `:if ([:len [${find.build()}]]=1) do={ ${append.build()}; :put "saved" }`,
+        ctx,
+      );
+      if (result.trim() !== "saved") return uncertainWrite;
+      size += Buffer.byteLength(part);
+    }
+    if (await verifyFileSize(ctx, name, size, id))
+      return `Created ${name}. Verified file ID and size (${size} bytes).`;
+  } catch {
+    return uncertainWrite;
+  }
+  return uncertainWrite;
+}
+
+async function replaceFileText(ctx: ToolContext, name: string, contents: string, confirm?: string) {
+  const find = new Cmd("/file find where")
+    .set("name", name)
+    .raw("and type!=directory and type!=disk");
+  const id = (await executeMikrotikCommand(`:put [${find.build()}]`, ctx)).trim();
+  if (!validId("/file", id)) return "Error: Expected one existing data file.";
+  const bytes = Buffer.byteLength(contents);
+  const target = `write ${name} ${id} ${bytes}`;
+  const cmd = new Cmd("/file set").set("numbers", id).set("contents", contents);
+  if (consoleCommand(cmd.build()).length > 65535)
+    return "Error: Encoded replacement exceeds one console line. Use upload_file after reviewing the target.";
+  if (confirm === undefined)
+    return `Preview only. Overwrite ${name} with ${bytes} bytes. Confirm ${target}`;
+  if (confirm !== target) return "Error: Confirmation does not match the file and byte count.";
+  try {
+    const result = await executeMikrotikCommand(cmd.build(), ctx);
+    if (!looksLikeError(result) && (await verifyFileSize(ctx, name, bytes, id)))
+      return `Replaced ${name}. Verified file ID and size (${bytes} bytes).`;
+  } catch {
+    return uncertainWrite;
+  }
+  return uncertainWrite;
+}
+
 export const backupTools: ToolModule = [
   defineTool({
     name: "list_files",
@@ -668,23 +769,22 @@ export const backupTools: ToolModule = [
   defineTool({
     name: "create_router_file",
 
-    title: "Create an empty file or directory",
+    title: "Create a file or directory",
     annotations: WRITE,
     description:
-      "Create a new empty file or directory with /file add. Use a relative RouterOS path and an existing parent directory. Rejects existing paths and does not upload data. Use upload_file for content.",
+      "Create a file or directory with /file add using a relative path under an existing parent. Optional contents writes UTF-8 text. Large escaped values may need multiple writes. Refuses existing files. Inspect any unconfirmed result before retrying.",
     inputSchema: {
-      name: z
-        .string()
-        .min(1)
-        .max(240)
-        .regex(/^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$/)
-        .describe("Relative file or directory name, e.g. flash/reports"),
-      type: z.enum(["directory", "file"]),
+      name: dataPath.describe("Relative file or directory name, e.g. flash/reports"),
+      type: z.enum(["directory", "file"]).default("file"),
+      contents: fileText.optional(),
     },
-    async handler({ name, type }, ctx) {
+    async handler({ name, type, contents }, ctx) {
+      if (contents !== undefined && (type !== "file" || reservedFile.test(name)))
+        return "Error: Supply contents only for a regular data file.";
       const count = new Cmd("/file print count-only where").set("name", name).build();
       if ((await executeMikrotikCommand(count, ctx)).trim() !== "0")
         return "Error: Path already exists or could not be checked.";
+      if (contents !== undefined) return createTextFile(ctx, name, contents);
       const result =
         type === "directory" && (await isRouterOS6(ctx))
           ? await withDeviceSftp(
@@ -708,25 +808,38 @@ export const backupTools: ToolModule = [
   defineTool({
     name: "manage_router_file",
 
-    title: "Copy or rename a file on the router",
+    title: "Copy, rename or replace a file on the router",
     annotations: DANGEROUS,
     description:
-      "Copy or rename a single existing file in the router root. Omit confirm_target to preview. Uses conservative names and refuses directories, startup scripts, packages and existing destinations. Changes no file contents. Verify sufficient free space first.",
+      "Copy or rename one file in the router root or use write with contents to overwrite one existing data file. Omit confirm_target to preview. Write checks the stable ID and size. An empty string truncates the file. Verify free space and back up the original first.",
     inputSchema: {
-      action: z.enum(["copy", "rename"]),
-      source: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$/),
-      destination: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$/),
+      action: z.enum(["copy", "rename", "write"]),
+      source: dataPath,
+      contents: fileText.optional(),
+      destination: z
+        .string()
+        .regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$/)
+        .optional()
+        .describe("Required for copy and rename only"),
       confirm_target: z
         .string()
         .optional()
-        .describe("Repeat action, source and destination separated by spaces."),
+        .describe("Repeat the exact confirmation text from the preview."),
     },
     async handler(a, ctx) {
-      const target = [a.action, a.source, a.destination].join(" ");
+      if (a.action === "write") {
+        if (a.destination !== undefined || a.contents === undefined || reservedFile.test(a.source))
+          return "Error: Supply a data file and contents without destination.";
+        return replaceFileText(ctx, a.source, a.contents, a.confirm_target);
+      }
       if (
-        a.source === a.destination ||
-        [a.source, a.destination].some((s) => /\.(?:auto\.rsc|npk|fwf|dpk)$/i.test(s))
+        !a.destination ||
+        a.contents !== undefined ||
+        !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$/.test(a.source)
       )
+        return "Error: Copy and rename require two root filenames without contents.";
+      const target = [a.action, a.source, a.destination].join(" ");
+      if (a.source === a.destination || [a.source, a.destination].some((s) => reservedFile.test(s)))
         return "Error: Select distinct data files.";
       if (a.confirm_target !== undefined && a.confirm_target !== target)
         return "Error: Confirmation does not match.";

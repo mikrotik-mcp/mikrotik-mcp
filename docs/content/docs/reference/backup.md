@@ -16,8 +16,8 @@ description: "Binary backups, text exports, file transfer and restore."
 - [Import RouterOS Configuration Script](#import_configuration)
 - [Remove File from Device](#remove_file)
 - [Get Backup File Details](#backup_info)
-- [Create an empty file or directory](#create_router_file)
-- [Copy or rename a file on the router](#manage_router_file)
+- [Create a file or directory](#create_router_file)
+- [Copy, rename or replace a file on the router](#manage_router_file)
 - [Preview public text files or a directory listing](#preview_router_file)
 - [Manage an encrypted MikroTik cloud backup](#manage_cloud_backup)
 - [Transfer a local Dude or User Manager database](#transfer_routeros_database)
@@ -165,27 +165,29 @@ Returns detailed metadata for a specific file on the device filesystem including
 
 ## create_router_file
 
-**Create an empty file or directory** · Risk: **write**
+**Create a file or directory** · Risk: **write**
 
-Create a new empty file or directory with /file add. Use a relative RouterOS path and an existing parent directory. Rejects existing paths and does not upload data. Use upload_file for content.
+Create a file or directory with /file add using a relative path under an existing parent. Optional contents writes UTF-8 text. Large escaped values may need multiple writes. Refuses existing files. Inspect any unconfirmed result before retrying.
 
-| Parameter | Required | Definition                                                                                                                                                                           |
-| --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `name`    | Yes      | Relative file or directory name, e.g. flash/reports `{"type":"string","minLength":1,"maxLength":240,"pattern":"^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"}` |
-| `type`    | Yes      | `{"type":"string","enum":["directory","file"]}`                                                                                                                                      |
+| Parameter  | Required | Definition                                                                                                                                                                           |
+| ---------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`     | Yes      | Relative file or directory name, e.g. flash/reports `{"type":"string","minLength":1,"maxLength":240,"pattern":"^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"}` |
+| `type`     | No       | `{"default":"file","type":"string","enum":["directory","file"]}`                                                                                                                     |
+| `contents` | No       | UTF-8 text up to 61439 bytes. Use upload_file for larger files or binary data. `{"type":"string","maxLength":61439}`                                                                 |
 
 ## manage_router_file
 
-**Copy or rename a file on the router** · Risk: **dangerous**
+**Copy, rename or replace a file on the router** · Risk: **dangerous**
 
-Copy or rename a single existing file in the router root. Omit confirm_target to preview. Uses conservative names and refuses directories, startup scripts, packages and existing destinations. Changes no file contents. Verify sufficient free space first.
+Copy or rename one file in the router root or use write with contents to overwrite one existing data file. Omit confirm_target to preview. Write checks the stable ID and size. An empty string truncates the file. Verify free space and back up the original first.
 
 | Parameter        | Required | Definition                                                                                                                                                                        |
 | ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `action`         | Yes      | `{"type":"string","enum":["copy","rename"]}`                                                                                                                                      |
-| `source`         | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$"}`                                                                                                                |
-| `destination`    | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$"}`                                                                                                                |
-| `confirm_target` | No       | Repeat action, source and destination separated by spaces. `{"type":"string"}`                                                                                                    |
+| `action`         | Yes      | `{"type":"string","enum":["copy","rename","write"]}`                                                                                                                              |
+| `source`         | Yes      | `{"type":"string","minLength":1,"maxLength":240,"pattern":"^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"}`                                                  |
+| `contents`       | No       | UTF-8 text up to 61439 bytes. Use upload_file for larger files or binary data. `{"type":"string","maxLength":61439}`                                                              |
+| `destination`    | No       | Required for copy and rename only `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$"}`                                                                              |
+| `confirm_target` | No       | Repeat the exact confirmation text from the preview. `{"type":"string"}`                                                                                                          |
 | `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## preview_router_file

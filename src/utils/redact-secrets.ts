@@ -79,6 +79,8 @@ const REDACT_RE = new RegExp(
 );
 
 export function redactSecrets(text: string): string {
+  if (text.includes("contents=") && (text.includes("/file add ") || text.includes("/file set ")))
+    return "/file [content write omitted]";
   if (text.includes(":local dohResult [/tool fetch ")) return "/tool fetch [DoH request omitted]";
   return text
     .replace(REDACT_RE, '$1="***"')

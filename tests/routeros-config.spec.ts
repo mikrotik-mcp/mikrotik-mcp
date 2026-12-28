@@ -246,7 +246,7 @@ test("editor discovery only offers permitted properties and a confirmed noninter
     expect(new Set(info.fields.map((f: { name: string }) => f.name)), menu).toEqual(fields);
   }
   for (const [menu, field] of [
-    ["/file", "contents"],
+    ["/file", "type"],
     ["/mpls/ldp/neighbor", "tcp-md5-key"],
     ["/tool/e-mail", "password"],
     ["/tool/romon", "secrets"],
@@ -268,6 +268,7 @@ test("editor discovery only offers permitted properties and a confirmed noninter
 });
 test.each([
   ["/file", "name", "source", "destination", { action: "rename" }],
+  ["/file", "contents", "source", "contents", { action: "write" }],
   ["/interface/ethernet/switch", "name", "switch_id", "name", undefined],
   [
     "/interface/ethernet/switch/port-isolation",
