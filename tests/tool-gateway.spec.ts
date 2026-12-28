@@ -199,6 +199,17 @@ describe("find_tools", () => {
       arguments: { menu: "/interface/bridge", ...args },
     });
   });
+  test("retains the native stats view when selecting interface counters", async () => {
+    const result = await run("find_tools", {
+      query: "/interface print stats proplist=rx-byte,tx-byte",
+      limit: 1,
+    });
+    expect(JSON.parse(result.match(/invoke_tool (\{.*\})$/m)![1]!)).toEqual({
+      name: "read_routeros_table",
+      arguments: { menu: "/interface", print_mode: "stats", fields: ["rx-byte", "tx-byte"] },
+    });
+  });
+
   test("keeps server-required fields and does not infer a read from extra text", async () => {
     const ctx = createContext();
     const find = (query: string) =>

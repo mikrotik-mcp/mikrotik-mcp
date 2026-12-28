@@ -30,7 +30,7 @@ export const inventoryFields = {
   "/interface/wifi":
     "name,disabled,running,default-name,master-interface,mac-address,radio-mac,configuration,configuration.mode,configuration.ssid,channel,channel.band,channel.width,channel.frequency,datapath,security,mtu,l2mtu",
   "/interface/wifi/registration-table":
-    "interface,ssid,mac-address,uptime,last-activity,signal,band,auth-type,mfp,tx-rate,rx-rate,bytes,packets,authorized",
+    "interface,ssid,mac-address,uptime,last-activity,signal,band,auth-type,mfp,tx-rate,rx-rate,bytes,packets,authorized,rx-bits-per-second,tx-bits-per-second",
   "/interface/wireless":
     "name,disabled,running,default-name,master-interface,mac-address,radio-name,mode,ssid,country,installation,antenna-gain,frequency,band,channel-width,wireless-protocol,mtu,l2mtu",
   "/ip/arp": "address,mac-address,interface,published,status,vrf,disabled,dynamic",
@@ -106,7 +106,7 @@ export const inventoryFields = {
     "count,dealer-id,dst-address,gateway,instance-id,name,offset,prefix-length,priv-offs,priv-size,scope,seed,target-scope,use-hold,disabled,invalid,comment",
   "/routing/rule":
     "action,chain,dst-address,interface,min-prefix,realm,routing-mark,src-address,table,vrf",
-  "/port": "name,device,channels,used-by,inactive,baud-rate",
+  "/port": "name,device,channels,used-by,inactive,baud-rate,line-state",
   "/task": "name,task-id,terminated,current,autosave,user",
   "/lcd/interface": "interface,timeout,max-speed,disabled,displayed,default-wireless",
   "/lcd/interface/pages": "interfaces",
@@ -130,7 +130,7 @@ export const inventoryFields = {
   "/interface/wifi/easymesh/bss":
     "almac,active,bssid,ssid,backhaul,fronthaul,radio-mac,sta-count,uptime,utilization,width",
   "/interface/wifi/easymesh/sta":
-    "almac,bssid,ssid,mac-address,rx-rate,tx-rate,signal,uptime,last-activity",
+    "almac,bssid,ssid,mac-address,rx-rate,tx-rate,signal,uptime,last-activity,rx-bits-per-second,tx-bits-per-second",
   "/interface/wifi/configuration":
     "name,mode,ssid,country,datapath,channel,security,datapath.batman-adv",
   "/interface/wifi/datapath": "name,bridge,interface-list,vlan-id,batman-adv",
@@ -149,7 +149,7 @@ export const inventoryFields = {
   "/system/ntp/client/servers":
     "address,resolved-address,min-poll,max-poll,iburst,auth-key,disabled",
   "/ip/firewall/service-port": "name,ports,disabled",
-  "/ip/kid-control/device": "name,user,mac-address,disabled",
+  "/ip/kid-control/device": "name,user,mac-address,disabled,bytes-down,bytes-up",
   "/tool/graphing/interface": "interface,allow-address,store-on-disk,disabled",
   "/tool/graphing/queue": "simple-queue,allow-address,store-on-disk,disabled",
   "/tool/graphing/resource": "allow-address,store-on-disk,disabled",
@@ -203,11 +203,13 @@ export const inventoryFields = {
   "/dude/ros/arp": "device,address,interface,mac-address,complete,disabled,dynamic,invalid",
   "/dude/ros/health":
     "device,cpu-temperature,temperature,voltage,current,fan-speed,power-consumption",
-  "/dude/ros/interface": "device,name,actual-mtu,disabled,dynamic,running,type",
+  "/dude/ros/interface":
+    "device,name,actual-mtu,disabled,dynamic,running,type,fp-rx-byte,fp-rx-packet,fp-tx-byte,fp-tx-packet,rx-byte,rx-drop,rx-error,rx-packet,tx-byte,tx-drop,tx-error,tx-packet",
   "/dude/ros/lease": "device,address,active-address,active-server,disabled,dynamic,status",
   "/dude/ros/neighbor": "device,address,interface,board,platform",
-  "/dude/ros/queue": "device,name,disabled,dynamic,bytes,dropped",
-  "/dude/ros/registration-table": "device,interface,mac-address,bytes,uptime",
+  "/dude/ros/queue":
+    "device,name,disabled,dynamic,bytes,dropped,packet-rate,packets,queued-bytes,queued-packets,total-bytes,total-dropped,total-packet-rate,total-packets,total-queued-bytes,total-queued-packets,total-rate",
+  "/dude/ros/registration-table": "device,interface,mac-address,bytes,uptime,packets",
   "/dude/ros/resource": "device,architecture-name,board-name,cpu-load,free-memory,uptime,version",
   "/dude/ros/route": "device,dst-address,gateway,distance,active,dynamic,disabled",
   "/dude/ros/routerboard": "device,current-firmware,factory-firmware,model,upgrade-firmware",
@@ -266,7 +268,8 @@ export const inventoryFields = {
   "/interface/l2tp-ether":
     "actual-mtu,connect-to,disabled,dynamic,local-address,mac-address,mtu,name,running",
   "/interface/lte/esim": "active,interface,name",
-  "/interface/macsec": "disabled,interface,mtu,name,profile,running,status",
+  "/interface/macsec":
+    "disabled,interface,mtu,name,profile,running,status,rx-bad-tag,rx-no-tag,rx-overrun,rx-sa-not-valid,rx-sa-ok",
   "/interface/macsec/profile": "default,name",
   "/interface/vpls": "bridge,disabled,dynamic,mac-address,mtu,name,peer,running",
   "/interface/vxlan/fdb": "interface,mac-address,remote-ip",
@@ -337,8 +340,8 @@ export const inventoryFields = {
   "/mpls/traffic-eng/flow": "label,vrf",
   "/openflow": "disabled,name,version",
   "/openflow/flow": "bytes,packets,version",
-  "/openflow/group": "bytes,packets,type",
-  "/openflow/meter": "bytes,packets",
+  "/openflow/group": "bytes,packets,type,bucket-count,flow-count",
+  "/openflow/meter": "bytes,packets,band-count",
   "/openflow/port": "disabled,dynamic,interface,port-id,rx-bytes,rx-packets,tx-bytes,tx-packets",
   "/port/remote-access": "active,channel,disabled,local-address,port,protocol",
   "/routing/bgp/evpn": "disabled,instance,name,vrf",
@@ -1032,6 +1035,55 @@ export function validId(menu: string, id: string) {
   return rowId.test(id) || (menu === "/file" && fileId.test(id));
 }
 
+export const printModes = ["stats", "stats-detail", "bytes", "packets", "rate", "status"] as const;
+export const menuPrintModes: Readonly<Record<string, readonly (typeof printModes)[number][]>> = {
+  "/caps-man/registration-table": ["stats"],
+  "/disk": ["stats", "stats-detail"],
+  "/disk/btrfs/filesystem": ["stats"],
+  "/dude/ros/interface": ["stats", "stats-detail"],
+  "/dude/ros/queue": ["stats", "bytes", "packets", "rate"],
+  "/dude/ros/registration-table": ["stats"],
+  "/interface": ["stats", "stats-detail"],
+  "/interface/bridge/filter": ["stats"],
+  "/interface/bridge/nat": ["stats"],
+  "/interface/bridge/port": ["stats"],
+  "/interface/ethernet": ["stats", "stats-detail"],
+  "/interface/ethernet/switch": ["stats", "stats-detail"],
+  "/interface/ethernet/switch/port": ["stats", "stats-detail"],
+  "/interface/ethernet/switch/rule": ["stats"],
+  "/interface/macsec": ["stats"],
+  "/interface/mesh/port": ["stats"],
+  "/interface/wifi/easymesh/sta": ["stats"],
+  "/interface/wifi/registration-table": ["stats"],
+  "/interface/wireless/registration-table": ["stats"],
+  "/iot/bluetooth": ["stats"],
+  "/ip/firewall/filter": ["stats"],
+  "/ip/firewall/mangle": ["stats"],
+  "/ip/firewall/nat": ["stats"],
+  "/ip/firewall/raw": ["stats"],
+  "/ip/hotspot/active": ["stats", "status"],
+  "/ip/hotspot/host": ["bytes", "packets", "status"],
+  "/ip/hotspot/user": ["bytes", "packets"],
+  "/ip/ipsec/active-peers": ["stats"],
+  "/ip/kid-control/device": ["stats"],
+  "/ip/route": ["stats"],
+  "/ipv6/firewall/filter": ["stats"],
+  "/ipv6/firewall/mangle": ["stats"],
+  "/ipv6/firewall/nat": ["stats"],
+  "/ipv6/firewall/raw": ["stats"],
+  "/ipv6/route": ["stats"],
+  "/openflow/flow": ["stats"],
+  "/openflow/group": ["stats", "stats-detail"],
+  "/openflow/meter": ["stats", "stats-detail"],
+  "/openflow/port": ["stats", "stats-detail"],
+  "/port": ["stats"],
+  "/queue/simple": ["stats", "bytes", "packets", "rate"],
+  "/queue/tree": ["stats", "bytes", "packets", "rate"],
+  "/routing/nexthop": ["stats"],
+  "/routing/route": ["stats"],
+  "/tool/netwatch": ["stats"],
+};
+
 // Avoid from= on tables that lack it or interrupt populated reads on CHR.
 // A bounded .id filter can still page the table, but cannot preserve caller ID order.
 export const filterById = new Set([
@@ -1059,22 +1111,23 @@ export const tableQueryFields = {
   "/container/envs": "disabled,list",
   "/container/log": "time,container",
   "/container/mounts": "disabled,list,mode",
-  "/disk": "slot,type,interface,disabled,size,free,fs,model,mount-point,mounted",
+  "/disk":
+    "slot,type,interface,disabled,size,free,fs,model,mount-point,mounted,host-read-bytes,host-write-bytes,io-errors,read-bytes,write-bytes",
   "/file": "name,type,size,last-modified",
   "/interface":
-    "name,disabled,running,dynamic,default-name,type,mac-address,mtu,actual-mtu,l2mtu,max-l2mtu,link-downs,last-link-down-time,last-link-up-time,rx-byte,tx-byte,rx-packet,tx-packet,rx-error,tx-error,rx-drop,tx-drop",
+    "name,disabled,running,dynamic,default-name,type,mac-address,mtu,actual-mtu,l2mtu,max-l2mtu,link-downs,last-link-down-time,last-link-up-time,rx-byte,tx-byte,rx-packet,tx-packet,rx-error,tx-error,rx-drop,tx-drop,fp-rx-byte,fp-rx-packet,fp-tx-byte,fp-tx-packet,tx-queue-drop",
   "/interface/bonding":
     "name,disabled,running,mac-address,mtu,arp,arp-timeout,mode,slaves,primary,lacp-rate,mii-interval,transmit-hash-policy",
   "/interface/bridge":
     "name,disabled,running,dynamic,mac-address,pvid,ingress-filtering,frame-types,mtu,actual-mtu,l2mtu,arp,arp-timeout,priority,vlan-filtering,protocol-mode,fast-forward,query-interval,last-member-interval",
   "/interface/bridge/filter":
-    "disabled,dynamic,invalid,dst-address,src-address,vlan-id,chain,action,src-port,dst-port,in-interface,out-interface,in-interface-list,out-interface-list,log,limit",
+    "disabled,dynamic,invalid,dst-address,src-address,vlan-id,chain,action,src-port,dst-port,in-interface,out-interface,in-interface-list,out-interface-list,log,limit,bytes,packets",
   "/interface/bridge/host": "disabled,dynamic,invalid,interface,mac-address,bridge",
   "/interface/bridge/mdb": "disabled,dynamic,invalid,interface,bridge,group",
   "/interface/bridge/nat":
-    "disabled,dynamic,invalid,dst-address,src-address,vlan-id,chain,action,src-port,dst-port,in-interface,out-interface,in-interface-list,out-interface-list,log,limit",
+    "disabled,dynamic,invalid,dst-address,src-address,vlan-id,chain,action,src-port,dst-port,in-interface,out-interface,in-interface-list,out-interface-list,log,limit,bytes,packets",
   "/interface/bridge/port":
-    "disabled,dynamic,status,interface,bridge,pvid,edge,hw,ingress-filtering,frame-types,priority,parent,trusted,forwarding,learning,hw-offload",
+    "disabled,dynamic,status,interface,bridge,pvid,edge,hw,ingress-filtering,frame-types,priority,parent,trusted,forwarding,learning,hw-offload,rx-bpdu,rx-tc,tx-bpdu,tx-tc",
   "/interface/bridge/vlan":
     "disabled,dynamic,vlan-ids,bridge,tagged,untagged,current-tagged,current-untagged",
   "/interface/detect-internet/state": "name,state",
@@ -1083,10 +1136,11 @@ export const tableQueryFields = {
   "/interface/eoip":
     "name,disabled,running,local-address,remote-address,mac-address,mtu,actual-mtu,l2mtu,arp,arp-timeout,tunnel-id,keepalive,dont-fragment,allow-fast-path",
   "/interface/ethernet":
-    "name,disabled,running,default-name,mac-address,mtu,l2mtu,arp,arp-timeout,rx-packet,tx-packet,rx-drop,tx-drop,speed,auto-negotiation,switch,advertise",
-  "/interface/ethernet/switch": "name,invalid,type,rx-packet,tx-packet,rx-drop,tx-drop",
+    "name,disabled,running,default-name,mac-address,mtu,l2mtu,arp,arp-timeout,rx-packet,tx-packet,rx-drop,tx-drop,speed,auto-negotiation,switch,advertise,driver-rx-byte,driver-rx-packet,driver-tx-byte,driver-tx-packet,rx-bytes,tx-bytes",
+  "/interface/ethernet/switch":
+    "name,invalid,type,rx-packet,tx-packet,rx-drop,tx-drop,driver-rx-byte,driver-rx-packet,driver-tx-byte,driver-tx-packet,rx-bytes,tx-bytes",
   "/interface/ethernet/switch/port":
-    "name,running,invalid,rx-packet,tx-packet,rx-drop,tx-drop,switch,vlan-mode,vlan-header",
+    "name,running,invalid,rx-packet,tx-packet,rx-drop,tx-drop,switch,vlan-mode,vlan-header,driver-rx-byte,driver-rx-packet,driver-tx-byte,driver-tx-packet,rx-bytes,tx-bytes",
   "/interface/ethernet/switch/port-isolation": "name,invalid,switch",
   "/interface/gre":
     "name,disabled,running,local-address,remote-address,mtu,actual-mtu,keepalive,dont-fragment,allow-fast-path",
@@ -1101,7 +1155,7 @@ export const tableQueryFields = {
     "name,disabled,running,interface,mac-address,mtu,l2mtu,arp,arp-timeout,mode",
   "/interface/mesh": "name,disabled,running,mac-address,mtu,arp,arp-timeout",
   "/interface/mesh/fdb": "active,type,mac-address,metric,lifetime",
-  "/interface/mesh/port": "disabled,dynamic,interface",
+  "/interface/mesh/port": "disabled,dynamic,interface,active-port-type,port-type",
   "/interface/ovpn-client":
     "name,disabled,running,port,use-peer-dns,mac-address,mode,protocol,profile,certificate,add-default-route,tls-version",
   "/interface/ovpn-server": "name,disabled,running,dynamic,mtu,uptime",
@@ -1135,7 +1189,7 @@ export const tableQueryFields = {
   "/interface/wireless/access-list":
     "disabled,interface,mac-address,vlan-id,vlan-mode,time,forwarding",
   "/interface/wireless/security-profiles": "name,default,mode",
-  "/iot/bluetooth": "name",
+  "/iot/bluetooth": "name,rx-bytes,rx-errors,tx-bytes,tx-errors",
   "/iot/lora": "name,disabled,status,network,version,servers,forward,band",
   "/iot/lora/servers": "name,port,address,protocol,interval,certificate",
   "/iot/lora/traffic": "type,time,size,band",
@@ -1156,14 +1210,15 @@ export const tableQueryFields = {
   "/ip/firewall/address-list": "disabled,dynamic,list,address,timeout,creation-time",
   "/ip/firewall/connection": "dst-address,src-address,timeout,protocol,src-port,dst-port",
   "/ip/firewall/filter":
-    "disabled,dynamic,invalid,port,dst-address,src-address,chain,action,protocol,src-port,dst-port,src-address-list,dst-address-list,in-interface,out-interface,in-interface-list,out-interface-list,connection-state,log,routing-mark,priority,ttl",
+    "disabled,dynamic,invalid,port,dst-address,src-address,chain,action,protocol,src-port,dst-port,src-address-list,dst-address-list,in-interface,out-interface,in-interface-list,out-interface-list,connection-state,log,routing-mark,priority,ttl,bytes,packets",
   "/ip/firewall/mangle":
-    "disabled,dynamic,invalid,port,dst-address,src-address,chain,action,protocol,src-port,dst-port,src-address-list,dst-address-list,in-interface,out-interface,in-interface-list,out-interface-list,connection-state,log,routing-mark,priority,ttl",
+    "disabled,dynamic,invalid,port,dst-address,src-address,chain,action,protocol,src-port,dst-port,src-address-list,dst-address-list,in-interface,out-interface,in-interface-list,out-interface-list,connection-state,log,routing-mark,priority,ttl,bytes,packets",
   "/ip/firewall/nat":
-    "disabled,dynamic,invalid,port,dst-address,src-address,chain,action,protocol,src-port,dst-port,src-address-list,dst-address-list,in-interface,out-interface,in-interface-list,out-interface-list,log,routing-mark,priority,ttl,limit",
+    "disabled,dynamic,invalid,port,dst-address,src-address,chain,action,protocol,src-port,dst-port,src-address-list,dst-address-list,in-interface,out-interface,in-interface-list,out-interface-list,log,routing-mark,priority,ttl,limit,bytes,packets",
   "/ip/firewall/raw":
-    "disabled,dynamic,invalid,port,dst-address,src-address,chain,action,protocol,src-port,dst-port,src-address-list,dst-address-list,in-interface,out-interface,in-interface-list,out-interface-list,log,priority,ttl,limit,time",
-  "/ip/ipsec/active-peers": "state,port,local-address,remote-address,last-seen,uptime",
+    "disabled,dynamic,invalid,port,dst-address,src-address,chain,action,protocol,src-port,dst-port,src-address-list,dst-address-list,in-interface,out-interface,in-interface-list,out-interface-list,log,priority,ttl,limit,time,bytes,packets",
+  "/ip/ipsec/active-peers":
+    "state,port,local-address,remote-address,last-seen,uptime,rx-bytes,rx-packets,tx-bytes,tx-packets",
   "/ip/ipsec/identity": "disabled,dynamic,peer,auth-method,certificate",
   "/ip/ipsec/peer": "name,disabled,dynamic,port,address,local-address,profile,passive",
   "/ip/ipsec/policy":
@@ -1195,13 +1250,13 @@ export const tableQueryFields = {
   "/ipv6/firewall/address-list": "disabled,dynamic,list,address,timeout,creation-time",
   "/ipv6/firewall/connection": "dst-address,src-address,timeout,protocol,src-port,dst-port",
   "/ipv6/firewall/filter":
-    "disabled,dynamic,invalid,port,dst-address,src-address,chain,action,protocol,src-port,dst-port,src-address-list,dst-address-list,in-interface,out-interface,in-interface-list,out-interface-list,connection-state,log,routing-mark,priority,limit",
+    "disabled,dynamic,invalid,port,dst-address,src-address,chain,action,protocol,src-port,dst-port,src-address-list,dst-address-list,in-interface,out-interface,in-interface-list,out-interface-list,connection-state,log,routing-mark,priority,limit,bytes,packets",
   "/ipv6/firewall/mangle":
-    "disabled,dynamic,invalid,port,dst-address,src-address,chain,action,protocol,src-port,dst-port,src-address-list,dst-address-list,in-interface,out-interface,in-interface-list,out-interface-list,connection-state,log,routing-mark,priority,limit",
+    "disabled,dynamic,invalid,port,dst-address,src-address,chain,action,protocol,src-port,dst-port,src-address-list,dst-address-list,in-interface,out-interface,in-interface-list,out-interface-list,connection-state,log,routing-mark,priority,limit,bytes,packets",
   "/ipv6/firewall/nat":
-    "disabled,dynamic,invalid,port,dst-address,src-address,chain,action,protocol,src-port,dst-port,src-address-list,dst-address-list,in-interface,out-interface,in-interface-list,out-interface-list,connection-state,log,routing-mark,priority,limit",
+    "disabled,dynamic,invalid,port,dst-address,src-address,chain,action,protocol,src-port,dst-port,src-address-list,dst-address-list,in-interface,out-interface,in-interface-list,out-interface-list,connection-state,log,routing-mark,priority,limit,bytes,packets",
   "/ipv6/firewall/raw":
-    "disabled,dynamic,invalid,port,dst-address,src-address,chain,action,protocol,src-port,dst-port,src-address-list,dst-address-list,in-interface,out-interface,in-interface-list,out-interface-list,log,priority,limit,time,address-list",
+    "disabled,dynamic,invalid,port,dst-address,src-address,chain,action,protocol,src-port,dst-port,src-address-list,dst-address-list,in-interface,out-interface,in-interface-list,out-interface-list,log,priority,limit,time,address-list,bytes,packets",
   "/ipv6/nd": "disabled,invalid,default,interface,mtu,reachable-time",
   "/ipv6/nd/prefix": "disabled,dynamic,invalid,interface,prefix,valid-lifetime,preferred-lifetime",
   "/ipv6/neighbor": "disabled,dynamic,status,interface,address,mac-address,vrf",
@@ -1222,9 +1277,9 @@ export const tableQueryFields = {
     "name,default,local-address,remote-address,bridge,queue-type,dns-server,interface-list,address-list,parent-queue",
   "/queue/interface": "interface,queue",
   "/queue/simple":
-    "name,disabled,dynamic,invalid,bytes,packets,priority,limit-at,max-limit,target,parent,queue,rate,time,total-packets,total-bytes,dst",
+    "name,disabled,dynamic,invalid,bytes,packets,priority,limit-at,max-limit,target,parent,queue,rate,time,total-packets,total-bytes,dst,dropped,packet-rate,queued-bytes,queued-packets,total-dropped,total-packet-rate,total-queued-bytes,total-queued-packets,total-rate",
   "/queue/tree":
-    "name,disabled,invalid,bytes,packets,priority,limit-at,max-limit,parent,queue,rate",
+    "name,disabled,invalid,bytes,packets,priority,limit-at,max-limit,parent,queue,rate,dropped,packet-rate,queued-bytes,queued-packets",
   "/queue/type": "name,default,kind",
   "/radius": "disabled,status,address,src-address,timeout,protocol,service,certificate,domain",
   "/routing/bfd/session": "state,local-address,remote-address,uptime,vrf,multihop,hold-time",
@@ -1282,7 +1337,7 @@ export const tableQueryFields = {
   "/tool/bandwidth-server/session": "protocol",
   "/tool/mac-server/sessions": "interface,src-address,uptime",
   "/tool/netwatch":
-    "name,disabled,status,type,port,src-address,timeout,interval,ttl,certificate,dns-server",
+    "name,disabled,status,type,port,src-address,timeout,interval,ttl,certificate,dns-server,loss-count,loss-percent,response-count,rtt-avg,rtt-jitter,rtt-max,rtt-min,rtt-stdev",
   "/tool/romon/port": "disabled,dynamic,default,interface,cost",
   "/tool/sms/inbox": "type,timestamp",
   "/tool/traffic-monitor": "name,disabled,invalid,interface,threshold",

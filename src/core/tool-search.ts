@@ -37,6 +37,7 @@ import {
   monitorMenus,
   inventoryFields,
   tableQueryFields,
+  menuPrintModes,
   filterById,
   valueSourceMenus,
   validId,
@@ -802,6 +803,8 @@ export function printSelection(query: string) {
     if (token === "as-value" || token === "without-paging") continue;
     if (token === "config" && valueSourceMenus.has(menu)) args.config = true;
     else if (table && token === "count-only") args.count_only = true;
+    else if (table && !args.print_mode && menuPrintModes[menu]?.some((mode) => mode === token))
+      args.print_mode = token;
     else if (table && token === "show-ids") args.ids_only = true;
     else if (table && token.startsWith("group-by=") && !args.group_by) {
       const group = token.slice(9);
@@ -829,6 +832,17 @@ export function printSelection(query: string) {
     } else return;
   }
   if (Object.keys(args).length === 1) return;
+  // Prefer existing hardware and firewall summaries unless the query selects a projection.
+  if (
+    args.print_mode &&
+    Object.keys(args).length === 2 &&
+    (tableRoutes.has(`${menu.slice(1).replaceAll("/", " ")} print ${args.print_mode}`) ||
+      menu === "/interface" ||
+      menu === "/interface/ethernet" ||
+      /^\/ip(?:v6)?\/firewall\//.test(menu))
+  )
+    return;
+  if (args.print_mode && (args.config || args.ids_only || args.count_only || args.group_by)) return;
   if (
     args.group_by &&
     (Boolean(args.count_only) === Boolean(args.ids_only) || args.fields || args.order_by)

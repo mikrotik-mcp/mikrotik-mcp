@@ -7,6 +7,7 @@ import {
   inventoryFields,
   settingsFields,
   tableQueryFields,
+  menuPrintModes,
   settingsQueryFields,
 } from "../src/core/routeros-menus";
 import { cliToolForQuery } from "../src/core/tool-search";
@@ -2162,4 +2163,61 @@ test("native sorting never repeats order-by on the page fetch", async () => {
       expect(cmd).toContain(":set rows $page");
     }
   }
+});
+
+test("supported print modes reach the matching command and coverage for every menu", async () => {
+  let total = 0;
+  for (const [menu, modes] of Object.entries(menuPrintModes)) {
+    const fields = bindings(`${menu}/print`, []).find(
+      (b) => b.tool === "read_routeros_table",
+    )?.fields;
+    for (const print_mode of modes) {
+      total++;
+      expect(fields).toContain(print_mode);
+      command.mockResolvedValueOnce('{"total":0,"rows":[]}');
+      expect(await run("read_routeros_table", { menu, print_mode })).not.toContain("Error:");
+      expect(command.mock.calls.at(-1)?.[0]).toContain(
+        `/${menu.slice(1).replaceAll("/", " ")} print as-value ${print_mode} proplist=`,
+      );
+    }
+  }
+  expect(total).toBeGreaterThanOrEqual(67);
+});
+test("firewall stats preserve zero counters, projected columns and exact scope", async () => {
+  const menu = "/ip/firewall/filter";
+  command.mockResolvedValueOnce(
+    JSON.stringify({ total: 1, rows: [{ ".id": "*1", packets: 0, bytes: 0, comment: "private" }] }),
+  );
+  const result = await run("read_routeros_table", {
+    menu,
+    print_mode: "stats",
+    fields: ["bytes", "packets"],
+    filters: [{ field: "chain", value: "forward" }],
+  });
+  expect(JSON.parse(result as string).rows).toEqual([{ ".id": "*1", packets: 0, bytes: 0 }]);
+  expect(command.mock.calls[0]![0]).toContain('find where chain="forward"');
+  expect(command.mock.calls[0]![0]).toContain(
+    "print as-value stats proplist=bytes,packets from=$page",
+  );
+  expect(cliToolForQuery("/ip/firewall/filter/print stats")).toBe("get_firewall_rule_counters");
+  expect(cliToolForQuery("/interface/print stats")).toBe("get_interface_stats");
+  expect(cliToolForQuery("/ip/firewall/filter/print stats proplist=bytes,packets")).toBe(
+    "read_routeros_table",
+  );
+});
+test("unsupported or conflicting statistics views fail before I/O", async () => {
+  for (const args of [
+    { menu: "/file" },
+    { print_mode: "status" },
+    { ids_only: true },
+    { count_only: true },
+    { value_name: "name", id: "*A" },
+    { config: true },
+    { fields: ["password"] },
+  ]) {
+    expect(
+      await run("read_routeros_table", { menu: "/interface", print_mode: "stats", ...args }),
+    ).toContain("Error:");
+  }
+  expect(command).not.toHaveBeenCalled();
 });

@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   filterById,
   tableQueryFields,
+  menuPrintModes,
   settingsQueryFields,
   valueSourceMenus,
   removableMenus,
@@ -244,6 +245,7 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
         "where",
         ...(filterById.has(menu) ? [] : ["from"]),
         ...config,
+        ...(menuPrintModes[menu] ?? []),
       ]);
     if (Object.hasOwn(settingsQueryFields, menu))
       add("read_routeros_settings", ["as-value", ...config]);

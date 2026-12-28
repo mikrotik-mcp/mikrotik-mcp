@@ -14,6 +14,8 @@ import {
   inventoryFields,
   valueSourceMenus,
   tableQueryFields,
+  menuPrintModes,
+  printModes,
   filterById,
   rowId,
   fileId,
@@ -116,6 +118,12 @@ const inventoryInput = {
       "Use find to return one page of stable row IDs and total count without reading row contents.",
     ),
   fields: selection,
+  print_mode: z
+    .enum(printModes)
+    .optional()
+    .describe(
+      "Select a supported RouterOS print view. Use stats for interface and firewall counters, stats-detail for expanded device counters, or bytes, packets, rate or status where available. Print rows only.",
+    ),
   from: z
     .array(idInput)
     .min(1)
@@ -256,7 +264,7 @@ export const inventoryTools: ToolModule = [
     title: "Read a RouterOS Inventory Table",
     annotations: READ,
     description:
-      "Read public fields and .id values from a supported RouterOS table. For find use ids_only with optional exact filters. For get select one stable id and value_name. Use fields for print proplist or from for selected stable IDs. Menus with dedicated summaries require explicit selectors. Includes User Manager payments, routing tables, DNS cache metadata, Dude inventory, bridge MST, VXLAN VTEPs, DNS adlists and forwarders, HotSpot, DHCP options, routing, Wi-Fi, container layers, switch host/VLAN tables, switch QoS ports and profiles, powerline, PTP, BFD key metadata, EVPN and optional packages. Use the exact slash-separated menu enum. Results are projections, not full configurations. Missing package or device support returns an error.",
+      "Read public fields and .id values from a supported RouterOS table. For find use ids_only with optional exact filters. For get select one stable id and value_name. Use fields for print proplist, from for selected stable IDs, and print_mode=stats for traffic counters. Menus with dedicated summaries require explicit selectors. Includes User Manager payments, routing tables, DNS cache metadata, Dude inventory, bridge MST, VXLAN VTEPs, DNS adlists and forwarders, HotSpot, DHCP options, routing, Wi-Fi, container layers, switch host/VLAN tables, switch QoS ports and profiles, powerline, PTP, BFD key metadata, EVPN and optional packages. Use the exact slash-separated menu enum. Results are projections, not full configurations. Missing package or device support returns an error.",
     inputSchema: inventoryInput,
     async handler(input, ctx) {
       const a = z.object(inventoryInput).parse(input);
@@ -274,6 +282,16 @@ export const inventoryTools: ToolModule = [
         return "Error: Use distinct supported from IDs for print, without id, get or find.";
       if (a.config && ((a.ids_only && !a.group_by) || !valueSourceMenus.has(a.menu)))
         return "Error: Use config only with print on a supported menu.";
+      if (
+        a.print_mode &&
+        (!menuPrintModes[a.menu]?.includes(a.print_mode) ||
+          a.value_name ||
+          a.config ||
+          a.ids_only ||
+          a.count_only ||
+          a.group_by)
+      )
+        return "Error: Choose a print mode supported by this menu and omit get, config, count and ID-only options.";
       const previous = legacyFields[a.menu];
       const version = previous ? await routerOSVersion(ctx.device) : null;
       const older = version && (version.major < 7 || (version.major === 7 && version.minor < 26));
@@ -308,6 +326,7 @@ export const inventoryTools: ToolModule = [
         !a.count_only &&
         !a.order_by &&
         !a.config &&
+        !a.print_mode &&
         !from &&
         !Object.hasOwn(inventoryFields, a.menu)
       )
@@ -333,11 +352,11 @@ export const inventoryTools: ToolModule = [
       const where = conditions.length ? ` where ${conditions.join(" and ")}` : "";
       const path = a.menu.replaceAll("/", " ").trimStart();
       const base = `/${path}`;
-      const config = a.config ? " config" : "";
+      const view = a.config ? " config" : a.print_mode ? ` ${a.print_mode}` : "";
       if (a.group_by) return groupedPage(a, base, where, ctx);
       if (a.count_only) {
         const count = await executeMikrotikCommand(
-          new Cmd(`${base} print count-only${config}${where}`).build(),
+          new Cmd(`${base} print count-only${view}${where}`).build(),
           ctx,
           { maxMs: 10000 },
         );
@@ -384,7 +403,7 @@ export const inventoryTools: ToolModule = [
       // Each print of /system/script/job can itself create a new transient job ID.
       const snapshotJobs = nativeOrder && a.menu === "/system/script/job";
       const ordering = nativeOrder
-        ? new Cmd(`${base} print as-value${config}`)
+        ? new Cmd(`${base} print as-value${view}`)
             .set("proplist", snapshotJobs ? fields : sortKey!)
             .set("order-by", nativeOrder)
             .raw(where.trim())
@@ -397,7 +416,7 @@ export const inventoryTools: ToolModule = [
           : `${resolve}; :local page [:pick $ids ${a.offset} ${end}]`;
       // Limit rows on the router. An empty "from" needs a guard because it can select all records.
       const read = (columns: string) =>
-        new Cmd(`${base} print as-value${config}`)
+        new Cmd(`${base} print as-value${view}`)
           // CHR emits .id implicitly for as-value. Listing it as a CLI value-name rejects nonempty pages.
           .set("proplist", columns)
           .raw(filterById.has(a.menu) ? "where .id in $page" : "from=$page")
@@ -437,7 +456,7 @@ export const inventoryTools: ToolModule = [
         return "Error: Native table ordering requires RouterOS 7. Use page ordering on RouterOS 6.";
       const request = legacy
         ? new Cmd(
-            `${pageSelection}; :put [:len $ids]; :if ([:len $page]>0) do={ :foreach row in=[${base} print as-value${config} ${filterById.has(a.menu) ? "where .id in $page" : "from=$page"}] do={ ${legacyProjection(keys)} } }`,
+            `${pageSelection}; :put [:len $ids]; :if ([:len $page]>0) do={ :foreach row in=[${base} print as-value${view} ${filterById.has(a.menu) ? "where .id in $page" : "from=$page"}] do={ ${legacyProjection(keys)} } }`,
           ).build()
         : command;
       const raw = await executeMikrotikCommand(request, ctx, { maxMs: 15000 });

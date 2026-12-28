@@ -39,6 +39,11 @@
         "minLength": 1
       }
     },
+    "print_mode": {
+      "description": "Select a supported RouterOS print view. Use stats for interface and firewall counters, stats-detail for expanded device counters, or bytes, packets, rate or status where available. Print rows only.",
+      "type": "string",
+      "enum": ["stats", "stats-detail", "bytes", "packets", "rate", "status"]
+    },
     "from": {
       "description": "Select up to 100 distinct stable IDs in the requested order before pagination. Print only. Omit id.",
       "minItems": 1,
