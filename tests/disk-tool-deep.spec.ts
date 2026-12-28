@@ -224,3 +224,62 @@ test("protected disk writes never surface raw transport or device responses", as
   expect(execute).toHaveBeenCalledTimes(3);
   expect(execute.mock.calls[0][0]).toContain('encryption-key="hidden value"');
 });
+
+test("disk copies require an isolated memory disk and a new disabled slot", async () => {
+  const input = { type: "tmpfs", slot: "scratch", copy_from: "*B", disabled: true };
+  for (const change of [
+    { type: "file" },
+    { slot: undefined },
+    { disabled: false },
+    { copy_from: "*1; bad" },
+  ])
+    expect(await call("add_disk", { ...input, ...change })).toContain("Error:");
+  expect(execute).not.toHaveBeenCalled();
+  execute.mockResolvedValueOnce("0");
+  expect(await call("add_disk", input)).toContain("unshared");
+  expect(execute.mock.calls[0][0]).toContain(
+    ".id=*B and type=tmpfs and raid-master=none and swap=no",
+  );
+  expect(execute).toHaveBeenCalledTimes(1);
+  execute.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  expect(await call("add_disk", input)).toContain("verified");
+  expect(execute.mock.calls[2][0]).toContain("copy-from=*B type=tmpfs slot=scratch disabled=yes");
+  expect(execute.mock.calls[3][0]).toContain(
+    ".id=*F and type=tmpfs and slot=scratch and disabled=yes",
+  );
+});
+
+test("disk creation checks public export settings and never queries passwords", async () => {
+  execute.mockResolvedValueOnce("*A").mockResolvedValueOnce("0");
+  const input = {
+    type: "tmpfs",
+    disabled: true,
+    smb_sharing: true,
+    smb_server_user: "lab",
+    smb_server_password: "sensitive",
+    smb_server_encryption: true,
+    media_sharing: false,
+    media_interface: "none",
+    nfs_sharing: false,
+    iscsi_export: false,
+    iscsi_server_iqn: "test",
+    iscsi_server_port: 3421,
+    nvme_tcp_export: false,
+    nvme_tcp_server_password: "private",
+    nvme_tcp_server_port: 4450,
+    nvme_tcp_server_nqn: "lab",
+    nvme_tcp_server_allow_host_name: "host",
+  };
+  const result = await call("add_disk", input);
+  expect(result).toContain("UNVERIFIED");
+  expect(result).not.toMatch(/sensitive|private/);
+  const [[add], [check]] = execute.mock.calls;
+  for (const [key, value] of Object.entries(input)) {
+    const field = `${key.replaceAll("_", "-")}=${typeof value === "boolean" ? (value ? "yes" : "no") : value}`;
+    expect(add).toContain(field);
+    if (!key.endsWith("password")) expect(check).toContain(field);
+  }
+  expect(check).not.toMatch(/password|sensitive|private/);
+  execute.mockResolvedValueOnce("failure: sensitive private");
+  expect(await call("add_disk", input)).not.toMatch(/sensitive|private/);
+});

@@ -374,13 +374,14 @@ List environment .ids, list names and keys WITHOUT retrieving values. Treat ever
 
 Add a sensitive value to a named env list. Current CLI groups by list; check target syntax. Review all consumers before changing a shared list. Existing running containers may need an approved stop/start; no implicit restart.
 
-| Parameter  | Required | Definition                                                    |
-| ---------- | -------- | ------------------------------------------------------------- |
-| `list`     | Yes      | `{"type":"string","minLength":1}`                             |
-| `key`      | Yes      | `{"type":"string","minLength":1}`                             |
-| `value`    | Yes      | `{"type":"string"}`                                           |
-| `comment`  | No       | Public comment. Do not include the value. `{"type":"string"}` |
-| `disabled` | No       | RouterOS 7.21 or later. `{"type":"boolean"}`                  |
+| Parameter   | Required | Definition                                                                                                                                                           |
+| ----------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from` | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `list`      | Yes      | `{"type":"string","minLength":1}`                                                                                                                                    |
+| `key`       | Yes      | `{"type":"string","minLength":1}`                                                                                                                                    |
+| `value`     | Yes      | `{"type":"string"}`                                                                                                                                                  |
+| `comment`   | No       | Public comment. Do not include the value. `{"type":"string"}`                                                                                                        |
+| `disabled`  | No       | RouterOS 7.21 or later. `{"type":"boolean"}`                                                                                                                         |
 
 ## update_container_env
 
@@ -431,15 +432,16 @@ Read mount metadata. Current CLI groups by list; legacy CLI may use name. No app
 
 Add a persistent mount using current list= OR legacy name=, never both. Verify target syntax first. Use appropriate storage; a missing source may be populated from the image. Review consumers; this neither formats storage nor restarts containers.
 
-| Parameter  | Required | Definition                                                                                                                                       |
-| ---------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `list`     | No       | Current CLI mount-list name `{"type":"string","minLength":1,"pattern":"^[^\\p{Cc}]+$"}`                                                          |
-| `disabled` | No       | Stage a disabled mount without activating it. `{"type":"boolean"}`                                                                               |
-| `name`     | No       | Legacy CLI mount name; do not use for current list syntax `{"type":"string","minLength":1}`                                                      |
-| `comment`  | No       | Use mcp-migration:<tag> on temporary mounts, VETHs and tmpfs disks for scoped cleanup. `{"type":"string","maxLength":512}`                       |
-| `src`      | Yes      | Dedicated directory on the router. Omitting the path can select the router root. `{"type":"string","minLength":1,"pattern":"^[^\\\\\\p{Cc}]+$"}` |
-| `dst`      | Yes      | Destination directory in the container `{"type":"string","minLength":1,"pattern":"^[^\\\\\\p{Cc}]+$"}`                                           |
-| `mode`     | No       | Mount access mode on supported RouterOS versions. Use ro for read-only access. `{"type":"string","enum":["ro","rw","ro,noexec","rw,noexec"]}`    |
+| Parameter   | Required | Definition                                                                                                                                                           |
+| ----------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from` | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `list`      | No       | Current CLI mount-list name `{"type":"string","minLength":1,"pattern":"^[^\\p{Cc}]+$"}`                                                                              |
+| `disabled`  | No       | Stage a disabled mount without activating it. `{"type":"boolean"}`                                                                                                   |
+| `name`      | No       | Legacy CLI mount name; do not use for current list syntax `{"type":"string","minLength":1}`                                                                          |
+| `comment`   | No       | Use mcp-migration:<tag> on temporary mounts, VETHs and tmpfs disks for scoped cleanup. `{"type":"string","maxLength":512}`                                           |
+| `src`       | Yes      | Dedicated directory on the router. Omitting the path can select the router root. `{"type":"string","minLength":1,"pattern":"^[^\\\\\\p{Cc}]+$"}`                     |
+| `dst`       | Yes      | Destination directory in the container `{"type":"string","minLength":1,"pattern":"^[^\\\\\\p{Cc}]+$"}`                                                               |
+| `mode`      | No       | Mount access mode on supported RouterOS versions. Use ro for read-only access. `{"type":"string","enum":["ro","rw","ro,noexec","rw,noexec"]}`                        |
 
 ## remove_container_mount
 

@@ -12,6 +12,7 @@
 import { isRouterOS725OrLater } from "../core/routeros-v6";
 import { z } from "zod";
 import { portNumber } from "../core/schema";
+import { addSelectors } from "./_create-rule";
 import { cliOptions } from "./_cli-options";
 import { executeMikrotikCommand, withDeviceSftp } from "../core/connector";
 import { resolveDeviceName } from "../core/runtime";
@@ -28,6 +29,7 @@ import {
 import type { ToolContext } from "../core/context";
 import type { ToolModule } from "../core/registry";
 import {
+  extractCreatedId,
   hasConsoleError,
   whereClause,
   looksLikeError,
@@ -202,7 +204,15 @@ const diskTypes = z.enum([
   "file",
   "rsync",
 ]);
-const newDisk = { ...storage.schema, type: diskTypes, slot: diskName.optional() };
+const newDisk = {
+  ...storage.schema,
+  ...sharing.schema,
+  copy_from: addSelectors.copy_from.describe(
+    "Stable .id of an unshared tmpfs or ramdisk of the same type outside RAID and swap. Supply a new slot and disabled=true.",
+  ),
+  type: diskTypes,
+  slot: diskName.optional(),
+};
 const diskSchema = z.object(newDisk);
 
 // SSH errors and device messages may echo an entire command, including unlabelled secrets.
@@ -217,7 +227,9 @@ async function diskWrite(command: string, ctx: ToolContext) {
       /\[y\/n\]/i.test(result)
     )
       return "failure: RouterOS rejected the disk operation.";
-    return "";
+    return command.startsWith(":put [") && /^\*[0-9a-f]+$/i.test(result.trim())
+      ? result.trim()
+      : "";
   } catch {
     return "failure: Disk operation interrupted. Check the disk before retrying.";
   }
@@ -494,7 +506,7 @@ export const diskTools: ToolModule = [
     title: "Add a Virtual Disk",
     annotations: WRITE,
     description:
-      "Create a RouterOS virtual disk. Use tmpfs_max_size for tmpfs (for example 256M), raid_type and raid_device_count for RAID, or the matching client fields for network storage. Use share_disk separately for exports. Partition changes can affect existing data. Verify the parent and available space first.",
+      "Create a RouterOS virtual disk. Use tmpfs_max_size for tmpfs (for example 256M), raid_type and raid_device_count for RAID, or the matching client fields for network storage. Sharing can expose files or entire block devices. Review access controls before enabling exports. Use share_disk for later changes. Partition changes can affect existing data. Verify the parent and available space first.",
     inputSchema: {
       ...newDisk,
       properties: z
@@ -517,6 +529,8 @@ export const diskTools: ToolModule = [
         if (
           /(?:password|encryption-key)$/.test(key) ||
           key === "type" ||
+          key === "copy-from" ||
+          sharing.names.has(field) ||
           !Object.hasOwn(newDisk, field) ||
           field.replaceAll("_", "-") !== key
         )
@@ -536,13 +550,54 @@ export const diskTools: ToolModule = [
         (await isRouterOS725OrLater(ctx))
       )
         return "Error: Legacy disk properties unavailable. For NFS use nfs_address and nfs_share.";
-      const cmd = new Cmd("/disk add").set("type", disk.type).opt("slot", disk.slot);
+      if (disk.copy_from) {
+        if (!disk.slot || !disk.disabled || !["tmpfs", "ramdisk"].includes(disk.type))
+          return "Error: Copy only to a new disabled tmpfs or ramdisk slot.";
+        const source = new Cmd("/disk print count-only where")
+          .set(".id", disk.copy_from)
+          .raw("and")
+          .set("type", disk.type)
+          .raw(
+            "and raid-master=none and swap=no and smb-sharing=no and nfs-sharing=no and media-sharing=no and iscsi-export=no and nvme-tcp-export=no",
+          );
+        if ((await executeMikrotikCommand(source.build(), ctx)).trim() !== "1")
+          return "Error: Expected one unshared source of the same type outside swap and RAID.";
+      }
+      const cmd = new Cmd("/disk add")
+        .opt("copy-from", disk.copy_from)
+        .set("type", disk.type)
+        .opt("slot", disk.slot);
       storage.append(cmd, { ...disk, raid_type: disk.raid_type?.replace(/^raid/, "") });
       for (const [key, value] of Object.entries(legacy)) cmd.opt(key, value);
-      const built = cmd.build();
-      const result = await diskWrite(built, ctx);
+      sharing.append(cmd, disk);
+      const verify = disk.copy_from !== undefined || sharing.supplied(disk);
+      const result = await diskWrite(verify ? `:put [${cmd.build()}]` : cmd.build(), ctx);
       if (commandUnsupported(result)) return NOT_AVAILABLE;
       if (looksLikeError(result)) return `Failed to add virtual disk: ${redactSecrets(result)}`;
+      if (verify) {
+        const id = extractCreatedId(result);
+        const unknown =
+          "Disk add accepted but settings UNVERIFIED. Check the disk and enabled exports before retrying.";
+        if (!id) return unknown;
+        const check = new Cmd("/disk print count-only where")
+          .set(".id", id)
+          .raw("and")
+          .set("type", disk.type);
+        if (disk.slot) check.raw("and").set("slot", disk.slot);
+        if (disk.disabled !== undefined) check.raw("and").bool("disabled", disk.disabled);
+        // RouterOS can accept but discard server settings when the export is off.
+        for (const [field, key] of sharing.names) {
+          const value = disk[field as keyof typeof sharing.schema];
+          if (value === undefined || key.endsWith("-password")) continue;
+          check.raw("and");
+          if (typeof value === "boolean") check.bool(key, value);
+          else check.set(key, value);
+        }
+        const count = await executeMikrotikCommand(check.build(), ctx).catch(() => "");
+        return count.trim() === "1"
+          ? "Virtual disk added. Public sharing options verified. Credentials were not read back."
+          : unknown;
+      }
       return `Virtual disk (type=${a.type}) added.\n\n${redactSecrets(result)}`;
     },
   }),

@@ -787,3 +787,35 @@ test("save binds image name and root changes to explicit confirmation", async ()
   ).toContain("accepted");
   expect(calls().at(-1)).toBe("/container save number=*A file=image.tar name=lab:v1 commit");
 });
+
+test.each([
+  [
+    "add_container_env",
+    "envs",
+    { list: "new", key: "LAB", value: "", disabled: false },
+    'list=new key=LAB value="" disabled=no',
+  ],
+  [
+    "add_container_mount",
+    "mounts",
+    { list: "new", src: "disk1/data", dst: "/data", disabled: false },
+    "list=new src=disk1/data dst=/data disabled=no",
+  ],
+] as const)(
+  "copies %s by ID while overriding the destination",
+  async (tool, scope, input, expected) => {
+    const args = { ...input, copy_from: "*B" };
+    exec.mockResolvedValueOnce("0");
+    await expect(run(tool, args)).rejects.toThrow("not found");
+    expect(calls()).toHaveLength(1);
+    expect(calls()[0]).toContain(`/container ${scope} find where .id=*B`);
+    exec
+      .mockResolvedValueOnce("1\n*B")
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("1");
+    expect(await run(tool, args)).toContain("verified");
+    expect(calls()[3]).toBe(`/container ${scope} add copy-from=*B ${expected}`);
+    expect(calls()[4]).not.toContain("value=");
+  },
+);

@@ -71266,7 +71266,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Create a RouterOS virtual disk. Use tmpfs_max_size for tmpfs (for example 256M), raid_type and raid_device_count for RAID, or the matching client fields for network storage. Use share_disk separately for exports. Partition changes can affect existing data. Verify the parent and available space first.",
+      "description": "Create a RouterOS virtual disk. Use tmpfs_max_size for tmpfs (for example 256M), raid_type and raid_device_count for RAID, or the matching client fields for network storage. Sharing can expose files or entire block devices. Review access controls before enabling exports. Use share_disk for later changes. Partition changes can affect existing data. Verify the parent and available space first.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -71585,6 +71585,69 @@
           },
           "comment": {
             "type": "string"
+          },
+          "smb_server_password": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Use a trusted MCP connection. Never include the value in a comment or reason."
+          },
+          "nvme_tcp_server_password": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Use a trusted MCP connection. Never include the value in a comment or reason."
+          },
+          "smb_sharing": {
+            "type": "boolean"
+          },
+          "smb_server_encryption": {
+            "type": "boolean"
+          },
+          "smb_server_user": {
+            "type": "string",
+            "minLength": 1
+          },
+          "nfs_sharing": {
+            "type": "boolean"
+          },
+          "iscsi_export": {
+            "type": "boolean"
+          },
+          "iscsi_server_iqn": {
+            "type": "string",
+            "minLength": 1
+          },
+          "iscsi_server_port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "media_sharing": {
+            "type": "boolean"
+          },
+          "media_interface": {
+            "type": "string",
+            "minLength": 1
+          },
+          "nvme_tcp_export": {
+            "type": "boolean"
+          },
+          "nvme_tcp_server_port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "nvme_tcp_server_nqn": {
+            "type": "string",
+            "minLength": 1
+          },
+          "nvme_tcp_server_allow_host_name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "copy_from": {
+            "description": "Stable .id of an unshared tmpfs or ramdisk of the same type outside RAID and swap. Supply a new slot and disabled=true.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
           },
           "type": {
             "type": "string",
@@ -73076,6 +73139,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "list": {
             "type": "string",
             "minLength": 1
@@ -73232,6 +73300,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "list": {
             "description": "Current CLI mount-list name",
             "type": "string",

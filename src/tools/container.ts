@@ -806,6 +806,7 @@ const deviceTools: ToolModule = [
     description:
       "Add a sensitive value to a named env list. Current CLI groups by list; check target syntax. Review all consumers before changing a shared list. Existing running containers may need an approved stop/start; no implicit restart.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       list: textValue,
       key: textValue,
       value: z.string(),
@@ -816,6 +817,9 @@ const deviceTools: ToolModule = [
       const { field, supportsDisabled } = await envDialect(ctx.device);
       if (a.disabled !== undefined && !supportsDisabled)
         return "Error: Container environment disabled requires RouterOS 7.21 or later.";
+      const source = a.copy_from
+        ? await resolveContainerItem("/container envs", { ".id": a.copy_from }, ctx)
+        : undefined;
       const count = await containerRead(
         new Cmd("/container envs print count-only where")
           .set(field, a.list)
@@ -827,6 +831,7 @@ const deviceTools: ToolModule = [
         throw new Error("Env entry exists or uniqueness is unknown; no mutation performed.");
       await containerWrite(
         new Cmd("/container envs add")
+          .opt("copy-from", source)
           .set(field, a.list)
           .set("key", a.key)
           .set("value", a.value)
@@ -967,6 +972,7 @@ const deviceTools: ToolModule = [
     description:
       "Add a persistent mount using current list= OR legacy name=, never both. Verify target syntax first. Use appropriate storage; a missing source may be populated from the image. Review consumers; this neither formats storage nor restarts containers.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       list: mountList.optional().describe("Current CLI mount-list name"),
       disabled: z.boolean().optional().describe("Stage a disabled mount without activating it."),
       name: textValue
@@ -1001,11 +1007,15 @@ const deviceTools: ToolModule = [
       const unique = a.list
         ? new Cmd("").set("list", a.list).set("dst", mountPath(a.dst)).build().trim()
         : selector;
+      const source = a.copy_from
+        ? await resolveContainerItem("/container mounts", { ".id": a.copy_from }, ctx)
+        : undefined;
       const count = await containerRead(`/container mounts print count-only where ${unique}`, ctx);
       if (count.trim() !== "0")
         throw new Error("Mount exists or uniqueness is unknown; no mutation performed.");
       await containerWrite(
         new Cmd("/container mounts add")
+          .opt("copy-from", source)
           .opt("list", a.list)
           .opt("name", a.name)
           .set("src", a.src)

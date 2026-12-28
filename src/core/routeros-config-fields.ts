@@ -2659,7 +2659,12 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & Pick<Editor
     "/routing/id": {
       values: "comment copy-from disabled id name select-dynamic-id select-from-vrf",
     },
-    "/container/envs": { values: "comment disabled key list value" },
+    "/container/envs": { values: "comment copy-from disabled key list value" },
+    "/container/mounts": { values: "comment copy-from disabled dst list mode src" },
+    "/disk": {
+      values:
+        "comment compress copy-from crypted-backend disabled encryption-key file-offset file-path file-size iscsi-address iscsi-export iscsi-iqn iscsi-port iscsi-server-iqn iscsi-server-port media-interface media-sharing mount-filesystem mount-point-template mount-read-only nfs-address nfs-share nfs-sharing nvme-tcp-address nvme-tcp-export nvme-tcp-host-name nvme-tcp-nqn nvme-tcp-password nvme-tcp-port nvme-tcp-server-allow-host-name nvme-tcp-server-nqn nvme-tcp-server-password nvme-tcp-server-port parent partition-number partition-offset partition-size raid-chunk-size raid-device-count raid-master raid-max-component-size raid-role raid-type ramdisk-size slot smb-address smb-encryption smb-password smb-server-encryption smb-server-password smb-server-user smb-share smb-sharing smb-user sshfs-address sshfs-password sshfs-path sshfs-port sshfs-user swap tmpfs-max-size type",
+    },
     "/interface/bridge/port": {
       values:
         "auto-isolate bpdu-guard bridge broadcast-flood comment copy-from disabled edge fast-leave frame-types horizon hw ingress-filtering interface internal-path-cost learn multicast-router mvrp-applicant-state mvrp-registrar-state path-cost place-before point-to-point priority pvid restricted-role restricted-tcn tag-stacking trusted trusted-arp trusted-dhcpv6 trusted-ipsg trusted-ra unknown-multicast-flood unknown-unicast-flood",
