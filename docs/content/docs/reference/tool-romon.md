@@ -37,14 +37,15 @@ Set global RoMON (Router Management Overlay Network) parameters (`/tool romon se
 
 Add an interface entry to the RoMON port table (`/tool romon port add`) — controls which interfaces participate in the Layer-2 management overlay and their path cost. Use `interface='all'` to configure the global default entry that applies to all interfaces. For listing existing entries use `list_romon_ports`; to delete an entry use `remove_romon_port`. Returns port detail for the added interface after creation. Arguments: `interface` (interface name or 'all'), `cost` (integer path cost for the overlay), `secrets` (per-port shared secret), `forbid` (bool, block RoMON on this interface), `disabled` (bool).
 
-| Parameter   | Required | Definition                                                                            |
-| ----------- | -------- | ------------------------------------------------------------------------------------- |
-| `interface` | No       | Interface, or 'all' for the default entry `{"default":"all","type":"string"}`         |
-| `cost`      | No       | Path cost for the overlay `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
-| `secrets`   | No       | `{"type":"string"}`                                                                   |
-| `forbid`    | No       | Forbid RoMON on this interface `{"type":"boolean"}`                                   |
-| `disabled`  | No       | `{"default":false,"type":"boolean"}`                                                  |
-| `comment`   | No       | Free-form comment for the port entry `{"type":"string"}`                              |
+| Parameter   | Required | Definition                                                                                                                              |
+| ----------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from` | No       | Copy a stable .id to one unused interface with disabled=true and replacement secrets. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `interface` | No       | Interface, or 'all' for the default entry `{"default":"all","type":"string"}`                                                           |
+| `cost`      | No       | Path cost for the overlay `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                   |
+| `secrets`   | No       | `{"type":"string"}`                                                                                                                     |
+| `forbid`    | No       | Forbid RoMON on this interface `{"type":"boolean"}`                                                                                     |
+| `disabled`  | No       | `{"default":false,"type":"boolean"}`                                                                                                    |
+| `comment`   | No       | Free-form comment for the port entry `{"type":"string"}`                                                                                |
 
 ## list_romon_ports
 

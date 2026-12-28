@@ -1013,6 +1013,9 @@ const stageServiceInput = {
     }),
     z.strictObject({
       menu: z.literal("/snmp/community"),
+      copy_from: addSelectors.copy_from.describe(
+        "Copy from a stable .id. Supply a new name, manager and fresh credentials. Uses private read-only access. Review inherited denied OIDs before enabling.",
+      ),
       name: serviceLabel,
       manager: serviceHost,
       authentication_protocol: z
@@ -2102,6 +2105,11 @@ export const routerConfigTools: ToolModule = [
               const v = await routerOSVersion(ctx.device);
               if (!v || v.major < 7 || (v.major === 7 && v.minor < 26))
                 return "Error: SNMP AES256 requires a verified RouterOS 7.26 or later.";
+            }
+            if (r.copy_from) {
+              if (!(await exists(menu, r.copy_from, ctx)))
+                return "Error: SNMP source missing. Refresh the table.";
+              cmd.set("copy-from", r.copy_from);
             }
             const manager = ipaddr.parse(r.manager);
             const prefix = manager.toString() + (manager.kind() === "ipv6" ? "/128" : "/32");

@@ -74,4 +74,17 @@ test("known hosts checks the wire type and SHA256 fingerprint before any I/O", a
   expect(command.mock.calls[2]?.[0]).toContain('comment="lab pin"');
   expect(command.mock.calls[2]?.[0]).toContain("/ip ssh known-hosts add host=192.0.2.1");
   expect(command.mock.calls[3]?.[0]).toContain("fingerprint=");
+  const copy = () => run("pin_router_ssh_host", { ...input, copy_from: "*A" });
+  command.mockClear().mockResolvedValueOnce("0");
+  expect(await copy()).toContain("source");
+  expect(command).toHaveBeenCalledTimes(1);
+  command
+    .mockClear()
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("0");
+  expect(await copy()).toContain("not verified");
+  expect(command.mock.calls[2]?.[0]).toContain(`key="${input.public_key}" copy-from=*A`);
+  expect(command.mock.calls[3]?.[0]).toContain(input.expected_fingerprint);
 });

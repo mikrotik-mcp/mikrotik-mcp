@@ -3,6 +3,11 @@
   "title": "pin_router_ssh_host",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy metadata from this stable .id. Supply the new host, public key and independently verified fingerprint.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "host": {
       "anyOf": [
         {

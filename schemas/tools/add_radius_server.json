@@ -3,6 +3,11 @@
   "title": "add_radius_server",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy a stable .id with disabled=true. Supply an unused address, services and replacement secret. Omitted ports and accounting-backup are inherited.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "place_before": {
       "description": "Insert before this stable .id and check the resulting order.",
       "type": "string",
@@ -29,13 +34,11 @@
       "description": "Comma-separated services, e.g. \"login,ppp,hotspot,wireless,dhcp,ipsec,dot1x\""
     },
     "authentication_port": {
-      "default": 1812,
       "type": "integer",
       "minimum": 1,
       "maximum": 65535
     },
     "accounting_port": {
-      "default": 1813,
       "type": "integer",
       "minimum": 1,
       "maximum": 65535
@@ -66,7 +69,6 @@
       "type": "string"
     },
     "accounting_backup": {
-      "default": false,
       "description": "Mark this entry as a backup accounting server",
       "type": "boolean"
     },

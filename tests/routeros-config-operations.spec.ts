@@ -1034,3 +1034,55 @@ test("Netinstall only stages future reboot and repeat-install choices and checks
   expect(command.mock.calls[1][0]).toContain("auto-reboot=shutdown install-once=no");
   expect(command.mock.calls[2][0]).toContain("auto-reboot=shutdown and install-once=no");
 });
+
+test.each([
+  [
+    "add_radius_server",
+    { address: "192.0.2.3", service: "login", secret: "lab-only", accounting_backup: false },
+    "accounting-backup=no",
+  ],
+  ["add_romon_port", { interface: "ether2", secrets: "lab-only", forbid: false }, "forbid=no"],
+] as const)(
+  "%s copies only disabled entries with a replacement secret",
+  async (name, args, expected) => {
+    const input = { ...args, copy_from: "*A", disabled: true };
+    expect(await run(name, { ...input, disabled: false })).toMatch(/^Error/);
+    const blank = name === "add_radius_server" ? { secret: "" } : { secrets: "" };
+    expect(await run(name, { ...input, ...blank })).toMatch(/^Error/);
+    expect(command).not.toHaveBeenCalled();
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce("*F")
+      .mockResolvedValueOnce("*F")
+      .mockResolvedValueOnce("1");
+    expect(await run(name, input)).toContain("verified *F");
+    const write = command.mock.calls[2]?.[0];
+    expect(write).toContain("disabled=yes copy-from=*A");
+    expect(write).toContain("lab-only");
+    expect(write).toContain(expected);
+    expect(write).not.toMatch(/(?:accounting|authentication)-port=/);
+  },
+);
+test("SNMP copies verify the source and stage private read-only access for one new manager", async () => {
+  const request = {
+    menu: "/snmp/community",
+    name: "monitor",
+    copy_from: "*A",
+    manager: "192.0.2.3",
+    authentication_password: "private-auth",
+    encryption_password: "private-encrypt",
+  };
+  const copy = () => run("stage_routeros_service", { request, confirm_menu: request.menu });
+  command.mockResolvedValueOnce("0");
+  expect(await copy()).toContain("source missing");
+  command
+    .mockClear()
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("*B")
+    .mockResolvedValueOnce("1");
+  expect(await copy()).toContain("verified");
+  expect(command.mock.calls[2]?.[0]).toContain("copy-from=*A");
+  expect(command.mock.calls[3]?.[0]).toContain("read-access=yes and write-access=no and .id=*B");
+});

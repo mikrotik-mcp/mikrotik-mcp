@@ -815,6 +815,11 @@ export const userTools: ToolModule = [
     description:
       "Add a public Ed25519 host key to RouterOS known hosts for one IPv4 or IPv6 address. Obtain the expected SHA256 fingerprint independently from the host owner. Never replaces existing pins or changes local account keys.",
     inputSchema: {
+      copy_from: rowId
+        .optional()
+        .describe(
+          "Copy metadata from this stable .id. Supply the new host, public key and independently verified fingerprint.",
+        ),
       host: z.union([z.ipv4(), z.ipv6()]),
       public_key: z.string().regex(/^ssh-ed25519 [A-Za-z0-9+/]{68}$/),
       expected_fingerprint: z.string().regex(/^SHA256:[A-Za-z0-9+/]{43}$/),
@@ -832,12 +837,21 @@ export const userTools: ToolModule = [
       const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
       const fingerprint = `SHA256:${btoa(String.fromCharCode(...digest)).replace(/=+$/, "")}`;
       if (fingerprint !== a.expected_fingerprint) return "Error: Host key fingerprint mismatch.";
+      if (a.copy_from) {
+        const source = new Cmd("/ip ssh known-hosts print count-only where").set(
+          ".id",
+          a.copy_from,
+        );
+        if ((await executeMikrotikCommand(source.build(), ctx)).trim() !== "1")
+          return "Error: Missing host key source. Refresh known hosts.";
+      }
       const check = new Cmd("/ip ssh known-hosts print count-only where").set("host", a.host);
       if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "0")
         return "Error: Existing or unavailable host entry. No change.";
       const cmd = new Cmd("/ip ssh known-hosts add")
         .set("host", a.host)
         .set("key", a.public_key)
+        .opt("copy-from", a.copy_from)
         .opt("comment", a.comment);
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (

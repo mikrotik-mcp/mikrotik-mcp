@@ -1,5 +1,6 @@
 /** RoMON (Router Management Overlay Network) — `/tool romon`. */
 import { z } from "zod";
+import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -94,6 +95,9 @@ export const romonTools: ToolModule = [
       "`secrets` (per-port shared secret), `forbid` (bool, block RoMON on this interface), " +
       "`disabled` (bool).",
     inputSchema: {
+      copy_from: addSelectors.copy_from.describe(
+        "Copy a stable .id to one unused interface with disabled=true and replacement secrets.",
+      ),
       interface: z.string().default("all").describe("Interface, or 'all' for the default entry"),
       cost: z.number().int().min(0).optional().describe("Path cost for the overlay"),
       secrets: z.string().optional(),
@@ -103,14 +107,23 @@ export const romonTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Adding romon port: interface=${a.interface}`);
-      const cmd = new Cmd("/tool romon port add")
+      const builder = new Cmd("/tool romon port add")
         .set("interface", a.interface)
         .opt("cost", a.cost)
         .opt("secrets", a.secrets)
         .bool("forbid", a.forbid)
         .flag("disabled", a.disabled)
-        .opt("comment", a.comment)
-        .build();
+        .opt("comment", a.comment);
+      if (a.copy_from) {
+        if (!a.disabled || !a.interface.trim() || a.interface === "all" || !a.secrets?.trim())
+          return "Error: Supply one interface, replacement secrets and disabled=true.";
+        const findCreated = new Cmd("/tool romon port find where").set("interface", a.interface);
+        return addVerifiedRow("/tool romon port", builder, ctx, {
+          copy_from: a.copy_from,
+          findCreated,
+        }).catch(() => "Error: RoMON port copy unconfirmed. Verify state before retrying.");
+      }
+      const cmd = builder.build();
       if (!(await write(cmd, ctx)))
         return "Failed to add romon port. Inspect the port list before retrying.";
       const details = await ports(ctx, a.interface);

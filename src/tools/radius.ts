@@ -1,6 +1,7 @@
 /** RADIUS client — `/radius`. The router authenticates against external RADIUS servers. */
 import { portNumber, radiusProtocol, unsetProperties } from "../core/schema";
 import { z } from "zod";
+import { isRouterOS725OrLater } from "../core/routeros-v6";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -23,6 +24,9 @@ export const radiusTools: ToolModule = [
       ' `timeout` is a RouterOS duration string, e.g. `"300ms"`;' +
       " default authentication port is 1812 and accounting port is 1813.",
     inputSchema: {
+      copy_from: addSelectors.copy_from.describe(
+        "Copy a stable .id with disabled=true. Supply an unused address, services and replacement secret. Omitted ports and accounting-backup are inherited.",
+      ),
       place_before: addSelectors.place_before,
       radsec_timeout: z.string().trim().min(1).optional(),
       require_message_auth: z.enum(["no", "yes-for-request-resp"]).optional(),
@@ -32,8 +36,8 @@ export const radiusTools: ToolModule = [
       service: z
         .string()
         .describe('Comma-separated services, e.g. "login,ppp,hotspot,wireless,dhcp,ipsec,dot1x"'),
-      authentication_port: portNumber().default(1812),
-      accounting_port: portNumber().default(1813),
+      authentication_port: portNumber().optional(),
+      accounting_port: portNumber().optional(),
       timeout: z.string().optional().describe('Request timeout, e.g. "300ms"'),
       src_address: z.string().optional(),
       realm: z.string().optional(),
@@ -48,7 +52,7 @@ export const radiusTools: ToolModule = [
         .describe("Certificate name to present when protocol is radsec"),
       accounting_backup: z
         .boolean()
-        .default(false)
+        .optional()
         .describe("Mark this entry as a backup accounting server"),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
@@ -59,8 +63,8 @@ export const radiusTools: ToolModule = [
         .set("address", a.address)
         .set("secret", a.secret)
         .set("service", a.service)
-        .opt("authentication-port", a.authentication_port)
-        .opt("accounting-port", a.accounting_port)
+        .opt("authentication-port", a.authentication_port ?? (a.copy_from ? undefined : 1812))
+        .opt("accounting-port", a.accounting_port ?? (a.copy_from ? undefined : 1813))
         .opt("radsec-timeout", a.radsec_timeout)
         .opt("require-message-auth", a.require_message_auth)
         .opt("timeout", a.timeout)
@@ -70,10 +74,16 @@ export const radiusTools: ToolModule = [
         .opt("domain", a.domain)
         .opt("protocol", a.protocol)
         .opt("certificate", a.certificate)
-        .flag("accounting-backup", a.accounting_backup)
+        .bool("accounting-backup", a.accounting_backup)
         .opt("comment", a.comment)
         .flag("disabled", a.disabled);
       try {
+        if (a.copy_from) {
+          if (!a.disabled || !a.secret || !a.address.trim() || !a.service.trim())
+            return "Error: Stage copies disabled with a new address, services and shared secret.";
+          const findCreated = new Cmd("/radius find where").set("address", a.address);
+          return await addVerifiedRow("/radius", cmd, ctx, { ...a, findCreated });
+        }
         if (a.place_before) return await addVerifiedRow("/radius", cmd, ctx, a);
 
         const result = await executeMikrotikCommand(cmd.build(), ctx);
@@ -112,7 +122,10 @@ export const radiusTools: ToolModule = [
       if (a.service_filter) filters.push(`service~${quoted(a.service_filter)}`);
       if (a.address_filter) filters.push(`address~${quoted(a.address_filter)}`);
 
-      const result = await executeMikrotikCommand(`/radius print${whereClause(filters)}`, ctx);
+      const result = await executeMikrotikCommand(
+        `/radius print${(await isRouterOS725OrLater(ctx)) ? " show-ids" : ""}${whereClause(filters)}`,
+        ctx,
+      );
       return isEmpty(result)
         ? "No RADIUS servers found matching the criteria."
         : `RADIUS SERVERS:\n\n${redactSecrets(result)}`;

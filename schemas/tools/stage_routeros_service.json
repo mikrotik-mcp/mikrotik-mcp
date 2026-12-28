@@ -159,6 +159,11 @@
               "type": "string",
               "const": "/snmp/community"
             },
+            "copy_from": {
+              "description": "Copy from a stable .id. Supply a new name, manager and fresh credentials. Uses private read-only access. Review inherited denied OIDs before enabling.",
+              "type": "string",
+              "pattern": "^\\*[0-9a-fA-F]+$"
+            },
             "name": {
               "type": "string",
               "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$"

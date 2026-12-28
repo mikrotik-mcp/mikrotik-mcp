@@ -2825,9 +2825,11 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & Pick<Editor
     "/mpls/interface": {
       values: "comment copy-from disabled input interface mpls-mtu place-before",
     },
+    "/tool/romon/port": { values: "comment copy-from cost disabled forbid interface secrets" },
+    "/ip/ssh/known-hosts": { values: "comment copy-from host key", aliases: { key: "public_key" } },
     "/radius": {
       values:
-        "accounting-backup accounting-port address authentication-port called-id certificate comment disabled domain place-before protocol radsec-timeout realm require-message-auth secret service src-address timeout",
+        "accounting-backup accounting-port address authentication-port called-id certificate comment copy-from disabled domain place-before protocol radsec-timeout realm require-message-auth secret service src-address timeout",
     },
     "/routing/bfd/configuration": {
       values:
