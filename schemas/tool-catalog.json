@@ -12943,6 +12943,15 @@
                     "type": "string",
                     "const": "/tool/netinstall"
                   },
+                  "place_before": {
+                    "description": "Insert before this stable .id and check the resulting order.",
+                    "type": "string",
+                    "pattern": "^\\*[0-9a-fA-F]+$"
+                  },
+                  "comment": {
+                    "type": "string",
+                    "maxLength": 512
+                  },
                   "interface": {
                     "type": "string",
                     "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$"
@@ -24283,6 +24292,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "place_before": {
+            "description": "Insert before this stable .id and check the resulting order.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "switch": {
             "type": "string",
             "minLength": 1,
@@ -26147,6 +26161,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "place_before": {
+            "description": "Insert before this stable .id and check the resulting order.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "req_filename": {
             "type": "string",
             "description": "Requested filename regex, e.g. '.*' or 'pxelinux.0'"
@@ -55297,6 +55316,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "place_before": {
+            "description": "Insert before this stable .id and check the resulting order.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "radsec_timeout": {
             "type": "string",
             "minLength": 1

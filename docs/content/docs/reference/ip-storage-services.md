@@ -81,18 +81,19 @@ No tool-specific parameters.
 
 Adds a TFTP file-serving rule (`/ip tftp add`) for PXE boot or device provisioning.
 
-| Parameter             | Required | Definition                                                                      |
-| --------------------- | -------- | ------------------------------------------------------------------------------- |
-| `req_filename`        | Yes      | Requested filename regex, e.g. '.*' or 'pxelinux.0' `{"type":"string"}`         |
-| `real_filename`       | Yes      | Actual path on router storage `{"type":"string"}`                               |
-| `ip_addresses`        | No       | Allowed client IP/CIDR `{"type":"string"}`                                      |
-| `allow`               | No       | `{"default":true,"type":"boolean"}`                                             |
-| `read_only`           | No       | `{"default":true,"type":"boolean"}`                                             |
-| `allow_overwrite`     | No       | Allow uploads to replace existing files on a writable rule `{"type":"boolean"}` |
-| `allow_rollover`      | No       | `{"type":"boolean"}`                                                            |
-| `reading_window_size` | No       | `{"type":"string","enum":["none","pipelining"]}`                                |
-| `comment`             | No       | `{"type":"string"}`                                                             |
-| `disabled`            | No       | `{"default":false,"type":"boolean"}`                                            |
+| Parameter             | Required | Definition                                                                                                     |
+| --------------------- | -------- | -------------------------------------------------------------------------------------------------------------- |
+| `place_before`        | No       | Insert before this stable .id and check the resulting order. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `req_filename`        | Yes      | Requested filename regex, e.g. '.*' or 'pxelinux.0' `{"type":"string"}`                                        |
+| `real_filename`       | Yes      | Actual path on router storage `{"type":"string"}`                                                              |
+| `ip_addresses`        | No       | Allowed client IP/CIDR `{"type":"string"}`                                                                     |
+| `allow`               | No       | `{"default":true,"type":"boolean"}`                                                                            |
+| `read_only`           | No       | `{"default":true,"type":"boolean"}`                                                                            |
+| `allow_overwrite`     | No       | Allow uploads to replace existing files on a writable rule `{"type":"boolean"}`                                |
+| `allow_rollover`      | No       | `{"type":"boolean"}`                                                                                           |
+| `reading_window_size` | No       | `{"type":"string","enum":["none","pipelining"]}`                                                               |
+| `comment`             | No       | `{"type":"string"}`                                                                                            |
+| `disabled`            | No       | `{"default":false,"type":"boolean"}`                                                                           |
 
 ## remove_tftp_rule
 

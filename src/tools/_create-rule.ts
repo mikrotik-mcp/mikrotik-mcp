@@ -88,7 +88,7 @@ export async function executeRuleCreate(
  * number it would have at the END of the list (rule 6 of 7 for a rule that is
  * in fact row 0). A caller that trusts that number "repairs" a correct order.
  */
-async function placement(
+export async function placement(
   scope: string,
   id: string,
   ctx: ToolContext,
@@ -134,7 +134,12 @@ export async function readCreatedRule(
     const records = parseRecords(details);
     if (!readBackUnavailable(details) && records.format === "detail" && records.rows.length === 1) {
       const place = await placement(scope, id, ctx, placeBefore);
-      if (!place) return `${label} created successfully (id ${id}):\n\n${details}`;
+      if (!place) {
+        const warning = placeBefore
+          ? " WARNING: Order unconfirmed. Inspect the table before retrying."
+          : "";
+        return `${label} created successfully (id ${id}):${warning}\n\n${details}`;
+      }
       // Put the real row in place of the one `print` showed.
       const shown = details.replace(/^( *)\d+(?= )/m, `$1${place.row}`);
       return `${label} created successfully (id ${id}). ${place.text}\n\n${shown}`;

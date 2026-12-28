@@ -15,7 +15,7 @@ import {
   quoted,
 } from "../core/routeros";
 import type { ToolContext } from "../core/context";
-import { executeRuleCreate, readCreatedRule } from "./_create-rule";
+import { addSelectors, executeRuleCreate, readCreatedRule } from "./_create-rule";
 
 import { cliOptions } from "./_cli-options";
 import { inspectArguments } from "./_checked-write";
@@ -215,6 +215,7 @@ export const switchRuleTools: ToolModule = [
       "    rate: rate limit in bits/second.\n" +
       "    mac_protocol: e.g. 'ip', 'arp', 'vlan', or an EtherType number.",
     inputSchema: {
+      place_before: addSelectors.place_before,
       switch: z.string().trim().min(1).describe("Owning switch chip, e.g. 'switch1'"),
       ports: z.string().trim().min(1).describe("Comma-separated source ports the rule matches"),
       src_address: z.string().optional().describe("Source IP/mask"),
@@ -288,7 +289,7 @@ export const switchRuleTools: ToolModule = [
 
       if (a.confirm_drop) cmd.set("new-dst-ports", "");
       prestera.append(cmd, a);
-      const result = await executeRuleCreate(scope, cmd, ctx);
+      const result = await executeRuleCreate(scope, cmd, ctx, a.place_before);
 
       const trimmed = result.trim();
 
@@ -298,7 +299,7 @@ export const switchRuleTools: ToolModule = [
 
       const warning = await verifyActions(a, extractCreatedId(trimmed), ctx);
       if (warning) return warning;
-      return readCreatedRule(scope, trimmed, "Switch rule", ctx);
+      return readCreatedRule(scope, trimmed, "Switch rule", ctx, a.place_before);
     },
   }),
 

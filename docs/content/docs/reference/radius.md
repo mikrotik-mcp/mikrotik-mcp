@@ -22,25 +22,26 @@ description: "RADIUS client servers, incoming CoA, counters (`/radius`)."
 
 Adds a RADIUS server entry (`/radius add`) — configures the router as a RADIUS client that authenticates PPP users, hotspot clients, wireless stations, DHCP leases, login sessions, IPsec peers, or dot1x supplicants against an external RADIUS server. For listing existing entries use `list_radius_servers`. Returns the created entry's detail with the shared secret redacted. `service` is a comma-separated list, e.g. `"login,ppp,hotspot,wireless,dhcp,ipsec,dot1x"`; `timeout` is a RouterOS duration string, e.g. `"300ms"`; default authentication port is 1812 and accounting port is 1813.
 
-| Parameter              | Required | Definition                                                                                            |
-| ---------------------- | -------- | ----------------------------------------------------------------------------------------------------- |
-| `radsec_timeout`       | No       | `{"type":"string","minLength":1}`                                                                     |
-| `require_message_auth` | No       | `{"type":"string","enum":["no","yes-for-request-resp"]}`                                              |
-| `address`              | Yes      | RADIUS server IP address or hostname `{"type":"string"}`                                              |
-| `secret`               | Yes      | Shared secret used with the RADIUS server `{"type":"string"}`                                         |
-| `service`              | Yes      | Comma-separated services, e.g. "login,ppp,hotspot,wireless,dhcp,ipsec,dot1x" `{"type":"string"}`      |
-| `authentication_port`  | No       | `{"default":1812,"type":"integer","minimum":1,"maximum":65535}`                                       |
-| `accounting_port`      | No       | `{"default":1813,"type":"integer","minimum":1,"maximum":65535}`                                       |
-| `timeout`              | No       | Request timeout, e.g. "300ms" `{"type":"string"}`                                                     |
-| `src_address`          | No       | `{"type":"string"}`                                                                                   |
-| `realm`                | No       | `{"type":"string"}`                                                                                   |
-| `called_id`            | No       | `{"type":"string"}`                                                                                   |
-| `domain`               | No       | `{"type":"string"}`                                                                                   |
-| `protocol`             | No       | Transport protocol used to reach the server (default udp) `{"type":"string","enum":["udp","radsec"]}` |
-| `certificate`          | No       | Certificate name to present when protocol is radsec `{"type":"string"}`                               |
-| `accounting_backup`    | No       | Mark this entry as a backup accounting server `{"default":false,"type":"boolean"}`                    |
-| `comment`              | No       | `{"type":"string"}`                                                                                   |
-| `disabled`             | No       | `{"default":false,"type":"boolean"}`                                                                  |
+| Parameter              | Required | Definition                                                                                                     |
+| ---------------------- | -------- | -------------------------------------------------------------------------------------------------------------- |
+| `place_before`         | No       | Insert before this stable .id and check the resulting order. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `radsec_timeout`       | No       | `{"type":"string","minLength":1}`                                                                              |
+| `require_message_auth` | No       | `{"type":"string","enum":["no","yes-for-request-resp"]}`                                                       |
+| `address`              | Yes      | RADIUS server IP address or hostname `{"type":"string"}`                                                       |
+| `secret`               | Yes      | Shared secret used with the RADIUS server `{"type":"string"}`                                                  |
+| `service`              | Yes      | Comma-separated services, e.g. "login,ppp,hotspot,wireless,dhcp,ipsec,dot1x" `{"type":"string"}`               |
+| `authentication_port`  | No       | `{"default":1812,"type":"integer","minimum":1,"maximum":65535}`                                                |
+| `accounting_port`      | No       | `{"default":1813,"type":"integer","minimum":1,"maximum":65535}`                                                |
+| `timeout`              | No       | Request timeout, e.g. "300ms" `{"type":"string"}`                                                              |
+| `src_address`          | No       | `{"type":"string"}`                                                                                            |
+| `realm`                | No       | `{"type":"string"}`                                                                                            |
+| `called_id`            | No       | `{"type":"string"}`                                                                                            |
+| `domain`               | No       | `{"type":"string"}`                                                                                            |
+| `protocol`             | No       | Transport protocol used to reach the server (default udp) `{"type":"string","enum":["udp","radsec"]}`          |
+| `certificate`          | No       | Certificate name to present when protocol is radsec `{"type":"string"}`                                        |
+| `accounting_backup`    | No       | Mark this entry as a backup accounting server `{"default":false,"type":"boolean"}`                             |
+| `comment`              | No       | `{"type":"string"}`                                                                                            |
+| `disabled`             | No       | `{"default":false,"type":"boolean"}`                                                                           |
 
 ## list_radius_servers
 

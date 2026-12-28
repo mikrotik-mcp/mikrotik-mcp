@@ -3,6 +3,11 @@
   "title": "add_tftp_rule",
   "type": "object",
   "properties": {
+    "place_before": {
+      "description": "Insert before this stable .id and check the resulting order.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "req_filename": {
       "type": "string",
       "description": "Requested filename regex, e.g. '.*' or 'pxelinux.0'"

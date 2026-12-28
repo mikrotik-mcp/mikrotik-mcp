@@ -44,7 +44,7 @@ import {
 import { routerOSVersion, tlsVersionError, loggingVersionError } from "../core/routeros-v6";
 import { wifiVersionError } from "./_wifi-options";
 import { configChoices } from "./_config-choices";
-import { addVerifiedRow } from "./_create-rule";
+import { addSelectors, addVerifiedRow, executeRuleCreate, placement } from "./_create-rule";
 import { Cmd, quoted, looksLikeError } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { READ, DANGEROUS, defineTool } from "../core/registry";
@@ -725,6 +725,8 @@ const stageServiceInput = {
     }),
     z.strictObject({
       menu: z.literal("/tool/netinstall"),
+      place_before: addSelectors.place_before,
+      comment: z.string().max(512).optional(),
       interface: serviceLabel,
       mac: z.string().regex(/^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/),
       ip: z.ipv4(),
@@ -1486,6 +1488,7 @@ export const routerConfigTools: ToolModule = [
               .set("mac-address", r.mac)
               .set("ip-range", r.ip)
               .set("version", r.version)
+              .opt("comment", r.comment)
               .set("auto-reboot", "none")
               .bool("install-once", true)
               .bool("keep-old-configuration", true);
@@ -1493,12 +1496,13 @@ export const routerConfigTools: ToolModule = [
         }
         if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "0")
           return "Error: Duplicate or inaccessible target.";
-        const needsId = r.menu === "/snmp/community" || r.menu === "/file/sync";
+        const before = r.menu === "/tool/netinstall" ? r.place_before : undefined;
+        const needsId =
+          before !== undefined || r.menu === "/snmp/community" || r.menu === "/file/sync";
         const raw = (
-          await executeMikrotikCommand(
-            needsId ? new Cmd(":put").raw(`[${cmd.build()}]`).build() : cmd.build(),
-            ctx,
-          )
+          needsId
+            ? await executeRuleCreate(menu, cmd, ctx, before)
+            : await executeMikrotikCommand(cmd.build(), ctx)
         ).trim();
         if (needsId) {
           if (!stableId.safeParse(raw).success)
@@ -1508,8 +1512,13 @@ export const routerConfigTools: ToolModule = [
         if (
           !looksLikeError(raw) &&
           (await executeMikrotikCommand(check.raw(verify.build()).build(), ctx)).trim() === "1"
-        )
-          return "Disabled service entry verified. Review configuration before any activation.";
+        ) {
+          const verified =
+            "Disabled service entry verified. Review configuration before any activation.";
+          if (!before) return verified;
+          const position = await placement(menu, raw, ctx, before);
+          return `${verified} ID: ${raw}. ${position?.text ?? "WARNING: Order unconfirmed. Inspect the table before retrying."}`;
+        }
       } catch {
         /* Suppress sensitive arguments from device errors. */
       }

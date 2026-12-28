@@ -3,6 +3,7 @@ import { projectedText } from "./_projected-rows";
 import { rowOperation } from "./_row-operation";
 import { isRouterOS6, isRouterOS725OrLater } from "../core/routeros-v6";
 import { z } from "zod";
+import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -149,6 +150,7 @@ export const ipStorageServicesTools: ToolModule = [
     description:
       "Adds a TFTP file-serving rule (`/ip tftp add`) for PXE boot or device provisioning.",
     inputSchema: {
+      place_before: addSelectors.place_before,
       req_filename: z.string().describe("Requested filename regex, e.g. '.*' or 'pxelinux.0'"),
       real_filename: z.string().describe("Actual path on router storage"),
       ip_addresses: z.string().optional().describe("Allowed client IP/CIDR"),
@@ -175,9 +177,9 @@ export const ipStorageServicesTools: ToolModule = [
         .bool("allow-rollover", a.allow_rollover)
         .opt("reading-window-size", a.reading_window_size)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
+        .flag("disabled", a.disabled);
+      if (a.place_before) return addVerifiedRow("/ip tftp", cmd, ctx, a);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to add TFTP rule: ${result}`;
       const details = await executeMikrotikCommand("/ip tftp print detail", ctx);
       return `TFTP rule added successfully:\n\n${details}`;

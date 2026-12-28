@@ -1,6 +1,7 @@
 /** RADIUS client — `/radius`. The router authenticates against external RADIUS servers. */
 import { portNumber, radiusProtocol, unsetProperties } from "../core/schema";
 import { z } from "zod";
+import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -22,6 +23,7 @@ export const radiusTools: ToolModule = [
       ' `timeout` is a RouterOS duration string, e.g. `"300ms"`;' +
       " default authentication port is 1812 and accounting port is 1813.",
     inputSchema: {
+      place_before: addSelectors.place_before,
       radsec_timeout: z.string().trim().min(1).optional(),
       require_message_auth: z.enum(["no", "yes-for-request-resp"]).optional(),
 
@@ -70,19 +72,23 @@ export const radiusTools: ToolModule = [
         .opt("certificate", a.certificate)
         .flag("accounting-backup", a.accounting_backup)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
+        .flag("disabled", a.disabled);
+      try {
+        if (a.place_before) return await addVerifiedRow("/radius", cmd, ctx, a);
 
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to add RADIUS server: ${result}`;
+        const result = await executeMikrotikCommand(cmd.build(), ctx);
+        if (looksLikeError(result)) return "Failed to add RADIUS server. Verify the configuration.";
 
-      const details = await executeMikrotikCommand(
-        `/radius print detail where address=${quoted(a.address)}`,
-        ctx,
-      );
-      return details.trim()
-        ? `RADIUS server added successfully:\n\n${redactSecrets(details)}`
-        : "RADIUS server creation completed but unable to verify.";
+        const details = await executeMikrotikCommand(
+          `/radius print detail where address=${quoted(a.address)}`,
+          ctx,
+        );
+        return details.trim()
+          ? `RADIUS server added successfully:\n\n${redactSecrets(details)}`
+          : "RADIUS server creation completed but unable to verify.";
+      } catch {
+        return "Error: RADIUS creation unconfirmed. Inspect the table before retrying.";
+      }
     },
   }),
 

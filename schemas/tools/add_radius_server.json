@@ -3,6 +3,11 @@
   "title": "add_radius_server",
   "type": "object",
   "properties": {
+    "place_before": {
+      "description": "Insert before this stable .id and check the resulting order.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "radsec_timeout": {
       "type": "string",
       "minLength": 1

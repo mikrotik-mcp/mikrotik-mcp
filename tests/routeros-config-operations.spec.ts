@@ -328,6 +328,97 @@ test.each([
   expect(command.mock.calls[2]?.[0]).toContain("and disabled=yes");
 });
 
+test.each([
+  ["add_radius_server", { address: "192.0.2.3", service: "login", secret: "lab-never-return" }],
+  ["add_tftp_rule", { req_filename: "test", real_filename: "file" }],
+] as const)("%s verifies the insertion point before and after add", async (name, args) => {
+  const input = { ...args, disabled: true, place_before: "*A" };
+  await expect(run(name, { ...input, place_before: "0" })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await run(name, input)).toContain("missing");
+  expect(command).toHaveBeenCalledTimes(1);
+  command
+    .mockReset()
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*F\n*A");
+  const output = await run(name, input);
+  expect(output).toContain("was applied");
+  expect(output).not.toContain("lab-never-return");
+  expect(command.mock.calls[1][0]).toContain("place-before=*A]");
+});
+
+test("RADIUS creation does not echo the shared secret on failure", async () => {
+  const input = {
+    address: "192.0.2.3",
+    service: "login",
+    secret: "lab-never-return",
+    disabled: true,
+  };
+  command.mockResolvedValueOnce("failure: lab-never-return");
+  expect(await run("add_radius_server", input)).not.toContain(input.secret);
+  command.mockResolvedValueOnce("1").mockRejectedValueOnce(new Error(input.secret));
+  const output = await run("add_radius_server", { ...input, place_before: "*A" });
+  expect(output).toContain("unconfirmed");
+  expect(output).not.toContain(input.secret);
+});
+
+test.each([
+  ["*F\n*A", "was applied"],
+  ["", "Order unconfirmed"],
+])("switch rule reports placement when order is %s", async (ids, message) => {
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("0 switch=switch1 ports=ether3 disabled=yes")
+    .mockResolvedValueOnce(ids);
+  expect(
+    await run("add_switch_rule", {
+      switch: "switch1",
+      ports: "ether3",
+      disabled: true,
+      place_before: "*A",
+    }),
+  ).toContain(message);
+  expect(command.mock.calls[1][0]).toContain("place-before=*A]");
+});
+
+test("Netinstall placement preserves disabled staging and verifies the returned ID", async () => {
+  const menu = "/tool/netinstall";
+  const input = {
+    confirm_menu: menu,
+    request: {
+      menu,
+      interface: "bridge1",
+      ip: "192.0.2.149",
+      version: "7.25.3",
+      mac: "02:11:22:33:44:55",
+      comment: "lab",
+      place_before: "*A",
+    },
+  };
+  command.mockResolvedValueOnce("0").mockResolvedValueOnce("0");
+  expect(await run("stage_routeros_service", input)).toContain("Error");
+  expect(command).toHaveBeenCalledTimes(2);
+  command
+    .mockReset()
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*F\n*A");
+  expect(await run("stage_routeros_service", input)).toContain("was applied");
+  expect(command.mock.calls[2][0]).toContain(":put [/tool netinstall add disabled=yes ");
+  expect(command.mock.calls[2][0]).toContain(
+    "comment=lab auto-reboot=none install-once=yes keep-old-configuration=yes place-before=*A]",
+  );
+  expect(command.mock.calls[3][0]).toContain(
+    "mac-address=02:11:22:33:44:55 and disabled=yes and .id=*F",
+  );
+});
+
 test("credential provisioning checks expiration, VLAN and RIP date order before creating records", async () => {
   for (const extra of [
     { vlan_id: 4096 },

@@ -33,6 +33,7 @@ mac_protocol: e.g. 'ip', 'arp', 'vlan', or an EtherType number.
 
 | Parameter            | Required | Definition                                                                                                                                                      |
 | -------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `place_before`       | No       | Insert before this stable .id and check the resulting order. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                  |
 | `switch`             | Yes      | Owning switch chip, e.g. 'switch1' `{"type":"string","minLength":1}`                                                                                            |
 | `ports`              | Yes      | Comma-separated source ports the rule matches `{"type":"string","minLength":1}`                                                                                 |
 | `src_address`        | No       | Source IP/mask `{"type":"string"}`                                                                                                                              |
