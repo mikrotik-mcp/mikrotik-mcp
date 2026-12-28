@@ -11412,7 +11412,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "RouterOS reset can restore omitted properties to defaults, including names and enabled state. IPv6 pools require a name and may retain their prefix source. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
+      "description": "RouterOS reset can restore omitted properties to defaults, including names and enabled state. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -11452,6 +11452,8 @@
               "/tool/graphing",
               "/ipv6/nd/prefix/default",
               "/ipv6/nd/settings",
+              "/ip/firewall/address-list",
+              "/ipv6/firewall/address-list",
               "/interface/bonding",
               "/interface/bridge/host",
               "/interface/bridge/port",
@@ -13408,6 +13410,8 @@
               "/tool/graphing",
               "/ipv6/nd/prefix/default",
               "/ipv6/nd/settings",
+              "/ip/firewall/address-list",
+              "/ipv6/firewall/address-list",
               "/interface/bonding",
               "/interface/bridge/host",
               "/interface/bridge/port",
@@ -13720,7 +13724,6 @@
               "/iot/wiliot/servers",
               "/ip/dhcp-server",
               "/ip/dns/adlist",
-              "/ip/firewall/address-list",
               "/ip/firewall/service-port",
               "/ip/hotspot/service-port",
               "/ip/ipsec/key/rsa",
@@ -13729,7 +13732,6 @@
               "/ip/traffic-flow/target",
               "/ipv6/dhcp-client",
               "/ipv6/dhcp-server",
-              "/ipv6/firewall/address-list",
               "/mpls/ldp",
               "/routing/bgp/template",
               "/routing/ospf/interface-template",
@@ -35090,10 +35092,10 @@
           "address": {
             "type": "string",
             "minLength": 1,
-            "description": "Address, subnet or DNS name to add"
+            "description": "Address, prefix or DNS name. For an IPv4 range supply both full addresses."
           },
           "timeout": {
-            "description": "Expiry, e.g. 1d00:00:00. Use 0s to clear an inherited expiry.",
+            "description": "Expiry from 1s through 35w3d13h13m56s, e.g. 1d00:00:00. Use 0s to clear an inherited expiry.",
             "type": "string",
             "minLength": 1
           },
@@ -45918,10 +45920,10 @@
           "address": {
             "type": "string",
             "minLength": 1,
-            "description": "Address, subnet or DNS name to add"
+            "description": "Address, prefix or DNS name. For an IPv4 range supply both full addresses."
           },
           "timeout": {
-            "description": "Expiry, e.g. 1d00:00:00. Use 0s to clear an inherited expiry.",
+            "description": "Expiry from 1s through 35w3d13h13m56s, e.g. 1d00:00:00. Use 0s to clear an inherited expiry.",
             "type": "string",
             "minLength": 1
           },

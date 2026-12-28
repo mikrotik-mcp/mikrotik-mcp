@@ -64,7 +64,7 @@ import {
 } from "../core/routeros-v6";
 import { mac, wifiVersionError, wifiCredentials, appendWifiCredentials } from "./_wifi-options";
 import { configChoices, syncModes, snmpAuth, snmpEncryption } from "./_config-choices";
-import { listLifetimeError } from "./_address-list";
+import { listEntryError, listResetCheck } from "./_address-list";
 import { addSelectors, addVerifiedRow, executeRuleCreate, placement } from "./_create-rule";
 import { parseKeyValues } from "../core/routeros-parse";
 import { Cmd, quoted, looksLikeError } from "../core/routeros";
@@ -718,6 +718,8 @@ const settingsInput = {
 
 // Do not reset learned entries, protocol-generated records or the main routing table.
 const resetHasDynamic = new Set([
+  "/ip/firewall/address-list",
+  "/ipv6/firewall/address-list",
   "/interface/bridge",
   "/interface/bridge/host",
   "/interface/bridge/port",
@@ -1629,7 +1631,7 @@ export const routerConfigTools: ToolModule = [
     title: "Reset one RouterOS row or settings menu to defaults",
     annotations: DANGEROUS,
     description:
-      "RouterOS reset can restore omitted properties to defaults, including names and enabled state. IPv6 pools require a name and may retain their prefix source. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
+      "RouterOS reset can restore omitted properties to defaults, including names and enabled state. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
     inputSchema: resetInput,
     async handler(input, ctx) {
       const { menu, id, properties, confirm_target } = z.object(resetInput).parse(input);
@@ -1650,6 +1652,21 @@ export const routerConfigTools: ToolModule = [
           : "Error: This settings menu takes no row ID.";
       const path = cli(menu);
       const cmd = new Cmd(`${path} reset`).opt("numbers", id);
+      const addressList =
+        menu === "/ip/firewall/address-list" || menu === "/ipv6/firewall/address-list";
+      if (addressList) {
+        // Without an address reset stores 0.0.0.0 or ::/0, even on a previously specific row.
+        if (
+          typeof properties.address !== "string" ||
+          !properties.address.trim() ||
+          typeof properties.list !== "string" ||
+          !properties.list.trim() ||
+          typeof properties.disabled !== "boolean"
+        )
+          return "Error: Supply list, address and disabled for a static address-list reset.";
+        const error = await listEntryError(ctx, path, properties);
+        if (error) return error;
+      }
       const updates = menu === "/system/package/update";
       const relay = menu === "/ip/cloud/back-to-home-file/settings";
       if (updates) {
@@ -1752,6 +1769,14 @@ export const routerConfigTools: ToolModule = [
       try {
         const sent = performance.now();
         const reply = await executeMikrotikCommand(command, ctx);
+        if (addressList && id && !reply.trim()) {
+          // A successful timed reset makes the row dynamic, invalidating the static precondition.
+          return (
+            await executeMikrotikCommand(listResetCheck(path, id, properties), ctx)
+          ).trim() === "1"
+            ? "Reset accepted. Address-list target, disabled state and lifetime mode verified."
+            : "Error: Address-list reset unconfirmed. Verify state before retrying.";
+        }
         const after = reply.trim() ? undefined : await snapshot();
         if (
           after &&
@@ -2066,6 +2091,10 @@ export const routerConfigTools: ToolModule = [
           if (error) return error;
         }
       }
+      if (menu === "/ip/firewall/address-list" || menu === "/ipv6/firewall/address-list") {
+        const error = await listEntryError(ctx, path, changes, id);
+        if (error) return error;
+      }
       const appNetworkChange =
         menu === "/app" &&
         Object.keys(changes).some((key) => key === "network" || key.startsWith("network-"));
@@ -2163,10 +2192,6 @@ export const routerConfigTools: ToolModule = [
             return "Error: Duplicate or inaccessible Netinstall target.";
         }
       } else if (!(await exists(path, id, ctx))) return "Error: Expected a single accessible row.";
-      if (menu === "/ip/firewall/address-list" || menu === "/ipv6/firewall/address-list") {
-        const error = await listLifetimeError(ctx, path, changes, id);
-        if (error) return error;
-      }
       if (
         menu === "/ip/hotspot/profile" &&
         changes["rate-limit"] &&

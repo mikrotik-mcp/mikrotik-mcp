@@ -212,6 +212,7 @@ const cases = moduleCatalog.flatMap((module) => {
     if (!args) return [];
     if (tool.name === "add_ipv6_dhcp_binding") args.iaid = 0;
     if (tool.name === "add_ipv6_address") args.address = "2001:db8:1::1/64";
+    if (tool.name === "add_ipv6_address_list_entry") args.address = "2001:db8::1";
     if (tool.name === "add_ipv6_route")
       Object.assign(args, { dst_address: "2001:db8:2::/64", gateway: "2001:db8:1::1" });
     if (tool.name === "update_igmp_proxy_mfc") args.disabled = true;
@@ -362,7 +363,8 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
     if (tool.name === "add_ipv6_dhcp_client") args.pool_name = "isp-pd";
     if (tool.name === "add_address_list_entry" || tool.name === "add_ipv6_address_list_entry") {
       delete args.copy_from; // This fixture has no source row.
-      Object.assign(args, { dynamic: true, disabled: false });
+      Object.assign(args, { dynamic: true, disabled: false, timeout: "10m" });
+      if (tool.name === "add_ipv6_address_list_entry") args.address = "2001:db8::1";
     }
     if (tool.name === "add_ipv6_dhcp_binding") {
       delete args.prefix;

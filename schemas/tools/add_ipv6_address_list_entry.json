@@ -11,10 +11,10 @@
     "address": {
       "type": "string",
       "minLength": 1,
-      "description": "Address, subnet or DNS name to add"
+      "description": "Address, prefix or DNS name. For an IPv4 range supply both full addresses."
     },
     "timeout": {
-      "description": "Expiry, e.g. 1d00:00:00. Use 0s to clear an inherited expiry.",
+      "description": "Expiry from 1s through 35w3d13h13m56s, e.g. 1d00:00:00. Use 0s to clear an inherited expiry.",
       "type": "string",
       "minLength": 1
     },

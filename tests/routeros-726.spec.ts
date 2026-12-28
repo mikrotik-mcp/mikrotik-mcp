@@ -942,6 +942,119 @@ test.each([
   },
 );
 
+test.each([
+  ["ip", "add_address_list_entry", "192.0.2.10-192.0.2.60", "2001:db8::1"],
+  ["ipv6", "add_ipv6_address_list_entry", "2001:db8::1/64", "192.0.2.2"],
+])(
+  "%s rejects malformed addresses and accidental permanent entries before writing",
+  async (family, tool, address, other) => {
+    const menu = `/${family}/firewall/address-list`;
+    const list = "lab";
+    for (const fields of [
+      { address: other },
+      { address: "192.0.2.10-254" },
+      { address: "192.0.2.10-192.0.2.1" },
+      { address: "2001:db8::1-2001:db8::2" },
+      { address: "192.0.2.1/33" },
+      { timeout: "999ms" },
+      { timeout: "0.5s" },
+      { timeout: "35w3d13h13m57s" },
+    ]) {
+      const properties = { address, list, disabled: false, ...fields };
+      expect(await run(tool, properties)).toMatch(/^Error:/);
+      expect(
+        await run("edit_routeros_item", {
+          menu,
+          id: "*A",
+          confirm_target: `${menu} *A`,
+          properties,
+        }),
+      ).toMatch(/^Error:/);
+      expect(await run("reset_routeros_properties", { menu, id: "*A", properties })).toMatch(
+        /^Error:/,
+      );
+    }
+    expect(command).not.toHaveBeenCalled();
+    for (const duration of ["", "0", "500000000", "3810000000000"]) {
+      command.mockReset().mockResolvedValueOnce(duration);
+      if (duration === "3810000000000")
+        command.mockResolvedValueOnce("*F").mockResolvedValueOnce("*F list=lab");
+      const result = await run(tool, { address, list, timeout: "1:3.5" });
+      expect(command.mock.calls[0]?.[0]).toBe(':put [:tonsec [:totime "1:3.5" ]]');
+      if (duration === "3810000000000") expect(result).toContain("added successfully");
+      else {
+        expect(result).toContain("timeout=0s");
+        expect(command).toHaveBeenCalledTimes(1);
+      }
+    }
+    for (const timeout of ["1", "1:00", "1:3:4", "1d00:01:00", "35w3d13h13m56s", "1000ms", "0m"]) {
+      command.mockClear().mockResolvedValueOnce("*F").mockResolvedValueOnce("*F list=lab");
+      expect(
+        await run(tool, { address: timeout === "1" ? address : "host.example", list, timeout }),
+      ).toContain("added successfully");
+      expect(command.mock.calls[0]?.[0]).toContain(`timeout=${timeout}`);
+    }
+  },
+);
+test.each([
+  ["ip", "192.0.2.44"],
+  ["ipv6", "2001:db8::24"],
+])(
+  "%s address-list resets bind one static target and verify resulting lifetime mode",
+  async (family, address) => {
+    const menu = `/${family}/firewall/address-list`,
+      tool = "reset_routeros_properties";
+    const request = { menu, id: "*A" };
+    const inspect = `self reset cmd\n${["numbers", "address", "comment", "list", "disabled", "dynamic", "timeout"].map((k) => `child ${k} arg`).join("\n")}`;
+    for (const properties of [
+      { list: "lab", disabled: true },
+      { address, disabled: true },
+      { address, list: "lab" },
+      { address, list: "lab", disabled: true, timeout: "1m" },
+    ])
+      expect(await run(tool, { ...request, properties })).toMatch(/^Error:/);
+    expect(command).not.toHaveBeenCalled();
+    const base = { address, list: "lab", comment: "lab", disabled: true };
+    command.mockResolvedValueOnce(inspect).mockResolvedValueOnce("0");
+    expect(await run(tool, { ...request, properties: base })).toContain("static");
+    for (const fields of [
+      { dynamic: false, timeout: "0s" },
+      { dynamic: true, disabled: false },
+      { timeout: "10m", disabled: false },
+    ]) {
+      const input = { ...request, properties: { ...base, ...fields } };
+      const before = () =>
+        command
+          .mockClear()
+          .mockResolvedValueOnce(inspect)
+          .mockResolvedValueOnce("1")
+          .mockResolvedValueOnce("*A X list=old");
+      before();
+      const plan = JSON.parse(z.string().parse(await run(tool, input)));
+      expect(command.mock.calls[1]?.[0]).toContain("where .id=*A and !dynamic");
+      for (const [k, v] of Object.entries(input.properties))
+        expect(plan.command).toContain(`${k}=${v === true ? "yes" : v === false ? "no" : v}`);
+      for (const ok of [true, false]) {
+        before()
+          .mockResolvedValueOnce("")
+          .mockResolvedValueOnce(ok ? "1" : "0");
+        expect(await run(tool, { ...input, confirm_target: plan.confirm_target })).toContain(
+          ok ? "verified" : "unconfirmed",
+        );
+        expect(command.mock.calls[3]?.[0]).toBe(plan.command);
+        const check = command.mock.calls[4]?.[0];
+        expect(check).toContain(`where .id=*A and list=lab and address=${address}`);
+        expect(check).toContain(
+          fields.timeout === "10m"
+            ? "dynamic=yes and timeout>0s"
+            : fields.dynamic
+              ? "dynamic=yes and !timeout"
+              : "dynamic=no and !timeout",
+        );
+      }
+    }
+  },
+);
 test("DHCPv6 bindings require a 32-bit IAID or an existing source and distinguish addresses from delegated prefixes", async () => {
   const duid = "0x00030001020000000001";
   const add = (args: Record<string, unknown>) => run("add_ipv6_dhcp_binding", { duid, ...args });

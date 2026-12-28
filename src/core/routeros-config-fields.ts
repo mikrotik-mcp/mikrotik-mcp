@@ -1398,6 +1398,8 @@ export const resetSettingsFields: FieldMap = {
 };
 export const resetFields: FieldMap = {
   ...resetSettingsFields,
+  "/ip/firewall/address-list": rowSetFields["/ip/firewall/address-list"]!,
+  "/ipv6/firewall/address-list": rowSetFields["/ipv6/firewall/address-list"]!,
   "/interface/bonding": {
     values:
       "arp arp-interval arp-ip-targets arp-timeout comment down-delay esi forced-mac-address lacp-mode lacp-rate lacp-system-id lacp-system-priority lacp-user-key link-monitoring mii-interval min-links mlag-id mode mtu name primary slaves transmit-hash-policy up-delay",

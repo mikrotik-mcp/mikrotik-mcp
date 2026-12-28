@@ -21,8 +21,8 @@ Adds an IPv6 address or prefix to a named group (`/ipv6 firewall address-list`) 
 | Parameter   | Required | Definition                                                                                                                                                           |
 | ----------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `list`      | Yes      | Address-list name `{"type":"string","minLength":1}`                                                                                                                  |
-| `address`   | Yes      | Address, subnet or DNS name to add `{"type":"string","minLength":1}`                                                                                                 |
-| `timeout`   | No       | Expiry, e.g. 1d00:00:00. Use 0s to clear an inherited expiry. `{"type":"string","minLength":1}`                                                                      |
+| `address`   | Yes      | Address, prefix or DNS name. For an IPv4 range supply both full addresses. `{"type":"string","minLength":1}`                                                         |
+| `timeout`   | No       | Expiry from 1s through 35w3d13h13m56s, e.g. 1d00:00:00. Use 0s to clear an inherited expiry. `{"type":"string","minLength":1}`                                       |
 | `dynamic`   | No       | Keep in memory only, even without an expiry. Dynamic entries cannot be disabled. `{"type":"boolean"}`                                                                |
 | `comment`   | No       | `{"type":"string"}`                                                                                                                                                  |
 | `disabled`  | No       | `{"type":"boolean"}`                                                                                                                                                 |
