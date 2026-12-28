@@ -13,8 +13,10 @@ import {
   appEnvironment,
   appDefinition,
   writeAppDefinition,
-  appYaml,
-  mainVariables,
+  appService,
+  appResources,
+  matchEmptyAppLists,
+  verifyAppLists,
 } from "./_app-definition";
 import { createHash } from "node:crypto";
 import { directoryUrl } from "./cert-steward";
@@ -1815,6 +1817,7 @@ const appRequest = z.discriminatedUnion("action", [
       .boolean()
       .optional()
       .describe("Use the app certificate and HTTPS reverse proxy for web access."),
+    ...appResources,
     environment: appEnvironment,
     name: appName,
     image: appImage,
@@ -2290,7 +2293,7 @@ export const routerConfigTools: ToolModule = [
 
     title: "Edit one existing RouterOS configuration row",
     annotations: DANGEROUS,
-    description: `Edit only selected properties of one row in a supported menu. For DHCP lease-script, DHCPv6 binding-script or DHCPv6 client script, use a reviewed saved script name with confirm_scripts=true or an empty string to clear it. On disabled Netinstall rules use reviewed .rsc files or comma-separated .dpk/.npk paths with confirm_files=true. Set keep-old-configuration=false with scripts. Use an empty string to clear a file field. To disable a rule, send disabled=true alone. Use app_definition alone to replace the exact main image and non-secret environment of a disabled custom /app created by prepare_routeros_app. Set current and replacement with image and ordered environment arrays. An empty array clears variables. Use cmr_actions alone for script or HTTPS webhook changes on a disabled CMR alert. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys, Wi-Fi multi-passphrases, User Manager routers, static RoMON ports or RIP templates without a key chain. RIP template passwords travel unencrypted. Use secret alone for a disconnected TLS MQTT broker with auto-connect=no and a username, a non-default APN with PAP or CHAP and a username, or a non-default HotSpot profile with MAC login and mac-as-username. Supply secret alone for an NTP key, L2TP secret or local package source. These changes apply immediately. For disabled L2TP, SSTP or legacy PPTP clients with usernames, omit properties and supply ppp_password or (L2TP only) ipsec_secret. Keep L2TP IPsec on and FastPath off. Require both SSTP certificate checks. For disabled private read-only SNMPv3 rows supply authentication_password, encryption_password and both protocols in properties. You may include name, security=private and write-access=false. Use socks5_password separately on a disabled SOCKSify service with a username. Change RIP chain, key-id (0 to 254) or Wi-Fi passphrase group on disabled rows only. Enable separately. For non-default legacy wireless security profiles in dynamic-keys mode or shared CAPsMAN security or configuration profiles already set to WPA2-PSK, send wifi_passphrase alone. All users of that profile may disconnect. For Wi-Fi interface rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept (authentication=true on legacy wireless). For PPP dialing or credentials, L2TP Ethernet secrets and OSPF keys, select a disabled interface and supply disabled=true. For disabled remote serial rows supply port with channel, or protocol, ip-port, local-address and remote-addresses together. Use one peer (host@port for tcp-client). Only an empty log-file is supported. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason. ${rowScriptHelp}`,
+    description: `Edit only selected properties of one row in a supported menu. For DHCP lease-script, DHCPv6 binding-script or DHCPv6 client script, use a reviewed saved script name with confirm_scripts=true or an empty string to clear it. On disabled Netinstall rules use reviewed .rsc files or comma-separated .dpk/.npk paths with confirm_files=true. Set keep-old-configuration=false with scripts. Use an empty string to clear a file field. To disable a rule, send disabled=true alone. Use app_definition alone to replace the main service of a disabled custom /app created by prepare_routeros_app. Include the image, ordered non-secret environment, ports, volumes and required_devices in current and replacement. An empty array clears variables. Omitting resources from replacement clears them. Use cmr_actions alone for script or HTTPS webhook changes on a disabled CMR alert. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys, Wi-Fi multi-passphrases, User Manager routers, static RoMON ports or RIP templates without a key chain. RIP template passwords travel unencrypted. Use secret alone for a disconnected TLS MQTT broker with auto-connect=no and a username, a non-default APN with PAP or CHAP and a username, or a non-default HotSpot profile with MAC login and mac-as-username. Supply secret alone for an NTP key, L2TP secret or local package source. These changes apply immediately. For disabled L2TP, SSTP or legacy PPTP clients with usernames, omit properties and supply ppp_password or (L2TP only) ipsec_secret. Keep L2TP IPsec on and FastPath off. Require both SSTP certificate checks. For disabled private read-only SNMPv3 rows supply authentication_password, encryption_password and both protocols in properties. You may include name, security=private and write-access=false. Use socks5_password separately on a disabled SOCKSify service with a username. Change RIP chain, key-id (0 to 254) or Wi-Fi passphrase group on disabled rows only. Enable separately. For non-default legacy wireless security profiles in dynamic-keys mode or shared CAPsMAN security or configuration profiles already set to WPA2-PSK, send wifi_passphrase alone. All users of that profile may disconnect. For Wi-Fi interface rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept (authentication=true on legacy wireless). For PPP dialing or credentials, L2TP Ethernet secrets and OSPF keys, select a disabled interface and supply disabled=true. For disabled remote serial rows supply port with channel, or protocol, ip-port, local-address and remote-addresses together. Use one peer (host@port for tcp-client). Only an empty log-file is supported. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason. ${rowScriptHelp}`,
     inputSchema: rowInput,
     async handler(input, ctx) {
       const args = z.object(rowInput).parse(input);
@@ -3288,10 +3291,15 @@ export const routerConfigTools: ToolModule = [
     title: "Prepare native RouterOS app settings or a disabled app",
     annotations: DANGEROUS,
     description:
-      "Set disk, LAN bridge and IPv4 address via /app settings instead of the interactive setup wizard, or add a disabled single-service native app from a reviewed tagged image. Requires container package and /app support. Optional network, PVID, outgoing access, HTTPS and non-secret environment values. Disabling outgoing access can add a firewall rule on activation. No ports, command overrides, mounts or auto-update. Preview by omitting confirm_target. Does not enable device mode or install packages.",
+      "Set disk, LAN bridge and IPv4 address via /app settings instead of the interactive setup wizard, or add a disabled single-service native app from a reviewed tagged image. Requires container package and /app support. Optional network, PVID, outgoing access, HTTPS and non-secret environment values. Disabling outgoing access can add a firewall rule on activation. Review ports, app-local volumes and required USB serial devices. Activation may publish ports and grant hardware access. No command overrides, router filesystem mounts or auto-update. Preview by omitting confirm_target. Does not enable device mode or install packages.",
     inputSchema: {
       request: appRequest,
-      confirm_target: z.string().optional(),
+      confirm_target: z
+        .string()
+        .optional()
+        .describe(
+          "Repeat the exact preview target after reviewing all settings, including redirects, storage and hardware access.",
+        ),
     },
     async handler(a, ctx) {
       const r = appRequest.parse(a.request);
@@ -3335,8 +3343,7 @@ export const routerConfigTools: ToolModule = [
         }
         return "Error: Settings unconfirmed. Verify app settings manually.";
       }
-      const env = r.environment?.map(({ key, value }) => `${key}=${value}`);
-      const yaml = appYaml(r.name, r.image, env);
+      const { yaml, commands, lists } = appService(r.name, r);
       if (Buffer.byteLength(yaml) > 4096) return "Error: App YAML exceeds 4096 bytes.";
       const check = new Cmd("/app print count-only where").set("name", r.name);
       if ((await count(check)) !== "0") return "Error: App name already present or unsupported.";
@@ -3364,7 +3371,11 @@ export const routerConfigTools: ToolModule = [
         .raw("and disabled=yes and auto-update=no and")
         .set("yaml", yaml)
         .raw("and")
-        .set("container-command-lines", `main:none:${r.image}`);
+        .set("container-command-lines", commands)
+        .raw(
+          "and custom=yes and !running and !devices and !extra-mounts and !secrets and !configs",
+        );
+      matchEmptyAppLists(check, lists);
       if (r.network) check.raw("and").set("network", r.network);
       if (r.network_pvid !== undefined) check.raw("and").set("network-pvid", r.network_pvid);
       if (r.network_outgoing_access !== undefined)
@@ -3374,18 +3385,14 @@ export const routerConfigTools: ToolModule = [
       try {
         const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 30000 });
         if (looksLikeError(result) || (await count(check)) !== "1") return unknown;
-        if (env) {
-          const find = new Cmd("/app find where").set("name", r.name).raw("and disabled=yes");
-          const expected = mainVariables(env).join(";");
-          const compare = new Cmd(":put").raw(
-            `([:tostr [/app get [${find.build()}] environment]] = ${quoted(expected)})`,
-          );
-          if ((await count(compare)) !== "true") return unknown;
-        }
+        const find = new Cmd("/app find where")
+          .set("name", r.name)
+          .raw("and disabled=yes and custom=yes and !running");
+        if (!(await verifyAppLists(ctx, `[${find.build()}]`, lists))) return unknown;
       } catch {
         return unknown;
       }
-      return "Disabled app verified. Review image and network access before activation.";
+      return "Disabled app verified. Review image, network, storage and hardware access before activation.";
     },
   }),
   defineTool({
@@ -3886,9 +3893,14 @@ export const routerConfigTools: ToolModule = [
             return {
               name,
               input_key: appDefinitionFields[name],
-              type: name === "yaml" ? "object" : name === "environment" ? "array" : "string",
+              type:
+                name === "yaml"
+                  ? "object"
+                  : name === "container-command-lines"
+                    ? "string"
+                    : "array",
               input_hint:
-                "Use app_definition alone with name, current and replacement. Include the tagged image and all ordered non-secret environment entries in each. Use [] for no variables. Only disabled custom apps matching the generated single-service YAML are supported.",
+                "Use app_definition alone with name, current and replacement. Include the tagged image, ordered non-secret environment, ports, volumes and required_devices in each. Use [] for no variables. Omitted resources are cleared. Only disabled custom apps matching the generated single-service YAML are supported.",
               advertised: available?.has(name),
               sensitive: true,
               can_unset: false,
@@ -3933,41 +3945,43 @@ export const routerConfigTools: ToolModule = [
             name,
             input_key: inputKey,
             input_hint:
-              a.menu === "/container" && name === "copy-from"
-                ? "Use a stopped, unprivileged source without custom resources. Supply a new name, disabled VETH, unused root_dir and reviewed local or remote source."
-                : a.menu === "/container" && name === "privileged"
-                  ? "Only false is supported. Explicitly disable privileged mode."
-                  : a.menu === "/container" &&
-                      !creator &&
-                      (name === "file" || name === "remote-image")
-                    ? "Use one source with confirm_image_source=true on a stopped unprivileged container without automatic start or restart. This does not repull. A remote change can retain file."
-                    : a.menu === routerBootMenu
-                      ? routerBootHint(name)
-                      : fieldChecks[a.menu] === buttonFields && name === "on-event"
-                        ? "Use a reviewed saved script name with confirm_scripts=true or an empty string to clear. Allowed policies are ftp, reboot, read, write, test and romon."
-                        : fieldChecks[a.menu] === buttonFields && name === "hold-time"
-                          ? "Use an ordered range within 0s..1m, e.g. 3..5."
-                          : a.menu === "/app/settings" && name === "app-store-urls"
-                            ? "Comma-separated trusted HTTPS catalog URLs without credentials, queries or fragments. An empty string clears all custom stores."
-                            : a.menu === "/app/settings" && name === "registry-mirrors"
-                              ? "Comma-separated source:destination pairs. *:mirror.example.com applies to all registries. An empty string clears all mirrors."
-                              : a.menu === "/file/sync" && name === "remote-address" && !nested
-                                ? "Supply 1 to 32 comma-separated unicast IP addresses and a new sync_password. Keep this rule disabled."
-                                : a.menu === "/system/health/settings" &&
-                                    name === "cpu-overtemp-check"
-                                  ? "Supply true to enable monitoring. This tool cannot disable overtemperature protection."
-                                  : inputKey === "type" && name === "blackhole"
-                                    ? "Use type=blackhole to discard traffic or type=unicast for next-hop routing."
-                                    : a.menu === "/ip/dhcp-server/lease" &&
-                                        inputKey === "new_server"
-                                      ? "Supply the current server and id. Set new_server to the replacement server or all."
-                                      : a.menu === "/port/remote-access" && nested
-                                        ? name === "remote-addresses"
-                                          ? "Supply request.remote_port only for tcp-client, where it is required."
-                                          : name === "ip-port"
-                                            ? "Supply request.ip_port or its legacy alias request.tcp_port."
-                                            : undefined
-                                        : numeric?.description,
+              a.menu === "/app" && creator
+                ? "Supply request.name and request.image. The tool generates main service YAML, stages the app disabled with auto-update off and verifies effective values. Confirm the exact preview target."
+                : a.menu === "/container" && name === "copy-from"
+                  ? "Use a stopped, unprivileged source without custom resources. Supply a new name, disabled VETH, unused root_dir and reviewed local or remote source."
+                  : a.menu === "/container" && name === "privileged"
+                    ? "Only false is supported. Explicitly disable privileged mode."
+                    : a.menu === "/container" &&
+                        !creator &&
+                        (name === "file" || name === "remote-image")
+                      ? "Use one source with confirm_image_source=true on a stopped unprivileged container without automatic start or restart. This does not repull. A remote change can retain file."
+                      : a.menu === routerBootMenu
+                        ? routerBootHint(name)
+                        : fieldChecks[a.menu] === buttonFields && name === "on-event"
+                          ? "Use a reviewed saved script name with confirm_scripts=true or an empty string to clear. Allowed policies are ftp, reboot, read, write, test and romon."
+                          : fieldChecks[a.menu] === buttonFields && name === "hold-time"
+                            ? "Use an ordered range within 0s..1m, e.g. 3..5."
+                            : a.menu === "/app/settings" && name === "app-store-urls"
+                              ? "Comma-separated trusted HTTPS catalog URLs without credentials, queries or fragments. An empty string clears all custom stores."
+                              : a.menu === "/app/settings" && name === "registry-mirrors"
+                                ? "Comma-separated source:destination pairs. *:mirror.example.com applies to all registries. An empty string clears all mirrors."
+                                : a.menu === "/file/sync" && name === "remote-address" && !nested
+                                  ? "Supply 1 to 32 comma-separated unicast IP addresses and a new sync_password. Keep this rule disabled."
+                                  : a.menu === "/system/health/settings" &&
+                                      name === "cpu-overtemp-check"
+                                    ? "Supply true to enable monitoring. This tool cannot disable overtemperature protection."
+                                    : inputKey === "type" && name === "blackhole"
+                                      ? "Use type=blackhole to discard traffic or type=unicast for next-hop routing."
+                                      : a.menu === "/ip/dhcp-server/lease" &&
+                                          inputKey === "new_server"
+                                        ? "Supply the current server and id. Set new_server to the replacement server or all."
+                                        : a.menu === "/port/remote-access" && nested
+                                          ? name === "remote-addresses"
+                                            ? "Supply request.remote_port only for tcp-client, where it is required."
+                                            : name === "ip-port"
+                                              ? "Supply request.ip_port or its legacy alias request.tcp_port."
+                                              : undefined
+                                          : numeric?.description,
             fixed_arguments: fileEdit ? fileAction(name) : undefined,
             input_schema: inputSchema,
             type:
@@ -4017,6 +4031,7 @@ export const routerConfigTools: ToolModule = [
             sensitive:
               !!credential ||
               inputKey === "secret" ||
+              (a.menu === "/app" && name === "environment") ||
               name === "pin" ||
               name === "tcp-md5-key" ||
               name === "encryption-key" ||

@@ -2020,7 +2020,7 @@ export const nestedAddFields: Readonly<
       aliases?: Record<string, string>;
       kind?: string;
       secret?: string;
-      action?: "cache";
+      action?: "cache" | "add";
     }
   >
 > = {
@@ -2030,6 +2030,16 @@ export const nestedAddFields: Readonly<
       { kind, secret, values: `${keys} ${secret}` },
     ]),
   ),
+  "/app": {
+    action: "add",
+    values:
+      "copy-from environment firewall-redirects network network-outgoing-access network-pvid required-hw-devices required-mounts use-https",
+    aliases: {
+      "firewall-redirects": "ports",
+      "required-hw-devices": "required_devices",
+      "required-mounts": "volumes",
+    },
+  },
   "/tool/netinstall/cache": { action: "cache", values: "arch version packages as-value copy-from" },
   "/file/sync": {
     values: "comment copy-from local-path mode password remote-address remote-path user",
@@ -2267,7 +2277,6 @@ export const dedicatedOperations = new Map<string, string>([
   ["/system/ntp/server/set", "set_ntp_server"],
   ["/system/reset-configuration", "reset_configuration"],
   ["/system/watchdog/set", "set_watchdog"],
-  ["/app/add", "prepare_routeros_app"],
   ["/app/check-update", "check_routeros_image_update"],
   ["/certificate/scep-server/requests/grant", "request_certificate_operation"],
   ["/certificate/sign-certificate-request", "request_certificate_operation"],
@@ -3006,11 +3015,13 @@ export const dedicatedOperations = new Map<string, string>([
   ["/tool/mac-server/print", "get_mac_server"],
   ...Object.entries(nestedAddFields).map(([menu, spec]): [string, string] => [
     `${menu}/add`,
-    spec.action
-      ? "request_routeros_installation"
-      : spec.kind
-        ? "provision_routeros_credential"
-        : "stage_routeros_service",
+    spec.action === "add"
+      ? "prepare_routeros_app"
+      : spec.action === "cache"
+        ? "request_routeros_installation"
+        : spec.kind
+          ? "provision_routeros_credential"
+          : "stage_routeros_service",
   ]),
   ["/tool/netinstall/devices/install", "request_routeros_installation"],
   ["/system/package/downgrade", "request_routeros_installation"],

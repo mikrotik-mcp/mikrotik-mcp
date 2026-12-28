@@ -1403,6 +1403,71 @@ test("app input rejects invalid PVID, placeholders, duplicate variables and malf
     ).rejects.toThrow();
   expect(command).not.toHaveBeenCalled();
 });
+const appPort = { router_port: 11080, container_port: 80, protocol: "tcp" };
+const appVolume = { source: "appdata/conf", target: "/etc/app", read_only: true };
+const appResources = {
+  ports: [appPort, { ...appPort, protocol: "udp", name: "data" }],
+  volumes: [appVolume, { source: "data", target: "/data", read_only: false }],
+  required_devices: ["/dev/ttyUSB0", "/dev/ttyACM0"],
+};
+
+test("disabled app additions bind redirects, local storage and serial requirements to approval and readback", async () => {
+  const request = { action: "add", name: "site", image: "example/site:1", ...appResources };
+  const tool = "prepare_routeros_app";
+  const preview = z.string().parse(await run(tool, { request }));
+  const confirm_target = preview.match(/confirm (add .+)\.$/)![1];
+  for (const change of [{ ports: [] }, { volumes: [] }, { required_devices: [] }])
+    expect(await run(tool, { request: { ...request, ...change }, confirm_target })).toContain(
+      "changed",
+    );
+  expect(command).not.toHaveBeenCalled();
+  for (const response of ["0", "", "1", "true", "true", "true"])
+    command.mockResolvedValueOnce(response);
+  expect(await run(tool, { request, confirm_target })).toContain("verified");
+  const calls = command.mock.calls.map(([cmd]) => cmd);
+  for (const text of [
+    "11080:80/udp:data",
+    "appdata/conf:/etc/app:ro",
+    "data:/data:rw",
+    "/dev/ttyUSB0",
+    "disabled=yes auto-update=no",
+  ])
+    expect(calls[1]).toContain(text);
+  expect(calls[1]).not.toMatch(/[\r\n]/);
+  expect(calls[2]).toContain("!extra-mounts");
+  expect(calls[3]).toContain("11080:80:tcp:web;11080:80:udp:data");
+  expect(calls[4]).toContain("appdata-conf;data");
+  expect(calls[5]).toContain("ttyUSB0:none:default;ttyACM0:none:default");
+  command.mockReset();
+  for (const response of ["0", "", "1", "false"]) command.mockResolvedValueOnce(response);
+  expect(await run(tool, { request, confirm_target })).toContain("unconfirmed");
+  expect(command).toHaveBeenCalledTimes(4);
+});
+
+test("app resources reject path traversal, ambiguous names, invalid ports and unreviewed host devices", async () => {
+  for (const bad of [
+    { ports: [appPort, appPort] },
+    { ports: [{ ...appPort, router_port: 65536 }] },
+    { ports: [{ ...appPort, container_port: 0 }] },
+    { ports: [{ ...appPort, name: "web", protocol: "udp" }] },
+    { ports: [{ ...appPort, name: "api\ncommand" }] },
+    { volumes: [{ ...appVolume, source: "/disk1/data" }] },
+    { volumes: [{ ...appVolume, target: "/data/../conf" }] },
+    { volumes: [{ ...appVolume, source: "[routerIP]" }] },
+    { volumes: [appVolume, { ...appVolume, source: "appdata-conf", target: "/other" }] },
+    { volumes: [appVolume, { ...appVolume, source: "other" }] },
+    { required_devices: ["/dev/sda"] },
+    { required_devices: ["/dev/ttyUSB1", "/dev/ttyUSB1"] },
+    { required_devices: ["/dev/ttyUSB0:/dev/sda"] },
+  ])
+    await expect(
+      run("prepare_routeros_app", {
+        request: { action: "add", name: "site", image: "example/site:1", ...bad },
+      }),
+    ).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
+
 const appEdit = {
   menu: "/app",
   id: "*1",
@@ -1432,6 +1497,9 @@ test("disabled app definition checks both YAML and the effective image on the sa
       "app_definition.replacement",
       "app_definition.replacement.image",
       "app_definition.replacement.environment",
+      "app_definition.replacement.ports",
+      "app_definition.replacement.volumes",
+      "app_definition.replacement.required_devices",
     ]);
   }
   // 7.26rc4 changed YAML and variables but kept the previous image.
@@ -1442,7 +1510,9 @@ test("disabled app definition checks both YAML and the effective image on the sa
   expect(calls[0]).toContain("and !environment");
   expect(calls[1]).toContain("] yaml=");
   expect(calls[5]).toContain("] container-command-lines=main:none:example/demo:2");
-  expect(calls[5]).toContain("container-command-lines=main:none:example/demo:1]");
+  expect(calls[5]).toContain(
+    "container-command-lines=main:none:example/demo:1 and !firewall-redirects",
+  );
   expect(calls[7]).toContain("main:EMPTY");
   for (const cmd of calls) {
     expect(cmd).toContain(
@@ -1454,9 +1524,40 @@ test("disabled app definition checks both YAML and the effective image on the sa
   }
   expect(JSON.stringify(auditArguments("edit_routeros_item", appEdit, false))).not.toContain("sky");
 });
+test("app replacement checks effective resources, respects explicit web and verifies clearing", async () => {
+  const { name, current } = appEdit.app_definition;
+  const full = {
+    ...current,
+    ...appResources,
+    ports: [appPort, { ...appPort, router_port: 11443, name: "web" }],
+  };
+  const input = { ...appEdit, app_definition: { name, current: full, replacement: current } };
+  command.mockResolvedValueOnce("*1").mockResolvedValueOnce("true").mockResolvedValueOnce("false");
+  expect(await run("edit_routeros_item", input)).toContain("exact disabled");
+  expect(command.mock.calls[1][0]).toContain("11080:80:tcp;11443:80:tcp:web");
+  expect(command.mock.calls.some(([cmd]) => cmd.startsWith("/app set"))).toBe(false);
+  command.mockReset();
+  for (const response of ["*1", "true", "true", "true", "", "*1"])
+    command.mockResolvedValueOnce(response);
+  expect(await run("edit_routeros_item", input)).toContain("verified");
+  expect(command.mock.calls[4][0]).toContain("] yaml=");
+  expect(command.mock.calls[5][0]).toContain(
+    "!firewall-redirects and !required-mounts and !required-hw-devices",
+  );
+});
+
 test("app edits reject unreviewed fields, stale definitions and ambiguous writes without replay", async () => {
   const tool = "edit_routeros_item";
-  for (const field of ["environment", "yaml", "container-command-lines"])
+  for (const field of [
+    "environment",
+    "yaml",
+    "container-command-lines",
+    "firewall-redirects",
+    "required-mounts",
+    "required-hw-devices",
+    "extra-mounts",
+    "devices",
+  ])
     expect(
       await run(tool, { ...appEdit, app_definition: undefined, properties: { [field]: "unsafe" } }),
     ).toContain("unavailable");

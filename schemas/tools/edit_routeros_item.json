@@ -4,7 +4,7 @@
   "type": "object",
   "properties": {
     "app_definition": {
-      "description": "Replace a disabled, single-service custom app created by prepare_routeros_app. Match its current image and variables. Replacement overwrites all variables. Does not enable the app.",
+      "description": "Replace a disabled, single-service custom app created by prepare_routeros_app. Match its current image and variables. Include the current ports, volumes and required_devices. Replacement overwrites all variables and resources. Omitted resource lists clear those settings. Does not enable the app.",
       "type": "object",
       "properties": {
         "name": {
@@ -14,6 +14,70 @@
         "current": {
           "type": "object",
           "properties": {
+            "ports": {
+              "description": "Router to container redirects on activation. Without a web mapping, RouterOS can assign web to the first unnamed TCP port.",
+              "maxItems": 32,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "router_port": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65535
+                  },
+                  "container_port": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65535
+                  },
+                  "protocol": {
+                    "type": "string",
+                    "enum": ["tcp", "udp"]
+                  },
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,62}$"
+                  }
+                },
+                "required": ["router_port", "container_port", "protocol"],
+                "additionalProperties": false
+              }
+            },
+            "volumes": {
+              "description": "Named volumes or relative paths inside the app storage. Supply absolute container targets. No router filesystem mounts.",
+              "maxItems": 16,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"
+                  },
+                  "target": {
+                    "type": "string",
+                    "maxLength": 256,
+                    "pattern": "^\\/[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"
+                  },
+                  "read_only": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["source", "target", "read_only"],
+                "additionalProperties": false
+              }
+            },
+            "required_devices": {
+              "description": "USB serial device requirements for main. Review hardware access before enabling this app.",
+              "maxItems": 8,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^\\/dev\\/tty(?:USB|ACM)[0-9]{1,3}$"
+              }
+            },
             "image": {
               "type": "string",
               "maxLength": 256,
@@ -47,6 +111,70 @@
         "replacement": {
           "type": "object",
           "properties": {
+            "ports": {
+              "description": "Router to container redirects on activation. Without a web mapping, RouterOS can assign web to the first unnamed TCP port.",
+              "maxItems": 32,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "router_port": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65535
+                  },
+                  "container_port": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65535
+                  },
+                  "protocol": {
+                    "type": "string",
+                    "enum": ["tcp", "udp"]
+                  },
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,62}$"
+                  }
+                },
+                "required": ["router_port", "container_port", "protocol"],
+                "additionalProperties": false
+              }
+            },
+            "volumes": {
+              "description": "Named volumes or relative paths inside the app storage. Supply absolute container targets. No router filesystem mounts.",
+              "maxItems": 16,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"
+                  },
+                  "target": {
+                    "type": "string",
+                    "maxLength": 256,
+                    "pattern": "^\\/[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"
+                  },
+                  "read_only": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["source", "target", "read_only"],
+                "additionalProperties": false
+              }
+            },
+            "required_devices": {
+              "description": "USB serial device requirements for main. Review hardware access before enabling this app.",
+              "maxItems": 8,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^\\/dev\\/tty(?:USB|ACM)[0-9]{1,3}$"
+              }
+            },
             "image": {
               "type": "string",
               "maxLength": 256,

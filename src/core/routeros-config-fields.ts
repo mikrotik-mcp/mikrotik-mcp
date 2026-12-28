@@ -2571,6 +2571,9 @@ export const appDefinitionFields: Readonly<Record<string, string>> = {
   yaml: "app_definition.replacement",
   "container-command-lines": "app_definition.replacement.image",
   environment: "app_definition.replacement.environment",
+  "firewall-redirects": "app_definition.replacement.ports",
+  "required-mounts": "app_definition.replacement.volumes",
+  "required-hw-devices": "app_definition.replacement.required_devices",
 };
 export const editorFields = new Map<string, ReadonlySet<string>>();
 for (const [menu, spec] of Object.entries({

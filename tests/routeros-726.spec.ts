@@ -1414,7 +1414,12 @@ test("nested add descriptions resolve against the selected SDK schema branch", a
         ),
     );
     const section = spec.kind ? "target" : "request";
-    if (menu === "/tool/netinstall/cache") {
+    if (menu === "/app") {
+      expect(info.add.tool).toBe("prepare_routeros_app");
+      expect(info.add.fixed_arguments).toEqual({ request: { action: "add" } });
+      expect(info.add.confirmation.description).toContain("preview target");
+      expect(info.add.required_inputs).toEqual(["request.name", "request.image"]);
+    } else if (menu === "/tool/netinstall/cache") {
       expect(info.add.fixed_arguments).toEqual({ request: { action: "cache" } });
       expect(info.add.confirmation.description).toContain("copy-from=");
     } else
