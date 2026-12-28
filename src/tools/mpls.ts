@@ -1,6 +1,6 @@
 /** MPLS & LDP & Traffic Engineering — `/mpls`. */
 import { rowOperation } from "./_row-operation";
-import { isRouterOS6 } from "../core/routeros-v6";
+import { isRouterOS6, routerOSVersion } from "../core/routeros-v6";
 import { redactSecrets } from "../utils/redact-secrets";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
@@ -10,6 +10,29 @@ import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/route
 import { mtuBytes, unsetProperties } from "../core/schema";
 
 const LdpFamilies = z.enum(["ip", "ipv6", "ip,ipv6", "ipv6,ip"]);
+
+const ldpKey = z
+  .string()
+  .min(1)
+  .max(80)
+  .refine(
+    (value) => !value.includes("\0") && new TextEncoder().encode(value).length <= 80,
+    "Supply an LDP key of at most 80 UTF-8 bytes without NUL.",
+  )
+  .describe(
+    "TCP authentication key for RouterOS 7.26+. Both endpoints must match. Use a trusted client and transport.",
+  );
+
+async function ldpKeyError(
+  input: Record<string, unknown>,
+  _operation: string,
+  ctx: { device?: string },
+) {
+  if (input.tcp_md5_key === undefined) return;
+  const version = await routerOSVersion(ctx.device);
+  if (!version || version.major < 7 || (version.major === 7 && version.minor < 26))
+    return "LDP TCP authentication requires a verified RouterOS 7.26 or later.";
+}
 
 export const mplsTools: ToolModule = [
   // ── MPLS Interfaces — `/mpls interface` ──────────────────────────────────
@@ -114,7 +137,7 @@ export const mplsTools: ToolModule = [
     description:
       "Creates an MPLS LDP instance (`/mpls ldp add`) on RouterOS v7 with LSR ID and transport addresses.",
     inputSchema: {
-      tcp_md5_key: z.string().trim().min(1).optional(),
+      tcp_md5_key: ldpKey.optional(),
       distribute_for_default: z.boolean().optional(),
       loop_detect: z.boolean().optional(),
       use_explicit_null: z.boolean().optional(),
@@ -133,6 +156,8 @@ export const mplsTools: ToolModule = [
     async handler(a, ctx) {
       if (a.preferred_path && a.preferred_afi)
         return "Error: Supply only one preferred address family.";
+      const invalid = await ldpKeyError(a, "add", ctx);
+      if (invalid) return `Error: ${invalid}`;
       ctx.info(`Creating MPLS LDP instance: lsr_id=${a.lsr_id}`);
       const cmd = new Cmd("/mpls ldp add")
         .set("lsr-id", a.lsr_id)
@@ -149,7 +174,14 @@ export const mplsTools: ToolModule = [
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)
         .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
+      const result = await executeMikrotikCommand(cmd, ctx).catch((err: unknown) => {
+        if (a.tcp_md5_key !== undefined) return;
+        throw err;
+      });
+      if (result === undefined)
+        return "Error: Creation unconfirmed. Inspect LDP instances before retrying.";
+      if (looksLikeError(result) && a.tcp_md5_key !== undefined)
+        return "Error: RouterOS rejected LDP instance creation.";
       if (looksLikeError(result))
         return `Failed to create MPLS LDP instance: ${redactSecrets(result)}`;
       const details = await executeMikrotikCommand(
@@ -306,14 +338,27 @@ export const mplsTools: ToolModule = [
     },
   }),
   rowOperation({
+    name: "set_mpls_ldp_key",
+    title: "Set MPLS LDP instance authentication key",
+    path: "/mpls ldp",
+    operation: "set",
+    description:
+      "Set the TCP authentication key on one LDP instance by stable ID. This restarts the instance. Coordinate the change with peers first. Individual neighbor keys take precedence. Only row presence is verified.",
+    fields: { tcp_md5_key: ldpKey },
+    managedUnset: [],
+    validate: ldpKeyError,
+  }),
+  rowOperation({
     name: "manage_ldp_neighbor",
-    title: "Manage ldp neighbor",
+    title: "Manage LDP neighbor",
     path: "/mpls ldp neighbor",
     operation: "manage",
     description:
-      "Manage static LDP neighbors. Creation requires a transport address. Dynamic neighbors cannot be edited. Set accepts unset for send-targeted to clear the explicit setting.",
+      "Manage static LDP neighbors. Creation requires a transport address. Dynamic neighbors cannot be edited. Set accepts unset for send-targeted to clear the explicit setting. A TCP authentication key overrides the instance key. Changing it ends this session. Coordinate with the peer first.",
     managedUnset: ["send-targeted"],
+    validate: ldpKeyError,
     fields: {
+      tcp_md5_key: ldpKey.optional(),
       transport: z.string().trim().min(1).optional(),
       send_targeted: z.boolean().optional(),
       comment: z.string().optional(),

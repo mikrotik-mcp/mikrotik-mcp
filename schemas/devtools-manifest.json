@@ -841,6 +841,7 @@
         "list_mpls_traffic_eng",
         "update_mpls_settings",
         "manage_ldp_mapping",
+        "set_mpls_ldp_key",
         "manage_ldp_neighbor"
       ]
     },
@@ -6806,6 +6807,14 @@
     },
     {
       "name": "manage_ldp_mapping",
+      "module": "mpls",
+      "group": "Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "set_mpls_ldp_key",
       "module": "mpls",
       "group": "Routing",
       "noDevice": false,

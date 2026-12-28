@@ -1,6 +1,6 @@
 {
   "version": "7.21.2",
-  "toolCount": 1484,
+  "toolCount": 1485,
   "moduleCount": 197,
   "dashboardCount": 61,
   "modules": [
@@ -631,6 +631,7 @@
         "list_mpls_traffic_eng",
         "update_mpls_settings",
         "manage_ldp_mapping",
+        "set_mpls_ldp_key",
         "manage_ldp_neighbor"
       ]
     },

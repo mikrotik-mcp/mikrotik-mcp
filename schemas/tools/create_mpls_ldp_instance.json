@@ -5,7 +5,9 @@
   "properties": {
     "tcp_md5_key": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "maxLength": 80,
+      "description": "TCP authentication key for RouterOS 7.26+. Both endpoints must match. Use a trusted client and transport."
     },
     "distribute_for_default": {
       "type": "boolean"

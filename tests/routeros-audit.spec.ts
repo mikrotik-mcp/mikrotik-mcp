@@ -1677,24 +1677,6 @@ test("MQTT validates broker limits and redacts last will payloads and credential
   expect(JSON.stringify(redact({ will_message: "private-message" }))).not.toContain("private-");
 });
 
-test("LDP authentication keys are only present in the actual command", async () => {
-  const secret = "fixture-sensitive";
-  const output = 'tcp-md5-key="fixture-sensitive"';
-  command.mockResolvedValueOnce("").mockResolvedValueOnce(output);
-  const result = await run("create_mpls_ldp_instance", {
-    lsr_id: "192.0.2.1",
-    transport_addresses: "192.0.2.1",
-    tcp_md5_key: secret,
-    loop_detect: false,
-    use_explicit_null: true,
-  });
-  expect(issued()).toContain(`tcp-md5-key=${secret}`);
-  expect(issued()).toContain("loop-detect=no");
-  expect(result).not.toContain(secret);
-  expect(redactAuditText(output)).not.toContain(secret);
-  expect(JSON.stringify(redact({ tcp_md5_key: secret }))).not.toContain(secret);
-});
-
 test("BFD matches address ranges without requiring an interface", async () => {
   await run("add_bfd_configuration", {});
   expect(command).not.toHaveBeenCalled();

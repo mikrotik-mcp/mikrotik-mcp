@@ -64,7 +64,11 @@ export function rowOperation({
   description: string;
   required?: string[];
   paths?: Record<string, string>;
-  validate?: (a: Record<string, unknown>, op: string) => string | undefined;
+  validate?: (
+    a: Record<string, unknown>,
+    op: string,
+    ctx: ToolContext,
+  ) => string | undefined | Promise<string | undefined>;
   fields: z.ZodRawShape;
   bareSwitches?: readonly string[];
   managedUnset?: readonly string[];
@@ -73,8 +77,8 @@ export function rowOperation({
 }) {
   const inputSchema = {
     ...fields,
-    ...(mode === "set" ? { unset: unsetProperties } : {}),
-    ...(mode === "manage" && managedUnset
+    ...(mode === "set" && !managedUnset ? { unset: unsetProperties } : {}),
+    ...(mode !== "add" && mode !== "remove" && managedUnset?.length
       ? {
           unset: z
             .array(z.enum(managedUnset.flatMap((k) => [k, k.replaceAll("-", "_")])))
@@ -111,7 +115,7 @@ export function rowOperation({
         return `Error: Creation requires ${required.join(", ")}.`;
       if (operation === "remove" && Object.keys(fields).some((k) => a[k] !== undefined))
         return "Error: Removal does not accept field changes.";
-      const invalid = validate?.(a, operation);
+      const invalid = await validate?.(a, operation, ctx);
       if (invalid) return `Error: ${invalid}`;
       const count = async (target: string) => {
         const check = new Cmd(`${path} print count-only where`).set(".id", target);
@@ -157,7 +161,8 @@ export function rowOperation({
           operation === "add" ? new Cmd(":put").raw(`[${cmd.build()}]`).build() : cmd.build(),
           ctx,
         ).catch((error: unknown) => {
-          if (a.password !== undefined || a.otp_secret !== undefined) return;
+          if (a.password !== undefined || a.otp_secret !== undefined || a.tcp_md5_key !== undefined)
+            return;
           throw error;
         })
       )?.trim();

@@ -3,6 +3,12 @@
   "title": "manage_ldp_neighbor",
   "type": "object",
   "properties": {
+    "tcp_md5_key": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "description": "TCP authentication key for RouterOS 7.26+. Both endpoints must match. Use a trusted client and transport."
+    },
     "transport": {
       "type": "string",
       "minLength": 1

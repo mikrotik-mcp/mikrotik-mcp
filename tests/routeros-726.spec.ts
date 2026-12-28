@@ -1,5 +1,6 @@
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { z } from "zod";
+import { redact, redactAuditText } from "../src/observability/event";
 import type { ToolContext } from "../src/core/context";
 import {
   dedicatedOperations,
@@ -2864,4 +2865,78 @@ test.each([
   expect(command.mock.calls[0]?.[0]).toContain(`width=${width}`);
   await run("update_wireless_interface", { name: "wifi1", driver: "wifi", channel_width: width });
   expect(command.mock.calls.some(([cmd]) => cmd.includes(`channel.width=${width}`))).toBe(true);
+});
+
+test("LDP authentication keys are only present in the actual command", async () => {
+  const secret = "fixture-sensitive";
+  const output = 'tcp-md5-key="fixture-sensitive"';
+  command.mockResolvedValueOnce("").mockResolvedValueOnce(output);
+  const result = await run("create_mpls_ldp_instance", {
+    lsr_id: "192.0.2.1",
+    transport_addresses: "192.0.2.1",
+    tcp_md5_key: secret,
+    loop_detect: false,
+    use_explicit_null: true,
+  });
+  expect(command.mock.calls.map(([text]) => text).join("\n")).toContain(`tcp-md5-key=${secret}`);
+  expect(command.mock.calls.map(([text]) => text).join("\n")).toContain("loop-detect=no");
+  expect(result).not.toContain(secret);
+  expect(redactAuditText(output)).not.toContain(secret);
+  expect(JSON.stringify(redact({ tcp_md5_key: secret }))).not.toContain(secret);
+});
+
+test.each([
+  [
+    "create_mpls_ldp_instance",
+    { lsr_id: "192.0.2.1", transport_addresses: "192.0.2.1" },
+    "/mpls ldp add",
+  ],
+  ["set_mpls_ldp_key", { id: "*A", confirm: true }, "/mpls ldp set numbers=*A"],
+  [
+    "manage_ldp_neighbor",
+    { action: "add", confirm: true, transport: "192.0.2.2" },
+    "/mpls ldp neighbor add",
+  ],
+  [
+    "manage_ldp_neighbor",
+    { action: "set", confirm: true, id: "*A" },
+    "/mpls ldp neighbor set numbers=*A",
+  ],
+] as const)("%s guards LDP credentials on %s", async (name, input, prefix) => {
+  const args = { ...input, tcp_md5_key: " spaced " };
+  version.minor = 25;
+  expect(await run(name, args)).toContain("7.26");
+  expect(command).not.toHaveBeenCalled();
+  version.minor = 26;
+  for (const tcp_md5_key of ["", "a".repeat(81), "م".repeat(41), "x\0y"]) {
+    await expect(run(name, { ...input, tcp_md5_key })).rejects.toThrow();
+  }
+  expect(command).not.toHaveBeenCalled();
+  command.mockImplementation(async (text) =>
+    text.startsWith(":put") ? "*F" : text.includes("count-only") ? "1" : "",
+  );
+  const result = await run(name, args);
+  const write = command.mock.calls.find(([text]) => text.includes(prefix))![0];
+  expect(write).toContain('tcp-md5-key=" spaced "');
+  expect(result).not.toContain("spaced");
+  expect(result).not.toContain("Error:");
+  command.mockImplementation(async (text) => {
+    if (text.includes(prefix)) throw new Error(text);
+    return "1";
+  });
+  const failure = await run(name, args);
+  expect(failure).toMatch(/^Error:/);
+  expect(failure).not.toContain("spaced");
+});
+test("LDP instance key update requires a stable ID, confirmation and nonempty key", async () => {
+  for (const input of [
+    { id: "0", confirm: true, tcp_md5_key: "test" },
+    { id: "*1", confirm: true, unset: ["tcp-md5-key"] },
+  ]) {
+    await expect(run("set_mpls_ldp_key", input)).rejects.toThrow();
+  }
+  expect(
+    await run("set_mpls_ldp_key", { id: "*1", confirm: false, tcp_md5_key: "test" }),
+  ).toContain("Confirm");
+  expect(command).not.toHaveBeenCalled();
 });
