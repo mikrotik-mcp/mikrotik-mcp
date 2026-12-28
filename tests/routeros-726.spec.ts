@@ -640,6 +640,49 @@ test("Wi-Fi log and client queries require explicit network authorization", asyn
   expect(command).not.toHaveBeenCalled();
 });
 
+test("CMR accepts EAP identities and group names independently of credentials", async () => {
+  const menu = "/cmr/wifi";
+  const properties = {
+    "security.eap-username": "branch 1",
+    "security.eap-anonymous-identity": "anonymous",
+  };
+  command.mockResolvedValueOnce("*F");
+  await run("add_routeros_item", { menu, confirm_menu: menu, properties });
+  expect(command.mock.calls[0]?.[0]).toContain(
+    'security.eap-username="branch 1" security.eap-anonymous-identity=anonymous',
+  );
+  const target = { menu, id: "*F", confirm_target: `${menu} *F` };
+  await run("edit_routeros_item", {
+    ...target,
+    unset: Object.keys(properties),
+    properties: { "security.multi-passphrase-group": "staff" },
+  });
+  expect(command.mock.calls[3]?.[0]).toBe(
+    "/cmr wifi set numbers=*F !security.eap-username !security.eap-anonymous-identity security.multi-passphrase-group=staff",
+  );
+});
+
+test("SCEP registration authorities accept an explicit smart card switch", async () => {
+  const menu = "/certificate/scep-server/ra";
+  const properties = {
+    name: "lab",
+    "server-url": "https://ca.example.test",
+    template: "client",
+    "on-smart-card": true,
+  };
+  command.mockResolvedValueOnce("*F");
+  await run("add_routeros_item", { menu, confirm_menu: menu, properties });
+  expect(command.mock.calls[0]?.[0]).toContain("on-smart-card=yes");
+  const target = { menu, id: "*F", confirm_target: `${menu} *F` };
+  await run("edit_routeros_item", { ...target, properties: { "on-smart-card": false } });
+  expect(command.mock.calls[3]?.[0]).toBe(
+    "/certificate scep-server ra set numbers=*F on-smart-card=no",
+  );
+  expect(
+    await run("edit_routeros_item", { ...target, properties: { "on-smart-card": "yes" } }),
+  ).toMatch(/Expected a boolean/);
+});
+
 test("CMR rejects mismatched options, arbitrary hooks and credentials", async () => {
   await expect(
     run("read_routeros_dashboard", { request: { action: "/system/dashboard/show", id: "*A" } }),
@@ -648,6 +691,7 @@ test("CMR rejects mismatched options, arbitrary hooks and credentials", async ()
     ["/cmr/alert", "action.script"],
     ["/cmr/alert", "action.http-headers"],
     ["/cmr/wifi", "security.passphrase"],
+    ["/cmr/wifi", "security.eap-password"],
     ["/interface/ethernet/pon", "status"],
   ] as const) {
     expect(

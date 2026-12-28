@@ -264,9 +264,9 @@ export const rowSetFields: FieldMap = {
   },
   "/cmr/wifi": {
     unset:
-      "beacon-interval dtim-period hide-ssid hw-protection-mode labels max-clients mlo mode multicast-enhance qos-classifier security.authentication-types security.beacon-protection security.connect-group security.connect-priority security.dh-groups security.disable-pmkid security.eap-accounting security.eap-certificate-mode security.eap-methods security.eap-tls-certificate security.encryption security.ft security.ft-mobility-domain security.ft-nas-identifier security.ft-over-ds security.ft-preserve-vlanid security.ft-r0-key-lifetime security.ft-reassociation-deadline security.group-encryption security.group-key-update security.management-encryption security.management-protection security.owe-transition-interface security.sae-anti-clogging-threshold security.sae-max-failure-rate security.sae-pwe security.wps ssid station-roaming vlan-id",
+      "beacon-interval dtim-period hide-ssid hw-protection-mode labels max-clients mlo mode multicast-enhance qos-classifier security.authentication-types security.beacon-protection security.connect-group security.connect-priority security.dh-groups security.disable-pmkid security.eap-accounting security.eap-anonymous-identity security.eap-certificate-mode security.eap-methods security.eap-tls-certificate security.eap-username security.encryption security.ft security.ft-mobility-domain security.ft-nas-identifier security.ft-over-ds security.ft-preserve-vlanid security.ft-r0-key-lifetime security.ft-reassociation-deadline security.group-encryption security.group-key-update security.management-encryption security.management-protection security.multi-passphrase-group security.owe-transition-interface security.sae-anti-clogging-threshold security.sae-max-failure-rate security.sae-pwe security.wps ssid station-roaming vlan-id",
     values:
-      "beacon-interval comment dtim-period hw-protection-mode labels max-clients mode multicast-enhance qos-classifier security.authentication-types security.beacon-protection security.connect-group security.connect-priority security.dh-groups security.eap-certificate-mode security.eap-methods security.eap-tls-certificate security.encryption security.ft-mobility-domain security.ft-nas-identifier security.ft-r0-key-lifetime security.ft-reassociation-deadline security.group-encryption security.group-key-update security.management-encryption security.management-protection security.owe-transition-interface security.sae-anti-clogging-threshold security.sae-max-failure-rate security.sae-pwe security.wps ssid vlan-id",
+      "beacon-interval comment dtim-period hw-protection-mode labels max-clients mode multicast-enhance qos-classifier security.authentication-types security.beacon-protection security.connect-group security.connect-priority security.dh-groups security.eap-anonymous-identity security.eap-certificate-mode security.eap-methods security.eap-tls-certificate security.eap-username security.encryption security.ft-mobility-domain security.ft-nas-identifier security.ft-r0-key-lifetime security.ft-reassociation-deadline security.group-encryption security.group-key-update security.management-encryption security.management-protection security.multi-passphrase-group security.owe-transition-interface security.sae-anti-clogging-threshold security.sae-max-failure-rate security.sae-pwe security.wps ssid vlan-id",
     switches:
       "disabled hide-ssid mlo security.disable-pmkid security.eap-accounting security.ft security.ft-over-ds security.ft-preserve-vlanid station-roaming",
   },
@@ -488,7 +488,7 @@ export const rowSetFields: FieldMap = {
   "/certificate/scep-server/ra": {
     values:
       "ca-identity fingerprint-algorithm name ra-path ra-transaction-lifetime server-url template",
-    switches: "disabled",
+    switches: "disabled on-smart-card",
   },
   "/disk/btrfs/filesystem": {
     values: "default-subvolume label",
@@ -2607,11 +2607,7 @@ export const rowAddFields: FieldMap = {
     values: "ca-cert days-valid next-ca-cert path request-lifetime",
     switches: "disabled",
   },
-  "/certificate/scep-server/ra": {
-    values:
-      "ca-identity fingerprint-algorithm name ra-path ra-transaction-lifetime server-url template",
-    switches: "disabled",
-  },
+  "/certificate/scep-server/ra": rowSetFields["/certificate/scep-server/ra"]!,
   "/disk/btrfs/subvolume": {
     values: "fs mountpoint name parent",
     switches: "mount read-only",
