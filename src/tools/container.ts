@@ -7,6 +7,7 @@ import { memoryProbe, memoryReport } from "./_container-memory";
 import { routerOSVersion } from "../core/routeros-v6";
 import { terse, tersePrint } from "./_terse";
 import { z } from "zod";
+import { addSelectors } from "./_create-rule";
 import { Cmd, quoted, quoteValue } from "../core/routeros";
 import { interfaceName } from "../core/schema";
 import {
@@ -440,6 +441,7 @@ const deviceTools: ToolModule = [
     description:
       "Create a standalone virtual Ethernet interface (/interface veth add) with optional static container-side IP addresses and optional default gateways. Use add_bridge_port to attach it to an existing bridge.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       dhcp: z.boolean().optional(),
       mac_address: z.mac().optional(),
       container_mac_address: z.mac().optional(),
@@ -463,7 +465,15 @@ const deviceTools: ToolModule = [
       );
       if (count.trim() !== "0")
         throw new Error("Interface name already exists or uniqueness could not be verified.");
+      if (a.copy_from) {
+        const source = await containerRead(
+          new Cmd("/interface veth print count-only where").set(".id", a.copy_from).build(),
+          ctx,
+        );
+        if (source.trim() !== "1") throw new Error("Source VETH missing. Refresh the table.");
+      }
       const cmd = new Cmd("/interface veth add")
+        .opt("copy-from", a.copy_from)
         .set("name", a.name)
         .bool("dhcp", a.dhcp)
         .opt("mac-address", a.mac_address)

@@ -3,6 +3,11 @@
   "title": "create_bridge",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "hello_time": {
       "type": "string",
       "pattern": "^(?:[1-9]|10)s$",
@@ -148,7 +153,6 @@
       "type": "string"
     },
     "vlan_filtering": {
-      "default": false,
       "description": "Enable 802.1Q VLAN filtering on the bridge",
       "type": "boolean"
     },
@@ -158,7 +162,6 @@
       "description": "MSTP requires VLAN filtering. Reserved frame forwarding requires none."
     },
     "disabled": {
-      "default": false,
       "type": "boolean"
     },
     "mtu": {

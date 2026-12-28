@@ -379,6 +379,7 @@ function fixture(name: string) {
     delete input.pin;
     delete input.hide_pin_number;
   }
+  if (name === "add_bridge_vlan") input.vlan_ids = "10,20-30";
   if (name === "update_netwatch")
     return tool.handler({ host: "example.org", type: "icmp", packet_count: 5 } as never, ctx);
   if (name === "update_bgp_connection") {

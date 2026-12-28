@@ -1192,6 +1192,7 @@ test.each([
 
 test.each([
   ["/interface/bridge", { "dhcp-snooping-vlan-ids": "22-20" }],
+  ["/interface/bridge/vlan", { "vlan-ids": "30,40-4095" }],
   ["/interface/bridge", { "last-member-interval": "1s", "last-member-query-interval": "2s" }],
   ["/interface/bridge", { pvid: 4095 }],
   ["/interface/vlan", { "vlan-id": 0 }],

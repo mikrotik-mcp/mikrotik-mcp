@@ -3,6 +3,11 @@
   "title": "add_bridge_vlan",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "mvrp_forbidden": {
       "type": "string",
       "minLength": 1
@@ -13,7 +18,8 @@
     },
     "vlan_ids": {
       "type": "string",
-      "description": "VLAN ID(s), e.g. '100' or '100,200'"
+      "pattern": "^\\d{1,4}(?:-\\d{1,4})?(?:,\\d{1,4}(?:-\\d{1,4})?)*$",
+      "description": "VLAN IDs and ranges, e.g. 100,200-205"
     },
     "tagged": {
       "description": "Comma-separated tagged interfaces",

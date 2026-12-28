@@ -524,6 +524,62 @@ test.each([
   },
 );
 
+test.each([
+  ["create_vxlan_tunnel", { name: "vx", vni: 42 }, "port"],
+  ["create_macvlan_interface", { name: "mac", interface: "ether1" }, "mode"],
+  ["create_bonding_interface", { name: "bond", slaves: "ether1" }, "mode"],
+  ["create_lte_apn_profile", { name: "apn", apn: "example.test" }, "use-peer-dns"],
+  ["add_bridge_vlan", { bridge: "br", vlan_ids: "200,202-204" }, "tagged"],
+] as const)("%s copies without default overrides", async (tool, input, key) => {
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  expect(await run(tool, { ...input, copy_from: "*A" })).toContain("verified *F");
+  const write = command.mock.calls[1]?.[0];
+  expect(write).toContain("copy-from=*A]");
+  for (const field of [key, "disabled", "add-default-route"])
+    expect(write).not.toContain(` ${field}=`);
+});
+test("VXLAN lets RouterOS pick the port and preserves explicit legacy ports", async () => {
+  const args = { name: "vx", vni: 42 };
+  await run("create_vxlan_tunnel", args);
+  expect(command.mock.calls[0]?.[0]).not.toContain(" port=");
+  command.mockClear();
+  await run("create_vxlan_tunnel", { ...args, port: 8472 });
+  expect(command.mock.calls[0]?.[0]).toContain("port=8472");
+});
+test("copy checks inherited MSTP, routing, scripts and VETH source before creation", async () => {
+  const args = { name: "copy", copy_from: "*A", interface: "ether1" };
+  command.mockResolvedValueOnce("mstp").mockResolvedValueOnce("0");
+  expect(await run("create_bridge", { ...args, vlan_filtering: false })).toContain("MSTP");
+  expect(await run("create_vlan_interface", { ...args, vlan_id: 300 })).toContain(
+    "confirm_l3_offloading",
+  );
+  command.mockResolvedValueOnce("0");
+  expect(await run("create_vrrp_interface", args)).toContain("disabled=true");
+  command.mockResolvedValueOnce("0").mockResolvedValueOnce("0");
+  await expect(run("create_veth_interface", args)).rejects.toThrow("Source VETH");
+  expect(command.mock.calls.some(([s]) => s.includes(" add "))).toBe(false);
+});
+test("VLAN copies preserve the tag and ARP mode unless explicitly changed", async () => {
+  const args = { name: "copy", copy_from: "*A", interface: "ether1", vlan_id: 300 };
+  for (const options of [{}, { arp: "enabled", use_service_tag: false }]) {
+    command
+      .mockClear()
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("*F")
+      .mockResolvedValueOnce("1");
+    await run("create_vlan_interface", { ...args, ...options });
+    const write = command.mock.calls[2]?.[0];
+    expect(write).toContain("copy-from=*A]");
+    if (options.arp) expect(write).toContain("use-service-tag=no arp=enabled");
+    else expect(write).not.toMatch(/use-service-tag=| arp=/);
+  }
+});
+test("bridge membership validates individual VLAN IDs and both range ends", async () => {
+  for (const vlan_ids of ["0", "4095", "10,12-11", "2-4095", "1,,3"])
+    await expect(run("add_bridge_vlan", { bridge: "br", vlan_ids })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
 test("RIP timers are bounded whole seconds on create and update", async () => {
   const name = "lab";
   for (const settings of [

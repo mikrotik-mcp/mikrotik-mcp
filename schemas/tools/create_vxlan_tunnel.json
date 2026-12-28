@@ -3,6 +3,11 @@
   "title": "create_vxlan_tunnel",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "dont_fragment": {
       "type": "string",
       "enum": ["disabled", "enabled", "auto", "inherit"]
@@ -73,8 +78,7 @@
       "description": "VXLAN Network Identifier (VNI)"
     },
     "port": {
-      "default": 8472,
-      "description": "UDP port (default 8472)",
+      "description": "UDP port (RouterOS default 4789, inherited on copy)",
       "type": "integer",
       "minimum": 1,
       "maximum": 65535
@@ -128,7 +132,6 @@
       "type": "string"
     },
     "disabled": {
-      "default": false,
       "type": "boolean"
     }
   },

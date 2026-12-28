@@ -1,6 +1,7 @@
 /** Link Aggregation / Bonding — `/interface bonding`. */
 import { Arp } from "./_interface-options";
 import { z } from "zod";
+import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -41,6 +42,7 @@ export const bondingTools: ToolModule = [
       "Creates an Ethernet link-aggregation / bonding interface (`/interface bonding add`) — " +
       "supports 802.3ad (LACP), active-backup, balance-rr, balance-xor, broadcast, balance-tlb, and balance-alb.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       arp_timeout: z.string().trim().min(1).optional(),
       arp: Arp.optional(),
 
@@ -57,7 +59,9 @@ export const bondingTools: ToolModule = [
 
       name: interfaceName("Bonding interface name, e.g. 'bond-uplink'"),
       slaves: z.string().describe("Comma-separated member interfaces, e.g. 'sfp1,sfp2'"),
-      mode: BondingMode.default("802.3ad").describe("Bonding mode (default: 802.3ad / LACP)"),
+      mode: BondingMode.optional().describe(
+        "Defaults to 802.3ad for new bonds. Copies inherit the source mode.",
+      ),
       transmit_hash_policy: z
         .enum(["layer-2", "layer-2-and-3", "layer-3-and-4", "encap-2-and-3", "encap-3-and-4"])
         .optional()
@@ -69,20 +73,31 @@ export const bondingTools: ToolModule = [
       primary: z.string().optional().describe("Primary slave interface for active-backup mode"),
       mtu: mtuBytes().optional(),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
+      const mode = a.mode ?? (a.copy_from ? undefined : "802.3ad");
       if (
-        a.mode &&
-        a.mode !== "802.3ad" &&
+        mode !== "802.3ad" &&
         (a.esi || a.lacp_strict !== undefined || a.lacp_user_key !== undefined)
-      )
-        return "Error: ESI, lacp_strict and lacp_user_key require 802.3ad.";
-      ctx.info(`Creating bonding interface: name=${a.name}, slaves=${a.slaves}, mode=${a.mode}`);
+      ) {
+        const match = new Cmd("/interface bonding print count-only where")
+          .opt(".id", a.copy_from)
+          .raw("and mode=802.3ad");
+        if (
+          mode !== undefined ||
+          !a.copy_from ||
+          (await executeMikrotikCommand(match.build(), ctx)).trim() !== "1"
+        )
+          return "Error: ESI, lacp_strict and lacp_user_key require 802.3ad.";
+      }
+      ctx.info(
+        `Creating bonding interface: name=${a.name}, slaves=${a.slaves}, mode=${mode ?? "inherited"}`,
+      );
       const cmd = new Cmd("/interface bonding add")
         .set("name", a.name)
         .set("slaves", a.slaves)
-        .set("mode", a.mode)
+        .opt("mode", mode)
         .opt("transmit-hash-policy", a.transmit_hash_policy)
         .opt("arp-timeout", a.arp_timeout)
         .opt("arp", a.arp)
@@ -105,9 +120,9 @@ export const bondingTools: ToolModule = [
         .opt("forced-mac-address", a.forced_mac_address)
         .opt("mtu", a.mtu)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
+        .bool("disabled", a.disabled);
+      if (a.copy_from) return addVerifiedRow("/interface bonding", cmd, ctx, a);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to create bonding interface: ${result}`;
       const details = await executeMikrotikCommand(
         `/interface bonding print detail where name=${quoted(a.name)}`,

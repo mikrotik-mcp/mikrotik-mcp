@@ -1,6 +1,7 @@
 /** VRRP High Availability — `/interface vrrp`. */
 import { cliOptions } from "./_cli-options";
 import { z } from "zod";
+import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -30,16 +31,17 @@ export const vrrpTools: ToolModule = [
       "gateway high availability between MikroTik routers. Assign a matching `vrid` (1-255) on both routers " +
       "and higher `priority` on the primary.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       ...vrrpOptions.schema,
       name: interfaceName("VRRP interface name, e.g. 'vrrp-lan'"),
       interface: z.string().describe("Underlying parent interface, e.g. 'bridge' or 'ether1'"),
-      vrid: z.number().int().min(1).max(255).default(1).describe("Virtual Router ID (1-255)"),
+      vrid: z.number().int().min(1).max(255).optional().describe("Virtual Router ID (1-255)"),
       priority: z
         .number()
         .int()
         .min(1)
         .max(254)
-        .default(100)
+        .optional()
         .describe("Priority (higher becomes master)"),
       interval: z.string().optional().describe("Advertisement interval, e.g. '1s'"),
       preemption_mode: z
@@ -63,17 +65,26 @@ export const vrrpTools: ToolModule = [
       on_backup: z.string().optional().describe("Script to run when transitioning to backup"),
       on_fail: z.string().optional().describe("Script to run on VRRP failure"),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       if (a.group_authority !== undefined && a.group_master !== undefined)
         return "Error: Supply group_authority or its legacy alias, not both.";
-      ctx.info(`Creating VRRP interface: name=${a.name}, interface=${a.interface}, vrid=${a.vrid}`);
+      if (a.copy_from && !a.disabled) {
+        const check = new Cmd("/interface vrrp print count-only where")
+          .set(".id", a.copy_from)
+          .raw('and on-master="" and on-backup="" and on-fail=""');
+        if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+          return "Error: Could not exclude inherited VRRP hooks. Copy with disabled=true and review before enabling.";
+      }
+      ctx.info(
+        `Creating VRRP interface: name=${a.name}, interface=${a.interface}, vrid=${a.vrid ?? (a.copy_from ? "inherited" : 1)}`,
+      );
       const builder = new Cmd("/interface vrrp add")
         .set("name", a.name)
         .set("interface", a.interface)
-        .set("vrid", a.vrid)
-        .set("priority", a.priority)
+        .opt("vrid", a.vrid ?? (a.copy_from ? undefined : 1))
+        .opt("priority", a.priority ?? (a.copy_from ? undefined : 100))
         .opt("interval", a.interval)
         .bool("preemption-mode", a.preemption_mode)
         .opt("version", a.version)
@@ -87,9 +98,13 @@ export const vrrpTools: ToolModule = [
         .opt("on-backup", a.on_backup)
         .opt("on-fail", a.on_fail)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled);
-      const cmd = vrrpOptions.append(builder, a).build();
-      const result = await executeMikrotikCommand(cmd, ctx);
+        .bool("disabled", a.disabled);
+      const cmd = vrrpOptions.append(builder, a);
+      if (a.copy_from)
+        return addVerifiedRow("/interface vrrp", cmd, ctx, a).catch(
+          () => "Error: Copy unconfirmed. Check the table before retrying.",
+        );
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to create VRRP interface: ${result}`;
       const details = await executeMikrotikCommand(
         `/interface vrrp print detail where name=${quoted(a.name)}`,

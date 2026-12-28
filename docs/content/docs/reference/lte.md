@@ -76,6 +76,7 @@ Creates an LTE APN profile (`/interface lte apn add`) with APN name, authenticat
 
 | Parameter                 | Required | Definition                                                                                                                                                               |
 | ------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `copy_from`               | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`     |
 | `ipv6_interface`          | No       | `{"type":"string","minLength":1}`                                                                                                                                        |
 | `use_network_apn`         | No       | `{"type":"boolean"}`                                                                                                                                                     |
 | `passthrough_mac`         | No       | `{"anyOf":[{"type":"string","format":"mac","pattern":"^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$\|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"},{"type":"string","enum":["static","auto"]}]}` |
@@ -86,9 +87,9 @@ Creates an LTE APN profile (`/interface lte apn add`) with APN name, authenticat
 | `user`                    | No       | `{"type":"string"}`                                                                                                                                                      |
 | `password`                | No       | `{"type":"string"}`                                                                                                                                                      |
 | `ip_type`                 | No       | `{"type":"string","enum":["auto","ipv4","ipv6"]}`                                                                                                                        |
-| `add_default_route`       | No       | `{"default":true,"type":"boolean"}`                                                                                                                                      |
+| `add_default_route`       | No       | `{"type":"boolean"}`                                                                                                                                                     |
 | `default_route_distance`  | No       | `{"type":"integer","minimum":1,"maximum":255}`                                                                                                                           |
-| `use_peer_dns`            | No       | `{"default":true,"type":"boolean"}`                                                                                                                                      |
+| `use_peer_dns`            | No       | `{"type":"boolean"}`                                                                                                                                                     |
 | `passthrough_interface`   | No       | `{"type":"string"}`                                                                                                                                                      |
 | `comment`                 | No       | `{"type":"string"}`                                                                                                                                                      |
 

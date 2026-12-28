@@ -9,6 +9,7 @@
 import { writeInterface } from "./_checked-write";
 import { switchRouting } from "./_switch-update";
 import { z } from "zod";
+import { addSelectors } from "./_create-rule";
 import { interfaceName, mtuBytes, unsetProperties } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -30,6 +31,7 @@ export const vlanTools: ToolModule = [
       " Returns the created interface's full detail including its name, which is the identifier accepted by `get_vlan_interface`, `update_vlan_interface`, and `remove_vlan_interface`." +
       " ARP modes include enabled (default), disabled, proxy-arp, local-proxy-arp and reply-only.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       arp_accept: z.boolean().optional(),
 
       ...switchRouting,
@@ -39,14 +41,14 @@ export const vlanTools: ToolModule = [
       vlan_id: z.number().int().min(1).max(4094).describe("802.1Q VLAN ID (1-4094)"),
       interface: z.string().describe("Parent interface, e.g. 'ether1' or 'bridge'"),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
       mtu: mtuBytes().optional(),
       forced_mac_address: z
         .string()
         .optional()
         .describe("RouterOS 7.25+ forced VLAN interface MAC address"),
-      use_service_tag: z.boolean().default(false).describe("Use 802.1ad service tag (QinQ)"),
-      arp: ArpMode.default("enabled"),
+      use_service_tag: z.boolean().optional().describe("Use 802.1ad service tag (QinQ)"),
+      arp: ArpMode.optional(),
       arp_timeout: z.string().optional(),
       loop_protect: LoopProtect.optional().describe("Loop protection: default, on, off"),
       loop_protect_disable_time: z
@@ -67,20 +69,18 @@ export const vlanTools: ToolModule = [
         .set("vlan-id", a.vlan_id)
         .set("interface", a.interface)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
+        .bool("disabled", a.disabled)
         .bool("mvrp", a.mvrp)
         .bool("l3-hw-offloading", a.l3_hw_offloading)
         .opt("mtu", a.mtu)
         .opt("forced-mac-address", a.forced_mac_address)
-        .flag("use-service-tag", a.use_service_tag)
-        .raw(a.arp !== "enabled" ? `arp=${a.arp}` : null)
+        .bool("use-service-tag", a.use_service_tag)
+        .opt("arp", a.arp)
         .bool("arp-accept", a.arp_accept)
         .opt("arp-timeout", a.arp_timeout)
         .opt("loop-protect", a.loop_protect)
         .opt("loop-protect-disable-time", a.loop_protect_disable_time)
-        .opt("loop-protect-send-interval", a.loop_protect_send_interval)
-        .build();
-
+        .opt("loop-protect-send-interval", a.loop_protect_send_interval);
       const result = await writeInterface("/interface/vlan", "add", a, cmd, ctx);
       if (result.startsWith("Error:")) return result;
       if (looksLikeError(result)) return `Failed to create VLAN interface: ${result}`;

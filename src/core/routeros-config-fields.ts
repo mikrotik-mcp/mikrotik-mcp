@@ -2467,6 +2467,41 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & Pick<Editor
       values:
         "address comment copy-from disabled expire-interval group port preference refresh-interval retry-interval vrf",
     },
+    "/interface/bonding": {
+      values:
+        "arp arp-interval arp-ip-targets arp-timeout comment copy-from disabled down-delay esi forced-mac-address lacp-mode lacp-rate lacp-strict lacp-system-id lacp-system-priority lacp-user-key link-monitoring mii-interval min-links mlag-id mode mtu name primary slaves transmit-hash-policy up-delay",
+    },
+    "/interface/bridge": {
+      values:
+        "admin-mac ageing-time arp arp-inspection arp-timeout auto-mac comment copy-from dhcp-agent-circuit-id dhcp-agent-remote-id dhcp-snooping dhcp-snooping-option82-policy dhcp-snooping-vlan-ids dhcpv6-agent-circuit-id dhcpv6-agent-remote-id dhcpv6-snooping disabled ether-type fast-forward forward-delay forward-reserved-addresses frame-types igmp-snooping igmp-version ingress-filtering ip-source-guard last-member-interval last-member-query-count last-member-query-interval max-hops max-learned-entries max-message-age membership-interval mlag-heartbeat mlag-init-delay mlag-lacp-fallback mlag-peer-port mlag-priority mld-version mtu multicast-querier multicast-router mvrp name port-cost-mode priority protocol-mode pvid querier-interval querier-uses-bridge-address query-interval query-response-interval ra-guard region-name region-revision startup-query-count startup-query-interval transmit-hold-count vlan-filtering",
+    },
+    "/interface/bridge/vlan": {
+      values: "bridge comment copy-from disabled mvrp-forbidden tagged untagged vlan-ids",
+    },
+    "/interface/lte/apn": {
+      values:
+        "add-default-route apn authentication comment copy-from default-route-distance ip-type ipv6-interface name passthrough-interface passthrough-mac passthrough-subnet-size password use-network-apn use-peer-dns user",
+    },
+    "/interface/macvlan": {
+      values:
+        "arp arp-accept arp-timeout comment copy-from disabled interface loop-protect loop-protect-disable-time loop-protect-send-interval mac-address mode mtu name",
+    },
+    "/interface/veth": {
+      values:
+        "address comment container-mac-address copy-from dhcp disabled gateway gateway6 mac-address name",
+    },
+    "/interface/vlan": {
+      values:
+        "arp arp-accept arp-timeout comment copy-from disabled forced-mac-address interface loop-protect loop-protect-disable-time loop-protect-send-interval mtu mvrp name use-service-tag vlan-id",
+    },
+    "/interface/vrrp": {
+      values:
+        "arp arp-timeout authentication comment connection-tracking-mode connection-tracking-port copy-from disabled group-authority group-master interface interval name on-backup on-fail on-master password preemption-mode priority remote-address sync-connection-tracking v3-checksum-as-v2 v3-protocol version vrid",
+    },
+    "/interface/vxlan": {
+      values:
+        "allow-fast-path arp arp-accept arp-timeout bridge bridge-pvid checksum comment copy-from disabled dont-fragment group hw interface learning local-address loop-protect loop-protect-disable-time loop-protect-send-interval mac-address max-fdb-size mtu name port rem-csum ttl vni vtep-vrf vteps-ip-version",
+    },
     "/ip/pool": { values: "comment copy-from name next-pool ranges" },
     "/ipv6/pool": { values: "address-lists comment copy-from from-pool name prefix prefix-length" },
     "/ipv6/nd/prefix": {
@@ -2486,10 +2521,6 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & Pick<Editor
     "/interface/ethernet/switch/rule": {
       values:
         "comment copy-to-cpu cpu-high-priority disabled dscp dst-address dst-address6 dst-mac-address dst-port flow-label keep-qos-fields mac-protocol mirror new-dst-ports new-qos-profile new-vlan-id new-vlan-priority new-vrf place-before ports protocol rate redirect-to-cpu src-address src-address6 src-mac-address src-port switch traffic-class vlan-header vlan-id vlan-priority",
-    },
-    "/interface/veth": {
-      values:
-        "address comment container-mac-address dhcp disabled gateway gateway6 mac-address name",
     },
     "/ip/dns/static": {
       values:

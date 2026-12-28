@@ -1,3 +1,4 @@
+import { addVerifiedRow } from "./_create-rule";
 import { routingChangeError } from "./_switch-update";
 import type { ToolContext } from "../core/context";
 import { Cmd, looksLikeError, yesno, quoted } from "../core/routeros";
@@ -22,26 +23,40 @@ export async function writeInterface(
   input: {
     name: string;
     new_name?: string;
+    copy_from?: string;
     unset?: string[];
     hello_time?: string;
     l3_hw_offloading?: boolean;
     confirm_l3_offloading?: boolean;
   },
-  command: string,
+  command: string | Cmd,
   ctx: ToolContext,
 ) {
   const key = menu === "/interface/bridge" ? "hello-time" : "l3-hw-offloading";
   if (menu === "/interface/vlan") {
     const error = routingChangeError(input);
     if (error) return error;
+    if (input.copy_from && input.l3_hw_offloading === undefined && !input.confirm_l3_offloading) {
+      const check = new Cmd("/interface vlan print count-only where")
+        .set(".id", input.copy_from)
+        .raw("and l3-hw-offloading=yes");
+      if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "0")
+        return "Error: Review inherited hardware routing and set confirm_l3_offloading=true.";
+    }
   } else if (input.unset?.some((k) => k.replaceAll("_", "-") === key))
     return `Error: Set ${key} explicitly instead of unsetting it.`;
   const value = menu === "/interface/bridge" ? input.hello_time : input.l3_hw_offloading;
-  if (value === undefined) return executeMikrotikCommand(command, ctx);
+  const write = () =>
+    typeof command === "string"
+      ? executeMikrotikCommand(command, ctx)
+      : input.copy_from
+        ? addVerifiedRow(menu.replace("/interface/", "/interface "), command, ctx, input)
+        : executeMikrotikCommand(command.build(), ctx);
+  if (value === undefined) return write();
   const args = await inspectArguments(`${menu}/${operation}`, ctx).catch(() => undefined);
   if (!args?.has(key)) return `Error: ${key} unavailable for ${operation}. No change sent.`;
-  const result = await executeMikrotikCommand(command, ctx);
-  if (looksLikeError(result)) return result;
+  const result = await write();
+  if (result.startsWith("Error:") || looksLikeError(result)) return result;
   const count = new Cmd(
     `${menu === "/interface/bridge" ? "/interface bridge" : "/interface vlan"} print count-only where`,
   )

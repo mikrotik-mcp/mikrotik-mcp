@@ -3,6 +3,11 @@
   "title": "create_bonding_interface",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "arp_timeout": {
       "type": "string",
       "minLength": 1
@@ -76,8 +81,7 @@
       "description": "Comma-separated member interfaces, e.g. 'sfp1,sfp2'"
     },
     "mode": {
-      "default": "802.3ad",
-      "description": "Bonding mode (default: 802.3ad / LACP)",
+      "description": "Defaults to 802.3ad for new bonds. Copies inherit the source mode.",
       "type": "string",
       "enum": [
         "802.3ad",
@@ -125,7 +129,6 @@
       "type": "string"
     },
     "disabled": {
-      "default": false,
       "type": "boolean"
     }
   },

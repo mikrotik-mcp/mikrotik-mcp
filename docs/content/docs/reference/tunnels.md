@@ -268,38 +268,39 @@ Permanently deletes an EoIP tunnel interface by name (`/interface eoip remove [f
 
 **Create VXLAN Tunnel Interface** · Risk: **write**
 
-Creates a VXLAN (Virtual Extensible LAN) L2 overlay interface (`/interface vxlan`). Use to build scalable L2 overlays across L3 networks — the VNI (VXLAN Network Identifier) scopes the broadcast domain, suited for multi-tenant or data-centre scenarios. VXLAN is an open standard and works with non-MikroTik peers; for MikroTik-proprietary L2 tunnels use create_eoip_tunnel; for L3-only encapsulation use create_gre_tunnel or create_ipip_tunnel. UDP port defaults to 8472; VNI must match on all participating VTEPs. Returns the created interface detail including name, VNI, port, and run-time status.
+Creates a VXLAN (Virtual Extensible LAN) L2 overlay interface (`/interface vxlan`). Use to build scalable L2 overlays across L3 networks — the VNI (VXLAN Network Identifier) scopes the broadcast domain, suited for multi-tenant or data-centre scenarios. VXLAN is an open standard and works with non-MikroTik peers; for MikroTik-proprietary L2 tunnels use create_eoip_tunnel; for L3-only encapsulation use create_gre_tunnel or create_ipip_tunnel. RouterOS defaults to UDP port 4789. VNI must match on all participating VTEPs. Returns the created interface detail including name, VNI, port, and run-time status.
 
-| Parameter                    | Required | Definition                                                                                                                                      |
-| ---------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dont_fragment`              | No       | `{"type":"string","enum":["disabled","enabled","auto","inherit"]}`                                                                              |
-| `vtep_vrf`                   | No       | `{"type":"string","minLength":1}`                                                                                                               |
-| `ttl`                        | No       | `{"anyOf":[{"type":"string","const":"auto"},{"type":"integer","minimum":1,"maximum":255}]}`                                                     |
-| `learning`                   | No       | `{"type":"boolean"}`                                                                                                                            |
-| `checksum`                   | No       | `{"type":"boolean"}`                                                                                                                            |
-| `rem_csum`                   | No       | `{"type":"string","enum":["none","rx","tx","both"]}`                                                                                            |
-| `hw`                         | No       | `{"type":"boolean"}`                                                                                                                            |
-| `bridge`                     | No       | `{"type":"string","minLength":1}`                                                                                                               |
-| `bridge_pvid`                | No       | `{"type":"integer","minimum":1,"maximum":4094}`                                                                                                 |
-| `arp_accept`                 | No       | `{"type":"boolean"}`                                                                                                                            |
-| `loop_protect`               | No       | `{"type":"string","enum":["default","off","on"]}`                                                                                               |
-| `loop_protect_send_interval` | No       | `{"type":"string","minLength":1}`                                                                                                               |
-| `loop_protect_disable_time`  | No       | `{"type":"string","minLength":1}`                                                                                                               |
-| `name`                       | Yes      | Name for the new VXLAN interface, e.g. 'vxlan1' `{"type":"string","pattern":"^\\S+$"}`                                                          |
-| `vni`                        | Yes      | VXLAN Network Identifier (VNI) `{"type":"integer","minimum":1,"maximum":16777215}`                                                              |
-| `port`                       | No       | UDP port (default 8472) `{"default":8472,"type":"integer","minimum":1,"maximum":65535}`                                                         |
-| `local_address`              | No       | Local source IP address `{"type":"string"}`                                                                                                     |
-| `interface`                  | No       | Source interface `{"type":"string"}`                                                                                                            |
-| `group`                      | No       | Multicast group address for broadcast/unknown-unicast flooding `{"type":"string"}`                                                              |
-| `vteps_ip_version`           | No       | IP version used for VTEP addressing `{"type":"string","enum":["ipv4","ipv6"]}`                                                                  |
-| `mac_address`                | No       | MAC address of the VXLAN interface `{"type":"string"}`                                                                                          |
-| `arp`                        | No       | Address Resolution Protocol mode for the interface `{"type":"string","enum":["disabled","enabled","local-proxy-arp","proxy-arp","reply-only"]}` |
-| `arp_timeout`                | No       | ARP entry timeout, e.g. '30s' or 'auto' `{"type":"string"}`                                                                                     |
-| `max_fdb_size`               | No       | Maximum forwarding database (FDB) size `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                              |
-| `allow_fast_path`            | No       | Allow FastPath processing for this interface `{"type":"boolean"}`                                                                               |
-| `mtu`                        | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                                               |
-| `comment`                    | No       | `{"type":"string"}`                                                                                                                             |
-| `disabled`                   | No       | `{"default":false,"type":"boolean"}`                                                                                                            |
+| Parameter                    | Required | Definition                                                                                                                                                           |
+| ---------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`                  | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `dont_fragment`              | No       | `{"type":"string","enum":["disabled","enabled","auto","inherit"]}`                                                                                                   |
+| `vtep_vrf`                   | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
+| `ttl`                        | No       | `{"anyOf":[{"type":"string","const":"auto"},{"type":"integer","minimum":1,"maximum":255}]}`                                                                          |
+| `learning`                   | No       | `{"type":"boolean"}`                                                                                                                                                 |
+| `checksum`                   | No       | `{"type":"boolean"}`                                                                                                                                                 |
+| `rem_csum`                   | No       | `{"type":"string","enum":["none","rx","tx","both"]}`                                                                                                                 |
+| `hw`                         | No       | `{"type":"boolean"}`                                                                                                                                                 |
+| `bridge`                     | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
+| `bridge_pvid`                | No       | `{"type":"integer","minimum":1,"maximum":4094}`                                                                                                                      |
+| `arp_accept`                 | No       | `{"type":"boolean"}`                                                                                                                                                 |
+| `loop_protect`               | No       | `{"type":"string","enum":["default","off","on"]}`                                                                                                                    |
+| `loop_protect_send_interval` | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
+| `loop_protect_disable_time`  | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
+| `name`                       | Yes      | Name for the new VXLAN interface, e.g. 'vxlan1' `{"type":"string","pattern":"^\\S+$"}`                                                                               |
+| `vni`                        | Yes      | VXLAN Network Identifier (VNI) `{"type":"integer","minimum":1,"maximum":16777215}`                                                                                   |
+| `port`                       | No       | UDP port (RouterOS default 4789, inherited on copy) `{"type":"integer","minimum":1,"maximum":65535}`                                                                 |
+| `local_address`              | No       | Local source IP address `{"type":"string"}`                                                                                                                          |
+| `interface`                  | No       | Source interface `{"type":"string"}`                                                                                                                                 |
+| `group`                      | No       | Multicast group address for broadcast/unknown-unicast flooding `{"type":"string"}`                                                                                   |
+| `vteps_ip_version`           | No       | IP version used for VTEP addressing `{"type":"string","enum":["ipv4","ipv6"]}`                                                                                       |
+| `mac_address`                | No       | MAC address of the VXLAN interface `{"type":"string"}`                                                                                                               |
+| `arp`                        | No       | Address Resolution Protocol mode for the interface `{"type":"string","enum":["disabled","enabled","local-proxy-arp","proxy-arp","reply-only"]}`                      |
+| `arp_timeout`                | No       | ARP entry timeout, e.g. '30s' or 'auto' `{"type":"string"}`                                                                                                          |
+| `max_fdb_size`               | No       | Maximum forwarding database (FDB) size `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                                                   |
+| `allow_fast_path`            | No       | Allow FastPath processing for this interface `{"type":"boolean"}`                                                                                                    |
+| `mtu`                        | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                                                                    |
+| `comment`                    | No       | `{"type":"string"}`                                                                                                                                                  |
+| `disabled`                   | No       | `{"type":"boolean"}`                                                                                                                                                 |
 
 ## list_vxlan_tunnels
 

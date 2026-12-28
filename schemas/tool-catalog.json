@@ -14001,6 +14001,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "arp_accept": {
             "type": "boolean"
           },
@@ -14034,7 +14039,6 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           },
           "mtu": {
@@ -14047,12 +14051,10 @@
             "type": "string"
           },
           "use_service_tag": {
-            "default": false,
             "description": "Use 802.1ad service tag (QinQ)",
             "type": "boolean"
           },
           "arp": {
-            "default": "enabled",
             "type": "string",
             "enum": ["enabled", "disabled", "proxy-arp", "reply-only", "local-proxy-arp"]
           },
@@ -14425,6 +14427,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "arp_timeout": {
             "type": "string",
             "minLength": 1
@@ -14498,8 +14505,7 @@
             "description": "Comma-separated member interfaces, e.g. 'sfp1,sfp2'"
           },
           "mode": {
-            "default": "802.3ad",
-            "description": "Bonding mode (default: 802.3ad / LACP)",
+            "description": "Defaults to 802.3ad for new bonds. Copies inherit the source mode.",
             "type": "string",
             "enum": [
               "802.3ad",
@@ -14547,7 +14553,6 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
         },
@@ -14776,6 +14781,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "arp": {
             "type": "string",
             "enum": ["disabled", "enabled", "local-proxy-arp", "proxy-arp", "reply-only"]
@@ -14812,14 +14822,12 @@
             "description": "Underlying parent interface, e.g. 'bridge' or 'ether1'"
           },
           "vrid": {
-            "default": 1,
             "description": "Virtual Router ID (1-255)",
             "type": "integer",
             "minimum": 1,
             "maximum": 255
           },
           "priority": {
-            "default": 100,
             "description": "Priority (higher becomes master)",
             "type": "integer",
             "minimum": 1,
@@ -14878,7 +14886,6 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
         },
@@ -15064,6 +15071,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "arp_accept": {
             "type": "boolean"
           },
@@ -15097,8 +15109,7 @@
             "description": "Parent physical or bridge interface"
           },
           "mode": {
-            "default": "private",
-            "description": "MACVLAN mode: private or bridge",
+            "description": "New interfaces use private for isolation. RouterOS defaults to bridge. Copies inherit the source mode.",
             "type": "string",
             "enum": ["bridge", "private"]
           },
@@ -15115,7 +15126,6 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
         },
@@ -15444,6 +15454,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "ipv6_interface": {
             "type": "string",
             "minLength": 1
@@ -15500,7 +15515,6 @@
             "enum": ["auto", "ipv4", "ipv6"]
           },
           "add_default_route": {
-            "default": true,
             "type": "boolean"
           },
           "default_route_distance": {
@@ -15509,7 +15523,6 @@
             "maximum": 255
           },
           "use_peer_dns": {
-            "default": true,
             "type": "boolean"
           },
           "passthrough_interface": {
@@ -15984,6 +15997,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "hello_time": {
             "type": "string",
             "pattern": "^(?:[1-9]|10)s$",
@@ -16129,7 +16147,6 @@
             "type": "string"
           },
           "vlan_filtering": {
-            "default": false,
             "description": "Enable 802.1Q VLAN filtering on the bridge",
             "type": "boolean"
           },
@@ -16139,7 +16156,6 @@
             "description": "MSTP requires VLAN filtering. Reserved frame forwarding requires none."
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           },
           "mtu": {
@@ -16882,11 +16898,16 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Adds a VLAN membership entry to a bridge's 802.1Q VLAN table (`/interface bridge vlan add`). Use to define which ports carry a specific VLAN as tagged (trunk) or untagged (access). Entries can be staged BEFORE enabling filtering; filtering enforces membership and should be enabled LAST after management is protected. For routed VLANs verify tagged bridge/CPU membership. Use one VLAN ID per entry containing access ports and align their PVID/admission; read get_vlan_segmentation_guide first. `vlan_ids` accepts a single ID (e.g. '100') or comma-separated list (e.g. '100,200'); `tagged` and `untagged` accept comma-separated interface names. For standalone 802.1Q VLAN sub-interfaces use `create_vlan_interface`; for listing existing VLAN table entries use `list_bridge_vlans`; for setting per-port native VLAN use the `pvid` parameter in `add_bridge_port`.",
+      "description": "Adds a VLAN membership entry to a bridge's 802.1Q VLAN table (`/interface bridge vlan add`). Use to define which ports carry a specific VLAN as tagged (trunk) or untagged (access). Entries can be staged BEFORE enabling filtering; filtering enforces membership and should be enabled LAST after management is protected. For routed VLANs verify tagged bridge/CPU membership. Use one VLAN ID per entry containing access ports and align their PVID/admission; read get_vlan_segmentation_guide first. `vlan_ids` accepts a single ID (e.g. '100') or comma-separated list with ranges (e.g. '100,200-205'); `tagged` and `untagged` accept comma-separated interface names. For standalone 802.1Q VLAN sub-interfaces use `create_vlan_interface`; for listing existing VLAN table entries use `list_bridge_vlans`; for setting per-port native VLAN use the `pvid` parameter in `add_bridge_port`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "mvrp_forbidden": {
             "type": "string",
             "minLength": 1
@@ -16897,7 +16918,8 @@
           },
           "vlan_ids": {
             "type": "string",
-            "description": "VLAN ID(s), e.g. '100' or '100,200'"
+            "pattern": "^\\d{1,4}(?:-\\d{1,4})?(?:,\\d{1,4}(?:-\\d{1,4})?)*$",
+            "description": "VLAN IDs and ranges, e.g. 100,200-205"
           },
           "tagged": {
             "description": "Comma-separated tagged interfaces",
@@ -55249,11 +55271,16 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates a VXLAN (Virtual Extensible LAN) L2 overlay interface (`/interface vxlan`). Use to build scalable L2 overlays across L3 networks — the VNI (VXLAN Network Identifier) scopes the broadcast domain, suited for multi-tenant or data-centre scenarios. VXLAN is an open standard and works with non-MikroTik peers; for MikroTik-proprietary L2 tunnels use create_eoip_tunnel; for L3-only encapsulation use create_gre_tunnel or create_ipip_tunnel. UDP port defaults to 8472; VNI must match on all participating VTEPs. Returns the created interface detail including name, VNI, port, and run-time status.",
+      "description": "Creates a VXLAN (Virtual Extensible LAN) L2 overlay interface (`/interface vxlan`). Use to build scalable L2 overlays across L3 networks — the VNI (VXLAN Network Identifier) scopes the broadcast domain, suited for multi-tenant or data-centre scenarios. VXLAN is an open standard and works with non-MikroTik peers; for MikroTik-proprietary L2 tunnels use create_eoip_tunnel; for L3-only encapsulation use create_gre_tunnel or create_ipip_tunnel. RouterOS defaults to UDP port 4789. VNI must match on all participating VTEPs. Returns the created interface detail including name, VNI, port, and run-time status.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "dont_fragment": {
             "type": "string",
             "enum": ["disabled", "enabled", "auto", "inherit"]
@@ -55324,8 +55351,7 @@
             "description": "VXLAN Network Identifier (VNI)"
           },
           "port": {
-            "default": 8472,
-            "description": "UDP port (default 8472)",
+            "description": "UDP port (RouterOS default 4789, inherited on copy)",
             "type": "integer",
             "minimum": 1,
             "maximum": 65535
@@ -55379,7 +55405,6 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
         },
@@ -71859,6 +71884,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "dhcp": {
             "type": "boolean"
           },

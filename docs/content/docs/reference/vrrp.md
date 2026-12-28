@@ -18,6 +18,7 @@ Creates a Virtual Router Redundancy Protocol interface (`/interface vrrp add`) f
 
 | Parameter                  | Required | Definition                                                                                                                                                                   |
 | -------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`                | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`         |
 | `arp`                      | No       | `{"type":"string","enum":["disabled","enabled","local-proxy-arp","proxy-arp","reply-only"]}`                                                                                 |
 | `arp_timeout`              | No       | `{"type":"string","minLength":1}`                                                                                                                                            |
 | `v3_checksum_as_v2`        | No       | IPv4 VRRPv3 checksum compatibility. `{"type":"boolean"}`                                                                                                                     |
@@ -26,8 +27,8 @@ Creates a Virtual Router Redundancy Protocol interface (`/interface vrrp add`) f
 | `connection_tracking_port` | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                             |
 | `name`                     | Yes      | VRRP interface name, e.g. 'vrrp-lan' `{"type":"string","pattern":"^\\S+$"}`                                                                                                  |
 | `interface`                | Yes      | Underlying parent interface, e.g. 'bridge' or 'ether1' `{"type":"string"}`                                                                                                   |
-| `vrid`                     | No       | Virtual Router ID (1-255) `{"default":1,"type":"integer","minimum":1,"maximum":255}`                                                                                         |
-| `priority`                 | No       | Priority (higher becomes master) `{"default":100,"type":"integer","minimum":1,"maximum":254}`                                                                                |
+| `vrid`                     | No       | Virtual Router ID (1-255) `{"type":"integer","minimum":1,"maximum":255}`                                                                                                     |
+| `priority`                 | No       | Priority (higher becomes master) `{"type":"integer","minimum":1,"maximum":254}`                                                                                              |
 | `interval`                 | No       | Advertisement interval, e.g. '1s' `{"type":"string"}`                                                                                                                        |
 | `preemption_mode`          | No       | Allow higher-priority router to preempt master `{"type":"boolean"}`                                                                                                          |
 | `version`                  | No       | VRRP protocol version: '2' or '3' `{"type":"string","enum":["2","3"]}`                                                                                                       |
@@ -41,7 +42,7 @@ Creates a Virtual Router Redundancy Protocol interface (`/interface vrrp add`) f
 | `on_backup`                | No       | Script to run when transitioning to backup `{"type":"string"}`                                                                                                               |
 | `on_fail`                  | No       | Script to run on VRRP failure `{"type":"string"}`                                                                                                                            |
 | `comment`                  | No       | `{"type":"string"}`                                                                                                                                                          |
-| `disabled`                 | No       | `{"default":false,"type":"boolean"}`                                                                                                                                         |
+| `disabled`                 | No       | `{"type":"boolean"}`                                                                                                                                                         |
 
 ## list_vrrp_interfaces
 

@@ -52,7 +52,7 @@ const PortEdge = z.enum(["auto", "no", "yes", "no-discover", "yes-discover"]);
 const PortPointToPoint = z.enum(["auto", "yes", "no"]);
 const MulticastRouter = z.enum(["disabled", "permanent", "temporary-query"]);
 
-export const snoopingVlans = z
+export const vlanRanges = z
   .string()
   .regex(/^\d{1,4}(?:-\d{1,4})?(?:,\d{1,4}(?:-\d{1,4})?)*$/)
   .refine(
@@ -111,6 +111,7 @@ export const bridgeTools: ToolModule = [
       "for standalone 802.1Q VLAN sub-interfaces use `create_vlan_interface`. " +
       "Returns the created bridge's full detail including its `.id`.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       ...bridgeOptions.schema,
       ra_guard: z.boolean().optional(),
       dhcpv6_snooping: z.boolean().optional(),
@@ -128,12 +129,9 @@ export const bridgeTools: ToolModule = [
 
       name: interfaceName("Name for the new bridge, e.g. 'bridge1'"),
       comment: z.string().optional(),
-      vlan_filtering: z
-        .boolean()
-        .default(false)
-        .describe("Enable 802.1Q VLAN filtering on the bridge"),
+      vlan_filtering: z.boolean().optional().describe("Enable 802.1Q VLAN filtering on the bridge"),
       protocol_mode: ProtocolMode.optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
       mtu: mtuBytes().optional(),
       ageing_time: z.string().optional().describe("Host table entry timeout, e.g. '5m'"),
       arp: ArpMode.optional().describe("ARP resolution mode"),
@@ -163,7 +161,7 @@ export const bridgeTools: ToolModule = [
         .optional()
         .describe("Default ingress VLAN filtering for ports"),
       dhcp_snooping_option82_policy: z.enum(["drop", "keep", "replace"]).optional(),
-      dhcp_snooping_vlan_ids: snoopingVlans.optional(),
+      dhcp_snooping_vlan_ids: vlanRanges.optional(),
       dhcp_snooping: z.boolean().optional().describe("Enable DHCP snooping"),
       arp_inspection: z
         .boolean()
@@ -201,11 +199,33 @@ export const bridgeTools: ToolModule = [
         .describe("STP transmit hold count"),
     },
     async handler(a, ctx) {
-      const problem = bridgeModeError(
-        a.protocol_mode,
-        a.vlan_filtering,
-        a.forward_reserved_addresses,
-      );
+      let mode = a.protocol_mode;
+      let filtering = a.vlan_filtering;
+      if (a.copy_from) {
+        const source = new Cmd("/interface bridge get").set("number", a.copy_from).build();
+        if (mode === undefined && (filtering === false || a.forward_reserved_addresses)) {
+          const read = ProtocolMode.safeParse(
+            (await executeMikrotikCommand(`:put [${source} value-name=protocol-mode]`, ctx)).trim(),
+          );
+          if (!read.success) return "Error: Source protocol mode unconfirmed.";
+          mode = read.data;
+        }
+        if (mode === "mstp" && filtering === undefined)
+          filtering =
+            (
+              await executeMikrotikCommand(`:put [${source} value-name=vlan-filtering]`, ctx)
+            ).trim() === "true";
+        if (!a.confirm_security_disruption) {
+          const check = new Cmd("/interface bridge print count-only where")
+            .set(".id", a.copy_from)
+            .raw(
+              "and (arp-inspection=yes or ip-source-guard=yes or ra-guard=yes or dhcpv6-snooping=yes)",
+            );
+          if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "0")
+            return "Error: Check inherited bridge protections and set confirm_security_disruption=true before copying.";
+        }
+      }
+      const problem = bridgeModeError(mode, filtering, a.forward_reserved_addresses);
       if (problem) return problem;
       if (
         (a.arp_inspection || a.ip_source_guard || a.ra_guard || a.dhcpv6_snooping) &&
@@ -216,7 +236,7 @@ export const bridgeTools: ToolModule = [
       const builder = new Cmd("/interface bridge add")
         .set("name", a.name)
         .opt("comment", a.comment)
-        .flag("vlan-filtering", a.vlan_filtering)
+        .bool("vlan-filtering", a.vlan_filtering)
         .opt("protocol-mode", a.protocol_mode)
         .opt("mtu", a.mtu)
         .opt("ageing-time", a.ageing_time)
@@ -255,12 +275,11 @@ export const bridgeTools: ToolModule = [
         .opt("forward-delay", a.forward_delay)
         .opt("max-message-age", a.max_message_age)
         .opt("transmit-hold-count", a.transmit_hold_count)
-        .flag("disabled", a.disabled);
+        .bool("disabled", a.disabled);
       const options = await bridgeInputs(a, ctx.device);
       if (!options)
         return "Error: Supply last_member_query_interval or its legacy alias, not both.";
-      const cmd = bridgeOptions.append(builder, options).build();
-
+      const cmd = bridgeOptions.append(builder, options);
       const result = await writeInterface("/interface/bridge", "add", a, cmd, ctx);
       if (result.startsWith("Error:")) return result;
       if (looksLikeError(result)) return `Failed to create bridge: ${result}`;
@@ -390,7 +409,7 @@ export const bridgeTools: ToolModule = [
         .optional()
         .describe("Default ingress VLAN filtering for ports"),
       dhcp_snooping_option82_policy: z.enum(["drop", "keep", "replace"]).optional(),
-      dhcp_snooping_vlan_ids: snoopingVlans.optional(),
+      dhcp_snooping_vlan_ids: vlanRanges.optional(),
       dhcp_snooping: z.boolean().optional().describe("Enable DHCP snooping"),
       arp_inspection: z
         .boolean()
@@ -764,16 +783,17 @@ export const bridgeTools: ToolModule = [
       "Use to define which ports carry a specific VLAN as tagged (trunk) or untagged (access). " +
       "Entries can be staged BEFORE enabling filtering; filtering enforces membership and should be enabled LAST after management is protected. " +
       "For routed VLANs verify tagged bridge/CPU membership. Use one VLAN ID per entry containing access ports and align their PVID/admission; read get_vlan_segmentation_guide first. " +
-      "`vlan_ids` accepts a single ID (e.g. '100') or comma-separated list (e.g. '100,200'); " +
+      "`vlan_ids` accepts a single ID (e.g. '100') or comma-separated list with ranges (e.g. '100,200-205'); " +
       "`tagged` and `untagged` accept comma-separated interface names. " +
       "For standalone 802.1Q VLAN sub-interfaces use `create_vlan_interface`; " +
       "for listing existing VLAN table entries use `list_bridge_vlans`; " +
       "for setting per-port native VLAN use the `pvid` parameter in `add_bridge_port`.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       mvrp_forbidden: z.string().trim().min(1).optional(),
 
       bridge: z.string().describe("Bridge to add the VLAN entry to"),
-      vlan_ids: z.string().describe("VLAN ID(s), e.g. '100' or '100,200'"),
+      vlan_ids: vlanRanges.describe("VLAN IDs and ranges, e.g. 100,200-205"),
       tagged: z.string().optional().describe("Comma-separated tagged interfaces"),
       untagged: z.string().optional().describe("Comma-separated untagged interfaces"),
       comment: z.string().optional(),
@@ -788,10 +808,9 @@ export const bridgeTools: ToolModule = [
         .opt("mvrp-forbidden", a.mvrp_forbidden)
         .opt("untagged", a.untagged)
         .opt("comment", a.comment)
-        .bool("disabled", a.disabled)
-        .build();
-
-      const result = await executeMikrotikCommand(cmd, ctx);
+        .bool("disabled", a.disabled);
+      if (a.copy_from) return addVerifiedRow("/interface bridge vlan", cmd, ctx, a);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to add bridge VLAN: ${result}`;
       return `Bridge VLAN '${a.vlan_ids}' added to '${a.bridge}' successfully.`;
     },

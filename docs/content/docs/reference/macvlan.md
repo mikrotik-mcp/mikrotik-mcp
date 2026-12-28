@@ -18,21 +18,22 @@ description: "Virtual MACVLAN interfaces and automatic WAN/LAN internet detectio
 
 Creates a virtual MACVLAN interface (`/interface macvlan add`) on RouterOS v7 — gives a parent Ethernet/bridge interface an additional independent MAC address (useful for multi-WAN DHCP clients on a single physical port or container isolation).
 
-| Parameter                    | Required | Definition                                                                                          |
-| ---------------------------- | -------- | --------------------------------------------------------------------------------------------------- |
-| `arp_accept`                 | No       | `{"type":"boolean"}`                                                                                |
-| `loop_protect`               | No       | `{"type":"string","enum":["default","off","on"]}`                                                   |
-| `loop_protect_send_interval` | No       | `{"type":"string","minLength":1}`                                                                   |
-| `loop_protect_disable_time`  | No       | `{"type":"string","minLength":1}`                                                                   |
-| `arp`                        | No       | `{"type":"string","enum":["disabled","enabled","local-proxy-arp","proxy-arp","reply-only"]}`        |
-| `arp_timeout`                | No       | `{"type":"string","minLength":1}`                                                                   |
-| `name`                       | Yes      | MACVLAN interface name, e.g. 'macvlan1' `{"type":"string","pattern":"^\\S+$"}`                      |
-| `interface`                  | Yes      | Parent physical or bridge interface `{"type":"string"}`                                             |
-| `mode`                       | No       | MACVLAN mode: private or bridge `{"default":"private","type":"string","enum":["bridge","private"]}` |
-| `mac_address`                | No       | Explicit MAC address (auto-generated if omitted) `{"type":"string"}`                                |
-| `mtu`                        | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                   |
-| `comment`                    | No       | `{"type":"string"}`                                                                                 |
-| `disabled`                   | No       | `{"default":false,"type":"boolean"}`                                                                |
+| Parameter                    | Required | Definition                                                                                                                                                           |
+| ---------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`                  | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `arp_accept`                 | No       | `{"type":"boolean"}`                                                                                                                                                 |
+| `loop_protect`               | No       | `{"type":"string","enum":["default","off","on"]}`                                                                                                                    |
+| `loop_protect_send_interval` | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
+| `loop_protect_disable_time`  | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
+| `arp`                        | No       | `{"type":"string","enum":["disabled","enabled","local-proxy-arp","proxy-arp","reply-only"]}`                                                                         |
+| `arp_timeout`                | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
+| `name`                       | Yes      | MACVLAN interface name, e.g. 'macvlan1' `{"type":"string","pattern":"^\\S+$"}`                                                                                       |
+| `interface`                  | Yes      | Parent physical or bridge interface `{"type":"string"}`                                                                                                              |
+| `mode`                       | No       | New interfaces use private for isolation. RouterOS defaults to bridge. Copies inherit the source mode. `{"type":"string","enum":["bridge","private"]}`               |
+| `mac_address`                | No       | Explicit MAC address (auto-generated if omitted) `{"type":"string"}`                                                                                                 |
+| `mtu`                        | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                                                                    |
+| `comment`                    | No       | `{"type":"string"}`                                                                                                                                                  |
+| `disabled`                   | No       | `{"type":"boolean"}`                                                                                                                                                 |
 
 ## list_macvlan_interfaces
 

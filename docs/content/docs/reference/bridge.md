@@ -23,68 +23,69 @@ description: "Bridges, ports, host table and bridge VLANs (`/interface bridge`).
 
 Creates a bridge interface (`/interface bridge`) — combines multiple interfaces into a Layer-2 switch domain. For VLAN migration read get_vlan_segmentation_guide first. Stage a new bridge with filtering off; enable it LAST after VLAN membership and protected management access are ready. Set `protocol_mode` for STP/RSTP/MSTP spanning-tree. For adding a member interface to an existing bridge use `add_bridge_port`; for standalone 802.1Q VLAN sub-interfaces use `create_vlan_interface`. Returns the created bridge's full detail including its `.id`.
 
-| Parameter                       | Required | Definition                                                                                                                                         |
-| ------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hello_time`                    | No       | BPDU interval on supporting builds, 1s to 10s. No effect with protocol-mode=none. `{"type":"string","pattern":"^(?:[1-9]\|10)s$"}`                 |
-| `dhcp_agent_circuit_id`         | No       | `{"type":"string","minLength":1,"maxLength":255}`                                                                                                  |
-| `dhcp_agent_remote_id`          | No       | `{"type":"string","minLength":1,"maxLength":255}`                                                                                                  |
-| `dhcpv6_agent_circuit_id`       | No       | `{"type":"string","minLength":1,"maxLength":255}`                                                                                                  |
-| `dhcpv6_agent_remote_id`        | No       | `{"type":"string","minLength":1,"maxLength":255}`                                                                                                  |
-| `forward_reserved_addresses`    | No       | For protocol-mode=none only. `{"type":"boolean"}`                                                                                                  |
-| `max_hops`                      | No       | `{"type":"integer","minimum":1,"maximum":255}`                                                                                                     |
-| `querier_uses_bridge_address`   | No       | `{"type":"boolean"}`                                                                                                                               |
-| `startup_query_count`           | No       | `{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}`                                                                               |
-| `last_member_query_count`       | No       | `{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}`                                                                               |
-| `last_member_query_interval`    | No       | `{"type":"string","minLength":1,"maxLength":64}`                                                                                                   |
-| `last_member_interval`          | No       | Deprecated alias of last_member_query_interval. Supply only one. `{"type":"string","minLength":1,"maxLength":64}`                                  |
-| `membership_interval`           | No       | `{"type":"string","minLength":1,"maxLength":64}`                                                                                                   |
-| `querier_interval`              | No       | `{"type":"string","minLength":1,"maxLength":64}`                                                                                                   |
-| `query_interval`                | No       | `{"type":"string","minLength":1,"maxLength":64}`                                                                                                   |
-| `query_response_interval`       | No       | `{"type":"string","minLength":1,"maxLength":64}`                                                                                                   |
-| `startup_query_interval`        | No       | `{"type":"string","minLength":1,"maxLength":64}`                                                                                                   |
-| `ra_guard`                      | No       | `{"type":"boolean"}`                                                                                                                               |
-| `dhcpv6_snooping`               | No       | `{"type":"boolean"}`                                                                                                                               |
-| `multicast_querier`             | No       | `{"type":"boolean"}`                                                                                                                               |
-| `multicast_router`              | No       | `{"type":"string","enum":["disabled","temporary-query","permanent"]}`                                                                              |
-| `igmp_version`                  | No       | `{"type":"integer","minimum":2,"maximum":3}`                                                                                                       |
-| `mld_version`                   | No       | `{"type":"integer","minimum":1,"maximum":2}`                                                                                                       |
-| `port_cost_mode`                | No       | `{"type":"string","enum":["short","long"]}`                                                                                                        |
-| `max_learned_entries`           | No       | `{"type":"string","minLength":1}`                                                                                                                  |
-| `region_name`                   | No       | `{"type":"string","minLength":1}`                                                                                                                  |
-| `region_revision`               | No       | `{"type":"integer","minimum":0,"maximum":65535}`                                                                                                   |
-| `mlag_peer_port`                | No       | `{"type":"string","minLength":1}`                                                                                                                  |
-| `mlag_priority`                 | No       | `{"type":"integer","minimum":0,"maximum":65535}`                                                                                                   |
-| `mlag_heartbeat`                | No       | `{"type":"string","minLength":1}`                                                                                                                  |
-| `name`                          | Yes      | Name for the new bridge, e.g. 'bridge1' `{"type":"string","pattern":"^\\S+$"}`                                                                     |
-| `comment`                       | No       | `{"type":"string"}`                                                                                                                                |
-| `vlan_filtering`                | No       | Enable 802.1Q VLAN filtering on the bridge `{"default":false,"type":"boolean"}`                                                                    |
-| `protocol_mode`                 | No       | MSTP requires VLAN filtering. Reserved frame forwarding requires none. `{"type":"string","enum":["none","rstp","stp","mstp"]}`                     |
-| `disabled`                      | No       | `{"default":false,"type":"boolean"}`                                                                                                               |
-| `mtu`                           | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                                                  |
-| `ageing_time`                   | No       | Host table entry timeout, e.g. '5m' `{"type":"string"}`                                                                                            |
-| `arp`                           | No       | ARP resolution mode `{"type":"string","enum":["disabled","enabled","proxy-arp","reply-only","local-proxy-arp"]}`                                   |
-| `arp_timeout`                   | No       | ARP entry timeout, e.g. '30s' or 'auto' `{"type":"string"}`                                                                                        |
-| `auto_mac`                      | No       | Automatically pick the bridge MAC from a member port `{"type":"boolean"}`                                                                          |
-| `admin_mac`                     | No       | Static bridge MAC address (requires auto_mac=false) `{"type":"string"}`                                                                            |
-| `priority`                      | No       | STP/RSTP bridge priority, e.g. '0x8000' `{"type":"string"}`                                                                                        |
-| `ether_type`                    | No       | Service VLAN (S-tag) EtherType when VLAN filtering `{"type":"string","enum":["0x8100","0x88a8","0x9100"]}`                                         |
-| `pvid`                          | No       | Bridge-level default port VLAN ID `{"type":"integer","minimum":1,"maximum":4094}`                                                                  |
-| `frame_types`                   | No       | Default accepted frame types for ports `{"type":"string","enum":["admit-all","admit-only-untagged-and-priority-tagged","admit-only-vlan-tagged"]}` |
-| `ingress_filtering`             | No       | Default ingress VLAN filtering for ports `{"type":"boolean"}`                                                                                      |
-| `dhcp_snooping_option82_policy` | No       | `{"type":"string","enum":["drop","keep","replace"]}`                                                                                               |
-| `dhcp_snooping_vlan_ids`        | No       | `{"type":"string","pattern":"^\\d{1,4}(?:-\\d{1,4})?(?:,\\d{1,4}(?:-\\d{1,4})?)*$"}`                                                               |
-| `dhcp_snooping`                 | No       | Enable DHCP snooping `{"type":"boolean"}`                                                                                                          |
-| `arp_inspection`                | No       | RouterOS 7.25+ validate ARP against DHCP snooping bindings `{"type":"boolean"}`                                                                    |
-| `ip_source_guard`               | No       | RouterOS 7.25+ validate IPv4 source against DHCP snooping bindings `{"type":"boolean"}`                                                            |
-| `mlag_init_delay`               | No       | RouterOS 7.25+ MLAG LACP initialization delay `{"type":"string"}`                                                                                  |
-| `mlag_lacp_fallback`            | No       | RouterOS 7.25+ MLAG LACP fallback after peer loss `{"type":"boolean"}`                                                                             |
-| `confirm_security_disruption`   | No       | Required when enabling ARP inspection or IP source guard; DHCP bindings may be cleared and traffic interrupted `{"type":"boolean","const":true}`   |
-| `igmp_snooping`                 | No       | Enable IGMP/MLD snooping `{"type":"boolean"}`                                                                                                      |
-| `fast_forward`                  | No       | Enable Fast Forward optimization `{"type":"boolean"}`                                                                                              |
-| `mvrp`                          | No       | Enable Multiple VLAN Registration Protocol `{"type":"boolean"}`                                                                                    |
-| `forward_delay`                 | No       | STP forward delay timer, e.g. '15s' `{"type":"string"}`                                                                                            |
-| `max_message_age`               | No       | STP maximum message age, e.g. '20s' `{"type":"string"}`                                                                                            |
-| `transmit_hold_count`           | No       | STP transmit hold count `{"type":"integer","minimum":1,"maximum":10}`                                                                              |
+| Parameter                       | Required | Definition                                                                                                                                                           |
+| ------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`                     | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `hello_time`                    | No       | BPDU interval on supporting builds, 1s to 10s. No effect with protocol-mode=none. `{"type":"string","pattern":"^(?:[1-9]\|10)s$"}`                                   |
+| `dhcp_agent_circuit_id`         | No       | `{"type":"string","minLength":1,"maxLength":255}`                                                                                                                    |
+| `dhcp_agent_remote_id`          | No       | `{"type":"string","minLength":1,"maxLength":255}`                                                                                                                    |
+| `dhcpv6_agent_circuit_id`       | No       | `{"type":"string","minLength":1,"maxLength":255}`                                                                                                                    |
+| `dhcpv6_agent_remote_id`        | No       | `{"type":"string","minLength":1,"maxLength":255}`                                                                                                                    |
+| `forward_reserved_addresses`    | No       | For protocol-mode=none only. `{"type":"boolean"}`                                                                                                                    |
+| `max_hops`                      | No       | `{"type":"integer","minimum":1,"maximum":255}`                                                                                                                       |
+| `querier_uses_bridge_address`   | No       | `{"type":"boolean"}`                                                                                                                                                 |
+| `startup_query_count`           | No       | `{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}`                                                                                                 |
+| `last_member_query_count`       | No       | `{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}`                                                                                                 |
+| `last_member_query_interval`    | No       | `{"type":"string","minLength":1,"maxLength":64}`                                                                                                                     |
+| `last_member_interval`          | No       | Deprecated alias of last_member_query_interval. Supply only one. `{"type":"string","minLength":1,"maxLength":64}`                                                    |
+| `membership_interval`           | No       | `{"type":"string","minLength":1,"maxLength":64}`                                                                                                                     |
+| `querier_interval`              | No       | `{"type":"string","minLength":1,"maxLength":64}`                                                                                                                     |
+| `query_interval`                | No       | `{"type":"string","minLength":1,"maxLength":64}`                                                                                                                     |
+| `query_response_interval`       | No       | `{"type":"string","minLength":1,"maxLength":64}`                                                                                                                     |
+| `startup_query_interval`        | No       | `{"type":"string","minLength":1,"maxLength":64}`                                                                                                                     |
+| `ra_guard`                      | No       | `{"type":"boolean"}`                                                                                                                                                 |
+| `dhcpv6_snooping`               | No       | `{"type":"boolean"}`                                                                                                                                                 |
+| `multicast_querier`             | No       | `{"type":"boolean"}`                                                                                                                                                 |
+| `multicast_router`              | No       | `{"type":"string","enum":["disabled","temporary-query","permanent"]}`                                                                                                |
+| `igmp_version`                  | No       | `{"type":"integer","minimum":2,"maximum":3}`                                                                                                                         |
+| `mld_version`                   | No       | `{"type":"integer","minimum":1,"maximum":2}`                                                                                                                         |
+| `port_cost_mode`                | No       | `{"type":"string","enum":["short","long"]}`                                                                                                                          |
+| `max_learned_entries`           | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
+| `region_name`                   | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
+| `region_revision`               | No       | `{"type":"integer","minimum":0,"maximum":65535}`                                                                                                                     |
+| `mlag_peer_port`                | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
+| `mlag_priority`                 | No       | `{"type":"integer","minimum":0,"maximum":65535}`                                                                                                                     |
+| `mlag_heartbeat`                | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
+| `name`                          | Yes      | Name for the new bridge, e.g. 'bridge1' `{"type":"string","pattern":"^\\S+$"}`                                                                                       |
+| `comment`                       | No       | `{"type":"string"}`                                                                                                                                                  |
+| `vlan_filtering`                | No       | Enable 802.1Q VLAN filtering on the bridge `{"type":"boolean"}`                                                                                                      |
+| `protocol_mode`                 | No       | MSTP requires VLAN filtering. Reserved frame forwarding requires none. `{"type":"string","enum":["none","rstp","stp","mstp"]}`                                       |
+| `disabled`                      | No       | `{"type":"boolean"}`                                                                                                                                                 |
+| `mtu`                           | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                                                                    |
+| `ageing_time`                   | No       | Host table entry timeout, e.g. '5m' `{"type":"string"}`                                                                                                              |
+| `arp`                           | No       | ARP resolution mode `{"type":"string","enum":["disabled","enabled","proxy-arp","reply-only","local-proxy-arp"]}`                                                     |
+| `arp_timeout`                   | No       | ARP entry timeout, e.g. '30s' or 'auto' `{"type":"string"}`                                                                                                          |
+| `auto_mac`                      | No       | Automatically pick the bridge MAC from a member port `{"type":"boolean"}`                                                                                            |
+| `admin_mac`                     | No       | Static bridge MAC address (requires auto_mac=false) `{"type":"string"}`                                                                                              |
+| `priority`                      | No       | STP/RSTP bridge priority, e.g. '0x8000' `{"type":"string"}`                                                                                                          |
+| `ether_type`                    | No       | Service VLAN (S-tag) EtherType when VLAN filtering `{"type":"string","enum":["0x8100","0x88a8","0x9100"]}`                                                           |
+| `pvid`                          | No       | Bridge-level default port VLAN ID `{"type":"integer","minimum":1,"maximum":4094}`                                                                                    |
+| `frame_types`                   | No       | Default accepted frame types for ports `{"type":"string","enum":["admit-all","admit-only-untagged-and-priority-tagged","admit-only-vlan-tagged"]}`                   |
+| `ingress_filtering`             | No       | Default ingress VLAN filtering for ports `{"type":"boolean"}`                                                                                                        |
+| `dhcp_snooping_option82_policy` | No       | `{"type":"string","enum":["drop","keep","replace"]}`                                                                                                                 |
+| `dhcp_snooping_vlan_ids`        | No       | `{"type":"string","pattern":"^\\d{1,4}(?:-\\d{1,4})?(?:,\\d{1,4}(?:-\\d{1,4})?)*$"}`                                                                                 |
+| `dhcp_snooping`                 | No       | Enable DHCP snooping `{"type":"boolean"}`                                                                                                                            |
+| `arp_inspection`                | No       | RouterOS 7.25+ validate ARP against DHCP snooping bindings `{"type":"boolean"}`                                                                                      |
+| `ip_source_guard`               | No       | RouterOS 7.25+ validate IPv4 source against DHCP snooping bindings `{"type":"boolean"}`                                                                              |
+| `mlag_init_delay`               | No       | RouterOS 7.25+ MLAG LACP initialization delay `{"type":"string"}`                                                                                                    |
+| `mlag_lacp_fallback`            | No       | RouterOS 7.25+ MLAG LACP fallback after peer loss `{"type":"boolean"}`                                                                                               |
+| `confirm_security_disruption`   | No       | Required when enabling ARP inspection or IP source guard; DHCP bindings may be cleared and traffic interrupted `{"type":"boolean","const":true}`                     |
+| `igmp_snooping`                 | No       | Enable IGMP/MLD snooping `{"type":"boolean"}`                                                                                                                        |
+| `fast_forward`                  | No       | Enable Fast Forward optimization `{"type":"boolean"}`                                                                                                                |
+| `mvrp`                          | No       | Enable Multiple VLAN Registration Protocol `{"type":"boolean"}`                                                                                                      |
+| `forward_delay`                 | No       | STP forward delay timer, e.g. '15s' `{"type":"string"}`                                                                                                              |
+| `max_message_age`               | No       | STP maximum message age, e.g. '20s' `{"type":"string"}`                                                                                                              |
+| `transmit_hold_count`           | No       | STP transmit hold count `{"type":"integer","minimum":1,"maximum":10}`                                                                                                |
 
 ## list_bridges
 
@@ -265,17 +266,18 @@ Lists the learned MAC forwarding table of a bridge (`/interface bridge host prin
 
 **Add Bridge VLAN Table Entry** · Risk: **write**
 
-Adds a VLAN membership entry to a bridge's 802.1Q VLAN table (`/interface bridge vlan add`). Use to define which ports carry a specific VLAN as tagged (trunk) or untagged (access). Entries can be staged BEFORE enabling filtering; filtering enforces membership and should be enabled LAST after management is protected. For routed VLANs verify tagged bridge/CPU membership. Use one VLAN ID per entry containing access ports and align their PVID/admission; read get_vlan_segmentation_guide first. `vlan_ids` accepts a single ID (e.g. '100') or comma-separated list (e.g. '100,200'); `tagged` and `untagged` accept comma-separated interface names. For standalone 802.1Q VLAN sub-interfaces use `create_vlan_interface`; for listing existing VLAN table entries use `list_bridge_vlans`; for setting per-port native VLAN use the `pvid` parameter in `add_bridge_port`.
+Adds a VLAN membership entry to a bridge's 802.1Q VLAN table (`/interface bridge vlan add`). Use to define which ports carry a specific VLAN as tagged (trunk) or untagged (access). Entries can be staged BEFORE enabling filtering; filtering enforces membership and should be enabled LAST after management is protected. For routed VLANs verify tagged bridge/CPU membership. Use one VLAN ID per entry containing access ports and align their PVID/admission; read get_vlan_segmentation_guide first. `vlan_ids` accepts a single ID (e.g. '100') or comma-separated list with ranges (e.g. '100,200-205'); `tagged` and `untagged` accept comma-separated interface names. For standalone 802.1Q VLAN sub-interfaces use `create_vlan_interface`; for listing existing VLAN table entries use `list_bridge_vlans`; for setting per-port native VLAN use the `pvid` parameter in `add_bridge_port`.
 
-| Parameter        | Required | Definition                                              |
-| ---------------- | -------- | ------------------------------------------------------- |
-| `mvrp_forbidden` | No       | `{"type":"string","minLength":1}`                       |
-| `bridge`         | Yes      | Bridge to add the VLAN entry to `{"type":"string"}`     |
-| `vlan_ids`       | Yes      | VLAN ID(s), e.g. '100' or '100,200' `{"type":"string"}` |
-| `tagged`         | No       | Comma-separated tagged interfaces `{"type":"string"}`   |
-| `untagged`       | No       | Comma-separated untagged interfaces `{"type":"string"}` |
-| `comment`        | No       | `{"type":"string"}`                                     |
-| `disabled`       | No       | Disable this VLAN table entry `{"type":"boolean"}`      |
+| Parameter        | Required | Definition                                                                                                                                                           |
+| ---------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`      | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `mvrp_forbidden` | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
+| `bridge`         | Yes      | Bridge to add the VLAN entry to `{"type":"string"}`                                                                                                                  |
+| `vlan_ids`       | Yes      | VLAN IDs and ranges, e.g. 100,200-205 `{"type":"string","pattern":"^\\d{1,4}(?:-\\d{1,4})?(?:,\\d{1,4}(?:-\\d{1,4})?)*$"}`                                           |
+| `tagged`         | No       | Comma-separated tagged interfaces `{"type":"string"}`                                                                                                                |
+| `untagged`       | No       | Comma-separated untagged interfaces `{"type":"string"}`                                                                                                              |
+| `comment`        | No       | `{"type":"string"}`                                                                                                                                                  |
+| `disabled`       | No       | Disable this VLAN table entry `{"type":"boolean"}`                                                                                                                   |
 
 ## list_bridge_vlans
 

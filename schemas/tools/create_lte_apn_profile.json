@@ -3,6 +3,11 @@
   "title": "create_lte_apn_profile",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "ipv6_interface": {
       "type": "string",
       "minLength": 1
@@ -59,7 +64,6 @@
       "enum": ["auto", "ipv4", "ipv6"]
     },
     "add_default_route": {
-      "default": true,
       "type": "boolean"
     },
     "default_route_distance": {
@@ -68,7 +72,6 @@
       "maximum": 255
     },
     "use_peer_dns": {
-      "default": true,
       "type": "boolean"
     },
     "passthrough_interface": {

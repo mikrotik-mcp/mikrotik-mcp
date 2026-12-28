@@ -8,6 +8,7 @@
 import { cliOptions } from "./_cli-options";
 import { redactSecrets } from "../utils/redact-secrets";
 import { z } from "zod";
+import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { interfaceName, mtuBytes, portNumber, unsetProperties, vlanId } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -669,13 +670,14 @@ export const tunnelTools: ToolModule = [
       " Use to build scalable L2 overlays across L3 networks — the VNI (VXLAN Network Identifier) scopes the broadcast domain, suited for multi-tenant or data-centre scenarios." +
       " VXLAN is an open standard and works with non-MikroTik peers; for MikroTik-proprietary L2 tunnels use create_eoip_tunnel;" +
       " for L3-only encapsulation use create_gre_tunnel or create_ipip_tunnel." +
-      " UDP port defaults to 8472; VNI must match on all participating VTEPs." +
+      " RouterOS defaults to UDP port 4789. VNI must match on all participating VTEPs." +
       " Returns the created interface detail including name, VNI, port, and run-time status.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       ...vxlanOptions.schema,
       name: interfaceName("Name for the new VXLAN interface, e.g. 'vxlan1'"),
       vni: z.number().int().min(1).max(16777215).describe("VXLAN Network Identifier (VNI)"),
-      port: portNumber().default(8472).describe("UDP port (default 8472)"),
+      port: portNumber().optional().describe("UDP port (RouterOS default 4789, inherited on copy)"),
       local_address: z.string().optional().describe("Local source IP address"),
       interface: z.string().optional().describe("Source interface"),
       group: z
@@ -698,7 +700,7 @@ export const tunnelTools: ToolModule = [
         .describe("Allow FastPath processing for this interface"),
       mtu: mtuBytes().optional(),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Creating VXLAN tunnel: name=${a.name}, vni=${a.vni}`);
@@ -717,10 +719,10 @@ export const tunnelTools: ToolModule = [
         .bool("allow-fast-path", a.allow_fast_path)
         .opt("mtu", a.mtu)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled);
-      const cmd = vxlanOptions.append(builder, a).build();
-
-      const result = await executeMikrotikCommand(cmd, ctx);
+        .bool("disabled", a.disabled);
+      const cmd = vxlanOptions.append(builder, a);
+      if (a.copy_from) return addVerifiedRow("/interface vxlan", cmd, ctx, a);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to create VXLAN tunnel: ${result}`;
 
       const details = await executeMikrotikCommand(

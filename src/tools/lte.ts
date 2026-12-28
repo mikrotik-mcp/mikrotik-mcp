@@ -9,6 +9,7 @@ import {
 } from "../core/registry";
 import { redactSecrets } from "../utils/redact-secrets";
 import { z } from "zod";
+import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
@@ -143,6 +144,7 @@ export const lteTools: ToolModule = [
       "Creates an LTE APN profile (`/interface lte apn add`) with APN name, authentication, " +
       "IP type (ipv4/ipv6/ipv4-ipv6), default route, and passthrough options.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       ipv6_interface: z.string().trim().min(1).optional(),
       use_network_apn: z.boolean().optional(),
       passthrough_mac: z.union([z.mac(), z.enum(["static", "auto"])]).optional(),
@@ -156,9 +158,9 @@ export const lteTools: ToolModule = [
       user: z.string().optional(),
       password: z.string().optional(),
       ip_type: z.enum(["auto", "ipv4", "ipv6"]).optional(),
-      add_default_route: z.boolean().default(true),
+      add_default_route: z.boolean().optional(),
       default_route_distance: routeDistance().optional(),
-      use_peer_dns: z.boolean().default(true),
+      use_peer_dns: z.boolean().optional(),
       passthrough_interface: z.string().optional(),
       comment: z.string().optional(),
     },
@@ -171,17 +173,20 @@ export const lteTools: ToolModule = [
         .opt("user", a.user)
         .opt("password", a.password)
         .opt("ip-type", a.ip_type)
-        .bool("add-default-route", a.add_default_route)
+        .bool("add-default-route", a.add_default_route ?? (a.copy_from ? undefined : true))
         .opt("default-route-distance", a.default_route_distance)
-        .bool("use-peer-dns", a.use_peer_dns)
+        .bool("use-peer-dns", a.use_peer_dns ?? (a.copy_from ? undefined : true))
         .opt("ipv6-interface", a.ipv6_interface)
         .bool("use-network-apn", a.use_network_apn)
         .opt("passthrough-mac", a.passthrough_mac)
         .opt("passthrough-subnet-size", a.passthrough_subnet_size)
         .opt("passthrough-interface", a.passthrough_interface)
-        .opt("comment", a.comment)
-        .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
+        .opt("comment", a.comment);
+      if (a.copy_from)
+        return addVerifiedRow("/interface lte apn", cmd, ctx, a).catch(
+          () => "Error: Copy unconfirmed. Check the table before retrying.",
+        );
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result))
         return `Failed to create LTE APN profile: ${redactSecrets(result)}`;
       const details = await executeMikrotikCommand(

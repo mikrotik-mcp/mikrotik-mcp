@@ -2,6 +2,7 @@
 import { Arp, bridgePortFields } from "./_interface-options";
 import { cliOptions } from "./_cli-options";
 import { z } from "zod";
+import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -27,30 +28,34 @@ export const macvlanTools: ToolModule = [
       "a parent Ethernet/bridge interface an additional independent MAC address (useful for " +
       "multi-WAN DHCP clients on a single physical port or container isolation).",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       ...macvlanOptions.schema,
       name: interfaceName("MACVLAN interface name, e.g. 'macvlan1'"),
       interface: z.string().describe("Parent physical or bridge interface"),
-      mode: MacvlanMode.default("private").describe("MACVLAN mode: private or bridge"),
+      mode: MacvlanMode.optional().describe(
+        "New interfaces use private for isolation. RouterOS defaults to bridge. Copies inherit the source mode.",
+      ),
       mac_address: z
         .string()
         .optional()
         .describe("Explicit MAC address (auto-generated if omitted)"),
       mtu: mtuBytes().optional(),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Creating MACVLAN interface: name=${a.name}, parent=${a.interface}`);
       const builder = new Cmd("/interface macvlan add")
         .set("name", a.name)
         .set("interface", a.interface)
-        .set("mode", a.mode)
+        .opt("mode", a.mode ?? (a.copy_from ? undefined : "private"))
         .opt("mac-address", a.mac_address)
         .opt("mtu", a.mtu)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled);
-      const cmd = macvlanOptions.append(builder, a).build();
-      const result = await executeMikrotikCommand(cmd, ctx);
+        .bool("disabled", a.disabled);
+      const cmd = macvlanOptions.append(builder, a);
+      if (a.copy_from) return addVerifiedRow("/interface macvlan", cmd, ctx, a);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to create MACVLAN interface: ${result}`;
       const details = await executeMikrotikCommand(
         `/interface macvlan print detail where name=${quoted(a.name)}`,

@@ -16,7 +16,7 @@ import {
 } from "../core/routeros-config-fields";
 import { dedicatedOperations } from "../core/routeros-menus";
 import { clockDate, clockTime, clockZone, clockDateError, clockMatches } from "./_clock";
-import { bridgeModeError, snoopingVlans } from "./bridge";
+import { bridgeModeError, vlanRanges } from "./bridge";
 import { verifyTunnelDscp } from "./ipv6-tunnels";
 import { eventScriptError, inspectArguments } from "./_checked-write";
 import { TunnelDscp } from "./_interface-options";
@@ -126,11 +126,12 @@ const routeFields = z
   })
   .partial();
 const fieldChecks: Readonly<Record<string, z.ZodType>> = {
+  "/interface/bridge/vlan": z.object({ "vlan-ids": vlanRanges }).partial(),
   "/interface/bridge": z
     .object({
       pvid: numericField(vlanId()),
       "max-hops": integer(1, 255),
-      "dhcp-snooping-vlan-ids": snoopingVlans,
+      "dhcp-snooping-vlan-ids": vlanRanges,
     })
     .partial(),
   "/interface/bonding": z

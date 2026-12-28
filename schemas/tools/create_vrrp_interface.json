@@ -3,6 +3,11 @@
   "title": "create_vrrp_interface",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "arp": {
       "type": "string",
       "enum": ["disabled", "enabled", "local-proxy-arp", "proxy-arp", "reply-only"]
@@ -39,14 +44,12 @@
       "description": "Underlying parent interface, e.g. 'bridge' or 'ether1'"
     },
     "vrid": {
-      "default": 1,
       "description": "Virtual Router ID (1-255)",
       "type": "integer",
       "minimum": 1,
       "maximum": 255
     },
     "priority": {
-      "default": 100,
       "description": "Priority (higher becomes master)",
       "type": "integer",
       "minimum": 1,
@@ -105,7 +108,6 @@
       "type": "string"
     },
     "disabled": {
-      "default": false,
       "type": "boolean"
     }
   },
