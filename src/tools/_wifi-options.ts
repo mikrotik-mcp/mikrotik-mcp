@@ -635,6 +635,7 @@ const legacy = cliOptions({
 });
 
 export const wirelessSettings = {
+  ...wifiCredentials,
   ...modern.schema,
   ...legacy.schema,
   disabled: z.boolean().optional(),
@@ -724,4 +725,19 @@ export function applyWirelessSettings(
     .bool("disabled", a.disabled)
     .opt("comment", a.comment)
     .unset(unset, driver.names);
+  if (a.wifi_passphrase || a.wifi_eap_password) {
+    if (!wifi || !a.disabled || unset?.length)
+      return "Error: Stage inline Wi-Fi credentials with disabled=true and without unset.";
+    return appendWifiCredentials(
+      cmd,
+      {
+        "security.authentication-types": a.authentication_types,
+        "security.eap-username": a.security_eap_username,
+        "security.eap-methods": a.security_eap_methods,
+        "security.eap-certificate-mode": a.security_eap_certificate_mode,
+      },
+      a.wifi_passphrase,
+      a.wifi_eap_password,
+    );
+  }
 }

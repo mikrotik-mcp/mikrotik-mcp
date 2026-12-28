@@ -625,6 +625,77 @@ test.each([
   expect(command).toHaveBeenCalledTimes(2);
 });
 
+test.each([
+  ["wifi_passphrase", "security.passphrase", { authentication_types: "wpa3-psk,wpa2-psk" }],
+  [
+    "wifi_eap_password",
+    "security.eap-password",
+    {
+      authentication_types: "wpa2-eap",
+      security_eap_username: "lab",
+      security_eap_methods: "peap",
+      security_eap_certificate_mode: "verify-certificate",
+    },
+  ],
+] as const)(
+  "Wi-Fi %s edits use a stable disabled row and verify public settings",
+  async (key, field, auth) => {
+    const input = {
+      driver: "wifi",
+      name: "guest",
+      new_name: "next",
+      disabled: true,
+      ...auth,
+      [key]: "testphrase",
+    };
+    const edit = (overrides = {}) => run("update_wireless_interface", { ...input, ...overrides });
+    for (const bad of [
+      { disabled: false },
+      { driver: "wireless" },
+      { driver: undefined },
+      { unset: ["ssid"] },
+    ]) {
+      expect(await edit(bad)).toMatch(/^Error:/);
+    }
+    expect(command).not.toHaveBeenCalled();
+    const target = () =>
+      command
+        .mockClear()
+        .mockResolvedValueOnce("1")
+        .mockResolvedValueOnce("*F")
+        .mockResolvedValueOnce("1");
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("0");
+    expect(await edit()).toContain("disabled static");
+    expect(command).toHaveBeenCalledTimes(3);
+    target();
+    expect(
+      await edit(
+        key === "wifi_passphrase"
+          ? { authentication_types: "owe" }
+          : { security_eap_certificate_mode: undefined },
+      ),
+    ).toMatch(/^Error:/);
+    expect(command).toHaveBeenCalledTimes(3);
+    target().mockRejectedValueOnce(new Error("testphrase"));
+    expect(await edit()).toContain("unconfirmed");
+    expect(command).toHaveBeenCalledTimes(4);
+    target().mockResolvedValueOnce("").mockResolvedValueOnce("0");
+    expect(await edit()).toContain("unconfirmed");
+    target().mockResolvedValueOnce("").mockResolvedValueOnce("1");
+    expect(await edit()).toContain("without reading credentials");
+    const calls = command.mock.calls.map(([cmd]) => cmd);
+    expect(calls[3]).toContain("/interface wifi set numbers=*F name=next");
+    expect(calls[3]).toContain(`${field}=testphrase`);
+    expect(calls[4]).toContain(
+      `.id=*F and name=next and disabled=yes and !dynamic and security.authentication-types=${auth.authentication_types}`,
+    );
+    if (key === "wifi_eap_password")
+      expect(calls[4]).toContain("security.eap-certificate-mode=verify-certificate");
+    expect(calls.filter((s) => s.includes("testphrase"))).toHaveLength(1);
+    expect(calls.join(" ")).not.toContain("print detail");
+  },
+);
+
 test("inline Wi-Fi credentials never reach the response, even on transport errors", async () => {
   const input = { driver: "wifi", name: "guest", radio_mac: "02:00:00:00:00:01", disabled: true };
   command.mockResolvedValueOnce("1").mockRejectedValueOnce(new Error("testphrase"));

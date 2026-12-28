@@ -1531,6 +1531,28 @@ test("dedicated set discovery agrees with audited selectors and tool schemas", a
   }
 });
 
+test.each([
+  ["security.passphrase", "wifi_passphrase"],
+  ["security.eap-password", "wifi_eap_password"],
+])("Wi-Fi %s maps to a protected setter input", async (field, input) => {
+  const menu = "/interface/wifi";
+  const info = JSON.parse(
+    z.string().parse(await run("describe_routeros_fields", { menu, operation: "set", field })),
+  );
+  expect(info.edit).toMatchObject({
+    tool: "update_wireless_interface",
+    selector_key: "name",
+    fixed_arguments: { driver: "wifi" },
+  });
+  expect(info.fields).toMatchObject([{ name: field, sensitive: true, input_key: input }]);
+  expect(await run("describe_routeros_fields", { menu, operation: "edit", field })).toMatch(
+    /^Error:/,
+  );
+  expect(
+    JSON.stringify(auditArguments(info.edit.tool, { [input]: "private-test" }, false)),
+  ).not.toContain("private-test");
+});
+
 test("dedicated set discovery keeps additional inputs out of edit and generic writes", async () => {
   for (const [menu, field] of [
     ["/interface/lte", "pin"],

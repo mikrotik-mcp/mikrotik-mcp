@@ -24,6 +24,19 @@
       "type": "string",
       "pattern": "^\\S+$"
     },
+    "wifi_passphrase": {
+      "description": "Wi-Fi or CAPsMAN PSK. Set WPA2/WPA3 PSK authentication explicitly. Minimum 8 characters except for WPA3-only. Use a trusted client.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 63,
+      "pattern": "^[ -~]+$"
+    },
+    "wifi_eap_password": {
+      "description": "Wi-Fi station password. Set security.authentication-types, security.eap-username, PEAP or TTLS and certificate verification. Use a trusted client.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
     "arp": {
       "type": "string",
       "enum": ["disabled", "enabled", "local-proxy-arp", "proxy-arp", "reply-only"]

@@ -23,8 +23,6 @@ import { z } from "zod";
 import { runWifiSurvey } from "../core/wifi-survey";
 import {
   wifiVersionError,
-  wifiCredentials,
-  appendWifiCredentials,
   wirelessSettings,
   applyWirelessSettings,
   profileInputs,
@@ -193,7 +191,6 @@ export const wirelessTools: ToolModule = [
       copy_from: addSelectors.copy_from.describe(
         "Stable .id on the selected wifi or wireless driver. Review inherited settings and credentials before use.",
       ),
-      ...wifiCredentials,
       ...wirelessSettings,
       name: interfaceName("Name for the new wireless interface"),
       disabled: z.boolean().default(false),
@@ -227,20 +224,6 @@ export const wirelessTools: ToolModule = [
       if (error) return error;
       const unsupported = await wifiVersionError(ctx, a);
       if (unsupported) return unsupported;
-      if (credentials) {
-        const problem = appendWifiCredentials(
-          cmd,
-          {
-            "security.authentication-types": a.authentication_types,
-            "security.eap-username": a.security_eap_username,
-            "security.eap-methods": a.security_eap_methods,
-            "security.eap-certificate-mode": a.security_eap_certificate_mode,
-          },
-          a.wifi_passphrase,
-          a.wifi_eap_password,
-        );
-        if (problem) return problem;
-      }
       if (a.copy_from || credentials)
         return addVerifiedRow(interfaceType, cmd, ctx, { copy_from: a.copy_from }).catch(
           () => "Error: Wireless interface creation interrupted. Check the table before retrying.",
@@ -1061,7 +1044,7 @@ For legacy systems:
       "Verifies the interface exists before applying; returns 'No updates specified.' if no optional fields are provided. " +
       "To only enable or disable the interface prefer enable_wireless_interface or disable_wireless_interface; " +
       "to create a new interface use create_wireless_interface; to delete one use remove_wireless_interface. " +
-      "Returns the updated interface's full detail print (with secrets redacted).",
+      "For inline wifi_passphrase or wifi_eap_password, select driver wifi and a disabled static interface. Supply disabled=true and authentication_types. EAP needs a username, PEAP or TTLS and server certificate verification. Credential changes return public state confirmation only. Enable separately.",
     inputSchema: {
       driver,
       unset: unsetProperties,
@@ -1070,20 +1053,38 @@ For legacy systems:
       ...wirelessSettings,
     },
     async handler(a, ctx) {
+      const credentials = a.wifi_passphrase || a.wifi_eap_password;
+      if (credentials && (a.driver !== "wifi" || !a.disabled || a.unset?.length))
+        return "Error: Select driver wifi, supply disabled=true and omit unset for inline credentials.";
       ctx.info(`Updating wireless interface: name=${a.name}`);
 
       const interfaceType = await detectWirelessInterfaceType(ctx, a.driver);
       if (!interfaceType)
         return "Error: Requested wireless driver unavailable or no wireless support detected.";
 
-      const count = await executeMikrotikCommand(
-        `${interfaceType} print count-only where name=${quoted(a.name)}`,
-        ctx,
-      );
-      if (count.trim() === "0") return `Wireless interface '${a.name}' not found.`;
+      let id: string | undefined;
+      const check = (id: string, name: string) =>
+        new Cmd("/interface wifi print count-only where")
+          .set(".id", id)
+          .raw("and")
+          .set("name", name)
+          .raw("and disabled=yes and !dynamic");
+      if (credentials) {
+        id = await resolveSingleRowId("/interface wifi", "name", a.name, undefined, ctx);
+        if (!id || (await executeMikrotikCommand(check(id, a.name).build(), ctx)).trim() !== "1")
+          return "Error: Expected a disabled static Wi-Fi interface.";
+      } else {
+        const count = await executeMikrotikCommand(
+          `${interfaceType} print count-only where name=${quoted(a.name)}`,
+          ctx,
+        );
+        if (count.trim() === "0") return `Wireless interface '${a.name}' not found.`;
 
-      if (count.trim() !== "1") return "Error: Could not verify a unique wireless interface.";
-      const builder = new Cmd(`${interfaceType} set [find name=${quoted(a.name)}]`);
+        if (count.trim() !== "1") return "Error: Could not verify a unique wireless interface.";
+      }
+      const builder = id
+        ? new Cmd("/interface wifi set").set("numbers", id)
+        : new Cmd(`${interfaceType} set [find name=${quoted(a.name)}]`);
       const stem = builder.build();
       builder.opt("name", a.new_name);
       const error = applyWirelessSettings(builder, V7_WIFI.includes(interfaceType), a, a.unset);
@@ -1093,6 +1094,26 @@ For legacy systems:
       const cmd = builder.build();
       if (cmd === stem) return "No updates specified.";
 
+      if (id) {
+        const verify = check(id, a.new_name ?? a.name)
+          .raw("and")
+          .set("security.authentication-types", a.authentication_types);
+        if (a.wifi_eap_password)
+          verify
+            .raw("and")
+            .set("security.eap-certificate-mode", a.security_eap_certificate_mode)
+            .raw("and")
+            .set("security.eap-methods", a.security_eap_methods);
+        try {
+          if (looksLikeError(await executeMikrotikCommand(cmd, ctx)))
+            return "Error: RouterOS rejected the Wi-Fi change.";
+          if ((await executeMikrotikCommand(verify.build(), ctx)).trim() === "1")
+            return "Verified disabled interface and authentication settings without reading credentials.";
+        } catch {
+          // Transport errors can echo the password. Never replay a credential write.
+        }
+        return "Error: Wi-Fi update unconfirmed. Verify state before retrying.";
+      }
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result))
         return `Failed to update wireless interface: ${redactSecrets(result)}`;

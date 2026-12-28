@@ -1817,9 +1817,15 @@ for (const [menu, unset] of Object.entries(dedicatedUnset))
   editable[menu] = { ...editable[menu], unset };
 export const rowEditFields: FieldMap = editable;
 
+// Keep credentials outside generic properties and readable table fields.
+const stationCredentials = {
+  "security.passphrase": "wifi_passphrase",
+  "security.eap-password": "wifi_eap_password",
+};
 // Only expose edit completions with a matching dedicated setter input.
 // Keep these names out of globalSetFields so the dedicated policy and validation always apply.
 export const wifiInputNames = {
+  ...stationCredentials,
   "configuration.ssid": "ssid",
   "configuration.mode": "mode",
   "configuration.antenna-gain": "antenna_gain",
@@ -2035,7 +2041,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
     values: `${dedicatedUnset["/interface/vxlan"]} allow-fast-path arp arp-accept arp-timeout bridge-pvid checksum comment dont-fragment hw learning loop-protect loop-protect-disable-time loop-protect-send-interval mac-address max-fdb-size mtu name port rem-csum ttl vni vtep-vrf vteps-ip-version`,
   },
   "/interface/wifi": {
-    setOnly: "disabled aaa.password-format",
+    setOnly: "disabled aaa.password-format security.passphrase security.eap-password",
     selector: "name",
     values: `${dedicatedUnset["/interface/wifi"]} arp-timeout comment configuration.manager mac-address name security.multi-passphrase-group`,
     fixed: { driver: "wifi" },
@@ -2567,11 +2573,7 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & Pick<Editor
     "/interface/wifi": {
       values:
         "aaa aaa.called-format aaa.calling-format aaa.interim-update aaa.mac-caching aaa.nas-identifier aaa.password-format aaa.username-format arp arp-timeout channel channel.afc channel.band channel.deprioritize-unii-3-4 channel.frequency channel.preamble-puncturing channel.reselect-interval channel.reselect-time channel.secondary-frequency channel.skip-dfs-channels channel.width comment configuration configuration.antenna-gain configuration.beacon-interval configuration.chains configuration.country configuration.distance configuration.dtim-period configuration.hide-ssid configuration.hw-protection-mode configuration.installation configuration.manager configuration.max-clients configuration.mode configuration.multicast-enhance configuration.qos-classifier configuration.ssid configuration.station-roaming configuration.tx-chains configuration.tx-power copy-from datapath datapath.batman-adv datapath.bridge datapath.bridge-cost datapath.bridge-horizon datapath.client-isolation datapath.interface-list datapath.openflow-switch datapath.traffic-processing datapath.vlan-id disable-running-check disabled interworking interworking.3gpp-info interworking.3gpp-info-raw interworking.authentication-types interworking.connection-capabilities interworking.domain-names interworking.esr interworking.hessid interworking.hotspot20 interworking.hotspot20-dgaf interworking.internet interworking.ipv4-availability interworking.ipv6-availability interworking.network-type interworking.operational-classes interworking.operator-names interworking.realms interworking.realms-raw interworking.roaming-ois interworking.uesa interworking.venue interworking.venue-names interworking.wan-at-capacity interworking.wan-downlink interworking.wan-downlink-load interworking.wan-measurement-duration interworking.wan-status interworking.wan-symmetric interworking.wan-uplink interworking.wan-uplink-load l2mtu mac-address master-interface mld-interface mld-name mtu name radio-mac security security.authentication-types security.beacon-protection security.connect-group security.connect-priority security.dh-groups security.disable-pmkid security.eap-accounting security.eap-anonymous-identity security.eap-certificate-mode security.eap-methods security.eap-password security.eap-tls-certificate security.eap-username security.encryption security.ft security.ft-mobility-domain security.ft-nas-identifier security.ft-over-ds security.ft-preserve-vlanid security.ft-r0-key-lifetime security.ft-reassociation-deadline security.group-encryption security.group-key-update security.management-encryption security.management-protection security.multi-passphrase-group security.owe-transition-interface security.passphrase security.sae-anti-clogging-threshold security.sae-max-failure-rate security.sae-pwe security.wps steering steering.2g-probe-delay steering.neighbor-group steering.rrm steering.transition-request-count steering.transition-request-period steering.transition-threshold steering.transition-threshold-time steering.transition-time steering.wnm",
-      aliases: {
-        ...wifiInputNames,
-        "security.eap-password": "wifi_eap_password",
-        "security.passphrase": "wifi_passphrase",
-      },
+      aliases: wifiInputNames,
     },
     "/interface/wifi/security": {
       values:
@@ -3030,11 +3032,6 @@ function copyable(fields: FieldList): FieldList {
   return { ...fields, values: `${fields.values} copy-from` };
 }
 
-// Keep credentials outside generic properties and readable table fields.
-const stationCredentials = {
-  "security.passphrase": "wifi_passphrase",
-  "security.eap-password": "wifi_eap_password",
-};
 const sharedCredentials = {
   "/ip/socksify": { "socks5-password": "socks5_password" },
   "/routing/ospf/interface": { "auth-key": "ospf_auth_key" },

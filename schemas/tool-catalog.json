@@ -21035,7 +21035,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Updates settings on an existing named wireless/Wi-Fi interface (`<auto-detected path> set [find name=...] ...`). Supports BOTH modern RouterOS v7 `/interface wifi` (and `wifiwave2`) dotted properties AND legacy `/interface wireless` properties automatically: on modern `/interface wifi`, maps `ssid`, `country`, `tx_power`, `hide_ssid`, `multicast_enhance`, `qos_classifier`, `chains` → `configuration.*`; `frequency`, `band`, `channel_width`, `skip_dfs_channels` → `channel.*`; `authentication_types`, `ft`, `ft_over_ds`, `wps` → `security.*`; `rrm`, `wnm`, `steering_profile` → `steering.*`. Also supports renaming (`new_name`), toggling `disabled`, updating `comment`/`mtu`/`arp`, and unsetting properties via `unset`. Verifies the interface exists before applying; returns 'No updates specified.' if no optional fields are provided. To only enable or disable the interface prefer enable_wireless_interface or disable_wireless_interface; to create a new interface use create_wireless_interface; to delete one use remove_wireless_interface. Returns the updated interface's full detail print (with secrets redacted).",
+      "description": "Updates settings on an existing named wireless/Wi-Fi interface (`<auto-detected path> set [find name=...] ...`). Supports BOTH modern RouterOS v7 `/interface wifi` (and `wifiwave2`) dotted properties AND legacy `/interface wireless` properties automatically: on modern `/interface wifi`, maps `ssid`, `country`, `tx_power`, `hide_ssid`, `multicast_enhance`, `qos_classifier`, `chains` → `configuration.*`; `frequency`, `band`, `channel_width`, `skip_dfs_channels` → `channel.*`; `authentication_types`, `ft`, `ft_over_ds`, `wps` → `security.*`; `rrm`, `wnm`, `steering_profile` → `steering.*`. Also supports renaming (`new_name`), toggling `disabled`, updating `comment`/`mtu`/`arp`, and unsetting properties via `unset`. Verifies the interface exists before applying; returns 'No updates specified.' if no optional fields are provided. To only enable or disable the interface prefer enable_wireless_interface or disable_wireless_interface; to create a new interface use create_wireless_interface; to delete one use remove_wireless_interface. For inline wifi_passphrase or wifi_eap_password, select driver wifi and a disabled static interface. Supply disabled=true and authentication_types. EAP needs a username, PEAP or TTLS and server certificate verification. Credential changes return public state confirmation only. Enable separately.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -21060,6 +21060,19 @@
             "description": "Rename the interface to this (no spaces).",
             "type": "string",
             "pattern": "^\\S+$"
+          },
+          "wifi_passphrase": {
+            "description": "Wi-Fi or CAPsMAN PSK. Set WPA2/WPA3 PSK authentication explicitly. Minimum 8 characters except for WPA3-only. Use a trusted client.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 63,
+            "pattern": "^[ -~]+$"
+          },
+          "wifi_eap_password": {
+            "description": "Wi-Fi station password. Set security.authentication-types, security.eap-username, PEAP or TTLS and certificate verification. Use a trusted client.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
           },
           "arp": {
             "type": "string",
