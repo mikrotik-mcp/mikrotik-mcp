@@ -11,6 +11,7 @@ import {
   dedicatedAddFields,
   creationCredentials,
   editableCredentials,
+  stagedCredentials,
   dedicatedEditFields,
   dedicatedSetFields,
   editorInputName,
@@ -694,6 +695,14 @@ const rowCredentials = {
 };
 const rowInput = {
   ...rowCredentials,
+  secret: z
+    .string()
+    .min(1)
+    .max(512)
+    .optional()
+    .describe(
+      "Replace a credential on a disabled, non-default SMB user, SOCKS user, RIP key or Wi-Fi multi-passphrase. Use only a trusted client and transport. Enable separately.",
+    ),
   menu: menuOf(rowEditFields),
   unset: unsetFields,
   id: stableId.optional().describe("Stable .id, required for changes."),
@@ -963,6 +972,13 @@ const credentialSource = stableId
   .describe(
     "Copy settings from this stable .id. Supply a distinct target and a replacement secret. Review inherited settings and activation before use.",
   );
+function credentialSizeError(kind: keyof typeof provisionMenus, secret: string) {
+  const size = new TextEncoder().encode(secret).length;
+  if (kind === "socks" && size > 255) return "Error: SOCKS passwords must fit in 255 bytes.";
+  if (kind === "rip" && size > 16) return "Error: RIP keys must fit in 16 bytes.";
+  if (kind === "wifi" && (size < 8 || size > 63))
+    return "Error: Wi-Fi passphrases must contain 8 to 63 bytes.";
+}
 const provisionInput = {
   target: z.discriminatedUnion("kind", [
     z.strictObject({
@@ -1409,7 +1425,7 @@ export const routerConfigTools: ToolModule = [
     title: "Edit one existing RouterOS configuration row",
     annotations: DANGEROUS,
     description:
-      "Edit only selected properties of one row in a supported menu. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Never include a credential in properties or the reason.",
+      "Edit only selected properties of one row in a supported menu. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys and Wi-Fi multi-passphrases. Never include a credential in properties or the reason.",
     inputSchema: rowInput,
     async handler(input, ctx) {
       const {
@@ -1420,11 +1436,14 @@ export const routerConfigTools: ToolModule = [
         confirm_target,
         scep_challenge_password,
         lora_auth_key,
+        secret,
       } = z.object(rowInput).parse(input);
-      const rotating = !!(scep_challenge_password || lora_auth_key);
+      const staged = stagedCredentials.get(menu);
+      const rotating = !!(scep_challenge_password || lora_auth_key || secret);
       if (
         (scep_challenge_password && menu !== "/certificate/scep-server/ra") ||
         (lora_auth_key && menu !== "/iot/lora/servers") ||
+        (secret && !staged) ||
         (rotating && unset)
       )
         return "Error: Supply credentials for the selected menu separately from unset.";
@@ -1473,6 +1492,13 @@ export const routerConfigTools: ToolModule = [
         if (typeof range === "string" && netinstallRange.safeParse(range).success)
           changes["ip-range"] = netinstallIp(range);
       }
+      if (staged && secret) {
+        if (changes.disabled === false)
+          return "Error: Keep the record disabled during credential rotation.";
+        const problem = credentialSizeError(staged.kind, secret);
+        if (problem) return problem;
+        cmd.set(staged.field, secret);
+      }
       if (scep_challenge_password) {
         if (changes.disabled === false)
           return "Error: Keep the registration authority disabled when replacing a challenge.";
@@ -1515,14 +1541,18 @@ export const routerConfigTools: ToolModule = [
         ? new Cmd(`${path} print count-only where`)
             .set(".id", id)
             .raw(
-              scep_challenge_password
-                ? "and disabled=yes"
-                : "and ssl=yes and (protocol=LNS or protocol=CUPS)",
+              lora_auth_key
+                ? "and ssl=yes and (protocol=LNS or protocol=CUPS)"
+                : staged?.kind === "smb"
+                  ? "and disabled=yes and !default"
+                  : "and disabled=yes",
             )
         : undefined;
       if (rotationCheck) {
         if ((await executeMikrotikCommand(rotationCheck.build(), ctx)).trim() !== "1")
-          return "Error: Expected a disabled SCEP registration authority or a TLS-enabled LoRa LNS or CUPS server.";
+          return staged
+            ? "Error: Expected a disabled, non-default credential record."
+            : "Error: Expected a disabled SCEP registration authority or a TLS-enabled LoRa LNS or CUPS server.";
       } else if (appNetworkChange || netinstallChange) {
         const disabled = new Cmd(`${path} print count-only where`)
           .set(".id", id)
@@ -1983,12 +2013,8 @@ export const routerConfigTools: ToolModule = [
         if (secret.length < 256 || secret.length % 2 || !/^[0-9a-f]+$/i.test(secret))
           return "Error: IPsec keys must be hexadecimal pairs encoding at least 128 bytes.";
       } else if (secret.length > 512) return "Error: Credential exceeds 512 characters.";
-      const size = new TextEncoder().encode(secret).length;
-      if (target.kind === "socks" && size > 255)
-        return "Error: SOCKS passwords must fit in 255 bytes.";
-      if (target.kind === "rip" && size > 16) return "Error: RIP keys must fit in 16 bytes.";
-      if (target.kind === "wifi" && (size < 8 || size > 63))
-        return "Error: Wi-Fi passphrases must contain 8 to 63 bytes.";
+      const problem = credentialSizeError(target.kind, secret);
+      if (problem) return problem;
       const path = cli(menu);
       const cmd = new Cmd(`${path} add`);
       const destination =

@@ -1648,6 +1648,10 @@ test.each([
   },
 );
 test.each([
+  ["/ip/smb/users", "secret", "password", "disabled=yes and !default"],
+  ["/ip/socks/users", "secret", "password", "disabled=yes"],
+  ["/routing/rip/keys", "secret", "key", "disabled=yes"],
+  ["/interface/wifi/security/multi-passphrase", "secret", "passphrase", "disabled=yes"],
   ["/certificate/scep-server/ra", "scep_challenge_password", "challenge-password", "disabled=yes"],
   ["/iot/lora/servers", "lora_auth_key", "key", "ssl=yes and (protocol=LNS or protocol=CUPS)"],
 ])("rotate %s secrets without reading them back", async (menu, input, field, guard) => {
@@ -1670,9 +1674,12 @@ test.each([
   ).toMatchObject({ name: field, input_key: input, sensitive: true });
   expect(await edit({ properties: { [field]: "secret" } })).toMatch(/^Error:/);
   expect(
-    await edit({ properties: field === "key" ? { ssl: false } : { disabled: false } }),
+    await edit({ properties: input === "lora_auth_key" ? { ssl: false } : { disabled: false } }),
   ).toMatch(/^Error:/);
   expect(await edit({ menu: "/ip/pool", confirm_target: "/ip/pool *A" })).toMatch(/^Error:/);
+  expect(await edit({ unset: ["comment"] })).toMatch(/^Error:/);
+  expect(await edit({ confirm_target: `${menu} *B` })).toMatch(/^Error:/);
+  expect(JSON.stringify(redact({ [input]: "private-test" }))).not.toContain("private-test");
   expect(command).not.toHaveBeenCalled();
   command.mockResolvedValueOnce("0");
   expect(await edit()).toContain("Expected a disabled");
@@ -1688,6 +1695,42 @@ test.each([
   expect(command.mock.calls[2]?.[0]).toEqual(command.mock.calls[0]?.[0]);
   command.mockResolvedValueOnce("1").mockRejectedValueOnce(new Error("private-test"));
   expect(await edit()).toContain("Credential change unconfirmed");
+});
+test.each([
+  ["/ip/socks/users", "ب".repeat(128)],
+  ["/routing/rip/keys", "ب".repeat(9)],
+  ["/interface/wifi/security/multi-passphrase", "short"],
+  ["/interface/wifi/security/multi-passphrase", "ب".repeat(32)],
+])(
+  "%s rejects out-of-range replacement credentials by byte count before I/O",
+  async (menu, secret) => {
+    const result = await run("edit_routeros_item", {
+      menu,
+      id: "*1",
+      confirm_target: `${menu} *1`,
+      secret,
+    });
+    expect(result).toContain("bytes");
+    expect(result).not.toContain(secret);
+    expect(command).not.toHaveBeenCalled();
+  },
+);
+test("credential rotation leaves account activation separate and checks the disabled state again", async () => {
+  const menu = "/ip/smb/users";
+  const input = {
+    menu,
+    id: "*A",
+    confirm_target: `${menu} *A`,
+    secret: "fixture-rotation",
+    properties: { "read-only": true },
+  };
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("0");
+  expect(await run("edit_routeros_item", input)).toContain("unconfirmed");
+  expect(command.mock.calls[2]?.[0]).toBe(
+    "/ip smb users print count-only where .id=*A and disabled=yes and !default and read-only=yes",
+  );
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("failure: password=fixture-rotation");
+  expect(await run("edit_routeros_item", input)).toBe("Error: RouterOS rejected the edit.");
 });
 test("LTE APN syntax follows the target version and rejects incompatible updates", async () => {
   const update = (patch = {}) => run("update_lte_interface", { name: "lte1", ...patch });

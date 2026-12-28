@@ -3,6 +3,8 @@
  * (base and extra packages). Keep selectors and executable hooks out of the
  * property lists. Only arguments whose complete choices are yes/no go in switches.
  */
+import { provisionMenus } from "./routeros-menus";
+
 export interface FieldList {
   values?: string;
   switches?: string;
@@ -2970,9 +2972,23 @@ function copyable(fields: FieldList): FieldList {
 }
 
 // Keep credentials outside generic properties and readable table fields.
-export const editableCredentials: Readonly<Record<string, Record<string, string>>> = {
+const sharedCredentials = {
   "/certificate/scep-server/ra": { "challenge-password": "scep_challenge_password" },
   "/iot/lora/servers": { key: "lora_auth_key" },
+};
+// These provisioned records support rotation while disabled. Never add their
+// secrets to the generic properties or the interactive edit allowlist.
+export const stagedCredentials = new Map(
+  (["smb", "socks", "rip", "wifi"] as const).map((kind) => {
+    const [menu, field] = provisionMenus[kind];
+    return [String(menu), { kind, field }] as const;
+  }),
+);
+export const editableCredentials: Readonly<Record<string, Record<string, string>>> = {
+  ...sharedCredentials,
+  ...Object.fromEntries(
+    Array.from(stagedCredentials, ([menu, { field }]) => [menu, { [field]: "secret" }]),
+  ),
 };
 const stationCredentials = {
   "security.passphrase": "wifi_passphrase",
@@ -2991,7 +3007,7 @@ export const creationCredentials: Readonly<Record<string, Record<string, string>
   "/interface/ppp-client": { password: "ppp_password", pin: "sim_pin" },
   "/interface/l2tp-ether": { "ipsec-secret": "ipsec_secret" },
   "/interface/lte": { pin: "sim_pin" },
-  ...editableCredentials,
+  ...sharedCredentials,
 };
 
 export const rowAddFields: FieldMap = {
