@@ -3,6 +3,11 @@
   "title": "add_hotspot_user",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Stable user .id. Supply a new password and replace any OTP secret. Copies stay disabled.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "name": {
       "type": "string",
       "minLength": 1,
@@ -65,9 +70,9 @@
     "otp_secret": {
       "type": "string",
       "minLength": 1,
-      "maxLength": 255,
-      "pattern": "^[A-Z2-7]+$",
-      "description": "Unpadded Base32 key for time-based one-time passwords. Never returned."
+      "maxLength": 4096,
+      "pattern": "^[A-Z2-7]+={0,6}$",
+      "description": "Base32 key for time-based one-time passwords. Missing padding is added. Never returned."
     },
     "disabled": {
       "default": true,

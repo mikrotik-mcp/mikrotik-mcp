@@ -3,6 +3,11 @@
   "title": "create_ppp_profile",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Stable source .id. Use a new name. The copy omits on-up and on-down scripts unless explicitly supplied.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "use_upnp": {
       "type": "string",
       "enum": ["default", "no", "yes"]

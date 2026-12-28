@@ -109,13 +109,15 @@ function preview(menu: string, spec: FieldList, creating = false) {
     menu,
     ...fieldsOf(spec, creating),
     credential_inputs:
-      creating && menu === "/routing/ospf/interface"
-        ? ["ospf_auth_key"]
-        : creating && wifiPskFields[menu]
-          ? modernWifiMenus.has(menu)
-            ? ["wifi_passphrase", "wifi_eap_password"]
-            : ["wifi_passphrase"]
-          : undefined,
+      creating && menu === "/ip/hotspot/profile"
+        ? ["mac_auth_password"]
+        : creating && menu === "/routing/ospf/interface"
+          ? ["ospf_auth_key"]
+          : creating && wifiPskFields[menu]
+            ? modernWifiMenus.has(menu)
+              ? ["wifi_passphrase", "wifi_eap_password"]
+              : ["wifi_passphrase"]
+            : undefined,
     required_on_create_7_26: creating ? requiredOnCreate[menu]?.split(" ") : undefined,
     note: "Field names only. Check the target RouterOS version for required combinations and valid values. No command executed.",
   });
@@ -675,6 +677,14 @@ async function commentRow(path: string, id: string, value: string, ctx: ToolCont
 
 const createInput = {
   ...wifiCredentials,
+  mac_auth_password: z
+    .string()
+    .min(1)
+    .max(255)
+    .optional()
+    .describe(
+      "HotSpot profile password for login-by=mac and mac-auth-mode=mac-as-username. Use a trusted client.",
+    ),
   ospf_auth_key: z
     .string()
     .min(1)
@@ -799,6 +809,11 @@ const provisionInput = {
     }),
     z.strictObject({
       kind: z.literal("l2tp"),
+      copy_from: stableId
+        .optional()
+        .describe(
+          "Stable source .id. Supply a new address range and a replacement secret. Takes effect immediately.",
+        ),
       address: z.union([z.cidrv4(), z.cidrv6()]),
       comment: credentialComment,
     }),
@@ -1351,7 +1366,7 @@ export const routerConfigTools: ToolModule = [
     title: "Create a single RouterOS configuration row",
     annotations: DANGEROUS,
     description:
-      "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Scope active HotSpot walled garden rules with a match condition. When listed in the preview, copy-from and place-before take stable .id strings in properties. Supply a new name for named copies, a distinct /scep/ path for SCEP, a new sni for reverse proxies, a free port/channel pair for consoles and an unused mac-address for VPLS. Review inherited settings and enabled state before confirming. For Btrfs supply fs and name. To snapshot content, use parent. A copy duplicates settings. Stage Wi-Fi copies disabled where supported. For OSPF copies use disabled=true and supply the destination interface or virtual link neighbor. Copies can inherit secrets. Use only the separate credential inputs listed in the menu preview. Order is verified after insertion.",
+      "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Scope active HotSpot walled garden rules with a match condition. When listed in the preview, copy-from and place-before take stable .id strings in properties. Supply a new name for named copies, a distinct /scep/ path for SCEP, a new sni for reverse proxies, a free port/channel pair for consoles and an unused mac-address for VPLS. Review inherited settings and enabled state before confirming. For Btrfs supply fs and name. To snapshot content, use parent. A copy duplicates settings. HotSpot profile copies omit login/logout scripts and require a replacement for any MAC password. Stage Wi-Fi copies disabled where supported. For OSPF copies use disabled=true and supply the destination interface or virtual link neighbor. Copies can inherit secrets. Use only the separate credential inputs listed in the menu preview. Order is verified after insertion.",
     inputSchema: createInput,
     async handler(input, ctx) {
       const {
@@ -1361,6 +1376,7 @@ export const routerConfigTools: ToolModule = [
         wifi_passphrase,
         wifi_eap_password,
         ospf_auth_key,
+        mac_auth_password,
       } = z.object(createInput).parse(input);
       const spec = rowAddFields[menu]!;
       if (changes === undefined) return preview(menu, spec, true);
@@ -1374,6 +1390,15 @@ export const routerConfigTools: ToolModule = [
       if (wifi_passphrase || wifi_eap_password || (changes["copy-from"] && wifiPskFields[menu])) {
         const error = applyWifiCreation(cmd, menu, changes, wifi_passphrase, wifi_eap_password);
         if (error) return error;
+      }
+      if (mac_auth_password) {
+        if (
+          menu !== "/ip/hotspot/profile" ||
+          changes["mac-auth-mode"] !== "mac-as-username" ||
+          !String(changes["login-by"]).split(",").includes("mac")
+        )
+          return "Error: Supply a HotSpot profile with mac-as-username and include mac in login-by.";
+        cmd.set("mac-auth-password", mac_auth_password);
       }
       if (ospf_auth_key && menu !== "/routing/ospf/interface")
         return "Error: ospf_auth_key requires /routing/ospf/interface.";
@@ -1482,6 +1507,20 @@ export const routerConfigTools: ToolModule = [
           cmd.set("auth-key", ospf_auth_key);
         }
       }
+      if (source && menu === "/ip/hotspot/user/profile")
+        cmd.set("on-login", "").set("on-logout", "");
+      if (source && menu === "/ip/hotspot/profile" && !mac_auth_password) {
+        const read = new Cmd("/ip hotspot profile get")
+          .set("number", String(source))
+          .set("value-name", "mac-auth-password");
+        if (
+          (
+            await executeMikrotikCommand(`:put ([:len [${read.build()}]] = 0)`, ctx).catch(() => "")
+          ).trim() !== "true"
+        )
+          return "Error: Source missing or protected. Supply a new MAC authentication password for a protected profile.";
+        cmd.set("mac-auth-password", "");
+      }
       if (source && menu === "/interface/vpls") {
         const error = await tunnelMacError(ctx, changes["mac-address"], "mac-address");
         if (error) return error;
@@ -1492,7 +1531,7 @@ export const routerConfigTools: ToolModule = [
         copy_from: typeof source === "string" ? source : undefined,
         place_before: typeof before === "string" ? before : undefined,
       });
-      return wifi_passphrase || wifi_eap_password || ospf_auth_key
+      return wifi_passphrase || wifi_eap_password || ospf_auth_key || mac_auth_password
         ? result.catch(() => "Error: Creation unconfirmed. Verify state before retrying.")
         : result;
     },
@@ -1535,6 +1574,13 @@ export const routerConfigTools: ToolModule = [
             .opt("valid-till", target.valid_till);
           break;
         case "l2tp":
+          if (target.copy_from) {
+            if (!(await exists(path, target.copy_from, ctx))) return "Error: L2TP source missing.";
+            const check = new Cmd(`${path} print count-only where`).set("address", target.address);
+            if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "0")
+              return "Error: L2TP address is in use or unavailable.";
+            cmd.set("copy-from", target.copy_from);
+          }
           cmd.set("address", target.address);
           break;
         case "wifi":

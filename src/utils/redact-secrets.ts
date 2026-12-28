@@ -18,6 +18,7 @@ const SENSITIVE_KEYS = [
   "yaml",
   "environment",
   "password",
+  "mac-auth-password",
   "otp-secret",
   "activation-code",
   "confirmation-code",

@@ -1,5 +1,6 @@
 /** PPPoE client and server — `/interface pppoe-client` & `/interface pppoe-server`. */
 import { redactSecrets } from "../utils/redact-secrets";
+import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { z } from "zod";
 import { resolveSingleRowId } from "./_row-operation";
 import { executeMikrotikCommand } from "../core/connector";
@@ -32,6 +33,9 @@ export const pppoeTools: ToolModule = [
       "(ADSL/VDSL/FTTH). Supports username/password, service-name, default route, peer DNS, " +
       "MTU/MRU, dial-on-demand, keepalive-timeout, and profile.",
     inputSchema: {
+      copy_from: addSelectors.copy_from.describe(
+        "Stable source .id. Supply the destination interface, name, user and replacement password. Set disabled=true. Omitted route and DNS settings are inherited.",
+      ),
       allow: AllowedMethods.optional(),
       host_uniq: HostUniq.optional(),
 
@@ -42,9 +46,15 @@ export const pppoeTools: ToolModule = [
       service_name: z.string().optional().describe("ISP PPPoE service name"),
       ac_name: z.string().optional().describe("Access Concentrator name"),
       profile: z.string().optional().describe("PPP profile name (default: 'default')"),
-      add_default_route: z.boolean().default(true).describe("Install default route via PPPoE"),
+      add_default_route: z
+        .boolean()
+        .optional()
+        .describe("Install default route via PPPoE. Defaults to true except on copies."),
       default_route_distance: routeDistance().optional(),
-      use_peer_dns: z.boolean().default(false).describe("Accept DNS servers from ISP"),
+      use_peer_dns: z
+        .boolean()
+        .optional()
+        .describe("Accept DNS servers from ISP. Defaults to false except on copies."),
       dial_on_demand: z.boolean().optional(),
       max_mtu: mtuBytes().optional().describe("Max MTU, e.g. 1480 or 1492"),
       max_mru: mtuBytes().optional(),
@@ -70,18 +80,26 @@ export const pppoeTools: ToolModule = [
         .opt("allow", a.allow)
         .opt("host-uniq", a.host_uniq)
         .opt("profile", a.profile)
-        .bool("add-default-route", a.add_default_route)
+        .bool("add-default-route", a.add_default_route ?? (a.copy_from ? undefined : true))
         .opt("default-route-distance", a.default_route_distance)
-        .bool("use-peer-dns", a.use_peer_dns)
+        .bool("use-peer-dns", a.use_peer_dns ?? (a.copy_from ? undefined : false))
         .bool("dial-on-demand", a.dial_on_demand)
         .opt("max-mtu", a.max_mtu)
         .opt("max-mru", a.max_mru)
         .opt("mrru", a.mrru)
         .opt("keepalive-timeout", a.keepalive_timeout)
         .opt("comment", a.comment)
-        .bool("disabled", a.disabled)
-        .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
+        .bool("disabled", a.disabled);
+      if (a.copy_from) {
+        if (!a.disabled || !a.password || !a.user.trim() || !a.interface.trim())
+          return "Error: Supply interface, user, password and disabled=true for the PPPoE copy.";
+        const findCreated = new Cmd("/interface pppoe-client find where").set("name", a.name);
+        return addVerifiedRow("/interface pppoe-client", cmd, ctx, {
+          copy_from: a.copy_from,
+          findCreated,
+        }).catch(() => "Error: Copy unconfirmed. Verify state before retrying.");
+      }
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to create PPPoE client: ${redactSecrets(result)}`;
       const details = await executeMikrotikCommand(
         `/interface pppoe-client print detail where name=${quoted(a.name)}`,
@@ -239,6 +257,9 @@ export const pppoeTools: ToolModule = [
       "Creates a PPPoE server listener on an interface (`/interface pppoe-server server add`) " +
       "to accept PPPoE subscriber connections (ISP / access concentrator).",
     inputSchema: {
+      copy_from: addSelectors.copy_from.describe(
+        "Stable source .id. Supply an unused service-name and interface pair. Stage with disabled=true.",
+      ),
       accept_empty_service: z.boolean().optional(),
       accept_untagged: z.boolean().optional(),
       pado_delay: z.number().int().min(0).optional(),
@@ -283,12 +304,23 @@ export const pppoeTools: ToolModule = [
         .bool("one-session-per-host", a.one_session_per_host)
         .opt("authentication", a.authentication)
         .opt("comment", a.comment)
-        .bool("disabled", a.disabled)
-        .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
+        .bool("disabled", a.disabled);
+      if (a.copy_from) {
+        if (!a.disabled || !a.interface.trim())
+          return "Error: Supply the destination interface and disabled=true for a PPPoE server copy.";
+        const findCreated = new Cmd("/interface pppoe-server server find where")
+          .set("service-name", a.service_name)
+          .raw("and")
+          .set("interface", a.interface);
+        return addVerifiedRow("/interface pppoe-server server", cmd, ctx, {
+          copy_from: a.copy_from,
+          findCreated,
+        }).catch(() => "Error: Copy unconfirmed. Verify state before retrying.");
+      }
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to create PPPoE server: ${result}`;
       const details = await executeMikrotikCommand(
-        `/interface pppoe-server server print detail where service-name=${quoted(a.service_name)}`,
+        `/interface pppoe-server server print detail where service-name=${quoted(a.service_name)} and interface=${quoted(a.interface)}`,
         ctx,
       );
       return `PPPoE server created successfully:\n\n${details}`;

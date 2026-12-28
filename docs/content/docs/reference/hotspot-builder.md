@@ -124,7 +124,7 @@ Edit a HotSpot account by stable ID. Repeat the current name to rename the accou
 | `confirm`              | Yes      | `{"type":"boolean"}`                                                                                                                                                              |
 | `name`                 | No       | New account name `{"type":"string","minLength":1,"pattern":"^[^\\p{Cc}]+$"}`                                                                                                      |
 | `password`             | No       | User password, never returned `{"type":"string","minLength":1,"maxLength":255}`                                                                                                   |
-| `otp_secret`           | No       | Unpadded Base32 key for time-based one-time passwords. Never returned. `{"type":"string","minLength":1,"maxLength":255,"pattern":"^[A-Z2-7]+$"}`                                  |
+| `otp_secret`           | No       | Base32 key for time-based one-time passwords. Missing padding is added. Never returned. `{"type":"string","minLength":1,"maxLength":4096,"pattern":"^[A-Z2-7]+={0,6}$"}`          |
 | `confirm_current_name` | No       | Repeat the current HotSpot name when changing the name, password or TOTP key. `{"type":"string","minLength":1,"pattern":"^[^\\p{Cc}]+$"}`                                         |
 | `unset`                | No       | `{"maxItems":1,"type":"array","items":{"type":"string","const":"comment"}}`                                                                                                       |
 | `profile`              | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                 |
@@ -160,6 +160,7 @@ Create a named HotSpot user disabled by default with a password, optional TOTP k
 
 | Parameter           | Required | Definition                                                                                                                                                                        |
 | ------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`         | No       | Stable user .id. Supply a new password and replace any OTP secret. Copies stay disabled. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                        |
 | `name`              | Yes      | `{"type":"string","minLength":1,"pattern":"^[^\\p{Cc}]+$"}`                                                                                                                       |
 | `profile`           | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
 | `server`            | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
@@ -173,7 +174,7 @@ Create a named HotSpot user disabled by default with a password, optional TOTP k
 | `limit_bytes_out`   | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                                                       |
 | `comment`           | No       | `{"type":"string"}`                                                                                                                                                               |
 | `password`          | Yes      | User password, never returned `{"type":"string","minLength":1,"maxLength":255}`                                                                                                   |
-| `otp_secret`        | No       | Unpadded Base32 key for time-based one-time passwords. Never returned. `{"type":"string","minLength":1,"maxLength":255,"pattern":"^[A-Z2-7]+$"}`                                  |
+| `otp_secret`        | No       | Base32 key for time-based one-time passwords. Missing padding is added. Never returned. `{"type":"string","minLength":1,"maxLength":4096,"pattern":"^[A-Z2-7]+={0,6}$"}`          |
 | `disabled`          | No       | `{"default":true,"type":"boolean"}`                                                                                                                                               |
 | `confirm`           | Yes      | Set true after reviewing the target and impact `{"type":"boolean"}`                                                                                                               |
 | `reason`            | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |

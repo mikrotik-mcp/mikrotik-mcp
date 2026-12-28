@@ -43,9 +43,9 @@
     "otp_secret": {
       "type": "string",
       "minLength": 1,
-      "maxLength": 255,
-      "pattern": "^[A-Z2-7]+$",
-      "description": "Unpadded Base32 key for time-based one-time passwords. Never returned."
+      "maxLength": 4096,
+      "pattern": "^[A-Z2-7]+={0,6}$",
+      "description": "Base32 key for time-based one-time passwords. Missing padding is added. Never returned."
     },
     "confirm_current_name": {
       "description": "Repeat the current HotSpot name when changing the name, password or TOTP key.",

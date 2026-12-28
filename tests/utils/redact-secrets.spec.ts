@@ -11,8 +11,12 @@ describe("redactSecrets", () => {
   });
 
   test("masks bare passwords and legacy static encryption keys", () => {
-    expect(redactSecrets('password=bare shared-secret=bare static-key-0=abcdef key0="abcd"')).toBe(
-      'password="***" shared-secret="***" static-key-0="***" key0="***"',
+    expect(
+      redactSecrets(
+        'password=bare mac-auth-password=bare shared-secret=bare static-key-0=abcdef key0="abcd"',
+      ),
+    ).toBe(
+      'password="***" mac-auth-password="***" shared-secret="***" static-key-0="***" key0="***"',
     );
   });
   test("masks password values", () => {

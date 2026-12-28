@@ -12134,7 +12134,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Scope active HotSpot walled garden rules with a match condition. When listed in the preview, copy-from and place-before take stable .id strings in properties. Supply a new name for named copies, a distinct /scep/ path for SCEP, a new sni for reverse proxies, a free port/channel pair for consoles and an unused mac-address for VPLS. Review inherited settings and enabled state before confirming. For Btrfs supply fs and name. To snapshot content, use parent. A copy duplicates settings. Stage Wi-Fi copies disabled where supported. For OSPF copies use disabled=true and supply the destination interface or virtual link neighbor. Copies can inherit secrets. Use only the separate credential inputs listed in the menu preview. Order is verified after insertion.",
+      "description": "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Scope active HotSpot walled garden rules with a match condition. When listed in the preview, copy-from and place-before take stable .id strings in properties. Supply a new name for named copies, a distinct /scep/ path for SCEP, a new sni for reverse proxies, a free port/channel pair for consoles and an unused mac-address for VPLS. Review inherited settings and enabled state before confirming. For Btrfs supply fs and name. To snapshot content, use parent. A copy duplicates settings. HotSpot profile copies omit login/logout scripts and require a replacement for any MAC password. Stage Wi-Fi copies disabled where supported. For OSPF copies use disabled=true and supply the destination interface or virtual link neighbor. Copies can inherit secrets. Use only the separate credential inputs listed in the menu preview. Order is verified after insertion.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -12151,6 +12151,12 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 512
+          },
+          "mac_auth_password": {
+            "description": "HotSpot profile password for login-by=mac and mac-auth-mode=mac-as-username. Use a trusted client.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
           },
           "ospf_auth_key": {
             "description": "OSPF interface authentication key. Supply auth=sha256, sha384 or sha512, auth-id and disabled=true. Use a trusted client.",
@@ -12443,6 +12449,11 @@
                   "kind": {
                     "type": "string",
                     "const": "l2tp"
+                  },
+                  "copy_from": {
+                    "description": "Stable source .id. Supply a new address range and a replacement secret. Takes effect immediately.",
+                    "type": "string",
+                    "pattern": "^\\*[0-9A-Fa-f]+$"
                   },
                   "address": {
                     "anyOf": [
@@ -22869,6 +22880,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Stable source .id. Supply the destination interface, name, user and replacement password. Set disabled=true. Omitted route and DNS settings are inherited.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "allow": {
             "type": "string",
             "pattern": "^(pap|chap|mschap1|mschap2)(,(pap|chap|mschap1|mschap2))*$"
@@ -22907,8 +22923,7 @@
             "type": "string"
           },
           "add_default_route": {
-            "default": true,
-            "description": "Install default route via PPPoE",
+            "description": "Install default route via PPPoE. Defaults to true except on copies.",
             "type": "boolean"
           },
           "default_route_distance": {
@@ -22917,8 +22932,7 @@
             "maximum": 255
           },
           "use_peer_dns": {
-            "default": false,
-            "description": "Accept DNS servers from ISP",
+            "description": "Accept DNS servers from ISP. Defaults to false except on copies.",
             "type": "boolean"
           },
           "dial_on_demand": {
@@ -23134,6 +23148,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Stable source .id. Supply an unused service-name and interface pair. Stage with disabled=true.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "accept_empty_service": {
             "type": "boolean"
           },
@@ -29877,9 +29896,9 @@
           "otp_secret": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 255,
-            "pattern": "^[A-Z2-7]+$",
-            "description": "Unpadded Base32 key for time-based one-time passwords. Never returned."
+            "maxLength": 4096,
+            "pattern": "^[A-Z2-7]+={0,6}$",
+            "description": "Base32 key for time-based one-time passwords. Missing padding is added. Never returned."
           },
           "confirm_current_name": {
             "description": "Repeat the current HotSpot name when changing the name, password or TOTP key.",
@@ -29995,6 +30014,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Stable user .id. Supply a new password and replace any OTP secret. Copies stay disabled.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "name": {
             "type": "string",
             "minLength": 1,
@@ -30057,9 +30081,9 @@
           "otp_secret": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 255,
-            "pattern": "^[A-Z2-7]+$",
-            "description": "Unpadded Base32 key for time-based one-time passwords. Never returned."
+            "maxLength": 4096,
+            "pattern": "^[A-Z2-7]+={0,6}$",
+            "description": "Base32 key for time-based one-time passwords. Missing padding is added. Never returned."
           },
           "disabled": {
             "default": true,
@@ -51984,6 +52008,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Stable source .id. Use a new name. The copy omits on-up and on-down scripts unless explicitly supplied.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "use_upnp": {
             "type": "string",
             "enum": ["default", "no", "yes"]
@@ -52413,6 +52442,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Stable source .id. Supply a new username and password and set disabled=true. Omit service to inherit the source service.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "ipv6_routes": {
             "type": "string",
             "minLength": 1
@@ -52431,8 +52465,7 @@
             "description": "Password for the secret"
           },
           "service": {
-            "default": "any",
-            "description": "Service this secret applies to",
+            "description": "Service for the account. Defaults to any on normal creation and inherits on copy.",
             "type": "string",
             "enum": ["any", "async", "l2tp", "pptp", "sstp", "ovpn", "pppoe"]
           },

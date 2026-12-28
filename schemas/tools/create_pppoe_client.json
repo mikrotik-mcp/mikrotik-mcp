@@ -3,6 +3,11 @@
   "title": "create_pppoe_client",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Stable source .id. Supply the destination interface, name, user and replacement password. Set disabled=true. Omitted route and DNS settings are inherited.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "allow": {
       "type": "string",
       "pattern": "^(pap|chap|mschap1|mschap2)(,(pap|chap|mschap1|mschap2))*$"
@@ -41,8 +46,7 @@
       "type": "string"
     },
     "add_default_route": {
-      "default": true,
-      "description": "Install default route via PPPoE",
+      "description": "Install default route via PPPoE. Defaults to true except on copies.",
       "type": "boolean"
     },
     "default_route_distance": {
@@ -51,8 +55,7 @@
       "maximum": 255
     },
     "use_peer_dns": {
-      "default": false,
-      "description": "Accept DNS servers from ISP",
+      "description": "Accept DNS servers from ISP. Defaults to false except on copies.",
       "type": "boolean"
     },
     "dial_on_demand": {

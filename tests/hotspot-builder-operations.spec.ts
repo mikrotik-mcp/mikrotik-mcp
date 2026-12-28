@@ -136,3 +136,38 @@ test("voucher redemption requires a unique waiting guest and a local voucher, th
   const { auditArguments } = await import("../src/observability/event");
   expect(JSON.stringify(auditArguments(name, input, false))).not.toContain(input.voucher_password);
 });
+
+test("HotSpot copies do not inherit OTP secrets and reject active destinations", async () => {
+  const args = { name: "guest", password: "testphrase", confirm: true, copy_from: "*A" };
+  expect(await run("add_hotspot_user", { ...args, disabled: false })).toContain("disabled");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("false");
+  expect(await run("add_hotspot_user", args)).toContain("new OTP");
+  expect(command.mock.calls[0]?.[0]).toContain(":len [");
+  command
+    .mockClear()
+    .mockResolvedValueOnce("true")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*B")
+    .mockResolvedValueOnce("1");
+  expect(await run("add_hotspot_user", args)).toContain("accepted");
+  expect(command.mock.calls[2]?.[0]).toContain('otp-secret=""');
+});
+
+test.each(["MZXW6YTBOI", "mzxw6ytboi======"])(
+  "normalize Base32 OTP padding in HotSpot creation and edits (%s)",
+  async (key) => {
+    const args = { ...edit, otp_secret: key };
+    for (const tool of ["add_hotspot_user", "update_hotspot_user"]) {
+      command.mockReset();
+      if (tool === "update_hotspot_user")
+        command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
+      command.mockRejectedValueOnce(new Error("failure"));
+      await run(tool, args);
+      expect(command.mock.calls.at(-1)?.[0]).toContain('otp-secret="MZXW6YTBOI======"');
+    }
+    for (const invalid of ["A", "AAA", "MZXW6YTBOI=", "MZXW6YTB===="]) {
+      await expect(run("add_hotspot_user", { ...args, otp_secret: invalid })).rejects.toThrow();
+    }
+  },
+);

@@ -1,6 +1,7 @@
 import { importCertificate } from "./certificate";
 import { validDhcpPool } from "./_dhcp-setup";
 import { formatIp, parseCidr } from "../sim/ip";
+import { addSelectors } from "./_create-rule";
 import { rowOperation } from "./_row-operation";
 /**
  * Captive Portal Builder — stand up a guest Wi-Fi hotspot with a sign-in portal
@@ -78,10 +79,21 @@ const otpSecret = z
   .string()
   .trim()
   .min(1)
-  .max(255)
-  .regex(/^[A-Z2-7]+$/i)
+  .max(4096)
+  .regex(/^[A-Z2-7]+={0,6}$/i)
   .toUpperCase()
-  .describe("Unpadded Base32 key for time-based one-time passwords. Never returned.");
+  .refine((value) => {
+    const length = value.indexOf("=");
+    return (
+      [0, 2, 4, 5, 7].includes((length < 0 ? value.length : length) % 8) &&
+      (length < 0 || value.length % 8 === 0)
+    );
+  }, "Invalid Base32 length or padding")
+  // RouterOS accepts only complete eight-character blocks.
+  .overwrite((value) => value.padEnd(Math.ceil(value.length / 8) * 8, "="))
+  .describe(
+    "Base32 key for time-based one-time passwords. Missing padding is added. Never returned.",
+  );
 const BATCH = /^[A-Za-z0-9][A-Za-z0-9_-]{0,30}$/;
 
 export const hotspotBuilderTools: ToolModule = [
@@ -785,7 +797,26 @@ export const hotspotBuilderTools: ToolModule = [
     operation: "add",
     description:
       "Create a named HotSpot user disabled by default with a password, optional TOTP key, profile, MAC binding and quotas",
+    async validate(a, _, ctx) {
+      if (typeof a.copy_from !== "string") return;
+      if (!a.disabled) return "Keep HotSpot user copies disabled.";
+      if (a.otp_secret === undefined) {
+        const get = new Cmd("/ip hotspot user get")
+          .set("number", a.copy_from)
+          .set("value-name", "otp-secret");
+        if (
+          (
+            await executeMikrotikCommand(`:put ([:len [${get.build()}]] = 0)`, ctx).catch(() => "")
+          ).trim() !== "true"
+        )
+          return "Check the source and supply a new OTP secret when copying an OTP user.";
+        a.otp_secret = "";
+      }
+    },
     fields: {
+      copy_from: addSelectors.copy_from.describe(
+        "Stable user .id. Supply a new password and replace any OTP secret. Copies stay disabled.",
+      ),
       name: userName,
       profile: z.string().trim().min(1).optional(),
       server: z.string().trim().min(1).optional(),

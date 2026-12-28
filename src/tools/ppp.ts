@@ -2,6 +2,7 @@
 import { unsetProperties } from "../core/schema";
 import { readScriptField } from "./_script-source";
 import { resolveSingleRowId, rowId } from "./_row-operation";
+import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -30,6 +31,9 @@ export const pppTools: ToolModule = [
       "For managing VPN user credentials themselves use create_ppp_secret. " +
       "Returns the created profile's full detail including all fields. Rate-limit format example: '10M/10M'.",
     inputSchema: {
+      copy_from: addSelectors.copy_from.describe(
+        "Stable source .id. Use a new name. The copy omits on-up and on-down scripts unless explicitly supplied.",
+      ),
       use_upnp: z.enum(["default", "no", "yes"]).optional(),
 
       interface_list: z.string().trim().min(1).optional(),
@@ -120,10 +124,19 @@ export const pppTools: ToolModule = [
         .opt("dhcpv6-pd-pool", a.dhcpv6_pd_pool)
         .opt("on-up", a.on_up)
         .opt("on-down", a.on_down)
-        .opt("comment", a.comment)
-        .build();
+        .opt("comment", a.comment);
+      if (a.copy_from) {
+        if (!a.name.trim()) return "Error: Supply a new PPP profile name.";
+        if (!a.on_up) cmd.set("on-up", "");
+        if (!a.on_down) cmd.set("on-down", "");
+        const findCreated = new Cmd("/ppp profile find where").set("name", a.name);
+        return addVerifiedRow("/ppp profile", cmd, ctx, {
+          copy_from: a.copy_from,
+          findCreated,
+        }).catch(() => "Error: Copy unconfirmed. Verify state before retrying.");
+      }
 
-      const result = await executeMikrotikCommand(cmd, ctx);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to create PPP profile: ${result}`;
 
       const details = await executeMikrotikCommand(
@@ -350,12 +363,17 @@ export const pppTools: ToolModule = [
       "For connection template settings shared across users use create_ppp_profile. " +
       "Returns the created secret's detail (password redacted in output).",
     inputSchema: {
+      copy_from: addSelectors.copy_from.describe(
+        "Stable source .id. Supply a new username and password and set disabled=true. Omit service to inherit the source service.",
+      ),
       ipv6_routes: z.string().trim().min(1).optional(),
       remote_ipv6_prefix: z.cidrv6().optional(),
 
       name: z.string().describe("Username for the secret"),
       password: z.string().describe("Password for the secret"),
-      service: Service.default("any").describe("Service this secret applies to"),
+      service: Service.optional().describe(
+        "Service for the account. Defaults to any on normal creation and inherits on copy.",
+      ),
       profile: z.string().optional(),
       local_address: z.string().optional(),
       remote_address: z.string().optional(),
@@ -381,7 +399,7 @@ export const pppTools: ToolModule = [
       const cmd = new Cmd("/ppp secret add")
         .set("name", a.name)
         .set("password", a.password)
-        .opt("service", a.service)
+        .opt("service", a.service ?? (a.copy_from ? undefined : "any"))
         .opt("profile", a.profile)
         .opt("local-address", a.local_address)
         .opt("remote-address", a.remote_address)
@@ -392,10 +410,18 @@ export const pppTools: ToolModule = [
         .opt("limit-bytes-in", a.limit_bytes_in)
         .opt("limit-bytes-out", a.limit_bytes_out)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
+        .flag("disabled", a.disabled);
+      if (a.copy_from) {
+        if (!a.disabled || !a.password || !a.name.trim())
+          return "Error: Supply a new name, password and disabled=true for the PPP copy.";
+        const findCreated = new Cmd("/ppp secret find where").set("name", a.name);
+        return addVerifiedRow("/ppp secret", cmd, ctx, {
+          copy_from: a.copy_from,
+          findCreated,
+        }).catch(() => "Error: Copy unconfirmed. Verify state before retrying.");
+      }
 
-      const result = await executeMikrotikCommand(cmd, ctx);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to create PPP secret: ${redactSecrets(result)}`;
 
       const details = await executeMikrotikCommand(

@@ -2709,6 +2709,26 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & Pick<Editor
       values:
         "auto-isolate bpdu-guard bridge broadcast-flood comment copy-from disabled edge fast-leave frame-types horizon hw ingress-filtering interface internal-path-cost learn multicast-router mvrp-applicant-state mvrp-registrar-state path-cost place-before point-to-point priority pvid restricted-role restricted-tcn tag-stacking trusted trusted-arp trusted-dhcpv6 trusted-ipsg trusted-ra unknown-multicast-flood unknown-unicast-flood",
     },
+    "/ppp/profile": {
+      values:
+        "address-list bridge bridge-horizon bridge-learning bridge-path-cost bridge-port-priority bridge-port-trusted bridge-port-vid change-tcp-mss comment copy-from dhcpv6-lease-time dhcpv6-pd-pool dhcpv6-use-radius dns-server idle-timeout incoming-filter insert-queue-before interface-list local-address name on-down on-up only-one outgoing-filter parent-queue queue-type rate-limit remote-address remote-ipv6-prefix-pool remote-ipv6-prefix-reuse session-timeout use-compression use-encryption use-ipv6 use-mpls use-upnp wins-server",
+    },
+    "/ppp/secret": {
+      values:
+        "caller-id comment copy-from disabled ipv6-routes limit-bytes-in limit-bytes-out local-address name password profile remote-address remote-ipv6-prefix routes service",
+    },
+    "/interface/pppoe-client": {
+      values:
+        "ac-name add-default-route allow comment copy-from default-route-distance dial-on-demand disabled host-uniq interface keepalive-timeout max-mru max-mtu mrru name password profile service-name use-peer-dns user",
+    },
+    "/interface/pppoe-server/server": {
+      values:
+        "accept-empty-service accept-untagged authentication comment copy-from default-profile disabled interface keepalive-timeout max-mru max-mtu max-sessions mrru one-session-per-host pado-delay pppoe-over-vlan-range service-name",
+    },
+    "/ip/hotspot/user": {
+      values:
+        "address comment copy-from disabled email limit-bytes-in limit-bytes-out limit-bytes-total limit-uptime mac-address name otp-secret password profile routes server",
+    },
     "/interface/dot1x/client": {
       values:
         "anon-identity certificate check-certificate comment copy-from disabled eap-methods identity interface password",
@@ -2856,7 +2876,7 @@ export const rowAddFields: FieldMap = {
     switches: "disabled",
   },
   "/ip/hotspot": copyable(rowSetFields["/ip/hotspot"]!),
-  "/ip/hotspot/profile": rowSetFields["/ip/hotspot/profile"]!,
+  "/ip/hotspot/profile": copyable(rowSetFields["/ip/hotspot/profile"]!),
   "/ip/hotspot/walled-garden": {
     ...rowSetFields["/ip/hotspot/walled-garden"]!,
     values: `${rowSetFields["/ip/hotspot/walled-garden"]!.values} place-before copy-from`,
@@ -3153,7 +3173,7 @@ export const rowAddFields: FieldMap = {
   },
   "/ip/hotspot/user/profile": {
     values:
-      "address-list address-pool advertise-interval advertise-timeout advertise-url idle-timeout incoming-filter incoming-packet-mark insert-queue-before keepalive-timeout mac-cookie-timeout name open-status-page outgoing-filter outgoing-packet-mark parent-queue queue-type rate-limit session-timeout shared-users status-autorefresh",
+      "address-list address-pool copy-from advertise-interval advertise-timeout advertise-url idle-timeout incoming-filter incoming-packet-mark insert-queue-before keepalive-timeout mac-cookie-timeout name open-status-page outgoing-filter outgoing-packet-mark parent-queue queue-type rate-limit session-timeout shared-users status-autorefresh",
     switches: "add-mac-cookie advertise transparent-proxy",
   },
   "/ip/hotspot/walled-garden/ip": {

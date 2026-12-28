@@ -3,6 +3,11 @@
   "title": "create_pppoe_server",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Stable source .id. Supply an unused service-name and interface pair. Stage with disabled=true.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "accept_empty_service": {
       "type": "boolean"
     },

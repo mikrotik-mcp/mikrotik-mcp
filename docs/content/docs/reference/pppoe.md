@@ -21,27 +21,28 @@ description: "PPPoE client WAN uplinks and PPPoE server instances (`/interface p
 
 Creates a PPPoE client interface (`/interface pppoe-client add`) for ISP WAN uplinks (ADSL/VDSL/FTTH). Supports username/password, service-name, default route, peer DNS, MTU/MRU, dial-on-demand, keepalive-timeout, and profile.
 
-| Parameter                | Required | Definition                                                                                                |
-| ------------------------ | -------- | --------------------------------------------------------------------------------------------------------- |
-| `allow`                  | No       | `{"type":"string","pattern":"^(pap\|chap\|mschap1\|mschap2)(,(pap\|chap\|mschap1\|mschap2))*$"}`          |
-| `host_uniq`              | No       | `{"type":"string","pattern":"^(?:0[xX])?(?:[0-9a-fA-F]{2})+$"}`                                           |
-| `name`                   | Yes      | PPPoE client interface name, e.g. 'pppoe-out1' `{"type":"string","pattern":"^\\S+$"}`                     |
-| `interface`              | Yes      | Underlying Ethernet/VLAN interface facing the ISP `{"type":"string"}`                                     |
-| `user`                   | Yes      | PPPoE account username `{"type":"string"}`                                                                |
-| `password`               | No       | PPPoE account password `{"type":"string"}`                                                                |
-| `service_name`           | No       | ISP PPPoE service name `{"type":"string"}`                                                                |
-| `ac_name`                | No       | Access Concentrator name `{"type":"string"}`                                                              |
-| `profile`                | No       | PPP profile name (default: 'default') `{"type":"string"}`                                                 |
-| `add_default_route`      | No       | Install default route via PPPoE `{"default":true,"type":"boolean"}`                                       |
-| `default_route_distance` | No       | `{"type":"integer","minimum":1,"maximum":255}`                                                            |
-| `use_peer_dns`           | No       | Accept DNS servers from ISP `{"default":false,"type":"boolean"}`                                          |
-| `dial_on_demand`         | No       | `{"type":"boolean"}`                                                                                      |
-| `max_mtu`                | No       | Max MTU, e.g. 1480 or 1492 `{"type":"integer","minimum":68,"maximum":65535}`                              |
-| `max_mru`                | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                         |
-| `mrru`                   | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                         |
-| `keepalive_timeout`      | No       | e.g. '10' or 'disabled' `{"type":"string"}`                                                               |
-| `comment`                | No       | `{"type":"string"}`                                                                                       |
-| `disabled`               | No       | Pass false to enable explicitly. Omit for the RouterOS default (disabled on 7.25.3). `{"type":"boolean"}` |
+| Parameter                | Required | Definition                                                                                                                                                                                                   |
+| ------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `copy_from`              | No       | Stable source .id. Supply the destination interface, name, user and replacement password. Set disabled=true. Omitted route and DNS settings are inherited. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `allow`                  | No       | `{"type":"string","pattern":"^(pap\|chap\|mschap1\|mschap2)(,(pap\|chap\|mschap1\|mschap2))*$"}`                                                                                                             |
+| `host_uniq`              | No       | `{"type":"string","pattern":"^(?:0[xX])?(?:[0-9a-fA-F]{2})+$"}`                                                                                                                                              |
+| `name`                   | Yes      | PPPoE client interface name, e.g. 'pppoe-out1' `{"type":"string","pattern":"^\\S+$"}`                                                                                                                        |
+| `interface`              | Yes      | Underlying Ethernet/VLAN interface facing the ISP `{"type":"string"}`                                                                                                                                        |
+| `user`                   | Yes      | PPPoE account username `{"type":"string"}`                                                                                                                                                                   |
+| `password`               | No       | PPPoE account password `{"type":"string"}`                                                                                                                                                                   |
+| `service_name`           | No       | ISP PPPoE service name `{"type":"string"}`                                                                                                                                                                   |
+| `ac_name`                | No       | Access Concentrator name `{"type":"string"}`                                                                                                                                                                 |
+| `profile`                | No       | PPP profile name (default: 'default') `{"type":"string"}`                                                                                                                                                    |
+| `add_default_route`      | No       | Install default route via PPPoE. Defaults to true except on copies. `{"type":"boolean"}`                                                                                                                     |
+| `default_route_distance` | No       | `{"type":"integer","minimum":1,"maximum":255}`                                                                                                                                                               |
+| `use_peer_dns`           | No       | Accept DNS servers from ISP. Defaults to false except on copies. `{"type":"boolean"}`                                                                                                                        |
+| `dial_on_demand`         | No       | `{"type":"boolean"}`                                                                                                                                                                                         |
+| `max_mtu`                | No       | Max MTU, e.g. 1480 or 1492 `{"type":"integer","minimum":68,"maximum":65535}`                                                                                                                                 |
+| `max_mru`                | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                                                                                                            |
+| `mrru`                   | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                                                                                                            |
+| `keepalive_timeout`      | No       | e.g. '10' or 'disabled' `{"type":"string"}`                                                                                                                                                                  |
+| `comment`                | No       | `{"type":"string"}`                                                                                                                                                                                          |
+| `disabled`               | No       | Pass false to enable explicitly. Omit for the RouterOS default (disabled on 7.25.3). `{"type":"boolean"}`                                                                                                    |
 
 ## list_pppoe_clients
 
@@ -110,24 +111,25 @@ Permanently removes a PPPoE client interface (`/interface pppoe-client remove`).
 
 Creates a PPPoE server listener on an interface (`/interface pppoe-server server add`) to accept PPPoE subscriber connections (ISP / access concentrator).
 
-| Parameter               | Required | Definition                                                                                                |
-| ----------------------- | -------- | --------------------------------------------------------------------------------------------------------- |
-| `accept_empty_service`  | No       | `{"type":"boolean"}`                                                                                      |
-| `accept_untagged`       | No       | `{"type":"boolean"}`                                                                                      |
-| `pado_delay`            | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                               |
-| `pppoe_over_vlan_range` | No       | `{"type":"string"}`                                                                                       |
-| `service_name`          | Yes      | PPPoE service name `{"type":"string"}`                                                                    |
-| `interface`             | Yes      | Interface on which to listen for PPPoE discovery `{"type":"string"}`                                      |
-| `default_profile`       | No       | PPP profile for incoming sessions `{"type":"string"}`                                                     |
-| `max_mtu`               | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                         |
-| `max_mru`               | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                         |
-| `mrru`                  | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                         |
-| `keepalive_timeout`     | No       | `{"type":"string"}`                                                                                       |
-| `max_sessions`          | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                               |
-| `one_session_per_host`  | No       | `{"type":"boolean"}`                                                                                      |
-| `authentication`        | No       | Comma-separated methods: pap,chap,mschap1,mschap2 `{"type":"string"}`                                     |
-| `comment`               | No       | `{"type":"string"}`                                                                                       |
-| `disabled`              | No       | Pass false to enable explicitly. Omit for the RouterOS default (disabled on 7.25.3). `{"type":"boolean"}` |
+| Parameter               | Required | Definition                                                                                                                                       |
+| ----------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `copy_from`             | No       | Stable source .id. Supply an unused service-name and interface pair. Stage with disabled=true. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `accept_empty_service`  | No       | `{"type":"boolean"}`                                                                                                                             |
+| `accept_untagged`       | No       | `{"type":"boolean"}`                                                                                                                             |
+| `pado_delay`            | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                      |
+| `pppoe_over_vlan_range` | No       | `{"type":"string"}`                                                                                                                              |
+| `service_name`          | Yes      | PPPoE service name `{"type":"string"}`                                                                                                           |
+| `interface`             | Yes      | Interface on which to listen for PPPoE discovery `{"type":"string"}`                                                                             |
+| `default_profile`       | No       | PPP profile for incoming sessions `{"type":"string"}`                                                                                            |
+| `max_mtu`               | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                                                |
+| `max_mru`               | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                                                |
+| `mrru`                  | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                                                |
+| `keepalive_timeout`     | No       | `{"type":"string"}`                                                                                                                              |
+| `max_sessions`          | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                      |
+| `one_session_per_host`  | No       | `{"type":"boolean"}`                                                                                                                             |
+| `authentication`        | No       | Comma-separated methods: pap,chap,mschap1,mschap2 `{"type":"string"}`                                                                            |
+| `comment`               | No       | `{"type":"string"}`                                                                                                                              |
+| `disabled`              | No       | Pass false to enable explicitly. Omit for the RouterOS default (disabled on 7.25.3). `{"type":"boolean"}`                                        |
 
 ## list_pppoe_servers
 

@@ -409,7 +409,7 @@ test("generic add validates selectors and verifies the inserted position in each
     "/system/ntp/client/servers": { address: "192.0.2.156" },
   };
   for (const [field, total] of [
-    ["copy-from", 124],
+    ["copy-from", 126],
     ["place-before", 21],
   ] as const) {
     const menus = Object.entries(rowAddFields).filter(([, spec]) =>
@@ -442,12 +442,14 @@ test("generic add validates selectors and verifies the inserted position in each
         "/certificate/scep-server",
         "/system/console",
       ].includes(menu);
+      if (menu === "/ip/hotspot/profile") command.mockResolvedValueOnce("true");
       if (uniqueCheck) command.mockResolvedValueOnce("0");
       command.mockResolvedValueOnce("0");
       expect(await create("*A")).toContain("missing");
-      expect(command).toHaveBeenCalledTimes(uniqueCheck ? 2 : 1);
+      expect(command).toHaveBeenCalledTimes(uniqueCheck || menu === "/ip/hotspot/profile" ? 2 : 1);
       command.mockClear();
       const subvolume = menu === "/disk/btrfs/subvolume";
+      if (menu === "/ip/hotspot/profile") command.mockResolvedValueOnce("true");
       if (uniqueCheck) command.mockResolvedValueOnce("0");
       command.mockResolvedValueOnce("1");
       if (subvolume) command.mockResolvedValueOnce("0").mockResolvedValueOnce("*E");
@@ -456,7 +458,9 @@ test("generic add validates selectors and verifies the inserted position in each
         .mockResolvedValueOnce("1")
         .mockResolvedValueOnce("*F\n*A");
       const result = await create("*A");
-      expect(command.mock.calls[uniqueCheck || subvolume ? 2 : 1]?.[0]).toContain(` ${field}=*A`);
+      expect(
+        command.mock.calls[uniqueCheck || subvolume || menu === "/ip/hotspot/profile" ? 2 : 1]?.[0],
+      ).toContain(` ${field}=*A`);
       expect(result).toContain(field === "copy-from" ? "verified *F" : "was applied");
     }
   }
@@ -4229,4 +4233,101 @@ test("802.1X client rejects check-certificate on 7.25 before a write", async () 
   expect(command).not.toHaveBeenCalled();
   await run("list_dot1x_servers", { disabled_only: true });
   expect(command.mock.calls[0]?.[0]).toContain("print show-ids where disabled=yes");
+});
+
+test.each([
+  ["create_ppp_secret", { name: "lab", password: "testphrase", disabled: true }, "name=lab"],
+  ["create_ppp_profile", { name: "lab" }, "name=lab"],
+  [
+    "create_pppoe_client",
+    { name: "lab", interface: "ether2", user: "fixture", password: "testphrase", disabled: true },
+    "name=lab",
+  ],
+  [
+    "create_pppoe_server",
+    { service_name: "lab", interface: "ether2", disabled: true },
+    "service-name=lab and interface=ether2",
+  ],
+] as const)(
+  "copy %s by stable ID without overriding inherited defaults",
+  async (name, args, selector) => {
+    const input = { ...args, copy_from: "*A" };
+    await expect(run(name, { ...input, copy_from: "2" })).rejects.toThrow();
+    if (name !== "create_ppp_profile")
+      expect(await run(name, { ...input, disabled: false })).toContain("disabled=true");
+    expect(command).not.toHaveBeenCalled();
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce("*F")
+      .mockResolvedValueOnce("*F");
+    const result = await run(name, input);
+    expect(result).toContain("verified *F");
+    expect(result).not.toContain("testphrase");
+    expect(command.mock.calls[1]?.[0]).toContain(`find where ${selector}`);
+    const write = command.mock.calls[2]?.[0];
+    expect(write).toContain("copy-from=*A");
+    expect(write).not.toMatch(/ service=|use-peer-dns=|add-default-route=/);
+    if (name === "create_ppp_profile") expect(write).toContain('on-up="" on-down=""');
+    else expect(write).toContain("disabled=yes");
+    command.mockClear();
+    expect(await run(name, input)).toContain("Destination already exists");
+    expect(command).toHaveBeenCalledTimes(2);
+  },
+);
+
+test("PPPoE server readback includes the interface even when the service name is shared", async () => {
+  await run("create_pppoe_server", { interface: "ether2", service_name: "isp" });
+  expect(command.mock.calls[1]?.[0]).toContain('service-name="isp" and interface="ether2"');
+});
+
+test("HotSpot profile copies clear login hooks and need a replacement for protected MAC logins", async () => {
+  const menu = "/ip/hotspot/profile";
+  const user = "/ip/hotspot/user/profile";
+  const properties = { name: "lab", "copy-from": "*1" };
+  const input = { menu, confirm_menu: menu, properties };
+  expect(await run("add_routeros_item", input)).toContain("protected");
+  expect(command.mock.calls[0]?.[0]).toContain(":len [");
+  expect(await run("add_routeros_item", { ...input, mac_auth_password: "testphrase" })).toContain(
+    "mac-as-username",
+  );
+  command
+    .mockClear()
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1");
+  const result = await run("add_routeros_item", {
+    ...input,
+    properties: { ...properties, "login-by": "mac,https", "mac-auth-mode": "mac-as-username" },
+    mac_auth_password: "testphrase",
+  });
+  expect(result).toContain("verified *F");
+  expect(result).not.toContain("testphrase");
+  expect(command.mock.calls[1]?.[0]).toContain("mac-auth-password=testphrase");
+  command
+    .mockClear()
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1");
+  await run("add_routeros_item", { menu: user, confirm_menu: user, properties });
+  expect(command.mock.calls[1]?.[0]).toContain('on-login="" on-logout=""');
+});
+
+test("L2TP copies reject duplicate ranges and send an explicit replacement secret", async () => {
+  const input = {
+    confirm_menu: "/ppp/l2tp-secret",
+    target: { kind: "l2tp", address: "192.0.2.1/32", copy_from: "*1" },
+    secret: "testphrase",
+  };
+  expect(await run("provision_routeros_credential", input)).toContain("address is in use");
+  command
+    .mockClear()
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("*2")
+    .mockResolvedValueOnce("1");
+  expect(await run("provision_routeros_credential", input)).toContain("record *2");
+  expect(command.mock.calls[2]?.[0]).toContain(
+    "copy-from=*1 address=192.0.2.1/32 secret=testphrase",
+  );
 });
