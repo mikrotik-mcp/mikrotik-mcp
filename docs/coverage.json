@@ -1,6 +1,6 @@
 {
   "version": "7.21.2",
-  "toolCount": 1501,
+  "toolCount": 1502,
   "moduleCount": 198,
   "dashboardCount": 77,
   "modules": [
@@ -1542,6 +1542,7 @@
     {
       "slug": "tunnels",
       "tools": [
+        "plan_vpn_resilience",
         "create_gre_tunnel",
         "list_gre_tunnels",
         "get_gre_tunnel",

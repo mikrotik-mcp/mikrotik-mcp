@@ -1278,7 +1278,8 @@ export const moduleCatalog: ModuleInfo[] = [
     label: "Tunnels",
     slug: "tunnels",
     group: "VPN & Tunneling",
-    description: "GRE, IPIP, EoIP and VXLAN tunnels (`/interface gre|ipip|eoip|vxlan`).",
+    description:
+      "Site-to-site VPN planning for filtered links and GRE, IPIP, EoIP and VXLAN tunnels (`/interface gre|ipip|eoip|vxlan`).",
     tools: tunnelTools,
   },
   // ── AAA (RADIUS / User Manager) ───────────────────────────────────────────

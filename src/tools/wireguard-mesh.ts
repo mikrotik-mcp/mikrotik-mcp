@@ -41,6 +41,7 @@ export const wireguardMeshTools: ToolModule = [
     title: "Build WireGuard Mesh / Hub-Spoke VPN",
     annotations: DANGEROUS,
     description:
+      "For each site pair check plan_vpn_resilience first if available. " +
       "Stands up a WireGuard VPN across several configured devices in ONE call: ensures a WireGuard " +
       "interface on each, reads each device's public key, assigns every device a mesh address from " +
       "`address_prefix`, then wires the peers between routers — `topology=full-mesh` connects every " +

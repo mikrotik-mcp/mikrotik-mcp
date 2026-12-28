@@ -1,7 +1,7 @@
 ---
 name: setup-sstp-tunnel-between-sites
 title: Build an SSTP (TLS/443) tunnel between two MikroTik devices
-description: Configure a MikroTik-to-MikroTik SSTP site-to-site link — server certificate, PPP profile + secret, client, routing, firewall — over TCP 443 so it looks like HTTPS. The go-to transport for bypassing VPN blocks / DPI. Verified end to end.
+description: Configure a MikroTik-to-MikroTik SSTP site-to-site link — server certificate, PPP profile + secret, client, routing, firewall over TLS. Check peer reachability and certificate identity.
 arguments:
   - name: server_device
     description: The device that will run the SSTP SERVER — the one with a reachable public IP / DDNS and (ideally) a certificate. Config key or label from list_mikrotik_devices.
@@ -13,14 +13,12 @@ arguments:
     description: Transit subnet for the PPP link, e.g. 10.255.255.0/30 (server=.1 local, client=.2 remote). Omit to let you pick one that collides with neither LAN.
     required: false
   - name: port
-    description: TCP port for SSTP. Default and recommended 443 (looks like HTTPS, survives most DPI). Omit for 443.
+    description: TCP port for SSTP. Default 443. Check listener conflicts first.
     required: false
 ---
 
 You are building an **SSTP site-to-site tunnel between two MikroTik routers**. SSTP
-is **PPP inside TLS over TCP (default 443)** — on the wire it is nearly
-indistinguishable from an HTTPS session, which makes it the **best native RouterOS
-choice for bypassing VPN blocks and DPI**. It is client↔server (asymmetric): one
+is **PPP inside TLS over TCP (default 443)** for routed traffic. It is client↔server (asymmetric): one
 device is the **server** (needs a reachable endpoint + a TLS certificate), the other
 is the **client** (can be behind NAT). Drive both via the `device` argument. This
 touches certificates, PPP, and the firewall — go carefully and confirm before writing.
@@ -56,11 +54,10 @@ SSTP requires a TLS certificate on the server. If none exists:
 - `create_certificate` a local CA, then `create_certificate` a server cert (common-
   name = the server's public IP/DDNS the client will connect to), `sign_certificate`
   both (CA self-signed, server signed by the CA). Note the server cert name.
-- The client should trust that CA: either `import_certificate` the CA on the client,
-  or set the client's `verify_server_certificate=false` (simpler, but skips
-  authenticity — acceptable only if the PSK-like PPP credentials are strong; state
-  the trade-off). A publicly-trusted (Let's Encrypt) cert avoids this — see
-  `manage-certificates`.
+- Import the trusted CA on the client or use an already trusted issuer. Match
+  the server identity to the certificate SAN. Require both
+  `verify_server_certificate=true` and `verify_server_address_from_certificate=true`.
+  Resolve time, trust or name errors before connecting.
 
 ## 3. PPP profile + secret (server side)
 
@@ -117,20 +114,12 @@ Prefer this transport for _reachability_, not raw throughput.
 - `ping` (`device=server`) the client transit IP then a client-LAN host with
   `src_address`=server-LAN IP; repeat from the client. `traceroute` if a path is off.
 
-## Why this is the bypass workhorse (legitimate circumvention)
+## Filtered paths
 
-Lawful privacy/accessibility only; comply with local law and terms. SSTP on TCP 443
-**is** the DPI-bypass technique for native RouterOS — it presents as a standard TLS
-session to a common HTTPS port, so it passes most "block VPN protocols" filters that
-stop WireGuard/IKE/GRE. To maximize blend-in: keep `port=443`, `tls_version=only-1.2`,
-strong AES + PFS, and a certificate with a plausible CN. If SSTP itself is
-fingerprinted/blocked (active probing, TLS-fingerprint allow-lists), escalate to:
-**OpenVPN TCP/443** (`setup-openvpn-tunnel-between-sites`) for a different TLS
-signature, or **container-based obfuscation** (XRay/VLESS+Reality, sing-box,
-Shadowsocks, obfs4) run in a RouterOS `/container` or a VPS — not native, heaviest,
-most robust. You can also run WireGuard _inside_ this SSTP link so the WG handshake
-never touches the open internet. Never present obfuscation as a guarantee — it's an
-arms race.
+TCP 443 may be reachable while UDP fails. Check the actual SSTP connection and
+payloads. A TLS handshake alone proves neither reachability of the VPN nor
+resistance to DPI. Compare OpenVPN TCP or a validated external relay if needed.
+Keep the management listener reachable and separate from the VPN port.
 
 ---
 

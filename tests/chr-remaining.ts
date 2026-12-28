@@ -541,6 +541,7 @@ async function maintenance({ call, setup, id, q, offline }: Lab) {
   await offline("list_security_advisories", {}, /CVE-/);
   await call("audit_known_vulnerabilities", {}, /on CHR/);
 
+  await offline("plan_vpn_resilience", {}, /test_peer/);
   await offline("get_vlan_segmentation_guide", {}, /VLAN segmentation/);
   await offline("get_routeros_container_guide", {}, /RouterOS container guide/);
   await offline("get_mcp_settings_schema", {}, /json-schema/);

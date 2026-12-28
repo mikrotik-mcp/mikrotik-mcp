@@ -26,7 +26,7 @@ which cover keys/certs, MTU/MSS, and DPI-bypass transports in depth:
 **`setup-vxlan-tunnel-between-sites`** (L2 overlay / multipoint),
 **`setup-ipsec-site-to-site`** (IKEv2 policy-based),
 **`setup-sstp-tunnel-between-sites`** and
-**`setup-openvpn-tunnel-between-sites`** (TLS/443 — the bypass workhorses).
+**`setup-openvpn-tunnel-between-sites`** (TLS/443 — test both paths).
 
 Device A: {{device_a}}
 Device B: {{device_b}}
@@ -86,11 +86,10 @@ Work in this order, confirming the plan before any change:
 For lawful privacy / accessibility on networks you're authorized to use — comply
 with local law and service terms. Escalate only as far as the block requires:
 
-- **Port camouflage** — run the encrypted tunnel on a rarely-filtered port (UDP/443
-  for WireGuard, UDP 4500 for IPsec NAT-T). Cheapest; hides the port, not the
-  handshake.
+- **Port selection** — agree on a reachable UDP port for WireGuard and check
+  IKEv2 negotiation on UDP 500 and NAT-T on 4500. Port changes preserve fingerprints.
 - **TLS-looking transport** — where DPI fingerprints WireGuard/IKE, wrap the routed
-  tunnel in **SSTP** (PPP-over-TLS, TCP 443 — looks like HTTPS) or **OpenVPN TCP/443**
+  tunnel in **SSTP** (PPP-over-TLS, TCP 443) or **OpenVPN TCP/443**
   (`create_sstp_client` / `create_ovpn_client`) and route the far LANs over that, or
   run WG/GRE inside it. Trades throughput for reachability.
 - **Alternate fingerprint** — if one protocol is specifically blocked, switch: WG↔

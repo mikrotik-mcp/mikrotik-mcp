@@ -1,7 +1,7 @@
 ---
 name: setup-openvpn-tunnel-between-sites
 title: Build an OpenVPN (TLS) tunnel between two MikroTik devices
-description: Configure a MikroTik-to-MikroTik OpenVPN site-to-site link — certificates, PPP profile + secret, server + client, L3 (ip) or L2 (ethernet) mode, routing, firewall — over TCP/UDP 443 for HTTPS-like camouflage. Verified end to end, with DPI/censorship-bypass guidance.
+description: Configure a MikroTik-to-MikroTik OpenVPN site-to-site link — certificates, PPP profile + secret, server + client, L3 (ip) or L2 (ethernet) mode, routing, firewall. Verify both sites and compare filtered paths.
 arguments:
   - name: server_device
     description: The device that will run the OpenVPN SERVER — reachable public IP/DDNS + a certificate. Config key or label from list_mikrotik_devices.
@@ -13,7 +13,7 @@ arguments:
     description: Tunnel mode — "ip" (L3 routed, default) or "ethernet" (L2 TAP, bridgeable across sites). Omit for ip.
     required: false
   - name: protocol
-    description: Transport — "tcp" (works with 443 camouflage, survives more DPI) or "udp" (faster). Omit for tcp when bypassing blocks, udp otherwise.
+    description: Transport — "tcp" or "udp". Check the peer path before choosing.
     required: false
   - name: port
     description: Port for OpenVPN. 1194 is default; use 443 to look like HTTPS through restrictive networks. Omit for 1194.
@@ -22,9 +22,7 @@ arguments:
 
 You are building an **OpenVPN site-to-site tunnel between two MikroTik routers**.
 OpenVPN is a mature TLS VPN: it can be **L3 routed (`mode=ip`)** or **L2 bridgeable
-(`mode=ethernet`/TAP)**, over **TCP or UDP**, and on **any port** — running it on
-**TCP 443** makes it look like HTTPS, a strong DPI-bypass option (a different TLS
-fingerprint than SSTP). It is client↔server: one device is the **server** (reachable
+(`mode=ethernet`/TAP)**, over **TCP or UDP**, and on **any port**. TCP 443 remains distinguishable from HTTPS. It is client↔server: one device is the **server** (reachable
 endpoint + certificate), the other the **client** (NAT-friendly). Drive both via the
 `device` argument. Confirm before writing — this touches certificates, PPP, and the
 firewall.
@@ -76,11 +74,11 @@ needs a client cert (recommended — stronger than username/password alone):
 ## 4. Enable the OpenVPN server (server side)
 
 `add_ovpn_server` (`device={{server_device}}`) — `name`=`ovpn-srv`, `port`={{port}}
-or (443 for camouflage / 1194 default), `protocol`={{protocol}} or tcp,
+or (443 if tested and available / 1194 default), `protocol`={{protocol}} or tcp,
 `mode`={{mode}} or ip, `certificate`=<server cert>, `require_client_certificate=true`,
 `auth=sha256`, `cipher=aes256-gcm,aes256-cbc`, `tls_version=only-1.2`,
-`default_profile`=the profile, `enabled` (or `enable_ovpn_server`). Strong cipher +
-TLS 1.2 both hardens and looks like modern HTTPS.
+`default_profile`=the profile, `enabled` (or `enable_ovpn_server`). Check cipher and
+TLS support at both ends.
 
 ## 5. Client (client side)
 
@@ -121,17 +119,9 @@ it isn't blocked; TCP/443 is for reachability.
 
 ## Bypassing country / DPI restrictions (legitimate circumvention)
 
-Lawful privacy/accessibility only; comply with local law and terms. OpenVPN on
-**TCP 443** presents a TLS session on the HTTPS port — a strong native bypass with a
-**different fingerprint from SSTP**, so it's the natural second option if SSTP is
-blocked. Maximize blend-in: `protocol=tcp`, `port=443`, `tls_version=only-1.2`, AES-
-GCM, valid-looking cert. Note: classic OpenVPN has a recognizable TLS handshake that
-sophisticated DPI (active probing / TLS-fingerprint allow-lists) can still flag —
-if that's the adversary, escalate to **container-based obfuscation** (XRay/VLESS+
-Reality, sing-box, Shadowsocks, obfs4) in a RouterOS `/container` or a VPS (not
-native, heaviest, most robust), or run WireGuard _inside_ this OpenVPN link. Compare
-with `setup-sstp-tunnel-between-sites` and pick the transport the local DPI doesn't
-recognize. Never present obfuscation as a guarantee — it's an arms race.
+Check UDP and TCP separately. OpenVPN has its own framing even on TCP 443.
+Compare authenticated payload throughput with SSTP. If an external transport is
+needed, verify its UDP or Ethernet support before using a routed or bridged overlay.
 
 ---
 

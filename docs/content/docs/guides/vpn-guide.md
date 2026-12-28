@@ -23,6 +23,97 @@ what each option is for, how the modules relate, and which tools build it.
 > requirement and the server will recommend one, justify it against the others,
 > and outline the build.
 
+## Plan a site VPN on filtered links
+
+Start with `plan_vpn_resilience` in the `tunnels` module. This offline tool is available in read-only sessions. With progressive discovery, look it up using `find_tools`, inspect its arguments with `describe_tool` and call it through `invoke_tool`. The server and site prompts remind clients to do this for each router pair. A client can ignore instructions. With memory enabled, keep dated peer outcomes and rollback lessons on the corresponding devices. Recheck the WAN before using an old result.
+
+Call with `{}` to get the checks and candidate prompts. Then provide recent observations from both WANs. A is the initiator. Reverse the sites if the other router will dial. For example, this pair has working WireGuard despite a failed QUIC test.
+
+```json
+{
+  "site_a": { "signals": ["quic_blocked", "dns_spoof"], "doh": ["9.9.9.9"] },
+  "site_b": { "signals": ["ipv6_reachable"] },
+  "verified": ["wireguard"],
+  "path_mtu": 1492,
+  "outer_ipv6": false
+}
+```
+
+- `verified` means authenticated two-way payloads between these peers. Only mark a transport `failed` after checking the listener, upstream NAT, firewall and configuration. A public TCP probe says little about peer UDP. Repair local loss before changing VPNs.
+- Treat native settings as partial arguments. Check RouterOS versions, server identity, available ports, addresses, keys and routes on both sides. For bridging use `bridge: true`. For direct WireGuard, enter the smaller measured IP MTU of both directions. Re-measure after nesting tunnels. Test IPv6 separately.
+- Test one approved resolver at a time with `test_doh_endpoint`, trust its CA and check bootstrap, split DNS, leaks and access during failure. Preserve existing DNS until verified. A TCP/53 response is unauthenticated.
+- Keep the outer endpoint, management and local prefixes on their intended paths. Verify return routing, NAT exemptions, FastTrack and both LANs. Compare sustained uploads and downloads, MTU, DNS and reconnect after idle. Decide explicitly whether protected traffic may fall back to the WAN. Use the existing approval, backup and transaction workflow for coordinated writes.
+
+### Import WAN diagnostics locally
+
+Use a JSON report from a probe on the relevant site WAN, outside the tunnel being evaluated. The importer accepts Go diagnostic reports with a `summary.quic_blocked` boolean and raw probe reports containing `protocols.quic_cf_443` or `dpi.x_normal`. For example, save this minimal sample as `current.json` to test the importer offline.
+
+```json
+{
+  "protocols": {
+    "portquiz_443": { "ok": true },
+    "quic_cf_443": { "ok": false },
+    "doq_adguard_853": { "ok": false }
+  }
+}
+```
+
+```sh
+# Compare with an earlier report from the same path if available.
+mikrotik-mcp wan-report current.json
+mikrotik-mcp wan-report current.json previous.json
+```
+
+For live data, set `WAN_DIAGNOSTICS` or `WAN_PROBE` to the path of a compatible external Go or Python executable. Check permitted destinations and traffic budgets first. These probes contact external services and may run bandwidth tests. The MCP server never starts them.
+
+```sh
+# Choose one installed probe per site. Replace eth0 with the correct interface.
+"$WAN_DIAGNOSTICS" -i eth0 -redact -json current.json
+# Alternatively, use the Python probe.
+"$WAN_PROBE" probe -i eth0 --redact --json > current.json
+```
+
+Pass only the returned `evidence` to `site_a` or `site_b`. The CLI accepts regular JSON files up to 4 MiB. It discards free text, raw addresses of subscribers and unrecognized recommendations. Each category’s `absent` list in `changes` can mean a missing test. Use the upstream reports for speed charts, provider details and full history.
+
+The planner compares DNS replies and HTTPS records, DoT/DoH, HTTP/2-only results, alternate TCP ports, QUIC/DoQ, IPv6, WebSocket, reset timing, injected HTTP, CDN stalls, cloud failures and loss. It distinguishes the 13 TLS handshake trials. A reset on classic record splits excludes those variants. Only supported split approximations produce Xray fragment settings. SNI case or placement, padding, ECH grease, TLS 1.2 and clean-SNI trials remain diagnostic evidence. They are not RouterOS flags. Confirm any Reality target with the operator and test its TLS 1.3 and HTTP/2 support. A successful control handshake does not authenticate a VPN.
+
+### Carry WireGuard through an external relay
+
+Use two isolated gateways with a UDP-capable service when direct paths fail. A supported RouterOS container can host a gateway after checking architecture, device mode, storage and isolation with `get_routeros_container_guide`. The alternative is a managed external host. No package installation, listener, container, DNS change or firewall rule is applied by the planner.
+
+Add a `relay` object to the planner input. Save that same input locally as `input.json`. Use private transit addresses on separate links. This example forwards UDP from router A through its gateway to the WireGuard listener on router B via the remote service.
+
+```json
+{
+  "site_a": { "signals": ["anti_fragment"], "working": ["split_5b"] },
+  "relay": {
+    "transport": "vless-reality-xhttp",
+    "client_router": "10.1.1.1",
+    "client_gateway": "10.1.1.2",
+    "server_router": "10.2.1.1",
+    "port": 13231
+  }
+}
+```
+
+Generate a fresh, **single-user, single-protocol** bundle in a private directory on a trusted host. Set `BUNDLE_GENERATOR` to the path of a compatible external generator. Its export must contain `state.json` and a single `clients/<user>/` directory with `xray-client.json` or `singbox-client.json`. Xray also requires `server/xray/config.json`. The remaining variables represent the approved server address, certificate name and Reality target. Keep the bundle, output files, keys and generator output out of chat, logs and version control.
+
+```sh
+umask 077
+"$BUNDLE_GENERATOR" gen --ip "$SERVER_IP" --domain "$DOMAIN" --sni "$REALITY_SNI" \
+  --protocols vless-reality-xhttp --count 1 -o bundle >/dev/null
+mikrotik-mcp wireguard-relay input.json bundle new-relay
+```
+
+The converter refuses existing destinations and writes `client.json` and `server.json`. Install only the matching file on each gateway. It replaces proxy listeners and default routing with a dedicated UDP path, keeps verification enabled and uses the initiator's tested fragmentation profile where applicable. Tiny writes use a 1–3 ms Xray interval to reduce handshake timeouts. Review the external listener address and port, certificate and key paths, trusted roots, clock, service identity, CDN origin and client network before starting either process. A hostname must resolve without depending on the new tunnel.
+
+| Engine   | Relay transport                                                                                                                            | Local config checks on each gateway                     |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
+| Xray     | `vless-reality-xhttp`, `vless-reality-vision`, `vless-reality-grpc`, `vless-ws-cdn`, `vless-xhttp-cdn`, `vmess-ws`, `trojan-tls`, `ss2022` | `xray run -test -config client.json` or the server file |
+| sing-box | `hysteria2`, `tuic`                                                                                                                        | `sing-box check -c client.json` or the server file      |
+
+Restrict the client listener to router A and service egress to router B's UDP listener. Permit only the expected remote gateway on B. Point A's WireGuard peer to the private gateway and port from `external.relay.site_a_peer`. B learns the authenticated peer endpoint. Use native WireGuard keys, narrow allowed prefixes and explicit routes. Verify the TLS or Reality session, UDP in both directions, WireGuard counters and real LAN transfers before cutover. To undo, restore the original peer endpoint and routes first, verify connectivity, then remove only the new relay rules and services. A router transaction does not roll back external processes.
+
 ## How the modules fit together
 
 ```

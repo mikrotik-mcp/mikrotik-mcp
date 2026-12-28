@@ -13,7 +13,7 @@ arguments:
     description: Small transit subnet for the tunnel link itself in CIDR, e.g. 10.255.255.0/30 (A=.1, B=.2). Omit to let you pick one that doesn't collide with either LAN.
     required: false
   - name: listen_port
-    description: UDP port WireGuard listens on. Default 13231. Consider 443/53/500 to survive restrictive networks (see the bypass section).
+    description: UDP port WireGuard listens on. Default 13231. Check UDP availability and conflicts.
     required: false
 ---
 
@@ -148,32 +148,27 @@ Some networks block or throttle VPNs. The following are for lawful privacy /
 accessibility on links you're authorized to use — comply with local law and any
 service terms. From least to most evasive:
 
-1. **Port camouflage.** Move `listen_port` to a port that's rarely filtered:
-   `443` (HTTPS/QUIC), `53` (DNS), `123` (NTP), or `500`. UDP/443 often survives
-   because it looks like QUIC. Cheapest change; update the peer `endpoint_port` on
-   the other side to match. _Caveat: this hides the port, not the handshake._
+1. **Check port filtering.** Test an approved, unused UDP port on the peer.
+   Coordinate the listener, endpoint, upstream NAT and firewall. Changing to
+   UDP 443 does not turn the handshake into QUIC.
 2. **DPI fingerprinting reality.** WireGuard's first handshake message has a fixed,
    recognizable shape, so deep-packet-inspection can block it regardless of port.
    RouterOS has **no native WireGuard obfuscation** (no obfs4/wstunnel/Shadowsocks/
-   XRay). To defeat DPI you must wrap the tunnel in something that looks benign:
+   XRay). Compare alternative paths if the actual peer handshake fails.
 3. **Wrap WireGuard inside a TLS-looking tunnel.** Bring up an **SSTP** tunnel
-   (PPP-over-TLS on **TCP 443** — indistinguishable from HTTPS to most DPI) between
+   (PPP-over-TLS on **TCP 443**) between
    the sites with `create_sstp_client`/the SSTP server tools, then either route the
    far LANs directly over SSTP, or run the WireGuard endpoint _across_ the SSTP link
    so the WG handshake never touches the open internet. **OpenVPN in TCP/443 mode**
-   (`create_ovpn_client`, `tls`) is an equivalent camouflage. This trades throughput
+   (`create_ovpn_client`) is another transport. This trades throughput
    (TCP-in-TCP) for reachability.
 4. **IPsec IKEv2 as an alternative fingerprint.** If WireGuard specifically is
    blocked, an IKEv2 tunnel over **UDP 4500 (NAT-T)** presents a different signature
    and is often allowed; use the `setup-ipsec-site-to-site` flow. GRE-over-IPsec
    (`ipsec_secret`) rides ESP and is another option.
-5. **Advanced obfuscation via a RouterOS container.** For hostile DPI (active
-   probing, protocol allow-lists), the strong tools — **XRay/VLESS+Reality,
-   sing-box, Shadowsocks, obfs4** — aren't native. Run one in a RouterOS
-   **`/container`** (or on a VPS you control) and route the site tunnel through it;
-   WireGuard then rides an already-obfuscated transport. Call this out as the
-   heavier, most robust option and confirm the device has container support and
-   spare resources before proposing it.
+5. **External relay.** If the native paths fail, request a private UDP relay
+   plan from `plan_vpn_resilience` if available. Verify the gateway and server
+   constraints before switching. Proxy-only listeners cannot serve as WG peers.
 6. **Keepalive + MTU hygiene under hostile networks.** Keep `persistent-keepalive`
    low (15–25 s) so aggressive NATs don't reap the mapping, and set MTU
    conservatively (fragmentation-sensitive DPI drops oversized handshakes).
