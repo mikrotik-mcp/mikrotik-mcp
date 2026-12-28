@@ -107,6 +107,35 @@ test("coverage maps filter commands to their CLI arguments, excluding MCP-only g
   ]);
   expect(command).not.toHaveBeenCalled();
 });
+test("coverage distinguishes CLI names, fixed safety options and operation-specific arguments", async () => {
+  const { report } = await json("audit_routeros_coverage", {
+    operations: [
+      { path: "/file/read", arguments: ["file", "chunk-size", "offset", "numbered"] },
+      { path: "/file/head", arguments: ["number", "n", "numbered", "offset"] },
+      {
+        path: "/tool/profile",
+        arguments: ["cpu", "duration", "freeze-frame-interval", "interval"],
+      },
+      { path: "/iot/mqtt/unsubscribe", arguments: ["broker", "topic", "qos"] },
+      {
+        path: "/user-manager/database/migrate-legacy-db",
+        arguments: ["database-path", "overwrite"],
+      },
+      { path: "/system/routerboard/usb/power-reset", arguments: ["duration", "bus", "slot"] },
+      { path: "/system/resource/hardware/usb-power-reset", arguments: ["duration", "bus", "slot"] },
+    ],
+  });
+  expect(report.map((item: { unmapped_arguments: string[] }) => item.unmapped_arguments)).toEqual([
+    ["numbered"],
+    ["offset"],
+    ["interval"],
+    ["qos"],
+    ["overwrite"],
+    ["slot"],
+    [],
+  ]);
+  expect(command).not.toHaveBeenCalled();
+});
 test("diff_routeros_capabilities handles scoped evidence", async () => {
   const x = { path: "/ip/dns/set", arguments: ["servers"] };
   const snap = await json("audit_routeros_coverage", {

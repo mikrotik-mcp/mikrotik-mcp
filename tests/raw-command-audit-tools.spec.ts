@@ -1,3 +1,4 @@
+import { profileTools } from "../src/tools/tool-profile";
 import { ipServiceTools } from "../src/tools/ip-service";
 import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { z } from "zod";
@@ -23,6 +24,38 @@ beforeEach(() => {
   run.mockReset();
 });
 
+describe("CPU profiling", () => {
+  const profile = (args: Record<string, unknown>) => invokeFrom(profileTools, "profile_cpu", args);
+  test.each(["total", "all", 0, "1"])("checks the device before selecting cpu %s", async (cpu) => {
+    run.mockResolvedValueOnce("2\r\n").mockResolvedValueOnce("total 5%");
+    await profile({ cpu, freeze_frame_interval: 0.02 });
+    expect(run).toHaveBeenNthCalledWith(1, ":put [/system resource get cpu-count]", ctx);
+    expect(run).toHaveBeenNthCalledWith(
+      2,
+      `/tool profile duration=5s cpu=${String(cpu)} freeze-frame-interval=20ms`,
+      ctx,
+    );
+  });
+  test("single-core routers use the only available view", async () => {
+    run.mockResolvedValueOnce("1").mockResolvedValueOnce("total 4%");
+    await profile({ cpu: "0" });
+    expect(run).toHaveBeenLastCalledWith("/tool profile duration=5s", ctx);
+  });
+  test("unknown or nonexistent cores never start a misleading sample", async () => {
+    run.mockResolvedValueOnce("2").mockResolvedValueOnce("failure: no count");
+    expect(await profile({ cpu: "2" })).toContain("Error:");
+    expect(await profile({ cpu: "all" })).toContain("Error:");
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+  test("rejects malformed core and frame options before I/O", async () => {
+    for (const cpu of ["cpu0", "1,2", -1, 0.5]) expect(() => profile({ cpu })).toThrow();
+    for (const freeze_frame_interval of [0.019, 0.0201, 30.001])
+      expect(() => profile({ freeze_frame_interval })).toThrow();
+    expect(await profile({ duration: 1, freeze_frame_interval: 2 })).toContain("Error:");
+    expect(run).not.toHaveBeenCalled();
+  });
+});
+
 describe("new dedicated interface tools (worst-case & corner-case first)", () => {
   test("monitor_interface_traffic passes multiple names as one RouterOS array expression", async () => {
     run.mockResolvedValueOnce("name: ether3 wg-gre-nl2\nrx-bits-per-second: 5.6Mbps 915kbps");
@@ -43,6 +76,11 @@ describe("new dedicated interface tools (worst-case & corner-case first)", () =>
     expect(schema.safeParse({ interfaces: [] }).success).toBe(false);
     expect(schema.safeParse({ interfaces: [""] }).success).toBe(false);
 
+    expect(
+      await invokeFrom(interfaceTools, "monitor_interface_traffic", {
+        interfaces: ["ether1", " "],
+      }),
+    ).toContain("blank entries");
     // Whitespace-only entries
     expect(
       await invokeFrom(interfaceTools, "monitor_interface_traffic", { interfaces: ["   "] }),

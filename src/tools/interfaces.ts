@@ -216,8 +216,9 @@ export const interfaceTools: ToolModule = [
         .describe("One or more exact interface names, e.g. ['ether3', 'wg-gre-nl2']"),
     },
     async handler(a, ctx) {
-      const cleaned = a.interfaces.map((n: string) => n.trim()).filter(Boolean);
-      if (cleaned.length === 0) return "Provide at least one interface name to monitor.";
+      const cleaned = a.interfaces.map((n: string) => n.trim());
+      if (!cleaned.length || cleaned.includes(""))
+        return "Error: Provide at least one interface name and omit blank entries.";
       ctx.info(`Monitoring live traffic on: ${cleaned.join(", ")}`);
       // RouterOS requires parentheses to parse separately quoted names as one array.
       const names = cleaned.map(quoted).join(",");

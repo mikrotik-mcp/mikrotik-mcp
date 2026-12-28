@@ -11,29 +11,49 @@ export const profileTools: ToolModule = [
     title: "Sample CPU Usage by Process",
     annotations: READ,
     description:
-      "Sample CPU usage by RouterOS process/classifier over a bounded window (`/tool profile`) — " +
-      "identifies which subsystem (firewall, routing, wireless, bridging, etc.) is consuming CPU during " +
-      "a spike or slowdown. Runs for exactly `duration` seconds then returns; it is a one-shot sample, " +
-      "not a streaming monitor. " +
-      "This tool measures CPU load breakdown across internal RouterOS classifiers; for throughput " +
-      "measurement between endpoints use `bandwidth_test` instead. " +
-      "Optionally scope the sample to a single core via `cpu` (e.g. '0'); omit or pass 'all' for " +
-      "aggregate totals across all cores. " +
-      "Returns a table of process names with their CPU-time percentage for the sampling window.",
+      "Sample CPU usage by RouterOS process. Omit cpu or use total for average load across cores. " +
+      "Use all for a per-core breakdown or a zero-based index for one core. " +
+      "Single-core routers have only the default view. Allow several frames for process data.",
     inputSchema: {
-      duration: z
+      duration: z.number().int().min(1).default(5).describe("Sampling duration in seconds."),
+      cpu: z
+        .union([z.number().int().nonnegative(), z.string().regex(/^(?:total|all|0|[1-9]\d*)$/)])
+        .optional()
+        .describe(
+          "total (default), all, or a zero-based CPU index as an integer or decimal string.",
+        ),
+      freeze_frame_interval: z
         .number()
-        .int()
-        .min(1)
-        .default(5)
-        .describe("Sampling duration in seconds (bounds the run)"),
-      cpu: z.string().optional().describe("Limit to a specific CPU core (e.g. '0'), or 'all'"),
+        .min(0.02)
+        .max(30)
+        .multipleOf(0.001)
+        .optional()
+        .describe("Seconds between frames, in millisecond increments. Must not exceed duration."),
     },
     async handler(a, ctx) {
+      if (a.freeze_frame_interval !== undefined && a.freeze_frame_interval > a.duration)
+        return "Error: Frame interval exceeds the sampling duration.";
+      let cpu = a.cpu;
+      if (cpu !== undefined) {
+        const count = Number(
+          await executeMikrotikCommand(":put [/system resource get cpu-count]", ctx),
+        );
+        if (!Number.isSafeInteger(count) || count < 1) return "Error: Could not verify CPU count.";
+        if (cpu !== "total" && cpu !== "all" && Number(cpu) >= count)
+          return "Error: CPU index must be smaller than the CPU count.";
+        // Single-core RouterOS rejects the cpu parameter even for total and 0.
+        if (count === 1) cpu = undefined;
+      }
       ctx.info(`Profiling CPU (duration=${a.duration}s)`);
       const cmd = new Cmd("/tool profile")
         .set("duration", `${a.duration}s`)
-        .opt("cpu", a.cpu)
+        .opt("cpu", cpu)
+        .opt(
+          "freeze-frame-interval",
+          a.freeze_frame_interval === undefined
+            ? undefined
+            : `${String(Math.round(a.freeze_frame_interval * 1000))}ms`,
+        )
         .build();
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to profile CPU: ${result}`;

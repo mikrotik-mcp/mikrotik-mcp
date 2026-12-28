@@ -5,14 +5,31 @@
   "properties": {
     "duration": {
       "default": 5,
-      "description": "Sampling duration in seconds (bounds the run)",
+      "description": "Sampling duration in seconds.",
       "type": "integer",
       "minimum": 1,
       "maximum": 9007199254740991
     },
     "cpu": {
-      "description": "Limit to a specific CPU core (e.g. '0'), or 'all'",
-      "type": "string"
+      "description": "total (default), all, or a zero-based CPU index as an integer or decimal string.",
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "string",
+          "pattern": "^(?:total|all|0|[1-9]\\d*)$"
+        }
+      ]
+    },
+    "freeze_frame_interval": {
+      "description": "Seconds between frames, in millisecond increments. Must not exceed duration.",
+      "type": "number",
+      "minimum": 0.02,
+      "maximum": 30,
+      "multipleOf": 0.001
     }
   }
 }

@@ -11,9 +11,10 @@ description: "CPU usage profiler by subsystem (`/tool profile`)."
 
 **Sample CPU Usage by Process** · Risk: **read**
 
-Sample CPU usage by RouterOS process/classifier over a bounded window (`/tool profile`) — identifies which subsystem (firewall, routing, wireless, bridging, etc.) is consuming CPU during a spike or slowdown. Runs for exactly `duration` seconds then returns; it is a one-shot sample, not a streaming monitor. This tool measures CPU load breakdown across internal RouterOS classifiers; for throughput measurement between endpoints use `bandwidth_test` instead. Optionally scope the sample to a single core via `cpu` (e.g. '0'); omit or pass 'all' for aggregate totals across all cores. Returns a table of process names with their CPU-time percentage for the sampling window.
+Sample CPU usage by RouterOS process. Omit cpu or use total for average load across cores. Use all for a per-core breakdown or a zero-based index for one core. Single-core routers have only the default view. Allow several frames for process data.
 
-| Parameter  | Required | Definition                                                                                                            |
-| ---------- | -------- | --------------------------------------------------------------------------------------------------------------------- |
-| `duration` | No       | Sampling duration in seconds (bounds the run) `{"default":5,"type":"integer","minimum":1,"maximum":9007199254740991}` |
-| `cpu`      | No       | Limit to a specific CPU core (e.g. '0'), or 'all' `{"type":"string"}`                                                 |
+| Parameter               | Required | Definition                                                                                                                                                                                                            |
+| ----------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `duration`              | No       | Sampling duration in seconds. `{"default":5,"type":"integer","minimum":1,"maximum":9007199254740991}`                                                                                                                 |
+| `cpu`                   | No       | total (default), all, or a zero-based CPU index as an integer or decimal string. `{"anyOf":[{"type":"integer","minimum":0,"maximum":9007199254740991},{"type":"string","pattern":"^(?:total\|all\|0\|[1-9]\\d*)$"}]}` |
+| `freeze_frame_interval` | No       | Seconds between frames, in millisecond increments. Must not exceed duration. `{"type":"number","minimum":0.02,"maximum":30,"multipleOf":0.001}`                                                                       |
