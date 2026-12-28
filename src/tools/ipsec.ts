@@ -657,6 +657,7 @@ export const ipsecTools: ToolModule = [
         .describe("Encryption algorithms, e.g. 'aes-256-cbc'"),
       pfs_group: z.string().default("modp2048").describe("PFS group, e.g. 'modp2048'"),
       lifetime: z.string().optional().describe("Phase-2 lifetime, e.g. '30m'"),
+      comment: z.string().optional(),
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
@@ -667,6 +668,7 @@ export const ipsecTools: ToolModule = [
         .opt("enc-algorithms", a.enc_algorithms)
         .opt("pfs-group", a.pfs_group)
         .opt("lifetime", a.lifetime)
+        .opt("comment", a.comment)
         .flag("disabled", a.disabled)
         .build();
 
@@ -751,6 +753,7 @@ export const ipsecTools: ToolModule = [
       enc_algorithms: z.string().optional(),
       pfs_group: z.string().optional(),
       lifetime: z.string().optional(),
+      comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
@@ -762,6 +765,7 @@ export const ipsecTools: ToolModule = [
         .opt("enc-algorithms", a.enc_algorithms)
         .opt("pfs-group", a.pfs_group)
         .opt("lifetime", a.lifetime)
+        .opt("comment", a.comment)
         .bool("disabled", a.disabled)
         .unset(a.unset)
         .build();

@@ -146,7 +146,10 @@ describe("PPPoE tools", () => {
       "isp",
     );
 
-    command.mockResolvedValueOnce("").mockResolvedValueOnce('service-name="isp"');
+    command
+      .mockResolvedValueOnce("*F")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce('service-name="isp"');
     expect(
       await getTool(pppoeTools, "update_pppoe_server").handler(
         { service_name: "isp", disabled: true } as never,
@@ -154,7 +157,7 @@ describe("PPPoE tools", () => {
       ),
     ).toContain("updated successfully");
 
-    command.mockResolvedValueOnce("1").mockResolvedValueOnce("");
+    command.mockResolvedValueOnce("*F").mockResolvedValueOnce("");
     expect(
       await getTool(pppoeTools, "remove_pppoe_server").handler(
         { service_name: "isp" } as never,

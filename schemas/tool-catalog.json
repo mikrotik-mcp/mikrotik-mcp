@@ -22712,6 +22712,9 @@
             "description": "Comma-separated methods: pap,chap,mschap1,mschap2",
             "type": "string"
           },
+          "comment": {
+            "type": "string"
+          },
           "disabled": {
             "default": false,
             "type": "boolean"
@@ -22751,7 +22754,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Updates a PPPoE server instance (`/interface pppoe-server server set [find service-name=...]`).",
+      "description": "Update one PPPoE server by unique service name. The current service name must match exactly one listener.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -22811,6 +22814,9 @@
           "authentication": {
             "type": "string"
           },
+          "comment": {
+            "type": "string"
+          },
           "disabled": {
             "type": "boolean"
           },
@@ -22835,7 +22841,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Removes a PPPoE server listener (`/interface pppoe-server server remove [find service-name=...]`).",
+      "description": "Remove one PPPoE server listener by unique service name.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -50196,6 +50202,9 @@
             "description": "Phase-2 lifetime, e.g. '30m'",
             "type": "string"
           },
+          "comment": {
+            "type": "string"
+          },
           "disabled": {
             "default": false,
             "type": "boolean"
@@ -50285,6 +50294,9 @@
             "type": "string"
           },
           "lifetime": {
+            "type": "string"
+          },
+          "comment": {
             "type": "string"
           },
           "disabled": {

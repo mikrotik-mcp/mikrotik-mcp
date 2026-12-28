@@ -242,6 +242,7 @@ Creates an IPsec phase-2 proposal (`/ip ipsec proposal add`) â€” the named ESP/A
 | `enc_algorithms`  | No       | Encryption algorithms, e.g. 'aes-256-cbc' `{"default":"aes-256-cbc","type":"string"}` |
 | `pfs_group`       | No       | PFS group, e.g. 'modp2048' `{"default":"modp2048","type":"string"}`                   |
 | `lifetime`        | No       | Phase-2 lifetime, e.g. '30m' `{"type":"string"}`                                      |
+| `comment`         | No       | `{"type":"string"}`                                                                   |
 | `disabled`        | No       | `{"default":false,"type":"boolean"}`                                                  |
 
 ## list_ipsec_proposals
@@ -279,6 +280,7 @@ Updates an existing IPsec phase-2 proposal (`/ip ipsec proposal set`) by name â€
 | `enc_algorithms`  | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `pfs_group`       | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `lifetime`        | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `comment`         | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `disabled`        | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 
 ## remove_ipsec_proposal

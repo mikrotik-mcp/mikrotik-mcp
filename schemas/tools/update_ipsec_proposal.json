@@ -30,6 +30,9 @@
     "lifetime": {
       "type": "string"
     },
+    "comment": {
+      "type": "string"
+    },
     "disabled": {
       "type": "boolean"
     }

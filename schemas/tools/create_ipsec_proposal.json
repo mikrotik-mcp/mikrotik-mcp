@@ -26,6 +26,9 @@
       "description": "Phase-2 lifetime, e.g. '30m'",
       "type": "string"
     },
+    "comment": {
+      "type": "string"
+    },
     "disabled": {
       "default": false,
       "type": "boolean"

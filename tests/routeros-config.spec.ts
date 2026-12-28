@@ -259,7 +259,13 @@ test("editor discovery only offers permitted properties and a confirmed noninter
     ["/ip/cloud", "back-to-home-vpn"],
     ["/interface/gre6", "disabled"],
     ["/interface/ethernet", "cable-settings"],
-    ["/ip/firewall/filter", "action"],
+    ["/ip/firewall/filter", "disabled"],
+    ["/ip/dhcp-server/lease", "server"],
+    ["/routing/bgp/connection", "tcp-md5-key"],
+    ["/interface/wifi", "security.passphrase"],
+    ["/interface/dot1x/client", "password"],
+    ["/disk", "encryption-key"],
+    ["/ip/dhcp-client", "script"],
     ["/system/health/settings", "use-fan2"],
     ["/user/ssh-keys", "comment"],
     ["/system/script", "source"],
@@ -272,6 +278,15 @@ test("editor discovery only offers permitted properties and a confirmed noninter
   expect(command).not.toHaveBeenCalled();
 });
 test.each([
+  ["/interface/pppoe-server/server", "service-name", "service_name", "new_service_name", undefined],
+  ["/interface/bridge", "name", "name", "new_name", undefined],
+  ["/interface/bridge/filter", "802.3-sap", "rule_id", "802_3_sap", undefined],
+  ["/ip/firewall/filter", "action", "rule_id", "action", undefined],
+  ["/interface/wifi", "configuration.ssid", "name", "ssid", { driver: "wifi" }],
+  ["/interface/wireless", "basic-rates-a/g", "name", "basic_rates_a_g", { driver: "wireless" }],
+  ["/interface/dot1x/client", "anon-identity", "client_id", "anonymous_identity", undefined],
+  ["/routing/isis/instance", "afi", "name", "af", undefined],
+  ["/routing/bgp/connection", "output.filter-chain", "name", "output_filter", undefined],
   ["/tool/netwatch", "host", "host", "new_host", undefined],
   ["/tool/netwatch", "test-script", "host", "test_script", undefined],
   ["/ip/dhcp-server/alert", "on-alert", "id", "on_alert", undefined],
@@ -310,6 +325,30 @@ test.each([
     expect(command).not.toHaveBeenCalled();
   },
 );
+test.each(["update_pppoe_server", "remove_pppoe_server"])(
+  "%s never writes to ambiguous service names",
+  async (name) => {
+    command.mockResolvedValueOnce("*2;*3");
+    expect(await run(name, { service_name: "shared", comment: "new" })).toContain("ambiguous");
+    expect(command).toHaveBeenCalledOnce();
+    expect(command.mock.calls[0]?.[0]).toContain("find where service-name=shared");
+  },
+);
+test.each([
+  ["create_pppoe_server", { service_name: "isp", interface: "ether1" }],
+  ["update_pppoe_server", { service_name: "isp" }],
+  ["create_ipsec_proposal", { name: "site" }],
+  ["update_ipsec_proposal", { name: "site" }],
+] as const)("%s passes comments to RouterOS", async (name, args) => {
+  if (name === "update_pppoe_server") command.mockResolvedValueOnce("*A");
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("comment=lab");
+  const comment = name.startsWith("create") ? "site one" : "";
+  await run(name, { ...args, comment });
+  const write = command.mock.calls.find(([cmd]) => / (add|set) /.test(cmd))?.[0];
+  expect(write).toContain(`comment="${comment}"`);
+  if (name === "update_pppoe_server") expect(write).toContain("numbers=*A");
+});
+
 test("dedicated edit explains aliases and server requirements without widening generic write access", async () => {
   const tool = moduleCatalog
     .flatMap((m) => m.tools)
@@ -362,6 +401,23 @@ test("edit completion checks a single value-name without invoking a terminal edi
   }
   expect(command.mock.calls[0]?.[0]).toContain('input="/ip socks edit value-name="');
   expect(await run("describe_routeros_fields", input)).toMatch(/^Error:/);
+});
+test("wireless completion recognizes the two rate names containing a slash", async () => {
+  const input = { menu: "/interface/wireless", operation: "edit", live: true };
+  const names = ["basic-rates-a/g", "supported-rates-a/g"];
+  command.mockResolvedValueOnce(
+    JSON.stringify(names.map((completion) => ({ type: "completion", completion }))),
+  );
+  const info = JSON.parse((await run("describe_routeros_fields", input)) as string);
+  expect(
+    info.fields
+      .filter((f: { advertised: boolean }) => f.advertised)
+      .map((f: { name: string }) => f.name),
+  ).toEqual(names);
+  expect(
+    await run("describe_routeros_fields", { ...input, field: "basic-rates-a/g/other" }),
+  ).toMatch(/^Error:/);
+  expect(command).toHaveBeenCalledOnce();
 });
 test("live unset discovery uses field completions, not the argument names", async () => {
   const input = { menu: "/ip/firewall/filter", operation: "unset", live: true };

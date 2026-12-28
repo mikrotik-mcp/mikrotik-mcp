@@ -243,17 +243,6 @@ function inventoryExamples(
   name: string,
   query: string,
 ): Record<string, string | string[] | boolean>[] {
-  if (name === "edit_routeros_item" || name === "configure_routeros_settings") {
-    const path = query
-      .trim()
-      .toLowerCase()
-      .split(/[ /\t]+/);
-    const edit = path.indexOf("edit");
-    // Suggest the field preview only. Never infer a replacement or a confirmation.
-    return edit > 1 && cliToolForQuery(query) === name
-      ? [{ menu: path.slice(0, edit).join("/") }]
-      : [];
-  }
   if (name === "write_log_message") {
     const path = query
       .trim()
@@ -330,6 +319,25 @@ function inventoryExamples(
  * form is always given.
  */
 export function howToRun(name: string, ctx: Pick<ToolContext, "tools">, query = ""): string {
+  // The CLI editor has no replacement value. Preview the setter's field mapping first.
+  if (query) {
+    const q = query.trim().toLowerCase();
+    const parts = q.split(/[ /\t]+/);
+    const edit = parts.indexOf("edit");
+    const describe = "describe_routeros_fields";
+    if (edit > 1 && cliToolForQuery(q) === name) {
+      const menu = parts.slice(0, edit).join("/");
+      if (name === "edit_routeros_item" || name === "configure_routeros_settings")
+        return invokeCall(name, ctx.tools?.schema(name), { menu });
+      if (ctx.tools && !ctx.tools.shape(describe)) return invokeCall(name, ctx.tools.schema(name));
+      const field = q.match(/(?:^|\s)value-name=(\S+)/)?.[1];
+      return invokeCall(describe, ctx.tools?.schema(describe), {
+        menu,
+        operation: "edit",
+        ...(field ? { field } : {}),
+      });
+    }
+  }
   const schema = ctx.tools?.schema(name);
   const examples = inventoryExamples(name, query);
   const call = examples.length

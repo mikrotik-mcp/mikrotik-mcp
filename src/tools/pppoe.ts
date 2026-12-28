@@ -1,6 +1,7 @@
 /** PPPoE client and server — `/interface pppoe-client` & `/interface pppoe-server`. */
 import { redactSecrets } from "../utils/redact-secrets";
 import { z } from "zod";
+import { resolveSingleRowId } from "./_row-operation";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -251,6 +252,7 @@ export const pppoeTools: ToolModule = [
         .string()
         .optional()
         .describe("Comma-separated methods: pap,chap,mschap1,mschap2"),
+      comment: z.string().optional(),
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
@@ -270,6 +272,7 @@ export const pppoeTools: ToolModule = [
         .opt("max-sessions", a.max_sessions)
         .bool("one-session-per-host", a.one_session_per_host)
         .opt("authentication", a.authentication)
+        .opt("comment", a.comment)
         .flag("disabled", a.disabled)
         .build();
       const result = await executeMikrotikCommand(cmd, ctx);
@@ -314,7 +317,7 @@ export const pppoeTools: ToolModule = [
     title: "Update PPPoE Server Instance",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Updates a PPPoE server instance (`/interface pppoe-server server set [find service-name=...]`).",
+      "Update one PPPoE server by unique service name. The current service name must match exactly one listener.",
     inputSchema: {
       accept_empty_service: z.boolean().optional(),
       accept_untagged: z.boolean().optional(),
@@ -332,12 +335,13 @@ export const pppoeTools: ToolModule = [
       max_sessions: z.number().int().min(0).optional(),
       one_session_per_host: z.boolean().optional(),
       authentication: z.string().optional(),
+      comment: z.string().optional(),
       disabled: z.boolean().optional(),
       unset: unsetProperties,
     },
     async handler(a, ctx) {
       ctx.info(`Updating PPPoE server: service=${a.service_name}`);
-      const base = `/interface pppoe-server server set [find service-name=${quoted(a.service_name)}]`;
+      const base = "/interface pppoe-server server set";
       const cmd = new Cmd(base)
         .opt("service-name", a.new_service_name)
         .opt("interface", a.interface)
@@ -353,18 +357,30 @@ export const pppoeTools: ToolModule = [
         .opt("max-sessions", a.max_sessions)
         .bool("one-session-per-host", a.one_session_per_host)
         .opt("authentication", a.authentication)
+        .opt("comment", a.comment)
         .bool("disabled", a.disabled)
-        .unset(a.unset)
-        .build();
-      if (cmd === base) return "No updates specified.";
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to update PPPoE server: ${result}`;
-      const details = await executeMikrotikCommand(
-        `/interface pppoe-server server print detail where service-name=${quoted(a.new_service_name ?? a.service_name)}`,
+        .unset(a.unset);
+      if (cmd.build() === base) return "No updates specified.";
+      const id = await resolveSingleRowId(
+        "/interface pppoe-server server",
+        "service-name",
+        a.service_name,
+        undefined,
         ctx,
       );
-      return isEmpty(details)
-        ? `PPPoE server '${a.service_name}' not found.`
+      if (!id) return "Error: PPPoE server not found or service name is ambiguous.";
+      const result = await executeMikrotikCommand(cmd.set("numbers", id).build(), ctx);
+      if (looksLikeError(result)) return `Failed to update PPPoE server: ${result}`;
+      const details = await executeMikrotikCommand(
+        new Cmd("/interface pppoe-server server print detail where")
+          .set(".id", id)
+          .raw("and")
+          .set("service-name", a.new_service_name ?? a.service_name)
+          .build(),
+        ctx,
+      );
+      return isEmpty(details) || looksLikeError(details)
+        ? "Error: PPPoE server update unconfirmed. Verify the listener before retrying."
         : `PPPoE server updated successfully:\n\n${details}`;
     },
   }),
@@ -373,18 +389,20 @@ export const pppoeTools: ToolModule = [
     name: "remove_pppoe_server",
     title: "Remove PPPoE Server Instance",
     annotations: DESTRUCTIVE,
-    description:
-      "Removes a PPPoE server listener (`/interface pppoe-server server remove [find service-name=...]`).",
+    description: "Remove one PPPoE server listener by unique service name.",
     inputSchema: { service_name: z.string() },
     async handler(a, ctx) {
       ctx.info(`Removing PPPoE server: service=${a.service_name}`);
-      const count = await executeMikrotikCommand(
-        `/interface pppoe-server server print count-only where service-name=${quoted(a.service_name)}`,
+      const id = await resolveSingleRowId(
+        "/interface pppoe-server server",
+        "service-name",
+        a.service_name,
+        undefined,
         ctx,
       );
-      if (count.trim() === "0") return `PPPoE server '${a.service_name}' not found.`;
+      if (!id) return "Error: PPPoE server not found or service name is ambiguous.";
       const result = await executeMikrotikCommand(
-        `/interface pppoe-server server remove [find service-name=${quoted(a.service_name)}]`,
+        new Cmd("/interface pppoe-server server remove").set("numbers", id).build(),
         ctx,
       );
       if (looksLikeError(result)) return `Failed to remove PPPoE server: ${result}`;

@@ -1286,7 +1286,7 @@ export const routerConfigTools: ToolModule = [
             rows.flatMap((r) =>
               r.type === "completion" &&
               r.completion &&
-              /^(?:[a-z0-9][a-z0-9.-]*|rates-a\/g)$/.test(r.completion)
+              /^(?:[a-z0-9][a-z0-9.-]*|(?:basic-|supported-)?rates-a\/g)$/.test(r.completion)
                 ? [r.completion]
                 : [],
             ),

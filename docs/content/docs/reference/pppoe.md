@@ -126,6 +126,7 @@ Creates a PPPoE server listener on an interface (`/interface pppoe-server server
 | `max_sessions`          | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`           |
 | `one_session_per_host`  | No       | `{"type":"boolean"}`                                                  |
 | `authentication`        | No       | Comma-separated methods: pap,chap,mschap1,mschap2 `{"type":"string"}` |
+| `comment`               | No       | `{"type":"string"}`                                                   |
 | `disabled`              | No       | `{"default":false,"type":"boolean"}`                                  |
 
 ## list_pppoe_servers
@@ -142,7 +143,7 @@ Lists configured PPPoE server listeners (`/interface pppoe-server server print d
 
 **Update PPPoE Server Instance** · Risk: **write-idempotent**
 
-Updates a PPPoE server instance (`/interface pppoe-server server set [find service-name=...]`).
+Update one PPPoE server by unique service name. The current service name must match exactly one listener.
 
 | Parameter               | Required | Definition                                                                                                                                                                                                                                                   |
 | ----------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -161,6 +162,7 @@ Updates a PPPoE server instance (`/interface pppoe-server server set [find servi
 | `max_sessions`          | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                                                                                                                                  |
 | `one_session_per_host`  | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 | `authentication`        | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `comment`               | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `disabled`              | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 | `unset`                 | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
 
@@ -168,7 +170,7 @@ Updates a PPPoE server instance (`/interface pppoe-server server set [find servi
 
 **Remove PPPoE Server Instance** · Risk: **destructive**
 
-Removes a PPPoE server listener (`/interface pppoe-server server remove [find service-name=...]`).
+Remove one PPPoE server listener by unique service name.
 
 | Parameter      | Required | Definition          |
 | -------------- | -------- | ------------------- |

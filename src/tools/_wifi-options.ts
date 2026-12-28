@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { wifiInputNames } from "../core/routeros-config-fields";
 import { routerOSVersion } from "../core/routeros-v6";
 import type { Cmd } from "../core/routeros";
 import { interfaceName, mtuBytes } from "../core/schema";
@@ -470,30 +471,7 @@ const modern = cliOptions(
     "steering.transition-time": value,
     "steering.wnm": z.boolean(),
   },
-  {
-    "configuration.ssid": "ssid",
-    "configuration.mode": "mode",
-    "configuration.antenna-gain": "antenna_gain",
-    "configuration.chains": "chains",
-    "configuration.country": "country",
-    "configuration.distance": "distance",
-    "configuration.hide-ssid": "hide_ssid",
-    "configuration.multicast-enhance": "multicast_enhance",
-    "configuration.qos-classifier": "qos_classifier",
-    "configuration.tx-power": "tx_power",
-    "channel.frequency": "frequency",
-    "channel.band": "band",
-    "channel.skip-dfs-channels": "skip_dfs_channels",
-    "channel.width": "channel_width",
-    security: "security_profile",
-    steering: "steering_profile",
-    "steering.rrm": "rrm",
-    "steering.wnm": "wnm",
-    "security.authentication-types": "authentication_types",
-    "security.ft": "ft",
-    "security.ft-over-ds": "ft_over_ds",
-    "security.wps": "wps",
-  },
+  wifiInputNames,
 );
 const legacy = cliOptions({
   ...shared,

@@ -1517,9 +1517,293 @@ export const rowEditFields: FieldMap = editable;
 
 // Only expose edit completions with a matching dedicated setter input.
 // Keep these names out of globalSetFields so the dedicated policy and validation always apply.
-type EditorSpec = FieldList & { selector?: string; fixed?: Readonly<Record<string, string>> };
+export const wifiInputNames = {
+  "configuration.ssid": "ssid",
+  "configuration.mode": "mode",
+  "configuration.antenna-gain": "antenna_gain",
+  "configuration.chains": "chains",
+  "configuration.country": "country",
+  "configuration.distance": "distance",
+  "configuration.hide-ssid": "hide_ssid",
+  "configuration.multicast-enhance": "multicast_enhance",
+  "configuration.qos-classifier": "qos_classifier",
+  "configuration.tx-power": "tx_power",
+  "channel.frequency": "frequency",
+  "channel.band": "band",
+  "channel.skip-dfs-channels": "skip_dfs_channels",
+  "channel.width": "channel_width",
+  security: "security_profile",
+  steering: "steering_profile",
+  "steering.rrm": "rrm",
+  "steering.wnm": "wnm",
+  "security.authentication-types": "authentication_types",
+  "security.ft": "ft",
+  "security.ft-over-ds": "ft_over_ds",
+  "security.wps": "wps",
+} as const;
+type EditorSpec = FieldList & {
+  aliases?: Readonly<Record<string, string>>;
+  selector?: string;
+  fixed?: Readonly<Record<string, string>>;
+};
 const netwatchUnset = `${dedicatedUnset["/tool/netwatch"]} up-script down-script test-script`;
 export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
+  "/disk": {
+    selector: "slot",
+    values:
+      "comment compress crypted-backend file-offset file-path file-size iscsi-address iscsi-iqn iscsi-port mount-filesystem mount-point-template mount-read-only nfs-address nfs-share nvme-tcp-address nvme-tcp-host-name nvme-tcp-nqn nvme-tcp-port parent partition-number partition-offset partition-size raid-chunk-size raid-device-count raid-master raid-max-component-size raid-role raid-type ramdisk-size smb-address smb-encryption smb-share smb-user sshfs-address sshfs-path sshfs-port sshfs-user swap tmpfs-max-size",
+  },
+  "/interface/bonding": {
+    selector: "name",
+    values: `${dedicatedUnset["/interface/bonding"]} arp arp-interval arp-ip-targets arp-timeout comment down-delay lacp-mode lacp-rate lacp-strict lacp-system-priority lacp-user-key link-monitoring mii-interval min-links mlag-id mode mtu name primary slaves transmit-hash-policy up-delay`,
+  },
+  "/interface/bridge": {
+    selector: "name",
+    values: `${dedicatedUnset["/interface/bridge"]} admin-mac ageing-time arp arp-inspection arp-timeout auto-mac comment dhcp-snooping dhcp-snooping-option82-policy dhcp-snooping-vlan-ids dhcpv6-snooping ether-type fast-forward forward-delay forward-reserved-addresses frame-types igmp-snooping igmp-version ingress-filtering ip-source-guard last-member-query-count last-member-query-interval max-hops max-learned-entries max-message-age membership-interval mlag-heartbeat mlag-init-delay mlag-lacp-fallback mlag-peer-port mlag-priority mld-version mtu multicast-querier multicast-router mvrp name port-cost-mode priority protocol-mode pvid querier-interval querier-uses-bridge-address query-interval query-response-interval ra-guard region-name region-revision startup-query-count startup-query-interval transmit-hold-count vlan-filtering`,
+  },
+  "/interface/bridge/filter": {
+    selector: "rule_id",
+    values: `${dedicatedUnset["/interface/bridge/filter"]} action chain comment jump-target log log-prefix new-packet-mark new-priority passthrough`,
+  },
+  "/interface/bridge/nat": {
+    selector: "rule_id",
+    values: `${dedicatedUnset["/interface/bridge/nat"]} action chain comment jump-target log log-prefix new-packet-mark new-priority passthrough to-arp-reply-mac-address to-dst-mac-address to-src-mac-address`,
+  },
+  "/interface/dot1x/client": {
+    selector: "client_id",
+    values: "anon-identity certificate check-certificate comment eap-methods identity interface",
+    aliases: { "anon-identity": "anonymous_identity" },
+  },
+  "/interface/dot1x/server": {
+    selector: "server_id",
+    values: `${dedicatedUnset["/interface/dot1x/server"]} accounting auth-timeout auth-types comment interface interim-update mac-auth-mode radius-mac-format retrans-timeout`,
+  },
+  "/interface/eoip": {
+    selector: "name",
+    values:
+      "allow-fast-path arp arp-accept arp-timeout clamp-tcp-mss comment dont-fragment dscp keepalive local-address loop-protect loop-protect-disable-time loop-protect-send-interval mac-address mtu name remote-address tunnel-id",
+  },
+  "/interface/ethernet/switch/rule": {
+    selector: "rule_id",
+    values: `${dedicatedUnset["/interface/ethernet/switch/rule"]} comment switch`,
+  },
+  "/interface/gre": {
+    selector: "name",
+    values:
+      "allow-fast-path clamp-tcp-mss comment dont-fragment dscp keepalive local-address mtu name remote-address",
+  },
+  "/interface/ipip": {
+    selector: "name",
+    values:
+      "allow-fast-path clamp-tcp-mss comment dont-fragment dscp keepalive local-address mtu name remote-address",
+  },
+  "/interface/lte": {
+    selector: "name",
+    values:
+      "allow-roaming apn-profile apn-profiles band comment master mtu network-mode nr-band operator sms-protocol sms-read",
+  },
+  "/interface/macvlan": {
+    selector: "name",
+    values:
+      "arp arp-accept arp-timeout comment interface loop-protect loop-protect-disable-time loop-protect-send-interval mac-address mode mtu name",
+  },
+  "/interface/ovpn-server/server": {
+    selector: "name",
+    values:
+      "auth certificate cipher comment default-profile enable-tun-ipv6 ipv6-prefix-len keepalive-timeout mac-address max-mtu mode netmask port protocol push-routes push-routes-ipv6 redirect-gateway reneg-sec require-client-certificate tls-version tun-server-ipv6 user-auth-method vrf",
+  },
+  "/interface/pppoe-client": {
+    selector: "name",
+    values:
+      "ac-name add-default-route allow comment default-route-distance dial-on-demand host-uniq interface keepalive-timeout max-mru max-mtu mrru name profile service-name use-peer-dns user",
+  },
+  "/interface/pppoe-server/server": {
+    selector: "service_name",
+    values:
+      "accept-empty-service accept-untagged authentication comment default-profile interface keepalive-timeout max-mru max-mtu max-sessions mrru one-session-per-host pado-delay pppoe-over-vlan-range service-name",
+    aliases: { "service-name": "new_service_name" },
+  },
+  "/interface/vlan": {
+    selector: "name",
+    values:
+      "arp arp-accept arp-timeout comment forced-mac-address interface loop-protect loop-protect-disable-time loop-protect-send-interval mtu mvrp name use-service-tag vlan-id",
+  },
+  "/interface/vrrp": {
+    selector: "name",
+    values:
+      "arp arp-timeout authentication comment connection-tracking-mode connection-tracking-port group-authority interface interval name preemption-mode priority remote-address sync-connection-tracking v3-checksum-as-v2 v3-protocol version vrid",
+  },
+  "/interface/vxlan": {
+    selector: "name",
+    values: `${dedicatedUnset["/interface/vxlan"]} allow-fast-path arp arp-accept arp-timeout bridge-pvid checksum comment dont-fragment hw learning loop-protect loop-protect-disable-time loop-protect-send-interval mac-address max-fdb-size mtu name port rem-csum ttl vni vtep-vrf vteps-ip-version`,
+  },
+  "/interface/wifi": {
+    selector: "name",
+    values: `${dedicatedUnset["/interface/wifi"]} arp-timeout comment configuration.manager mac-address name security.multi-passphrase-group`,
+    fixed: { driver: "wifi" },
+    aliases: wifiInputNames,
+  },
+  "/interface/wireguard": { selector: "name", values: "comment listen-port mtu name vrf" },
+  "/interface/wireguard/peers": {
+    selector: "peer_id",
+    values: `${dedicatedUnset["/interface/wireguard/peers"]} allowed-address client-endpoint client-keepalive client-mtu comment endpoint-address endpoint-port interface name persistent-keepalive public-key responder`,
+  },
+  "/interface/wireless": {
+    selector: "name",
+    values:
+      "adaptive-noise-immunity ampdu-priorities amsdu-limit amsdu-threshold antenna-gain antenna-mode area arp arp-timeout band basic-rates-a/g basic-rates-b bridge-mode burst-time channel-width comment compression country default-ap-tx-limit default-authentication default-client-tx-limit default-forwarding disable-running-check disconnect-timeout distance frame-lifetime frequency frequency-mode frequency-offset guard-interval hide-ssid ht-basic-mcs ht-supported-mcs hw-fragmentation-threshold hw-protection-mode hw-protection-threshold hw-retries installation interworking-profile keepalive-frames l2mtu mac-address master-interface max-station-count mode mtu multicast-buffering multicast-helper name noise-floor-threshold nv2-cell-radius nv2-downlink-ratio nv2-mode nv2-noise-floor-offset nv2-qos nv2-queue-count nv2-security on-fail-retry-time preamble-mode prism-cardtype radio-name rate-selection rate-set rx-chains scan-list secondary-frequency security-profile skip-dfs-channels ssid station-bridge-clone-mac station-roaming supported-rates-a/g supported-rates-b tdma-period-size tx-chains tx-power tx-power-mode update-stats-interval vht-basic-mcs vht-supported-mcs vlan-id vlan-mode wds-cost-range wds-default-bridge wds-default-cost wds-ignore-ssid wds-mode wireless-protocol wmm-support wps-mode",
+    fixed: { driver: "wireless" },
+  },
+  "/ip/address": {
+    selector: "address_id",
+    values: "address broadcast comment interface netmask network",
+  },
+  "/ip/dhcp-client": {
+    selector: "interface",
+    values:
+      "add-default-route allow-reconfigure check-gateway comment default-route-distance default-route-tables dhcp-options dscp name use-broadcast use-peer-dns use-peer-ntp vlan-priority",
+  },
+  "/ip/dhcp-server/lease": {
+    selector: "id",
+    values: `${dedicatedUnset["/ip/dhcp-server/lease"]} address address-lists agent-circuit-id agent-remote-id always-broadcast block-access client-id comment dhcp-option dhcp-option-set lease-time mac-address rate-limit routes use-src-mac`,
+  },
+  "/ip/dns/static": {
+    selector: "entry_id",
+    values:
+      "address address-list cname comment forward-to match-subdomain mx-exchange mx-preference name ns regexp srv-port srv-priority srv-target srv-weight text ttl type",
+  },
+  "/ip/firewall/filter": {
+    selector: "rule_id",
+    values: `${dedicatedUnset["/ip/firewall/filter"]} action address-list address-list-timeout chain comment jump-target log log-prefix reject-with`,
+  },
+  "/ip/firewall/mangle": {
+    selector: "rule_id",
+    values: `${dedicatedUnset["/ip/firewall/mangle"]} action address-list address-list-timeout chain comment jump-target log log-prefix new-connection-mark new-dscp new-mss new-packet-mark new-priority new-routing-mark new-ttl passthrough route-dst`,
+  },
+  "/ip/firewall/nat": {
+    selector: "rule_id",
+    values: `${dedicatedUnset["/ip/firewall/nat"]} action address-list address-list-timeout chain comment jump-target log log-prefix randomise-ports same-not-by-dst socks5-port socks5-server socksify-service`,
+  },
+  "/ip/firewall/raw": {
+    selector: "rule_id",
+    values: `${dedicatedUnset["/ip/firewall/raw"]} action address-list address-list-timeout chain comment jump-target log log-prefix`,
+  },
+  "/ip/ipsec/peer": {
+    selector: "name",
+    values:
+      "address comment exchange-mode local-address name passive port profile send-initial-contact",
+  },
+  "/ip/ipsec/proposal": {
+    selector: "name",
+    values: "auth-algorithms comment enc-algorithms lifetime name pfs-group",
+  },
+  "/ip/pool": { selector: "name", values: "comment name next-pool ranges" },
+  "/ip/route": {
+    selector: "route_id",
+    values:
+      "check-gateway comment distance dst-address gateway pref-src routing-table scope target-scope vrf-interface",
+  },
+  "/ip/vrf": { selector: "name", values: "comment interfaces name" },
+  "/ipv6/firewall/filter": {
+    selector: "rule_id",
+    values: `${dedicatedUnset["/ipv6/firewall/filter"]} action address-list address-list-timeout chain comment jump-target log log-prefix reject-with`,
+  },
+  "/ipv6/firewall/mangle": {
+    selector: "rule_id",
+    values: `${dedicatedUnset["/ipv6/firewall/mangle"]} action address-list address-list-timeout chain comment dst-prefix jump-target log log-prefix new-connection-mark new-dscp new-hop-limit new-mss new-packet-mark new-priority new-routing-mark passthrough src-prefix`,
+  },
+  "/ipv6/firewall/nat": {
+    selector: "rule_id",
+    values: `${dedicatedUnset["/ipv6/firewall/nat"]} action address-list address-list-timeout chain comment jump-target log log-prefix`,
+  },
+  "/ipv6/firewall/raw": {
+    selector: "rule_id",
+    values: `${dedicatedUnset["/ipv6/firewall/raw"]} action address-list address-list-timeout chain comment jump-target log log-prefix`,
+  },
+  "/ipv6/nd": {
+    selector: "nd_id",
+    values:
+      "advertise-dns advertise-mac-address comment dns hop-limit interface managed-address-configuration mtu other-configuration pref64 ra-delay ra-interval ra-lifetime ra-preference reachable-time retransmit-interval",
+  },
+  "/ipv6/pool": {
+    selector: "name",
+    values: "address-lists comment from-pool name prefix prefix-length",
+  },
+  "/ppp/profile": {
+    selector: "name",
+    values: `${dedicatedUnset["/ppp/profile"]} address-list bridge-learning change-tcp-mss comment dhcpv6-pd-pool name only-one remote-ipv6-prefix-pool use-compression use-encryption use-ipv6 use-mpls use-upnp`,
+  },
+  "/ppp/secret": {
+    selector: "name",
+    values: `${dedicatedUnset["/ppp/secret"]} caller-id comment ipv6-routes limit-bytes-in limit-bytes-out name profile routes service`,
+  },
+  "/queue/simple": {
+    selector: "name",
+    values: `${dedicatedUnset["/queue/simple"]} bucket-size burst-limit burst-threshold burst-time comment limit-at max-limit name packet-marks parent priority queue total-bucket-size total-burst-limit total-burst-threshold total-burst-time total-limit-at total-max-limit total-priority total-queue`,
+  },
+  "/queue/tree": {
+    selector: "name",
+    values:
+      "bucket-size burst-limit burst-threshold burst-time comment limit-at max-limit name packet-mark parent priority queue",
+  },
+  "/radius": {
+    selector: "radius_id",
+    values:
+      "accounting-backup accounting-port address authentication-port called-id certificate comment domain protocol radsec-timeout realm require-message-auth service src-address timeout",
+  },
+  "/routing/bfd/configuration": {
+    selector: "config_id",
+    values: `${dedicatedUnset["/routing/bfd/configuration"]} comment`,
+  },
+  "/routing/bgp/connection": {
+    selector: "name",
+    values:
+      "afi as cisco-vpls-nlri-len-fmt comment connect hold-time input.accept-communities input.accept-ext-communities input.accept-large-communities input.accept-nlri input.add-path input.affinity input.allow-as input.attr-error-handling input.filter input.filter-communities input.filter-ext-communities input.filter-large-communities input.filter-nlri input.filter-unknown input.limit-process-routes-ipv4 input.limit-process-routes-ipv6 instance keepalive-time listen local.address local.port local.role local.ttl multihop nexthop-choice output.add-path output.affinity output.as-override output.default-originate output.default-prepend output.filter-chain output.filter-select output.keep-sent-attributes output.network output.network-blackhole output.no-client-to-client-reflection output.no-early-cut output.redistribute output.remove-private-as remote.address remote.allowed-as remote.as remote.port remote.ttl routing-table templates use-bfd vrf",
+    aliases: { afi: "address_families", "output.filter-chain": "output_filter" },
+  },
+  "/routing/filter/rule": { selector: "rule_id", values: "chain comment rule" },
+  "/routing/id": { selector: "name", values: `${dedicatedUnset["/routing/id"]} comment` },
+  "/routing/igmp-proxy/interface": {
+    selector: "interface",
+    values:
+      "alternative-subnets comment last-member-query-interval query-interval query-response-interval robustness threshold upstream",
+  },
+  "/routing/isis/instance": {
+    selector: "name",
+    values: `${dedicatedUnset["/routing/isis/instance"]} afi areas areas-max comment name system-id vrf`,
+    aliases: { afi: "af" },
+  },
+  "/routing/ospf/instance": {
+    selector: "name",
+    values: `${dedicatedUnset["/routing/ospf/instance"]} comment router-id version vrf`,
+  },
+  "/routing/rpki": {
+    selector: "session_id",
+    values: `${dedicatedUnset["/routing/rpki"]} address comment group port`,
+  },
+  "/routing/rule": {
+    selector: "rule_id",
+    values: `${dedicatedUnset["/routing/rule"]} action comment table`,
+  },
+  "/routing/table": { selector: "name", values: "comment fib" },
+  "/tool/traffic-monitor": {
+    selector: "name",
+    values: "comment interface threshold traffic trigger",
+  },
+  "/user": {
+    selector: "name",
+    values: "address comment group inactivity-policy inactivity-timeout name",
+  },
+  "/user-manager/user": {
+    selector: "name",
+    values: "attributes caller-id comment group name shared-users",
+  },
+  "/user/group": { selector: "name", values: "comment name policy skin" },
+  "/zerotier/interface": {
+    selector: "name",
+    values:
+      "allow-default allow-global allow-managed arp-timeout comment disable-running-check instance name network",
+  },
   "/system/logging": { values: "action comment prefix regex topics", selector: "id" },
   "/tool/netwatch": {
     values: `host name type comment ${netwatchUnset}`,
@@ -1705,7 +1989,8 @@ export function editorInputName(menu: string, name: string) {
     if (selector === "source") return "destination";
     if (selector === "name" || selector === "numbers") return "new_name";
   }
-  return menu === "/ip/dns" && name === "use-doh-server" ? "doh_server" : name.replaceAll("-", "_");
+  if (menu === "/ip/dns" && name === "use-doh-server") return "doh_server";
+  return dedicatedEditFields[menu]?.aliases?.[name] ?? name.replaceAll(/[./-]/g, "_");
 }
 
 // 7.26rc4 edit value-name completion differs from set even on writable menus.

@@ -166,9 +166,19 @@ describe("find_tools", () => {
       { view: "caps-mode-script" },
     ],
     [
-      "/ip firewall filter edit number=*A value-name=comment",
+      "/interface bridge port edit number=*A value-name=comment",
       "edit_routeros_item",
-      { menu: "/ip/firewall/filter" },
+      { menu: "/interface/bridge/port" },
+    ],
+    [
+      "/ip firewall filter edit number=*A value-name=comment",
+      "describe_routeros_fields",
+      { menu: "/ip/firewall/filter", operation: "edit", field: "comment" },
+    ],
+    [
+      "/interface/wifi/edit number=*1 value-name=configuration.ssid",
+      "describe_routeros_fields",
+      { menu: "/interface/wifi", operation: "edit", field: "configuration.ssid" },
     ],
     ["/ip/socks/edit value-name=enabled", "configure_routeros_settings", { menu: "/ip/socks" }],
     ["/log/warning", "write_log_message", { level: "warning", message: "<message>" }],

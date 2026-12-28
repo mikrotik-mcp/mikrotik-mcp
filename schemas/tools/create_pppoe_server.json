@@ -59,6 +59,9 @@
       "description": "Comma-separated methods: pap,chap,mschap1,mschap2",
       "type": "string"
     },
+    "comment": {
+      "type": "string"
+    },
     "disabled": {
       "default": false,
       "type": "boolean"

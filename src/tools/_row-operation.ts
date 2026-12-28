@@ -20,12 +20,13 @@ export async function resolveSingleRowId(
     | "/queue type"
     | "/routing rip instance"
     | "/ppp active"
+    | "/interface pppoe-server server"
     | "/ip dhcp-server lease"
     | "/interface wifi"
     | "/interface wifiwave2"
     | "/interface wireless"
     | "/interface wlan",
-  field: "name" | "mac-address",
+  field: "name" | "mac-address" | "service-name",
   value: string | undefined,
   numbers: string | undefined,
   ctx: ToolContext,
@@ -33,7 +34,8 @@ export async function resolveSingleRowId(
   if ((value === undefined) === (numbers === undefined)) return undefined;
   const find = new Cmd(`${menu} find where`);
   if (numbers !== undefined) find.set(".id", rowId.parse(numbers));
-  else if (value?.trim()) find.set(field, value);
+  else if (value !== undefined && (value.trim() || field === "service-name"))
+    find.set(field, value);
   else return undefined;
   const result = await executeMikrotikCommand(`:put [${find.build()}]`, ctx);
   const parsed = rowId.safeParse(result.trim());

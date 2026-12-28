@@ -192,9 +192,11 @@ describe("Worst-case: remove_* on non-existent item aborts before calling remove
       expect(String(out).toLowerCase()).toContain("not found");
       expect(command).toHaveBeenCalledTimes(1);
       expect(command.mock.calls[0]?.[0]).toContain(
-        name === "remove_back_to_home_user"
-          ? "back-to-home-user find where name=ghost"
-          : "count-only",
+        name === "remove_pppoe_server"
+          ? "pppoe-server server find where service-name="
+          : name === "remove_back_to_home_user"
+            ? "back-to-home-user find where name=ghost"
+            : "count-only",
       );
     },
   );
