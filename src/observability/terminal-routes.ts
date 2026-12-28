@@ -12,7 +12,7 @@
 import { createContext } from "../core/context";
 import { bypassesSafeMode, executeMikrotikCommand } from "../core/connector";
 import { DeviceConnectionError } from "../core/device-connection-error";
-import { looksLikeError, quoteValue } from "../core/routeros";
+import { looksLikeError, quoteValue, shellCommandHint } from "../core/routeros";
 import { getConfig, resolveDeviceName } from "../core/runtime";
 import { getSafeModeManager } from "../ssh/safe-mode";
 import { logger } from "../logger";
@@ -639,6 +639,8 @@ export function createTerminalRoutes(options: TerminalRouteOptions) {
             },
             403,
           );
+        const shell = shellCommandHint(command);
+        if (shell) return json({ error: shell }, 400);
         const asked = Number(body.maxMs);
         const maxMs =
           Number.isFinite(asked) && asked > 0 ? Math.min(asked, MAX_MAX_MS) : DEFAULT_MAX_MS;

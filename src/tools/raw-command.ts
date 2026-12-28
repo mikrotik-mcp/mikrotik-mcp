@@ -11,7 +11,7 @@ import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { READ, DANGEROUS, auditReason, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { hasConsoleError } from "../core/routeros";
+import { hasConsoleError, shellCommandHint } from "../core/routeros";
 import { checkSyntax, describeProblem } from "../core/syntax-check";
 import { recordRawFallback } from "../feedback/raw-fallback";
 import { isFeedbackEnabled } from "../feedback/accessor";
@@ -328,6 +328,8 @@ export const rawCommandTools: ToolModule = [
         .describe("Parse the command on the router first and refuse it when it is not valid"),
     },
     preflight({ command, fallback_reason }) {
+      const session = typeof command === "string" && shellCommandHint(command);
+      if (session) return `Not run. ${session}`;
       if (!isFeedbackEnabled())
         return "Not run. Raw CLI requires Feedback to be enabled to record the missing capability.";
       if (typeof command !== "string" || fallback_reason) return;

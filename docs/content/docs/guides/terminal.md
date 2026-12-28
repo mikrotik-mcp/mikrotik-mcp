@@ -154,6 +154,11 @@ Pin a watched block to keep it in view: together they make a small live panel fo
 
 Choose **Shell** beside **New terminal** to open a real RouterOS console. It behaves as the console of WinBox or SSH does: you can enter a menu, answer a prompt, run `/system resource monitor`, and use the built-in editor.
 
+Use **Next task** (Ctrl+T or `/task next`) to cycle through tasks started in this pane.
+Choose **Back to prompt** (B) to return without closing the task. At an empty prompt,
+**Prepare quit** types `/quit`. Press Enter to close this session. These shortcuts
+stay disabled while you edit a command or see a Safe Mode prompt.
+
 - Each Shell pane has its own SSH connection. At most 12 are open at a time.
 - A session closes when you close the pane, and after 30 minutes without a key or an output.
 - A router that is reached over MAC-Telnet has no Shell pane, because the shell needs SSH.

@@ -44,6 +44,22 @@ function gateway() {
   return toolAccess(server, "full");
 }
 
+test.each(["/task next", "/quit"])(
+  "a fallback reason cannot move %s to a different shell",
+  async (command) => {
+    const result = await gateway().run("run_routeros_command", {
+      reason: "Review the interactive console",
+      command,
+      check_syntax: false,
+      fallback_reason: "Inspect the current terminal session",
+    });
+    expect(result?.isError).toBe(true);
+    expect(JSON.stringify(result?.content)).toContain("interactive Shell");
+    expect(exec).not.toHaveBeenCalled();
+    expect(submit).not.toHaveBeenCalled();
+  },
+);
+
 test("direct and delegated raw calls stop before syntax and write verification", async () => {
   const api = gateway();
   const args = {

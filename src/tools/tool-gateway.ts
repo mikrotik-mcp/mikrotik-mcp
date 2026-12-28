@@ -46,6 +46,7 @@ import {
   semanticReady,
 } from "../core/tool-semantic";
 import type { SemanticDoc } from "../core/tool-semantic";
+import { shellCommandHint } from "../core/routeros";
 import { tryResolveDeviceName } from "../core/runtime";
 import {
   runtimeCopyMenus,
@@ -625,7 +626,7 @@ export const toolGatewayTools: ToolModule = [
     },
     async handler(a, ctx) {
       const { index, byName } = await gateway();
-      const hint = inspectionHint(a.query, ctx);
+      const hint = shellCommandHint(a.query) ?? inspectionHint(a.query, ctx);
       if (hint) return hint;
       const limit = a.limit ?? 8;
       const q = a.query.trim();

@@ -4,6 +4,7 @@
  * No router: the device choke point is mocked.
  */
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { shellLineView } from "../../ui/observability/pages/terminal/terminal-xterm";
 import { DeviceConnectionError } from "../../src/core/device-connection-error";
 import {
   classifyCommand,
@@ -343,7 +344,37 @@ describe("safe mode", () => {
   });
 });
 
+describe("interactive shell shortcuts", () => {
+  it("recognizes normal prompts and both task viewer widths", () => {
+    expect(shellLineView("normal", "[admin@CHR] > ")).toBe("prompt");
+    expect(shellLineView("normal", "[admin@CHR][2] /ip/firewall> ")).toBe("prompt");
+    for (const footer of ["   B Back Q Close", "B Back Q Close PgUp/PgDown Scroll D Dump T Next"]) {
+      expect(shellLineView("alternate", footer)).toBe("task");
+      expect(shellLineView("normal", footer)).toBe("busy");
+    }
+  });
+  it.each([
+    "Password:",
+    "[admin@CHR][1] <SAFE> ",
+    "[admin@CHR] > /quit",
+    "[admin@CHR] > /file print >",
+  ])("ignores %s", (line) => {
+    expect(shellLineView("normal", line)).toBe("busy");
+  });
+});
+
 describe("run route", () => {
+  it.each(["/task next", "/task/next", "/quit;"])(
+    "redirects %s to the owning session",
+    async (command) => {
+      const response = await call("/api/terminal/run", { device: "lab", command });
+      if (!response) throw new Error("Missing terminal response");
+      expect(response.status).toBe(400);
+      expect((await response.json()).error).toContain("interactive Shell");
+      expect(state.run).not.toHaveBeenCalled();
+    },
+  );
+
   it("streams output, then an end record, and saves the command", async () => {
     state.run.mockImplementation(async (_command, _ctx, opts) => {
       opts.onData("line 1\r\n");

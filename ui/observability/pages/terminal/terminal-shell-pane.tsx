@@ -7,14 +7,20 @@ import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import type { IDockviewPanelProps } from "dockview-react";
-import { RotateCw, TriangleAlert } from "lucide-react";
+import { ArrowLeft, LogOut, PanelsTopLeft, RotateCw, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { withToken } from "../../services/api";
 import { Led } from "../../kit";
-import { followTheme, xtermFont, xtermTheme } from "./terminal-xterm";
+import { shellLineView, followTheme, xtermFont, xtermTheme } from "./terminal-xterm";
 
 type Link = "connecting" | "online" | "closed";
+function shellView(term: Terminal) {
+  const b = term.buffer.active;
+  const row = b.type === "alternate" ? term.rows - 1 : b.cursorY;
+  return shellLineView(b.type, b.getLine(b.baseY + row)?.translateToString(true) ?? "");
+}
+
 const TOKEN = new URLSearchParams(location.search).get("token") ?? "";
 const post = (path: string, body: unknown, signal?: AbortSignal): Promise<Response> =>
   fetch(withToken(path), {
@@ -36,6 +42,14 @@ export function ShellPane(
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [size, setSize] = useState("");
+  const terminal = useRef<Terminal | null>(null);
+  const [view, setView] = useState<ReturnType<typeof shellView>>("busy");
+  const shortcut = (key: string) => {
+    const term = terminal.current;
+    if (!term || view === "busy" || shellView(term) !== view) return;
+    term.input(key);
+    term.focus();
+  };
 
   useEffect(() => {
     const element = host.current;
@@ -54,6 +68,9 @@ export function ShellPane(
     const fit = new FitAddon();
     term.loadAddon(fit);
     term.open(element);
+    terminal.current = term;
+    setView("busy");
+    const parsed = term.onWriteParsed(() => setView(shellView(term)));
     fit.fit();
     const abort = new AbortController();
     let id = "";
@@ -112,6 +129,8 @@ export function ShellPane(
       observer.disconnect();
       typing.dispose();
       resizing.dispose();
+      parsed.dispose();
+      terminal.current = null;
       term.dispose();
     };
   }, [device, attempt]);
@@ -132,7 +151,7 @@ export function ShellPane(
           </b>
         </span>
         <span className="term-st-id">{device}</span>
-        {size && <span>{size}</span>}
+        {size && <span className="term-shell-size">{size}</span>}
         <span
           className="term-st-rec"
           title="What the router prints is recorded (toolbar: Recordings). Typed keys are not."
@@ -140,6 +159,42 @@ export function ShellPane(
           ● output recorded
         </span>
         <span className="sp" />
+        {link === "online" && (
+          <>
+            <button
+              type="button"
+              className="term-ib"
+              disabled={view === "busy"}
+              aria-label="Next task"
+              title="Next task (/task next, Ctrl+T)"
+              onClick={() => shortcut("\x14")}
+            >
+              <PanelsTopLeft size={14} />
+            </button>
+            {view === "task" ? (
+              <button
+                type="button"
+                className="term-ib"
+                aria-label="Back to prompt"
+                title="Back to prompt (B)"
+                onClick={() => shortcut("b")}
+              >
+                <ArrowLeft size={14} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="term-ib"
+                disabled={view !== "prompt"}
+                aria-label="Prepare quit"
+                title="Type /quit here. Press Enter to close this shell."
+                onClick={() => shortcut("/quit")}
+              >
+                <LogOut size={14} />
+              </button>
+            )}
+          </>
+        )}
         <button
           type="button"
           className="term-ib"

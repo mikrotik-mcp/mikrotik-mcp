@@ -33,6 +33,16 @@ beforeAll(async () => {
   await semanticDocs();
 });
 describe("find_tools", () => {
+  test.each(["/task next", "/task/next", "quit", "/quit;"])(
+    "explains how to run %s in the current shell",
+    async (query) => {
+      expect(await run("find_tools", { query })).toContain("interactive Shell");
+    },
+  );
+  test("still discovers the task creator", async () => {
+    expect(await run("find_tools", { query: "/task/add" })).toContain("add_routeros_task");
+  });
+
   test.each(["نمایش DHCP server ها", "چه DHCP server هایی داریم؟", "لیست DHCP server"])(
     "keeps inspection results read-only for %s",
     async (query) => {

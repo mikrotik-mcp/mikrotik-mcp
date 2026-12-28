@@ -24,6 +24,15 @@
  */
 const BARE_SAFE = /^[\w.\-:/,*@!]+$/;
 
+/** These commands require the interactive terminal that owns the session. */
+export function shellCommandHint(input: string): string | undefined {
+  const command = input.trim().replace(/;$/, "").trimEnd();
+  if (/^\/?task[ /\t]+next$/i.test(command))
+    return "Use /task next in the interactive Shell pane where the tasks were started. Next task sends Ctrl+T. Press B to return to the prompt.";
+  if (/^\/?quit$/i.test(command))
+    return "Use /quit in the interactive Shell pane you want to close. Choose Prepare quit and press Enter at the prompt.";
+}
+
 /** Quote and escape a value for the RouterOS console if it isn't a bare token. */
 export function quoteValue(value: string | number | boolean): string {
   if (typeof value === "boolean") return value ? "true" : "false";

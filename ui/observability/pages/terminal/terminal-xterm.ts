@@ -5,6 +5,13 @@
  */
 import type { ITheme, Terminal } from "@xterm/xterm";
 
+// RouterOS shortens the task footer on narrow terminals. The prompt may
+// include a background task count and an explicit trailing space.
+export function shellLineView(buffer: "normal" | "alternate", line: string) {
+  if (buffer === "alternate") return /^\s*B Back\s+Q Close(?:\s|$)/.test(line) ? "task" : "busy";
+  return /^\[[^\]]+@[^\]]+\](?:\[\d+\])?\s+(?:\/[^<>]*)?>\s*$/.test(line) ? "prompt" : "busy";
+}
+
 const ANSI = [
   "black",
   "red",

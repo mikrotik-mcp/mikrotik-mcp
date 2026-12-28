@@ -1471,6 +1471,18 @@
 }
 
 /* ── interactive shell ───────────────────────────────────────────────── */
+.term-shell {
+  container-type: inline-size;
+}
+@container (max-width: 550px) {
+  .term-shell-size,
+  .term-shell[data-link="online"] .term-link b {
+    display: none;
+  }
+  .term-shell .term-st {
+    gap: 5px;
+  }
+}
 .term-shell-host {
   flex: 1;
   min-height: 0;
