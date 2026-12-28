@@ -32,6 +32,13 @@ beforeEach(() => {
 });
 
 test.each([
+  ["add_routing_filter_rule", "/routing filter rule", { chain: "lab", rule: "accept" }],
+  ["add_routing_rule", "/routing rule", { src_address: "192.0.2.0/24" }],
+  [
+    "add_ospf_interface_template",
+    "/routing ospf interface-template",
+    { area: "lab", passive: false },
+  ],
   ["add_bridge_port", "/interface bridge port", { bridge: "bridge1", interface: "ether2" }],
   ["add_bfd_configuration", "/routing bfd configuration", { interfaces: "bridge1" }],
   ["add_mpls_interface", "/mpls interface", { interface: "ether2" }],
@@ -66,6 +73,87 @@ test.each([
   expect(write).toContain("disabled=no");
   expect(write).toContain("copy-from=*A place-before=*B]");
   expect(write).not.toContain("mpls-mtu=1508");
+  if (name === "add_routing_rule") expect(write).not.toContain("action=");
+  if (name === "add_ospf_interface_template") expect(write).toContain("!passive");
+});
+
+test.each([
+  [
+    "add_bgp_connection",
+    { name: "peer2", instance: "test", remote_address: "192.0.2.1", local_role: "ebgp" },
+  ],
+  ["add_bgp_template", { name: "test2" }],
+] as const)(
+  "%s refuses to inherit save-to and verifies a copy without exposing secrets",
+  async (name, fields) => {
+    const args = { ...fields, copy_from: "*A" };
+    command.mockResolvedValueOnce("false");
+    expect(await run(name, args)).toContain("save-to");
+    expect(command).toHaveBeenCalledOnce();
+    command.mockResolvedValueOnce("true").mockResolvedValueOnce("1").mockResolvedValueOnce("*F");
+    expect(await run(name, args)).toContain("verified *F");
+    const write = command.mock.calls[3]?.[0];
+    expect(write).toContain("copy-from=*A]");
+    expect(write).not.toContain("disabled=");
+    command
+      .mockResolvedValueOnce("true")
+      .mockResolvedValueOnce("1")
+      .mockRejectedValueOnce(new Error("tcp-md5-key=private"));
+    expect(await run(name, args)).not.toContain("private");
+  },
+);
+
+test("IS-IS keeps the copied switches unless explicitly cleared and blocks ignored placement on 7.25.3", async () => {
+  const args = { instance: "lab", interfaces: "lo", levels: "l1", copy_from: "*4" };
+  for (const flags of [{}, { passive: false, ptp: false }]) {
+    command
+      .mockReset()
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("*7")
+      .mockResolvedValueOnce("1");
+    expect(await run("add_isis_interface_template", { ...args, ...flags })).toContain(
+      "verified *7",
+    );
+    expect(command.mock.calls[1]?.[0]).toContain(
+      `levels=l1${"ptp" in flags ? " !passive !ptp" : ""} copy-from=*4]`,
+    );
+  }
+  Object.assign(version, { minor: 25, patch: 3 });
+  command.mockReset().mockResolvedValueOnce("1");
+  try {
+    expect(await run("add_isis_interface_template", { ...args, place_before: "*4" })).toContain(
+      "ignores place-before",
+    );
+    expect(command).toHaveBeenCalledOnce();
+  } finally {
+    Reflect.deleteProperty(version, "patch");
+  }
+});
+
+test("Fantasy copies bind the source to the preview and always start disabled", async () => {
+  const args = {
+    action: "add",
+    name: "lab",
+    dst_address: "192.0.2.0/24",
+    count: 2,
+    gateway: "lo",
+    copy_from: "*1",
+  };
+  const preview = z.string().parse(await run("manage_fantasy_routes", args));
+  expect(preview).toContain("disabled=yes copy-from=*1");
+  const confirm_target = preview.split("confirm_target: ")[1];
+  expect(await run("manage_fantasy_routes", { ...args, copy_from: "*2", confirm_target })).toMatch(
+    /^Error/,
+  );
+  expect(
+    await run("manage_fantasy_routes", { action: "remove", id: "*2", copy_from: "*1" }),
+  ).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await run("manage_fantasy_routes", { ...args, confirm_target })).toContain(
+    "Source missing",
+  );
+  expect(command).toHaveBeenCalledOnce();
 });
 
 test("7.25.3 does not treat a moved bridge port *0 as row zero or append an ordered number range", async () => {
@@ -1158,7 +1246,7 @@ test.each([
   ],
   [
     "add_isis_interface_template",
-    { instance: "core", interfaces: "ether1", ptp: true, hello_interval: "3s" },
+    { instance: "core", interfaces: "ether1", levels: "l1", ptp: true, hello_interval: "3s" },
     "ptp ptp.hello-interval=3",
   ],
   [
@@ -1575,18 +1663,20 @@ test.each([
     {
       instance: "lab",
       interfaces: "ether1",
+      levels: "l1",
       ptp: true,
-      passive: true,
+      passive: false,
       ptp_hello_3way: true,
       ptp_l1_metric: 5,
     },
-    "passive ptp ptp.hello-3way ptp.l1.metric=5",
+    "!passive ptp ptp.hello-3way ptp.l1.metric=5",
   ],
   [
     "add_isis_interface_template",
     {
       instance: "lab",
       interfaces: "ether1",
+      levels: "l1,l2",
       hello_interval: 5,
       bcast_l2_hello_interval: 10,
       bcast_l2_priority: 0,
@@ -1604,9 +1694,14 @@ test.each([
 );
 
 test("IS-IS insertion checks the instance and rejects incompatible timers before sending changes", async () => {
-  const base = { instance: "core", interfaces: "ether2" };
+  const endpoint = { instance: "core", interfaces: "ether2" };
+  await expect(run("add_isis_interface_template", endpoint)).rejects.toThrow();
+  const base = { ...endpoint, levels: "l1,l2" };
   for (const other of [
     { ptp: true, bcast_l1_metric: 2 },
+    { passive: true, ptp: true, ptp_l1_metric: 5 },
+    { passive: true, bcast_l2_hello_interval: 5 },
+    { copy_from: "*1", hello_interval: 5 },
     { ptp_hello_3way: true },
     { levels: "l2", bcast_l1_priority: 1 },
   ]) {

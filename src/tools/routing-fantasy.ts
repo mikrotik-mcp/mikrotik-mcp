@@ -48,6 +48,9 @@ export const routingFantasyTools: ToolModule = [
     inputSchema: {
       action: z.enum(["add", "set", "enable", "disable", "remove"]),
       id: rowId.optional(),
+      copy_from: rowId
+        .optional()
+        .describe("Copy a stable source ID into a new disabled lab entry."),
       ...options.schema,
       expected_count: unsigned
         .optional()
@@ -62,6 +65,7 @@ export const routingFantasyTools: ToolModule = [
     async handler(a, ctx) {
       const { action, id, expected_count: expected } = a;
       const adding = action === "add";
+      if (!adding && a.copy_from) return "Error: copy_from requires add.";
       if (adding !== (id === undefined))
         return "Error: Supply one stable ID for existing rules only.";
       if (adding && (!a.name || !a.dst_address || !a.gateway || a.count === undefined))
@@ -79,7 +83,7 @@ export const routingFantasyTools: ToolModule = [
           return "Error: Generated prefix lengths must fit the destination.";
       }
       const cmd = new Cmd(`${menu} ${action}`).opt("numbers", id);
-      if (adding) cmd.bool("disabled", true);
+      if (adding) cmd.bool("disabled", true).opt("copy-from", a.copy_from);
       options.append(cmd, a);
       const target = JSON.stringify([ctx.device ?? "default", cmd.build(), expected ?? null]);
       const count = expected ?? a.count;
@@ -92,6 +96,11 @@ export const routingFantasyTools: ToolModule = [
         if (total !== undefined) query.raw("and").set("count", total);
         return `[:len [${query.build()}]]`;
       };
+      if (
+        a.copy_from &&
+        (await executeMikrotikCommand(`:put ${check(a.copy_from)}`, ctx)).trim() !== "1"
+      )
+        return "Error: Source missing. Refresh the table.";
       const write = adding
         ? new Cmd(":put").raw(`[${cmd.build()}]`)
         : new Cmd(`:if (${check(id!, action !== "disable", expected)} = 1) do={`)

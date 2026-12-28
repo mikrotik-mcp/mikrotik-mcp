@@ -213,8 +213,8 @@ export const routingIsisTools: ToolModule = [
     inputSchema: {
       instance: z.string().describe("IS-IS instance name"),
       interfaces: z.string().describe("Comma-separated interface names"),
-      levels: z.enum(["l1", "l2", "l1,l2"]).optional(),
-      passive: z.boolean().default(false),
+      levels: z.enum(["l1", "l2", "l1,l2"]),
+      passive: z.boolean().optional(),
       ptp: z.boolean().optional(),
       ...ptpOptions.schema,
       ...broadcastOptions.schema,
@@ -223,7 +223,9 @@ export const routingIsisTools: ToolModule = [
         .string()
         .regex(/^\*[0-9A-Fa-f]+$/)
         .optional()
-        .describe("Stable ID of a template in this instance"),
+        .describe(
+          "Stable ID of a template in this instance. Unsupported on RouterOS 7.25.3, which always appends.",
+        ),
       bcast_l1_hello_interval: positive.optional(),
       bcast_l2_hello_interval: positive.optional(),
       hello_interval: z
@@ -231,7 +233,8 @@ export const routingIsisTools: ToolModule = [
         .optional()
         .describe("Hello interval in seconds for the selected levels or point-to-point link"),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      copy_from: addSelectors.copy_from,
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       ctx.info(
@@ -247,6 +250,16 @@ export const routingIsisTools: ToolModule = [
           : ptpOptions.supplied(a) || a.ptp_hello_3way !== undefined
       )
         return "Error: Match the timer and metric options to the link type.";
+      const hasParams =
+        options.supplied(a) ||
+        hello !== undefined ||
+        a.bcast_l1_hello_interval !== undefined ||
+        a.bcast_l2_hello_interval !== undefined ||
+        a.ptp_hello_3way !== undefined;
+      if (a.passive && hasParams)
+        return "Error: Passive IS-IS circuits do not accept link parameters.";
+      if (a.copy_from && hasParams && a.ptp === undefined)
+        return "Error: Specify ptp when overriding link parameters on a copy.";
       const excludedLevel = a.levels === "l1" ? "_l2_" : a.levels === "l2" ? "_l1_" : undefined;
       if (
         excludedLevel &&
@@ -262,11 +275,10 @@ export const routingIsisTools: ToolModule = [
           return "Error: Expected one insertion target in this IS-IS instance.";
       }
       const builder = new Cmd("/routing isis interface-template add")
-        .opt("place-before", a.place_before)
         .set("instance", a.instance)
         .set("interfaces", a.interfaces)
-        .opt("levels", a.levels)
-        .switch("passive", a.passive || undefined)
+        .set("levels", a.levels)
+        .switch("passive", a.passive)
         .switch("ptp", a.ptp)
         .switch("ptp.hello-3way", a.ptp_hello_3way)
         .opt("ptp.hello-interval", a.ptp ? hello : undefined)
@@ -279,9 +291,11 @@ export const routingIsisTools: ToolModule = [
           !a.ptp && a.levels !== "l1" ? (a.bcast_l2_hello_interval ?? hello) : undefined,
         )
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled);
-      const cmd = options.append(builder, a).build();
-      const result = await executeMikrotikCommand(cmd, ctx);
+        .bool("disabled", a.disabled);
+      const cmd = options.append(builder, a);
+      if (a.copy_from || a.place_before)
+        return addVerifiedRow("/routing isis interface-template", cmd, ctx, a);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to add IS-IS interface template: ${result}`;
       const details = await executeMikrotikCommand(
         "/routing isis interface-template print detail",

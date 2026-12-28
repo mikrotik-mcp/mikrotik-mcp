@@ -32,13 +32,14 @@ Lists routing filter rules (`/routing filter rule`) — the script-expression ma
 
 Adds a routing filter rule to a named chain (`/routing filter rule add`) — defines the match/action script expressions that BGP/OSPF consult as input/output filters on RouterOS v7. `rule` is the full script expression, e.g. `"if (dst-len <= 24) { accept } else { reject }"`. Specifying a new `chain` name implicitly creates that chain; reference it from a BGP/OSPF filter setting. `place_before` takes a `.id` from list_routing_filter_rules to control insertion order. Returns the new rule's `.id` on success. For structured chain-dispatch rules use list_routing_filter_select_rules.
 
-| Parameter      | Required | Definition                                                                                        |
-| -------------- | -------- | ------------------------------------------------------------------------------------------------- |
-| `chain`        | Yes      | Filter chain name, e.g. 'bgp-in' `{"type":"string"}`                                              |
-| `rule`         | Yes      | Match/action expression, e.g. "if (dst-len <= 24) { accept } else { reject }" `{"type":"string"}` |
-| `comment`      | No       | `{"type":"string"}`                                                                               |
-| `disabled`     | No       | `{"default":false,"type":"boolean"}`                                                              |
-| `place_before` | No       | Insert before this rule id to control ordering `{"type":"string"}`                                |
+| Parameter      | Required | Definition                                                                                                                                                           |
+| -------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `chain`        | Yes      | Filter chain name, e.g. 'bgp-in' `{"type":"string"}`                                                                                                                 |
+| `rule`         | Yes      | Match/action expression, e.g. "if (dst-len <= 24) { accept } else { reject }" `{"type":"string"}`                                                                    |
+| `comment`      | No       | `{"type":"string"}`                                                                                                                                                  |
+| `copy_from`    | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `disabled`     | No       | `{"type":"boolean"}`                                                                                                                                                 |
+| `place_before` | No       | Insert before a rule ID or row number. Copies require a stable .id. `{"type":"string","pattern":"^(?:\\*[0-9a-fA-F]+\|\\d+)$"}`                                      |
 
 ## update_routing_filter_rule
 

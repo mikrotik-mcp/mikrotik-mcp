@@ -656,7 +656,13 @@ describe("Priority 2: LTE, MPLS, IS-IS, IPv6 Tunnels, Extra Diagnostics", () => 
     command.mockResolvedValueOnce("").mockResolvedValueOnce("instance=isis1");
     expect(
       await getTool(routingIsisTools, "add_isis_interface_template").handler(
-        { instance: "isis1", interfaces: "ether1", passive: false, disabled: false } as never,
+        {
+          instance: "isis1",
+          interfaces: "ether1",
+          levels: "l1",
+          passive: false,
+          disabled: false,
+        } as never,
         ctx,
       ),
     ).toContain("isis1");

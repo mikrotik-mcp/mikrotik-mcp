@@ -272,7 +272,7 @@ describe("Worst-case: RouterOS error strings surface as explicit failures", () =
       [
         routingIsisTools,
         "add_isis_interface_template",
-        { instance: "isis1", interfaces: "ether1", passive: false, disabled: false },
+        { instance: "isis1", interfaces: "ether1", levels: "l1", passive: false, disabled: false },
       ],
       [ipv6TunnelTools, "create_ipv6_tunnel", { type: "6to4", name: "dup", disabled: false }],
       [

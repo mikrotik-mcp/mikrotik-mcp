@@ -1,4 +1,5 @@
 /** Policy routing rules — `/routing rule` (RouterOS v7). */
+import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { isRouterOS6 } from "../core/routeros-v6";
 import { unsetProperties } from "../core/schema";
 import { z } from "zod";
@@ -98,7 +99,10 @@ export const routingRuleTools: ToolModule = [
       "the routing package. For static routes in the main or a named table use `add_route`; for IPv6 static " +
       "routes use `add_ipv6_route`. Returns the new rule's `.id`.",
     inputSchema: {
-      action: z.enum(ACTIONS).default("lookup"),
+      action: z
+        .enum(ACTIONS)
+        .optional()
+        .describe("Defaults to lookup for new rules. Copies inherit the source action."),
       table: z.string().optional().describe("Target routing table for lookup actions"),
       src_address: z.string().optional().describe('Source prefix, e.g. "192.168.10.0/24"'),
       dst_address: z.string().optional().describe("Destination prefix"),
@@ -107,14 +111,17 @@ export const routingRuleTools: ToolModule = [
       ...ruleOptions,
       min_prefix: z.number().int().min(0).max(128).optional(),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      copy_from: addSelectors.copy_from,
+      disabled: z.boolean().optional(),
       place_before: z
         .string()
+        .regex(/^(?:\*[0-9a-fA-F]+|\d+)$/)
         .optional()
-        .describe("Insert before this rule id to control ordering"),
+        .describe("Insert before a rule ID or row number. Copies require a stable .id."),
     },
     async handler(a, ctx) {
       const legacy = await isRouterOS6(ctx);
+      if (legacy && a.copy_from) return "Error: copy_from requires RouterOS v7.";
       if (
         legacy &&
         (a.action === "mangle" ||
@@ -124,9 +131,11 @@ export const routingRuleTools: ToolModule = [
       )
         return "Error: Mangle, chain, realm and VRF rule options require RouterOS v7.";
       const menu = legacy ? "/ip route rule" : "/routing rule";
-      ctx.info(`Adding routing rule: action=${a.action}, table=${a.table}`);
+      ctx.info(
+        `Adding routing rule: action=${a.action ?? (a.copy_from ? "inherited" : "lookup")}, table=${a.table}`,
+      );
       const cmd = new Cmd(`${menu} add`)
-        .set("action", a.action)
+        .opt("action", a.action ?? (a.copy_from ? undefined : "lookup"))
         .opt("table", a.table)
         .opt("src-address", a.src_address)
         .opt("dst-address", a.dst_address)
@@ -137,11 +146,11 @@ export const routingRuleTools: ToolModule = [
         .opt("realm", a.realm)
         .switch("vrf", a.vrf)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .opt("place-before", a.place_before)
-        .build();
+        .bool("disabled", a.disabled);
+      if (a.copy_from) return addVerifiedRow(menu, cmd, ctx, a);
+      cmd.opt("place-before", a.place_before);
 
-      const result = await executeMikrotikCommand(cmd, ctx);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
       if (looksLikeError(result)) return `Failed to add routing rule: ${result}`;
       const t = result.trim();

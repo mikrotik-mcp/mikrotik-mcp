@@ -78,14 +78,17 @@ export const routingFilterTools: ToolModule = [
         .string()
         .describe('Match/action expression, e.g. "if (dst-len <= 24) { accept } else { reject }"'),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      copy_from: addSelectors.copy_from,
+      disabled: z.boolean().optional(),
       place_before: z
         .string()
+        .regex(/^(?:\*[0-9a-fA-F]+|\d+)$/)
         .optional()
-        .describe("Insert before this rule id to control ordering"),
+        .describe("Insert before a rule ID or row number. Copies require a stable .id."),
     },
     async handler(a, ctx) {
       const legacy = await isRouterOS6(ctx);
+      if (legacy && a.copy_from) return "Error: copy_from requires RouterOS v7.";
       if (legacy && a.rule !== undefined && !/^(accept|discard|reject);?$/.test(a.rule.trim()))
         return "Error: RouterOS 6 supports only simple accept, discard or reject actions here.";
       const menu = legacy ? "/routing filter" : "/routing filter rule";
@@ -94,11 +97,11 @@ export const routingFilterTools: ToolModule = [
         .set("chain", a.chain)
         .set(legacy ? "action" : "rule", legacy ? a.rule.trim().replace(/;$/, "") : a.rule)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .opt("place-before", a.place_before)
-        .build();
+        .bool("disabled", a.disabled);
+      if (a.copy_from) return addVerifiedRow(menu, cmd, ctx, a);
+      cmd.opt("place-before", a.place_before);
 
-      const result = await executeMikrotikCommand(cmd, ctx);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
       if (looksLikeError(result)) return `Failed to add routing filter rule: ${result}`;
       const t = result.trim();

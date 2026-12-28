@@ -494,7 +494,8 @@ export const routingOspfTools: ToolModule = [
         .describe("Key id for keyed authentication"),
       auth_key: z.string().optional().describe("Authentication key/password"),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      copy_from: addSelectors.copy_from,
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       if (
@@ -508,7 +509,6 @@ export const routingOspfTools: ToolModule = [
       const cmd = new Cmd("/routing ospf interface-template add")
         .set("area", a.area)
         .bool("use-bfd", a.use_bfd)
-        .opt("place-before", a.place_before)
         .opt("interfaces", a.interfaces)
         .opt("networks", a.networks)
         .opt("cost", a.cost)
@@ -527,7 +527,15 @@ export const routingOspfTools: ToolModule = [
         .opt("auth-key", a.auth_key)
         .opt("comment", a.comment);
       cmd.switch("passive", a.passive);
-      cmd.flag("disabled", a.disabled);
+      cmd.bool("disabled", a.disabled);
+      if (a.copy_from) {
+        try {
+          return await addVerifiedRow("/routing ospf interface-template", cmd, ctx, a);
+        } catch {
+          return "Error: Could not verify the OSPF copy. Inspect the table before retrying.";
+        }
+      }
+      cmd.opt("place-before", a.place_before);
 
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;

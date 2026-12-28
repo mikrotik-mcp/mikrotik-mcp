@@ -2582,6 +2582,34 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & Pick<Editor
     "/ip/dhcp-server/alert": {
       values: "alert-timeout comment copy-from disabled interface on-alert valid-server",
     },
+    "/routing/filter/rule": { values: "chain comment copy-from disabled place-before rule" },
+    "/routing/rule": {
+      values:
+        "action chain comment copy-from disabled dst-address interface min-prefix place-before realm routing-mark src-address table vrf",
+    },
+    "/routing/ospf/interface-template": {
+      values:
+        "area auth auth-id auth-key comment copy-from cost dead-interval disabled hello-interval instance-id interfaces networks passive place-before prefix-list priority retransmit-interval transmit-delay type use-bfd",
+    },
+    "/routing/isis/interface-template": {
+      values:
+        "bcast.l1.csnp-interval bcast.l1.hello-interval bcast.l1.hello-interval-dr bcast.l1.hello-multiplier bcast.l1.metric bcast.l1.priority bcast.l1.psnp-interval bcast.l2.csnp-interval bcast.l2.hello-interval bcast.l2.hello-interval-dr bcast.l2.hello-multiplier bcast.l2.metric bcast.l2.priority bcast.l2.psnp-interval comment copy-from disabled instance interfaces levels passive place-before ptp ptp.hello-3way ptp.hello-interval ptp.hello-multiplier ptp.l1.csnp-interval ptp.l1.metric ptp.l1.psnp-interval ptp.l2.csnp-interval ptp.l2.metric ptp.l2.psnp-interval",
+      aliases: { "ptp.hello-interval": "hello_interval" },
+    },
+    "/routing/bgp/connection": {
+      values:
+        "afi as cisco-vpls-nlri-len-fmt comment connect copy-from disabled hold-time input.accept-communities input.accept-ext-communities input.accept-large-communities input.accept-nlri input.add-path input.affinity input.allow-as input.attr-error-handling input.filter input.filter-communities input.filter-ext-communities input.filter-large-communities input.filter-nlri input.filter-unknown input.limit-process-routes-ipv4 input.limit-process-routes-ipv6 instance keepalive-time listen local.address local.port local.role local.ttl multihop name nexthop-choice output.add-path output.affinity output.as-override output.default-originate output.default-prepend output.filter-chain output.filter-select output.keep-sent-attributes output.network output.network-blackhole output.no-client-to-client-reflection output.no-early-cut output.redistribute output.remove-private-as remote.address remote.allowed-as remote.as remote.port remote.ttl routing-table tcp-md5-key templates use-bfd vrf",
+      aliases: { afi: "address_families", "output.filter-chain": "output_filter" },
+    },
+    "/routing/bgp/template": {
+      values:
+        "afi as cisco-vpls-nlri-len-fmt comment copy-from disabled hold-time input.accept-communities input.accept-ext-communities input.accept-large-communities input.accept-nlri input.add-path input.affinity input.allow-as input.attr-error-handling input.filter input.filter-communities input.filter-ext-communities input.filter-large-communities input.filter-nlri input.filter-unknown input.limit-process-routes-ipv4 input.limit-process-routes-ipv6 keepalive-time multihop name nexthop-choice output.add-path output.affinity output.as-override output.default-originate output.default-prepend output.filter-chain output.filter-select output.keep-sent-attributes output.network output.network-blackhole output.no-client-to-client-reflection output.no-early-cut output.redistribute output.remove-private-as routing-table templates use-bfd vrf",
+      aliases: { afi: "address_families", "output.filter-chain": "output_filter" },
+    },
+    "/routing/fantasy": {
+      values:
+        "comment copy-from count dealer-id dst-address gateway instance-id name offset prefix-length priv-offs priv-size scope seed target-scope use-hold",
+    },
     "/ip/pool": { values: "comment copy-from name next-pool ranges" },
     "/ipv6/pool": { values: "address-lists comment copy-from from-pool name prefix prefix-length" },
     "/ipv6/nd/prefix": {

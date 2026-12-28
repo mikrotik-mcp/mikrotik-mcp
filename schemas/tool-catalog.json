@@ -27352,7 +27352,6 @@
             "enum": ["l1", "l2", "l1,l2"]
           },
           "passive": {
-            "default": false,
             "type": "boolean"
           },
           "ptp": {
@@ -27457,7 +27456,7 @@
             "type": "boolean"
           },
           "place_before": {
-            "description": "Stable ID of a template in this instance",
+            "description": "Stable ID of a template in this instance. Unsupported on RouterOS 7.25.3, which always appends.",
             "type": "string",
             "pattern": "^\\*[0-9A-Fa-f]+$"
           },
@@ -27488,12 +27487,16 @@
           "comment": {
             "type": "string"
           },
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
         },
-        "required": ["instance", "interfaces"]
+        "required": ["instance", "interfaces", "levels"]
       }
     },
     {
@@ -36018,6 +36021,11 @@
             "pattern": "^\\*[0-9a-fA-F]+$",
             "description": "Stable .id from a fresh listing"
           },
+          "copy_from": {
+            "description": "Copy a stable source ID into a new disabled lab entry.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "name": {
             "type": "string",
             "minLength": 1
@@ -36452,7 +36460,7 @@
         "type": "object",
         "properties": {
           "action": {
-            "default": "lookup",
+            "description": "Defaults to lookup for new rules. Copies inherit the source action.",
             "type": "string",
             "enum": ["lookup", "lookup-only-in-table", "drop", "unreachable", "mangle"]
           },
@@ -36497,13 +36505,18 @@
           "comment": {
             "type": "string"
           },
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "disabled": {
-            "default": false,
             "type": "boolean"
           },
           "place_before": {
-            "description": "Insert before this rule id to control ordering",
-            "type": "string"
+            "description": "Insert before a rule ID or row number. Copies require a stable .id.",
+            "type": "string",
+            "pattern": "^(?:\\*[0-9a-fA-F]+|\\d+)$"
           }
         }
       }
@@ -36715,13 +36728,18 @@
           "comment": {
             "type": "string"
           },
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "disabled": {
-            "default": false,
             "type": "boolean"
           },
           "place_before": {
-            "description": "Insert before this rule id to control ordering",
-            "type": "string"
+            "description": "Insert before a rule ID or row number. Copies require a stable .id.",
+            "type": "string",
+            "pattern": "^(?:\\*[0-9a-fA-F]+|\\d+)$"
           }
         },
         "required": ["chain", "rule"]
@@ -38225,8 +38243,12 @@
           "comment": {
             "type": "string"
           },
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
         },
@@ -38796,8 +38818,12 @@
           "comment": {
             "type": "string"
           },
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
         },
@@ -39448,8 +39474,12 @@
           "comment": {
             "type": "string"
           },
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
         },

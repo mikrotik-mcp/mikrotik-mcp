@@ -127,7 +127,8 @@ Creates a BGP peer connection (`/routing bgp connection add`) — the per-peer c
 | `routing_table`                         | No       | RIB to install learned routes into `{"type":"string"}`                                                                                                                                                  |
 | `vrf`                                   | No       | `{"type":"string"}`                                                                                                                                                                                     |
 | `comment`                               | No       | `{"type":"string"}`                                                                                                                                                                                     |
-| `disabled`                              | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                                    |
+| `copy_from`                             | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                    |
+| `disabled`                              | No       | `{"type":"boolean"}`                                                                                                                                                                                    |
 
 ## update_bgp_connection
 
@@ -281,7 +282,8 @@ Creates a BGP template (`/routing bgp template add`) to hold shared peer setting
 | `output_redistribute`                   | No       | Comma list of route sources to redistribute, e.g. connected,static (output.redistribute) `{"type":"string"}`                                                                                 |
 | `routing_table`                         | No       | `{"type":"string"}`                                                                                                                                                                          |
 | `comment`                               | No       | `{"type":"string"}`                                                                                                                                                                          |
-| `disabled`                              | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                         |
+| `copy_from`                             | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                         |
+| `disabled`                              | No       | `{"type":"boolean"}`                                                                                                                                                                         |
 
 ## remove_bgp_template
 

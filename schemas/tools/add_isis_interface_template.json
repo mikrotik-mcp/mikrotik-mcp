@@ -16,7 +16,6 @@
       "enum": ["l1", "l2", "l1,l2"]
     },
     "passive": {
-      "default": false,
       "type": "boolean"
     },
     "ptp": {
@@ -121,7 +120,7 @@
       "type": "boolean"
     },
     "place_before": {
-      "description": "Stable ID of a template in this instance",
+      "description": "Stable ID of a template in this instance. Unsupported on RouterOS 7.25.3, which always appends.",
       "type": "string",
       "pattern": "^\\*[0-9A-Fa-f]+$"
     },
@@ -152,10 +151,14 @@
     "comment": {
       "type": "string"
     },
+    "copy_from": {
+      "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "disabled": {
-      "default": false,
       "type": "boolean"
     }
   },
-  "required": ["instance", "interfaces"]
+  "required": ["instance", "interfaces", "levels"]
 }

@@ -1,4 +1,5 @@
 /** BGP — `/routing bgp` (connections, templates, sessions, advertisements) — RouterOS v7. */
+import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { getCapabilities } from "../core/capability-cache";
 import { isRouterOS6 } from "../core/routeros-v6";
 import {
@@ -22,6 +23,7 @@ import { cliOptions } from "./_cli-options";
 import { redactSecrets } from "../utils/redact-secrets";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
+import type { ToolContext } from "../core/context";
 import type { ToolModule } from "../core/registry";
 import {
   yesno,
@@ -33,6 +35,24 @@ import {
   Cmd,
   quoted,
 } from "../core/routeros";
+
+async function copyBgpRow(
+  path: "/routing bgp connection" | "/routing bgp template",
+  cmd: Cmd,
+  ctx: ToolContext,
+  source: string,
+) {
+  try {
+    const read = new Cmd(`${path} get`).set("number", source).set("value-name", "save-to");
+    if (
+      (await executeMikrotikCommand(`:put ([:len [${read.build()}]] = 0)`, ctx)).trim() !== "true"
+    )
+      return "Error: Cannot copy a BGP source with save-to configured.";
+    return await addVerifiedRow(path, cmd, ctx, { copy_from: source });
+  } catch {
+    return "Error: Could not verify the BGP copy. Check the table before retrying.";
+  }
+}
 
 async function explicitInstances(device?: string) {
   let version;
@@ -334,7 +354,8 @@ export const routingBgpTools: ToolModule = [
       routing_table: z.string().optional().describe("RIB to install learned routes into"),
       vrf: z.string().optional(),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      copy_from: addSelectors.copy_from,
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Adding BGP connection: ${a.name}`);
@@ -342,7 +363,8 @@ export const routingBgpTools: ToolModule = [
       const modern = !legacy && (a.instance !== undefined || (await explicitInstances(ctx.device)));
       if (
         legacy &&
-        (connectionOptions.supplied(a) ||
+        (a.copy_from !== undefined ||
+          connectionOptions.supplied(a) ||
           [
             a.instance,
             a.remote_ttl,
@@ -401,10 +423,11 @@ export const routingBgpTools: ToolModule = [
         .opt("routing-table", a.routing_table)
         .opt("vrf", a.vrf)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled);
-      const cmd = connectionOptions.append(builder, a).build();
+        .bool("disabled", a.disabled);
+      const cmd = connectionOptions.append(builder, a);
+      if (a.copy_from) return copyBgpRow("/routing bgp connection", cmd, ctx, a.copy_from);
 
-      const result = await executeMikrotikCommand(cmd, ctx);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
       if (looksLikeError(result)) return `Failed to add BGP connection: ${redactSecrets(result)}`;
       const details = await executeMikrotikCommand(
@@ -675,7 +698,8 @@ export const routingBgpTools: ToolModule = [
         ),
       routing_table: z.string().optional(),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      copy_from: addSelectors.copy_from,
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Adding BGP template: ${a.name}`);
@@ -701,10 +725,11 @@ export const routingBgpTools: ToolModule = [
         .opt("output.redistribute", a.output_redistribute)
         .opt("routing-table", a.routing_table)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled);
-      const cmd = templateOptions.append(builder, a).build();
+        .bool("disabled", a.disabled);
+      const cmd = templateOptions.append(builder, a);
+      if (a.copy_from) return copyBgpRow("/routing bgp template", cmd, ctx, a.copy_from);
 
-      const result = await executeMikrotikCommand(cmd, ctx);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
       if (looksLikeError(result)) return `Failed to add BGP template: ${result}`;
       return `BGP template '${a.name}' added successfully.`;

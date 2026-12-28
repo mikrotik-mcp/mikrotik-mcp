@@ -12,6 +12,11 @@
       "pattern": "^\\*[0-9a-fA-F]+$",
       "description": "Stable .id from a fresh listing"
     },
+    "copy_from": {
+      "description": "Copy a stable source ID into a new disabled lab entry.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "name": {
       "type": "string",
       "minLength": 1

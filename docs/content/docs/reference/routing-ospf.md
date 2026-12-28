@@ -178,30 +178,31 @@ No tool-specific parameters.
 
 Bind interfaces or network prefixes to an OSPF area (`/routing ospf interface-template add`). Match links via `interfaces` (interface or interface-list name) and/or `networks` (prefix, e.g. '10.0.0.0/24'). `type` sets the link model: broadcast (LAN), ptp (point-to-point), ptp-unnumbered (point-to-point over an unnumbered link), ptmp, ptmp-broadcast, nbma, or virtual-link. `passive=true` advertises the subnet without forming OSPF adjacencies (for stub networks). `auth`/`auth_id`/`auth_key` enable per-interface authentication; `hello_interval` e.g. '10s', `dead_interval` e.g. '40s'. Requires the area to already exist (add_ospf_area). Returns the new template id (e.g. '*2') if RouterOS echoes one; use list_ospf_interface_templates to verify.
 
-| Parameter             | Required | Definition                                                                                                    |
-| --------------------- | -------- | ------------------------------------------------------------------------------------------------------------- |
-| `use_bfd`             | No       | `{"type":"boolean"}`                                                                                          |
-| `place_before`        | No       | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                             |
-| `area`                | Yes      | OSPF area name to attach matched interfaces to `{"type":"string"}`                                            |
-| `interfaces`          | No       | Interface or interface-list name `{"type":"string"}`                                                          |
-| `networks`            | No       | Network prefix(es) to enable OSPF on, e.g. "10.0.0.0/24" `{"type":"string"}`                                  |
-| `cost`                | No       | Output cost / metric `{"type":"integer","minimum":0,"maximum":9007199254740991}`                              |
-| `priority`            | No       | DR election priority (0 = never DR) `{"type":"integer","minimum":0,"maximum":255}`                            |
-| `type`                | No       | `{"type":"string","enum":["broadcast","ptp","ptp-unnumbered","ptmp","ptmp-broadcast","nbma","virtual-link"]}` |
-| `passive`             | No       | `{"type":"boolean"}`                                                                                          |
-| `hello_interval`      | No       | e.g. "10s" `{"type":"string"}`                                                                                |
-| `dead_interval`       | No       | e.g. "40s" `{"type":"string"}`                                                                                |
-| `retransmit_interval` | No       | Interval between LSA retransmissions, e.g. "5s" `{"type":"string"}`                                           |
-| `transmit_delay`      | No       | Estimated LSA transmit delay, e.g. "1s" `{"type":"string"}`                                                   |
-| `instance_id`         | No       | OSPF instance-id carried in hello packets `{"type":"integer","minimum":0,"maximum":255}`                      |
-| `prefix_list`         | No       | Prefix-list name filtering which connected networks are advertised `{"type":"string"}`                        |
-| `vlink_neighbor_id`   | No       | Virtual-link remote router-id (type=virtual-link) `{"type":"string"}`                                         |
-| `vlink_transit_area`  | No       | Transit area the virtual-link traverses (type=virtual-link) `{"type":"string"}`                               |
-| `auth`                | No       | `{"type":"string","enum":["simple","md5","sha1","sha256","sha384","sha512"]}`                                 |
-| `auth_id`             | No       | Key id for keyed authentication `{"type":"integer","minimum":0,"maximum":255}`                                |
-| `auth_key`            | No       | Authentication key/password `{"type":"string"}`                                                               |
-| `comment`             | No       | `{"type":"string"}`                                                                                           |
-| `disabled`            | No       | `{"default":false,"type":"boolean"}`                                                                          |
+| Parameter             | Required | Definition                                                                                                                                                           |
+| --------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `use_bfd`             | No       | `{"type":"boolean"}`                                                                                                                                                 |
+| `place_before`        | No       | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                    |
+| `area`                | Yes      | OSPF area name to attach matched interfaces to `{"type":"string"}`                                                                                                   |
+| `interfaces`          | No       | Interface or interface-list name `{"type":"string"}`                                                                                                                 |
+| `networks`            | No       | Network prefix(es) to enable OSPF on, e.g. "10.0.0.0/24" `{"type":"string"}`                                                                                         |
+| `cost`                | No       | Output cost / metric `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                     |
+| `priority`            | No       | DR election priority (0 = never DR) `{"type":"integer","minimum":0,"maximum":255}`                                                                                   |
+| `type`                | No       | `{"type":"string","enum":["broadcast","ptp","ptp-unnumbered","ptmp","ptmp-broadcast","nbma","virtual-link"]}`                                                        |
+| `passive`             | No       | `{"type":"boolean"}`                                                                                                                                                 |
+| `hello_interval`      | No       | e.g. "10s" `{"type":"string"}`                                                                                                                                       |
+| `dead_interval`       | No       | e.g. "40s" `{"type":"string"}`                                                                                                                                       |
+| `retransmit_interval` | No       | Interval between LSA retransmissions, e.g. "5s" `{"type":"string"}`                                                                                                  |
+| `transmit_delay`      | No       | Estimated LSA transmit delay, e.g. "1s" `{"type":"string"}`                                                                                                          |
+| `instance_id`         | No       | OSPF instance-id carried in hello packets `{"type":"integer","minimum":0,"maximum":255}`                                                                             |
+| `prefix_list`         | No       | Prefix-list name filtering which connected networks are advertised `{"type":"string"}`                                                                               |
+| `vlink_neighbor_id`   | No       | Virtual-link remote router-id (type=virtual-link) `{"type":"string"}`                                                                                                |
+| `vlink_transit_area`  | No       | Transit area the virtual-link traverses (type=virtual-link) `{"type":"string"}`                                                                                      |
+| `auth`                | No       | `{"type":"string","enum":["simple","md5","sha1","sha256","sha384","sha512"]}`                                                                                        |
+| `auth_id`             | No       | Key id for keyed authentication `{"type":"integer","minimum":0,"maximum":255}`                                                                                       |
+| `auth_key`            | No       | Authentication key/password `{"type":"string"}`                                                                                                                      |
+| `comment`             | No       | `{"type":"string"}`                                                                                                                                                  |
+| `copy_from`           | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `disabled`            | No       | `{"type":"boolean"}`                                                                                                                                                 |
 
 ## remove_ospf_interface_template
 

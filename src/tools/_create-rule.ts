@@ -38,13 +38,15 @@ export async function addVerifiedRow(
   { copy_from: source, place_before: before }: { copy_from?: string; place_before?: string },
   afterCreate?: (id: string) => Promise<string | undefined>,
 ) {
-  const filterList = /^\/routing filter (?:community(?:-ext|-large)?|num)-list$/.test(path);
+  const appendsOnly =
+    path === "/routing isis interface-template" ||
+    /^\/routing filter (?:community(?:-ext|-large)?|num)-list$/.test(path);
   const bridgeZero = path === "/interface bridge port" && /^\*0+$/.test(before ?? "");
-  if (before && (filterList || bridgeZero)) {
+  if (before && (appendsOnly || bridgeZero)) {
     const v = await routerOSVersion(ctx.device);
     if (v?.major === 7 && v.minor === 25 && v.patch === 3) {
-      // Filter lists append, and bridge ports treat *0 as the first position.
-      if (filterList)
+      // These routing lists append, and bridge ports treat *0 as the first position.
+      if (appendsOnly)
         return "Error: RouterOS 7.25.3 ignores place-before for this list. No row added.";
       if ((await listItemIds(path, ctx))[0] !== "*0")
         return "Error: RouterOS 7.25.3 cannot insert before bridge port *0 outside the first position. No row added.";
