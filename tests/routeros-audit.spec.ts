@@ -644,12 +644,124 @@ test("renaming a RIP instance verifies the new name and original ID", async () =
   expect(issued()).toContain("/routing rip instance print detail where .id=*B and name=new");
 });
 test("queue insertion verifies adjacency using actual IDs", async () => {
-  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("*A\n*F");
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*A\n*F");
   expect(
     await run("create_simple_queue", { name: "q", target: "192.0.2.1", place_before: "*A" }),
-  ).toContain("order unverified");
+  ).toContain("NOT applied");
 });
 
+test.each(["create_simple_queue", "update_simple_queue"])(
+  "%s expands single values only for directional fields",
+  async (tool) => {
+    await run(tool, {
+      name: "q",
+      target: "192.0.2.1",
+      priority: "1",
+      max_limit: "5M",
+      limit_at: "1M/2M",
+      burst_limit: "6M",
+      burst_threshold: "4M",
+      burst_time: "8s",
+      bucket_size: "0.1",
+      queue: "default",
+      total_max_limit: "8M",
+    });
+    for (const entry of [
+      "priority=1/1",
+      "max-limit=5M/5M",
+      "limit-at=1M/2M",
+      "burst-limit=6M/6M",
+      "burst-threshold=4M/4M",
+      "burst-time=8s/8s",
+      "bucket-size=0.1/0.1",
+      "queue=default/default",
+      "total-max-limit=8M",
+    ])
+      expect(issued()).toContain(entry);
+    expect(issued()).not.toContain("total-max-limit=8M/");
+    for (const priority of ["0", "9/1", "1/", "1/2/3"])
+      expect(() => parse(tool, { name: "q", target: "192.0.2.1", priority })).toThrow();
+  },
+);
+test("queue preview expands symmetric caps and priorities", async () => {
+  const target = "192.0.2.1";
+  expect(
+    await run("apply_traffic_shaping", {
+      classes: [{ name: "q", target, max_limit: "2M", priority: 3 }],
+      apply: false,
+    }),
+  ).toContain("max-limit=2M/2M priority=3/3");
+  expect(command).not.toHaveBeenCalled();
+});
+test("simple queue copies confirm the insertion position and preserve enabled state", async () => {
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*C")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*C\n*A");
+  expect(
+    await run("create_simple_queue", {
+      name: "q",
+      target: "192.0.2.1",
+      copy_from: "*A",
+      place_before: "*A",
+    }),
+  ).toContain("was applied");
+  expect(issued()).toContain("copy-from=*A place-before=*A]");
+  expect(issued()).not.toContain("disabled=");
+});
+test.each([
+  ["create_queue_tree", { name: "q", parent: "global" }, "disabled"],
+  ["create_queue_type", { name: "q" }, "kind"],
+  ["add_graphing_interface", {}, "interface"],
+  ["add_graphing_queue", {}, "simple-queue"],
+  ["add_graphing_resource", {}, "allow-address"],
+] as const)("%s does not send implicit fields on copy", async (tool, args, key) => {
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  expect(await run(tool, { ...args, copy_from: "*A" })).toContain("verified *F");
+  expect(issued()).not.toContain(` ${key}=`);
+});
+test.each(["queue", "interface", "resource"])(
+  "7.25.3 discards graphing %s comments",
+  async (kind) => {
+    const menu = `/tool/graphing/${kind}`;
+    expect(await run(`add_graphing_${kind}`, { comment: "lab" })).toContain("discards");
+    expect(
+      await run("edit_routeros_item", {
+        menu,
+        id: "*A",
+        properties: { comment: "lab" },
+        confirm_target: `${menu} *A`,
+      }),
+    ).toContain("discards");
+    expect(command).not.toHaveBeenCalled();
+  },
+);
+test("queue reset previews both directions before applying", async () => {
+  const base = { menu: "/queue/simple", id: "*A" };
+  command
+    .mockResolvedValueOnce(
+      "self reset cmd\nchild numbers arg\nchild max-limit arg\nchild priority arg",
+    )
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*A name=q");
+  const preview = await run("reset_routeros_properties", {
+    ...base,
+    properties: { "max-limit": "1M", priority: 4 },
+  });
+  expect(preview).toContain("max-limit=1M/1M");
+  expect(preview).toContain("priority=4/4");
+  expect(command).toHaveBeenCalledTimes(3);
+  command.mockClear();
+  expect(
+    await run("reset_routeros_properties", { ...base, properties: { priority: "1/9" } }),
+  ).toContain("Invalid upload/download");
+  expect(command).not.toHaveBeenCalled();
+});
 test("create_simple_queue builds the requested command", async () => {
   await run("create_simple_queue", { name: "q", target: "192.0.2.1", total_priority: 4 });
   expect(issued()).toContain("total-priority=4");

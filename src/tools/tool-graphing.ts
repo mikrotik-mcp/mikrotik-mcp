@@ -5,6 +5,18 @@ import { WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { whereClause, looksLikeError, isEmpty, Cmd, quoted, quoteValue } from "../core/routeros";
 
+import { addSelectors, addVerifiedRow } from "./_create-rule";
+import type { ToolContext } from "../core/context";
+import { routerOSVersion } from "../core/routeros-v6";
+export const graphAddress = z
+  .union([z.ipv4(), z.ipv6(), z.cidrv4(), z.cidrv6()])
+  .describe("Clients allowed to view graphs, as an IPv4 or IPv6 address or prefix.");
+export async function graphCommentError(ctx: ToolContext, comment: unknown) {
+  if (comment === undefined) return;
+  const v = await routerOSVersion(ctx.device);
+  if (v?.major === 7 && v.minor === 25 && v.patch === 3)
+    return "Error: RouterOS 7.25.3 silently discards graphing comments. Omit comment. No change sent.";
+}
 const Kind = z.enum(["interface", "queue", "resource"]);
 
 export const graphingTools: ToolModule = [
@@ -21,27 +33,28 @@ export const graphingTools: ToolModule = [
       "for CPU/memory/disk graphs use `add_graphing_resource`. " +
       "Returns a confirmation string on success.",
     inputSchema: {
-      interface: z.string().default("all").describe("Interface to graph, or 'all'"),
-      allow_address: z
-        .string()
-        .optional()
-        .describe("Subnet allowed to view the graphs, e.g. '0.0.0.0/0'"),
+      copy_from: addSelectors.copy_from,
+      interface: z.string().optional().describe("Interface to graph, or 'all'"),
+      allow_address: graphAddress.optional(),
       store_on_disk: z.boolean().optional(),
       disabled: z.boolean().optional().describe("Whether the graphing rule is disabled"),
       comment: z.string().optional().describe("Free-text comment for the rule"),
     },
     async handler(a, ctx) {
-      ctx.info(`Adding interface graphing: interface=${a.interface}`);
+      const error = await graphCommentError(ctx, a.comment);
+      if (error) return error;
+      const target = a.interface ?? (a.copy_from ? undefined : "all");
+      ctx.info(`Adding interface graphing: interface=${target ?? "inherited"}`);
       const cmd = new Cmd("/tool graphing interface add")
-        .set("interface", a.interface)
+        .opt("interface", target)
         .opt("allow-address", a.allow_address)
         .bool("store-on-disk", a.store_on_disk)
         .bool("disabled", a.disabled)
-        .opt("comment", a.comment)
-        .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
+        .opt("comment", a.comment);
+      if (a.copy_from) return addVerifiedRow("/tool graphing interface", cmd, ctx, a);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to add interface graphing: ${result}`;
-      return `Interface graphing rule added for '${a.interface}'.`;
+      return `Interface graphing rule added for '${target ?? "inherited"}'.`;
     },
   }),
 
@@ -59,27 +72,31 @@ export const graphingTools: ToolModule = [
       "Note: this targets simple queues only — for queue-tree entries there is no separate graphing scope. " +
       "Returns a confirmation string on success.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       allow_target: z.boolean().optional(),
 
-      simple_queue: z.string().default("all").describe("Simple queue to graph, or 'all'"),
-      allow_address: z.string().optional(),
+      simple_queue: z.string().optional().describe("Simple queue to graph, or 'all'"),
+      allow_address: graphAddress.optional(),
       store_on_disk: z.boolean().optional(),
       disabled: z.boolean().optional().describe("Whether the graphing rule is disabled"),
       comment: z.string().optional().describe("Free-text comment for the rule"),
     },
     async handler(a, ctx) {
-      ctx.info(`Adding queue graphing: simple_queue=${a.simple_queue}`);
+      const error = await graphCommentError(ctx, a.comment);
+      if (error) return error;
+      const target = a.simple_queue ?? (a.copy_from ? undefined : "all");
+      ctx.info(`Adding queue graphing: simple_queue=${target ?? "inherited"}`);
       const cmd = new Cmd("/tool graphing queue add")
-        .set("simple-queue", a.simple_queue)
+        .opt("simple-queue", target)
         .opt("allow-address", a.allow_address)
         .bool("allow-target", a.allow_target)
         .bool("store-on-disk", a.store_on_disk)
         .bool("disabled", a.disabled)
-        .opt("comment", a.comment)
-        .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
+        .opt("comment", a.comment);
+      if (a.copy_from) return addVerifiedRow("/tool graphing queue", cmd, ctx, a);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to add queue graphing: ${result}`;
-      return `Queue graphing rule added for '${a.simple_queue}'.`;
+      return `Queue graphing rule added for '${target ?? "inherited"}'.`;
     },
   }),
 
@@ -95,20 +112,23 @@ export const graphingTools: ToolModule = [
       "for simple-queue graphs use `add_graphing_queue`. " +
       "Returns a confirmation string on success.",
     inputSchema: {
-      allow_address: z.string().optional(),
+      copy_from: addSelectors.copy_from,
+      allow_address: graphAddress.optional(),
       store_on_disk: z.boolean().optional(),
       disabled: z.boolean().optional().describe("Whether the graphing rule is disabled"),
       comment: z.string().optional().describe("Free-text comment for the rule"),
     },
     async handler(a, ctx) {
+      const error = await graphCommentError(ctx, a.comment);
+      if (error) return error;
       ctx.info("Adding resource graphing");
       const cmd = new Cmd("/tool graphing resource add")
         .opt("allow-address", a.allow_address)
         .bool("store-on-disk", a.store_on_disk)
         .bool("disabled", a.disabled)
-        .opt("comment", a.comment)
-        .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
+        .opt("comment", a.comment);
+      if (a.copy_from) return addVerifiedRow("/tool graphing resource", cmd, ctx, a);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to add resource graphing: ${result}`;
       return "Resource graphing rule added.";
     },

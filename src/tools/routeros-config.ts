@@ -23,6 +23,8 @@ import { TunnelDscp } from "./_interface-options";
 import ipaddr from "ipaddr.js";
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
+import { graphAddress, graphCommentError } from "./tool-graphing";
+import { pairedFields, queuePairValue, queuePair, queuePriority } from "./queue";
 import {
   vlanId,
   routeDistance,
@@ -125,7 +127,12 @@ const routeFields = z
     "target-scope": integer(0, 255),
   })
   .partial();
+const graphFields = z.object({ "allow-address": graphAddress }).partial();
 const fieldChecks: Readonly<Record<string, z.ZodType>> = {
+  "/tool/graphing/interface": graphFields,
+  "/tool/graphing/queue": graphFields,
+  "/tool/graphing/resource": graphFields,
+  "/queue/simple": z.object({ "total-priority": integer(1, 8) }).partial(),
   "/interface/bridge/vlan": z.object({ "vlan-ids": vlanRanges }).partial(),
   "/interface/bridge": z
     .object({
@@ -373,10 +380,17 @@ async function applyFields(
       if (typeof scalar === "boolean") return `Error: Expected a string or number for ${key}.`;
       if (choices && !choices.includes(String(scalar)))
         return `Error: Expected ${choices.join(" or ")} for ${key}.`;
-      cmd.set(key, scalar);
+      if (menu === "/queue/simple" && pairedFields.has(key)) {
+        const pair = (key === "priority" ? queuePriority : queuePairValue).safeParse(
+          String(scalar),
+        );
+        if (!pair.success) return `Error: Invalid upload/download value for ${key}.`;
+        cmd.set(key, queuePair(pair.data)!);
+      } else cmd.set(key, scalar);
     } else
       return "Error: Property is unavailable for this menu. Omit properties to inspect accepted fields.";
   }
+  if (fieldChecks[menu] === graphFields) return graphCommentError(ctx, changes.comment);
   if (menu === "/system/package/update" && changes.vrf !== undefined) {
     const version = await routerOSVersion(ctx.device);
     if (version && (version.major < 7 || (version.major === 7 && version.minor < 26)))

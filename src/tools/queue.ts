@@ -6,7 +6,8 @@
  * (trees and simple queues additionally expose enable/disable).
  */
 import { resolveSingleRowId } from "./_row-operation";
-import { parseItemId, listItemIds } from "./_resolve-rule-id";
+import { addSelectors, addVerifiedRow } from "./_create-rule";
+import { parseItemId } from "./_resolve-rule-id";
 import { unsetProperties } from "../core/schema";
 import { z } from "zod";
 import type { ToolContext } from "../core/context";
@@ -142,6 +143,34 @@ export const queueTypeChoices = {
   "cake-ack-filter": CakeAckFilter.options,
 };
 
+export const pairedFields = new Set([
+  "priority",
+  "max-limit",
+  "limit-at",
+  "burst-limit",
+  "burst-threshold",
+  "burst-time",
+  "bucket-size",
+  "queue",
+]);
+export const queuePairValue = z
+  .string()
+  .trim()
+  .regex(/^[^/]+(?:\/[^/]+)?$/);
+export const queuePriority = z
+  .string()
+  .regex(/^[1-8](?:\/[1-8])?$/)
+  .describe(
+    "Upload/download priority, e.g. 1/4. One priority applies to both directions (1 highest, 8 lowest).",
+  );
+export const queueBandwidth = queuePairValue.describe(
+  "Upload/download bandwidth, e.g. 2M/10M. One rate applies to both directions.",
+);
+// RouterOS requires both directions even for symmetric settings.
+export function queuePair(value: string | undefined) {
+  return value === undefined || value.includes("/") ? value : `${value}/${value}`;
+}
+
 const treeStats = z
   .boolean()
   .optional()
@@ -156,6 +185,7 @@ export const queueTools: ToolModule = [
     description:
       "Creates a named queue discipline (`/queue type`) — the algorithm (cake, codel, fq-codel, sfq, red, pcq, pfifo, bfifo, mq-pfifo, none) that controls how packets within a queue are scheduled and dropped. Queue types are referenced by name in `create_queue_tree` and `create_simple_queue` via their `queue` parameter. `kind` selects the discipline; remaining params are per-discipline options (e.g. cake_flowmode, cake_nat, pcq_rate, pcq_classifier, fq_codel_target). For hierarchical bandwidth shaping use `create_queue_tree`; for flat per-target rate limiting use `create_simple_queue`. Returns details of the created queue type.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       ...queueLimits,
       cake_rtt_scheme: CakeRttScheme.optional(),
       codel_ce_threshold: z.string().trim().min(1).optional(),
@@ -167,7 +197,7 @@ export const queueTools: ToolModule = [
       fq_codel_memlimit: z.string().trim().min(1).optional(),
 
       name: z.string().trim().min(1),
-      kind: QueueKind.default("cake"),
+      kind: QueueKind.optional().describe("Defaults to cake. Copies inherit the source kind."),
       cake_flowmode: CakeFlowmode.optional(),
       cake_nat: z.boolean().optional(),
       cake_overhead: z.number().int().min(-64).max(256).optional(),
@@ -224,10 +254,11 @@ export const queueTools: ToolModule = [
       fq_codel_interval: z.string().optional().describe('Time e.g. "5ms", "100ms"'),
     },
     async handler(a, ctx) {
-      ctx.info(`Creating queue type: name=${a.name}, kind=${a.kind}`);
+      const kind = a.kind ?? (a.copy_from ? undefined : "cake");
+      ctx.info(`Creating queue type: name=${a.name}, kind=${kind ?? "inherited"}`);
       const cmd = new Cmd("/queue type add")
         .set("name", a.name)
-        .set("kind", a.kind)
+        .opt("kind", kind)
         // CAKE parameters
         .opt("cake-flowmode", canonicalFlow(a.cake_flowmode))
         .bool("cake-nat", a.cake_nat)
@@ -281,10 +312,9 @@ export const queueTools: ToolModule = [
         .opt("red-min-threshold", a.red_min_threshold)
         .opt("red-max-threshold", a.red_max_threshold)
         .opt("red-burst", a.red_burst)
-        .opt("red-avg-packet", a.red_avg_packet)
-        .build();
-
-      const result = await executeMikrotikCommand(cmd, ctx);
+        .opt("red-avg-packet", a.red_avg_packet);
+      if (a.copy_from) return addVerifiedRow("/queue type", cmd, ctx, a);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       return verifyCreate(result, "/queue type", a.name, "Queue type", ctx);
     },
   }),
@@ -493,6 +523,7 @@ export const queueTools: ToolModule = [
     description:
       "Creates a hierarchical bandwidth-shaping node (`/queue tree add`) attached to a `parent` interface or another queue tree entry — the HTB-style tree for multi-level QoS. Use this when you need nested queues with shared bandwidth pools and packet-mark-based classification (marks produced by mangle tools). `max_limit` caps peak throughput (e.g. '10M', '512k', '1G'); `limit_at` guarantees minimum bandwidth; `priority` sets preemption order (1 highest, 8 lowest); `queue` names the qdisc from `create_queue_type`. For flat per-IP/CIDR rate limiting without a hierarchy use `create_simple_queue` instead. Returns the created entry's detail.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       name: z.string(),
       parent: z.string().describe('Interface name e.g. "ether1" or parent queue name'),
       queue: z.string().optional(),
@@ -505,7 +536,7 @@ export const queueTools: ToolModule = [
       bucket_size: z.string().optional(),
       priority: z.number().int().min(1).max(8).optional().describe("1 (highest) – 8 (lowest)"),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Creating queue tree: name=${a.name}, parent=${a.parent}`);
@@ -522,10 +553,9 @@ export const queueTools: ToolModule = [
         .opt("bucket-size", a.bucket_size)
         .opt("priority", a.priority)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
-
-      const result = await executeMikrotikCommand(cmd, ctx);
+        .bool("disabled", a.disabled);
+      if (a.copy_from) return addVerifiedRow("/queue tree", cmd, ctx, a);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       return verifyCreate(result, "/queue tree", a.name, "Queue tree", ctx);
     },
   }),
@@ -721,50 +751,30 @@ export const queueTools: ToolModule = [
       total_burst_time: z.string().trim().min(1).optional(),
       total_burst_threshold: z.string().trim().min(1).optional(),
       total_bucket_size: z.string().trim().min(1).optional(),
-      place_before: z
-        .string()
-        .regex(/^\*[0-9A-Fa-f]+$/)
-        .optional(),
-
+      ...addSelectors,
       name: z.string(),
       target: z.string().describe('IP/CIDR or interface e.g. "192.168.1.0/24" or "ether1"'),
       dst: z.string().optional(),
-      max_limit: z
-        .string()
+      max_limit: queueBandwidth.optional(),
+      limit_at: queueBandwidth.optional(),
+      burst_limit: queueBandwidth.optional(),
+      burst_threshold: queueBandwidth.optional(),
+      burst_time: queuePairValue
         .optional()
-        .describe(
-          'Upload/download bandwidth as "UL/DL" e.g. "10M/10M", or single value e.g. "10M"',
-        ),
-      limit_at: z
-        .string()
+        .describe("Upload/download durations, e.g. 8s/12s. A single time applies to both."),
+      bucket_size: queuePairValue.optional(),
+      queue: queuePairValue
         .optional()
-        .describe(
-          'Upload/download bandwidth as "UL/DL" e.g. "10M/10M", or single value e.g. "10M"',
-        ),
-      burst_limit: z
-        .string()
-        .optional()
-        .describe(
-          'Upload/download bandwidth as "UL/DL" e.g. "10M/10M", or single value e.g. "10M"',
-        ),
-      burst_threshold: z
-        .string()
-        .optional()
-        .describe(
-          'Upload/download bandwidth as "UL/DL" e.g. "10M/10M", or single value e.g. "10M"',
-        ),
-      burst_time: z.string().optional().describe('Duration e.g. "8s"'),
-      bucket_size: z.string().optional(),
-      queue: z.string().optional(),
+        .describe("Upload/download queue types. A single name applies to both."),
       parent: z.string().optional(),
-      priority: z.string().optional().describe("1 (highest) – 8 (lowest)"),
+      priority: queuePriority.optional(),
       packet_marks: z.string().optional(),
       time: z
         .string()
         .optional()
         .describe('Active time/days e.g. "0s-1d,sun,mon,tue,wed,thu,fri,sat"'),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Creating simple queue: name=${a.name}, target=${a.target}`);
@@ -772,13 +782,13 @@ export const queueTools: ToolModule = [
         .set("name", a.name)
         .set("target", a.target)
         .opt("dst", a.dst)
-        .opt("max-limit", a.max_limit)
-        .opt("limit-at", a.limit_at)
-        .opt("burst-limit", a.burst_limit)
-        .opt("burst-threshold", a.burst_threshold)
-        .opt("burst-time", a.burst_time)
-        .opt("bucket-size", a.bucket_size)
-        .opt("queue", a.queue)
+        .opt("max-limit", queuePair(a.max_limit))
+        .opt("limit-at", queuePair(a.limit_at))
+        .opt("burst-limit", queuePair(a.burst_limit))
+        .opt("burst-threshold", queuePair(a.burst_threshold))
+        .opt("burst-time", queuePair(a.burst_time))
+        .opt("bucket-size", queuePair(a.bucket_size))
+        .opt("queue", queuePair(a.queue))
         .opt("total-max-limit", a.total_max_limit)
         .opt("total-limit-at", a.total_limit_at)
         .opt("total-queue", a.total_queue)
@@ -787,26 +797,15 @@ export const queueTools: ToolModule = [
         .opt("total-burst-time", a.total_burst_time)
         .opt("total-burst-threshold", a.total_burst_threshold)
         .opt("total-bucket-size", a.total_bucket_size)
-        .opt("place-before", a.place_before)
+
         .opt("parent", a.parent)
-        .opt("priority", a.priority)
+        .opt("priority", queuePair(a.priority))
         .opt("packet-marks", a.packet_marks)
         .opt("time", a.time)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
-
-      const result = await executeMikrotikCommand(
-        a.place_before ? new Cmd(":put").raw(`[${cmd}]`).build() : cmd,
-        ctx,
-      );
-      if (a.place_before && !looksLikeError(result)) {
-        const id = parseItemId(result);
-        const ids = await listItemIds("/queue simple", ctx);
-        const index = id ? ids.indexOf(id) : -1;
-        if (index < 0 || ids[index + 1] !== a.place_before.toUpperCase())
-          return "Error: Creation order unverified. Inspect before retrying.";
-      }
+        .bool("disabled", a.disabled);
+      if (a.copy_from || a.place_before) return addVerifiedRow("/queue simple", cmd, ctx, a);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       return verifyCreate(result, "/queue simple", a.name, "Simple queue", ctx);
     },
   }),
@@ -884,35 +883,19 @@ export const queueTools: ToolModule = [
         .optional()
         .describe('IP/CIDR or interface e.g. "192.168.1.0/24" or "ether1"'),
       dst: z.string().optional(),
-      max_limit: z
-        .string()
+      max_limit: queueBandwidth.optional(),
+      limit_at: queueBandwidth.optional(),
+      burst_limit: queueBandwidth.optional(),
+      burst_threshold: queueBandwidth.optional(),
+      burst_time: queuePairValue
         .optional()
-        .describe(
-          'Upload/download bandwidth as "UL/DL" e.g. "10M/10M", or single value e.g. "10M"',
-        ),
-      limit_at: z
-        .string()
+        .describe("Upload/download durations, e.g. 8s/12s. A single time applies to both."),
+      bucket_size: queuePairValue.optional(),
+      queue: queuePairValue
         .optional()
-        .describe(
-          'Upload/download bandwidth as "UL/DL" e.g. "10M/10M", or single value e.g. "10M"',
-        ),
-      burst_limit: z
-        .string()
-        .optional()
-        .describe(
-          'Upload/download bandwidth as "UL/DL" e.g. "10M/10M", or single value e.g. "10M"',
-        ),
-      burst_threshold: z
-        .string()
-        .optional()
-        .describe(
-          'Upload/download bandwidth as "UL/DL" e.g. "10M/10M", or single value e.g. "10M"',
-        ),
-      burst_time: z.string().optional().describe('Duration e.g. "8s"'),
-      bucket_size: z.string().optional(),
-      queue: z.string().optional(),
+        .describe("Upload/download queue types. A single name applies to both."),
       parent: z.string().optional(),
-      priority: z.string().optional().describe("1 (highest) – 8 (lowest)"),
+      priority: queuePriority.optional(),
       packet_marks: z.string().optional(),
       time: z
         .string()
@@ -927,13 +910,13 @@ export const queueTools: ToolModule = [
         .opt("name", a.new_name)
         .opt("target", a.target)
         .opt("dst", a.dst)
-        .opt("max-limit", a.max_limit)
-        .opt("limit-at", a.limit_at)
-        .opt("burst-limit", a.burst_limit)
-        .opt("burst-threshold", a.burst_threshold)
-        .opt("burst-time", a.burst_time)
-        .opt("bucket-size", a.bucket_size)
-        .opt("queue", a.queue)
+        .opt("max-limit", queuePair(a.max_limit))
+        .opt("limit-at", queuePair(a.limit_at))
+        .opt("burst-limit", queuePair(a.burst_limit))
+        .opt("burst-threshold", queuePair(a.burst_threshold))
+        .opt("burst-time", queuePair(a.burst_time))
+        .opt("bucket-size", queuePair(a.bucket_size))
+        .opt("queue", queuePair(a.queue))
         .opt("total-max-limit", a.total_max_limit)
         .opt("total-limit-at", a.total_limit_at)
         .opt("total-queue", a.total_queue)
@@ -943,7 +926,7 @@ export const queueTools: ToolModule = [
         .opt("total-burst-threshold", a.total_burst_threshold)
         .opt("total-bucket-size", a.total_bucket_size)
         .opt("parent", a.parent)
-        .opt("priority", a.priority)
+        .opt("priority", queuePair(a.priority))
         .opt("packet-marks", a.packet_marks)
         .opt("time", a.time)
         .opt("comment", a.comment)

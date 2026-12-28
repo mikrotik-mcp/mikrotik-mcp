@@ -15,14 +15,13 @@ import { WRITE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { looksLikeError, Cmd } from "../core/routeros";
 
+import { queueBandwidth, queuePair } from "./queue";
 const QosClass = z.object({
   name: z.string().describe("Queue name, e.g. 'voip' or 'guest-cap'"),
   target: z
     .string()
     .describe("Target address/subnet this class applies to, e.g. '192.168.20.0/24'"),
-  max_limit: z
-    .string()
-    .describe("RouterOS max-limit as 'upload/download', e.g. '10M/10M' (or a single value)"),
+  max_limit: queueBandwidth,
   priority: z
     .number()
     .int()
@@ -61,7 +60,7 @@ export const qosArchitectTools: ToolModule = [
         new Cmd("/queue simple add")
           .set("name", c.name)
           .set("target", c.target)
-          .set("max-limit", c.max_limit)
+          .set("max-limit", queuePair(c.max_limit)!)
           .opt("priority", `${c.priority}/${c.priority}`)
           .opt("comment", c.comment)
           .build(),

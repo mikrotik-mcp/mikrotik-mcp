@@ -57507,6 +57507,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "pfifo_limit": {
             "anyOf": [
               {
@@ -57705,7 +57710,7 @@
             "minLength": 1
           },
           "kind": {
-            "default": "cake",
+            "description": "Defaults to cake. Copies inherit the source kind.",
             "type": "string",
             "enum": [
               "codel",
@@ -58262,6 +58267,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "name": {
             "type": "string"
           },
@@ -58308,7 +58318,6 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
         },
@@ -58560,9 +58569,15 @@
             "type": "string",
             "minLength": 1
           },
-          "place_before": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
             "type": "string",
-            "pattern": "^\\*[0-9A-Fa-f]+$"
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
+          "place_before": {
+            "description": "Insert before this stable .id and check the resulting order.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
           },
           "name": {
             "type": "string"
@@ -58575,37 +58590,46 @@
             "type": "string"
           },
           "max_limit": {
-            "description": "Upload/download bandwidth as \"UL/DL\" e.g. \"10M/10M\", or single value e.g. \"10M\"",
-            "type": "string"
+            "type": "string",
+            "pattern": "^[^/]+(?:\\/[^/]+)?$",
+            "description": "Upload/download bandwidth, e.g. 2M/10M. One rate applies to both directions."
           },
           "limit_at": {
-            "description": "Upload/download bandwidth as \"UL/DL\" e.g. \"10M/10M\", or single value e.g. \"10M\"",
-            "type": "string"
+            "type": "string",
+            "pattern": "^[^/]+(?:\\/[^/]+)?$",
+            "description": "Upload/download bandwidth, e.g. 2M/10M. One rate applies to both directions."
           },
           "burst_limit": {
-            "description": "Upload/download bandwidth as \"UL/DL\" e.g. \"10M/10M\", or single value e.g. \"10M\"",
-            "type": "string"
+            "type": "string",
+            "pattern": "^[^/]+(?:\\/[^/]+)?$",
+            "description": "Upload/download bandwidth, e.g. 2M/10M. One rate applies to both directions."
           },
           "burst_threshold": {
-            "description": "Upload/download bandwidth as \"UL/DL\" e.g. \"10M/10M\", or single value e.g. \"10M\"",
-            "type": "string"
+            "type": "string",
+            "pattern": "^[^/]+(?:\\/[^/]+)?$",
+            "description": "Upload/download bandwidth, e.g. 2M/10M. One rate applies to both directions."
           },
           "burst_time": {
-            "description": "Duration e.g. \"8s\"",
-            "type": "string"
+            "description": "Upload/download durations, e.g. 8s/12s. A single time applies to both.",
+            "type": "string",
+            "pattern": "^[^/]+(?:\\/[^/]+)?$"
           },
           "bucket_size": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^[^/]+(?:\\/[^/]+)?$"
           },
           "queue": {
-            "type": "string"
+            "description": "Upload/download queue types. A single name applies to both.",
+            "type": "string",
+            "pattern": "^[^/]+(?:\\/[^/]+)?$"
           },
           "parent": {
             "type": "string"
           },
           "priority": {
-            "description": "1 (highest) – 8 (lowest)",
-            "type": "string"
+            "type": "string",
+            "pattern": "^[1-8](?:\\/[1-8])?$",
+            "description": "Upload/download priority, e.g. 1/4. One priority applies to both directions (1 highest, 8 lowest)."
           },
           "packet_marks": {
             "type": "string"
@@ -58618,7 +58642,6 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
         },
@@ -58746,37 +58769,46 @@
             "type": "string"
           },
           "max_limit": {
-            "description": "Upload/download bandwidth as \"UL/DL\" e.g. \"10M/10M\", or single value e.g. \"10M\"",
-            "type": "string"
+            "type": "string",
+            "pattern": "^[^/]+(?:\\/[^/]+)?$",
+            "description": "Upload/download bandwidth, e.g. 2M/10M. One rate applies to both directions."
           },
           "limit_at": {
-            "description": "Upload/download bandwidth as \"UL/DL\" e.g. \"10M/10M\", or single value e.g. \"10M\"",
-            "type": "string"
+            "type": "string",
+            "pattern": "^[^/]+(?:\\/[^/]+)?$",
+            "description": "Upload/download bandwidth, e.g. 2M/10M. One rate applies to both directions."
           },
           "burst_limit": {
-            "description": "Upload/download bandwidth as \"UL/DL\" e.g. \"10M/10M\", or single value e.g. \"10M\"",
-            "type": "string"
+            "type": "string",
+            "pattern": "^[^/]+(?:\\/[^/]+)?$",
+            "description": "Upload/download bandwidth, e.g. 2M/10M. One rate applies to both directions."
           },
           "burst_threshold": {
-            "description": "Upload/download bandwidth as \"UL/DL\" e.g. \"10M/10M\", or single value e.g. \"10M\"",
-            "type": "string"
+            "type": "string",
+            "pattern": "^[^/]+(?:\\/[^/]+)?$",
+            "description": "Upload/download bandwidth, e.g. 2M/10M. One rate applies to both directions."
           },
           "burst_time": {
-            "description": "Duration e.g. \"8s\"",
-            "type": "string"
+            "description": "Upload/download durations, e.g. 8s/12s. A single time applies to both.",
+            "type": "string",
+            "pattern": "^[^/]+(?:\\/[^/]+)?$"
           },
           "bucket_size": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^[^/]+(?:\\/[^/]+)?$"
           },
           "queue": {
-            "type": "string"
+            "description": "Upload/download queue types. A single name applies to both.",
+            "type": "string",
+            "pattern": "^[^/]+(?:\\/[^/]+)?$"
           },
           "parent": {
             "type": "string"
           },
           "priority": {
-            "description": "1 (highest) – 8 (lowest)",
-            "type": "string"
+            "type": "string",
+            "pattern": "^[1-8](?:\\/[1-8])?$",
+            "description": "Upload/download priority, e.g. 1/4. One priority applies to both directions (1 highest, 8 lowest)."
           },
           "packet_marks": {
             "type": "string"
@@ -58887,7 +58919,8 @@
                 },
                 "max_limit": {
                   "type": "string",
-                  "description": "RouterOS max-limit as 'upload/download', e.g. '10M/10M' (or a single value)"
+                  "pattern": "^[^/]+(?:\\/[^/]+)?$",
+                  "description": "Upload/download bandwidth, e.g. 2M/10M. One rate applies to both directions."
                 },
                 "priority": {
                   "default": 8,
@@ -64346,14 +64379,39 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "interface": {
-            "default": "all",
             "description": "Interface to graph, or 'all'",
             "type": "string"
           },
           "allow_address": {
-            "description": "Subnet allowed to view the graphs, e.g. '0.0.0.0/0'",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "ipv4",
+                "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+              },
+              {
+                "type": "string",
+                "format": "ipv6",
+                "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+              },
+              {
+                "type": "string",
+                "format": "cidrv4",
+                "pattern": "^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\/([0-9]|[1-2][0-9]|3[0-2])$"
+              },
+              {
+                "type": "string",
+                "format": "cidrv6",
+                "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))\\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$"
+              }
+            ],
+            "description": "Clients allowed to view graphs, as an IPv4 or IPv6 address or prefix."
           },
           "store_on_disk": {
             "type": "boolean"
@@ -64382,16 +64440,42 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "allow_target": {
             "type": "boolean"
           },
           "simple_queue": {
-            "default": "all",
             "description": "Simple queue to graph, or 'all'",
             "type": "string"
           },
           "allow_address": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "ipv4",
+                "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+              },
+              {
+                "type": "string",
+                "format": "ipv6",
+                "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+              },
+              {
+                "type": "string",
+                "format": "cidrv4",
+                "pattern": "^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\/([0-9]|[1-2][0-9]|3[0-2])$"
+              },
+              {
+                "type": "string",
+                "format": "cidrv6",
+                "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))\\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$"
+              }
+            ],
+            "description": "Clients allowed to view graphs, as an IPv4 or IPv6 address or prefix."
           },
           "store_on_disk": {
             "type": "boolean"
@@ -64420,8 +64504,35 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "allow_address": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "ipv4",
+                "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+              },
+              {
+                "type": "string",
+                "format": "ipv6",
+                "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+              },
+              {
+                "type": "string",
+                "format": "cidrv4",
+                "pattern": "^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\/([0-9]|[1-2][0-9]|3[0-2])$"
+              },
+              {
+                "type": "string",
+                "format": "cidrv6",
+                "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))\\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$"
+              }
+            ],
+            "description": "Clients allowed to view graphs, as an IPv4 or IPv6 address or prefix."
           },
           "store_on_disk": {
             "type": "boolean"

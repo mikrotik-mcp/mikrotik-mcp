@@ -19,7 +19,8 @@
           },
           "max_limit": {
             "type": "string",
-            "description": "RouterOS max-limit as 'upload/download', e.g. '10M/10M' (or a single value)"
+            "pattern": "^[^/]+(?:\\/[^/]+)?$",
+            "description": "Upload/download bandwidth, e.g. 2M/10M. One rate applies to both directions."
           },
           "priority": {
             "default": 8,

@@ -36,9 +36,15 @@
       "type": "string",
       "minLength": 1
     },
-    "place_before": {
+    "copy_from": {
+      "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
       "type": "string",
-      "pattern": "^\\*[0-9A-Fa-f]+$"
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
+    "place_before": {
+      "description": "Insert before this stable .id and check the resulting order.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
     },
     "name": {
       "type": "string"
@@ -51,37 +57,46 @@
       "type": "string"
     },
     "max_limit": {
-      "description": "Upload/download bandwidth as \"UL/DL\" e.g. \"10M/10M\", or single value e.g. \"10M\"",
-      "type": "string"
+      "type": "string",
+      "pattern": "^[^/]+(?:\\/[^/]+)?$",
+      "description": "Upload/download bandwidth, e.g. 2M/10M. One rate applies to both directions."
     },
     "limit_at": {
-      "description": "Upload/download bandwidth as \"UL/DL\" e.g. \"10M/10M\", or single value e.g. \"10M\"",
-      "type": "string"
+      "type": "string",
+      "pattern": "^[^/]+(?:\\/[^/]+)?$",
+      "description": "Upload/download bandwidth, e.g. 2M/10M. One rate applies to both directions."
     },
     "burst_limit": {
-      "description": "Upload/download bandwidth as \"UL/DL\" e.g. \"10M/10M\", or single value e.g. \"10M\"",
-      "type": "string"
+      "type": "string",
+      "pattern": "^[^/]+(?:\\/[^/]+)?$",
+      "description": "Upload/download bandwidth, e.g. 2M/10M. One rate applies to both directions."
     },
     "burst_threshold": {
-      "description": "Upload/download bandwidth as \"UL/DL\" e.g. \"10M/10M\", or single value e.g. \"10M\"",
-      "type": "string"
+      "type": "string",
+      "pattern": "^[^/]+(?:\\/[^/]+)?$",
+      "description": "Upload/download bandwidth, e.g. 2M/10M. One rate applies to both directions."
     },
     "burst_time": {
-      "description": "Duration e.g. \"8s\"",
-      "type": "string"
+      "description": "Upload/download durations, e.g. 8s/12s. A single time applies to both.",
+      "type": "string",
+      "pattern": "^[^/]+(?:\\/[^/]+)?$"
     },
     "bucket_size": {
-      "type": "string"
+      "type": "string",
+      "pattern": "^[^/]+(?:\\/[^/]+)?$"
     },
     "queue": {
-      "type": "string"
+      "description": "Upload/download queue types. A single name applies to both.",
+      "type": "string",
+      "pattern": "^[^/]+(?:\\/[^/]+)?$"
     },
     "parent": {
       "type": "string"
     },
     "priority": {
-      "description": "1 (highest) – 8 (lowest)",
-      "type": "string"
+      "type": "string",
+      "pattern": "^[1-8](?:\\/[1-8])?$",
+      "description": "Upload/download priority, e.g. 1/4. One priority applies to both directions (1 highest, 8 lowest)."
     },
     "packet_marks": {
       "type": "string"
@@ -94,7 +109,6 @@
       "type": "string"
     },
     "disabled": {
-      "default": false,
       "type": "boolean"
     }
   },

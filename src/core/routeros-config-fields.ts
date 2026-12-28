@@ -2502,6 +2502,25 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & Pick<Editor
       values:
         "allow-fast-path arp arp-accept arp-timeout bridge bridge-pvid checksum comment copy-from disabled dont-fragment group hw interface learning local-address loop-protect loop-protect-disable-time loop-protect-send-interval mac-address max-fdb-size mtu name port rem-csum ttl vni vtep-vrf vteps-ip-version",
     },
+    "/queue/simple": {
+      values:
+        "bucket-size burst-limit burst-threshold burst-time comment copy-from disabled dst limit-at max-limit name packet-marks parent place-before priority queue target time total-bucket-size total-burst-limit total-burst-threshold total-burst-time total-limit-at total-max-limit total-priority total-queue",
+    },
+    "/queue/tree": {
+      values:
+        "bucket-size burst-limit burst-threshold burst-time comment copy-from disabled limit-at max-limit name packet-mark parent priority queue",
+    },
+    "/queue/type": {
+      values:
+        "bfifo-limit cake-ack-filter cake-atm cake-autorate-ingress cake-bandwidth cake-diffserv cake-flowmode cake-memlimit cake-mpu cake-nat cake-overhead cake-overhead-scheme cake-rtt cake-rtt-scheme cake-wash codel-ce-threshold codel-ecn codel-interval codel-limit codel-target copy-from fq-codel-ce-threshold fq-codel-ecn fq-codel-flows fq-codel-interval fq-codel-limit fq-codel-memlimit fq-codel-quantum fq-codel-target kind mq-pfifo-limit name pcq-burst-rate pcq-burst-threshold pcq-burst-time pcq-classifier pcq-dst-address-mask pcq-dst-address6-mask pcq-limit pcq-rate pcq-src-address-mask pcq-src-address6-mask pcq-total-limit pfifo-limit red-avg-packet red-burst red-limit red-max-threshold red-min-threshold sfq-allot sfq-perturb",
+    },
+    "/tool/graphing/interface": {
+      values: "allow-address comment copy-from disabled interface store-on-disk",
+    },
+    "/tool/graphing/queue": {
+      values: "allow-address allow-target comment copy-from disabled simple-queue store-on-disk",
+    },
+    "/tool/graphing/resource": { values: "allow-address comment copy-from disabled store-on-disk" },
     "/ip/pool": { values: "comment copy-from name next-pool ranges" },
     "/ipv6/pool": { values: "address-lists comment copy-from from-pool name prefix prefix-length" },
     "/ipv6/nd/prefix": {

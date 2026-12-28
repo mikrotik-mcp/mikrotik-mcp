@@ -3,6 +3,11 @@
   "title": "create_queue_type",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "pfifo_limit": {
       "anyOf": [
         {
@@ -201,7 +206,7 @@
       "minLength": 1
     },
     "kind": {
-      "default": "cake",
+      "description": "Defaults to cake. Copies inherit the source kind.",
       "type": "string",
       "enum": [
         "codel",
