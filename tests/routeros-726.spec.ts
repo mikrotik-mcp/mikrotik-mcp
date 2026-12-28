@@ -14,6 +14,7 @@ import {
 import { cliToolForQuery } from "../src/core/tool-search";
 import { moduleCatalog } from "../src/tools";
 import { bindings } from "../src/tools/operations/coverage";
+import { rowAddFields } from "../src/core/routeros-config-fields";
 
 const command = vi.hoisted(() => vi.fn<(text: string) => Promise<string>>());
 const version = vi.hoisted(() => ({ major: 7, minor: 26 }));
@@ -30,6 +31,76 @@ beforeEach(() => {
   command.mockReset().mockResolvedValue("1");
 });
 
+test("generic add validates selectors and verifies the inserted position in each supported menu", async () => {
+  for (const [field, total] of [
+    ["copy-from", 26],
+    ["place-before", 21],
+  ] as const) {
+    const menus = Object.entries(rowAddFields).filter(([, spec]) =>
+      spec.values?.split(" ").includes(field),
+    );
+    expect(menus).toHaveLength(total);
+    for (const [menu, spec] of menus) {
+      command.mockReset();
+      const names = spec.values!.split(" ");
+      const patch =
+        field === "copy-from" && names.includes("name")
+          ? { name: "new-entry" }
+          : { disabled: true };
+      const create = (id: string | number) =>
+        run("add_routeros_item", {
+          menu,
+          confirm_menu: menu,
+          properties: { ...patch, [field]: id },
+        });
+      const info = JSON.parse(
+        z.string().parse(await run("describe_routeros_fields", { menu, operation: "add", field })),
+      );
+      expect(info.fields[0]).toMatchObject({ name: field, type: "string" });
+      for (const value of ["3", 3, "*A;quit"]) expect(await create(value)).toMatch(/^Error:/);
+      expect(command).not.toHaveBeenCalled();
+      command
+        .mockResolvedValueOnce("0")
+        .mockResolvedValueOnce("1")
+        .mockResolvedValueOnce("*F")
+        .mockResolvedValueOnce("1")
+        .mockResolvedValueOnce("*F\n*A");
+      expect(await create("*A")).toContain("missing");
+      expect(command).toHaveBeenCalledOnce();
+      const result = await create("*A");
+      expect(command.mock.calls[2]?.[0]).toContain(` ${field}=*A`);
+      expect(result).toContain(field === "copy-from" ? "verified *F" : "was applied");
+    }
+  }
+});
+
+test("insert warns on ignored order and never repeats a write after unverifiable placement", async () => {
+  const menu = "/routing/filter/community-list";
+  const add = () =>
+    run("add_routeros_item", {
+      menu,
+      confirm_menu: menu,
+      properties: { "copy-from": "*A", "place-before": "*A" },
+    });
+  Object.assign(version, { minor: 25, patch: 3 });
+  expect(await add()).toContain("ignores place-before");
+  expect(command).not.toHaveBeenCalled();
+  version.minor = 26;
+  for (const [order, message] of [
+    ["*A\n*B", "NOT applied"],
+    ["bad id", "Order unconfirmed"],
+  ] as const) {
+    command
+      .mockReset()
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("*B")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce(order);
+    expect(await add()).toContain(message);
+    expect(command.mock.calls.filter(([cmd]) => cmd.includes(" add "))).toHaveLength(1);
+  }
+  Reflect.deleteProperty(version, "patch");
+});
 test("package update VRF is gated before any channel changes", async () => {
   const menu = "/system/package/update";
   const set = () =>

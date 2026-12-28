@@ -39,7 +39,7 @@ export async function executeRuleCreate(
  * number it would have at the END of the list (rule 6 of 7 for a rule that is
  * in fact row 0). A caller that trusts that number "repairs" a correct order.
  */
-async function placement(
+export async function placement(
   scope: string,
   id: string,
   ctx: ToolContext,

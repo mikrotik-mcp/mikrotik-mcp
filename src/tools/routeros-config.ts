@@ -44,6 +44,7 @@ import {
 import { routerOSVersion, tlsVersionError, loggingVersionError } from "../core/routeros-v6";
 import { wifiVersionError } from "./_wifi-options";
 import { configChoices } from "./_config-choices";
+import { placement } from "./_create-rule";
 import { Cmd, quoted, looksLikeError } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { READ, DANGEROUS, defineTool } from "../core/registry";
@@ -53,6 +54,7 @@ import type { FieldMap, FieldList } from "../core/routeros-config-fields";
 function menuOf(map: FieldMap) {
   return z.enum(Object.keys(map) as [string, ...string[]]);
 }
+const stableId = z.string().regex(/^\*[0-9A-Fa-f]+$/);
 const properties = z
   .record(
     z.string().regex(/^(?:[a-z0-9][a-z0-9.-]*|rates-a\/g)$/),
@@ -356,6 +358,8 @@ async function applyFields(
       if (typeof value !== "boolean") return `Error: Expected a boolean for ${key}.`;
       cmd.bool(key, value);
     } else if (values.includes(key)) {
+      if ((key === "copy-from" || key === "place-before") && !stableId.safeParse(value).success)
+        return `Error: Supply the stable .id of an existing row for ${key}.`;
       const choices = configChoices[menu]?.[key];
       // Tunnel callers used false before dont-fragment became a no/inherit enum.
       const scalar = key === "dont-fragment" && choices && value === false ? "no" : value;
@@ -387,7 +391,6 @@ const settingsInput = {
     .describe("Repeat the exact menu path to confirm this operation."),
 };
 
-const stableId = z.string().regex(/^\*[0-9A-Fa-f]+$/);
 // Do not reset learned entries, protocol-generated records or the main routing table.
 const resetHasDynamic = new Set([
   "/interface/bridge",
@@ -1003,7 +1006,7 @@ export const routerConfigTools: ToolModule = [
     title: "Create a single RouterOS configuration row",
     annotations: DANGEROUS,
     description:
-      "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Scope active HotSpot walled garden rules with a match condition. Does not accept command text, copy-from or arbitrary selectors.",
+      "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Scope active HotSpot walled garden rules with a match condition. When listed in the preview, copy-from and place-before take stable .id strings in properties. Supply a new name for named copies. Review inherited settings and enabled state before confirming. Order is verified after insertion.",
     inputSchema: createInput,
     async handler(input, ctx) {
       const { menu, properties: changes, confirm_menu } = z.object(createInput).parse(input);
@@ -1034,6 +1037,22 @@ export const routerConfigTools: ToolModule = [
         )
       )
         return "Error: Supply a match condition or create the HotSpot rule disabled.";
+      const source = changes["copy-from"];
+      const before = changes["place-before"];
+      if (source && spec.values?.split(" ").includes("name") && !String(changes.name ?? "").trim())
+        return "Error: Supply a new name for the copy.";
+      if (before && Object.keys(changes).length === 1)
+        return "Error: Supply properties or a copy source to insert.";
+      if (before && /^\/routing\/filter\/community(?:-ext|-large)?-list$/.test(menu)) {
+        // CHR 7.25.3 silently appends even when the anchor does not exist.
+        const v = await routerOSVersion(ctx.device);
+        if (v?.major === 7 && v.minor === 25 && v.patch === 3)
+          return "Error: RouterOS 7.25.3 ignores place-before for community lists. No row added.";
+      }
+      for (const id of new Set([source, before])) {
+        if (typeof id === "string" && !(await exists(path, id, ctx)))
+          return "Error: Source or insertion point missing. Refresh the table.";
+      }
       const reply = (
         await executeMikrotikCommand(new Cmd(":put").raw(`[${cmd.build()}]`).build(), ctx)
       ).trim();
@@ -1042,7 +1061,10 @@ export const routerConfigTools: ToolModule = [
       const id = stableId.safeParse(reply);
       if (!id.success || !(await exists(path, id.data, ctx)))
         return "Error: Creation unconfirmed. Check the table before retrying to avoid duplicates.";
-      return `Created and verified ${id.data} in ${menu}.`;
+      const created = `Created and verified ${id.data} in ${menu}.`;
+      if (typeof before !== "string") return created;
+      const position = await placement(path, id.data, ctx, before);
+      return `${created} ${position?.text ?? "WARNING: Order unconfirmed. Inspect the table before retrying."}`;
     },
   }),
   defineTool({
@@ -1676,15 +1698,18 @@ export const routerConfigTools: ToolModule = [
             input_key: inputKey,
             fixed_arguments: fileEdit ? fileAction(name) : undefined,
             input_schema: inputSchema,
-            type: setter
-              ? inputSchema?.type
-              : a.operation === "comment" || a.operation === "unset"
+            type:
+              name === "copy-from" || name === "place-before"
                 ? "string"
-                : switches.includes(name)
-                  ? "boolean"
-                  : choice && !choice.some((v) => /^\d+(?:\.\d+)?$/.test(v))
+                : setter
+                  ? inputSchema?.type
+                  : a.operation === "comment" || a.operation === "unset"
                     ? "string"
-                    : "string | number",
+                    : switches.includes(name)
+                      ? "boolean"
+                      : choice && !choice.some((v) => /^\d+(?:\.\d+)?$/.test(v))
+                        ? "string"
+                        : "string | number",
             can_unset: editor
               ? ((editor.unset ?? rowEditFields[a.menu]?.unset)?.split(" ").includes(name) ?? false)
               : unset.includes(name),

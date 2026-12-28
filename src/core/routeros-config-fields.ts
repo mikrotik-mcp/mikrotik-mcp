@@ -2430,7 +2430,10 @@ export const rowAddFields: FieldMap = {
   "/cmr/layout": rowSetFields["/cmr/layout"]!,
   "/cmr/layout/node": rowSetFields["/cmr/layout/node"]!,
   "/cmr/layout/link": rowSetFields["/cmr/layout/link"]!,
-  "/cmr/upgrade": rowSetFields["/cmr/upgrade"]!,
+  "/cmr/upgrade": {
+    ...rowSetFields["/cmr/upgrade"]!,
+    values: `${rowSetFields["/cmr/upgrade"]!.values} place-before`,
+  },
   "/cmr/vlan": rowSetFields["/cmr/vlan"]!,
   "/cmr/wifi": rowSetFields["/cmr/wifi"]!,
   "/cmr/wifi/radio": rowSetFields["/cmr/wifi/radio"]!,
@@ -2438,7 +2441,10 @@ export const rowAddFields: FieldMap = {
   "/routing/igmp-proxy/mfc": rowSetFields["/routing/igmp-proxy/mfc"]!,
   "/ip/hotspot": rowSetFields["/ip/hotspot"]!,
   "/ip/hotspot/profile": rowSetFields["/ip/hotspot/profile"]!,
-  "/ip/hotspot/walled-garden": rowSetFields["/ip/hotspot/walled-garden"]!,
+  "/ip/hotspot/walled-garden": {
+    ...rowSetFields["/ip/hotspot/walled-garden"]!,
+    values: `${rowSetFields["/ip/hotspot/walled-garden"]!.values} place-before`,
+  },
   "/ip/media": rowSetFields["/ip/media"]!,
   "/interface/lte": {
     values:
@@ -2446,7 +2452,8 @@ export const rowAddFields: FieldMap = {
     switches: "allow-roaming disabled sms-read",
   },
   "/ip/proxy/access": {
-    values: "action comment dst-address dst-host dst-port local-port method path src-address",
+    values:
+      "action comment dst-address dst-host dst-port local-port method path src-address place-before",
     switches: "disabled",
   },
   "/interface/macsec/profile": {
@@ -2466,12 +2473,12 @@ export const rowAddFields: FieldMap = {
   },
   "/caps-man/access-list": {
     values:
-      "action allow-signal-out-of-range ap-tx-limit client-tx-limit comment interface mac-address mac-address-mask signal-range ssid-regexp time vlan-id vlan-mode",
+      "action allow-signal-out-of-range ap-tx-limit client-tx-limit comment interface mac-address mac-address-mask signal-range ssid-regexp time vlan-id vlan-mode place-before",
     switches: "client-to-client-forwarding disabled radius-accounting",
   },
   "/caps-man/channel": {
     values:
-      "band comment control-channel-width extension-channel frequency name reselect-interval secondary-frequency tx-power",
+      "band comment control-channel-width extension-channel frequency name reselect-interval secondary-frequency tx-power copy-from",
     switches: "save-selected skip-dfs-channels",
   },
   "/caps-man/configuration": {
@@ -2482,7 +2489,7 @@ export const rowAddFields: FieldMap = {
   },
   "/caps-man/datapath": {
     values:
-      "arp bridge bridge-cost bridge-horizon comment interface-list l2mtu mtu name openflow-switch vlan-id vlan-mode",
+      "arp bridge bridge-cost bridge-horizon comment interface-list l2mtu mtu name openflow-switch vlan-id vlan-mode copy-from",
     switches: "client-to-client-forwarding local-forwarding",
   },
   "/caps-man/interface": {
@@ -2497,12 +2504,12 @@ export const rowAddFields: FieldMap = {
   },
   "/caps-man/provisioning": {
     values:
-      "action comment common-name-regexp hw-supported-modes identity-regexp ip-address-ranges master-configuration name-format name-prefix radio-mac slave-configurations",
+      "action comment common-name-regexp hw-supported-modes identity-regexp ip-address-ranges master-configuration name-format name-prefix radio-mac slave-configurations place-before",
     switches: "disabled",
   },
   "/caps-man/rates": {
     values:
-      "basic comment ht-basic-mcs ht-supported-mcs name supported vht-basic-mcs vht-supported-mcs",
+      "basic comment ht-basic-mcs ht-supported-mcs name supported vht-basic-mcs vht-supported-mcs copy-from",
   },
   "/caps-man/security": {
     values:
@@ -2592,7 +2599,7 @@ export const rowAddFields: FieldMap = {
     switches: "disabled",
   },
   "/interface/list": {
-    values: "comment exclude include name",
+    values: "comment exclude include name copy-from",
   },
   "/interface/list/member": {
     values: "comment interface list",
@@ -2654,7 +2661,7 @@ export const rowAddFields: FieldMap = {
   },
   "/interface/wifi/channel": {
     values:
-      "band comment frequency name reselect-interval reselect-time secondary-frequency skip-dfs-channels width",
+      "band comment frequency name reselect-interval reselect-time secondary-frequency skip-dfs-channels width copy-from",
     switches: "afc deprioritize-unii-3-4 disabled preamble-puncturing",
   },
   "/interface/wifi/configuration": {
@@ -2665,12 +2672,12 @@ export const rowAddFields: FieldMap = {
   },
   "/interface/wifi/datapath": {
     values:
-      "batman-adv bridge bridge-cost bridge-horizon comment interface-list name openflow-switch traffic-processing vlan-id",
+      "batman-adv bridge bridge-cost bridge-horizon comment interface-list name openflow-switch traffic-processing vlan-id copy-from",
     switches: "client-isolation disabled",
   },
   "/interface/wifi/interworking": {
     values:
-      "3gpp-info 3gpp-info-raw authentication-types comment connection-capabilities domain-names hessid ipv4-availability ipv6-availability name network-type operational-classes operator-names realms realms-raw roaming-ois venue venue-names wan-downlink wan-downlink-load wan-measurement-duration wan-status wan-uplink wan-uplink-load",
+      "3gpp-info 3gpp-info-raw authentication-types comment connection-capabilities domain-names hessid ipv4-availability ipv6-availability name network-type operational-classes operator-names realms realms-raw roaming-ois venue venue-names wan-downlink wan-downlink-load wan-measurement-duration wan-status wan-uplink wan-uplink-load copy-from",
     switches: "disabled esr hotspot20 hotspot20-dgaf internet uesa wan-at-capacity wan-symmetric",
   },
   "/interface/wifi/network": {
@@ -2686,26 +2693,26 @@ export const rowAddFields: FieldMap = {
   },
   "/interface/wifi/provisioning": {
     values:
-      "action address-ranges comment common-name-regexp identity-regexp master-configuration multi-link-mode name-format radio-mac slave-configurations slave-name-format supported-bands supported-hw-caps",
+      "action address-ranges comment common-name-regexp identity-regexp master-configuration multi-link-mode name-format radio-mac slave-configurations slave-name-format supported-bands supported-hw-caps place-before",
     switches: "disabled",
   },
   "/interface/wifi/steering": {
     values:
-      "comment name neighbor-group transition-request-count transition-request-period transition-threshold transition-threshold-time transition-time",
+      "comment name neighbor-group transition-request-count transition-request-period transition-threshold transition-threshold-time transition-time copy-from",
     switches: "2g-probe-delay disabled rrm wnm",
   },
   "/interface/wireless/channels": {
-    values: "band comment extension-channel frequency list name width",
+    values: "band comment extension-channel frequency list name width copy-from place-before",
     switches: "disabled",
   },
   "/interface/wireless/connect-list": {
     values:
-      "3gpp allow-signal-out-of-range area-prefix comment interface interworking iw-asra iw-authentication-types iw-connection-capabilities iw-esr iw-hessid iw-hotspot20 iw-hotspot20-dgaf iw-internet iw-ipv4-availability iw-ipv6-availability iw-network-type iw-realms iw-roaming-ois iw-uesa iw-venue mac-address security-profile signal-range ssid wireless-protocol",
+      "3gpp allow-signal-out-of-range area-prefix comment interface interworking iw-asra iw-authentication-types iw-connection-capabilities iw-esr iw-hessid iw-hotspot20 iw-hotspot20-dgaf iw-internet iw-ipv4-availability iw-ipv6-availability iw-network-type iw-realms iw-roaming-ois iw-uesa iw-venue mac-address security-profile signal-range ssid wireless-protocol place-before",
     switches: "connect disabled",
   },
   "/interface/wireless/interworking-profiles": {
     values:
-      "3gpp-info 3gpp-raw authentication-types comment connection-capabilities domain-names hessid ipv4-availability ipv6-availability name network-type operational-classes operator-names realms realms-raw roaming-ois venue venue-names wan-downlink wan-downlink-load wan-measurement-duration wan-status wan-uplink wan-uplink-load",
+      "3gpp-info 3gpp-raw authentication-types comment connection-capabilities domain-names hessid ipv4-availability ipv6-availability name network-type operational-classes operator-names realms realms-raw roaming-ois venue venue-names wan-downlink wan-downlink-load wan-measurement-duration wan-status wan-uplink wan-uplink-load copy-from",
     switches: "asra esr hotspot20 hotspot20-dgaf internet uesa wan-at-capacity wan-symmetric",
   },
   "/interface/wireless/nstreme-dual": {
@@ -2748,7 +2755,7 @@ export const rowAddFields: FieldMap = {
     switches: "disabled published",
   },
   "/ip/dhcp-client/option": {
-    values: "code comment name value",
+    values: "code comment name value copy-from",
   },
   "/ip/dhcp-server/lease": {
     values:
@@ -2760,21 +2767,21 @@ export const rowAddFields: FieldMap = {
     switches: "disabled",
   },
   "/ip/dhcp-server/option": {
-    values: "code comment name value",
+    values: "code comment name value copy-from",
     switches: "force",
   },
   "/ip/dhcp-server/option/sets": {
-    values: "comment name options",
+    values: "comment name options copy-from",
   },
   "/ip/dns/forwarders": {
-    values: "comment dns-servers doh-servers name",
+    values: "comment dns-servers doh-servers name copy-from",
     switches: "disabled verify-doh-cert",
   },
   "/ip/firewall/layer7-protocol": {
     values: "comment name regexp",
   },
   "/ip/hotspot/ip-binding": {
-    values: "address comment mac-address server to-address type",
+    values: "address comment mac-address server to-address type place-before",
     switches: "disabled",
   },
   "/ip/hotspot/user/profile": {
@@ -2784,7 +2791,7 @@ export const rowAddFields: FieldMap = {
   },
   "/ip/hotspot/walled-garden/ip": {
     values:
-      "action comment dst-address dst-address-list dst-host dst-port protocol server src-address src-address-list",
+      "action comment dst-address dst-address-list dst-host dst-port protocol server src-address src-address-list place-before",
     switches: "disabled",
   },
   "/ip/ipsec/mode-config": {
@@ -2813,11 +2820,13 @@ export const rowAddFields: FieldMap = {
     switches: "disabled",
   },
   "/ip/proxy/cache": {
-    values: "action comment dst-address dst-host dst-port local-port method path src-address",
+    values:
+      "action comment dst-address dst-host dst-port local-port method path src-address place-before",
     switches: "disabled",
   },
   "/ip/proxy/direct": {
-    values: "action comment dst-address dst-host dst-port local-port method path src-address",
+    values:
+      "action comment dst-address dst-host dst-port local-port method path src-address place-before",
     switches: "disabled",
   },
   "/ip/reverse-proxy": {
@@ -2825,7 +2834,7 @@ export const rowAddFields: FieldMap = {
     switches: "disabled",
   },
   "/ip/socks/access": {
-    values: "action comment dst-address dst-port src-address src-port",
+    values: "action comment dst-address dst-port src-address src-port place-before",
     switches: "disabled",
   },
   "/ip/socksify": {
@@ -2837,14 +2846,14 @@ export const rowAddFields: FieldMap = {
     switches: "disabled",
   },
   "/ipv6/dhcp-client/option": {
-    values: "code comment name value",
+    values: "code comment name value copy-from",
   },
   "/ipv6/dhcp-relay/option": {
-    values: "code comment name value",
+    values: "code comment name value copy-from",
     switches: "only-if-mac-available",
   },
   "/ipv6/dhcp-server/option/sets": {
-    values: "comment name options",
+    values: "comment name options copy-from",
   },
   "/ipv6/nd/proxy": {
     values: "address comment interface",
@@ -2855,11 +2864,11 @@ export const rowAddFields: FieldMap = {
     switches: "disabled",
   },
   "/mpls/ldp/accept-filter": {
-    values: "comment neighbor prefix vrf",
+    values: "comment neighbor prefix vrf place-before",
     switches: "accept disabled",
   },
   "/mpls/ldp/advertise-filter": {
-    values: "comment neighbor prefix vrf",
+    values: "comment neighbor prefix vrf place-before",
     switches: "advertise disabled",
   },
   "/mpls/mangle": {
@@ -2873,7 +2882,7 @@ export const rowAddFields: FieldMap = {
   },
   "/mpls/traffic-eng/path": {
     values:
-      "affinity-exclude affinity-include-all affinity-include-any comment holding-priority hops name reoptimize-interval setup-priority",
+      "affinity-exclude affinity-include-all affinity-include-any comment holding-priority hops name reoptimize-interval setup-priority copy-from",
     switches: "disabled record-route use-cspf",
   },
   "/mpls/traffic-eng/tunnel": {
@@ -2890,38 +2899,39 @@ export const rowAddFields: FieldMap = {
     switches: "disabled",
   },
   "/routing/bgp/evpn": {
-    values: "comment export.route-targets import.route-targets instance name rd vni vrf",
+    values:
+      "comment export.route-targets import.route-targets instance name rd vni vrf copy-from place-before",
     switches: "disabled",
   },
   "/routing/bgp/instance": {
-    values: "as cluster-id comment multipath name router-id routing-table vrf",
+    values: "as cluster-id comment multipath name router-id routing-table vrf copy-from",
     switches: "always-compare-med disabled ignore-as-path-len",
   },
   "/routing/bgp/vpls": {
     values:
-      "bridge bridge-cost bridge-horizon bridge-pvid cisco-id comment export-route-targets import-route-targets interface-list local-pref name pw-control-word pw-l2mtu pw-type rd site-id vrf",
+      "bridge bridge-cost bridge-horizon bridge-pvid cisco-id comment export-route-targets import-route-targets interface-list local-pref name pw-control-word pw-l2mtu pw-type rd site-id vrf copy-from",
     switches: "disabled",
   },
   "/routing/bgp/vpn": {
     values:
-      "comment export.filter-chain export.filter-select export.redistribute export.route-targets import.filter-chain import.route-targets instance label-allocation-policy name route-distinguisher vrf",
+      "comment export.filter-chain export.filter-select export.redistribute export.route-targets import.filter-chain import.route-targets instance label-allocation-policy name route-distinguisher vrf copy-from",
     switches: "disabled",
   },
   "/routing/filter/community-ext-list": {
-    values: "comment communities list regexp",
+    values: "comment communities list regexp copy-from place-before",
     switches: "disabled",
   },
   "/routing/filter/community-large-list": {
-    values: "comment communities list regexp",
+    values: "comment communities list regexp copy-from place-before",
     switches: "disabled",
   },
   "/routing/filter/community-list": {
-    values: "comment communities list regexp",
+    values: "comment communities list regexp copy-from place-before",
     switches: "disabled",
   },
   "/routing/filter/select-rule": {
     values:
-      "chain comment do-group-num do-group-prfx do-jump do-select-num do-select-prfx do-take do-where",
+      "chain comment do-group-num do-group-prfx do-jump do-select-num do-select-prfx do-take do-where copy-from place-before",
     switches: "disabled",
   },
   "/routing/ospf/interface": {
@@ -2944,7 +2954,7 @@ export const rowAddFields: FieldMap = {
   },
   "/routing/pimsm/igmp-interface-template": {
     values:
-      "instance interfaces last-member-query-interval query-interval query-response-interval robustness",
+      "instance interfaces last-member-query-interval query-interval query-response-interval robustness place-before",
     switches: "disabled",
   },
   "/system/console": {
