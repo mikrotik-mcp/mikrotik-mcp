@@ -16101,9 +16101,9 @@
             "type": "boolean"
           },
           "protocol_mode": {
-            "description": "Spanning-tree protocol mode",
             "type": "string",
-            "enum": ["none", "rstp", "stp", "mstp"]
+            "enum": ["none", "rstp", "stp", "mstp"],
+            "description": "MSTP requires VLAN filtering. Reserved frame forwarding requires none."
           },
           "disabled": {
             "default": false,
@@ -16443,7 +16443,8 @@
           },
           "protocol_mode": {
             "type": "string",
-            "enum": ["none", "rstp", "stp", "mstp"]
+            "enum": ["none", "rstp", "stp", "mstp"],
+            "description": "MSTP requires VLAN filtering. Reserved frame forwarding requires none."
           },
           "disabled": {
             "type": "boolean"

@@ -85,9 +85,41 @@ test("7.25.3 does not treat a moved bridge port *0 as row zero or append an orde
   }
 });
 
+test.each([
+  [{ protocol_mode: "mstp", vlan_filtering: false }, "vlan-filtering=yes"],
+  [{ protocol_mode: "rstp", forward_reserved_addresses: true }, "protocol-mode=none"],
+] as const)("bridge add, update and reset reject incompatible modes %j", async (fields, reason) => {
+  for (const tool of ["create_bridge", "update_bridge"])
+    expect(await run(tool, { name: "lab", ...fields })).toContain(reason);
+  const properties = Object.fromEntries(
+    Object.entries(fields).map(([k, v]) => [k.replaceAll("_", "-"), v]),
+  );
+  expect(
+    await run("reset_routeros_properties", { menu: "/interface/bridge", id: "*A", properties }),
+  ).toContain(reason);
+  expect(command).not.toHaveBeenCalled();
+});
+test("bridge defaults apply only on creation and reset", async () => {
+  for (const fields of [{ protocol_mode: "mstp" }, { forward_reserved_addresses: true }]) {
+    expect(await run("create_bridge", { name: "lab", ...fields })).toContain("requires");
+    const properties = Object.fromEntries(
+      Object.entries(fields).map(([k, v]) => [k.replaceAll("_", "-"), v]),
+    );
+    expect(
+      await run("reset_routeros_properties", { menu: "/interface/bridge", id: "*A", properties }),
+    ).toContain("requires");
+  }
+  expect(command).not.toHaveBeenCalled();
+  await run("update_bridge", { name: "lab", protocol_mode: "mstp" });
+  expect(command.mock.calls[0]?.[0]).toContain("protocol-mode=mstp");
+  expect(command.mock.calls[0]?.[0]).not.toContain("vlan-filtering=");
+  command.mockClear();
+  await run("create_bridge", { name: "lab", protocol_mode: "mstp", vlan_filtering: true });
+  expect(command.mock.calls[0]?.[0]).toContain("vlan-filtering=yes protocol-mode=mstp");
+});
 test("generic add validates selectors and verifies the inserted position in each supported menu", async () => {
   for (const [field, total] of [
-    ["copy-from", 26],
+    ["copy-from", 49],
     ["place-before", 21],
   ] as const) {
     const menus = Object.entries(rowAddFields).filter(([, spec]) =>

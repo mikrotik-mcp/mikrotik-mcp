@@ -16,7 +16,7 @@ import {
 } from "../core/routeros-config-fields";
 import { dedicatedOperations } from "../core/routeros-menus";
 import { clockDate, clockTime, clockZone, clockDateError, clockMatches } from "./_clock";
-import { snoopingVlans } from "./bridge";
+import { bridgeModeError, snoopingVlans } from "./bridge";
 import { verifyTunnelDscp } from "./ipv6-tunnels";
 import { eventScriptError, inspectArguments } from "./_checked-write";
 import { TunnelDscp } from "./_interface-options";
@@ -767,6 +767,14 @@ export const routerConfigTools: ToolModule = [
       if (keys.length) {
         const problem = await applyFields(ctx, menu, cmd, spec, properties);
         if (problem) return problem;
+      }
+      if (menu === "/interface/bridge") {
+        const issue = bridgeModeError(
+          properties["protocol-mode"],
+          properties["vlan-filtering"],
+          properties["forward-reserved-addresses"],
+        );
+        if (issue) return issue;
       }
       if (menu === "/ip/pool" && !String(properties.ranges ?? "").trim())
         return "Error: Specify replacement ranges for the pool.";

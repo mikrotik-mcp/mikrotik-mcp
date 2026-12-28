@@ -24,7 +24,22 @@ import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/
 import type { ToolModule } from "../core/registry";
 import { whereClause, looksLikeError, isEmpty, quoteValue, Cmd, quoted } from "../core/routeros";
 
-const ProtocolMode = z.enum(["none", "rstp", "stp", "mstp"]);
+const ProtocolMode = z
+  .enum(["none", "rstp", "stp", "mstp"])
+  .describe("MSTP requires VLAN filtering. Reserved frame forwarding requires none.");
+
+// Add and reset use defaults. An omitted setting on set keeps the current value.
+export function bridgeModeError(
+  mode: unknown,
+  filtering: unknown,
+  forwardReserved: unknown,
+  partial = false,
+) {
+  if (mode === "mstp" && (filtering === false || (!partial && filtering === undefined)))
+    return "Error: MSTP requires vlan-filtering=yes. Review VLAN membership and management access first.";
+  if (forwardReserved === true && mode !== "none" && (!partial || mode !== undefined))
+    return "Error: Forwarding reserved frames requires protocol-mode=none.";
+}
 const ArpMode = z.enum(["disabled", "enabled", "proxy-arp", "reply-only", "local-proxy-arp"]);
 const EtherType = z.enum(["0x8100", "0x88a8", "0x9100"]);
 const FrameTypes = z.enum([
@@ -117,7 +132,7 @@ export const bridgeTools: ToolModule = [
         .boolean()
         .default(false)
         .describe("Enable 802.1Q VLAN filtering on the bridge"),
-      protocol_mode: ProtocolMode.optional().describe("Spanning-tree protocol mode"),
+      protocol_mode: ProtocolMode.optional(),
       disabled: z.boolean().default(false),
       mtu: mtuBytes().optional(),
       ageing_time: z.string().optional().describe("Host table entry timeout, e.g. '5m'"),
@@ -186,6 +201,12 @@ export const bridgeTools: ToolModule = [
         .describe("STP transmit hold count"),
     },
     async handler(a, ctx) {
+      const problem = bridgeModeError(
+        a.protocol_mode,
+        a.vlan_filtering,
+        a.forward_reserved_addresses,
+      );
+      if (problem) return problem;
       if (
         (a.arp_inspection || a.ip_source_guard || a.ra_guard || a.dhcpv6_snooping) &&
         !a.confirm_security_disruption
@@ -407,6 +428,13 @@ export const bridgeTools: ToolModule = [
         .describe("STP transmit hold count"),
     },
     async handler(a, ctx) {
+      const problem = bridgeModeError(
+        a.protocol_mode,
+        a.vlan_filtering,
+        a.forward_reserved_addresses,
+        true,
+      );
+      if (problem) return problem;
       if (
         (a.arp_inspection || a.ip_source_guard || a.ra_guard || a.dhcpv6_snooping) &&
         !a.confirm_security_disruption

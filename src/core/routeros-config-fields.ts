@@ -2497,7 +2497,10 @@ export const rowAddFields: FieldMap = {
   "/cmr/wifi": rowSetFields["/cmr/wifi"]!,
   "/cmr/wifi/radio": rowSetFields["/cmr/wifi/radio"]!,
   "/routing/gmp": rowSetFields["/routing/gmp"]!,
-  "/routing/igmp-proxy/mfc": rowSetFields["/routing/igmp-proxy/mfc"]!,
+  "/routing/igmp-proxy/mfc": {
+    values: "downstream-interfaces group source upstream-interface copy-from",
+    switches: "disabled",
+  },
   "/ip/hotspot": rowSetFields["/ip/hotspot"]!,
   "/ip/hotspot/profile": rowSetFields["/ip/hotspot/profile"]!,
   "/ip/hotspot/walled-garden": {
@@ -2633,19 +2636,19 @@ export const rowAddFields: FieldMap = {
     values: "comment name",
   },
   "/interface/bridge/host": {
-    values: "bridge comment interface mac-address vid",
+    values: "bridge comment interface mac-address vid copy-from",
     switches: "disabled",
   },
   "/interface/bridge/mdb": {
-    values: "bridge comment group interface vid",
+    values: "bridge comment group interface vid copy-from",
     switches: "disabled",
   },
   "/interface/bridge/msti": {
-    values: "bridge comment identifier priority vlan-mapping",
+    values: "bridge comment identifier priority vlan-mapping copy-from",
     switches: "disabled",
   },
   "/interface/bridge/port/mst-override": {
-    values: "comment identifier interface internal-path-cost priority",
+    values: "comment identifier interface internal-path-cost priority copy-from",
     switches: "disabled",
   },
   "/interface/l2tp-ether": {
@@ -2661,7 +2664,7 @@ export const rowAddFields: FieldMap = {
     values: "comment exclude include name copy-from",
   },
   "/interface/list/member": {
-    values: "comment interface list",
+    values: "comment interface list copy-from",
     switches: "disabled",
   },
   "/interface/macsec": {
@@ -2670,12 +2673,12 @@ export const rowAddFields: FieldMap = {
   },
   "/interface/mesh": {
     values:
-      "admin-mac arp arp-timeout comment hwmp-default-hoplimit hwmp-prep-lifetime hwmp-preq-retries hwmp-preq-waiting-time hwmp-rann-interval hwmp-rann-lifetime hwmp-rann-propagation-delay mtu name",
+      "admin-mac arp arp-timeout comment hwmp-default-hoplimit hwmp-prep-lifetime hwmp-preq-retries hwmp-preq-waiting-time hwmp-rann-interval hwmp-rann-lifetime hwmp-rann-propagation-delay mtu name copy-from",
     switches:
       "auto-mac disabled hwmp-preq-destination-only hwmp-preq-reply-and-forward mesh-portal reoptimize-paths",
   },
   "/interface/mesh/port": {
-    values: "comment hello-interval interface mesh path-cost port-type",
+    values: "comment hello-interval interface mesh path-cost port-type copy-from",
     switches: "disabled",
   },
   "/interface/ovpn-server": {
@@ -2710,7 +2713,7 @@ export const rowAddFields: FieldMap = {
     switches: "disable-running-check disabled",
   },
   "/interface/vxlan/vteps": {
-    values: "comment interface remote-ip",
+    values: "comment interface remote-ip copy-from",
     switches: "disabled",
   },
   "/interface/wifi/aaa": {
@@ -2810,7 +2813,7 @@ export const rowAddFields: FieldMap = {
     values: "broker qos topic",
   },
   "/ip/arp": {
-    values: "address comment interface mac-address",
+    values: "address comment interface mac-address copy-from",
     switches: "disabled published",
   },
   "/ip/dhcp-client/option": {
@@ -2818,11 +2821,11 @@ export const rowAddFields: FieldMap = {
   },
   "/ip/dhcp-server/lease": {
     values:
-      "address address-lists agent-circuit-id agent-remote-id client-id comment dhcp-option dhcp-option-set insert-queue-before lease-time mac-address parent-queue queue-type rate-limit routes server",
+      "address address-lists agent-circuit-id agent-remote-id client-id comment dhcp-option dhcp-option-set insert-queue-before lease-time mac-address parent-queue queue-type rate-limit routes server copy-from",
     switches: "allow-dual-stack-queue always-broadcast block-access disabled use-src-mac",
   },
   "/ip/dhcp-server/matcher": {
-    values: "address-pool code comment matching-type name option-set server value",
+    values: "address-pool code comment matching-type name option-set server value copy-from",
     switches: "disabled",
   },
   "/ip/dhcp-server/option": {
@@ -2863,11 +2866,11 @@ export const rowAddFields: FieldMap = {
   },
   "/ip/kid-control": {
     values:
-      "fri mon name rate-limit sat sun thu tue tur-fri tur-mon tur-sat tur-sun tur-thu tur-tue tur-wed wed",
+      "fri mon name rate-limit sat sun thu tue tur-fri tur-mon tur-sat tur-sun tur-thu tur-tue tur-wed wed copy-from",
     switches: "disabled",
   },
   "/ip/kid-control/device": {
-    values: "mac-address name user",
+    values: "mac-address name user copy-from",
     switches: "disabled",
   },
   "/ip/nat-pmp/interfaces": {
@@ -2915,19 +2918,19 @@ export const rowAddFields: FieldMap = {
     values: "comment name options copy-from",
   },
   "/ipv6/nd/proxy": {
-    values: "address comment interface",
+    values: "address comment interface copy-from",
     switches: "disabled",
   },
   "/ipv6/neighbor": {
-    values: "address comment interface mac-address",
+    values: "address comment interface mac-address copy-from",
     switches: "disabled",
   },
   "/mpls/ldp/accept-filter": {
-    values: "comment neighbor prefix vrf place-before",
+    values: "comment neighbor prefix vrf place-before copy-from",
     switches: "accept disabled",
   },
   "/mpls/ldp/advertise-filter": {
-    values: "comment neighbor prefix vrf place-before",
+    values: "comment neighbor prefix vrf place-before copy-from",
     switches: "advertise disabled",
   },
   "/mpls/mangle": {
@@ -2936,7 +2939,7 @@ export const rowAddFields: FieldMap = {
   },
   "/mpls/traffic-eng/interface": {
     values:
-      "bandwidth blockade-k-factor comment down-flood-thresholds igp-flood-period interface k-factor refresh-time resource-class te-metric up-flood-thresholds",
+      "bandwidth blockade-k-factor comment down-flood-thresholds igp-flood-period interface k-factor refresh-time resource-class te-metric up-flood-thresholds copy-from",
     switches: "disabled use-udp",
   },
   "/mpls/traffic-eng/path": {
@@ -3000,20 +3003,20 @@ export const rowAddFields: FieldMap = {
     switches: "disabled use-bfd",
   },
   "/routing/ospf/static-neighbor": {
-    values: "address area comment instance-id poll-interval",
+    values: "address area comment instance-id poll-interval copy-from",
     switches: "disabled",
   },
   "/routing/pimsm/bsr/candidate": {
-    values: "address hash-mask-length instance priority scope4 scope6",
+    values: "address hash-mask-length instance priority scope4 scope6 copy-from",
     switches: "disabled",
   },
   "/routing/pimsm/bsr/rp-candidate": {
-    values: "address group holdtime instance priority",
+    values: "address group holdtime instance priority copy-from",
     switches: "disabled",
   },
   "/routing/pimsm/igmp-interface-template": {
     values:
-      "instance interfaces last-member-query-interval query-interval query-response-interval robustness place-before",
+      "instance interfaces last-member-query-interval query-interval query-response-interval robustness place-before copy-from",
     switches: "disabled",
   },
   "/system/console": {
