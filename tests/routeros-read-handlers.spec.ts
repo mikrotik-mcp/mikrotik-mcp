@@ -214,6 +214,12 @@ beforeEach(() => {
 });
 afterEach(() => setConfig(initial));
 
+// Projected column names such as add-default-route are data, not commands.
+function hasMutation(command: string) {
+  return /\b(?:add|set|remove|enable|disable|reset|save|import)\b/.test(
+    command.replace(/ proplist=[a-z0-9.,-]+/g, ""),
+  );
+}
 test("inventory contract covers a substantial set of router read handlers", () => {
   expect(cases.length).toBeGreaterThan(100);
   expect(new Set(cases.map((item) => item.menu)).size).toBeGreaterThan(10);
@@ -230,7 +236,7 @@ test.each(cases)(
     for (const [command, commandContext] of read.mock.calls) {
       expect(commandContext).toBe(ctx);
       expect(command).toContain(menu);
-      expect(command).not.toMatch(/\b(?:add|set|remove|enable|disable|reset|save|import)\b/);
+      expect(hasMutation(command), command).toBe(false);
       if (tool.name === "get_legacy_wireless_info") {
         expect(command).toMatch(
           /^\/interface wireless info (?:allowed-channels|country-list|country-info|hw-info|scan-list|default-scan-list)\b/,
@@ -274,8 +280,6 @@ test.each(filteredCases)(
     const issued = read.mock.calls.map(([text]) => text);
     expect(issued.some((text) => text.includes(menu))).toBe(true);
     expect(issued).not.toEqual(base);
-    expect(
-      issued.every((text) => !/\b(?:add|set|remove|enable|disable|reset|save|import)\b/.test(text)),
-    ).toBe(true);
+    expect(issued.every((text) => !hasMutation(text))).toBe(true);
   },
 );

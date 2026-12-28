@@ -5,7 +5,8 @@
   "properties": {
     "client_id": {
       "type": "string",
-      "description": "RouterOS .id (e.g. '*1') or the interface name"
+      "minLength": 1,
+      "description": "Stable .id such as *A or exact interface name. ID syntax always addresses the row."
     }
   },
   "required": ["client_id"]

@@ -210,6 +210,7 @@ const cases = moduleCatalog.flatMap((module) => {
     if (!args) return [];
     if (tool.name === "update_igmp_proxy_mfc") args.disabled = true;
     if (tool.name === "add_bfd_configuration") args.interfaces = "ether1";
+    if (tool.name === "add_ipv6_dhcp_client") args.pool_name = "isp-pd";
     if (tool.name === "create_ipv6_pool") args.prefix = "2001:db8::/48";
     if (tool.name === "add_dns_static")
       Object.assign(args, { name: "router.test", address: "192.0.2.1" });
@@ -273,6 +274,7 @@ beforeEach(() => {
     if (text.endsWith(" mount-filesystem]")) return "true";
     if (text.startsWith(":foreach")) return "*A\n*B";
     if (
+      text.startsWith(":put [/ipv6 dhcp-client find where ") ||
       text.startsWith(":put [/queue type find where name=") ||
       text.startsWith(":put [/routing rip instance find where name=")
     )
@@ -333,6 +335,7 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
       delete args.bsd_syslog;
       delete args.script; // This fixture uses the memory target.
     }
+    if (tool.name === "add_ipv6_dhcp_client") args.pool_name = "isp-pd";
     if (tool.name === "add_ipv6_dhcp_binding") delete args.prefix;
     if (tool.name === "add_ipv6_dhcp_relay") delete args.delay_time;
     if (tool.name.endsWith("_bgp_connection")) delete args.instance; // 7.17 has no explicit instance

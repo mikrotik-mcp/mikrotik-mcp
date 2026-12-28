@@ -22470,7 +22470,7 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
+            "description": "Pass false to enable explicitly. Omit for the RouterOS default (disabled on 7.25.3).",
             "type": "boolean"
           }
         },
@@ -22716,7 +22716,7 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
+            "description": "Pass false to enable explicitly. Omit for the RouterOS default (disabled on 7.25.3).",
             "type": "boolean"
           }
         },
@@ -25641,7 +25641,7 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
+            "description": "Pass false to enable explicitly. Omit for the RouterOS default (disabled on 7.25.3).",
             "type": "boolean"
           }
         },
@@ -30301,7 +30301,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Adds an IPv6 DHCP client (`/ipv6 dhcp-client`) on a named interface so the router can request an IPv6 address and/or delegated prefix from an upstream DHCPv6 server (e.g. an ISP). Use when the router is the DHCP *client*, not the server — for serving IPv6 addresses to downstream hosts use the DHCPv6 server tools. Returns the new client's full detail print including its `.id` (use that `.id` in get_ipv6_dhcp_client, release_ipv6_dhcp_client, renew_ipv6_dhcp_client, or remove_ipv6_dhcp_client).\n\nNotes:\n    request: what to ask the server for — 'address', 'prefix', or 'address,prefix' (both), or 'info' for settings only.\n    pool_name: when requesting a prefix, the delegated prefix is exposed\n        as this IPv6 pool (used by '/ipv6 address from-pool').\n    pool_prefix_length: per-interface prefix length carved from the pool,\n        e.g. 64.\n    prefix_hint: hint the desired delegated prefix, e.g. '::/56'.",
+      "description": "Adds an IPv6 DHCP client (`/ipv6 dhcp-client`) on a named interface so the router can request an IPv6 address and/or delegated prefix from an upstream DHCPv6 server (e.g. an ISP). Use when the router is the DHCP *client*, not the server — for serving IPv6 addresses to downstream hosts use the DHCPv6 server tools. Returns the new client's public details including its `.id` (use that `.id` in get_ipv6_dhcp_client, release_ipv6_dhcp_client, renew_ipv6_dhcp_client, or remove_ipv6_dhcp_client).\n\nNotes:\n    request: what to ask the server for — 'address', 'prefix', or 'address,prefix' (both), or 'info' for settings only.\n    pool_name: required when requesting a prefix (the default). The delegated prefix is exposed\n        as this IPv6 pool (used by '/ipv6 address from-pool').\n    pool_prefix_length: per-interface prefix length carved from the pool,\n        e.g. 64.\n    prefix_hint: hint the desired delegated prefix, e.g. '::/56'.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -30336,7 +30336,8 @@
             "minLength": 1
           },
           "interface": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "request": {
             "default": "prefix",
@@ -30344,7 +30345,7 @@
             "enum": ["address", "prefix", "address,prefix", "prefix,address", "info"]
           },
           "pool_name": {
-            "description": "Name of the IPv6 pool to expose the delegated prefix as",
+            "description": "Required for prefix delegation. Use request=address or info to omit the pool.",
             "type": "string"
           },
           "pool_prefix_length": {
@@ -30440,14 +30441,15 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Fetches full detail for a single IPv6 DHCP client (`/ipv6 dhcp-client print detail`) by its `.id` (e.g. '*1') or interface name — the `.id` is available from list_ipv6_dhcp_clients. Returns the complete detail print including status, lease times, assigned address, and delegated prefix.",
+      "description": "Fetches full detail for a single IPv6 DHCP client (`/ipv6 dhcp-client print detail`) by its `.id` (e.g. '*1') or interface name — the `.id` is available from list_ipv6_dhcp_clients. Returns public details including status, assigned address and delegated prefix. Omits scripts and reconfiguration keys.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "client_id": {
             "type": "string",
-            "description": "RouterOS .id (e.g. '*1') or the interface name"
+            "minLength": 1,
+            "description": "Stable .id such as *A or exact interface name. ID syntax always addresses the row."
           }
         },
         "required": ["client_id"]
@@ -30468,7 +30470,9 @@
         "type": "object",
         "properties": {
           "client_id": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "description": "Stable .id such as *A or exact interface name. ID syntax always addresses the row."
           }
         },
         "required": ["client_id"]
@@ -30489,7 +30493,9 @@
         "type": "object",
         "properties": {
           "client_id": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "description": "Stable .id such as *A or exact interface name. ID syntax always addresses the row."
           }
         },
         "required": ["client_id"]
@@ -30510,7 +30516,9 @@
         "type": "object",
         "properties": {
           "client_id": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "description": "Stable .id such as *A or exact interface name. ID syntax always addresses the row."
           }
         },
         "required": ["client_id"]

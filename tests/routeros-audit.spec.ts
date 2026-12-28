@@ -357,6 +357,7 @@ test("set_dhcp_client builds the requested command", async () => {
 test("add_ipv6_dhcp_client builds the requested command", async () => {
   await run("add_ipv6_dhcp_client", {
     interface: "wan",
+    pool_name: "isp-pd",
     prefix_address_lists: "lan",
     validate_server_duid: true,
   });

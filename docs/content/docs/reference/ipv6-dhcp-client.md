@@ -16,11 +16,11 @@ description: "DHCPv6 client: address/prefix delegation requests (`/ipv6 dhcp-cli
 
 **Add IPv6 DHCP Client** · Risk: **write**
 
-Adds an IPv6 DHCP client (`/ipv6 dhcp-client`) on a named interface so the router can request an IPv6 address and/or delegated prefix from an upstream DHCPv6 server (e.g. an ISP). Use when the router is the DHCP _client_, not the server — for serving IPv6 addresses to downstream hosts use the DHCPv6 server tools. Returns the new client's full detail print including its `.id` (use that `.id` in get_ipv6_dhcp_client, release_ipv6_dhcp_client, renew_ipv6_dhcp_client, or remove_ipv6_dhcp_client).
+Adds an IPv6 DHCP client (`/ipv6 dhcp-client`) on a named interface so the router can request an IPv6 address and/or delegated prefix from an upstream DHCPv6 server (e.g. an ISP). Use when the router is the DHCP _client_, not the server — for serving IPv6 addresses to downstream hosts use the DHCPv6 server tools. Returns the new client's public details including its `.id` (use that `.id` in get_ipv6_dhcp_client, release_ipv6_dhcp_client, renew_ipv6_dhcp_client, or remove_ipv6_dhcp_client).
 
 Notes:
 request: what to ask the server for — 'address', 'prefix', or 'address,prefix' (both), or 'info' for settings only.
-pool_name: when requesting a prefix, the delegated prefix is exposed
+pool_name: required when requesting a prefix (the default). The delegated prefix is exposed
 as this IPv6 pool (used by '/ipv6 address from-pool').
 pool_prefix_length: per-interface prefix length carved from the pool,
 e.g. 64.
@@ -36,9 +36,9 @@ prefix_hint: hint the desired delegated prefix, e.g. '::/56'.
 | `check_gateway`                 | No       | `{"type":"string","enum":["none","arp","ping","bfd"]}`                                                      |
 | `custom_iana_id`                | No       | `{"type":"string","minLength":1}`                                                                           |
 | `custom_iapd_id`                | No       | `{"type":"string","minLength":1}`                                                                           |
-| `interface`                     | Yes      | `{"type":"string"}`                                                                                         |
+| `interface`                     | Yes      | `{"type":"string","minLength":1}`                                                                           |
 | `request`                       | No       | `{"default":"prefix","type":"string","enum":["address","prefix","address,prefix","prefix,address","info"]}` |
-| `pool_name`                     | No       | Name of the IPv6 pool to expose the delegated prefix as `{"type":"string"}`                                 |
+| `pool_name`                     | No       | Required for prefix delegation. Use request=address or info to omit the pool. `{"type":"string"}`           |
 | `pool_prefix_length`            | No       | Prefix length carved from the delegated pool, e.g. 64 `{"type":"integer","minimum":1,"maximum":128}`        |
 | `prefix_hint`                   | No       | Hint the desired delegated prefix, e.g. '::/56' `{"type":"string"}`                                         |
 | `add_default_route`             | No       | `{"type":"string","enum":["yes","no"]}`                                                                     |
@@ -69,11 +69,11 @@ Lists all IPv6 DHCP clients (`/ipv6 dhcp-client`) configured on the router — e
 
 **Get IPv6 DHCP Client Details** · Risk: **read**
 
-Fetches full detail for a single IPv6 DHCP client (`/ipv6 dhcp-client print detail`) by its `.id` (e.g. '*1') or interface name — the `.id` is available from list_ipv6_dhcp_clients. Returns the complete detail print including status, lease times, assigned address, and delegated prefix.
+Fetches full detail for a single IPv6 DHCP client (`/ipv6 dhcp-client print detail`) by its `.id` (e.g. '*1') or interface name — the `.id` is available from list_ipv6_dhcp_clients. Returns public details including status, assigned address and delegated prefix. Omits scripts and reconfiguration keys.
 
-| Parameter   | Required | Definition                                                         |
-| ----------- | -------- | ------------------------------------------------------------------ |
-| `client_id` | Yes      | RouterOS .id (e.g. '*1') or the interface name `{"type":"string"}` |
+| Parameter   | Required | Definition                                                                                                           |
+| ----------- | -------- | -------------------------------------------------------------------------------------------------------------------- |
+| `client_id` | Yes      | Stable .id such as *A or exact interface name. ID syntax always addresses the row. `{"type":"string","minLength":1}` |
 
 ## release_ipv6_dhcp_client
 
@@ -81,9 +81,9 @@ Fetches full detail for a single IPv6 DHCP client (`/ipv6 dhcp-client print deta
 
 Releases the current IPv6 DHCP address/prefix lease for a client (`/ipv6 dhcp-client release`) identified by `.id` or interface name — the `.id` is available from list_ipv6_dhcp_clients. Causes the client to stop using the assigned address or delegated prefix and notify the server. To immediately re-acquire a lease use renew_ipv6_dhcp_client instead.
 
-| Parameter   | Required | Definition          |
-| ----------- | -------- | ------------------- |
-| `client_id` | Yes      | `{"type":"string"}` |
+| Parameter   | Required | Definition                                                                                                           |
+| ----------- | -------- | -------------------------------------------------------------------------------------------------------------------- |
+| `client_id` | Yes      | Stable .id such as *A or exact interface name. ID syntax always addresses the row. `{"type":"string","minLength":1}` |
 
 ## renew_ipv6_dhcp_client
 
@@ -91,9 +91,9 @@ Releases the current IPv6 DHCP address/prefix lease for a client (`/ipv6 dhcp-cl
 
 Renews the IPv6 DHCP address/prefix lease for a client (`/ipv6 dhcp-client renew`) identified by `.id` or interface name — the `.id` is available from list_ipv6_dhcp_clients. Sends a DHCPv6 RENEW message to refresh the assignment without releasing it first. To give up the lease first use release_ipv6_dhcp_client.
 
-| Parameter   | Required | Definition          |
-| ----------- | -------- | ------------------- |
-| `client_id` | Yes      | `{"type":"string"}` |
+| Parameter   | Required | Definition                                                                                                           |
+| ----------- | -------- | -------------------------------------------------------------------------------------------------------------------- |
+| `client_id` | Yes      | Stable .id such as *A or exact interface name. ID syntax always addresses the row. `{"type":"string","minLength":1}` |
 
 ## remove_ipv6_dhcp_client
 
@@ -101,6 +101,6 @@ Renews the IPv6 DHCP address/prefix lease for a client (`/ipv6 dhcp-client renew
 
 Permanently deletes an IPv6 DHCP client entry (`/ipv6 dhcp-client remove`) identified by `.id` or interface name — the `.id` is available from list_ipv6_dhcp_clients. After removal the router will no longer request IPv6 address or prefix on that interface. Confirms existence before attempting removal and returns an error if the client is not found.
 
-| Parameter   | Required | Definition          |
-| ----------- | -------- | ------------------- |
-| `client_id` | Yes      | `{"type":"string"}` |
+| Parameter   | Required | Definition                                                                                                           |
+| ----------- | -------- | -------------------------------------------------------------------------------------------------------------------- |
+| `client_id` | Yes      | Stable .id such as *A or exact interface name. ID syntax always addresses the row. `{"type":"string","minLength":1}` |

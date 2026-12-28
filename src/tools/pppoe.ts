@@ -51,7 +51,12 @@ export const pppoeTools: ToolModule = [
       mrru: z.number().int().min(68).max(65535).optional(),
       keepalive_timeout: z.string().optional().describe("e.g. '10' or 'disabled'"),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z
+        .boolean()
+        .optional()
+        .describe(
+          "Pass false to enable explicitly. Omit for the RouterOS default (disabled on 7.25.3).",
+        ),
     },
     async handler(a, ctx) {
       ctx.info(`Creating PPPoE client: name=${a.name}, interface=${a.interface}`);
@@ -74,7 +79,7 @@ export const pppoeTools: ToolModule = [
         .opt("mrru", a.mrru)
         .opt("keepalive-timeout", a.keepalive_timeout)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
+        .bool("disabled", a.disabled)
         .build();
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to create PPPoE client: ${redactSecrets(result)}`;
@@ -253,7 +258,12 @@ export const pppoeTools: ToolModule = [
         .optional()
         .describe("Comma-separated methods: pap,chap,mschap1,mschap2"),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z
+        .boolean()
+        .optional()
+        .describe(
+          "Pass false to enable explicitly. Omit for the RouterOS default (disabled on 7.25.3).",
+        ),
     },
     async handler(a, ctx) {
       ctx.info(`Creating PPPoE server: service=${a.service_name}, interface=${a.interface}`);
@@ -273,7 +283,7 @@ export const pppoeTools: ToolModule = [
         .bool("one-session-per-host", a.one_session_per_host)
         .opt("authentication", a.authentication)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
+        .bool("disabled", a.disabled)
         .build();
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to create PPPoE server: ${result}`;

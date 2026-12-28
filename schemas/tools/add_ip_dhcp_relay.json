@@ -38,7 +38,7 @@
       "type": "string"
     },
     "disabled": {
-      "default": false,
+      "description": "Pass false to enable explicitly. Omit for the RouterOS default (disabled on 7.25.3).",
       "type": "boolean"
     }
   },

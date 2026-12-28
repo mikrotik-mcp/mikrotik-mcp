@@ -31,7 +31,12 @@ export const ipDhcpRelayTools: ToolModule = [
         .describe("Only relay packets older than this duration, e.g. '2s'"),
       add_relay_info: z.boolean().optional().describe("Insert DHCP Option 82 relay agent info"),
       relay_info_remote_id: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z
+        .boolean()
+        .optional()
+        .describe(
+          "Pass false to enable explicitly. Omit for the RouterOS default (disabled on 7.25.3).",
+        ),
     },
     async handler(a, ctx) {
       ctx.info(`Adding IPv4 DHCP relay: name=${a.name}`);
@@ -45,7 +50,7 @@ export const ipDhcpRelayTools: ToolModule = [
         .opt("delay-threshold", a.delay_threshold)
         .bool("add-relay-info", a.add_relay_info)
         .opt("relay-info-remote-id", a.relay_info_remote_id)
-        .flag("disabled", a.disabled)
+        .bool("disabled", a.disabled)
         .build();
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to add IPv4 DHCP relay: ${result}`;

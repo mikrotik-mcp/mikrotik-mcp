@@ -19,6 +19,74 @@ beforeEach(() => {
   command.mockReset().mockResolvedValue("1");
 });
 
+test.each([
+  ["create_pppoe_client", { name: "uplink", interface: "wan", user: "lab" }],
+  ["create_pppoe_server", { interface: "wan", service_name: "lab" }],
+  ["add_ip_dhcp_relay", { name: "relay", interface: "lan", dhcp_server: "192.0.2.1" }],
+] as const)(
+  "%s preserves the native default and both explicit disabled states",
+  async (name, args) => {
+    for (const state of [undefined, false, true]) {
+      command.mockClear();
+      await run(name, { ...args, disabled: state });
+      const write = command.mock.calls[0]?.[0];
+      if (state === undefined) expect(write).not.toContain("disabled=");
+      else expect(write).toContain(state ? "disabled=yes" : "disabled=no");
+    }
+  },
+);
+
+test.each(["prefix", "address,prefix", "prefix,address", undefined])(
+  "DHCPv6 rejects %s without a delegation pool before writing",
+  async (request) => {
+    expect(
+      await run("add_ipv6_dhcp_client", { interface: "wan", request, pool_name: " " }),
+    ).toMatch(/^Error: pool_name/);
+    expect(command).not.toHaveBeenCalled();
+  },
+);
+test("DHCPv6 creation uses the returned ID and projects public fields only", async () => {
+  command.mockResolvedValueOnce("*F\n").mockResolvedValueOnce("*F interface=wan");
+  expect(await run("add_ipv6_dhcp_client", { interface: "wan", pool_name: "isp-pd" })).toContain(
+    ".id=*F",
+  );
+  expect(command.mock.calls[0]?.[0]).toContain("request=prefix pool-name=isp-pd");
+  expect(command.mock.calls[1]?.[0]).toContain("show-ids proplist=");
+  expect(command.mock.calls[1]?.[0]).toContain("where .id=*F and interface=wan");
+  expect(command.mock.calls[1]?.[0]).not.toMatch(/script|reconfigure-key/);
+  command.mockClear();
+  command.mockResolvedValueOnce("");
+  expect(await run("add_ipv6_dhcp_client", { interface: "wan", request: "address" })).toContain(
+    "unverified",
+  );
+  expect(command).toHaveBeenCalledOnce();
+});
+test.each(["renew", "release", "remove"])(
+  "DHCPv6 %s only acts on a single, verified ID",
+  async (op) => {
+    const name = `${op}_ipv6_dhcp_client`;
+    command.mockResolvedValueOnce("*A;*B").mockResolvedValueOnce("*B");
+    expect(await run(name, { client_id: "uplink" })).toMatch(/^Error/);
+    expect(await run(name, { client_id: "*A" })).toMatch(/^Error/);
+    expect(command.mock.calls.map((c) => c[0])).toEqual([
+      ":put [/ipv6 dhcp-client find where interface=uplink]",
+      ":put [/ipv6 dhcp-client find where .id=*A]",
+    ]);
+    command.mockResolvedValueOnce("*A").mockResolvedValueOnce("");
+    if (op === "remove") command.mockResolvedValueOnce("0");
+    expect(await run(name, { client_id: "uplink" })).toContain("*A");
+    expect(command.mock.calls[3]?.[0]).toBe(`/ipv6 dhcp-client ${op} numbers=*A`);
+  },
+);
+test("DHCPv6 does not claim successful removal when verification fails", async () => {
+  command
+    .mockResolvedValueOnce("*A")
+    .mockResolvedValueOnce("")
+    .mockRejectedValueOnce(new Error("offline"));
+  expect(await run("remove_ipv6_dhcp_client", { client_id: "*A" })).toContain("unverified");
+  expect(command).toHaveBeenCalledTimes(3);
+});
+
 test("DHCP clients distinguish IPv4 classless routes from DHCPv6 information requests", async () => {
   await run("set_dhcp_client", {
     interface: "ether1",

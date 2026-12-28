@@ -4,7 +4,9 @@
   "type": "object",
   "properties": {
     "client_id": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1,
+      "description": "Stable .id such as *A or exact interface name. ID syntax always addresses the row."
     }
   },
   "required": ["client_id"]

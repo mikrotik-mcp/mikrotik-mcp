@@ -33,7 +33,8 @@
       "minLength": 1
     },
     "interface": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "request": {
       "default": "prefix",
@@ -41,7 +42,7 @@
       "enum": ["address", "prefix", "address,prefix", "prefix,address", "info"]
     },
     "pool_name": {
-      "description": "Name of the IPv6 pool to expose the delegated prefix as",
+      "description": "Required for prefix delegation. Use request=address or info to omit the pool.",
       "type": "string"
     },
     "pool_prefix_length": {
