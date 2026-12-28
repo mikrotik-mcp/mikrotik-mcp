@@ -367,6 +367,40 @@ test("backup info distinguishes missing metadata from a real file", async () => 
   await tool("list_files").handler({ name_filter: "usb1" }, ctx);
   expect(command.mock.lastCall?.[0]).toBe('/file print proplist=name,type,size where name~"usb1"');
 });
+test("exact file metadata distinguishes adjacent sizes, empty files and directories", async () => {
+  const rows = [
+    ["a", "file", "4096"],
+    ["b", "file", "4097"],
+    ["c", "file", "0"],
+    ["d", "directory", ""],
+  ];
+  command.mockResolvedValueOnce(
+    rows
+      .flat()
+      .map((v) => `${v.length}:${v},`)
+      .join("\n"),
+  );
+  const result = await tool("list_files").handler(
+    { name_filter: "a|b|c|d", size_bytes: true },
+    ctx,
+  );
+  expect(JSON.parse(result as string)).toEqual(
+    rows.map(([name, type], index) => ({
+      name,
+      type,
+      size_bytes: [4096, 4097, 0, null][index],
+    })),
+  );
+  expect(command.mock.lastCall?.[0]).toContain(
+    '/file print as-value proplist=name,type,size where name~"a|b|c|d"',
+  );
+  expect(command.mock.lastCall?.[0]).not.toContain("contents");
+  command.mockResolvedValueOnce("1:a,4:file,4:4KiB,");
+  expect(await tool("list_files").handler({ size_bytes: true }, ctx)).toMatchObject({
+    isError: true,
+  });
+});
+
 test("SFTP errors and an unverified upload are reported to the caller", async () => {
   const args = { filename: "fixture.rsc", content_base64: "YQ==" };
   for (const err of [new Error("offline"), "offline"]) {

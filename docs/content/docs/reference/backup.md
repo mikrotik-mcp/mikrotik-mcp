@@ -30,9 +30,10 @@ description: "Binary backups, text exports, file transfer and restore."
 
 List files and directories of any type on the router, including USB and container storage. Returns names, types and sizes without reading contents. Use backup_info for an exact filename and its timestamp.
 
-| Parameter     | Required | Definition                                                              |
-| ------------- | -------- | ----------------------------------------------------------------------- |
-| `name_filter` | No       | RouterOS name regex, e.g. home-socks5 `{"type":"string","minLength":1}` |
+| Parameter     | Required | Definition                                                                                  |
+| ------------- | -------- | ------------------------------------------------------------------------------------------- |
+| `name_filter` | No       | RouterOS name regex, e.g. home-socks5 `{"type":"string","minLength":1}`                     |
+| `size_bytes`  | No       | Return JSON with integer size_bytes, or null when no size is reported. `{"type":"boolean"}` |
 
 ## create_backup
 

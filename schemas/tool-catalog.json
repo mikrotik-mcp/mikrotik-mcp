@@ -71325,6 +71325,10 @@
             "description": "RouterOS name regex, e.g. home-socks5",
             "type": "string",
             "minLength": 1
+          },
+          "size_bytes": {
+            "description": "Return JSON with integer size_bytes, or null when no size is reported.",
+            "type": "boolean"
           }
         }
       }

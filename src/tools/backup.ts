@@ -5,6 +5,7 @@
  * importing scripts, and moving files on and off the device filesystem.
  */
 import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
+import { projectedRecords } from "./_projected-rows";
 import { z } from "zod";
 import { dataPath, reservedFile } from "../core/schema";
 import { exportFilters } from "./_export-options";
@@ -269,13 +270,31 @@ export const backupTools: ToolModule = [
       "Returns names, types and sizes without reading contents. Use backup_info for an exact filename and its timestamp.",
     inputSchema: {
       name_filter: z.string().min(1).optional().describe("RouterOS name regex, e.g. home-socks5"),
+      size_bytes: z
+        .boolean()
+        .optional()
+        .describe("Return JSON with integer size_bytes, or null when no size is reported."),
     },
     async handler(a, ctx) {
       const legacy = await isRouterOS6(ctx);
-      const cmd = legacy
-        ? new Cmd("/file print as-value")
-        : new Cmd("/file print").set("proplist", "name,type,size");
+      const cmd = new Cmd(legacy || a.size_bytes ? "/file print as-value" : "/file print");
+      if (!legacy) cmd.set("proplist", "name,type,size");
       if (a.name_filter) cmd.raw(`where name~${quoted(a.name_filter)}`);
+      if (a.size_bytes) {
+        const rows = await projectedRecords(cmd, ["name", "type", "size"], ctx);
+        if (
+          !rows ||
+          rows.some(({ size }) => !/^\d*$/.test(size) || !Number.isSafeInteger(Number(size)))
+        )
+          return { text: "Unable to read exact file sizes.", isError: true };
+        return JSON.stringify(
+          rows.map(({ name, type, size }) => ({
+            name,
+            type,
+            size_bytes: size === "" ? null : Number(size),
+          })),
+        );
+      }
       const result = await executeMikrotikCommand(
         legacy ? legacyPrint(cmd.build(), "name,type,size") : cmd.build(),
         ctx,
