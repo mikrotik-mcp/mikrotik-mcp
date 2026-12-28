@@ -67,7 +67,7 @@ export async function prepareSelectorChange(
   }
   return {
     base: new Cmd(`${path} set`).set("numbers", id).build(),
-    async write(command: string) {
+    async write(command: string, verify?: (id: string) => Promise<boolean>) {
       try {
         const raw = await executeMikrotikCommand(command, ctx);
         if (looksLikeError(raw)) return "Error: RouterOS rejected the row update.";
@@ -75,12 +75,51 @@ export async function prepareSelectorChange(
           .set(".id", id)
           .raw("and")
           .set(field, target);
-        if ((await executeMikrotikCommand(saved.build(), ctx)).trim() === "1")
+        if ((await executeMikrotikCommand(saved.build(), ctx)).trim() === "1") {
+          if (verify)
+            return (await verify(id))
+              ? `Event scripts verified on ${id}. Review any other settings separately.`
+              : "Error: Event scripts unconfirmed. Verify state before retrying.";
           return `${field === "name" ? "Name" : field === "slot" ? "Slot" : "Interface"} verified on ${id}. Review any other settings separately.`;
+        }
       } catch {
         // A failed readback does not mean the update failed.
       }
       return "Error: Change unconfirmed. Refresh the table before retrying.";
+    },
+  };
+}
+
+// Dedicated editors accept existing inline scripts too. Never fetch the previous source.
+export async function prepareEventChange(
+  ctx: ToolContext,
+  path: "/interface vrrp" | "/ppp profile" | "/ip dhcp-client",
+  current: string,
+  target: string | undefined,
+  scripts: Record<string, string | undefined>,
+  unset?: string[],
+) {
+  const hasScript = Object.values(scripts).some((value) => value !== undefined);
+  if (unset?.some((key) => Object.hasOwn(scripts, key.replaceAll("_", "-"))))
+    return "Error: Clear an event script with an empty string instead of unset.";
+  if (!hasScript && (path !== "/ip dhcp-client" || target === undefined)) return;
+  if (target !== undefined && !target.trim()) return "Error: Supply a nonempty destination.";
+  const row = await prepareSelectorChange(
+    path,
+    path === "/ip dhcp-client" ? "interface" : "name",
+    current,
+    target ?? current,
+    ctx,
+    unset,
+  );
+  if (!row || typeof row === "string" || !hasScript) return row;
+  return {
+    base: row.base,
+    write(command: string) {
+      const cmd = new Cmd(command);
+      for (const [field, value] of Object.entries(scripts))
+        if (value !== undefined) cmd.set(field, value);
+      return row.write(cmd.build(), (id) => eventScriptsMatch(ctx, path, id, scripts));
     },
   };
 }
@@ -185,7 +224,15 @@ export async function eventScriptError(
   }
 }
 
-// These fields hold command text. Resolve the reviewed name with permission checks at each event.
+const dhcpHooks = {
+  "/ip dhcp-server": "lease-script",
+  "/ip dhcp-client": "script",
+  "/ipv6 dhcp-server": "binding-script",
+  "/ipv6 dhcp-client": "script",
+  "/ip dhcp-server alert": "on-alert",
+} as const;
+
+// DHCP supports saved script names directly. MQTT and HotSpot require command text.
 export async function prepareRowScripts(
   ctx: ToolContext,
   menu: string,
@@ -193,6 +240,30 @@ export async function prepareRowScripts(
   confirmed?: boolean,
   id?: string,
 ) {
+  if (
+    id &&
+    (menu === "/ip/dhcp-server" || menu === "/ipv6/dhcp-server" || menu === "/ipv6/dhcp-client")
+  ) {
+    const path =
+      menu === "/ip/dhcp-server"
+        ? "/ip dhcp-server"
+        : menu === "/ipv6/dhcp-server"
+          ? "/ipv6 dhcp-server"
+          : "/ipv6 dhcp-client";
+    const field = dhcpHooks[path];
+    const value = changes[field];
+    if (value === undefined) return;
+    if (typeof value !== "string" || (value !== "" && !eventScriptName.safeParse(value).success))
+      return `Error: Use a saved script name or an empty string for ${field}.`;
+    if (value) {
+      const error = await eventScriptError(ctx, [value], confirmed);
+      if (error) return error;
+    }
+    return async (target: string) => {
+      if (!(await eventScriptsMatch(ctx, path, target, { [field]: value })))
+        return "Error: DHCP script unconfirmed. Verify the row before retrying.";
+    };
+  }
   if (menu !== "/iot/mqtt/subscriptions" && menu !== "/ip/hotspot/user/profile") return;
   const mqtt = menu === "/iot/mqtt/subscriptions";
   const path = mqtt ? "/iot mqtt subscriptions" : "/ip hotspot user profile";
@@ -242,14 +313,6 @@ export async function prepareRowScripts(
       return "Error: Event scripts unconfirmed. Verify the row before retrying.";
   };
 }
-
-const dhcpHooks = {
-  "/ip dhcp-server": "lease-script",
-  "/ip dhcp-client": "script",
-  "/ipv6 dhcp-server": "binding-script",
-  "/ipv6 dhcp-client": "script",
-  "/ip dhcp-server alert": "on-alert",
-} as const;
 
 export async function copyDhcpRow(
   path: keyof typeof dhcpHooks,
@@ -352,6 +415,8 @@ export async function eventScriptsMatch(
     | "/tool traffic-monitor"
     | "/iot mqtt subscriptions"
     | "/ip hotspot user profile"
+    | "/interface vrrp"
+    | "/ppp profile"
     | keyof typeof dhcpHooks,
   id: string,
   expected: Partial<
@@ -361,6 +426,11 @@ export async function eventScriptsMatch(
       | "down-script"
       | "test-script"
       | "on-event"
+      | "on-master"
+      | "on-backup"
+      | "on-fail"
+      | "on-up"
+      | "on-down"
       | "on-message"
       | "on-login"
       | "on-logout",

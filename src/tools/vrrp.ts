@@ -1,6 +1,7 @@
 /** VRRP High Availability — `/interface vrrp`. */
 import { cliOptions } from "./_cli-options";
 import { z } from "zod";
+import { prepareEventChange } from "./_checked-write";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
@@ -144,7 +145,7 @@ export const vrrpTools: ToolModule = [
     annotations: WRITE_IDEMPOTENT,
     description:
       "Updates an existing VRRP interface (`/interface vrrp set [find name=...]`) — priority, " +
-      "preemption, scripts, conntrack sync, or disabled state. Supports `unset`.",
+      "preemption, scripts, conntrack sync, or disabled state. Supports `unset`. Use an empty string to clear an event script. Script updates verify the selected ID without returning script text.",
     inputSchema: {
       ...vrrpOptions.schema,
       name: z.string().describe("Current VRRP interface name"),
@@ -175,7 +176,16 @@ export const vrrpTools: ToolModule = [
       if (a.group_authority !== undefined && a.group_master !== undefined)
         return "Error: Supply group_authority or its legacy alias, not both.";
       ctx.info(`Updating VRRP interface: name=${a.name}`);
-      const base = `/interface vrrp set [find name=${quoted(a.name)}]`;
+      const events = await prepareEventChange(
+        ctx,
+        "/interface vrrp",
+        a.name,
+        a.new_name,
+        { "on-master": a.on_master, "on-backup": a.on_backup, "on-fail": a.on_fail },
+        a.unset,
+      );
+      if (typeof events === "string") return events;
+      const base = events?.base ?? `/interface vrrp set [find name=${quoted(a.name)}]`;
       const builder = new Cmd(base)
         .opt("name", a.new_name)
         .opt("interface", a.interface)
@@ -190,12 +200,10 @@ export const vrrpTools: ToolModule = [
         .bool("sync-connection-tracking", a.sync_connection_tracking)
         .opt("group-authority", a.group_authority)
         .opt("group-master", a.group_master)
-        .opt("on-master", a.on_master)
-        .opt("on-backup", a.on_backup)
-        .opt("on-fail", a.on_fail)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled);
       const cmd = vrrpOptions.append(builder, a).unset(a.unset).build();
+      if (events) return events.write(cmd);
       if (cmd === base) return "No updates specified.";
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to update VRRP interface: ${result}`;

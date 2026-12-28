@@ -59,7 +59,7 @@ Lists configured VRRP HA interfaces (`/interface vrrp print detail`) with master
 
 **Update VRRP Interface** · Risk: **write-idempotent**
 
-Updates an existing VRRP interface (`/interface vrrp set [find name=...]`) — priority, preemption, scripts, conntrack sync, or disabled state. Supports `unset`.
+Updates an existing VRRP interface (`/interface vrrp set [find name=...]`) — priority, preemption, scripts, conntrack sync, or disabled state. Supports `unset`. Use an empty string to clear an event script. Script updates verify the selected ID without returning script text.
 
 | Parameter                  | Required | Definition                                                                                                                                                                                                                                                   |
 | -------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

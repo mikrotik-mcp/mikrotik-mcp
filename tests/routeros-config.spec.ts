@@ -284,7 +284,7 @@ test("editor discovery only offers permitted properties and a confirmed noninter
     ["/interface/wifi", "security.passphrase"],
     ["/interface/dot1x/client", "password"],
     ["/disk", "encryption-key"],
-    ["/ip/dhcp-client", "script"],
+    ["/ip/dhcp-client", "reconfigure-key"],
     ["/container", "env"],
     ["/container/envs", "value"],
     ["/ip/hotspot/user", "otp-secret"],

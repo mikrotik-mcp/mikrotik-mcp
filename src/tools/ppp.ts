@@ -4,6 +4,7 @@ import { readScriptField } from "./_script-source";
 import { resolveSingleRowId, rowId } from "./_row-operation";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { z } from "zod";
+import { prepareEventChange } from "./_checked-write";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -212,7 +213,7 @@ export const pppTools: ToolModule = [
       "Modifies an existing PPP profile's settings (`/ppp profile set [find name=...]`). " +
       "Targets the profile by its current name; supply `new_name` to rename it. Any combination of fields can be updated — local/remote address, DNS, rate-limit (e.g. '10M/10M'), encryption, TCP-MSS, bridge, only-one. " +
       "For updating VPN user credentials use update_ppp_secret instead. " +
-      "Returns the profile's updated detail after the change.",
+      "Use an empty string to clear on_up or on_down. Script changes verify the row by ID without returning script text. Other changes return updated details.",
     inputSchema: {
       use_upnp: z.enum(["default", "no", "yes"]).optional(),
 
@@ -264,7 +265,16 @@ export const pppTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Updating PPP profile: name=${a.name}`);
-      const cmd = new Cmd(`/ppp profile set [find name=${quoted(a.name)}]`)
+      const events = await prepareEventChange(
+        ctx,
+        "/ppp profile",
+        a.name,
+        a.new_name,
+        { "on-up": a.on_up, "on-down": a.on_down },
+        a.unset,
+      );
+      if (typeof events === "string") return events;
+      const cmd = new Cmd(events?.base ?? `/ppp profile set [find name=${quoted(a.name)}]`)
         .opt("name", a.new_name)
         .opt("local-address", a.local_address)
         .opt("remote-address", a.remote_address)
@@ -304,12 +314,11 @@ export const pppTools: ToolModule = [
         .opt("bridge-path-cost", a.bridge_path_cost)
         .opt("bridge-port-priority", a.bridge_port_priority)
         .opt("dhcpv6-pd-pool", a.dhcpv6_pd_pool)
-        .opt("on-up", a.on_up)
-        .opt("on-down", a.on_down)
         .opt("comment", a.comment)
         .unset(a.unset)
         .build();
 
+      if (events) return events.write(cmd);
       if (!/[=!]/.test(cmd.slice(cmd.indexOf("]")))) return "No updates specified.";
 
       const result = await executeMikrotikCommand(cmd, ctx);

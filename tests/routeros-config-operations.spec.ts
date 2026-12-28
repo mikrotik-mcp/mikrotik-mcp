@@ -1794,6 +1794,117 @@ test("HotSpot profile copies clear only omitted scripts and check both fields", 
   expect(command.mock.calls[4][0]).toContain("number=*C value-name=on-logout");
 });
 
+test.each([
+  ["/ip/dhcp-client", "set_dhcp_client", "script"],
+  ["/interface/vrrp", "update_vrrp_interface", "on-master"],
+  ["/interface/vrrp", "update_vrrp_interface", "on-backup"],
+  ["/interface/vrrp", "update_vrrp_interface", "on-fail"],
+  ["/ppp/profile", "update_ppp_profile", "on-up"],
+  ["/ppp/profile", "update_ppp_profile", "on-down"],
+])(
+  "%s edits and clears %s event %s on one verified ID without returning script text",
+  async (menu, tool, field) => {
+    const selector = tool === "set_dhcp_client" ? "interface" : "name";
+    const key = field.replaceAll("-", "_");
+    const patch = (value: string) => run(tool, { [selector]: "lab", [key]: value });
+    for (const operation of ["edit", "set"]) {
+      const info = JSON.parse(
+        (await run("describe_routeros_fields", { menu, operation, field })) as string,
+      );
+      expect(info.fields[0]).toMatchObject({ name: field, input_key: key });
+    }
+    for (const id of ["", "*A;*B"]) {
+      command.mockResolvedValueOnce(id);
+      expect(await patch("audit")).toContain("exactly one");
+    }
+    expect(command.mock.calls.every(([line]) => line.includes(" find where "))).toBe(true);
+    for (const value of ["audit", ""]) {
+      command
+        .mockClear()
+        .mockResolvedValueOnce("*F")
+        .mockResolvedValueOnce("")
+        .mockResolvedValueOnce("1")
+        .mockResolvedValueOnce("true");
+      const result = await patch(value);
+      expect(result).toContain("verified on *F");
+      expect(command.mock.calls[1][0]).toContain(`set numbers=*F ${field}=${value || '""'}`);
+      expect(command.mock.calls[2][0]).toContain(`.id=*F and ${selector}=lab`);
+      expect(command.mock.calls[3][0]).toContain(`get number=*F value-name=${field}`);
+      expect(command.mock.calls.some(([line]) => line.includes("print detail"))).toBe(false);
+    }
+    command
+      .mockClear()
+      .mockResolvedValueOnce("*A")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("false");
+    const failure = await patch(':local text "private"\n:put $text');
+    expect(failure).toContain("unconfirmed");
+    expect(failure).not.toContain("private");
+    for (const [cmd] of command.mock.calls) {
+      expect(cmd).not.toContain("\n");
+      expect(redactSecrets(cmd)).not.toContain("private");
+    }
+    const input = { name: tool, arguments: { [key]: "private" } };
+    expect(JSON.stringify(auditArguments("invoke_tool", input, false))).not.toContain("private");
+  },
+);
+
+test("VRRP combines rename and event changes on one ID and refuses conflicting unset", async () => {
+  const tool = "update_vrrp_interface";
+  const input = { name: "old", new_name: "new", on_backup: "", on_master: "notify" };
+  expect(await run(tool, { ...input, unset: ["on_backup"] })).toContain("empty string");
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("*9")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("true");
+  expect(await run(tool, input)).toContain("verified on *9");
+  expect(command.mock.calls[2][0]).toContain('numbers=*9 name=new on-master=notify on-backup=""');
+  expect(command.mock.calls[3][0]).toContain(".id=*9 and name=new");
+  expect(command.mock.calls[4][0]).toContain("value-name=on-backup");
+});
+
+test.each([
+  ["/ip/dhcp-server", "lease-script"],
+  ["/ipv6/dhcp-server", "binding-script"],
+  ["/ipv6/dhcp-client", "script"],
+])("%s edits %s using reviewed saved scripts and can clear it", async (menu, field) => {
+  const edit = (value: unknown, confirm_scripts?: boolean) =>
+    run("edit_routeros_item", {
+      menu,
+      confirm_scripts,
+      id: "*A",
+      confirm_target: `${menu} *A`,
+      properties: { [field]: value },
+    });
+  for (const value of [true, 42, ":log info test", "a;quit"])
+    expect(await edit(value, true)).toMatch(/^Error:/);
+  expect(await edit("audit")).toContain("confirm_scripts");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("");
+  expect(await edit("audit", true)).toContain("single saved script");
+  expect(command.mock.calls[0][0]).toContain("name=audit and dont-require-permissions=no");
+  command
+    .mockClear()
+    .mockResolvedValueOnce("*C")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("true");
+  expect(await edit("audit", true)).toContain("verified");
+  expect(command.mock.calls[2][0]).toContain(`numbers=*A ${field}=audit`);
+  expect(command.mock.calls[3][0]).toContain(`get number=*A value-name=${field}`);
+  command
+    .mockClear()
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("false");
+  expect(await edit("")).toContain("unconfirmed");
+  expect(command.mock.calls[1][0]).toContain(`numbers=*A ${field}=""`);
+});
+
 test("MQTT subscription copies clear inherited scripts and reject duplicate targets", async () => {
   const menu = "/iot/mqtt/subscriptions";
   const args = {

@@ -14,7 +14,7 @@
 import type { ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 import { redactContainerInput, redactContainerText } from "../utils/container-redaction";
 import { compactJsonOutput } from "../utils/toon";
-import { redactSecrets } from "../utils/redact-secrets";
+import { isEventScriptField, redactSecrets } from "../utils/redact-secrets";
 
 /** A bounded diagnostic message, not a complete device-command transcript. */
 export interface ToolCallLog {
@@ -113,6 +113,7 @@ function redactValue(value: unknown, broad: boolean): unknown {
       const sensitive =
         (k === "write" && typeof v === "string") ||
         k === "cmr_actions" ||
+        isEventScriptField(k) ||
         /^action\.http-(?:url|headers|body)$/i.test(k) ||
         CREDENTIAL_KEY.test(k) ||
         (broad && /pass/i.test(k));

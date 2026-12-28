@@ -92,7 +92,7 @@ Fetches full detail for a single named PPP profile (`/ppp profile print detail w
 
 **Update PPP Profile** · Risk: **write-idempotent**
 
-Modifies an existing PPP profile's settings (`/ppp profile set [find name=...]`). Targets the profile by its current name; supply `new_name` to rename it. Any combination of fields can be updated — local/remote address, DNS, rate-limit (e.g. '10M/10M'), encryption, TCP-MSS, bridge, only-one. For updating VPN user credentials use update_ppp_secret instead. Returns the profile's updated detail after the change.
+Modifies an existing PPP profile's settings (`/ppp profile set [find name=...]`). Targets the profile by its current name; supply `new_name` to rename it. Any combination of fields can be updated — local/remote address, DNS, rate-limit (e.g. '10M/10M'), encryption, TCP-MSS, bridge, only-one. For updating VPN user credentials use update_ppp_secret instead. Use an empty string to clear on_up or on_down. Script changes verify the row by ID without returning script text. Other changes return updated details.
 
 | Parameter                  | Required | Definition                                                                                                                                                                                                                                                   |
 | -------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

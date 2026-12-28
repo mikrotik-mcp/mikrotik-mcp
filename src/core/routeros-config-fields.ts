@@ -897,7 +897,7 @@ export const rowSetFields: FieldMap = {
   },
   "/ip/dhcp-server": {
     values:
-      "add-dns-entries-suffix address-lists address-pool authoritative bootp-lease-time bootp-support client-mac-limit comment delay-threshold dhcp-option-set dynamic-lease-identifiers insert-queue-before interface lease-time name parent-queue relay server-address use-radius",
+      "add-dns-entries-suffix address-lists address-pool authoritative bootp-lease-time bootp-support client-mac-limit comment delay-threshold dhcp-option-set dynamic-lease-identifiers insert-queue-before interface lease-time lease-script name parent-queue relay server-address use-radius",
     switches:
       "add-arp add-dns-entries allow-dual-stack-queue always-broadcast conflict-detection disabled ipv6-only-preferred support-broadband-tr101 use-framed-as-classless use-reconfigure",
   },
@@ -1056,7 +1056,7 @@ export const rowSetFields: FieldMap = {
   "/ipv6/dhcp-client": {
     unset: "custom-iana-id custom-iapd-id pool-prefix-length",
     values:
-      "check-gateway comment custom-duid custom-iana-id custom-iapd-id default-route-distance default-route-tables dhcp-options interface pool-name pool-prefix-length prefix-address-lists prefix-hint request",
+      "check-gateway comment custom-duid custom-iana-id custom-iapd-id default-route-distance default-route-tables dhcp-options interface pool-name pool-prefix-length prefix-address-lists prefix-hint request script",
     switches:
       "accept-prefix-without-address add-default-route allow-reconfigure disabled rapid-commit use-interface-duid use-peer-dns validate-server-duid",
   },
@@ -1073,7 +1073,7 @@ export const rowSetFields: FieldMap = {
   },
   "/ipv6/dhcp-server": {
     values:
-      "add-dns-entries-suffix address-lists address-pool comment dhcp-option insert-queue-before interface lease-time name parent-queue preference prefix-pool route-distance use-radius",
+      "add-dns-entries-suffix address-lists address-pool binding-script comment dhcp-option insert-queue-before interface lease-time name parent-queue preference prefix-pool route-distance use-radius",
     switches:
       "add-dns-entries allow-dual-stack-queue disabled dns-none ignore-ia-na-bindings rapid-commit use-reconfigure",
   },
@@ -2060,7 +2060,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
     setOnly: "disabled password",
     selector: "name",
     values:
-      "group-master arp arp-timeout authentication comment connection-tracking-mode connection-tracking-port group-authority interface interval name preemption-mode priority remote-address sync-connection-tracking v3-checksum-as-v2 v3-protocol version vrid",
+      "group-master arp arp-timeout authentication comment connection-tracking-mode connection-tracking-port group-authority interface interval name on-backup on-fail on-master preemption-mode priority remote-address sync-connection-tracking v3-checksum-as-v2 v3-protocol version vrid",
   },
   "/interface/vxlan": {
     setOnly: "disabled",
@@ -2101,7 +2101,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
     setOnly: "disabled",
     selector: "interface",
     values:
-      "interface add-default-route allow-reconfigure check-gateway comment default-route-distance default-route-tables dhcp-options dscp name use-broadcast use-peer-dns use-peer-ntp vlan-priority",
+      "interface add-default-route allow-reconfigure check-gateway comment default-route-distance default-route-tables dhcp-options dscp name script use-broadcast use-peer-dns use-peer-ntp vlan-priority",
   },
   "/ip/dhcp-server/lease": {
     aliases: { server: "new_server" },
@@ -2187,7 +2187,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
   },
   "/ppp/profile": {
     selector: "name",
-    values: `${dedicatedUnset["/ppp/profile"]} address-list bridge-learning change-tcp-mss comment dhcpv6-pd-pool name only-one remote-ipv6-prefix-pool use-compression use-encryption use-ipv6 use-mpls use-upnp`,
+    values: `${dedicatedUnset["/ppp/profile"]} address-list bridge-learning change-tcp-mss comment dhcpv6-pd-pool name only-one on-down on-up remote-ipv6-prefix-pool use-compression use-encryption use-ipv6 use-mpls use-upnp`,
   },
   "/ppp/secret": {
     setOnly: "disabled password",

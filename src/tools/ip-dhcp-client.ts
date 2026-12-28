@@ -2,7 +2,7 @@
 import { isRouterOS725OrLater } from "../core/routeros-v6";
 import { z } from "zod";
 import { addSelectors, addWithDetails } from "./_create-rule";
-import { copyDhcpRow, prepareSelectorChange, replacementInterface } from "./_checked-write";
+import { copyDhcpRow, prepareEventChange, replacementInterface } from "./_checked-write";
 import { routeDistance } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -141,7 +141,7 @@ export const ipDhcpClientTools: ToolModule = [
     description:
       "Updates the DHCP client on an interface (`/ip dhcp-client set [find interface=...]`) — toggle " +
       "`add_default_route`, `use_peer_dns`, `use_peer_ntp`, or `disabled`. No-ops if nothing is " +
-      "supplied. Use new_interface to move a static client and verify its stable ID.",
+      "supplied. Use new_interface to move a static client and verify its stable ID. Use an empty string to clear script. Script changes verify the selected ID and script without returning its text.",
     inputSchema: {
       new_interface: replacementInterface,
       name: z.string().trim().min(1).optional(),
@@ -180,13 +180,9 @@ export const ipDhcpClientTools: ToolModule = [
       )
         return "Error: Use dhcp_options with configured DHCP options 12 and 61 instead of host_name or client_id.";
       ctx.info(`Updating DHCP client on ${a.interface}`);
-      const move = await prepareSelectorChange(
-        "/ip dhcp-client",
-        "interface",
-        a.interface,
-        a.new_interface,
-        ctx,
-      );
+      const move = await prepareEventChange(ctx, "/ip dhcp-client", a.interface, a.new_interface, {
+        script: a.script,
+      });
       if (typeof move === "string") return move;
       const base = move?.base ?? `/ip dhcp-client set [find interface=${quoted(a.interface)}]`;
       const cmd = new Cmd(base)
@@ -204,7 +200,6 @@ export const ipDhcpClientTools: ToolModule = [
         .opt("dhcp-options", a.dhcp_options)
         .opt("client-id", a.client_id)
         .opt("host-name", a.host_name)
-        .opt("script", a.script)
         .opt("default-route-tables", a.default_route_tables)
         .opt("check-gateway", a.check_gateway)
         .opt("use-broadcast", a.use_broadcast)
@@ -214,8 +209,8 @@ export const ipDhcpClientTools: ToolModule = [
         .opt("comment", a.comment)
         .bool("disabled", a.disabled)
         .build();
-      if (cmd === base) return "No updates specified.";
       if (move) return move.write(cmd);
+      if (cmd === base) return "No updates specified.";
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to update DHCP client: ${result}`;
       const details = await executeMikrotikCommand(

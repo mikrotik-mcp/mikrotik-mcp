@@ -64,7 +64,7 @@ Adds an IPv4 DHCP client on an interface (`/ip dhcp-client add`) so it obtains a
 
 **Update DHCP Client** · Risk: **write-idempotent**
 
-Updates the DHCP client on an interface (`/ip dhcp-client set [find interface=...]`) — toggle `add_default_route`, `use_peer_dns`, `use_peer_ntp`, or `disabled`. No-ops if nothing is supplied. Use new_interface to move a static client and verify its stable ID.
+Updates the DHCP client on an interface (`/ip dhcp-client set [find interface=...]`) — toggle `add_default_route`, `use_peer_dns`, `use_peer_ntp`, or `disabled`. No-ops if nothing is supplied. Use new_interface to move a static client and verify its stable ID. Use an empty string to clear script. Script changes verify the selected ID and script without returning its text.
 
 | Parameter                | Required | Definition                                                                                                                                                                                     |
 | ------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

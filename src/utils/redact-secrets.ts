@@ -13,6 +13,28 @@
  * `shared-secret` is handled by its own alternative rather than being
  * half-masked.
  */
+const eventFields = [
+  "script",
+  "lease-script",
+  "binding-script",
+  "on-master",
+  "on-backup",
+  "on-fail",
+  "on-up",
+  "on-down",
+  "up-script",
+  "down-script",
+  "test-script",
+  "on-alert",
+  "on-event",
+  "on-message",
+  "on-login",
+  "on-logout",
+];
+export function isEventScriptField(key: string) {
+  return eventFields.includes(key.replaceAll("_", "-").toLowerCase());
+}
+
 const SENSITIVE_KEYS = [
   "write",
   "data-hex",
@@ -42,10 +64,7 @@ const SENSITIVE_KEYS = [
   "preshared-key",
   "connection-request-password",
   "tcp-md5-key",
-  "up-script",
-  "down-script",
-  "test-script",
-  "on-alert",
+  ...eventFields,
   "will-message",
   "secret",
   "secrets",
@@ -98,6 +117,12 @@ const REDACT_RE = new RegExp(
 );
 
 export function redactSecrets(text: string): string {
+  // eventScriptsMatch compares against a literal after get, without a field=value assignment.
+  if (
+    text.includes("[:tostr [") &&
+    eventFields.some((key) => text.includes(`value-name=${key}]]=`))
+  )
+    return "[event script check omitted]";
   if (text.includes("/cmr alert ") && text.includes("action.http-"))
     return "/cmr alert [webhook omitted]";
   if (text.includes("/app get [") && text.includes(" environment]]"))
