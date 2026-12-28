@@ -348,6 +348,7 @@ function fixture(name: string) {
     delete input.comment;
     input.forwarding_override = "ether2";
   }
+  if (name === "set_disk") delete input.new_slot; // Slot changes are submitted separately.
   if (name === "update_ipv6_tunnel") input.type = "eoipv6";
   if (name === "import_certificate") input.file_name = "lab.crt";
   if (name === "inspect_lte_modem") input.metric = "signal";

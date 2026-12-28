@@ -13,6 +13,8 @@ import { isRouterOS725OrLater } from "../core/routeros-v6";
 import { z } from "zod";
 import { portNumber } from "../core/schema";
 import { addSelectors } from "./_create-rule";
+import { prepareSelectorChange } from "./_checked-write";
+import { rowId } from "./_row-operation";
 import { cliOptions } from "./_cli-options";
 import { executeMikrotikCommand, withDeviceSftp } from "../core/connector";
 import { resolveDeviceName } from "../core/runtime";
@@ -182,6 +184,17 @@ const sharing = cliOptions({
   "nvme-tcp-server-nqn": diskName,
   "nvme-tcp-server-allow-host-name": diskName,
 });
+// CHR accepts some server options but drops them while exports are off.
+function matchSharing(check: Cmd, values: z.infer<z.ZodObject<typeof sharing.schema>>) {
+  for (const [field, key] of sharing.names) {
+    const value = values[field as keyof typeof sharing.schema];
+    if (value === undefined || key.endsWith("-password")) continue;
+    check.raw("and");
+    if (typeof value === "boolean") check.bool(key, value);
+    else check.set(key, value);
+  }
+  return check;
+}
 const legacyDiskFields = new Set([
   "rsync-target",
   "rsync-export",
@@ -419,9 +432,22 @@ export const diskTools: ToolModule = [
     inputSchema: {
       ...storage.schema,
       slot: diskName.describe("Disk slot to modify"),
+      new_slot: diskSlot
+        .optional()
+        .describe(
+          "Rename an unmounted disk outside RAID and swap. Send separately. Check parent references, scripts and services first.",
+        ),
       label: z.string().optional().describe("Legacy label, unavailable in RouterOS 7.25 and later"),
     },
     async handler(a, ctx) {
+      if (a.new_slot !== undefined) {
+        if (a.label !== undefined || storage.supplied(a))
+          return "Error: Rename the disk separately from other changes.";
+        const rename = await prepareSelectorChange("/disk", "slot", a.slot, a.new_slot, ctx);
+        if (!rename || typeof rename === "string")
+          return rename ?? "Error: Expected a replacement disk slot.";
+        return rename.write(new Cmd(rename.base).set("slot", a.new_slot).build());
+      }
       if (a.label !== undefined && (await isRouterOS725OrLater(ctx)))
         return "Error: Disk labels cannot be modified with disk set.";
       ctx.info(`Setting disk properties: slot=${a.slot}`);
@@ -438,10 +464,11 @@ export const diskTools: ToolModule = [
       const result = await diskWrite(cmd, ctx);
       if (commandUnsupported(result)) return NOT_AVAILABLE;
       if (looksLikeError(result)) return `Failed to update disk: ${redactSecrets(result)}`;
-      const detail = await executeMikrotikCommand(
-        `/disk print detail where slot=${quoted(a.slot)}`,
-        ctx,
-      );
+      const sensitive =
+        a.encryption_key || a.nvme_tcp_password || a.smb_password || a.sshfs_password;
+      const detail = sensitive
+        ? "Credentials were not read back."
+        : await executeMikrotikCommand(`/disk print detail where slot=${quoted(a.slot)}`, ctx);
       if (a.mount_filesystem !== undefined) {
         const state = await executeMikrotikCommand(
           `:put [/disk get [find ${selector}] mount-filesystem]`,
@@ -479,25 +506,36 @@ export const diskTools: ToolModule = [
       )
         return "Error: Use /ip/smb/shares to specify the share name and valid users.";
       ctx.info(`Configuring disk sharing: slot=${a.slot}`);
-      const selector = `slot=${quoted(a.slot)}`;
-      const stem = `/disk set [find ${selector}]`;
-      const builder = new Cmd(stem)
+      if (!sharing.supplied(a) && !a.smb_share_name && !a.smb_users)
+        return "No sharing settings specified.";
+      const find = new Cmd("/disk find where").set("slot", a.slot);
+      const raw = await executeMikrotikCommand(
+        new Cmd(":put").raw(`[${find.build()}]`).build(),
+        ctx,
+      );
+      if (commandUnsupported(raw)) return NOT_AVAILABLE;
+      const id = rowId.safeParse(raw.trim());
+      if (!id.success) return "Error: Expected one exact disk slot. No changes made.";
+      const builder = new Cmd("/disk set")
+        .set("numbers", id.data)
         .opt("smb-share-name", a.smb_share_name)
         .opt("smb-users", a.smb_users);
-      const cmd = sharing.append(builder, a).build();
-      if (cmd === stem) return "No sharing settings specified.";
-      const count = await executeMikrotikCommand(`/disk print count-only where ${selector}`, ctx);
-      if (commandUnsupported(count)) return NOT_AVAILABLE;
-      if (count.trim() !== "1") return "Error: Expected one exact disk slot. No changes made.";
-      const result = await diskWrite(cmd, ctx);
+      const result = await diskWrite(sharing.append(builder, a).build(), ctx);
       if (commandUnsupported(result)) return NOT_AVAILABLE;
       if (looksLikeError(result))
         return `Failed to configure disk sharing: ${redactSecrets(result)}`;
-      const detail = await executeMikrotikCommand(
-        `/disk print detail where slot=${quoted(a.slot)}`,
-        ctx,
+      const check = new Cmd("/disk print count-only where")
+        .set(".id", id.data)
+        .raw("and")
+        .set("slot", a.slot);
+      if (a.smb_share_name) check.raw("and").set("smb-share-name", a.smb_share_name);
+      if (a.smb_users) check.raw("and").set("smb-users", a.smb_users);
+      const count = await executeMikrotikCommand(matchSharing(check, a).build(), ctx).catch(
+        () => "",
       );
-      return `Sharing for disk '${a.slot}' updated.\n\n${redactSecrets(detail)}`;
+      if (count.trim() !== "1")
+        return "Error: Disk sharing settings unconfirmed. Verify the disk and its exports before retrying.";
+      return `Sharing for disk '${a.slot}' updated. Public settings verified. Credentials were not read back.`;
     },
   }),
 
@@ -585,14 +623,7 @@ export const diskTools: ToolModule = [
           .set("type", disk.type);
         if (disk.slot) check.raw("and").set("slot", disk.slot);
         if (disk.disabled !== undefined) check.raw("and").bool("disabled", disk.disabled);
-        // RouterOS can accept but discard server settings when the export is off.
-        for (const [field, key] of sharing.names) {
-          const value = disk[field as keyof typeof sharing.schema];
-          if (value === undefined || key.endsWith("-password")) continue;
-          check.raw("and");
-          if (typeof value === "boolean") check.bool(key, value);
-          else check.set(key, value);
-        }
+        matchSharing(check, disk);
         const count = await executeMikrotikCommand(check.build(), ctx).catch(() => "");
         return count.trim() === "1"
           ? "Virtual disk added. Public sharing options verified. Credentials were not read back."

@@ -25,6 +25,7 @@ import {
   supportsRowEdit,
   editorFields,
   dedicatedEditFields,
+  alternateEditor,
 } from "./routeros-config-fields";
 import {
   serviceActions,
@@ -841,18 +842,23 @@ export function cliToolForQuery(query: string): string | undefined {
     words.slice(4).some((w) => w.startsWith("file=") || w.startsWith("url="))
   )
     return "configure_routeros_list_source";
-  if (
-    words.slice(0, 3).join(" ") === "zerotier controller member" &&
-    ((words[3] === "set" && words.slice(4).some((w) => w.startsWith("authorized="))) ||
-      (words[3] === "edit" && words.slice(4).includes("value-name=authorized")))
-  )
-    return "manage_zerotier_member";
+  const set = words.indexOf("set");
+  if (set > 0) {
+    const alternate = alternateEditor(`/${words.slice(0, set).join("/")}`, "set");
+    if (
+      alternate &&
+      words.slice(set + 1).some((w) => alternate.fields.some((field) => w.startsWith(`${field}=`)))
+    )
+      return alternate.tool;
+  }
   const edit = words.indexOf("edit");
   if (edit > 0) {
     const menu = `/${words.slice(0, edit).join("/")}`;
     const names = editorFields.get(menu);
     if (!names) return;
     const field = q.match(/(?:^|\s)value-name=([^\s]*)/)?.[1];
+    const alternate = alternateEditor(menu, "edit");
+    if (field && alternate?.fields.includes(field)) return alternate.tool;
     if (field !== undefined && !names.has(field)) return;
     if (Object.hasOwn(dedicatedEditFields, menu)) return dedicatedOperations.get(`${menu}/set`);
     return Object.hasOwn(rowEditFields, menu)

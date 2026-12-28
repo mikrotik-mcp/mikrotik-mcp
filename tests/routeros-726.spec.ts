@@ -1261,6 +1261,42 @@ test("ZeroTier membership discovery separates replacement fields and authorizati
   ).toEqual(["numbers", "authorized"]);
 });
 
+test("disk sharing uses its own tool, while disk secrets are set-only", async () => {
+  const menu = "/disk";
+  const lookup = async (operation: string, field?: string) =>
+    run("describe_routeros_fields", { menu, operation, field });
+  const info = JSON.parse(z.string().parse(await lookup("set")));
+  const alternate = info.edit.alternative;
+  expect(alternate).toMatchObject({ tool: "share_disk", selector: "slot" });
+  const schema = tools.get("share_disk")!.inputSchema!;
+  const keys = Object.keys(schema).filter(
+    (k) => !["slot", "smb_users", "smb_share_name"].includes(k),
+  );
+  expect(new Set(alternate.fields)).toEqual(new Set(keys.map((k) => k.replaceAll("_", "-"))));
+  expect(bindings("/disk/set", []).find((b) => b.tool === "share_disk")?.fields).toEqual([
+    "numbers",
+    ...alternate.fields,
+  ]);
+  for (const key of keys) {
+    const field = key.replaceAll("_", "-");
+    expect(cliToolForQuery(`/disk set usb1 ${field}=value`)).toBe("share_disk");
+    const details = JSON.parse(z.string().parse(await lookup("set", field)));
+    expect(details.edit).toMatchObject({ tool: "share_disk", selector_key: "slot" });
+    expect(details.fields).toMatchObject([
+      { name: field, input_key: key, sensitive: key.endsWith("password") },
+    ]);
+    if (key.endsWith("password")) expect(await lookup("edit", field)).toMatch(/^Error:/);
+    else expect(cliToolForQuery(`/disk/edit value-name=${field}`)).toBe("share_disk");
+  }
+  for (const field of ["smb-password", "nvme-tcp-password", "encryption-key", "sshfs-password"]) {
+    expect(info.fields).toContainEqual(expect.objectContaining({ name: field, sensitive: true }));
+    expect(await lookup("edit", field)).toMatch(/^Error:/);
+  }
+  expect(info.fields).toContainEqual(
+    expect.objectContaining({ name: "slot", input_key: "new_slot" }),
+  );
+});
+
 test("dedicated set discovery agrees with audited selectors and tool schemas", async () => {
   for (const [menu, spec] of Object.entries(dedicatedEditFields)) {
     const path = `${menu}/set`;

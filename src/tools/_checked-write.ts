@@ -30,7 +30,7 @@ export function prepareRename(
 // A lookup by the new selector could verify a different row. Resolve once and check by ID.
 export async function prepareSelectorChange(
   path: string,
-  field: "name" | "interface",
+  field: "name" | "interface" | "slot",
   current: string,
   target: string | undefined,
   ctx: ToolContext,
@@ -46,6 +46,7 @@ export async function prepareSelectorChange(
     return "Error: The main routing table name is reserved.";
   const find = new Cmd(`${path} find where`).set(field, current);
   if (field === "interface") find.raw("and !dynamic");
+  if (field === "slot") find.raw("and mounted=no and raid-master=none and swap=no");
   const id = (
     await executeMikrotikCommand(new Cmd(":put").raw(`[${find.build()}]`).build(), ctx)
   ).trim();
@@ -74,7 +75,7 @@ export async function prepareSelectorChange(
           .raw("and")
           .set(field, target);
         if ((await executeMikrotikCommand(saved.build(), ctx)).trim() === "1")
-          return `${field === "name" ? "Name" : "Interface"} verified on ${id}. Review any other settings separately.`;
+          return `${field === "name" ? "Name" : field === "slot" ? "Slot" : "Interface"} verified on ${id}. Review any other settings separately.`;
       } catch {
         // A failed readback does not mean the update failed.
       }

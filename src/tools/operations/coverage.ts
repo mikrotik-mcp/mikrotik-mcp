@@ -34,6 +34,7 @@ import {
   editableCredentials,
   dedicatedEditFields,
   dedicatedSetFields,
+  alternateEditor,
 } from "../../core/routeros-config-fields";
 export const pathName = z
   .string()
@@ -217,12 +218,13 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
   const fields = setter?.values
     ? [...(setter.selector ? ["numbers"] : []), ...setter.values.split(" ")]
     : ((create ?? dedicatedFields[path])?.split(" ") ?? []);
-  if (path === "/zerotier/controller/member/set")
+  const alternate = alternateEditor(menu, op);
+  if (alternate)
     result.push({
       path,
       source: "dedicated",
-      tool: "manage_zerotier_member",
-      fields: ["numbers", "authorized"],
+      tool: alternate.tool,
+      fields: op === "set" ? ["numbers", ...alternate.fields] : ["number", "value-name"],
     });
   if (path === "/ip/dns/adlist/set")
     result.push({

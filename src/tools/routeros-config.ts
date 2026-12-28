@@ -15,6 +15,7 @@ import {
   stagedCredentials,
   dedicatedEditFields,
   dedicatedSetFields,
+  alternateEditor,
   editorInputName,
   resetFields,
   resetSettingsFields,
@@ -2937,7 +2938,7 @@ export const routerConfigTools: ToolModule = [
     title: "Discover permitted RouterOS fields",
     annotations: READ,
     description:
-      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
     inputSchema: {
       menu: menuOf({
         ...resetFields,
@@ -2958,9 +2959,11 @@ export const routerConfigTools: ToolModule = [
       const member =
         a.menu === "/zerotier/controller/member" &&
         (a.operation === "edit" || a.operation === "set");
-      const authorization = member && a.field === "authorized";
-      const setter = authorization
-        ? "manage_zerotier_member"
+      const alternate = alternateEditor(a.menu, a.operation);
+      const selected = a.field && alternate?.fields.includes(a.field) ? alternate : undefined;
+      const authorization = member && selected;
+      const setter = selected
+        ? selected.tool
         : Object.hasOwn(dedicatedEditFields, a.menu)
           ? a.operation === "edit" || a.operation === "set"
             ? dedicatedOperations.get(`${a.menu}/set`)
@@ -2974,9 +2977,9 @@ export const routerConfigTools: ToolModule = [
           ? dedicatedOperations.get(path)
           : undefined;
       const tool = creator ?? setter;
-      const editor = setter && !authorization ? dedicatedEditFields[a.menu] : undefined;
+      const editor = setter && !selected ? dedicatedEditFields[a.menu] : undefined;
       let spec: FieldList | undefined;
-      if (authorization) spec = { switches: "authorized" };
+      if (selected) spec = { values: selected.fields.join(" ") };
       else if (a.operation === "add")
         spec = creator ? (nested ?? dedicatedAddFields[a.menu]) : rowAddFields[a.menu];
       else if (a.operation === "reset") spec = resetFields[a.menu];
@@ -3020,7 +3023,7 @@ export const routerConfigTools: ToolModule = [
       ).filter(
         (k) =>
           (a.field === undefined || a.field === k) &&
-          (a.operation !== "edit" || authorization || editorFields.get(a.menu)?.has(k)),
+          (a.operation !== "edit" || selected || editorFields.get(a.menu)?.has(k)),
       );
       if (!names.length) return "Error: Field is outside this operation's allowlist.";
       const fileEdit =
@@ -3113,7 +3116,8 @@ export const routerConfigTools: ToolModule = [
           ? {
               tool: setter,
               menu: a.menu,
-              selector_key: editor?.selector,
+              selector_key: selected ? selected.selector : editor?.selector,
+              alternative: selected ? undefined : alternate,
               authorization_tool: member && !authorization ? "manage_zerotier_member" : undefined,
               fixed_arguments:
                 fileEdit && names.length === 1 ? fileAction(names[0]!) : editor?.fixed,
@@ -3234,6 +3238,7 @@ export const routerConfigTools: ToolModule = [
               inputKey === "secret" ||
               name === "pin" ||
               name === "tcp-md5-key" ||
+              name === "encryption-key" ||
               name === "on-event" ||
               (name !== "token-refresh-handicap" &&
                 /password|secret|passphrase|private-key|token|key-material|will-message/i.test(

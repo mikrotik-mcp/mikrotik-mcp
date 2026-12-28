@@ -323,6 +323,11 @@
       "minLength": 1,
       "description": "Disk slot to modify"
     },
+    "new_slot": {
+      "description": "Rename an unmounted disk outside RAID and swap. Send separately. Check parent references, scripts and services first.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"
+    },
     "label": {
       "description": "Legacy label, unavailable in RouterOS 7.25 and later",
       "type": "string"

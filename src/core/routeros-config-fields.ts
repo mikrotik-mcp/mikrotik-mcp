@@ -1926,10 +1926,11 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
     values: "name backup-priorities comment interfaces port route-distance",
   },
   "/disk": {
-    setOnly: "disabled",
+    setOnly: "disabled encryption-key nvme-tcp-password smb-password sshfs-password",
     selector: "slot",
+    aliases: { slot: "new_slot" },
     values:
-      "comment compress crypted-backend file-offset file-path file-size iscsi-address iscsi-iqn iscsi-port mount-filesystem mount-point-template mount-read-only nfs-address nfs-share nvme-tcp-address nvme-tcp-host-name nvme-tcp-nqn nvme-tcp-port parent partition-number partition-offset partition-size raid-chunk-size raid-device-count raid-master raid-max-component-size raid-role raid-type ramdisk-size smb-address smb-encryption smb-share smb-user sshfs-address sshfs-path sshfs-port sshfs-user swap tmpfs-max-size",
+      "slot comment compress crypted-backend file-offset file-path file-size iscsi-address iscsi-iqn iscsi-port mount-filesystem mount-point-template mount-read-only nfs-address nfs-share nvme-tcp-address nvme-tcp-host-name nvme-tcp-nqn nvme-tcp-port parent partition-number partition-offset partition-size raid-chunk-size raid-device-count raid-master raid-max-component-size raid-role raid-type ramdisk-size smb-address smb-encryption smb-share smb-user sshfs-address sshfs-path sshfs-port sshfs-user swap tmpfs-max-size",
   },
   "/interface/bonding": {
     setOnly: "disabled",
@@ -2449,6 +2450,34 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
   },
   "/user/aaa": { values: "accounting default-group exclude-groups interim-update use-radius" },
 };
+
+// Some CLI setters split access changes from ordinary row edits.
+export function alternateEditor(menu: string, operation: string) {
+  if (operation !== "set" && operation !== "edit") return;
+  if (menu === "/zerotier/controller/member")
+    return { tool: "manage_zerotier_member", selector: undefined, fields: ["authorized"] };
+  if (menu === "/disk")
+    return {
+      tool: "share_disk",
+      selector: "slot",
+      fields: [
+        "iscsi-export",
+        "iscsi-server-iqn",
+        "iscsi-server-port",
+        "media-interface",
+        "media-sharing",
+        "nfs-sharing",
+        "nvme-tcp-export",
+        "nvme-tcp-server-allow-host-name",
+        "nvme-tcp-server-nqn",
+        "nvme-tcp-server-port",
+        "smb-server-encryption",
+        "smb-server-user",
+        "smb-sharing",
+        ...(operation === "set" ? ["nvme-tcp-server-password", "smb-server-password"] : []),
+      ],
+    };
+}
 
 // Dedicated setters accept some arguments that edit value-name never offers.
 export function dedicatedSetFields(menu: string) {

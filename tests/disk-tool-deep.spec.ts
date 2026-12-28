@@ -52,12 +52,12 @@ test("property and share updates skip no-ops and verify successful writes", asyn
     .mockResolvedValueOnce("slot=usb1 label=backup");
   expect(await call("set_disk", { slot: "usb1", label: "backup" })).toContain("updated");
   expect(execute.mock.calls[1][0]).toContain("label=backup");
-  execute
-    .mockResolvedValueOnce("1")
-    .mockResolvedValueOnce("")
-    .mockResolvedValueOnce("slot=usb1 smb-sharing=yes");
+  execute.mockResolvedValueOnce("*F").mockResolvedValueOnce("").mockResolvedValueOnce("1");
   expect(await call("share_disk", { slot: "usb1", smb_sharing: true })).toContain("updated");
-  expect(execute.mock.calls[4][0]).toContain("smb-sharing=yes");
+  expect(execute.mock.calls[4][0]).toBe("/disk set numbers=*F smb-sharing=yes");
+  expect(execute.mock.calls[5][0]).toBe(
+    "/disk print count-only where .id=*F and slot=usb1 and smb-sharing=yes",
+  );
 });
 
 test("eject and remove verify a slot exists before changing disk state", async () => {
@@ -158,13 +158,13 @@ test("ambiguous disk selection cancels both edits and exports", async () => {
     execute.mockResolvedValueOnce("2");
     expect(await call(name, { slot: "pool", iscsi_export: true, comment: "test" })).toBeTruthy();
   }
-  expect(execute.mock.calls.every(([cmd]) => cmd.includes("print count-only"))).toBe(true);
+  expect(execute.mock.calls.map(([cmd]) => cmd)).toEqual([
+    '/disk print count-only where slot="pool"',
+    ":put [/disk find where slot=pool]",
+  ]);
 });
 test("share settings never use remote client field names", async () => {
-  execute
-    .mockResolvedValueOnce("1")
-    .mockResolvedValueOnce("")
-    .mockResolvedValueOnce("nvme-tcp-server-password=hidden");
+  execute.mockResolvedValueOnce("*F").mockResolvedValueOnce("").mockResolvedValueOnce("0");
   expect(
     await call("share_disk", {
       slot: "pool",
@@ -172,13 +172,64 @@ test("share settings never use remote client field names", async () => {
       nvme_tcp_server_port: 4420,
       smb_server_encryption: true,
     }),
-  ).not.toContain("hidden");
+  ).toContain("unconfirmed");
+  expect(execute.mock.calls[2][0]).toContain("nvme-tcp-server-port=4420");
   const set = execute.mock.calls[1][0];
   expect(set).toContain("nvme-tcp-export=no");
   expect(set).toContain("nvme-tcp-server-port=4420");
   expect(set).toContain("smb-server-encryption=yes");
   expect(set).not.toContain(" nvme-tcp-port=");
 });
+test("disk sharing checks public options without reading back credentials", async () => {
+  const args = {
+    slot: "pool",
+    nvme_tcp_server_password: "fixture",
+    smb_server_password: "fixture",
+    media_interface: "ether2",
+  };
+  execute.mockResolvedValueOnce("*7").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(await call("share_disk", args)).toContain("Credentials were not read back");
+  expect(execute.mock.calls[1][0]).toContain("nvme-tcp-server-password=fixture");
+  expect(execute.mock.calls[2][0]).toBe(
+    "/disk print count-only where .id=*7 and slot=pool and media-interface=ether2",
+  );
+  execute.mockResolvedValueOnce("*7").mockRejectedValueOnce(new Error("fixture"));
+  const failure = await call("share_disk", args);
+  expect(failure).not.toContain("fixture");
+  expect(failure).toContain("interrupted");
+  execute.mockClear().mockResolvedValueOnce("1").mockResolvedValueOnce("");
+  expect(await call("set_disk", { slot: "pool", smb_password: "fixture" })).toContain(
+    "Credentials were not read back",
+  );
+  expect(execute).toHaveBeenCalledTimes(2);
+});
+
+test("disk renames check slot collisions and verify the original ID", async () => {
+  const input = { slot: "old", new_slot: "new" };
+  expect(await call("set_disk", { ...input, disabled: true })).toContain("separately");
+  expect(execute).not.toHaveBeenCalled();
+  execute.mockResolvedValueOnce("*1;*2");
+  expect(await call("set_disk", input)).toContain("exactly one");
+  execute.mockResolvedValueOnce("*1").mockResolvedValueOnce("1");
+  expect(await call("set_disk", input)).toContain("Duplicate");
+  for (const count of ["0", "1"]) {
+    execute
+      .mockClear()
+      .mockResolvedValueOnce("*1")
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(count);
+    expect(await call("set_disk", input)).toContain(
+      count === "1" ? "Slot verified" : "unconfirmed",
+    );
+    expect(execute.mock.calls[0][0]).toContain(
+      "slot=old and mounted=no and raid-master=none and swap=no",
+    );
+    expect(execute.mock.calls[2][0]).toBe("/disk set numbers=*1 slot=new");
+    expect(execute.mock.calls[3][0]).toBe("/disk print count-only where .id=*1 and slot=new");
+  }
+});
+
 test("format uses a single supported verb and never falls back after a write", async () => {
   execute.mockResolvedValueOnce("code").mockResolvedValueOnce("failure: unsupported file system");
   expect(
