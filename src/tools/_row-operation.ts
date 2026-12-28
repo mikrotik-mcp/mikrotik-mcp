@@ -156,8 +156,13 @@ export function rowOperation({
         await executeMikrotikCommand(
           operation === "add" ? new Cmd(":put").raw(`[${cmd.build()}]`).build() : cmd.build(),
           ctx,
-        )
-      ).trim();
+        ).catch((error: unknown) => {
+          if (a.password !== undefined || a.otp_secret !== undefined) return;
+          throw error;
+        })
+      )?.trim();
+      if (output === undefined)
+        return "Error: Write outcome unknown. Inspect the row before retrying.";
       if (looksLikeError(output)) return "Error: RouterOS rejected the operation.";
       const target = id ?? output;
       if (

@@ -28,6 +28,31 @@
     "confirm": {
       "type": "boolean"
     },
+    "name": {
+      "description": "New account name",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\p{Cc}]+$"
+    },
+    "password": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "description": "User password, never returned"
+    },
+    "otp_secret": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "pattern": "^[A-Z2-7]+$",
+      "description": "Unpadded Base32 key for time-based one-time passwords. Never returned."
+    },
+    "confirm_current_name": {
+      "description": "Repeat the current HotSpot name when changing the name, password or TOTP key.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\p{Cc}]+$"
+    },
     "unset": {
       "maxItems": 1,
       "type": "array",

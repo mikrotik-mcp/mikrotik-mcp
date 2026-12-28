@@ -68,6 +68,20 @@ export function loginLimitRules(perMinute: number, burst: number, blockMinutes: 
     rule(LOGIN_TAG).set("action", "drop").set("comment", `${LOGIN_TAG}: drop`).build(),
   ];
 }
+const userName = z
+  .string()
+  .trim()
+  .min(1)
+  .regex(/^[^\p{Cc}]+$/u);
+const userPassword = z.string().min(1).max(255).describe("User password, never returned");
+const otpSecret = z
+  .string()
+  .trim()
+  .min(1)
+  .max(255)
+  .regex(/^[A-Z2-7]+$/i)
+  .toUpperCase()
+  .describe("Unpadded Base32 key for time-based one-time passwords. Never returned.");
 const BATCH = /^[A-Za-z0-9][A-Za-z0-9_-]{0,30}$/;
 
 export const hotspotBuilderTools: ToolModule = [
@@ -626,10 +640,10 @@ export const hotspotBuilderTools: ToolModule = [
   defineTool({
     name: "update_hotspot_user",
 
-    title: "Edit a HotSpot user quota and profile",
+    title: "Edit a HotSpot user",
     annotations: DANGEROUS,
     description:
-      "Set a user profile, server, byte quota or uptime limit. A quota of zero removes that byte limit. Does not change credentials. Confirm a fresh stable .id. Only supplied properties change. Clear the comment with unset.",
+      "Edit a HotSpot account by stable ID. Repeat the current name to rename the account or replace its password or TOTP key. Do not rotate credentials on printed vouchers. A quota of zero removes that byte limit. Only supplied properties change. Clear the comment with unset.",
     inputSchema: {
       mac_address: z.mac().optional(),
       address: z.ipv4().optional(),
@@ -638,6 +652,12 @@ export const hotspotBuilderTools: ToolModule = [
 
       id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
       confirm: z.boolean(),
+      name: userName.optional().describe("New account name"),
+      password: userPassword.optional(),
+      otp_secret: otpSecret.optional(),
+      confirm_current_name: userName
+        .optional()
+        .describe("Repeat the current HotSpot name when changing the name, password or TOTP key."),
       unset: z.array(z.literal("comment")).max(1).optional(),
       profile: z.string().min(1).max(128).optional(),
       server: z.string().min(1).max(128).optional(),
@@ -656,9 +676,16 @@ export const hotspotBuilderTools: ToolModule = [
       if (a.unset?.length && a.comment !== undefined)
         return "Error: Cannot set and clear the comment together.";
 
+      const identityChange =
+        a.name !== undefined || a.password !== undefined || a.otp_secret !== undefined;
+      if (identityChange && !a.confirm_current_name)
+        return "Error: Repeat the current account name in confirm_current_name.";
       const cmd = new Cmd("/ip hotspot user set").set("numbers", a.id);
       const before = cmd.build();
       cmd
+        .opt("name", a.name)
+        .opt("password", a.password)
+        .opt("otp-secret", a.otp_secret)
         .opt("mac-address", a.mac_address)
         .opt("address", a.address)
         .opt("email", a.email)
@@ -673,13 +700,28 @@ export const hotspotBuilderTools: ToolModule = [
       if (a.comment !== undefined) cmd.set("comment", a.comment);
       cmd.unset(a.unset);
       if (cmd.build() === before) return "Error: No changes requested.";
-      const check = new Cmd("/ip hotspot user print count-only where").set(".id", a.id).build();
-      if ((await executeMikrotikCommand(check, ctx)).trim() !== "1")
-        return "Error: Row missing or inaccessible.";
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      const check = (name?: string) => {
+        const find = new Cmd("/ip hotspot user print count-only where").set(".id", a.id);
+        if (name) find.raw("and").set("name", name);
+        return executeMikrotikCommand(find.build(), ctx)
+          .then((s) => s.trim() === "1")
+          .catch(() => false);
+      };
+      if (!(await check(a.confirm_current_name)))
+        return "Error: Account missing, inaccessible or changed.";
+      if (a.name && a.name !== a.confirm_current_name) {
+        const duplicate = new Cmd("/ip hotspot user print count-only where").set("name", a.name);
+        if ((await executeMikrotikCommand(duplicate.build(), ctx).catch(() => "")).trim() !== "0")
+          return "Error: New name unavailable or cannot be checked.";
+      }
+      const result = await executeMikrotikCommand(cmd.build(), ctx).catch(() => undefined);
+      if (result === undefined)
+        return "Error: HotSpot edit outcome unknown. Inspect the account before retrying.";
       if (looksLikeError(result)) return "Error: RouterOS rejected the edit.";
-      if ((await executeMikrotikCommand(check, ctx)).trim() !== "1")
+      if (!(await check(a.name ?? a.confirm_current_name)))
         return "Error: Edit unconfirmed. Refresh the table before retrying.";
+      if (identityChange)
+        return "Edit accepted. Account ID and name verified. Credentials were not read or tested.";
       return "Edit accepted. Read the row again to confirm effective values.";
     },
   }),
@@ -742,9 +784,9 @@ export const hotspotBuilderTools: ToolModule = [
     path: "/ip hotspot user",
     operation: "add",
     description:
-      "Create a named HotSpot user disabled by default with a password, optional profile, MAC binding and quotas",
+      "Create a named HotSpot user disabled by default with a password, optional TOTP key, profile, MAC binding and quotas",
     fields: {
-      name: z.string().trim().min(1),
+      name: userName,
       profile: z.string().trim().min(1).optional(),
       server: z.string().trim().min(1).optional(),
       mac_address: z.mac().optional(),
@@ -756,7 +798,8 @@ export const hotspotBuilderTools: ToolModule = [
       limit_bytes_in: z.number().int().min(0).max(9007199254740991).optional(),
       limit_bytes_out: z.number().int().min(0).max(9007199254740991).optional(),
       comment: z.string().optional(),
-      password: z.string().min(1).max(255).describe("User password, never returned"),
+      password: userPassword,
+      otp_secret: otpSecret.optional(),
       disabled: z.boolean().default(true),
     },
   }),

@@ -31,6 +31,65 @@ test("update_hotspot_user scopes a patch to the confirmed ID without defaults", 
   );
   expect(command.mock.calls[0]?.[0]).toBe(command.mock.calls[2]?.[0]);
 });
+const credentials = { password: 'test "value"', otp_secret: "KRSXG5BAORSXG5BA" };
+const edit = {
+  confirm: true,
+  id: "*D",
+  name: "new guest",
+  confirm_current_name: "old guest",
+  ...credentials,
+};
+test("credential edits require the old account name, a fresh ID and an available new name", async () => {
+  const update = (patch: Record<string, unknown>) =>
+    run("update_hotspot_user", { ...edit, ...patch });
+  expect(await update({ confirm_current_name: undefined })).toContain("confirm_current_name");
+  await expect(update({ otp_secret: "not a key" })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0").mockResolvedValueOnce("1").mockResolvedValueOnce("1");
+  expect(await update({})).toContain("changed");
+  expect(await update({})).toContain("unavailable");
+  expect(command.mock.calls.every(([c]) => c.startsWith("/ip hotspot user print count-only"))).toBe(
+    true,
+  );
+  command
+    .mockReset()
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1");
+  expect(await update({})).toContain("Account ID and name verified");
+  const commands = command.mock.calls.map(([c]) => c);
+  expect(commands[0]).toContain('.id=*D and name="old guest"');
+  expect(commands[1]).toContain('where name="new guest"');
+  expect(commands[2]).toContain(
+    'set numbers=*D name="new guest" password="test \\"value\\"" otp-secret=KRSXG5BAORSXG5BA',
+  );
+  expect(commands[3]).toContain('.id=*D and name="new guest"');
+  expect(commands[3]).not.toMatch(/password|otp-secret/);
+});
+test.each(["add_hotspot_user", "update_hotspot_user"])(
+  "%s protects both fields on transport errors and in audits",
+  async (tool) => {
+    const input = { ...edit, name: "old guest" };
+    if (tool === "update_hotspot_user") command.mockResolvedValueOnce("1");
+    command.mockRejectedValueOnce(new Error(JSON.stringify(credentials)));
+    const result = await run(tool, input);
+    expect(result).toContain("unknown");
+    expect(command.mock.calls.at(-1)?.[0]).toContain(`otp-secret=${credentials.otp_secret}`);
+    if (tool === "add_hotspot_user")
+      expect(command.mock.calls.at(-1)?.[0]).toContain("disabled=yes");
+    const { auditArguments } = await import("../src/observability/event");
+    for (const data of [
+      result,
+      JSON.stringify(auditArguments(tool, input, false)),
+      JSON.stringify(auditArguments("invoke_tool", { tool, arguments: input }, false)),
+    ]) {
+      expect(data).not.toContain("value");
+      expect(data).not.toContain(credentials.otp_secret);
+    }
+  },
+);
+
 test("update_hotspot_user stops on missing targets and RouterOS rejection", async () => {
   const input = { id: "*B", confirm: true, unset: ["comment"] };
   command

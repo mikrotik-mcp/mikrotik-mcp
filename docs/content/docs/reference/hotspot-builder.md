@@ -11,7 +11,7 @@ description: "Stand up a guest hotspot with a captive portal (gateway, DHCP, /ip
 - [Remove a Hotspot Voucher Batch](#remove_voucher_batch)
 - [Rate-Limit the Hotspot Login](#protect_hotspot_login)
 - [Remove the Hotspot Login Rate Limit](#unprotect_hotspot_login)
-- [Edit a HotSpot user quota and profile](#update_hotspot_user)
+- [Edit a HotSpot user](#update_hotspot_user)
 - [Sign in one consenting guest with a known HotSpot voucher](#redeem_hotspot_voucher)
 - [Add hotspot user](#add_hotspot_user)
 
@@ -110,28 +110,32 @@ No tool-specific parameters.
 
 ## update_hotspot_user
 
-**Edit a HotSpot user quota and profile** · Risk: **dangerous**
+**Edit a HotSpot user** · Risk: **dangerous**
 
-Set a user profile, server, byte quota or uptime limit. A quota of zero removes that byte limit. Does not change credentials. Confirm a fresh stable .id. Only supplied properties change. Clear the comment with unset.
+Edit a HotSpot account by stable ID. Repeat the current name to rename the account or replace its password or TOTP key. Do not rotate credentials on printed vouchers. A quota of zero removes that byte limit. Only supplied properties change. Clear the comment with unset.
 
-| Parameter           | Required | Definition                                                                                                                                                                        |
-| ------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mac_address`       | No       | `{"type":"string","format":"mac","pattern":"^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$\|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"}`                                                                 |
-| `address`           | No       | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}`      |
-| `email`             | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
-| `routes`            | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
-| `id`                | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                                 |
-| `confirm`           | Yes      | `{"type":"boolean"}`                                                                                                                                                              |
-| `unset`             | No       | `{"maxItems":1,"type":"array","items":{"type":"string","const":"comment"}}`                                                                                                       |
-| `profile`           | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                 |
-| `server`            | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                 |
-| `limit_bytes_in`    | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                                                       |
-| `limit_bytes_out`   | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                                                       |
-| `limit_bytes_total` | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                                                       |
-| `limit_uptime`      | No       | `{"type":"string","pattern":"^[0-9]{1,6}[smhdw]$"}`                                                                                                                               |
-| `disabled`          | No       | `{"type":"boolean"}`                                                                                                                                                              |
-| `comment`           | No       | `{"type":"string","maxLength":512}`                                                                                                                                               |
-| `reason`            | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
+| Parameter              | Required | Definition                                                                                                                                                                        |
+| ---------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mac_address`          | No       | `{"type":"string","format":"mac","pattern":"^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$\|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"}`                                                                 |
+| `address`              | No       | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}`      |
+| `email`                | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `routes`               | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `id`                   | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                                 |
+| `confirm`              | Yes      | `{"type":"boolean"}`                                                                                                                                                              |
+| `name`                 | No       | New account name `{"type":"string","minLength":1,"pattern":"^[^\\p{Cc}]+$"}`                                                                                                      |
+| `password`             | No       | User password, never returned `{"type":"string","minLength":1,"maxLength":255}`                                                                                                   |
+| `otp_secret`           | No       | Unpadded Base32 key for time-based one-time passwords. Never returned. `{"type":"string","minLength":1,"maxLength":255,"pattern":"^[A-Z2-7]+$"}`                                  |
+| `confirm_current_name` | No       | Repeat the current HotSpot name when changing the name, password or TOTP key. `{"type":"string","minLength":1,"pattern":"^[^\\p{Cc}]+$"}`                                         |
+| `unset`                | No       | `{"maxItems":1,"type":"array","items":{"type":"string","const":"comment"}}`                                                                                                       |
+| `profile`              | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                 |
+| `server`               | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                 |
+| `limit_bytes_in`       | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                                                       |
+| `limit_bytes_out`      | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                                                       |
+| `limit_bytes_total`    | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                                                       |
+| `limit_uptime`         | No       | `{"type":"string","pattern":"^[0-9]{1,6}[smhdw]$"}`                                                                                                                               |
+| `disabled`             | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `comment`              | No       | `{"type":"string","maxLength":512}`                                                                                                                                               |
+| `reason`               | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## redeem_hotspot_voucher
 
@@ -152,11 +156,11 @@ Redeem a single known, locally generated guest voucher on the guest's confirmed 
 
 **Add hotspot user** · Risk: **dangerous**
 
-Create a named HotSpot user disabled by default with a password, optional profile, MAC binding and quotas (/ip hotspot user add). Confirm the target. Refresh before retrying an unverified write.
+Create a named HotSpot user disabled by default with a password, optional TOTP key, profile, MAC binding and quotas (/ip hotspot user add). Confirm the target. Refresh before retrying an unverified write.
 
 | Parameter           | Required | Definition                                                                                                                                                                        |
 | ------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`              | Yes      | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `name`              | Yes      | `{"type":"string","minLength":1,"pattern":"^[^\\p{Cc}]+$"}`                                                                                                                       |
 | `profile`           | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
 | `server`            | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
 | `mac_address`       | No       | `{"type":"string","format":"mac","pattern":"^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$\|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"}`                                                                 |
@@ -169,6 +173,7 @@ Create a named HotSpot user disabled by default with a password, optional profil
 | `limit_bytes_out`   | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                                                       |
 | `comment`           | No       | `{"type":"string"}`                                                                                                                                                               |
 | `password`          | Yes      | User password, never returned `{"type":"string","minLength":1,"maxLength":255}`                                                                                                   |
+| `otp_secret`        | No       | Unpadded Base32 key for time-based one-time passwords. Never returned. `{"type":"string","minLength":1,"maxLength":255,"pattern":"^[A-Z2-7]+$"}`                                  |
 | `disabled`          | No       | `{"default":true,"type":"boolean"}`                                                                                                                                               |
 | `confirm`           | Yes      | Set true after reviewing the target and impact `{"type":"boolean"}`                                                                                                               |
 | `reason`            | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |

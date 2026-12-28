@@ -28894,13 +28894,13 @@
     },
     {
       "name": "update_hotspot_user",
-      "title": "Edit a HotSpot user quota and profile",
+      "title": "Edit a HotSpot user",
       "risk": "dangerous",
       "annotations": {
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Set a user profile, server, byte quota or uptime limit. A quota of zero removes that byte limit. Does not change credentials. Confirm a fresh stable .id. Only supplied properties change. Clear the comment with unset.",
+      "description": "Edit a HotSpot account by stable ID. Repeat the current name to rename the account or replace its password or TOTP key. Do not rotate credentials on printed vouchers. A quota of zero removes that byte limit. Only supplied properties change. Clear the comment with unset.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -28929,6 +28929,31 @@
           },
           "confirm": {
             "type": "boolean"
+          },
+          "name": {
+            "description": "New account name",
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[^\\p{Cc}]+$"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "User password, never returned"
+          },
+          "otp_secret": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[A-Z2-7]+$",
+            "description": "Unpadded Base32 key for time-based one-time passwords. Never returned."
+          },
+          "confirm_current_name": {
+            "description": "Repeat the current HotSpot name when changing the name, password or TOTP key.",
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[^\\p{Cc}]+$"
           },
           "unset": {
             "maxItems": 1,
@@ -29033,14 +29058,15 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Create a named HotSpot user disabled by default with a password, optional profile, MAC binding and quotas (/ip hotspot user add). Confirm the target. Refresh before retrying an unverified write.",
+      "description": "Create a named HotSpot user disabled by default with a password, optional TOTP key, profile, MAC binding and quotas (/ip hotspot user add). Confirm the target. Refresh before retrying an unverified write.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "name": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "pattern": "^[^\\p{Cc}]+$"
           },
           "profile": {
             "type": "string",
@@ -29095,6 +29121,13 @@
             "minLength": 1,
             "maxLength": 255,
             "description": "User password, never returned"
+          },
+          "otp_secret": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[A-Z2-7]+$",
+            "description": "Unpadded Base32 key for time-based one-time passwords. Never returned."
           },
           "disabled": {
             "default": true,
