@@ -23,6 +23,10 @@ import type { ToolModule } from "../core/registry";
 import { CONTAINER_GUIDE_TOPICS, getRouterosContainerGuide } from "../core/container-guidance";
 import { redactContainerText } from "../utils/container-redaction";
 import {
+  archive,
+  remoteImage,
+  copyContainer,
+  changeContainerSource,
   containerRead,
   containerReadBack,
   containerWrite,
@@ -78,6 +82,10 @@ async function requireFreeContainerName(name: string, ctx: ToolContext) {
     );
 }
 const runtimeSettings = {
+  privileged: z
+    .literal(false)
+    .optional()
+    .describe("Explicitly disable privileged mode. This tool cannot grant host privileges."),
   domain_name: textValue.optional(),
   hosts: textValue.optional().describe("Container host entries in host=ip format"),
   tmpfs: textValue.optional().describe("Temporary mounts in size@dir format, e.g. 64M@/tmp"),
@@ -635,11 +643,14 @@ const deviceTools: ToolModule = [
     title: "Add Container",
     annotations: WRITE,
     description:
-      "Create one container after approved prerequisite, image/storage and network review. Requires exactly one image source, a unique name, VETH and dedicated root_dir. No package installation, device-mode, NAT or firewall changes are implicit. Use supported image-save archives; no blanket single-layer restriction. Explicit legacy envlist/mounts aliases are available; inspect target syntax before writing. Returns a pending extraction request, not a healthy deployment; poll before starting.",
+      "Copy with copy_from only from a stopped, unprivileged container without custom resources or command overrides. Supply a new name, disabled unused VETH, new relative root_dir, trusted archive or registry image and optional comment. Copies disable autostart and automatic restarts. Create one container after approved prerequisite, image/storage and network review. Requires exactly one image source, a unique name, VETH and dedicated root_dir. No package installation, device-mode, NAT or firewall changes are implicit. Use supported image-save archives; no blanket single-layer restriction. Explicit legacy envlist/mounts aliases are available; inspect target syntax before writing. Returns a pending extraction request, not a healthy deployment; poll before starting.",
     inputSchema: {
       ...runtimeSettings,
 
       ...SETTINGS,
+      copy_from: addSelectors.copy_from.describe(
+        "Stable ID of a reviewed stopped container. Copies settings, not the current filesystem.",
+      ),
       name: textValue.describe("Unique name for read-back and ambiguous-write recovery"),
       interface: textValue.describe("Previously configured VETH"),
       root_dir: textValue.describe("Dedicated root path on verified storage"),
@@ -657,11 +668,19 @@ const deviceTools: ToolModule = [
         throw new Error("Provide name, interface and root_dir.");
       validateSettings(a);
       await requireFreeContainerName(a.name, ctx);
+      if (a.copy_from) return copyContainer(a, ctx);
       const cmd = new Cmd("/container add")
         .set("name", a.name)
         .opt("remote-image", a.remote_image)
         .opt("file", a.file);
       await containerWrite(settings(cmd, a), ctx);
+      if (a.privileged === false) {
+        const verify = new Cmd("/container print count-only where")
+          .set("name", a.name)
+          .raw("and privileged=no");
+        if ((await containerReadBack(verify.build(), ctx)).trim() !== "1")
+          return "Error: Container privilege setting unconfirmed. Verify state before retrying.";
+      }
       const readback = await containerReadBack(
         new Cmd("/container print detail where").set("name", a.name).build(),
         ctx,
@@ -674,10 +693,20 @@ const deviceTools: ToolModule = [
     title: "Update Container",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Update exactly one container by id, name or tag. Use new_name to rename a stopped container. Review references in scripts before renaming. Runtime settings require positive fully-stopped evidence. RouterOS accepts logging, comment and start_on_boot on a running container and may restart it when applying the change. Check lifecycle and application health afterwards. Named env/mount lists can affect other consumers.",
+      "Update exactly one container by id, name or tag. Supply file or remote_image alone with confirm_image_source=true to change source metadata on a stopped unprivileged container without autostart or automatic restart. File clears remote-image. Remote sets check-certificate=yes and ignore-remote-image-change=yes and can retain the archive path. Use upgrade_container_image with an explicit source for repull. Use new_name to rename a stopped container. Review references in scripts before renaming. Runtime settings require positive fully-stopped evidence. RouterOS accepts logging, comment and start_on_boot on a running container and may restart it when applying the change. Check lifecycle and application health afterwards. Named env/mount lists can affect other consumers.",
     inputSchema: {
       ...runtimeSettings,
       ...IDENTITY,
+      file: archive
+        .optional()
+        .describe("Reviewed uploaded image archive. Clears the remote source."),
+      remote_image: remoteImage
+        .optional()
+        .describe("Reviewed registry image. This updates the reference, not the installed root."),
+      confirm_image_source: z
+        .boolean()
+        .optional()
+        .describe("Confirm backup, compatible image and source change without repull."),
       new_name: textValue.optional().describe("Unused replacement name"),
       ...SETTINGS,
     },
@@ -687,6 +716,17 @@ const deviceTools: ToolModule = [
         (key) => a[key] !== undefined,
       );
       if (a.new_name !== undefined) changes.push("new_name");
+      if (a.file || a.remote_image || a.confirm_image_source) {
+        if (
+          changes.length ||
+          !a.confirm_image_source ||
+          Boolean(a.file) === Boolean(a.remote_image)
+        )
+          return "Error: Supply exactly one file or remote_image with confirm_image_source=true separately from runtime settings.";
+        const id = await target(a, ctx);
+        await requireStopped(id, ctx);
+        return changeContainerSource(id, a, ctx);
+      }
       if (!changes.length) return "No updates specified.";
       const id = await target(a, ctx);
       if (changes.some((key) => !["logging", "comment", "start_on_boot"].includes(key)))
@@ -694,14 +734,15 @@ const deviceTools: ToolModule = [
       if (a.new_name !== undefined) await requireFreeContainerName(a.new_name, ctx);
       const cmd = new Cmd("/container set").set("numbers", id).opt("name", a.new_name);
       await containerWrite(settings(cmd, a), ctx);
-      if (a.new_name !== undefined) {
-        const verify = new Cmd("/container print count-only where")
-          .set(".id", id)
-          .raw("and")
-          .set("name", a.new_name);
+      if (a.new_name !== undefined || a.privileged === false) {
+        const verify = new Cmd("/container print count-only where").set(".id", id);
+        if (a.new_name !== undefined) verify.raw("and").set("name", a.new_name);
+        if (a.privileged === false) verify.raw("and privileged=no");
         const count = await containerReadBack(verify.build(), ctx);
         if (count.trim() !== "1")
-          return "Error: Container rename unverified. Inspect the original ID before retrying.";
+          return a.privileged === false
+            ? "Error: Container settings unverified. Inspect privilege and name before retrying."
+            : "Error: Container rename unverified. Inspect the original ID before retrying.";
       }
       return `Container update accepted. Observed read-back:\n\n${await containerReadBack(detailCommand(id), ctx)}`;
     },

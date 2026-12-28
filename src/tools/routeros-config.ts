@@ -3839,31 +3839,41 @@ export const routerConfigTools: ToolModule = [
             name,
             input_key: inputKey,
             input_hint:
-              a.menu === routerBootMenu
-                ? routerBootHint(name)
-                : fieldChecks[a.menu] === buttonFields && name === "on-event"
-                  ? "Use a reviewed saved script name with confirm_scripts=true or an empty string to clear. Allowed policies are ftp, reboot, read, write, test and romon."
-                  : fieldChecks[a.menu] === buttonFields && name === "hold-time"
-                    ? "Use an ordered range within 0s..1m, e.g. 3..5."
-                    : a.menu === "/app/settings" && name === "app-store-urls"
-                      ? "Comma-separated trusted HTTPS catalog URLs without credentials, queries or fragments. An empty string clears all custom stores."
-                      : a.menu === "/app/settings" && name === "registry-mirrors"
-                        ? "Comma-separated source:destination pairs. *:mirror.example.com applies to all registries. An empty string clears all mirrors."
-                        : a.menu === "/file/sync" && name === "remote-address" && !nested
-                          ? "Supply 1 to 32 comma-separated unicast IP addresses and a new sync_password. Keep this rule disabled."
-                          : a.menu === "/system/health/settings" && name === "cpu-overtemp-check"
-                            ? "Supply true to enable monitoring. This tool cannot disable overtemperature protection."
-                            : inputKey === "type" && name === "blackhole"
-                              ? "Use type=blackhole to discard traffic or type=unicast for next-hop routing."
-                              : a.menu === "/ip/dhcp-server/lease" && inputKey === "new_server"
-                                ? "Supply the current server and id. Set new_server to the replacement server or all."
-                                : a.menu === "/port/remote-access" && nested
-                                  ? name === "remote-addresses"
-                                    ? "Supply request.remote_port only for tcp-client, where it is required."
-                                    : name === "ip-port"
-                                      ? "Supply request.ip_port or its legacy alias request.tcp_port."
-                                      : undefined
-                                  : numeric?.description,
+              a.menu === "/container" && name === "copy-from"
+                ? "Use a stopped, unprivileged source without custom resources. Supply a new name, disabled VETH, unused root_dir and reviewed local or remote source."
+                : a.menu === "/container" && name === "privileged"
+                  ? "Only false is supported. Explicitly disable privileged mode."
+                  : a.menu === "/container" &&
+                      !creator &&
+                      (name === "file" || name === "remote-image")
+                    ? "Use one source with confirm_image_source=true on a stopped unprivileged container without automatic start or restart. This does not repull. A remote change can retain file."
+                    : a.menu === routerBootMenu
+                      ? routerBootHint(name)
+                      : fieldChecks[a.menu] === buttonFields && name === "on-event"
+                        ? "Use a reviewed saved script name with confirm_scripts=true or an empty string to clear. Allowed policies are ftp, reboot, read, write, test and romon."
+                        : fieldChecks[a.menu] === buttonFields && name === "hold-time"
+                          ? "Use an ordered range within 0s..1m, e.g. 3..5."
+                          : a.menu === "/app/settings" && name === "app-store-urls"
+                            ? "Comma-separated trusted HTTPS catalog URLs without credentials, queries or fragments. An empty string clears all custom stores."
+                            : a.menu === "/app/settings" && name === "registry-mirrors"
+                              ? "Comma-separated source:destination pairs. *:mirror.example.com applies to all registries. An empty string clears all mirrors."
+                              : a.menu === "/file/sync" && name === "remote-address" && !nested
+                                ? "Supply 1 to 32 comma-separated unicast IP addresses and a new sync_password. Keep this rule disabled."
+                                : a.menu === "/system/health/settings" &&
+                                    name === "cpu-overtemp-check"
+                                  ? "Supply true to enable monitoring. This tool cannot disable overtemperature protection."
+                                  : inputKey === "type" && name === "blackhole"
+                                    ? "Use type=blackhole to discard traffic or type=unicast for next-hop routing."
+                                    : a.menu === "/ip/dhcp-server/lease" &&
+                                        inputKey === "new_server"
+                                      ? "Supply the current server and id. Set new_server to the replacement server or all."
+                                      : a.menu === "/port/remote-access" && nested
+                                        ? name === "remote-addresses"
+                                          ? "Supply request.remote_port only for tcp-client, where it is required."
+                                          : name === "ip-port"
+                                            ? "Supply request.ip_port or its legacy alias request.tcp_port."
+                                            : undefined
+                                        : numeric?.description,
             fixed_arguments: fileEdit ? fileAction(name) : undefined,
             input_schema: inputSchema,
             type:

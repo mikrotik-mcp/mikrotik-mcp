@@ -3,6 +3,11 @@
   "title": "update_container",
   "type": "object",
   "properties": {
+    "privileged": {
+      "description": "Explicitly disable privileged mode. This tool cannot grant host privileges.",
+      "type": "boolean",
+      "const": false
+    },
     "domain_name": {
       "type": "string",
       "minLength": 1
@@ -101,6 +106,22 @@
       "description": "Exact unique image tag, not a regex; prefer id when images are shared",
       "type": "string",
       "minLength": 1
+    },
+    "file": {
+      "description": "Reviewed uploaded image archive. Clears the remote source.",
+      "type": "string",
+      "maxLength": 240,
+      "pattern": "^(?:[\\w-][\\w.-]*\\/)*[\\w-][\\w.-]*\\.(?:[tT][aA][rR](?:\\.[gG][zZ]|\\.[xX][zZ]|\\.[zZ][sS][tT])?|[tT][gG][zZ])$"
+    },
+    "remote_image": {
+      "description": "Reviewed registry image. This updates the reference, not the installed root.",
+      "type": "string",
+      "maxLength": 512,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*(?:@sha256:[a-fA-F0-9]{64})?$"
+    },
+    "confirm_image_source": {
+      "description": "Confirm backup, compatible image and source change without repull.",
+      "type": "boolean"
     },
     "new_name": {
       "description": "Unused replacement name",

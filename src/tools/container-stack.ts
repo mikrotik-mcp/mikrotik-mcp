@@ -8,6 +8,7 @@
  * parser which names it knows before they write anything.
  */
 import { z } from "zod";
+import { archive, remoteImage } from "./_container-safety";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolContext } from "../core/context";
 import { READ, WRITE, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -20,12 +21,6 @@ const NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,40}$/;
 const ENV_KEY = /^[A-Za-z_][A-Za-z0-9_]{0,80}$/;
 const read = (ctx: ToolContext): ToolContext => ({ ...ctx, risk: "READ" });
 
-const archive = z
-  .string()
-  .max(240)
-  .regex(
-    /^(?:[\w-][\w.-]*\/)*[\w-][\w.-]*\.(?:[tT][aA][rR](?:\.[gG][zZ]|\.[xX][zZ]|\.[zZ][sS][tT])?|[tT][gG][zZ])$/,
-  );
 const serviceSchema = z
   .object({
     name: z.string().regex(NAME).describe("Container name; also names its env list and mounts"),
@@ -525,10 +520,7 @@ export const containerStackTools: ToolModule = [
       "so and changes nothing.",
     inputSchema: {
       name: z.string().regex(NAME).describe("Container name"),
-      remote_image: z
-        .string()
-        .max(512)
-        .regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]*(?:@sha256:[a-fA-F0-9]{64})?$/)
+      remote_image: remoteImage
         .optional()
         .describe(
           "Trusted registry image with optional tag or SHA-256 digest. Omit to use the configured source. Cannot be combined with file.",

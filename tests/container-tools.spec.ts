@@ -169,6 +169,95 @@ describe("container target and lifecycle safety", () => {
   });
 });
 
+describe("container source settings and copies", () => {
+  const base = { name: "newbox", root_dir: "disk/box", interface: "veth-copy", file: "disk/a.tar" };
+  const source = { id: "*A", confirm_image_source: true };
+  const replies = (...rows: string[]) => {
+    for (const r of rows) exec.mockResolvedValueOnce(r);
+  };
+  test("invalid source changes and elevated privileges fail before device access", async () => {
+    for (const input of [
+      { id: "*A", remote_image: "repo:2" },
+      { ...source, file: "ok.tar", remote_image: "repo:2" },
+      { ...source, file: "ok.tar", start_on_boot: true },
+    ])
+      expect(await run("update_container", input)).toContain("exactly one");
+    await expect(run("update_container", { ...source, file: "../bad.tar" })).rejects.toThrow();
+    await expect(run("update_container", { id: "*A", privileged: true })).rejects.toThrow();
+    await expect(run("add_container", { ...base, privileged: true })).rejects.toThrow();
+    expect(exec).not.toHaveBeenCalled();
+  });
+  test("local source checks the archive and stopped row, clears remote and confirms both fields", async () => {
+    replies("1\n*A", "confirmed-stopped", "1", "1", "", "1");
+    expect(await run("update_container", { ...source, file: "disk/a.tar" })).toContain(
+      "Source setting verified",
+    );
+    expect(calls()[2]).toContain("name=disk/a.tar and type!=directory and size>0");
+    expect(calls()[3]).toContain(
+      "stopped=yes and privileged=no and start-on-boot=no and restart-policy=no",
+    );
+    expect(calls()[4]).toBe('/container set numbers=*A file=disk/a.tar remote-image=""');
+    expect(calls()[5]).toContain('and file=disk/a.tar and remote-image=""');
+  });
+  test("remote reference keeps TLS verification and reports a retained local archive", async () => {
+    replies("1\n*A", "confirmed-stopped", "1", "", "1", "0");
+    expect(
+      await run("update_container", { ...source, remote_image: "registry.example/app:2" }),
+    ).toContain("local archive");
+    expect(calls()[3]).toBe(
+      "/container set numbers=*A remote-image=registry.example/app:2 check-certificate=yes ignore-remote-image-change=yes",
+    );
+    expect(calls()[4]).toContain(
+      "and remote-image=registry.example/app:2 and check-certificate=yes and ignore-remote-image-change=yes",
+    );
+    expect(calls()[5]).toContain('file=""');
+  });
+  test("unconfirmed or rejected sources never trigger a retry or repull", async () => {
+    const input = { ...source, file: "disk/new.tar" };
+    replies("1\n*A", "confirmed-stopped", "0");
+    expect(await run("update_container", input)).toContain("archive");
+    replies("1\n*A", "confirmed-stopped", "1", "0");
+    expect(await run("update_container", input)).toContain("unprivileged");
+    replies("1\n*A", "confirmed-stopped", "1", "1", "", "0");
+    expect(await run("update_container", input)).toContain("unconfirmed");
+    expect(calls().filter((c) => c.startsWith("/container set"))).toHaveLength(1);
+    expect(calls().join(" ")).not.toContain("repull");
+  });
+  test("explicit unprivileged mode is verified on create and update", async () => {
+    replies("0", "", "1", "stopped");
+    await run("add_container", { ...base, privileged: false });
+    expect(calls()[1]).toContain("privileged=no");
+    expect(calls()[2]).toContain("name=newbox and privileged=no");
+    replies("1\n*A", "confirmed-stopped", "", "0");
+    expect(await run("update_container", { id: "*A", privileged: false })).toContain("unverified");
+    expect(calls()[6]).toBe("/container set numbers=*A privileged=no");
+    expect(calls()[7]).toContain(".id=*A and privileged=no");
+  });
+  test("copies require clean resources and independently verified storage, VETH and image", async () => {
+    replies("0", "1", "1", "1", "0", "0", "", "1", "0");
+    expect(await run("add_container", { ...base, copy_from: "*A" })).toContain("pending or failed");
+    expect(calls()[1]).toContain(
+      ".id=*A and stopped=yes and privileged=no and !mount and !mountlists and !devices and !env and !envlists",
+    );
+    expect(calls()[3]).toContain("name=veth-copy and disabled=yes");
+    expect(calls()[5]).toContain("interface=veth-copy or root-dir=/disk or root-dir=/disk/box");
+    expect(calls()[6]).toBe(
+      '/container add copy-from=*A name=newbox interface=veth-copy root-dir=disk/box file=disk/a.tar remote-image="" privileged=no check-certificate=yes start-on-boot=no restart-policy=no comment=""',
+    );
+    expect(calls()[7]).toContain("root-dir=/disk/box and file=disk/a.tar");
+    expect(calls()[8]).toContain("and stopped=yes");
+  });
+  test("no copy of active, customized or overlapping containers", async () => {
+    const copy = { ...base, copy_from: "*A" };
+    replies("0", "0", "0", "0", "0", "1", "1", "1", "0", "1");
+    expect(await run("add_container", { ...copy, cmd: "override" })).toContain("Supply only");
+    expect(await run("add_container", { ...copy, root_dir: "../shared" })).toContain("relative");
+    expect(await run("add_container", copy)).toContain("stopped");
+    expect(await run("add_container", copy)).toContain("unused");
+    expect(calls().some((c) => c.startsWith("/container add"))).toBe(false);
+  });
+});
+
 describe("container input validation and current/legacy command fields", () => {
   test("VETH inventory and exact lookup use the container-side interface menu", async () => {
     exec.mockResolvedValue("name=veth-app address=172.22.108.2/30 gateway=172.22.108.1");

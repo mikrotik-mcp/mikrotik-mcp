@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { ToolContext } from "../core/context";
 import { executeMikrotikCommand } from "../core/connector";
 import { Cmd, commandUnsupported, looksLikeError, parseItemId } from "../core/routeros";
@@ -109,4 +110,155 @@ export async function containerReadBack(command: string, ctx: ToolContext): Prom
   } catch {
     return "Read-back unavailable; outcome UNVERIFIED. Inspect before retrying the write.";
   }
+}
+
+export const archive = z
+  .string()
+  .max(240)
+  .regex(
+    /^(?:[\w-][\w.-]*\/)*[\w-][\w.-]*\.(?:[tT][aA][rR](?:\.[gG][zZ]|\.[xX][zZ]|\.[zZ][sS][tT])?|[tT][gG][zZ])$/,
+  );
+export const remoteImage = z
+  .string()
+  .max(512)
+  .regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]*(?:@sha256:[a-fA-F0-9]{64})?$/);
+const copySafe =
+  'privileged=no and !mount and !mountlists and !devices and !env and !envlists and !labels and !tmpfs and layer-dir="" and !user and !cmd and !entrypoint and !shell and !healthcheck-cmd and !workdir and !hosts and !dns';
+
+async function containerCount(cmd: Cmd, expected: string, ctx: ToolContext) {
+  return (await containerRead(cmd.build(), ctx)).trim() === expected;
+}
+async function archivePresent(file: string, ctx: ToolContext) {
+  return containerCount(
+    new Cmd("/file print count-only where").set("name", file).raw("and type!=directory and size>0"),
+    "1",
+    ctx,
+  );
+}
+
+export async function copyContainer(
+  a: {
+    copy_from?: string;
+    name: string;
+    interface: string;
+    root_dir: string;
+    file?: string;
+    remote_image?: string;
+    comment?: string;
+  },
+  ctx: ToolContext,
+) {
+  if (
+    Object.keys(a).some(
+      (key) =>
+        !["copy_from", "name", "interface", "root_dir", "file", "remote_image", "comment"].includes(
+          key,
+        ),
+    )
+  )
+    return "Error: Supply only a new name, disabled VETH, unused root_dir, reviewed image source and optional comment with copy_from.";
+  if (
+    a.root_dir.length > 240 ||
+    a.root_dir.split("/").length > 12 ||
+    !/^[\w.-]+$/.test(a.interface) ||
+    !/^[\w.-]+$/.test(a.name) ||
+    !/^[\w-][\w.-]*(?:\/[\w-][\w.-]*)*$/.test(a.root_dir)
+  )
+    return "Error: Use simple names, one VETH and a relative dedicated storage path.";
+  if (a.file ? !archive.safeParse(a.file).success : !remoteImage.safeParse(a.remote_image).success)
+    return "Error: Supply a valid archive path or registry image.";
+  const source = new Cmd("/container print count-only where")
+    .set(".id", a.copy_from!)
+    .raw(`and stopped=yes and ${copySafe}`);
+  if (a.remote_image) source.raw('and file=""');
+  if (!(await containerCount(source, "1", ctx)))
+    return "Error: Expected a stopped, unprivileged source without custom resources, command overrides or a conflicting local file.";
+  if (a.file && !(await archivePresent(a.file, ctx)))
+    return "Error: Cannot verify a nonempty image archive.";
+  const veth = new Cmd("/interface veth print count-only where")
+    .set("name", a.interface)
+    .raw("and disabled=yes");
+  const path = new Cmd("/file print count-only where").set("name", a.root_dir);
+  const used = new Cmd("/container print count-only where").set("interface", a.interface);
+  let prefix = "";
+  for (const segment of a.root_dir.split("/")) {
+    prefix += `/${segment}`;
+    used.raw("or").set("root-dir", prefix);
+  }
+  if (
+    !(await containerCount(veth, "1", ctx)) ||
+    !(await containerCount(path, "0", ctx)) ||
+    !(await containerCount(used, "0", ctx))
+  )
+    return "Error: Require an unused disabled VETH and a new root outside other container roots.";
+  const cmd = new Cmd("/container add")
+    .set("copy-from", a.copy_from!)
+    .set("name", a.name)
+    .set("interface", a.interface)
+    .set("root-dir", a.root_dir)
+    .opt("file", a.file)
+    .set("remote-image", a.remote_image ?? "")
+    .bool("privileged", false)
+    .bool("check-certificate", true)
+    .bool("start-on-boot", false)
+    .set("restart-policy", "no")
+    .set("comment", a.comment ?? "");
+  await containerWrite(cmd.build(), ctx);
+  const check = new Cmd("/container print count-only where")
+    .set("name", a.name)
+    .raw("and")
+    .set("interface", a.interface)
+    .raw("and")
+    .set("root-dir", prefix)
+    .raw("and")
+    .set("file", a.file ?? "")
+    .raw("and")
+    .set("remote-image", a.remote_image ?? "")
+    .raw(`and start-on-boot=no and restart-policy=no and check-certificate=yes and ${copySafe}`);
+  if ((await containerReadBack(check.build(), ctx)).trim() !== "1")
+    return "Error: Copy settings unconfirmed. Inspect the new name and storage before retrying.";
+  const stopped = await containerReadBack(check.raw("and stopped=yes").build(), ctx);
+  return stopped.trim() === "1"
+    ? "Copied configuration verified. Container is stopped. Verify the extracted image before starting."
+    : "Copy settings verified. Extraction is pending or failed. Check get_container before starting. Do not repeat add.";
+}
+
+export async function changeContainerSource(
+  id: string,
+  a: { file?: string; remote_image?: string },
+  ctx: ToolContext,
+) {
+  if (a.file && !(await archivePresent(a.file, ctx)))
+    return "Error: Cannot verify a nonempty image archive.";
+  const guard = "and stopped=yes and privileged=no and start-on-boot=no and restart-policy=no";
+  const match = () => new Cmd("/container print count-only where").set(".id", id).raw(guard);
+  if (!(await containerCount(match(), "1", ctx)))
+    return "Error: Require a stopped unprivileged container with start-on-boot=no and restart-policy=no.";
+  const cmd = new Cmd("/container set").set("numbers", id);
+  const check = match();
+  if (a.file) {
+    cmd.set("file", a.file).set("remote-image", "");
+    check.raw("and").set("file", a.file).raw('and remote-image=""');
+  } else {
+    // RouterOS can retain a previous file. Neither file="" nor unset file clears it on 7.26rc4.
+    cmd
+      .set("remote-image", a.remote_image!)
+      .bool("check-certificate", true)
+      .bool("ignore-remote-image-change", true);
+    check
+      .raw("and")
+      .set("remote-image", a.remote_image!)
+      .raw("and check-certificate=yes and ignore-remote-image-change=yes");
+  }
+  await containerWrite(cmd.build(), ctx);
+  if ((await containerReadBack(check.build(), ctx)).trim() !== "1")
+    return "Error: Image source unconfirmed. Inspect the same ID before retrying.";
+  const local =
+    a.remote_image &&
+    (await containerReadBack(match().raw('and file=""').build(), ctx)).trim() !== "1";
+  return `Source setting verified. No repull or start requested. The installed image may differ.${
+    local
+      ? " A local archive may still be configured. Specify the intended source explicitly when upgrading."
+      : ""
+  }`;
 }
