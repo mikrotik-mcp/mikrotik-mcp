@@ -20,6 +20,13 @@ const eoipv6Options = cliOptions({
   "tunnel-id": z.number().int().min(0).max(65535).describe("Required for eoipv6 (0-65535)"),
 });
 
+const tunnelSecret = z
+  .string()
+  .min(1)
+  .optional()
+  .describe(
+    "IPsec pre-shared key for the dynamic peer. Verify the default IPsec proposal and stage changes on a disabled tunnel.",
+  );
 const TunnelType = z.enum(["gre6", "ipipv6", "eoipv6", "6to4"]);
 
 // CHR 7.25.3 accepts GRE6 DSCP writes but can return an empty value. Never replay a write.
@@ -132,6 +139,32 @@ export async function copyTunnel(
   }).catch(() => "Error: Tunnel copy unconfirmed. Inspect the interface before retrying.");
 }
 
+// Transport errors can echo the command. Confirm public fields only and never replay a write.
+async function writeWithTunnelSecret(
+  ctx: ToolContext,
+  command: string,
+  path: string,
+  name: string,
+  input: { disabled?: boolean; dscp?: number | string },
+) {
+  try {
+    if (looksLikeError(await executeMikrotikCommand(command, ctx)))
+      return "Error: RouterOS rejected the tunnel change.";
+    const check = new Cmd(`${path} print count-only where`).set("name", name);
+    if (input.disabled !== undefined) check.raw("and").bool("disabled", input.disabled);
+    if ((await executeMikrotikCommand(check.build(), ctx)).trim() === "1") {
+      if (input.dscp !== undefined) {
+        const issue = await verifyTunnelDscp(ctx, path, { name }, input.dscp);
+        if (issue) return issue;
+      }
+      return "Tunnel change accepted. Verified the interface without reading the IPsec secret.";
+    }
+  } catch {
+    // Discard transport details, including any echoed secret.
+  }
+  return "Error: Tunnel change unconfirmed. Verify state before retrying.";
+}
+
 export const ipv6TunnelTools: ToolModule = [
   defineTool({
     name: "create_ipv6_tunnel",
@@ -157,7 +190,7 @@ export const ipv6TunnelTools: ToolModule = [
       ),
       keepalive: z.string().optional(),
       clamp_tcp_mss: z.boolean().optional(),
-      ipsec_secret: z.string().optional(),
+      ipsec_secret: tunnelSecret,
       mtu: mtuBytes().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
@@ -184,6 +217,8 @@ export const ipv6TunnelTools: ToolModule = [
         .bool("disabled", stage ? true : a.disabled);
       const cmd = eoipv6Options.append(builder, a);
       if (a.copy_from) return copyTunnel(`/interface ${a.type}`, cmd, ctx, a);
+      if (a.ipsec_secret !== undefined)
+        return writeWithTunnelSecret(ctx, cmd.build(), `/interface ${a.type}`, a.name, a);
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result))
         return `Failed to create ${a.type} tunnel: ${redactSecrets(result)}`;
@@ -249,7 +284,7 @@ export const ipv6TunnelTools: ToolModule = [
       ),
       keepalive: z.string().optional(),
       clamp_tcp_mss: z.boolean().optional(),
-      ipsec_secret: z.string().optional(),
+      ipsec_secret: tunnelSecret,
       mtu: mtuBytes().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
@@ -275,6 +310,15 @@ export const ipv6TunnelTools: ToolModule = [
         .unset(a.unset);
       const cmd = eoipv6Options.append(builder, a).build();
       if (cmd === base) return "No updates specified.";
+      if (a.ipsec_secret !== undefined) {
+        if (a.unset?.some((k: string) => k.replaceAll("_", "-") === "ipsec-secret"))
+          return "Error: Cannot set and unset ipsec-secret together.";
+        const path = `/interface ${a.type}`;
+        const count = new Cmd(`${path} print count-only where`).set("name", a.name);
+        if ((await executeMikrotikCommand(count.build(), ctx)).trim() !== "1")
+          return "Error: Expected one existing tunnel.";
+        return writeWithTunnelSecret(ctx, cmd, path, a.new_name ?? a.name, a);
+      }
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result))
         return `Failed to update ${a.type} tunnel: ${redactSecrets(result)}`;

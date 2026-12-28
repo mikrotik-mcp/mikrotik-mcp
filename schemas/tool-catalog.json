@@ -16129,7 +16129,9 @@
             "type": "boolean"
           },
           "ipsec_secret": {
-            "type": "string"
+            "description": "IPsec pre-shared key for the dynamic peer. Verify the default IPsec proposal and stage changes on a disabled tunnel.",
+            "type": "string",
+            "minLength": 1
           },
           "mtu": {
             "type": "integer",
@@ -16262,7 +16264,9 @@
             "type": "boolean"
           },
           "ipsec_secret": {
-            "type": "string"
+            "description": "IPsec pre-shared key for the dynamic peer. Verify the default IPsec proposal and stage changes on a disabled tunnel.",
+            "type": "string",
+            "minLength": 1
           },
           "mtu": {
             "type": "integer",

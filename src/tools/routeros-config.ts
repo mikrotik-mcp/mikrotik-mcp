@@ -3142,7 +3142,9 @@ export const routerConfigTools: ToolModule = [
               alternative: selected ? undefined : alternate,
               authorization_tool: member && !authorization ? "manage_zerotier_member" : undefined,
               fixed_arguments:
-                fileEdit && names.length === 1 ? fileAction(names[0]!) : editor?.fixed,
+                fileEdit && names.length === 1
+                  ? fileAction(names[0]!)
+                  : (selected?.fixed_arguments ?? editor?.fixed),
               required: schema?.required,
               available: ctx.tools ? !!schema : undefined,
               input: member
@@ -3155,12 +3157,13 @@ export const routerConfigTools: ToolModule = [
                     ? "Supply the current host and the stable id for duplicate hosts. Set a replacement using input_key, or pass field names in unset. Supply type for type-specific options. Review saved scripts before setting confirm_scripts=true."
                     : a.operation === "unset"
                       ? "Supply the listed names in unset with the stable id and fixed_arguments. Review the change before confirming."
-                      : editor?.selector
+                      : selected?.selector || editor?.selector
                         ? "Use selector_key for the current target and input_key for its replacement value. Include fixed_arguments from the selected field or the editor when present. Check the tool schema for required inputs and confirmations."
                         : "Use the dedicated tool with the listed input_key. Check its schema for required inputs. Do not send menu or properties.",
             }
-          : a.operation === "edit"
+          : a.operation === "edit" || alternate
             ? {
+                alternative: alternate,
                 tool: rowEditFields[a.menu] ? "edit_routeros_item" : "configure_routeros_settings",
                 menu: a.menu,
                 selector: rowEditFields[a.menu]

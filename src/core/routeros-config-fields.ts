@@ -2461,6 +2461,16 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
 // Some CLI setters split access changes from ordinary row edits.
 export function alternateEditor(menu: string, operation: string) {
   if (operation !== "set" && operation !== "edit") return;
+  if (
+    operation === "set" &&
+    ["/interface/gre6", "/interface/6to4", "/interface/ipipv6", "/interface/eoipv6"].includes(menu)
+  )
+    return {
+      tool: "update_ipv6_tunnel",
+      selector: "name",
+      fields: ["ipsec-secret"],
+      fixed_arguments: { type: menu.slice("/interface/".length) },
+    };
   if (menu === "/zerotier/controller/member")
     return { tool: "manage_zerotier_member", selector: undefined, fields: ["authorized"] };
   if (menu === "/disk")

@@ -1261,6 +1261,69 @@ test("ZeroTier membership discovery separates replacement fields and authorizati
   ).toEqual(["numbers", "authorized"]);
 });
 
+test.each(["gre6", "6to4", "eoipv6", "ipipv6"])(
+  "IPsec for %s uses the dedicated tunnel setter",
+  async (type) => {
+    const menu = `/interface/${type}`;
+    const tool = "update_ipv6_tunnel",
+      field = "ipsec-secret";
+    const lookup = async (field?: string) =>
+      JSON.parse(
+        z.string().parse(await run("describe_routeros_fields", { menu, operation: "set", field })),
+      );
+    expect((await lookup()).edit).toMatchObject({
+      tool: "edit_routeros_item",
+      alternative: { fields: [field], tool, selector: "name", fixed_arguments: { type } },
+    });
+    const details = await lookup(field);
+    expect(details.edit).toMatchObject({ tool, selector_key: "name", fixed_arguments: { type } });
+    expect(details.fields).toMatchObject([
+      { name: field, input_key: "ipsec_secret", sensitive: true },
+    ]);
+    expect(bindings(`${menu}/set`, []).find((b) => b.tool === tool)?.fields).toEqual([
+      "numbers",
+      field,
+    ]);
+    expect(cliToolForQuery(`${menu} set lab ipsec-secret=fixture`)).toBe(tool);
+    expect(await run("describe_routeros_fields", { menu, operation: "edit", field })).toMatch(
+      /^Error:/,
+    );
+    const input = {
+      ...details.edit.fixed_arguments,
+      name: "lab",
+      new_name: "next",
+      disabled: true,
+      ipsec_secret: "fixture-value",
+    };
+    expect(JSON.stringify(auditArguments(tool, input, false))).not.toContain(input.ipsec_secret);
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+    expect(await run(tool, input)).toContain("without reading");
+    expect(command.mock.calls[1]?.[0]).toBe(
+      `/interface ${type} set [find name="lab"] name=next ipsec-secret=fixture-value disabled=yes`,
+    );
+    expect(command.mock.calls[2]?.[0]).toBe(
+      `/interface ${type} print count-only where name=next and disabled=yes`,
+    );
+  },
+);
+test("tunnel writes never relay a secret from a device or transport failure", async () => {
+  const input = { type: "gre6", name: "lab", ipsec_secret: "private-fixture", disabled: true };
+  await expect(run("update_ipv6_tunnel", { ...input, ipsec_secret: "" })).rejects.toThrow();
+  expect(await run("update_ipv6_tunnel", { ...input, unset: ["ipsec_secret"] })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await run("update_ipv6_tunnel", input)).toContain("Expected one");
+  command.mockResolvedValueOnce("1").mockRejectedValueOnce(new Error(input.ipsec_secret));
+  const changed = await run("update_ipv6_tunnel", input);
+  expect(changed).toContain("unconfirmed");
+  expect(changed).not.toContain(input.ipsec_secret);
+  command.mockResolvedValueOnce(`failure: ${input.ipsec_secret}`);
+  const created = await run("create_ipv6_tunnel", { ...input, remote_address: "2001:db8::1" });
+  expect(created).toContain("rejected");
+  expect(created).not.toContain(input.ipsec_secret);
+  expect(command).toHaveBeenCalledTimes(4);
+});
+
 test("disk sharing uses its own tool, while disk secrets are set-only", async () => {
   const menu = "/disk";
   const lookup = async (operation: string, field?: string) =>
