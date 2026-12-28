@@ -11,8 +11,9 @@
       "description": "Comma-separated EAP methods, e.g. 'eap-tls' or 'eap-peap,eap-mschapv2'"
     },
     "identity": {
-      "description": "EAP identity (username)",
-      "type": "string"
+      "type": "string",
+      "minLength": 1,
+      "description": "Required EAP identity (username)"
     },
     "anonymous_identity": {
       "type": "string"
@@ -37,5 +38,5 @@
       "type": "boolean"
     }
   },
-  "required": ["interface", "eap_methods"]
+  "required": ["interface", "eap_methods", "identity"]
 }

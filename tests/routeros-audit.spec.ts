@@ -1741,7 +1741,7 @@ test("802.1X updates keep stable IDs and read back moved interfaces", async () =
   expect(issued()).toContain('print detail where interface="ether2"');
   expect(issued()).toContain("radius-mac-format=xx-xx-xx-xx-xx-xx");
   await run("update_dot1x_client", { client_id: "*A", interface: "ether3" });
-  expect(issued()).toContain('print detail where .id="*A"');
+  expect(issued()).toContain('/interface dot1x client print detail show-ids where .id="*A"');
 });
 
 test("LACP user key uses the upper ten bits and requires 802.3ad", async () => {
@@ -1774,7 +1774,7 @@ test("LTE validates passthrough sizes and preserves leading zeroes of operator c
   expect(result).not.toContain("4321");
 });
 
-test("dotted netmasks participate in overlap checks and CIDR read-back", async () => {
+test("dotted netmasks participate in overlap checks before ID-based read-back", async () => {
   const base = { address: "192.0.2.7", interface: "lan", netmask: "255.255.255.0" };
   expect(() => parse("add_ip_address", { ...base, netmask: "255.0.255.0" })).toThrow();
   await run("add_ip_address", { ...base, address: "192.0.2.7/25" });
@@ -1782,9 +1782,13 @@ test("dotted netmasks participate in overlap checks and CIDR read-back", async (
   command.mockResolvedValueOnce("0 address=192.0.2.129/25 interface=other");
   expect(await run("add_ip_address", base)).toContain("overlap");
   expect(issued()).not.toContain("/ip address add");
-  await run("add_ip_address", base);
+  command
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("*F address=192.0.2.7/24");
+  expect(await run("add_ip_address", base)).toContain("192.0.2.7/24");
   expect(issued()).toContain("netmask=255.255.255.0");
-  expect(issued()).toContain('print detail where address="192.0.2.7/24"');
+  expect(issued()).toContain("print detail show-ids where .id=*F");
 });
 
 test("RouterOS and User Manager use distinct weekday lists", async () => {

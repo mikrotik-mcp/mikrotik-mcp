@@ -1,5 +1,7 @@
 /** IPv6 addresses — `/ipv6 address`. */
 import { z } from "zod";
+import { addSelectors, addWithDetails, addVerifiedRow } from "./_create-rule";
+import { resolveAddressId } from "./_row-operation";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -14,7 +16,7 @@ export const ipv6AddressTools: ToolModule = [
     description:
       "Assigns an IPv6 address to an interface (`/ipv6 address add`) — use this to give an interface a static or pool-derived IPv6 address and optionally advertise the prefix via Router Advertisements (ND). " +
       "For IPv4 address assignment use add_ip_address. For IPv6 routing entries (next-hop/gateway records) use add_ipv6_route. " +
-      "Returns the created entry's full detail including its `.id`.\n\n" +
+      "Returns the new `.id` and, for direct creation, its details.\n\n" +
       "Before creating, this checks the existing `/ipv6 address` list and REFUSES to add an" +
       " address that duplicates or overlaps an already-assigned prefix, returning the" +
       " conflicting entries so you can pick a non-overlapping address. To intentionally add" +
@@ -25,20 +27,31 @@ export const ipv6AddressTools: ToolModule = [
       "    eui_64: derive the host part from the interface MAC (modified EUI-64).\n" +
       "    advertise: include this prefix in Router Advertisements (ND).",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       auto_link_local: z.boolean().optional(),
       from_pool_policy: z.enum(["recommended", "strict", "without-acquire"]).optional(),
 
-      address: z.string().describe("IPv6 address with prefix, e.g. '2001:db8::1/64'"),
+      address: z
+        .union([z.ipv6(), z.cidrv6()])
+        .optional()
+        .describe(
+          "Required unless from_pool is supplied. Defaults to /64 without a prefix, e.g. '2001:db8::1/64'",
+        ),
       interface: z.string(),
       advertise: z.boolean().optional().describe("Advertise the prefix via Router Advertisements"),
       eui_64: z
         .boolean()
         .optional()
         .describe("Derive the host part from the interface MAC (EUI-64)"),
-      from_pool: z.string().optional().describe("IPv6 pool name to take the prefix from"),
+      from_pool: z
+        .string()
+        .trim()
+        .min(1)
+        .optional()
+        .describe("IPv6 pool name to take the prefix from"),
       no_dad: z.boolean().optional().describe("Skip Duplicate Address Detection for this address"),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
       allow_overlap: z
         .boolean()
         .default(false)
@@ -47,11 +60,16 @@ export const ipv6AddressTools: ToolModule = [
         ),
     },
     async handler(a, ctx) {
-      ctx.info(`Adding IPv6 address: address=${a.address}, interface=${a.interface}`);
-      // eui-64/from-pool derive the host part later, so an overlap check on the
-      // bare prefix would be meaningless — only guard fully-specified addresses.
-      if (!a.allow_overlap && !a.eui_64 && !a.from_pool) {
-        const conflicts = await findAddressConflicts("/ipv6 address", a.address, ctx);
+      if (!a.address && (!a.from_pool || a.from_pool === "none"))
+        return "Error: Supply an IPv6 address or a pool.";
+      const prefix = Number(a.address?.split("/")[1] ?? 64);
+      if (a.advertise && prefix !== 64) return "Error: Advertising requires a /64 prefix.";
+      if (a.eui_64 && prefix > 64) return "Error: EUI-64 requires a prefix length of 64 or less.";
+      ctx.info(`Adding IPv6 address on ${a.interface}`);
+      // A bare address is /64 here. EUI-64 changes only its host bits.
+      if (a.address && !a.allow_overlap && (!a.from_pool || a.from_pool === "none")) {
+        const network = a.address.includes("/") ? a.address : `${a.address}/64`;
+        const conflicts = await findAddressConflicts("/ipv6 address", network, ctx);
         if (conflicts.length > 0) {
           return (
             `Refused: ${a.address} duplicates or overlaps ${conflicts.length} existing` +
@@ -61,7 +79,7 @@ export const ipv6AddressTools: ToolModule = [
         }
       }
       const cmd = new Cmd("/ipv6 address add")
-        .set("address", a.address)
+        .opt("address", a.address)
         .set("interface", a.interface)
         .bool("advertise", a.advertise)
         .bool("eui-64", a.eui_64)
@@ -70,18 +88,9 @@ export const ipv6AddressTools: ToolModule = [
         .opt("from-pool-policy", a.from_pool_policy)
         .bool("no-dad", a.no_dad)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
-
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to add IPv6 address: ${result}`;
-      const details = await executeMikrotikCommand(
-        `/ipv6 address print detail where address=${quoted(a.address)}`,
-        ctx,
-      );
-      return details.trim()
-        ? `IPv6 address added successfully:\n\n${details}`
-        : "IPv6 address addition completed but unable to verify.";
+        .bool("disabled", a.disabled);
+      if (a.copy_from) return addVerifiedRow("/ipv6 address", cmd, ctx, a);
+      return addWithDetails("/ipv6 address", cmd, "IPv6 address", ctx);
     },
   }),
 
@@ -110,7 +119,7 @@ export const ipv6AddressTools: ToolModule = [
       if (a.link_local_only) filters.push("link-local=yes");
 
       const result = await executeMikrotikCommand(
-        `/ipv6 address print${whereClause(filters)}`,
+        `/ipv6 address print show-ids${whereClause(filters)}`,
         ctx,
       );
       return isEmpty(result)
@@ -133,12 +142,12 @@ export const ipv6AddressTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info(`Getting IPv6 address details: address_id=${a.address_id}`);
       let result = await executeMikrotikCommand(
-        `/ipv6 address print detail where .id=${quoted(a.address_id)}`,
+        `/ipv6 address print detail show-ids where .id=${quoted(a.address_id)}`,
         ctx,
       );
       if (isEmpty(result)) {
         result = await executeMikrotikCommand(
-          `/ipv6 address print detail where address=${quoted(a.address_id)}`,
+          `/ipv6 address print detail show-ids where address=${quoted(a.address_id)}`,
           ctx,
         );
       }
@@ -153,28 +162,19 @@ export const ipv6AddressTools: ToolModule = [
     title: "Remove IPv6 Address",
     annotations: DESTRUCTIVE,
     description:
-      "Delete an IPv6 address from an interface (`/ipv6 address remove`) — verifies the entry exists first via a count-only check, then removes it. " +
+      "Delete an IPv6 address from an interface (`/ipv6 address remove`) — resolves exactly one row before removal, then removes it. " +
       "Accepts either the RouterOS `.id` (e.g. '*1', from list_ipv6_addresses) or the address value (e.g. '2001:db8::1/64'). " +
       "For IPv4 interface address removal use remove_ip_address. For removing an IPv6 routing entry use remove_ipv6_route. " +
       "Returns a confirmation string on success.",
     inputSchema: { address_id: z.string() },
     async handler(a, ctx) {
       ctx.info(`Removing IPv6 address: address_id=${a.address_id}`);
-      let byId = true;
-      let count = await executeMikrotikCommand(
-        `/ipv6 address print count-only where .id=${quoted(a.address_id)}`,
+      const id = await resolveAddressId("/ipv6 address", a.address_id, ctx);
+      if (!id) return "Error: Address not found or ambiguous. List addresses and use a stable .id.";
+      const result = await executeMikrotikCommand(
+        new Cmd("/ipv6 address remove").set("numbers", id).build(),
         ctx,
       );
-      if (count.trim() === "0") {
-        byId = false;
-        count = await executeMikrotikCommand(
-          `/ipv6 address print count-only where address=${quoted(a.address_id)}`,
-          ctx,
-        );
-        if (count.trim() === "0") return `IPv6 address '${a.address_id}' not found.`;
-      }
-      const selector = byId ? `.id=${quoted(a.address_id)}` : `address=${quoted(a.address_id)}`;
-      const result = await executeMikrotikCommand(`/ipv6 address remove [find ${selector}]`, ctx);
       if (looksLikeError(result)) return `Failed to remove IPv6 address: ${result}`;
       return `IPv6 address '${a.address_id}' removed successfully.`;
     },

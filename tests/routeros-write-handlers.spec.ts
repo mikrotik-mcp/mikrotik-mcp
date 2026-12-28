@@ -209,6 +209,7 @@ const cases = moduleCatalog.flatMap((module) => {
     const args = argsFor(tool.inputSchema);
     if (!args) return [];
     if (tool.name === "add_ipv6_dhcp_binding") args.iaid = 0;
+    if (tool.name === "add_ipv6_address") args.address = "2001:db8:1::1/64";
     if (tool.name === "add_ipv6_route")
       Object.assign(args, { dst_address: "2001:db8:2::/64", gateway: "2001:db8:1::1" });
     if (tool.name === "update_igmp_proxy_mfc") args.disabled = true;
@@ -282,6 +283,8 @@ beforeEach(() => {
     if (text.endsWith(" mount-filesystem]")) return "true";
     if (text.startsWith(":foreach")) return "*A\n*B";
     if (
+      text.startsWith(":put [/ip address find where ") ||
+      text.startsWith(":put [/ipv6 address find where ") ||
       text.startsWith(":put [/ipv6 dhcp-server binding find where ") ||
       text.startsWith(":put [/ipv6 pool find where ") ||
       text.startsWith(":put [/ipv6 dhcp-client find where ") ||

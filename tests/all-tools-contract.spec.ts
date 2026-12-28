@@ -362,6 +362,7 @@ function fixture(name: string) {
     Object.assign(input, { interface: "ether1", prefix: "2001:db8::/64" });
   if (name === "add_ipv6_dhcp_client") input.pool_name = "isp-pd";
   if (name === "add_ipv6_dhcp_binding") input.iaid = 0;
+  if (name === "add_ipv6_address") input.address = "2001:db8::1/64";
   if (name === "create_ipv6_pool")
     Object.assign(input, { prefix: "2001:db8::/48", prefix_length: 64 });
   if (name === "update_wireless_interface")
@@ -632,7 +633,7 @@ list_user_manager_users list_web_proxy_access_rules list_wifi_countries
 test.each(
   `
 add_address_list_entry add_bridge_port add_dhcp_alert add_dot1x_client add_dot1x_server
-add_ipv6_address add_ipv6_address_list_entry add_ipv6_dhcp_binding add_ipv6_dhcp_client
+add_ip_address add_ipv6_address add_ipv6_address_list_entry add_ipv6_dhcp_binding add_ipv6_dhcp_client
 add_ipv6_dhcp_option add_ipv6_dhcp_relay add_ipv6_nd add_ipv6_nd_prefix add_logging_action
 add_logging_rule add_netwatch add_ovpn_server add_radius_server add_romon_port add_script
 add_switch_rule add_traffic_generator_port add_traffic_generator_stream add_traffic_monitor
@@ -653,7 +654,7 @@ create_sstp_client create_vlan_interface
 
 test.each(
   `
-add_bgp_connection add_ip_address add_ospf_instance add_pimsm_instance add_rip_instance
+add_bgp_connection add_ospf_instance add_pimsm_instance add_rip_instance
 add_routing_id add_routing_table add_wireguard_peer
 create_dhcp_network create_dhcp_pool create_dhcp_server
 create_ipsec_identity create_ipsec_peer create_ipsec_policy create_ipsec_profile

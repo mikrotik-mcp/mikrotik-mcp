@@ -26,7 +26,7 @@ export const dot1xClientTools: ToolModule = [
       "or wireless AP). Use this when the MikroTik device is the *supplicant* (client) side of 802.1X " +
       "— not the server/authenticator side. " +
       "`eap_methods` is a comma-separated list, e.g. `'eap-tls'`, `'eap-peap'`, `'eap-mschapv2'`, " +
-      "`'eap-ttls'`; `certificate` is required for eap-tls; `identity`/`password` are required for " +
+      "`'eap-ttls'`; `certificate` is required for eap-tls; `identity` is required for every method, and `password` for " +
       "password-based EAP methods. " +
       "Returns the created entry's full detail (including its `.id`) which is used by " +
       "update_dot1x_client, get_dot1x_client, and remove_dot1x_client.",
@@ -35,7 +35,7 @@ export const dot1xClientTools: ToolModule = [
       eap_methods: z
         .string()
         .describe("Comma-separated EAP methods, e.g. 'eap-tls' or 'eap-peap,eap-mschapv2'"),
-      identity: z.string().optional().describe("EAP identity (username)"),
+      identity: z.string().min(1).describe("Required EAP identity (username)"),
       anonymous_identity: z.string().optional(),
       check_certificate: z.enum(["no", "yes", "yes-without-crl"]).optional(),
       certificate: z.string().optional().describe("Client certificate name (required for eap-tls)"),
@@ -49,7 +49,7 @@ export const dot1xClientTools: ToolModule = [
       const cmd = new Cmd("/interface dot1x client add")
         .set("interface", a.interface)
         .set("eap-methods", a.eap_methods)
-        .opt("identity", a.identity)
+        .set("identity", a.identity)
         .opt("anon-identity", a.anonymous_identity)
         .opt("certificate", a.certificate)
         .opt("check-certificate", a.check_certificate)
@@ -61,7 +61,7 @@ export const dot1xClientTools: ToolModule = [
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to add dot1x client: ${redactSecrets(result)}`;
       const details = await executeMikrotikCommand(
-        `/interface dot1x client print detail where interface=${quoted(a.interface)}`,
+        `/interface dot1x client print detail show-ids where interface=${quoted(a.interface)}`,
         ctx,
       );
       return details.trim()
@@ -96,7 +96,7 @@ export const dot1xClientTools: ToolModule = [
       if (a.disabled_only) filters.push("disabled=yes");
 
       const result = await executeMikrotikCommand(
-        `/interface dot1x client print${whereClause(filters)}`,
+        `/interface dot1x client print show-ids${whereClause(filters)}`,
         ctx,
       );
       return isEmpty(result)
@@ -121,12 +121,12 @@ export const dot1xClientTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info(`Getting dot1x client: client_id=${a.client_id}`);
       let result = await executeMikrotikCommand(
-        `/interface dot1x client print detail where .id=${quoted(a.client_id)}`,
+        `/interface dot1x client print detail show-ids where .id=${quoted(a.client_id)}`,
         ctx,
       );
       if (isEmpty(result)) {
         result = await executeMikrotikCommand(
-          `/interface dot1x client print detail where interface=${quoted(a.client_id)}`,
+          `/interface dot1x client print detail show-ids where interface=${quoted(a.client_id)}`,
           ctx,
         );
       }
@@ -186,7 +186,7 @@ export const dot1xClientTools: ToolModule = [
       const readSelector =
         a.interface && !a.client_id.startsWith("*") ? `interface=${quoted(a.interface)}` : selector;
       const details = await executeMikrotikCommand(
-        `/interface dot1x client print detail where ${readSelector}`,
+        `/interface dot1x client print detail show-ids where ${readSelector}`,
         ctx,
       );
       return `Dot1x client updated successfully:\n\n${redactSecrets(details)}`;

@@ -15,18 +15,19 @@ description: "Interface IP addressing (`/ip address`)."
 
 **Add IPv4 Address to Interface** · Risk: **write**
 
-Assigns an IPv4 address to an interface (`/ip address add`). Use this to add a CIDR address (e.g. '192.168.1.1/24') as the router's own address on a network segment — sets the interface's local address, optional network, and broadcast. For IPv6 use add_ipv6_address. Before creating, this checks the existing `/ip address` list and REFUSES to add an address that duplicates or overlaps an already-assigned subnet, returning the conflicting entries so you can pick a non-overlapping address. To intentionally add an overlapping/secondary address, set `allow_overlap: true`. Returns the full detail of the new address entry including its `.id`.
+Assigns an IPv4 address to an interface (`/ip address add`). Use this to add a CIDR address (e.g. '192.168.1.1/24') as the router's own address on a network segment — sets the interface's local address, optional network, and broadcast. For IPv6 use add_ipv6_address. Before creating, this checks the existing `/ip address` list and REFUSES to add an address that duplicates or overlaps an already-assigned subnet, returning the conflicting entries so you can pick a non-overlapping address. To intentionally add an overlapping/secondary address, set `allow_overlap: true`. Returns the new `.id` and, for direct creation, its details.
 
-| Parameter       | Required | Definition                                                                                                                                                                   |
-| --------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `netmask`       | No       | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}` |
-| `address`       | Yes      | IPv4 with a separate netmask, or CIDR such as '192.168.1.1/24' `{"type":"string"}`                                                                                           |
-| `interface`     | Yes      | `{"type":"string"}`                                                                                                                                                          |
-| `network`       | No       | `{"type":"string"}`                                                                                                                                                          |
-| `broadcast`     | No       | `{"type":"string"}`                                                                                                                                                          |
-| `comment`       | No       | `{"type":"string"}`                                                                                                                                                          |
-| `disabled`      | No       | `{"default":false,"type":"boolean"}`                                                                                                                                         |
-| `allow_overlap` | No       | Bypass the duplicate/overlap guard to add a secondary address in an existing subnet `{"default":false,"type":"boolean"}`                                                     |
+| Parameter       | Required | Definition                                                                                                                                                                                                                                       |
+| --------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `copy_from`     | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                             |
+| `netmask`       | No       | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}`                                                                     |
+| `address`       | Yes      | IPv4 with a separate netmask, or CIDR such as '192.168.1.1/24' `{"type":"string"}`                                                                                                                                                               |
+| `interface`     | Yes      | `{"type":"string"}`                                                                                                                                                                                                                              |
+| `network`       | No       | `{"type":"string"}`                                                                                                                                                                                                                              |
+| `broadcast`     | No       | Legacy field. CHR 7.25.3 accepts it but reports no broadcast value. `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}` |
+| `comment`       | No       | `{"type":"string"}`                                                                                                                                                                                                                              |
+| `disabled`      | No       | `{"type":"boolean"}`                                                                                                                                                                                                                             |
+| `allow_overlap` | No       | Bypass the duplicate/overlap guard to add a secondary address in an existing subnet `{"default":false,"type":"boolean"}`                                                                                                                         |
 
 ## list_ip_addresses
 
@@ -46,7 +47,7 @@ Lists IPv4 interface address assignments (`/ip address print`). Use this to enum
 
 **Get IPv4 Address Details** · Risk: **read**
 
-Retrieves full detail for a single IPv4 address entry (`/ip address print detail`). Accepts either a RouterOS `.id` (e.g. '*1', obtained from list_ip_addresses) or the dotted-decimal CIDR address string (e.g. '192.168.1.1/24'). Use this to inspect one specific assignment rather than the full list. For IPv6 use get_ipv6_address. Returns the complete record including interface, network, broadcast, flags, and `.id`.
+Retrieves full detail for a single IPv4 address entry (`/ip address print detail`). Accepts either a RouterOS `.id` (e.g. '*1', obtained from list_ip_addresses) or the dotted-decimal CIDR address string (e.g. '192.168.1.1/24'). Use this to inspect one specific assignment rather than the full list. For IPv6 use get_ipv6_address. Returns the complete record including interface, network, flags, and `.id`.
 
 | Parameter    | Required | Definition                                                        |
 | ------------ | -------- | ----------------------------------------------------------------- |
@@ -60,7 +61,7 @@ Modifies an existing IPv4 address assignment (`/ip address set`) without deletin
 
 | Parameter    | Required | Definition                                                                                                                                                                                                                                                   |
 | ------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `broadcast`  | No       | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}`                                                                                 |
+| `broadcast`  | No       | Legacy field. CHR 7.25.3 accepts it but reports no broadcast value. `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}`             |
 | `netmask`    | No       | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}`                                                                                 |
 | `address_id` | Yes      | RouterOS .id (e.g. '*1') or current CIDR address `{"type":"string"}`                                                                                                                                                                                         |
 | `address`    | No       | New CIDR address, e.g. '192.168.1.2/24' `{"type":"string"}`                                                                                                                                                                                                  |

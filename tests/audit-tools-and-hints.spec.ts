@@ -307,7 +307,10 @@ test("update_connection_tracking_settings, list_firewall_connections, and update
     ctx,
   );
 
-  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("comment=lan");
+  command
+    .mockResolvedValueOnce("*1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("comment=lan");
   await updIp.handler({ address_id: "*1", comment: "lan" } as never, ctx);
-  expect(command).toHaveBeenCalledWith('/ip address set [find .id="*1"] comment=lan', ctx);
+  expect(command).toHaveBeenCalledWith("/ip address set numbers=*1 comment=lan", ctx);
 });

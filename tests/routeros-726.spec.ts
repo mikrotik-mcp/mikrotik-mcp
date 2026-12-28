@@ -463,6 +463,49 @@ test.each([
   },
 );
 
+test("IPv6 checks the native /64 default, validates explicit settings and accepts pool-only assignments", async () => {
+  const add = (opts: Record<string, unknown>) =>
+    run("add_ipv6_address", { interface: "lab", ...opts });
+  expect(await add({})).toContain("pool");
+  expect(await add({ address: "2001:db8::1/72", advertise: true })).toContain("/64");
+  expect(await add({ address: "2001:db8::1/80", eui_64: true })).toContain("EUI-64");
+  await expect(
+    run("add_dot1x_client", { interface: "lab", eap_methods: "eap-tls" }),
+  ).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0 address=2001:db8::2/128 interface=test");
+  expect(await add({ address: "2001:db8::1" })).toContain("overlap");
+  command
+    .mockResolvedValueOnce("*A")
+    .mockResolvedValueOnce("Flags: X - DISABLED\n*A XG address=::/64 from-pool=p");
+  expect(await add({ from_pool: "p", disabled: true })).toContain("*A XG");
+  expect(command.mock.calls[1]?.[0]).toBe(
+    ":put [/ipv6 address add interface=lab from-pool=p disabled=yes]",
+  );
+});
+
+test.each([
+  ["ip", "192.0.2.1/24"],
+  ["ipv6", "2001:db8::1/64"],
+])(
+  "%s address copies retain overlap checks and ambiguous selectors cannot remove multiple rows",
+  async (family, address) => {
+    const args = { address, interface: "lab", copy_from: "*A", disabled: false };
+    command.mockResolvedValueOnce(`0 address=${address} interface=x`);
+    expect(await run(`add_${family}_address`, args)).toContain("overlap");
+    command
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("*F")
+      .mockResolvedValueOnce("1");
+    expect(await run(`add_${family}_address`, args)).toContain("verified *F");
+    expect(command.mock.calls[3]?.[0]).toContain("disabled=no copy-from=*A]");
+    command.mockClear().mockResolvedValueOnce("*1;*2");
+    expect(await run(`remove_${family}_address`, { address_id: address })).toContain("ambiguous");
+    expect(command).toHaveBeenCalledTimes(1);
+  },
+);
+
 test("dedicated add descriptions and audit bindings use the registered creation inputs", async () => {
   for (const menu of Object.keys(dedicatedAddFields)) {
     const path = `${menu}/add`;
@@ -552,7 +595,12 @@ test.each([
   ],
   [
     "add_dot1x_client",
-    { interface: "ether1", eap_methods: "eap-tls", check_certificate: "yes-without-crl" },
+    {
+      interface: "ether1",
+      identity: "lab",
+      eap_methods: "eap-tls",
+      check_certificate: "yes-without-crl",
+    },
     "check-certificate=yes-without-crl",
   ],
   [
@@ -857,7 +905,7 @@ test("image checks and restart bind the right identifier and require an existing
 test.each([
   [
     "add_dot1x_client",
-    { interface: "ether1", eap_methods: "eap-peap", anonymous_identity: "anon" },
+    { interface: "ether1", identity: "lab", eap_methods: "eap-peap", anonymous_identity: "anon" },
     "anon-identity=anon",
   ],
   ["set_ntp_server", { broadcast_address: "192.0.2.255" }, "broadcast-addresses=192.0.2.255"],

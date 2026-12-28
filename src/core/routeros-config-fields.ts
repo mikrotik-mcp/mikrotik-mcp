@@ -2415,6 +2415,13 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & Pick<Editor
       values:
         "address address-lists allow-dual-stack-queue comment copy-from dhcp-option disabled duid ia-type iaid insert-queue-before life-time parent-queue prefix-pool queue-type rate-limit server",
     },
+    "/ip/address": {
+      values: "address broadcast comment copy-from disabled interface netmask network",
+    },
+    "/ipv6/address": {
+      values:
+        "address advertise auto-link-local comment copy-from disabled eui-64 from-pool from-pool-policy interface no-dad",
+    },
     "/ip/pool": { values: "comment copy-from name next-pool ranges" },
     "/ipv6/pool": { values: "address-lists comment copy-from from-pool name prefix prefix-length" },
     "/ipv6/nd/prefix": {

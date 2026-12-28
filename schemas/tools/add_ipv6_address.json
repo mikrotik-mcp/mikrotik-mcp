@@ -3,6 +3,11 @@
   "title": "add_ipv6_address",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "auto_link_local": {
       "type": "boolean"
     },
@@ -11,8 +16,19 @@
       "enum": ["recommended", "strict", "without-acquire"]
     },
     "address": {
-      "type": "string",
-      "description": "IPv6 address with prefix, e.g. '2001:db8::1/64'"
+      "description": "Required unless from_pool is supplied. Defaults to /64 without a prefix, e.g. '2001:db8::1/64'",
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "ipv6",
+          "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+        },
+        {
+          "type": "string",
+          "format": "cidrv6",
+          "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))\\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$"
+        }
+      ]
     },
     "interface": {
       "type": "string"
@@ -27,7 +43,8 @@
     },
     "from_pool": {
       "description": "IPv6 pool name to take the prefix from",
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "no_dad": {
       "description": "Skip Duplicate Address Detection for this address",
@@ -37,7 +54,6 @@
       "type": "string"
     },
     "disabled": {
-      "default": false,
       "type": "boolean"
     },
     "allow_overlap": {
@@ -46,5 +62,5 @@
       "type": "boolean"
     }
   },
-  "required": ["address", "interface"]
+  "required": ["interface"]
 }

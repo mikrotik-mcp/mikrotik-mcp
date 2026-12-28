@@ -24,12 +24,14 @@ export async function resolveSingleRowId(
     | "/ip dhcp-server lease"
     | "/ipv6 dhcp-client"
     | "/ipv6 dhcp-server binding"
+    | "/ip address"
+    | "/ipv6 address"
     | "/ipv6 pool"
     | "/interface wifi"
     | "/interface wifiwave2"
     | "/interface wireless"
     | "/interface wlan",
-  field: "name" | "mac-address" | "service-name" | "interface" | "duid",
+  field: "name" | "mac-address" | "service-name" | "interface" | "duid" | "address",
   value: string | undefined,
   numbers: string | undefined,
   ctx: ToolContext,
@@ -45,6 +47,21 @@ export async function resolveSingleRowId(
   if (!parsed.success || (numbers && parsed.data.toLowerCase() !== numbers.toLowerCase()))
     return undefined;
   return parsed.data;
+}
+
+export function resolveAddressId(
+  menu: "/ip address" | "/ipv6 address",
+  selector: string,
+  ctx: ToolContext,
+) {
+  const byId = rowId.safeParse(selector).success;
+  return resolveSingleRowId(
+    menu,
+    "address",
+    byId ? undefined : selector,
+    byId ? selector : undefined,
+    ctx,
+  );
 }
 
 export function rowOperation({

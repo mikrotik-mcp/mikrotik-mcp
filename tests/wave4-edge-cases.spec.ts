@@ -527,15 +527,15 @@ describe("Corner-cases: specialized logic, quoting, unset, renames, and short-ci
   });
 
   test("update_ip_address & remove_script_environment_var corner cases", async () => {
-    // Both .id and address lookups return 0 -> clean not-found without calling set
-    command.mockResolvedValueOnce("0").mockResolvedValueOnce("0");
+    // A missing .id must not fall through to a second selector.
+    command.mockResolvedValueOnce("");
     expect(
       await getTool(ipAddressTools, "update_ip_address").handler(
         { address_id: "*404", comment: "x" } as never,
         ctx,
       ),
     ).toContain("not found");
-    expect(command).toHaveBeenCalledTimes(2);
+    expect(command).toHaveBeenCalledTimes(1);
 
     command.mockReset();
     command.mockResolvedValueOnce("0");
