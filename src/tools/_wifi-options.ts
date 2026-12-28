@@ -452,10 +452,29 @@ export async function wifiVersionError(
             fields[key] !== undefined ||
             unset.some((k) => k === key || k.replaceAll("-", "_") === key),
         );
-  if (!feature) return;
+  // 7.25.3 stores values above the 7.26 Interworking limits.
+  let rangeError: string | undefined;
+  for (const [key, max] of [
+    ["wan-downlink-load", 255],
+    ["wan-uplink-load", 255],
+    ["wan-measurement-duration", 65535],
+  ] as const) {
+    const value =
+      fields[key] ??
+      fields[`interworking.${key}`] ??
+      fields[`interworking_${key.replaceAll("-", "_")}`];
+    if (value === undefined) continue;
+    if ((typeof value !== "string" && typeof value !== "number") || !/^\d+$/.test(String(value)))
+      return `Error: Expected a nonnegative integer for ${key}.`;
+    if (Number(value) > max) rangeError = `Error: ${key} must be 0..${max} on RouterOS 7.26.`;
+  }
+  if (!feature && !rangeError) return;
   const version = await routerOSVersion(ctx.device);
   if (version && (version.major < 7 || (version.major === 7 && version.minor < 26)))
-    return `Error: ${feature} requires RouterOS 7.26 or later. No changes were made.`;
+    return feature
+      ? `Error: ${feature} requires RouterOS 7.26 or later. No changes were made.`
+      : undefined;
+  return rangeError;
 }
 
 export function applyWirelessSettings(

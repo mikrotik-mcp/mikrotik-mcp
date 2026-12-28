@@ -69,8 +69,89 @@ const fanTemp = z.int().min(-273).max(65);
 const fan = z.enum(["main", "auxiliary"]);
 // Generic rows also accept decimal strings for numeric properties.
 const numericField = (schema: z.ZodType) =>
-  z.preprocess((v) => (typeof v === "string" && /^\d+$/.test(v) ? Number(v) : v), schema);
+  z.preprocess((v) => (typeof v === "string" && /^-?\d+$/.test(v) ? Number(v) : v), schema);
+const integer = (min: number, max: number) => numericField(z.int().min(min).max(max));
+const percent = integer(0, 100);
+const wifiVlan = z.union([integer(1, 4095), z.literal("none")]);
+const domainId = z.union([integer(0, 65535), z.string().regex(/^0[xX][0-9a-fA-F]{1,4}$/)]);
+const wifiNetwork = {
+  "dtim-period": integer(1, 255),
+  "max-clients": integer(1, 1000),
+  "security.ft-mobility-domain": domainId,
+};
+const wifiRadio = z
+  .object({
+    "configuration.antenna-gain": integer(0, 30),
+    "configuration.tx-power": integer(0, 40),
+  })
+  .partial();
+const milliseconds = (min: number) =>
+  z.preprocess(
+    (v) => (typeof v === "string" && /^\d+(?:ms)?$/.test(v) ? Number.parseInt(v, 10) : v),
+    z.int().min(min).max(10240),
+  );
 const fieldChecks: Readonly<Record<string, z.ZodType>> = {
+  "/cmr/alert": z
+    .object({
+      "cpu-above": percent,
+      "cpu-below": percent,
+      "mem-above": percent,
+      "mem-below": percent,
+      "hdd-above": percent,
+      "hdd-below": percent,
+    })
+    .partial(),
+  "/cmr/wifi": z.object({ ...wifiNetwork, "vlan-id": wifiVlan }).partial(),
+  "/cmr/wifi/radio": wifiRadio,
+  "/interface/bridge/msti": z.object({ identifier: integer(1, 31) }).partial(),
+  "/interface/macsec/profile": z.object({ "server-priority": integer(0, 255) }).partial(),
+  "/interface/wifi/access-list": z.object({ "vlan-id": wifiVlan }).partial(),
+  "/interface/wifi/configuration": z
+    .object({ ...wifiNetwork, "antenna-gain": integer(0, 30), "tx-power": integer(0, 40) })
+    .partial(),
+  "/interface/wifi/network": z.object(wifiNetwork).partial(),
+  "/interface/wifi/network/radio": wifiRadio,
+  "/interface/wifi/security": z.object({ "ft-mobility-domain": domainId }).partial(),
+  "/interface/wifi/security/multi-passphrase": z
+    .object({ "vlan-id": z.union([integer(0, 4095), z.literal("none")]) })
+    .partial(),
+  "/interface/wireless/interworking-profiles": z
+    .object({
+      "wan-downlink-load": integer(0, 255),
+      "wan-uplink-load": integer(0, 255),
+      "wan-measurement-duration": integer(0, 65535),
+    })
+    .partial(),
+  "/iot/bluetooth/advertisers": z
+    .object({ "min-interval": milliseconds(20), "max-interval": milliseconds(20) })
+    .partial()
+    .refine(
+      (v) =>
+        v["min-interval"] === undefined ||
+        v["max-interval"] === undefined ||
+        v["min-interval"] <= v["max-interval"],
+      "min-interval cannot exceed max-interval.",
+    ),
+  "/iot/bluetooth/scanners": z
+    .object({ interval: milliseconds(3), window: milliseconds(3) })
+    .partial()
+    .refine(
+      (v) => v.window === undefined || v.interval === undefined || v.window <= v.interval,
+      "window cannot exceed interval.",
+    ),
+  "/iot/lora": z.object({ "antenna-gain": integer(-128, 127) }).partial(),
+  "/iot/lora/channels": z.object({ "freq-off": integer(-400000, 400000) }).partial(),
+  "/ip/packing": z.object({ "aggregated-size": integer(20, 16384) }).partial(),
+  "/ip/socksify": z.object({ "connection-timeout": integer(0, 3000) }).partial(),
+  "/routing/pimsm/bsr/rp-candidate": z.object({ holdtime: integer(150, 65535) }).partial(),
+  "/routing/settings": z.object({ "check-gateway-ping-count": integer(0, 65535) }).partial(),
+  "/system/leds": z.object({ "modem-signal-threshold": integer(-113, -51) }).partial(),
+  "/user/settings": z
+    .object({
+      "minimum-categories": integer(0, 4),
+      "minimum-password-length": integer(0, 4294967295),
+    })
+    .partial(),
   "/routing/bgp/template": z
     .object({
       "input.affinity": numericField(bgpInputAffinity),

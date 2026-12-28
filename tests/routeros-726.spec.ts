@@ -2318,6 +2318,97 @@ test("rejects unsupported print selectors and conflicting selection methods", as
   expect(command).not.toHaveBeenCalled();
 });
 
+test.each([
+  ["/cmr/alert", "cpu-above", "100", "101"],
+  ["/cmr/alert", "mem-below", "0", "-1"],
+  ["/cmr/wifi", "vlan-id", "none", "4096"],
+  ["/cmr/wifi/radio", "configuration.tx-power", "40", "41"],
+  ["/interface/bridge/msti", "identifier", "31", "32"],
+  ["/interface/macsec/profile", "server-priority", "255", "256"],
+  ["/interface/wifi/access-list", "vlan-id", "4095", "0"],
+  ["/interface/wifi/configuration", "antenna-gain", "0", "31"],
+  ["/interface/wifi/configuration", "interworking.wan-downlink-load", "255", "256"],
+  ["/interface/wifi/network", "dtim-period", "1", "0"],
+  ["/interface/wifi/network", "max-clients", "1000", "1001"],
+  ["/interface/wifi/network/radio", "configuration.antenna-gain", "30", "-1"],
+  ["/interface/wifi/security", "ft-mobility-domain", "0xAA11", "aa11"],
+  ["/interface/wifi/security/multi-passphrase", "vlan-id", "0", "4096"],
+  ["/interface/wifi/interworking", "wan-measurement-duration", "65535", "65536"],
+  ["/interface/wireless/interworking-profiles", "wan-uplink-load", "0", "256"],
+  ["/iot/bluetooth/advertisers", "min-interval", "20ms", "19ms"],
+  ["/iot/bluetooth/scanners", "window", "3", "10241"],
+  ["/iot/lora", "antenna-gain", "-128", "-129"],
+  ["/iot/lora/channels", "freq-off", "-400000", "400001"],
+  ["/ip/packing", "aggregated-size", "16384", "19"],
+  ["/ip/socksify", "connection-timeout", "0", "3001"],
+  ["/routing/pimsm/bsr/rp-candidate", "holdtime", "150", "149"],
+  ["/system/leds", "modem-signal-threshold", "-51", "-114"],
+])(
+  "%s preserves valid %s values and refuses out-of-range edits",
+  async (menu, key, valid, invalid) => {
+    const edit = (v: string) =>
+      run("edit_routeros_item", {
+        menu,
+        id: "*A",
+        confirm_target: `${menu} *A`,
+        properties: { [key]: v },
+      });
+    expect(await edit(invalid)).toMatch(/^Error:/);
+    expect(command).not.toHaveBeenCalled();
+    expect(await edit(valid)).toContain("Edit accepted");
+    expect(command.mock.calls[1]?.[0]).toContain(`${key}=${valid}`);
+  },
+);
+
+test("global limits and Bluetooth timing checks run before device access", async () => {
+  for (const [menu, properties] of [
+    ["/user/settings", { "minimum-categories": 5 }],
+    ["/user/settings", { "minimum-password-length": "4294967296" }],
+    ["/routing/settings", { "check-gateway-ping-count": -1 }],
+  ] as const)
+    expect(
+      await run("configure_routeros_settings", { menu, confirm_menu: menu, properties }),
+    ).toMatch(/^Error:/);
+  for (const [menu, properties] of [
+    ["/iot/bluetooth/advertisers", { "min-interval": "40ms", "max-interval": 30 }],
+    ["/iot/bluetooth/scanners", { window: 200, interval: "100ms" }],
+  ] as const)
+    expect(
+      await run("edit_routeros_item", { menu, id: "*A", confirm_target: `${menu} *A`, properties }),
+    ).toContain("cannot exceed");
+  const menu = "/cmr/alert";
+  expect(
+    await run("add_routeros_item", { menu, confirm_menu: menu, properties: { "hdd-above": 1.5 } }),
+  ).toContain("hdd-above");
+  expect(command).not.toHaveBeenCalled();
+});
+
+test("Interworking checks use the device version for both Wi-Fi entry points", async () => {
+  const menu = "/interface/wifi/interworking";
+  const edit = () =>
+    run("edit_routeros_item", {
+      menu,
+      id: "*A",
+      confirm_target: `${menu} *A`,
+      properties: { "wan-downlink-load": "256", "wan-measurement-duration": 65536 },
+    });
+  const update = () =>
+    run("update_wireless_interface", {
+      name: "wifi1",
+      driver: "wifi",
+      interworking_wan_uplink_load: 256,
+    });
+  expect(await edit()).toContain("7.26");
+  expect(await update()).toContain("7.26");
+  expect(command.mock.calls.some(([cmd]) => cmd.includes(" set "))).toBe(false);
+  version.minor = 25;
+  expect(await edit()).toContain("Edit accepted");
+  await update();
+  expect(command.mock.calls.some(([cmd]) => cmd.includes("interworking.wan-uplink-load=256"))).toBe(
+    true,
+  );
+});
+
 test("7.25 rejects new Wi-Fi properties before writing through either entry point", async () => {
   version.minor = 25;
   const channel = "/interface/wifi/channel",
