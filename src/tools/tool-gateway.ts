@@ -243,6 +243,17 @@ function inventoryExamples(
   name: string,
   query: string,
 ): Record<string, string | string[] | boolean>[] {
+  if (name === "edit_routeros_item" || name === "configure_routeros_settings") {
+    const path = query
+      .trim()
+      .toLowerCase()
+      .split(/[ /\t]+/);
+    const edit = path.indexOf("edit");
+    // Suggest the field preview only. Never infer a replacement or a confirmation.
+    return edit > 1 && cliToolForQuery(query) === name
+      ? [{ menu: path.slice(0, edit).join("/") }]
+      : [];
+  }
   if (name === "write_log_message") {
     const path = query
       .trim()

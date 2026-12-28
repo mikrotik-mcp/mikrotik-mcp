@@ -415,7 +415,7 @@
     },
     "operation": {
       "type": "string",
-      "enum": ["add", "set", "comment", "unset"]
+      "enum": ["add", "set", "comment", "unset", "edit"]
     },
     "field": {
       "type": "string"

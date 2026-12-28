@@ -1889,6 +1889,8 @@ test.each([
 });
 
 test.each([
+  ["/interface/gre6/edit", "edit_routeros_item", "number"],
+  ["/ip/socks/edit", "configure_routeros_settings", "value-name"],
   ["/interface/gre6/unset", "edit_routeros_item", "value-name"],
   ["/interface/gre6/comment", "edit_routeros_item", "comment"],
   ["/interface/wifi/get", "read_routeros_table", "number"],

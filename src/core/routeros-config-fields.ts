@@ -1515,6 +1515,29 @@ for (const [menu, unset] of Object.entries(dedicatedUnset))
   editable[menu] = { ...editable[menu], unset };
 export const rowEditFields: FieldMap = editable;
 
+// 7.26rc4 edit value-name completion differs from set even on writable menus.
+const noEditor = new Set([
+  "/interface/ethernet/switch/qos/port",
+  "/ip/ssh/known-hosts",
+  "/user/ssh-keys",
+  "/user/ssh-keys/private",
+  "/interface/ethernet/switch/l3hw-settings",
+  "/interface/ethernet/switch/l3hw-settings/advanced",
+  "/interface/ethernet/switch/qos/settings",
+  "/system/swos",
+]);
+export const editorFields = new Map<string, ReadonlySet<string>>();
+for (const [menu, spec] of Object.entries({ ...globalSetFields, ...rowEditFields })) {
+  if (noEditor.has(menu)) continue;
+  const names = new Set(
+    [spec.values, spec.switches, spec.bare].flatMap((s) => s?.split(" ") ?? []),
+  );
+  if (menu !== "/zerotier/controller" && menu !== "/iot/modbus") names.delete("disabled");
+  if (menu === "/interface/ethernet") names.delete("cable-settings");
+  if (menu === "/system/health/settings") names.delete("use-fan2");
+  if (names.size) editorFields.set(menu, names);
+}
+
 export function supportsRowEdit(menu: string, operation: "comment" | "unset"): boolean {
   const spec = rowEditFields[menu];
   return operation === "comment" ? !!spec?.values?.split(" ").includes("comment") : !!spec?.unset;

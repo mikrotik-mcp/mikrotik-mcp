@@ -165,6 +165,12 @@ describe("find_tools", () => {
       "inspect_default_configuration",
       { view: "caps-mode-script" },
     ],
+    [
+      "/ip firewall filter edit number=*A value-name=comment",
+      "edit_routeros_item",
+      { menu: "/ip/firewall/filter" },
+    ],
+    ["/ip/socks/edit value-name=enabled", "configure_routeros_settings", { menu: "/ip/socks" }],
     ["/log/warning", "write_log_message", { level: "warning", message: "<message>" }],
     [
       "/interface/ethernet/find",

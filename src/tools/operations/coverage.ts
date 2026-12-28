@@ -25,6 +25,7 @@ import {
   rowSetFields,
   globalSetFields,
   supportsRowEdit,
+  editorFields,
 } from "../../core/routeros-config-fields";
 export const pathName = z
   .string()
@@ -252,6 +253,10 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
       ]);
     if (Object.hasOwn(settingsQueryFields, menu))
       add("read_routeros_settings", ["as-value", ...config]);
+  }
+  if (op === "edit" && editorFields.has(menu)) {
+    if (Object.hasOwn(globalSetFields, menu)) add("configure_routeros_settings", ["value-name"]);
+    else add("edit_routeros_item", ["number", "value-name"]);
   }
   if ((op === "comment" || op === "unset") && supportsRowEdit(menu, op))
     add("edit_routeros_item", ["numbers", op === "comment" ? "comment" : "value-name"]);

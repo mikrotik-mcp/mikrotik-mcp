@@ -3,6 +3,7 @@ import {
   rowSetFields,
   rowEditFields,
   dedicatedUnset,
+  editorFields,
   globalSetFields,
   requiredOnCreate,
 } from "../src/core/routeros-config-fields";
@@ -215,6 +216,46 @@ test("rejects unapproved, conflicting, stale and incomplete unset requests", asy
   expect(command.mock.calls[0]?.[0].match(/find where \.id=\*A/g)).toHaveLength(2);
 });
 
+test("editor discovery only offers permitted properties and a confirmed noninteractive writer", async () => {
+  for (const [menu, fields] of editorFields) {
+    const tool = rowEditFields[menu] ? "edit_routeros_item" : "configure_routeros_settings";
+    expect(cliToolForQuery(`${menu}/edit`), menu).toBe(tool);
+    const info = JSON.parse(
+      (await run("describe_routeros_fields", { menu, operation: "edit" })) as string,
+    );
+    expect(info.edit).toMatchObject({ menu, tool });
+    expect(new Set(info.fields.map((f: { name: string }) => f.name)), menu).toEqual(fields);
+  }
+  for (const [menu, field] of [
+    ["/interface/gre6", "disabled"],
+    ["/interface/ethernet", "cable-settings"],
+    ["/ip/firewall/filter", "action"],
+    ["/system/health/settings", "use-fan2"],
+    ["/user/ssh-keys", "comment"],
+    ["/system/script", "source"],
+  ] as const) {
+    expect(cliToolForQuery(`${menu}/edit value-name=${field}`)).toBeUndefined();
+    expect(
+      await run("describe_routeros_fields", { menu, field, operation: "edit", live: true }),
+    ).toMatch(/^Error:/);
+  }
+  expect(command).not.toHaveBeenCalled();
+});
+test("edit completion checks a single value-name without invoking a terminal editor", async () => {
+  const input = { menu: "/ip/socks", operation: "edit", live: true, field: "enabled" };
+  command
+    .mockResolvedValueOnce(JSON.stringify({ type: "completion", completion: "port" }))
+    .mockResolvedValueOnce(JSON.stringify([{ type: "completion", completion: "enabled" }]))
+    .mockResolvedValueOnce("[]");
+  for (const advertised of [false, true]) {
+    const info = JSON.parse((await run("describe_routeros_fields", input)) as string);
+    expect(info.fields).toEqual([
+      expect.objectContaining({ name: "enabled", type: "boolean", advertised }),
+    ]);
+  }
+  expect(command.mock.calls[0]?.[0]).toContain('input="/ip socks edit value-name="');
+  expect(await run("describe_routeros_fields", input)).toMatch(/^Error:/);
+});
 test("live unset discovery uses field completions, not the argument names", async () => {
   const input = { menu: "/ip/firewall/filter", operation: "unset", live: true };
   command

@@ -22,6 +22,7 @@ import {
   rowEditFields,
   globalSetFields,
   supportsRowEdit,
+  editorFields,
 } from "./routeros-config-fields";
 import {
   serviceActions,
@@ -875,6 +876,17 @@ export function cliToolForQuery(query: string): string | undefined {
     return "set_back_to_home_vpn";
   // Keep dedicated summaries for bare commands, but route explicit CLI fields and
   // where selectors to the tools that actually accept them.
+  const edit = words.indexOf("edit");
+  if (edit > 0) {
+    const menu = `/${words.slice(0, edit).join("/")}`;
+    const names = editorFields.get(menu);
+    if (!names) return;
+    const field = q.match(/(?:^|\s)value-name=([^\s]*)/)?.[1];
+    if (field !== undefined && !names.has(field)) return;
+    return Object.hasOwn(rowEditFields, menu)
+      ? "edit_routeros_item"
+      : "configure_routeros_settings";
+  }
   const get = words.indexOf("get");
   if (
     get > 0 &&

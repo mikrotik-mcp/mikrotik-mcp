@@ -5,6 +5,7 @@ import {
   rowEditFields,
   dedicatedUnset,
   supportsRowEdit,
+  editorFields,
   globalSetFields,
 } from "../core/routeros-config-fields";
 import type { ToolContext } from "../core/context";
@@ -458,7 +459,7 @@ export const routerConfigTools: ToolModule = [
     title: "Configure a RouterOS singleton",
     annotations: DANGEROUS,
     description:
-      "Change supported global settings, e.g. /user/settings, DHCP server defaults, SNMP, IPv6 ND, Wi-Fi CAP or bridge settings. Use unset to clear listed overrides. First supply only menu to see the allowed properties without device I/O. Confirm the exact menu after operator review. Use seconds with s for fan and boot delays. Fan switch supports auto or on. Review Modbus access rules first and set disable-security-rules=false when enabling it. Modbus timeout is in milliseconds. Boot, cooling and service changes can interrupt access. Never put secrets in these fields.",
+      "Change supported global settings, e.g. /user/settings, DHCP server defaults, SNMP, IPv6 ND, Wi-Fi CAP or bridge settings. For CLI edit, put the value-name and replacement in properties. Use unset to clear listed overrides. First supply only menu to see the allowed properties without device I/O. Confirm the exact menu after operator review. Use seconds with s for fan and boot delays. Fan switch supports auto or on. Review Modbus access rules first and set disable-security-rules=false when enabling it. Modbus timeout is in milliseconds. Boot, cooling and service changes can interrupt access. Never put secrets in these fields.",
     inputSchema: settingsInput,
     async handler(input, ctx) {
       const { menu, properties, unset, confirm_menu } = z.object(settingsInput).parse(input);
@@ -481,7 +482,7 @@ export const routerConfigTools: ToolModule = [
     title: "Edit one existing RouterOS configuration row",
     annotations: DANGEROUS,
     description:
-      "Edit only selected properties of one row in a supported menu. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Excludes free-form scripts and credentials.",
+      "Edit only selected properties of one row in a supported menu. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Excludes free-form scripts and credentials.",
     inputSchema: rowInput,
     async handler(input, ctx) {
       const { menu, id, properties, unset, confirm_target } = z.object(rowInput).parse(input);
@@ -856,10 +857,10 @@ export const routerConfigTools: ToolModule = [
     title: "Discover permitted RouterOS fields",
     annotations: READ,
     description:
-      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. Choose unset to list the allowed value-name entries for one table. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. Choose edit or unset to list allowed value-name entries. For edit, the response identifies the tool that can replace one property without opening the interactive editor. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
     inputSchema: {
       menu: menuOf({ ...globalSetFields, ...rowAddFields, ...rowEditFields }),
-      operation: z.enum(["add", "set", "comment", "unset"]),
+      operation: z.enum(["add", "set", "comment", "unset", "edit"]),
       field: z.string().optional(),
       live: z.boolean().default(false),
       reference: z.boolean().default(false),
@@ -870,20 +871,24 @@ export const routerConfigTools: ToolModule = [
       else if (a.operation === "comment") {
         if (supportsRowEdit(a.menu, "comment")) spec = { values: "comment" };
       } else if (a.operation === "unset") spec = rowEditFields[a.menu];
-      else spec = rowSetFields[a.menu] ?? globalSetFields[a.menu];
+      else if (a.operation === "edit" && editorFields.has(a.menu))
+        spec = rowEditFields[a.menu] ?? globalSetFields[a.menu];
+      else if (a.operation === "set") spec = rowSetFields[a.menu] ?? globalSetFields[a.menu];
       if (!spec) return "Error: Unsupported menu and operation.";
       const { values, switches, unset } = fieldsOf(spec, a.operation === "add");
       const path = `${a.menu}/${a.operation}`;
       const names = (a.operation === "unset" ? unset : [...values, ...switches]).filter(
-        (k) => a.field === undefined || a.field === k,
+        (k) =>
+          (a.field === undefined || a.field === k) &&
+          (a.operation !== "edit" || editorFields.get(a.menu)?.has(k)),
       );
       if (!names.length) return "Error: Field is outside this operation's allowlist.";
       let available: Set<string> | undefined;
-      if (a.live && a.operation === "unset") {
-        // The children are numbers and value-name. Only completion lists the fields themselves.
+      if (a.live && (a.operation === "unset" || a.operation === "edit")) {
+        // The children describe selectors and value-name. Only completion lists the fields themselves.
         const cmd = new Cmd("/console inspect")
           .set("request", "completion")
-          .set("input", `${cli(a.menu)} unset value-name=`)
+          .set("input", `${cli(a.menu)} ${a.operation} value-name=`)
           .raw("as-value")
           .jsonResult(true);
         try {
@@ -893,14 +898,16 @@ export const routerConfigTools: ToolModule = [
             .parse(Array.isArray(raw) ? raw : [raw]);
           available = new Set(
             rows.flatMap((r) =>
-              r.type === "completion" && r.completion && /^[a-z0-9][a-z0-9.-]*$/.test(r.completion)
+              r.type === "completion" &&
+              r.completion &&
+              /^(?:[a-z0-9][a-z0-9.-]*|rates-a\/g)$/.test(r.completion)
                 ? [r.completion]
                 : [],
             ),
           );
-          if (!available.size) return "Error: No unset fields recognized on this target.";
+          if (!available.size) return `Error: No ${a.operation} fields recognized on this target.`;
         } catch {
-          return "Error: Could not inspect target unset fields.";
+          return `Error: Could not inspect target ${a.operation} fields.`;
         }
       } else if (a.live) {
         const cmd = new Cmd("/console inspect")
@@ -942,6 +949,18 @@ export const routerConfigTools: ToolModule = [
       }
       return JSON.stringify({
         path,
+        edit:
+          a.operation === "edit"
+            ? {
+                tool: rowEditFields[a.menu] ? "edit_routeros_item" : "configure_routeros_settings",
+                menu: a.menu,
+                selector: rowEditFields[a.menu]
+                  ? "Use the stable .id as id and confirm_target as menu + space + id."
+                  : "Repeat menu in confirm_menu.",
+                input:
+                  "Use one properties entry with the value-name as key and the replacement as value. This uses set or comment without opening an editor.",
+              }
+            : undefined,
         warning,
         reference: a.reference ? "7.25 (since is earliest observed stable release)" : undefined,
         fields: names.map((name) => {
