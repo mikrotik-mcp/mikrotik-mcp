@@ -462,7 +462,7 @@ export const networkToolTools: ToolModule = [
         .opt("size", a.size)
         .opt("dscp", a.dscp)
         .switch("do-not-fragment", a.do_not_fragment)
-        .flag("use-dns", a.use_dns)
+        .bool("use-dns", a.use_dns)
         .build();
       // traceroute keeps probing per hop and rarely self-terminates over exec —
       // cap the read generously, then flatten the live redraw.
@@ -677,7 +677,18 @@ export const networkToolTools: ToolModule = [
         .describe("HTTP or HTTPS endpoint without embedded credentials, query or fragment"),
       tls_version: tlsVersion.optional(),
       method: z.enum(["get", "head"]).default("get"),
-      src_address: z.ipv4().optional().describe("Optional local IPv4 source address"),
+      src_address: z
+        .union([z.ipv4(), z.ipv6()])
+        .optional()
+        .describe("Local IPv4 or IPv6 source address."),
+      ip_type: z
+        .enum(["any", "ipv4", "ipv6"])
+        .optional()
+        .describe("Address family for DNS resolution."),
+      http_version: z
+        .enum(["http1_1", "http2", "http2-forced"])
+        .optional()
+        .describe("HTTP/2 requires x86, CHR or ARM64. Use http2-forced to disallow fallback."),
     },
     async handler(a, ctx) {
       const url = new URL(a.url);
@@ -691,6 +702,11 @@ export const networkToolTools: ToolModule = [
       )
         return "Error: Expected a plain HTTP(S) endpoint without credentials, query or fragment.";
       if (a.tls_version && url.protocol !== "https:") return "Error: tls_version requires HTTPS.";
+      const destination = isIP(url.hostname.replace(/^\[|\]$/g, ""));
+      const source = a.src_address ? isIP(a.src_address) : 0;
+      const family = a.ip_type === "ipv4" ? 4 : a.ip_type === "ipv6" ? 6 : 0;
+      if (new Set([source, destination, family].filter(Boolean)).size > 1)
+        return "Error: Source, destination and ip_type must use the same address family.";
       const tlsError = await tlsVersionError(ctx, a.tls_version, "fetch");
       if (tlsError) return tlsError;
       const cmd = new Cmd("/tool fetch")
@@ -700,13 +716,16 @@ export const networkToolTools: ToolModule = [
         .set("duration", "10s")
         .set("idle-timeout", "5s")
         .set("output", "none")
-        .opt("src-address", a.src_address);
+        .opt("src-address", a.src_address)
+        .opt("ip-type", a.ip_type)
+        .opt("http-version", a.http_version);
       if (url.protocol === "https:")
         cmd.set("check-certificate", "yes").opt("tls-version", a.tls_version);
       const result = flattenLiveOutput(
         await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 15000 }),
       );
-      if (looksLikeError(result) || !/^\s*status:\s*finished\s*$/im.test(result))
+      const status = result.match(/^[ \t]*status:.*$/gim)?.at(-1);
+      if (looksLikeError(result) || !status || !/^\s*status:\s*finished\s*$/i.test(status))
         return "Error: RouterOS did not confirm a completed HTTP transfer.";
       return result
         .split(/\r?\n/)

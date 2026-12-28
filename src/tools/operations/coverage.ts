@@ -75,6 +75,13 @@ const legacyChannelFields =
   "interface frequency-mode country band channel-width antenna-gain dfs-mode installation";
 const wifiFilters = "address bssid event time time-start time-end";
 const dedicatedFields: Readonly<Record<string, string>> = {
+  "/tool/fetch": "url http-method tls-version src-address ip-type http-version",
+  "/tool/ping":
+    "address interval size ttl dscp do-not-fragment src-address arp-ping count nd-ping interface vrf",
+  "/tool/traceroute":
+    "address port size dscp do-not-fragment use-dns count max-hops protocol src-address timeout vrf interface",
+  "/password": "old-password new-password confirm-new-password",
+  "/certificate/export-certificate": "numbers file-name",
   "/import": "file-name from-line verbose dry-run",
   "/system/reset-configuration":
     "keep-users keep-apps no-defaults caps-mode wps-sync-mode skip-backup force-v6-to-v7-configuration-upgrade shutdown run-after-reset",

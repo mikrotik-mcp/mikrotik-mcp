@@ -32,6 +32,46 @@ test.each([
   expect(await run("fetch_from_router", { url })).toContain("Error:");
   expect(command).not.toHaveBeenCalled();
 });
+test.each(["http1_1", "http2", "http2-forced"])(
+  "fetch selects IPv6 and %s without changing transfer safeguards",
+  async (http_version) => {
+    command.mockResolvedValueOnce("status: connecting\r\nstatus: finished\r\n");
+    const reply = await run("fetch_from_router", {
+      url: "https://[2001:db8::1]/",
+      src_address: "2001:db8::2",
+      ip_type: "ipv6",
+      http_version,
+    });
+    expect(reply).toContain("finished");
+    expect(command.mock.calls[0]?.[0]).toContain(
+      `http-max-redirect-count=0 duration=10s idle-timeout=5s output=none src-address=2001:db8::2 ip-type=ipv6 http-version=${http_version} check-certificate=yes`,
+    );
+  },
+);
+test("fetch refuses conflicting address families and invalid protocol choices before I/O", async () => {
+  for (const options of [
+    { url: "https://[::1]/", src_address: "127.0.0.1" },
+    { url: "https://192.0.2.1/", ip_type: "ipv6" },
+    { url: "https://example.org/", ip_type: "ipv4", src_address: "2001:db8::2" },
+  ])
+    expect(await run("fetch_from_router", options)).toMatch(/^Error/);
+  for (const options of [{ ip_type: "ip" }, { http_version: "h3" }])
+    await expect(
+      run("fetch_from_router", { url: "https://example.org", ...options }),
+    ).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
+test("fetch requires the last transfer status to be finished", async () => {
+  command.mockResolvedValueOnce("status: finished\nstatus: connecting");
+  expect(await run("fetch_from_router", { url: "http://example.org", ip_type: "any" })).toMatch(
+    /^Error/,
+  );
+});
+test("traceroute sends an explicit negative DNS choice", async () => {
+  command.mockResolvedValueOnce("1 192.0.2.1");
+  await run("traceroute", { address: "192.0.2.1", use_dns: false });
+  expect(command.mock.calls[0]?.[0]).toContain("use-dns=no");
+});
 test("fetch never reports a partial transfer as success", async () => {
   command.mockResolvedValueOnce("status: downloading");
   expect(await run("fetch_from_router", { url: "http://example.org" })).toContain("Error:");

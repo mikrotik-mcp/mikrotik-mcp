@@ -2373,6 +2373,8 @@ export const dedicatedOperations = new Map<string, string>([
   ["/tool/netwatch/unset", "update_netwatch"],
   ["/tool/netwatch/print", "list_netwatch"],
   ["/tool/netwatch/remove", "remove_netwatch"],
+  ["/tool/fetch", "fetch_from_router"],
+  ["/certificate/export-certificate", "export_certificate"],
   ["/tool/ping", "ping"],
   ["/tool/ping-speed", "ping_speed"],
   ["/tool/profile", "profile_cpu"],

@@ -524,8 +524,6 @@ const CLI_TOOLS = new Map<string, string>([
   ["ip firewall nat print", "list_nat_rules"],
   ["ip firewall raw print", "list_raw_rules"],
   ["ip dhcp-server network print", "list_dhcp_networks"],
-  ["tool fetch", "fetch_from_router"],
-  ["certificate export-certificate", "export_certificate"],
   ["user-manager profile-limitation print", "list_user_manager_profile_limitations"],
 ]);
 
