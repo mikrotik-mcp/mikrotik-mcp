@@ -77,7 +77,7 @@ const since726: Partial<Record<Menu, readonly string[]>> = {
   "/ip/ipsec/mode-config": ["address6", "address6-pool"],
   "/interface/bridge/port": ["host-moves", "trusted-ipsg"],
   "/routing/route": ["rpki-aspa"],
-  "/interface/ethernet": ["hw-version", "omcc-version", "sw-version", "vendor-id"],
+  "/interface/ethernet": ["equipment-id", "hw-version", "omcc-version", "sw-version", "vendor-id"],
   "/interface/ethernet/switch/port": ["egress-rate", "ingress-rate"],
   "/interface/ethernet/switch/port-isolation": ["current-forwarding-override"],
 };

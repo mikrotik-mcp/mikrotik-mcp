@@ -109,6 +109,21 @@ const networkType = [
 const wanStatus = ["down", "reserved", "test", "up"];
 const ipPacking = ["compress-all", "compress-headers", "none", "simple"];
 const autoYesNo = ["auto", "no", "yes"];
+export const omccVersions = [
+  "v1.0",
+  "v1.0-ext",
+  "v1.1",
+  "v1.1-ext",
+  "v1.2",
+  "v1.2-ext",
+  "v1.3",
+  "v1.3-ext",
+  "v1.4",
+  "v1.4-ext",
+  "v1.5",
+  "v1.5-ext",
+  "v1.6",
+] as const;
 const flowControl = ["auto", "off", "on"];
 const wifiSecurity = {
   "security.beacon-protection": ["disabled", "enabled"],
@@ -297,6 +312,7 @@ export const configChoices: Readonly<Record<string, Readonly<Record<string, read
       "loop-protect": ["default", "off", "on"],
     },
     "/interface/ethernet": {
+      "omcc-version": omccVersions,
       arp: Arp.options,
       "cable-settings": ["default", "short", "standard"],
       "combo-mode": ["auto", "copper", "sfp"],
@@ -340,21 +356,7 @@ export const configChoices: Readonly<Record<string, Readonly<Record<string, read
       "tx-flow-control": flowControl,
     },
     "/interface/ethernet/pon": {
-      "omcc-version": [
-        "v1.0",
-        "v1.0-ext",
-        "v1.1",
-        "v1.1-ext",
-        "v1.2",
-        "v1.2-ext",
-        "v1.3",
-        "v1.3-ext",
-        "v1.4",
-        "v1.4-ext",
-        "v1.5",
-        "v1.5-ext",
-        "v1.6",
-      ],
+      "omcc-version": omccVersions,
     },
     "/interface/gre6": { "dont-fragment": DontFragment.options },
     "/interface/ipipv6": { "dont-fragment": DontFragment.options },

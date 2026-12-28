@@ -38,6 +38,164 @@ beforeEach(() => {
   command.mockReset().mockResolvedValue("1");
 });
 
+const ponProfile = {
+  "equipment-id": "test equipment",
+  "vendor-id": "TEST",
+  "hw-version": "v1.1",
+  "sw-version": "1",
+  "omcc-version": "v1.5-ext",
+};
+const registration = {
+  pon_loid: "demo-name",
+  pon_loid_password: 'demo"$;ab',
+  pon_ploam_password: "demo-key01",
+  pon_registration_id: "demo-id",
+  pon_serial_number: "demo0012",
+};
+const ponFields = Object.keys(registration).map((k) => k.slice(4).replaceAll("_", "-"));
+const ponSupport = [
+  "self set cmd",
+  ...["disabled", ...ponFields, ...Object.keys(ponProfile)].map((name) => `child ${name} arg`),
+].join("\n");
+test.each(["/interface/ethernet", "/interface/ethernet/pon"])(
+  "discovers guarded PON fields on %s and keeps credentials out of reads",
+  async (menu) => {
+    const preview = JSON.parse(z.string().parse(await run("edit_routeros_item", { menu })));
+    const info = JSON.parse(
+      z.string().parse(await run("describe_routeros_fields", { menu, operation: "set" })),
+    );
+    const binding = bindings(`${menu}/set`, []).find((b) => b.tool === "edit_routeros_item");
+    for (const name of [...ponFields, ...Object.keys(ponProfile)]) {
+      expect(binding?.fields).toContain(name);
+      if (ponFields.includes(name)) {
+        const input_key = `pon_${name.replaceAll("-", "_")}`;
+        expect(preview.credential_inputs).toContain(input_key);
+        expect(preview.values).not.toContain(name);
+        expect(info.fields).toContainEqual(
+          expect.objectContaining({ name, input_key, sensitive: true }),
+        );
+        expect(await run("read_routeros_table", { menu, id: "*1", value_name: name })).toMatch(
+          /^Error:/,
+        );
+      } else {
+        expect(info.fields).toContainEqual(expect.objectContaining({ name, type: "string" }));
+        expect(preview.values).toContain(name);
+      }
+    }
+    expect(command).not.toHaveBeenCalled();
+  },
+);
+test.each(["/interface/ethernet", "/interface/ethernet/pon"])(
+  "PON validates %s and checks disabled hardware before transmitting credentials",
+  async (menu) => {
+    const path = menu.replaceAll("/", " ").trimStart();
+    const args = {
+      menu,
+      id: "*3",
+      confirm_target: `${menu} *3`,
+      properties: ponProfile,
+      ...registration,
+    };
+    for (const issue of ["no capability", "no hardware", "write rejected", "silent no-op", "ok"]) {
+      command
+        .mockReset()
+        .mockResolvedValueOnce(
+          issue === "no capability" ? "self set cmd\nchild disabled arg" : ponSupport,
+        )
+        .mockResolvedValueOnce(issue === "no hardware" ? "" : "ready")
+        .mockResolvedValueOnce(issue === "write rejected" ? "failure: demo-name" : "sent")
+        .mockResolvedValueOnce(issue === "silent no-op" ? "0" : "1");
+      const result = await run("edit_routeros_item", args);
+      expect(result).not.toContain("demo");
+      expect(result).toContain(issue === "ok" ? "Credentials were not read back" : "Error:");
+      const calls = command.mock.calls.map(([c]) => c);
+      expect(calls).toHaveLength(
+        issue === "no capability"
+          ? 1
+          : issue === "no hardware"
+            ? 2
+            : issue === "write rejected"
+              ? 3
+              : 4,
+      );
+      expect(calls[0]).toContain(`path=${path.replaceAll(" ", ",")},set`);
+      for (const c of calls.filter((_, i) => i !== 2))
+        expect(c).not.toMatch(/demo|loid=|registration-id=|serial-number=|password=/);
+      if (calls.length < 3) continue;
+      for (const c of calls.slice(1, 3)) {
+        expect(c).toContain(`/${path} find where .id=*3 and disabled=yes`);
+        expect(c).toContain(
+          `/interface ethernet pon find where disabled=yes and name=[/${path} get $ports name]`,
+        );
+      }
+      const write = calls[2]!;
+      expect(write).toContain(`/${path} set numbers=*3`);
+      expect(write).toContain('loid-password="demo\\"\\$;ab"');
+      for (const field of ponFields) expect(write).toContain(`${field}="`);
+      for (const [k, v] of Object.entries(ponProfile)) {
+        expect(write).toContain(`${k}="${v}"`);
+        if (calls[3]) expect(calls[3]).toContain(`${k}="${v}"`);
+      }
+      expect(redactAuditText(write)).not.toContain("demo");
+    }
+    for (const broad of [true, false]) {
+      expect(JSON.stringify(auditArguments("edit_routeros_item", args, broad))).not.toContain(
+        "demo",
+      );
+      expect(
+        JSON.stringify(
+          auditArguments("invoke_tool", { name: "edit_routeros_item", arguments: args }, broad),
+        ),
+      ).not.toContain("demo");
+    }
+  },
+);
+test("PON registration rejects mixed edits, byte overflows and credential fields in properties", async () => {
+  const menu = "/interface/ethernet";
+  const args = { menu, id: "*3", confirm_target: `${menu} *3` };
+  for (const invalid of [
+    { pon_serial_number: "too-short" },
+    { pon_ploam_password: "123456789" },
+    { pon_loid_password: "12345678901é" },
+    { pon_loid: "a\nb" },
+    { pon_registration_id: "A".repeat(37) },
+  ])
+    await expect(run("edit_routeros_item", { ...args, ...invalid })).rejects.toThrow();
+  for (const properties of [
+    { ...ponProfile, disabled: false },
+    { "equipment-id": "a".repeat(21) },
+    { "vendor-id": "ABC" },
+    { "hw-version": "a".repeat(15) },
+    { "sw-version": 42 },
+    { "omcc-version": "v1.6-ext" },
+    ...ponFields.map((field) => ({ [field]: "demo" })),
+  ]) {
+    expect(await run("edit_routeros_item", { ...args, properties })).toMatch(/^Error:/);
+  }
+  expect(
+    await run("edit_routeros_item", { ...args, ...registration, properties: { name: "ether2" } }),
+  ).toMatch(/^Error:/);
+  expect(
+    await run("edit_routeros_item", {
+      ...args,
+      ...registration,
+      menu: "/interface/bridge",
+      confirm_target: "/interface/bridge *3",
+    }),
+  ).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+});
+test("PON credentials never appear in interface details or monitor output", async () => {
+  command.mockResolvedValue(
+    ponFields.map((k) => `${k}="demo secret"\n ${k}: demo value`).join("\n"),
+  );
+  for (const name of ["list_interfaces", "get_interface", "monitor_ethernet_interface"]) {
+    const text = await run(name, { name: "ether2", detail: true });
+    expect(text).toContain("***");
+    expect(text).not.toContain("demo");
+  }
+});
+
 test.each([
   ["add_routing_filter_rule", "/routing filter rule", { chain: "lab", rule: "accept" }],
   ["add_routing_rule", "/routing rule", { src_address: "192.0.2.0/24" }],
@@ -5863,6 +6021,7 @@ test.each([
   ["/ipv6/dhcp-server", "dns-none"],
   ["/tool/netwatch", "thr-resolve-time"],
   ["/routing/route", "rpki-aspa"],
+  ["/interface/ethernet", "equipment-id"],
   ["/interface/ethernet", "omcc-version"],
   ["/interface/ethernet/switch/port", "egress-rate"],
   ["/interface/ethernet/switch/port-isolation", "current-forwarding-override"],

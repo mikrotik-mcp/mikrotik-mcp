@@ -45,6 +45,11 @@ const SENSITIVE_KEYS = [
   "yaml",
   "environment",
   "password",
+  "loid",
+  "loid-password",
+  "ploam-password",
+  "registration-id",
+  "serial-number",
   "socks5-password",
   "radius-password",
   "web-private-password",
@@ -126,6 +131,11 @@ const REDACT_RE = new RegExp(
 export function redactSecrets(text: string): string {
   if (text.includes("/tool bandwidth-test ") && text.includes(" user="))
     return "/tool bandwidth-test [authenticated request omitted]";
+  if (
+    text.includes("/interface ethernet ") &&
+    / (?:loid(?:-password)?|ploam-password|registration-id|serial-number)=/.test(text)
+  )
+    return "/interface ethernet [PON registration omitted]";
   if (text.includes("/disk set ") && text.includes("self-encryption-password="))
     return "/disk set [self-encryption request omitted]";
   if (text.includes("/snmp send-trap ")) return "/snmp send-trap [notification omitted]";
@@ -158,7 +168,7 @@ export function redactSecrets(text: string): string {
   return text
     .replace(REDACT_RE, '$1="***"')
     .replace(
-      /^([ \t]*(?:secret|key|challenge-password|activation-code|confirmation-code|matching-id|network-password|network-key|plc-actual-network-key|secret-download-key|sim-pin|pin|password|radius-password|web-private-password|paypal-password|paypal-signature|socks5-password|socks5-user|authentication-password|encryption-password|self-encryption-password|encryption-key|connection-request-password|ipsec-secret|ppk-secret|private-key|preshared-key):)[ \t]*[^\r\n]*/gm,
+      /^([ \t]*(?:secret|key|challenge-password|activation-code|confirmation-code|matching-id|network-password|network-key|plc-actual-network-key|secret-download-key|sim-pin|pin|password|loid|loid-password|ploam-password|registration-id|serial-number|radius-password|web-private-password|paypal-password|paypal-signature|socks5-password|socks5-user|authentication-password|encryption-password|self-encryption-password|encryption-key|connection-request-password|ipsec-secret|ppk-secret|private-key|preshared-key):)[ \t]*[^\r\n]*/gm,
       "$1 ***",
     );
 }

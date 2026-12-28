@@ -604,7 +604,7 @@ export const rowSetFields: FieldMap = {
   "/interface/ethernet": {
     unset: "sfp-shutdown-temperature",
     values:
-      "advertise arp arp-timeout cable-settings combo-mode comment fec-mode l2mtu loop-protect loop-protect-disable-time loop-protect-send-interval mac-address mtu name orig-mac-address rx-flow-control sfp-rate-select sfp-shutdown-temperature speed tx-flow-control",
+      "advertise arp arp-timeout cable-settings combo-mode comment equipment-id hw-version omcc-version sw-version vendor-id fec-mode l2mtu loop-protect loop-protect-disable-time loop-protect-send-interval mac-address mtu name orig-mac-address rx-flow-control sfp-rate-select sfp-shutdown-temperature speed tx-flow-control",
     switches:
       "arp-accept auto-negotiation disable-running-check disabled mdix-enable sfp-ignore-rx-los",
   },
@@ -3283,8 +3283,17 @@ export const stagedCredentials = new Map<
   ["/tool/romon/port", { field: "secrets", guard: "and !default and !dynamic" }],
   ["/routing/rip/interface-template", { field: "password", guard: "and !key-chain" }],
 ]);
+export const ponCredentials = {
+  loid: "pon_loid",
+  "loid-password": "pon_loid_password",
+  "ploam-password": "pon_ploam_password",
+  "registration-id": "pon_registration_id",
+  "serial-number": "pon_serial_number",
+} as const;
 export const editableCredentials: Readonly<Record<string, Record<string, string>>> = {
   ...sharedCredentials,
+  "/interface/ethernet": ponCredentials,
+  "/interface/ethernet/pon": ponCredentials,
   "/snmp/community": {
     "authentication-password": "authentication_password",
     "encryption-password": "encryption_password",

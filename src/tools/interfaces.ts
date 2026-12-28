@@ -1,6 +1,7 @@
 import { unsetProperties, interfaceName, mtuBytes } from "../core/schema";
 /** Generic interfaces — `/interface`. */
 import { terse, tersePrint } from "./_terse";
+import { redactSecrets } from "../utils/redact-secrets";
 import { rowId } from "./_row-operation";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
@@ -40,7 +41,9 @@ const InterfaceType = z.enum([
 ]);
 
 async function verify(name: string, ctx: Parameters<typeof executeMikrotikCommand>[1]) {
-  return executeMikrotikCommand(`/interface print detail where name=${quoted(name)}`, ctx);
+  return redactSecrets(
+    await executeMikrotikCommand(`/interface print detail where name=${quoted(name)}`, ctx),
+  );
 }
 
 export const interfaceTools: ToolModule = [
@@ -90,7 +93,7 @@ export const interfaceTools: ToolModule = [
       if (looksLikeError(result)) return "Error: Interface listing failed.";
       return isEmpty(result)
         ? "No interfaces found matching the criteria."
-        : `INTERFACES:\n\n${result}`;
+        : `INTERFACES:\n\n${redactSecrets(result)}`;
     },
   }),
 
@@ -171,9 +174,8 @@ export const interfaceTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Monitoring ethernet interface: name=${a.name}`);
-      const result = await executeMikrotikCommand(
-        `/interface ethernet monitor ${quoted(a.name)} once`,
-        ctx,
+      const result = redactSecrets(
+        await executeMikrotikCommand(`/interface ethernet monitor ${quoted(a.name)} once`, ctx),
       );
       if (looksLikeError(result))
         return `Failed to monitor ethernet interface '${a.name}': ${result}`;

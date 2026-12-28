@@ -77,6 +77,14 @@ Use `configure_routeros_settings` with `menu` and `confirm_menu` both set to
 Keep these inputs separate from `properties` and `unset`. The router acknowledges
 the write. The tool does not read the credentials back or contact PayPal.
 
+## PON interfaces and Netinstall clients
+
+Use `read_routeros_table` to identify a PON interface on RouterOS 7.26. On a disabled interface, use `edit_routeros_item` with `/interface/ethernet/pon` or `/interface/ethernet`, the current row ID and the exact confirmation target. The tool checks the device's command tree and requires the disabled interface to appear in the PON menu before sending any registration values. Keep other Ethernet changes separate.
+
+Use only values assigned to this unit by the operator. Supply `equipment-id`, `vendor-id`, `hw-version`, `sw-version` and `omcc-version` in `properties`. Use the separate `pon_loid`, `pon_loid_password`, `pon_ploam_password`, `pon_registration_id` and `pon_serial_number` inputs over a trusted connection. Keep those values out of comments and audit reasons. The tool checks public settings after the write. It never reads registration secrets. Verify registration independently after enabling the interface.
+
+The [Netinstall package](https://manual.mikrotik.com/docs/getting-started/installation-and-upgrade/netinstall/netinstall-package/) populates `/tool/netinstall/devices` from client BOOTP requests. Use `read_routeros_table` to check observed clients. On CHR 7.26rc4, console inspection listed `devices add copy-from`, but adding an empty record or copying a nonexistent ID failed. A standard iPXE boot did not populate this list. No copy of a real RouterBOOT client has been verified. For an offline server specify a package version and check the rule's `invalid` flag. An unavailable update channel can invalidate the rule.
+
 ## Certificate import and public export
 
 RouterOS 7.26rc4 accepts `/certificate set pem` but left the original fingerprint and template unchanged in CHR tests. Use `create_certificate` to add one new public certificate, or `import_certificate` to import a certificate and its private key. See the [RouterOS certificate guide](https://manual.mikrotik.com/docs/authentication-authorization-accounting/certificates/).

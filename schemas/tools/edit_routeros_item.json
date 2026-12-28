@@ -348,6 +348,31 @@
       },
       "additionalProperties": false
     },
+    "pon_loid": {
+      "description": "Assigned PON logical ID, up to 24 bytes.",
+      "type": "string",
+      "pattern": "^[^\\p{Cc}]+$"
+    },
+    "pon_loid_password": {
+      "description": "PON logical ID password, up to 12 bytes.",
+      "type": "string",
+      "pattern": "^[^\\p{Cc}]+$"
+    },
+    "pon_ploam_password": {
+      "description": "PON physical layer password, exactly 10 bytes.",
+      "type": "string",
+      "pattern": "^[^\\p{Cc}]+$"
+    },
+    "pon_registration_id": {
+      "description": "Assigned PON registration ID, up to 36 bytes.",
+      "type": "string",
+      "pattern": "^[^\\p{Cc}]+$"
+    },
+    "pon_serial_number": {
+      "description": "Operator-assigned PON serial, exactly 8 bytes.",
+      "type": "string",
+      "pattern": "^[^\\p{Cc}]+$"
+    },
     "authentication_password": {
       "description": "For disabled private read-only SNMPv3 rows. Supply both passwords and both protocols.",
       "type": "string",
