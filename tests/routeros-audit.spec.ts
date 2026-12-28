@@ -477,6 +477,7 @@ test("add_netwatch builds the requested command", async () => {
 });
 
 test("update_netwatch builds the requested command", async () => {
+  command.mockResolvedValueOnce("*1");
   await run("update_netwatch", {
     host: "example.org",
     id: "*1",
@@ -2256,5 +2257,16 @@ test("7.25.3 rejects unsupported credential arguments before writing", async () 
       properties: { comment: "lab" },
     }),
   ).toContain("ignores");
+  expect(command).not.toHaveBeenCalled();
+});
+
+test("Netwatch rejects unsupported 7.26 options before sending a command to 7.25.3", async () => {
+  for (const [tool, props] of [
+    ["add_netwatch", { type: "https-get", sni: "example.org" }],
+    ["update_netwatch", { thr_fail_count: 0 }],
+    ["update_netwatch", { unset: ["http-path"] }],
+  ] as const) {
+    expect(await run(tool, { host: "192.0.2.1", ...props })).toContain("7.26");
+  }
   expect(command).not.toHaveBeenCalled();
 });

@@ -168,7 +168,8 @@ test.each([
     "check-certificate=yes tls-version=min-1.3",
   ],
 ] as const)("%s emits RouterOS 7.26 arguments", async (tool, input, expected) => {
-  if (tool === "update_switch_port") command.mockResolvedValueOnce("*F");
+  if (tool === "update_switch_port" || tool === "update_netwatch")
+    command.mockResolvedValueOnce("*F");
   await run(tool, input);
   expect(command.mock.calls.map(([line]) => line).join("\n")).toContain(expected);
 });

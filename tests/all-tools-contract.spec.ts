@@ -526,11 +526,15 @@ update_script update_wireguard_peer
     .trim()
     .split(/\s+/),
 )("%s stops after the existence check when the target is missing", async (name) => {
-  command.mockResolvedValue("0");
+  command.mockResolvedValue(name === "remove_netwatch" ? "" : "0");
   expect(await reply(name)).toMatch(/not found|does not exist|not exist|no such/i);
   expect(command).toHaveBeenCalledOnce();
   expect(command.mock.calls[0][0]).toContain(
-    name === "remove_back_to_home_user" ? "find where name=lab" : "count-only",
+    name === "remove_back_to_home_user"
+      ? "find where name=lab"
+      : name === "remove_netwatch"
+        ? "netwatch find where host="
+        : "count-only",
   );
 });
 

@@ -163,16 +163,17 @@ test("DNS command prints resolver expression and distinguishes empty result from
 });
 
 test("netwatch CRUD checks existence before deletion and verifies additions", async () => {
-  execute.mockResolvedValueOnce("").mockResolvedValueOnce("host=192.0.2.3 status=up");
+  execute.mockResolvedValueOnce("*2").mockResolvedValueOnce("host=192.0.2.3 status=up");
   expect(await call("add_netwatch", { host: "192.0.2.3", disabled: false })).toContain(
     "added successfully",
   );
   expect(execute.mock.calls[0][0]).toContain("/tool netwatch add");
   expect(await call("list_netwatch", { host_filter: "missing" })).toContain("No netwatch entries");
   expect(await call("get_netwatch", { host: "missing" })).toContain("not found");
-  execute.mockResolvedValueOnce("0");
+  execute.mockResolvedValueOnce("");
   expect(await call("remove_netwatch", { host: "missing" })).toContain("not found");
-  execute.mockResolvedValueOnce("1").mockResolvedValueOnce("");
+  execute.mockResolvedValueOnce("*2").mockResolvedValueOnce("").mockResolvedValueOnce("0");
   expect(await call("remove_netwatch", { host: "192.0.2.3" })).toContain("removed successfully");
-  expect(execute.mock.calls.at(-1)?.[0]).toContain("/tool netwatch remove");
+  expect(execute.mock.calls.at(-2)?.[0]).toBe("/tool netwatch remove numbers=*2");
+  expect(execute.mock.calls.at(-1)?.[0]).toContain("count-only where .id=*2");
 });

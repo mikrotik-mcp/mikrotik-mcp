@@ -4,7 +4,14 @@
   "type": "object",
   "properties": {
     "host": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1,
+      "description": "Exact current host as listed on the router"
+    },
+    "id": {
+      "description": "Stable .id from list_netwatch. Required for duplicate hosts.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
     }
   },
   "required": ["host"]

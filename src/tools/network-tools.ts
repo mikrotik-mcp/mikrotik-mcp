@@ -1,4 +1,7 @@
-import { tlsVersionError } from "../core/routeros-v6";
+import { rowId } from "./_row-operation";
+import type { ToolContext } from "../core/context";
+import { tableQueryFields } from "../core/routeros-menus";
+import { legacyPrint, routerOSVersion, tlsVersionError } from "../core/routeros-v6";
 /**
  * Network diagnostic & monitoring tools — `/ping`, `/tool ...`.
  *
@@ -13,7 +16,6 @@ import { dnsResolveCommand } from "../core/dns-resolve";
 import { WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import {
-  whereClause,
   looksLikeError,
   isEmpty,
   flattenLiveOutput,
@@ -71,7 +73,7 @@ const probeOptions = {
   accept_icmp_time_exceeded: z.boolean().optional(),
 };
 type ProbeOptions = { [K in keyof typeof probeOptions]?: z.infer<(typeof probeOptions)[K]> };
-function probeError(a: ProbeOptions) {
+async function probeError(a: ProbeOptions & { unset?: string[] }, ctx: ToolContext) {
   if ((a.dns_server || a.record_type || a.thr_resolve_time) && a.type !== "dns")
     return "Error: DNS settings require type=dns.";
   if (
@@ -94,6 +96,15 @@ function probeError(a: ProbeOptions) {
     return "Error: Packet settings require type=icmp.";
   if (a.thr_tcp_conn_time && a.type !== "tcp-conn")
     return "Error: TCP timing requires type=tcp-conn.";
+  const newer = ["http_host", "http_path", "sni", "thr_fail_count", "thr_resolve_time"];
+  if (
+    newer.some((k) => a[k as keyof ProbeOptions] !== undefined) ||
+    a.unset?.some((k) => newer.includes(k.replaceAll("-", "_")))
+  ) {
+    const version = await routerOSVersion(ctx.device);
+    if (version && (version.major < 7 || (version.major === 7 && version.minor < 26)))
+      return "Error: Selected Netwatch options require RouterOS 7.26 or later.";
+  }
 }
 function applyProbe(cmd: Cmd, a: ProbeOptions) {
   return cmd
@@ -128,6 +139,58 @@ function applyProbe(cmd: Cmd, a: ProbeOptions) {
     .bool("ignore-initial-down", a.ignore_initial_down)
     .opt("ttl", a.ttl)
     .bool("accept-icmp-time-exceeded", a.accept_icmp_time_exceeded);
+}
+
+const probeTarget = {
+  host: z.string().trim().min(1).describe("Exact current host as listed on the router"),
+  id: rowId.optional().describe("Stable .id from list_netwatch. Required for duplicate hosts."),
+};
+
+async function probeId(a: { host: string; id?: string }, ctx: ToolContext) {
+  const find = new Cmd("/tool netwatch find where").set("host", a.host);
+  if (a.id) find.raw("and").set(".id", a.id);
+  const raw = (
+    await executeMikrotikCommand(new Cmd(":put").raw(`[${find.build()}]`).build(), ctx)
+  ).trim();
+  if (!raw) return "Error: Netwatch entry not found.";
+  if (!rowId.safeParse(raw).success || (a.id && a.id.toLowerCase() !== raw.toLowerCase()))
+    return "Error: Expected one Netwatch entry. Refresh list_netwatch and supply the matching ID.";
+  return raw;
+}
+
+// Project on the device so script bodies never enter replies or traces.
+async function readProbes(
+  ctx: ToolContext,
+  filter: { host?: string; id?: string; host_filter?: string },
+  detail = true,
+) {
+  const version = await routerOSVersion(ctx.device);
+  const modern = version && (version.major > 7 || (version.major === 7 && version.minor >= 26));
+  const fields = detail
+    ? ["comment", ...tableQueryFields["/tool/netwatch"].split(",")]
+        .filter(
+          (field) =>
+            modern || !["resolve-time", "thr-fail-count", "thr-resolve-time"].includes(field),
+        )
+        .join(",")
+    : "name,host,type,status,interval,timeout,disabled";
+  const cmd = new Cmd(
+    detail ? "/tool netwatch print detail show-ids" : "/tool netwatch print show-ids",
+  );
+  if (version?.major !== 6) cmd.set("proplist", fields);
+  if (filter.host || filter.id || filter.host_filter) {
+    cmd.raw("where");
+    if (filter.host_filter) cmd.raw(`host~${quoted(filter.host_filter)}`);
+    else {
+      if (filter.host) cmd.set("host", filter.host);
+      if (filter.host && filter.id) cmd.raw("and");
+      cmd.opt(".id", filter.id);
+    }
+  }
+  return executeMikrotikCommand(
+    version?.major === 6 ? legacyPrint(cmd.build(), `.id,${fields}`) : cmd.build(),
+    ctx,
+  );
 }
 
 export const networkToolTools: ToolModule = [
@@ -402,10 +465,10 @@ export const networkToolTools: ToolModule = [
       "Creates a host-monitoring entry (`/tool netwatch add`) that probes a host at a set interval and runs RouterOS scripts on up/down state transitions — use to trigger automated responses (e.g. failover scripts) when a host becomes reachable or unreachable. " +
       "`interval` and `timeout` accept RouterOS time strings (e.g. `'00:00:10'`). " +
       "`up_script` and `down_script` are inline RouterOS script strings executed on state change. " +
-      "Returns the detail of the created entry, confirmed by a follow-up `/tool netwatch print detail` lookup. " +
+      "Returns public details by the created ID, confirmed by a follow-up `/tool netwatch print detail` lookup. " +
       "To view existing entries use `list_netwatch`; to inspect one entry's detail use `get_netwatch`; to delete use `remove_netwatch`.",
     inputSchema: {
-      host: z.string().describe("Host to monitor"),
+      host: z.string().trim().min(1).describe("Host to monitor"),
       ...probeOptions,
       port: portNumber().optional().describe("Target port (tcp-conn/http-get types)"),
       src_address: z.string().optional().describe("Source address for the probe"),
@@ -418,7 +481,7 @@ export const networkToolTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Adding netwatch for host ${a.host}`);
-      const error = probeError(a);
+      const error = await probeError(a, ctx);
       if (error) return error;
       const cmd = applyProbe(new Cmd("/tool netwatch add").set("host", a.host), a)
         .opt("port", a.port)
@@ -430,16 +493,16 @@ export const networkToolTools: ToolModule = [
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)
         .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to add netwatch: ${result}`;
-
-      const details = await executeMikrotikCommand(
-        `/tool netwatch print detail where host=${quoted(a.host)}`,
-        ctx,
-      );
-      return details.trim()
-        ? `Netwatch entry added successfully:\n\n${details}`
-        : "Netwatch entry added but unable to verify.";
+      const id = (
+        await executeMikrotikCommand(new Cmd(":put").raw(`[${cmd}]`).build(), ctx).catch(() => "")
+      ).trim();
+      if (looksLikeError(id)) return "Error: RouterOS rejected Netwatch creation.";
+      if (!rowId.safeParse(id).success)
+        return "Error: Netwatch creation unconfirmed. Refresh before retrying.";
+      const details = await readProbes(ctx, { id }).catch(() => "");
+      return isEmpty(details) || looksLikeError(details)
+        ? "Error: Netwatch creation unconfirmed. Refresh before retrying."
+        : `Netwatch entry added successfully: ${id}\n\n${details}`;
     },
   }),
 
@@ -450,19 +513,15 @@ export const networkToolTools: ToolModule = [
     description:
       "Returns all netwatch host-monitoring entries (`/tool netwatch print`) — use to review which hosts are being probed and their current up/down status. " +
       "Optionally filter by partial hostname with `host_filter`. " +
-      "Returns the full netwatch table, or a message if no entries match. " +
+      "Returns probe summaries with stable IDs, or a message if no entries match. " +
       "For a single entry's full configuration detail use `get_netwatch`; to create an entry use `add_netwatch`; to delete one use `remove_netwatch`.",
     inputSchema: {
       host_filter: z.string().optional().describe("Partial host match"),
     },
     async handler(a, ctx) {
       ctx.info("Listing netwatch entries");
-      const filters: string[] = [];
-      if (a.host_filter) filters.push(`host~${quoted(a.host_filter)}`);
-      const result = await executeMikrotikCommand(
-        `/tool netwatch print${whereClause(filters)}`,
-        ctx,
-      );
+      const result = await readProbes(ctx, a, false);
+      if (looksLikeError(result)) return "Error: Unable to list Netwatch entries.";
       return isEmpty(result)
         ? "No netwatch entries found matching the criteria."
         : `NETWATCH:\n\n${result}`;
@@ -474,17 +533,11 @@ export const networkToolTools: ToolModule = [
     title: "Get Netwatch Entry Detail",
     annotations: READ,
     description:
-      "Returns full detail for a single netwatch host-monitoring entry (`/tool netwatch print detail where host=`) — use to inspect the current up/down status, probe interval, timeout, and up/down scripts for one monitored host. " +
-      "Looks up by exact `host` value (same string used in `add_netwatch`). " +
-      "Returns the detailed record, or a not-found message if no entry matches. " +
-      "For a summary list of all entries use `list_netwatch`; to delete this entry use `remove_netwatch`.",
-    inputSchema: { host: z.string() },
+      "Returns public Netwatch probe details by exact host. Supply an ID to select one of several probes for that host. Excludes script bodies.",
+    inputSchema: probeTarget,
     async handler(a, ctx) {
-      ctx.info(`Getting netwatch details for host ${a.host}`);
-      const result = await executeMikrotikCommand(
-        `/tool netwatch print detail where host=${quoted(a.host)}`,
-        ctx,
-      );
+      const result = await readProbes(ctx, a);
+      if (looksLikeError(result)) return "Error: Unable to read Netwatch entries.";
       return isEmpty(result)
         ? `Netwatch entry for '${a.host}' not found.`
         : `NETWATCH DETAILS:\n\n${result}`;
@@ -496,25 +549,20 @@ export const networkToolTools: ToolModule = [
     title: "Remove Netwatch Host Monitor Entry",
     annotations: DESTRUCTIVE,
     description:
-      "Permanently removes a netwatch host-monitoring entry (`/tool netwatch remove [find host=]`) — use to stop monitoring a host and delete its associated up/down scripts. " +
-      "Performs a `count-only` existence check first and returns an error if no entry matches the given `host`. " +
-      "Takes the exact `host` value (same string used in `add_netwatch`). " +
-      "To review entries before deleting use `list_netwatch` or `get_netwatch`.",
-    inputSchema: { host: z.string() },
+      "Remove one Netwatch probe and its associated hooks. Requires the exact host and, for duplicate hosts, the stable ID from list_netwatch.",
+    inputSchema: probeTarget,
     async handler(a, ctx) {
-      ctx.info(`Removing netwatch for host ${a.host}`);
-      const count = await executeMikrotikCommand(
-        `/tool netwatch print count-only where host=${quoted(a.host)}`,
-        ctx,
-      );
-      if (count.trim() === "0") return `Netwatch entry for '${a.host}' not found.`;
-
+      const id = await probeId(a, ctx);
+      if (!id.startsWith("*")) return id;
       const result = await executeMikrotikCommand(
-        `/tool netwatch remove [find host=${quoted(a.host)}]`,
+        new Cmd("/tool netwatch remove").set("numbers", id).build(),
         ctx,
       );
-      if (looksLikeError(result)) return `Failed to remove netwatch: ${result}`;
-      return `Netwatch entry for '${a.host}' removed successfully.`;
+      if (looksLikeError(result)) return "Error: RouterOS rejected Netwatch removal.";
+      const check = new Cmd("/tool netwatch print count-only where").set(".id", id);
+      if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "0")
+        return "Error: Removal unconfirmed. Check list_netwatch before retrying.";
+      return `Netwatch entry ${id} removed successfully.`;
     },
   }),
   defineTool({
@@ -576,13 +624,14 @@ export const networkToolTools: ToolModule = [
       "Edit a single existing /tool netwatch probe by exact host and optional stable id for duplicate hosts. Specify type for type-specific parameters. Set timing, source, port, comment or disabled. Enabling a probe may trigger its existing scripts. Refuses ambiguous hosts.",
     inputSchema: {
       ...probeOptions,
-      id: z
+      ...probeTarget,
+      new_host: z
         .string()
-        .regex(/^\*[0-9A-Fa-f]+$/)
-        .optional(),
-
+        .trim()
+        .min(1)
+        .optional()
+        .describe("Replacement host. The host input identifies the existing probe."),
       unset: unsetProperties,
-      host: z.string().trim().min(1),
       port: portNumber().optional(),
       src_address: z.string().trim().min(1).optional(),
       interval: z.string().trim().min(1).optional(),
@@ -591,16 +640,11 @@ export const networkToolTools: ToolModule = [
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
-      const error = probeError(a);
+      const error = await probeError(a, ctx);
       if (error) return error;
-      const selector = new Cmd("where").set("host", a.host);
-      if (a.id) selector.raw("and").set(".id", a.id);
-      const find = a.id
-        ? new Cmd("find").raw(selector.build()).build()
-        : new Cmd("find").set("host", a.host).build();
-      const cmd = new Cmd("/tool netwatch set").raw(`[${find}]`);
+      const cmd = new Cmd("/tool netwatch set");
       const before = cmd.build();
-      applyProbe(cmd, a);
+      applyProbe(cmd, a).opt("host", a.new_host);
       cmd
         .opt("port", a.port)
         .opt("src-address", a.src_address)
@@ -617,7 +661,7 @@ export const networkToolTools: ToolModule = [
             "interval",
             "timeout",
             "comment",
-            ...Object.keys(probeOptions).filter((k) => k !== "type"),
+            ...Object.keys(probeOptions).filter((k) => k !== "type" && k !== "name"),
           ].includes(key) ||
           a[key as keyof typeof a] !== undefined
         )
@@ -625,12 +669,17 @@ export const networkToolTools: ToolModule = [
       }
       cmd.unset(a.unset);
       if (cmd.build() === before) return "Error: No changes requested.";
-      const check = new Cmd("/tool netwatch print count-only").raw(selector.build()).build();
-      if ((await executeMikrotikCommand(check, ctx)).trim() !== "1")
-        return "Error: Expected one Netwatch entry for this host.";
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      const id = await probeId(a, ctx);
+      if (!id.startsWith("*")) return id;
+      const result = await executeMikrotikCommand(cmd.set("numbers", id).build(), ctx);
       if (looksLikeError(result)) return "Error: Netwatch update rejected.";
-      return "Netwatch update accepted. Verify with get_netwatch.";
+      const check = new Cmd("/tool netwatch print count-only where")
+        .set(".id", id)
+        .raw("and")
+        .set("host", a.new_host ?? a.host);
+      if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+        return "Error: Netwatch update unconfirmed. Refresh before retrying.";
+      return `Netwatch update accepted for ${id}. Verify with get_netwatch.`;
     },
   }),
 ];
