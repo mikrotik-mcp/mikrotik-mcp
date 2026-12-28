@@ -1446,10 +1446,55 @@ test.each([
 });
 
 test.each([
+  ["/caps-man/security", ""],
+  ["/caps-man/configuration", "security."],
+])("rotate only a WPA2 PSK on %s without rewriting profile settings", async (menu, prefix) => {
+  const field = `${prefix}passphrase`,
+    auth = `${prefix}authentication-types`;
+  const input = { menu, id: "*A", confirm_target: `${menu} *A`, wifi_passphrase: "fixture-pass" };
+  const edit = (patch = {}) => run("edit_routeros_item", { ...input, ...patch });
+  const meta = JSON.parse(
+    (await run("describe_routeros_fields", { menu, operation: "set", field })) as string,
+  );
+  expect(meta.fields).toMatchObject([{ sensitive: true, input_key: "wifi_passphrase" }]);
+  for (const bad of [
+    { properties: { [auth]: "wpa2-psk" } },
+    { properties: { [field]: "secret" } },
+    { wifi_passphrase: "short" },
+    { secret: "another-value" },
+    { wifi_eap_password: "another-value" },
+    { unset: [auth] },
+  ])
+    expect(await edit(bad)).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await edit()).toContain("WPA2-PSK");
+  expect(command).toHaveBeenCalledTimes(1);
+  command
+    .mockClear()
+    .mockResolvedValueOnce("1")
+    .mockRejectedValueOnce(new Error(input.wifi_passphrase));
+  expect(await edit()).toBe("Error: Credential change unconfirmed. Verify state before retrying.");
+  command
+    .mockClear()
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1");
+  expect(await edit()).toContain("without reading");
+  const [before, write, after] = command.mock.calls.map(([cmd]) => cmd);
+  expect(before).toContain(`where .id=*A and ${auth}=wpa2-psk`);
+  expect(write).toContain(`set numbers=*A ${field}=fixture-pass`);
+  expect(write).not.toContain(auth);
+  expect(after).toBe(before);
+  expect(after).not.toContain(input.wifi_passphrase);
+});
+
+test.each([
   ["/interface/wifi/security", "passphrase"],
   ["/interface/wifi/network", "security.passphrase"],
   ["/interface/wifi/configuration", "security.passphrase"],
   ["/cmr/wifi", "security.passphrase"],
+  ["/caps-man/actual-interface-configuration", "security.passphrase"],
   ["/caps-man/interface", "security.passphrase"],
   ["/caps-man/access-list", "private-passphrase"],
   ["/interface/wifi/access-list", "passphrase"],
@@ -1494,7 +1539,8 @@ test.each([
   expect(before).toContain(".id=*A and disabled=yes");
   if (access) expect(before).toContain("action=accept and mac-address=02:00:00:00:00:01");
   if (menu === "/interface/wifi/access-list") expect(before).toContain("!multi-passphrase-group");
-  if (menu === "/caps-man/interface") expect(before).toContain("!dynamic");
+  if (menu === "/caps-man/interface" || menu === "/caps-man/actual-interface-configuration")
+    expect(before).toContain("!dynamic");
   expect(write).toContain(`${field}=testphrase`);
   expect(after).toContain(before);
   expect(after).not.toContain("testphrase");

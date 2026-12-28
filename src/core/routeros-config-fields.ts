@@ -3052,6 +3052,7 @@ export const stagedCredentials = new Map<
   {
     field: string;
     kind?: keyof typeof provisionMenus;
+    input?: "wifi_passphrase";
     guard?: string;
     profile?: { check: string; requirement: string };
   }
@@ -3063,6 +3064,30 @@ export const stagedCredentials = new Map<
       { kind, field, guard: kind === "smb" ? "and !default" : undefined },
     ] as const;
   }),
+  [
+    "/caps-man/security",
+    {
+      field: "passphrase",
+      input: "wifi_passphrase",
+      kind: "wifi",
+      profile: {
+        check: "and authentication-types=wpa2-psk",
+        requirement: "a WPA2-PSK CAPsMAN security profile",
+      },
+    },
+  ],
+  [
+    "/caps-man/configuration",
+    {
+      field: "security.passphrase",
+      input: "wifi_passphrase",
+      kind: "wifi",
+      profile: {
+        check: "and security.authentication-types=wpa2-psk",
+        requirement: "a CAPsMAN configuration with explicit WPA2-PSK",
+      },
+    },
+  ],
   [
     "/iot/mqtt/brokers",
     {
@@ -3101,6 +3126,7 @@ export const stagedCredentials = new Map<
 ]);
 export const editableCredentials: Readonly<Record<string, Record<string, string>>> = {
   ...sharedCredentials,
+  "/caps-man/actual-interface-configuration": { "security.passphrase": "wifi_passphrase" },
   "/routing/ospf/interface-template": { "auth-key": "ospf_auth_key" },
   "/interface/wifi/security": {
     passphrase: "wifi_passphrase",
@@ -3109,7 +3135,10 @@ export const editableCredentials: Readonly<Record<string, Record<string, string>
   "/file/sync": { password: "sync_password" },
   "/interface/wifi/access-list": { passphrase: "wifi_passphrase" },
   ...Object.fromEntries(
-    Array.from(stagedCredentials, ([menu, { field }]) => [menu, { [field]: "secret" }]),
+    Array.from(stagedCredentials, ([menu, { field, input }]) => [
+      menu,
+      { [field]: input ?? "secret" },
+    ]),
   ),
 };
 export const creationCredentials: Readonly<Record<string, Record<string, string>>> = {
