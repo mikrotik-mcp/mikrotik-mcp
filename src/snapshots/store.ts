@@ -19,7 +19,7 @@ import type { Database } from "bun:sqlite";
 
 /** One stored point-in-time configuration export for a device. */
 export interface Snapshot {
-  /** `snap_<ts>_<sha8>_<uuid> (legacy IDs remain readable)` — globally unique, time-sortable. */
+  /** `snap_<ts>_<sha8>_<uuid32>` — time-sortable; legacy IDs without the suffix remain readable. */
   id: string;
   /** Configured device name this snapshot was captured from. */
   device: string;

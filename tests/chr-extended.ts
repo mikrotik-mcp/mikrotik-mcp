@@ -520,7 +520,7 @@ export async function checkExtended(client: Client, q: Query) {
       /Snapshot captured/,
     );
     const snapshot = before.match(/snap_\w+/)![0];
-    await offline("list_config_snapshots", {}, new RegExp(snapshot));
+    await offline("list_config_snapshots", {}, new RegExp(`^${snapshot}\\s`, "m"));
     await offline("get_config_snapshot", { id: snapshot }, /chr-template/);
     await call("config_set_baseline", { section, label: "chr" }, /Golden baseline set/);
     const commands = ["/system identity set name=chr-planned"];

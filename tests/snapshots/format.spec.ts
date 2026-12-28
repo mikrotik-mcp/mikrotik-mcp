@@ -79,5 +79,6 @@ test("snapshot IDs differ even with identical capture time and content", () => {
   const first = newSnapshotId(123, "abcd1234");
   const second = newSnapshotId(123, "abcd1234");
   expect(first).not.toBe(second);
-  expect(first).toContain("snap_123_abcd1234_");
+  expect(first).toMatch(/^snap_123_abcd1234_[0-9a-f]{32}$/);
+  expect(second).toMatch(/^snap_123_abcd1234_[0-9a-f]{32}$/);
 });

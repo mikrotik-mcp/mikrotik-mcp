@@ -64,7 +64,7 @@ export function countLines(body: string): number {
   return trimmed === "" ? 0 : trimmed.split("\n").length;
 }
 
-/** Unique even for simultaneous captures with identical content. */
+/** Unique even for simultaneous captures with identical content; keep the ID word-safe. */
 export function newSnapshotId(ts: number, sha: string): string {
-  return `snap_${ts}_${sha.slice(0, 8)}_${randomUUID()}`;
+  return `snap_${ts}_${sha.slice(0, 8)}_${randomUUID().replaceAll("-", "")}`;
 }
