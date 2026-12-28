@@ -47,7 +47,7 @@ const legacyMode = z.enum([
   "wds-slave",
 ]);
 const mode = z.union([wifiMode, legacyMode]);
-const wifiBand = z.enum([
+export const wifiBand = z.enum([
   "2ghz-ax",
   "2ghz-be",
   "2ghz-g",
@@ -62,7 +62,7 @@ const wifiBand = z.enum([
   "6ghz-be",
   "s1ghz-ah",
 ]);
-const legacyBand = z.enum([
+export const legacyBand = z.enum([
   "2ghz-b",
   "2ghz-b/g",
   "2ghz-b/g/n",
@@ -77,7 +77,7 @@ const legacyBand = z.enum([
   "5ghz-onlyn",
 ]);
 const band = z.union([wifiBand, legacyBand]);
-const wifiWidth = z.enum([
+export const wifiWidth = z.enum([
   "1/2/4/8mhz",
   "1/2/4mhz",
   "1/2mhz",

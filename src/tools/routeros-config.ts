@@ -9,27 +9,15 @@ import { z } from "zod";
 import {
   logCount,
   logPort,
-  logProtocol,
-  logFormat,
-  syslogTime,
-  syslogFacility,
-  syslogSeverity,
-  bridgePortPriority,
-  mvrpApplicantState,
-  mvrpRegistrarState,
-  nexthopChoice,
-  originateDefault,
-  radiusProtocol,
   keyId,
   mqttKeepAlive,
   mqttQos,
   mqttScriptLimit,
   ntpKeyReference,
   portNumber,
-  tlsVersion,
 } from "../core/schema";
 import { routerOSVersion, tlsVersionError } from "../core/routeros-v6";
-import { DontFragment, SstpPfs } from "./_interface-options";
+import { configChoices } from "./_config-choices";
 import { Cmd, looksLikeError } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { READ, DANGEROUS, defineTool } from "../core/registry";
@@ -55,36 +43,6 @@ const unsetFields = z
   .describe(
     "Exact CLI names from the preview's unset list. Clear an explicit value to inherit settings or restore the device default. Omit these keys from properties.",
   );
-// The CLI labels dont-fragment as bool on some tunnels but accepts only no or inherit.
-function editEnum(menu: string, key: string) {
-  if (menu === "/system/logging/action") {
-    if (key === "syslog-facility") return syslogFacility;
-    if (key === "syslog-severity") return syslogSeverity;
-    if (key === "syslog-time-format") return syslogTime;
-    if (key === "remote-protocol") return logProtocol;
-    if (key === "remote-log-format") return logFormat;
-  }
-  if (menu === "/interface/bridge/port") {
-    if (key === "priority") return bridgePortPriority;
-    if (key === "mvrp-applicant-state") return mvrpApplicantState;
-    if (key === "mvrp-registrar-state") return mvrpRegistrarState;
-  }
-  if (menu === "/routing/bgp/template") {
-    if (key === "nexthop-choice") return nexthopChoice;
-    if (key === "output.default-originate") return originateDefault;
-  }
-  if (menu === "/user-manager/router" && key === "protocol") return radiusProtocol;
-  if (menu === "/interface/sstp-client") {
-    if (key === "tls-version") return tlsVersion;
-    if (key === "pfs") return SstpPfs;
-  }
-  if (
-    key === "dont-fragment" &&
-    ["/interface/gre6", "/interface/eoipv6", "/interface/ipipv6", "/interface/6to4"].includes(menu)
-  )
-    return DontFragment;
-}
-
 function fieldsOf(spec: FieldList, creating = false) {
   return {
     values: spec.values?.split(" ") ?? [],
@@ -209,8 +167,13 @@ function applyFields(
       if (typeof value !== "boolean") return `Error: Expected a boolean for ${key}.`;
       cmd.bool(key, value);
     } else if (values.includes(key)) {
-      if (typeof value === "boolean") return `Error: Expected a string or number for ${key}.`;
-      cmd.set(key, value);
+      const choices = configChoices[menu]?.[key];
+      // Tunnel callers used false before dont-fragment became a no/inherit enum.
+      const scalar = key === "dont-fragment" && choices && value === false ? "no" : value;
+      if (typeof scalar === "boolean") return `Error: Expected a string or number for ${key}.`;
+      if (choices && !choices.includes(String(scalar)))
+        return `Error: Expected ${choices.join(" or ")} for ${key}.`;
+      cmd.set(key, scalar);
     } else
       return "Error: Property is unavailable for this menu. Omit properties to inspect accepted fields.";
   }
@@ -384,21 +347,13 @@ export const routerConfigTools: ToolModule = [
         if (error) return error;
       }
       const path = cli(menu);
-      for (const [key, value] of Object.entries(changes)) {
-        const schema = editEnum(menu, key);
-        if (!schema) continue;
-        // Preserve the former boolean false spelling for tunnel edits.
-        if (schema === DontFragment && value === false) changes[key] = "no";
-        const parsed = schema.safeParse(changes[key]);
-        if (!parsed.success) return `Error: Expected ${schema.options.join(" or ")} for ${key}.`;
-        if (schema === tlsVersion) {
-          const error = await tlsVersionError(ctx, parsed.data, "vpn");
-          if (error) return error;
-        }
-      }
       const cmd = new Cmd(`${path} set`).set("numbers", id);
       const problem = applyFields(menu, cmd, spec, changes, unset);
       if (problem) return problem;
+      if (menu === "/interface/sstp-client" && typeof changes["tls-version"] === "string") {
+        const error = await tlsVersionError(ctx, changes["tls-version"], "vpn");
+        if (error) return error;
+      }
       if (!(await exists(path, id, ctx))) return "Error: Expected a single accessible row.";
       if (
         menu === "/ip/hotspot/profile" &&
@@ -805,13 +760,17 @@ export const routerConfigTools: ToolModule = [
         reference: a.reference ? "7.25 (since is earliest observed stable release)" : undefined,
         fields: names.map((name) => {
           const r = details.get(name);
-          const choice = a.operation === "set" ? editEnum(a.menu, name) : undefined;
+          const choice = configChoices[a.menu]?.[name];
           return {
             name,
-            type: choice ? "string" : switches.includes(name) ? "boolean" : "string | number",
+            type: switches.includes(name)
+              ? "boolean"
+              : choice && !choice.some((v) => /^\d+(?:\.\d+)?$/.test(v))
+                ? "string"
+                : "string | number",
             can_unset: unset.includes(name),
             cli_type: r?.type,
-            enum: choice?.options ?? r?.type.match(/^enum \(([^)]+)\)/)?.[1]?.split(" | "),
+            enum: choice ?? r?.type.match(/^enum \(([^)]+)\)/)?.[1]?.split(" | "),
             since: r?.since,
             required_if: a.operation === "add" && r?.mandatory ? "creation (manual)" : undefined,
             required_on_create_7_26:

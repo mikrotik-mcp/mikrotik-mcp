@@ -4,6 +4,7 @@ import {
   globalSetFields,
   requiredOnCreate,
 } from "../src/core/routeros-config-fields";
+import { configChoices } from "../src/tools/_config-choices";
 import type { FieldList } from "../src/core/routeros-config-fields";
 import { cliToolForQuery } from "../src/core/tool-search";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
@@ -20,14 +21,12 @@ const run = async (name: string, input: Record<string, unknown> = {}) => {
 };
 beforeEach(() => command.mockReset());
 
-function sample(spec: FieldList) {
+function sample(menu: string, spec: FieldList) {
   const flag = spec.switches?.split(" ")[0];
-  return flag
-    ? { properties: { [flag]: false }, expected: `${flag}=no` }
-    : {
-        properties: { [spec.values!.split(" ")[0]!]: 1 },
-        expected: `${spec.values!.split(" ")[0]}=1`,
-      };
+  if (flag) return { properties: { [flag]: false }, expected: `${flag}=no` };
+  const key = spec.values!.split(" ")[0]!;
+  const value = configChoices[menu]?.[key]?.[0] ?? 1;
+  return { properties: { [key]: value }, expected: `${key}=${value}` };
 }
 
 test("each singleton previews its exact field set and emits only the confirmed property", async () => {
@@ -39,7 +38,7 @@ test("each singleton previews its exact field set and emits only the confirmed p
     const { properties, expected } =
       menu === "/iot/wiliot/options"
         ? { properties: { "pckt-limit": 128 }, expected: "pckt-limit=128" }
-        : sample(spec);
+        : sample(menu, spec);
     expect(cliToolForQuery(`${menu}/set`)).toBe("configure_routeros_settings");
     command.mockResolvedValueOnce("");
     expect(
@@ -91,7 +90,7 @@ test("every supported table edit binds exactly one present row and one selected 
     const preview = await run("edit_routeros_item", { menu });
     expect(JSON.parse(preview as string).menu).toBe(menu);
     expect(command).not.toHaveBeenCalled();
-    const { properties, expected } = sample(spec);
+    const { properties, expected } = sample(menu, spec);
     expect(cliToolForQuery(`${menu}/set`)).toBe("edit_routeros_item");
     if (spec.values?.split(" ").includes("comment"))
       expect(cliToolForQuery(`${menu}/comment`)).toBe("edit_routeros_item");
@@ -191,7 +190,7 @@ test("all creation menus discover their own fields and check the returned stable
           ? { properties: { address: "192.0.2.1" }, expected: "address=192.0.2.1" }
           : menu === "/ip/hotspot/walled-garden"
             ? { properties: { "dst-host": "portal.test" }, expected: "dst-host=portal.test" }
-            : sample(spec);
+            : sample(menu, spec);
     expect(cliToolForQuery(`${menu}/add`)).toBe("add_routeros_item");
     command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
     expect(await run("add_routeros_item", { menu, confirm_menu: menu, properties })).toContain(
@@ -520,4 +519,55 @@ test("shared add and edit menus expose unset only when editing", async () => {
   }
   expect(JSON.parse((await run("add_routeros_item", { menu })) as string).unset).toEqual([]);
   expect(command).not.toHaveBeenCalled();
+});
+
+test("generic add, edit and singleton writes enforce the choices shown by discovery", async () => {
+  for (const [menu, fields] of Object.entries(configChoices)) {
+    for (const [key, choices] of Object.entries(fields)) {
+      const row = rowSetFields[menu];
+      const set = row ?? globalSetFields[menu];
+      const operations = [
+        ["add", rowAddFields[menu], "add_routeros_item"],
+        ["set", set, row ? "edit_routeros_item" : "configure_routeros_settings"],
+      ] as const;
+      const matching = operations.filter(([, spec]) => spec?.values?.split(" ").includes(key));
+      expect(matching.length, `${menu} ${key}`).toBeGreaterThan(0);
+      for (const [operation, , tool] of matching) {
+        const info = await run("describe_routeros_fields", { menu, operation, field: key });
+        expect(JSON.parse(info as string).fields[0].enum).toEqual(choices);
+        const confirm =
+          tool === "edit_routeros_item"
+            ? { id: "*A", confirm_target: `${menu} *A` }
+            : { confirm_menu: menu };
+        expect(
+          await run(tool, { menu, ...confirm, properties: { [key]: "invalid-choice" } }),
+        ).toContain(`Expected ${choices.join(" or ")}`);
+      }
+    }
+  }
+  expect(command).not.toHaveBeenCalled();
+});
+test("numeric versions work as strings or numbers and dotted names use the right driver", async () => {
+  const menu = "/ip/socks";
+  for (const version of [5, "4"]) {
+    command.mockResolvedValueOnce("");
+    expect(
+      await run("configure_routeros_settings", {
+        menu,
+        confirm_menu: menu,
+        properties: { version },
+      }),
+    ).toContain("accepted");
+    expect(command.mock.calls.at(-1)?.[0]).toBe(`/ip socks set version=${version}`);
+  }
+  const add = (menu: string) =>
+    run("add_routeros_item", {
+      menu,
+      confirm_menu: menu,
+      properties: { "channel.band": "6ghz-be", name: "lab" },
+    });
+  expect(await add("/caps-man/configuration")).toContain("2ghz-b");
+  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  expect(await add("/interface/wifi/configuration")).toContain("verified *F");
+  expect(command.mock.calls.at(-2)?.[0]).toContain("channel.band=6ghz-be");
 });
