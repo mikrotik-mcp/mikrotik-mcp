@@ -21,7 +21,7 @@ const lacpOptions = {
   lacp_user_key: z.number().int().min(0).max(1023).optional(),
   esi: z
     .string()
-    .regex(/^(?:[0-9a-f]{2}:){9}[0-9a-f]{2}$/i)
+    .regex(/^(?:[0-9a-fA-F]{2}:){9}[0-9a-fA-F]{2}$/)
     .optional()
     .describe("Ten-byte EVPN Ethernet segment identifier for 802.3ad"),
   lacp_strict: z

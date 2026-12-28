@@ -69,7 +69,7 @@
     "isolation_before": {
       "description": "Current enabled forward rule .id from a fresh read; insert drops before this reviewed rule, not after broad accepts. Required with isolate_from",
       "type": "string",
-      "pattern": "^\\*[0-9a-f]+$"
+      "pattern": "^\\*[0-9a-fA-F]+$"
     },
     "configure_ports": {
       "default": false,
@@ -89,7 +89,7 @@
     "wifi_datapath_id": {
       "description": "Stable ID of a reviewed WiFi datapath. Affects all users of this profile.",
       "type": "string",
-      "pattern": "^\\*[0-9a-f]+$"
+      "pattern": "^\\*[0-9a-fA-F]+$"
     },
     "ipv6_gateway": {
       "description": "IPv6 interface address with prefix. Does not enable advertisements.",
@@ -110,7 +110,7 @@
     "ipv6_isolation_before": {
       "description": "Enabled IPv6 forward rule ID for insertion",
       "type": "string",
-      "pattern": "^\\*[0-9a-f]+$"
+      "pattern": "^\\*[0-9a-fA-F]+$"
     },
     "apply": {
       "default": false,

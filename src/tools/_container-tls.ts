@@ -4,7 +4,7 @@ import { z } from "zod";
 export const peerHost = z
   .hostname()
   .max(253)
-  .regex(/^[a-z0-9.-]+\.[a-z]{2,63}$/i);
+  .regex(/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,63}$/);
 export function tlsProbe(host: string) {
   const name = peerHost.parse(host);
   // Drop session keys and diagnostics inside the container, before crossing SSH.

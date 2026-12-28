@@ -6,7 +6,7 @@
     "file": {
       "type": "string",
       "maxLength": 240,
-      "pattern": "^(?:[\\w-][\\w.-]*\\/)*[\\w-][\\w.-]*\\.(?:tar(?:\\.gz|\\.xz|\\.zst)?|tgz)$"
+      "pattern": "^(?:[\\w-][\\w.-]*\\/)*[\\w-][\\w.-]*\\.(?:[tT][aA][rR](?:\\.[gG][zZ]|\\.[xX][zZ]|\\.[zZ][sS][tT])?|[tT][gG][zZ])$"
     },
     "offset": {
       "default": 0,

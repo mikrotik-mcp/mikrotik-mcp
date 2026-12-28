@@ -36,7 +36,7 @@ const legacyFields: Partial<Record<Menu, string>> = {
 };
 
 // CHR file IDs are opaque and case-sensitive, e.g. **NQMkAHLmXTJHX.
-const rowId = /^\*[0-9a-f]+$/i;
+const rowId = /^\*[0-9a-fA-F]+$/;
 const fileId = /^\*\*[A-Za-z0-9]{1,512}$/;
 function validId(menu: Menu, id: string) {
   return rowId.test(id) || (menu === "/file" && fileId.test(id));

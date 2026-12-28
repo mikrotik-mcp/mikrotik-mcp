@@ -12,7 +12,7 @@
       "default": "example.com",
       "type": "string",
       "maxLength": 253,
-      "pattern": "^[a-z\\d](?:[a-z\\d.-]*[a-z\\d])?$"
+      "pattern": "^[a-zA-Z\\d](?:[a-zA-Z\\d.-]*[a-zA-Z\\d])?$"
     }
   },
   "required": ["client"]

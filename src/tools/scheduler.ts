@@ -662,7 +662,7 @@ export const schedulerTools: ToolModule = [
     annotations: DESTRUCTIVE,
     description:
       "Stop a running /system script job by its stable job_id from list_script_jobs. Does not remove the stored script or undo changes it already made. A scheduler may start a new job.",
-    inputSchema: { job_id: z.string().regex(/^\*[0-9a-f]+$/i) },
+    inputSchema: { job_id: z.string().regex(/^\*[0-9a-fA-F]+$/) },
     async handler(a, ctx) {
       const check = new Cmd("/system script job print count-only where")
         .set(".id", a.job_id)

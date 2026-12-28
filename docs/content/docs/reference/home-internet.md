@@ -23,7 +23,7 @@ Start here when a household client reports slow internet. Read router CPU/memory
 | Parameter | Required | Definition                                                                                                                                                                   |
 | --------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `client`  | Yes      | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}` |
-| `target`  | No       | `{"default":"example.com","type":"string","maxLength":253,"pattern":"^[a-z\\d](?:[a-z\\d.-]*[a-z\\d])?$"}`                                                                   |
+| `target`  | No       | `{"default":"example.com","type":"string","maxLength":253,"pattern":"^[a-zA-Z\\d](?:[a-zA-Z\\d.-]*[a-zA-Z\\d])?$"}`                                                          |
 
 ## compare_home_paths
 
@@ -62,7 +62,7 @@ Save a friendly device name and person locally and acknowledge its new-device no
 
 | Parameter | Required | Definition                                                                                                |
 | --------- | -------- | --------------------------------------------------------------------------------------------------------- |
-| `mac`     | Yes      | `{"type":"string","pattern":"^(?:[\\da-f]{2}:){5}[\\da-f]{2}$"}`                                          |
+| `mac`     | Yes      | `{"type":"string","pattern":"^(?:[\\da-fA-F]{2}:){5}[\\da-fA-F]{2}$"}`                                    |
 | `name`    | Yes      | `{"type":"string","maxLength":80}`                                                                        |
 | `person`  | No       | Who uses the device. Leave out to keep the saved person; "" clears it. `{"type":"string","maxLength":80}` |
 
@@ -72,13 +72,13 @@ Save a friendly device name and person locally and acknowledge its new-device no
 
 Prepare a device-bound five-minute consent preview for a reserved IPv4 DHCP client: pause routed access, raise an existing child queue to meeting priority, or select an existing route table. Duration 5–120 minutes; optional start delay up to 24h. Local preview only, no router changes. Fails closed on FastTrack, ambiguous leases, conflicting route marks or missing QoS. Pause refuses IPv6 forwarding. Review exact commands, limitations and expiry with the user before applying.
 
-| Parameter        | Required | Definition                                                       |
-| ---------------- | -------- | ---------------------------------------------------------------- |
-| `mac`            | Yes      | `{"type":"string","pattern":"^(?:[\\da-f]{2}:){5}[\\da-f]{2}$"}` |
-| `action`         | Yes      | `{"type":"string","enum":["pause","priority","route"]}`          |
-| `minutes`        | No       | `{"default":30,"type":"integer","minimum":5,"maximum":120}`      |
-| `startInMinutes` | No       | `{"default":0,"type":"integer","minimum":0,"maximum":1440}`      |
-| `table`          | No       | `{"type":"string","minLength":1,"maxLength":64}`                 |
+| Parameter        | Required | Definition                                                             |
+| ---------------- | -------- | ---------------------------------------------------------------------- |
+| `mac`            | Yes      | `{"type":"string","pattern":"^(?:[\\da-fA-F]{2}:){5}[\\da-fA-F]{2}$"}` |
+| `action`         | Yes      | `{"type":"string","enum":["pause","priority","route"]}`                |
+| `minutes`        | No       | `{"default":30,"type":"integer","minimum":5,"maximum":120}`            |
+| `startInMinutes` | No       | `{"default":0,"type":"integer","minimum":0,"maximum":1440}`            |
+| `table`          | No       | `{"type":"string","minLength":1,"maxLength":64}`                       |
 
 ## apply_home_policy
 

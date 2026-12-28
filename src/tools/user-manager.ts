@@ -48,7 +48,9 @@ const characterSets = z
   .min(1)
   .max(3)
   .refine((v) => new Set(v).size === v.length);
-const templateFile = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,119}\.(?:html?|xml|csv)$/i);
+const templateFile = z
+  .string()
+  .regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,119}\.(?:[hH][tT][mM][lL]?|[xX][mM][lL]|[cC][sS][vV])$/);
 const reportColumns = z
   .array(
     z.enum([
@@ -501,7 +503,7 @@ const userManagerToolsDefs: ToolModule = [
     description:
       "Remove one exact user-profile assignment by stable ID after verifying user and profile. Preserve other assignments and the shared profile. Inspect list_user_manager_sessions with exact_user before and after cleanup.",
     inputSchema: {
-      id: z.string().regex(/^\*[\da-f]+$/i),
+      id: z.string().regex(/^\*[\da-fA-F]+$/),
       user: z.string().min(1),
       profile: z.string().min(1),
     },

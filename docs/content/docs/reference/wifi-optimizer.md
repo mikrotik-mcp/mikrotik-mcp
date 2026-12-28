@@ -15,10 +15,10 @@ description: "Survey RF channel usage and tune a wireless radio to the least-con
 
 Read the current direct channel override (null means inherited) and optionally check a rollback job ID from trial_wifi_channel. A finished job alone does not prove restoration. Compare the override to the previous value.
 
-| Parameter   | Required | Definition                                     |
-| ----------- | -------- | ---------------------------------------------- |
-| `interface` | Yes      | `{"type":"string","minLength":1}`              |
-| `job_id`    | No       | `{"type":"string","pattern":"^\\*[0-9a-f]+$"}` |
+| Parameter   | Required | Definition                                        |
+| ----------- | -------- | ------------------------------------------------- |
+| `interface` | Yes      | `{"type":"string","minLength":1}`                 |
+| `job_id`    | No       | `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
 
 ## trial_wifi_channel
 

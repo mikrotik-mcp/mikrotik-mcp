@@ -46,7 +46,7 @@ Find stable RouterOS rule IDs (.id), packets, bytes, chain, action and comment i
 | `table`            | Yes      | `{"type":"string","enum":["filter","nat","mangle","raw"]}`                                   |
 | `chain`            | No       | Exact chain filter, e.g. 'forward', 'input', 'prerouting', 'postrouting' `{"type":"string"}` |
 | `action`           | No       | Exact action filter, e.g. 'fasttrack-connection', 'mark-routing', 'drop' `{"type":"string"}` |
-| `rule_id`          | No       | Stable internal ID, e.g. *1F `{"type":"string","pattern":"^\\*[0-9a-f]+$"}`                  |
+| `rule_id`          | No       | Stable internal ID, e.g. *1F `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`               |
 | `comment`          | No       | Exact rule comment `{"type":"string"}`                                                       |
 | `comment_contains` | No       | Case-sensitive literal substring `{"type":"string","minLength":1}`                           |
 
@@ -292,5 +292,5 @@ Reset packet and byte counters for one stable rule_id or explicitly all rules in
 | --------- | -------- | ------------------------------------------------------------------------------------------------ |
 | `family`  | Yes      | `{"type":"string","enum":["ipv4","ipv6"]}`                                                       |
 | `table`   | Yes      | `{"type":"string","enum":["filter","mangle","nat","raw"]}`                                       |
-| `rule_id` | No       | `{"type":"string","pattern":"^\\*[0-9a-f]+$"}`                                                   |
+| `rule_id` | No       | `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                |
 | `all`     | No       | Explicitly reset every counter in this table. Omit rule_id. `{"default":false,"type":"boolean"}` |

@@ -168,5 +168,5 @@ Remove exactly one live IPv4 or IPv6 connection tracking entry by stable .id. Ob
 | Parameter       | Required | Definition                                                     |
 | --------------- | -------- | -------------------------------------------------------------- |
 | `family`        | Yes      | `{"type":"string","enum":["ipv4","ipv6"]}`                     |
-| `connection_id` | Yes      | `{"type":"string","pattern":"^\\*[0-9a-f]+$"}`                 |
+| `connection_id` | Yes      | `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`              |
 | `confirm`       | Yes      | Explicitly confirm ending this connection `{"type":"boolean"}` |

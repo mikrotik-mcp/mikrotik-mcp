@@ -9,7 +9,7 @@
     },
     "filename": {
       "type": "string",
-      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,90}\\.(?:txt|csv|log|md)$"
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,90}\\.(?:[tT][xX][tT]|[cC][sS][vV]|[lL][oO][gG]|[mM][dD])$"
     },
     "lines": {
       "type": "integer",

@@ -51,6 +51,27 @@ describe("tool catalog", () => {
     }
   });
 
+  // JSON Schema carries the pattern text but drops the JS case-insensitive flag.
+  test.each([
+    ["stop_script_job", "job_id", "*aB", "*aG"],
+    ["create_wireless_interface", "mac_address", "00:AB:cd:EF:00:11", "00:AB:cd:EF:00:1G"],
+    ["create_pppoe_client", "host_uniq", "0XAbCd", "0xabg"],
+    ["manage_zerotier_controller", "network", "A0B1C2D3E4F50607", "A0B1C2D3E4F5060Z"],
+    ["preview_router_file", "filename", "audit.CsV", "audit.exe"],
+    ["checksum_container_archive", "file", "bundle.TAR.GZ", "bundle.tar.sh"],
+  ] as const)("publishes the accepted letter cases of %s.%s", (name, key, valid, invalid) => {
+    const field = allTools.find((t) => t.name === name)!.inputSchema![key]!;
+    const { pattern } = z.toJSONSchema(field);
+    expect(pattern).toBeDefined();
+    for (const [sample, accepted] of [
+      [valid, true],
+      [invalid, false],
+    ] as const) {
+      expect(z.safeParse(field, sample).success).toBe(accepted);
+      expect(new RegExp(pattern!).test(sample)).toBe(accepted);
+    }
+  });
+
   test("moduleCatalog slugs are unique and cover every module", () => {
     const slugs = new Set(moduleCatalog.map((m) => m.slug));
     expect(slugs.size).toBe(moduleCatalog.length);

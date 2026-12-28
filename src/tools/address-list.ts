@@ -29,7 +29,7 @@ const entry = z.object({
   list: z.string().trim().min(1),
   address: z.union([z.ipv4(), z.cidrv4()]),
 });
-const stable = z.string().regex(/^\*[\da-f]+$/i);
+const stable = z.string().regex(/^\*[\da-fA-F]+$/);
 const entries = z.array(entry).min(1).max(32);
 const cleanupTargets = z
   .array(

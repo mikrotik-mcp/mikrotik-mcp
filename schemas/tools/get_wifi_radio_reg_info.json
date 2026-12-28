@@ -12,7 +12,7 @@
         },
         {
           "type": "string",
-          "pattern": "^\\*[0-9a-f]+$"
+          "pattern": "^\\*[0-9a-fA-F]+$"
         }
       ],
       "description": "Current radio number or stable ID"

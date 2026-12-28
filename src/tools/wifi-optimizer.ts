@@ -66,7 +66,7 @@ export const wifiOptimizerTools: ToolModule = [
       interface: z.string().trim().min(1),
       job_id: z
         .string()
-        .regex(/^\*[0-9a-f]+$/i)
+        .regex(/^\*[0-9a-fA-F]+$/)
         .optional(),
     },
     async handler(a, ctx) {

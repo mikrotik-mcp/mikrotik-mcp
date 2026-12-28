@@ -23,7 +23,7 @@
     "rule_id": {
       "description": "Stable internal ID, e.g. *1F",
       "type": "string",
-      "pattern": "^\\*[0-9a-f]+$"
+      "pattern": "^\\*[0-9a-fA-F]+$"
     },
     "comment": {
       "description": "Exact rule comment",

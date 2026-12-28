@@ -42,7 +42,7 @@
     },
     "mac_address": {
       "type": "string",
-      "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+      "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"
     },
     "master_interface": {
       "type": "string",
@@ -402,7 +402,7 @@
     },
     "interworking_hessid": {
       "type": "string",
-      "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+      "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"
     },
     "interworking_hotspot20": {
       "type": "boolean"
@@ -519,7 +519,7 @@
     },
     "radio_mac": {
       "type": "string",
-      "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+      "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"
     },
     "security_profile": {
       "type": "string",
@@ -934,7 +934,7 @@
     },
     "station_bridge_clone_mac": {
       "type": "string",
-      "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+      "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"
     },
     "station_roaming": {
       "type": "string",

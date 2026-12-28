@@ -197,7 +197,7 @@ Read a bounded head, tail or byte range of a known non-sensitive text file in th
 | Parameter  | Required | Definition                                                                                                                 |
 | ---------- | -------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `mode`     | Yes      | `{"type":"string","enum":["head","tail","read","tree"]}`                                                                   |
-| `filename` | No       | `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,90}\\.(?:txt\|csv\|log\|md)$"}`                                  |
+| `filename` | No       | `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,90}\\.(?:[tT][xX][tT]\|[cC][sS][vV]\|[lL][oO][gG]\|[mM][dD])$"}` |
 | `lines`    | No       | `{"type":"integer","minimum":1,"maximum":1000}`                                                                            |
 | `numbered` | No       | Show line numbers in head or tail. Output remains capped at 4096 characters. `{"type":"boolean"}`                          |
 | `offset`   | No       | `{"type":"integer","minimum":0,"maximum":2147483647}`                                                                      |

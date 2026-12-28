@@ -5,7 +5,7 @@
   "properties": {
     "id": {
       "type": "string",
-      "pattern": "^\\*[\\da-f]+$"
+      "pattern": "^\\*[\\da-fA-F]+$"
     },
     "user": {
       "type": "string",

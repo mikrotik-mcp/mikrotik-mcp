@@ -333,7 +333,7 @@ const stageServiceInput = {
     z.strictObject({
       menu: z.literal("/tool/netinstall"),
       interface: serviceLabel,
-      mac: z.string().regex(/^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$/i),
+      mac: z.string().regex(/^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/),
       ip: z.ipv4(),
       version: z.string().regex(/^7\.\d{1,3}(?:\.\d{1,3})?$/),
     }),

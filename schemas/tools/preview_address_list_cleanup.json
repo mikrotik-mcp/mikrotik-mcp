@@ -42,7 +42,7 @@
               },
               "id": {
                 "type": "string",
-                "pattern": "^\\*[\\da-f]+$"
+                "pattern": "^\\*[\\da-fA-F]+$"
               }
             },
             "required": ["list", "address", "table", "id"]
@@ -56,7 +56,7 @@
               },
               "id": {
                 "type": "string",
-                "pattern": "^\\*[\\da-f]+$"
+                "pattern": "^\\*[\\da-fA-F]+$"
               },
               "chain": {
                 "type": "string",

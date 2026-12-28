@@ -100,7 +100,7 @@ const enrollmentInput = {
     }),
     z.strictObject({
       action: z.literal("grant"),
-      id: z.string().regex(/^\*[0-9a-f]+$/i),
+      id: z.string().regex(/^\*[0-9a-fA-F]+$/),
       fingerprint: z.string().regex(/^(?:[A-Fa-f0-9]{2}:?){19,63}[A-Fa-f0-9]{2}$/),
     }),
   ]),

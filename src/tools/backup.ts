@@ -773,7 +773,9 @@ export const backupTools: ToolModule = [
       mode: z.enum(["head", "tail", "read", "tree"]),
       filename: z
         .string()
-        .regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,90}\.(?:txt|csv|log|md)$/i)
+        .regex(
+          /^[A-Za-z0-9][A-Za-z0-9_.-]{0,90}\.(?:[tT][xX][tT]|[cC][sS][vV]|[lL][oO][gG]|[mM][dD])$/,
+        )
         .optional(),
       lines: z.number().int().min(1).max(1000).optional(),
       numbered: z

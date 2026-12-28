@@ -354,7 +354,7 @@ export const dhcpTools: ToolModule = [
     inputSchema: {
       interface: z.string().min(1),
       valid_servers: z
-        .array(z.string().regex(/^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$/i))
+        .array(z.string().regex(/^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/))
         .min(1)
         .max(128)
         .optional(),
@@ -402,7 +402,9 @@ export const dhcpTools: ToolModule = [
         .optional(),
       valid_server: z
         .string()
-        .regex(/^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}(?:,(?:[0-9a-f]{2}:){5}[0-9a-f]{2}){0,127}$/i)
+        .regex(
+          /^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}(?:,(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}){0,127}$/,
+        )
         .optional(),
       disabled: z.boolean().optional(),
       comment: z.string().max(512).optional(),

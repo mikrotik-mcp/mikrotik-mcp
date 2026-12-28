@@ -108,7 +108,7 @@ export const vlanDesignerTools: ToolModule = [
         .describe("Subnets this segment must NOT reach, e.g. ['192.168.1.0/24']"),
       isolation_before: z
         .string()
-        .regex(/^\*[0-9a-f]+$/i)
+        .regex(/^\*[0-9a-fA-F]+$/)
         .optional()
         .describe(
           "Current enabled forward rule .id from a fresh read; insert drops before this reviewed rule, not after broad accepts. Required with isolate_from",
@@ -129,7 +129,7 @@ export const vlanDesignerTools: ToolModule = [
         .describe("Confirm an independent management path for port, Wi-Fi or bridge changes"),
       wifi_datapath_id: z
         .string()
-        .regex(/^\*[0-9a-f]+$/i)
+        .regex(/^\*[0-9a-fA-F]+$/)
         .optional()
         .describe("Stable ID of a reviewed WiFi datapath. Affects all users of this profile."),
       ipv6_gateway: z
@@ -143,7 +143,7 @@ export const vlanDesignerTools: ToolModule = [
         .describe("IPv6 forward destinations blocked on entry from this VLAN"),
       ipv6_isolation_before: z
         .string()
-        .regex(/^\*[0-9a-f]+$/i)
+        .regex(/^\*[0-9a-fA-F]+$/)
         .optional()
         .describe("Enabled IPv6 forward rule ID for insertion"),
       apply: z.boolean().default(false).describe("false = preview (default); true = build"),

@@ -173,13 +173,13 @@ Read IPv4 DHCP subnet options, gateways, DNS and stable IDs from /ip dhcp-server
 
 Create a DHCP server alert on one interface. Set an optional list of trusted server MAC addresses and alert timeout. Does not install a script. Verify the interface before deploying as the router may send DHCP discovery requests.
 
-| Parameter       | Required | Definition                                                                                                            |
-| --------------- | -------- | --------------------------------------------------------------------------------------------------------------------- |
-| `interface`     | Yes      | `{"type":"string","minLength":1}`                                                                                     |
-| `valid_servers` | No       | `{"minItems":1,"maxItems":128,"type":"array","items":{"type":"string","pattern":"^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"}}` |
-| `alert_timeout` | No       | `{"type":"string","minLength":1}`                                                                                     |
-| `disabled`      | No       | `{"default":false,"type":"boolean"}`                                                                                  |
-| `comment`       | No       | `{"type":"string"}`                                                                                                   |
+| Parameter       | Required | Definition                                                                                                                  |
+| --------------- | -------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `interface`     | Yes      | `{"type":"string","minLength":1}`                                                                                           |
+| `valid_servers` | No       | `{"minItems":1,"maxItems":128,"type":"array","items":{"type":"string","pattern":"^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"}}` |
+| `alert_timeout` | No       | `{"type":"string","minLength":1}`                                                                                           |
+| `disabled`      | No       | `{"default":false,"type":"boolean"}`                                                                                        |
+| `comment`       | No       | `{"type":"string"}`                                                                                                         |
 
 ## update_dhcp_alert
 
@@ -194,7 +194,7 @@ Change the monitored interface, timeout or trusted server MACs without modifying
 | `unset`         | No       | `{"maxItems":1,"type":"array","items":{"type":"string","const":"comment"}}`                                                                                                       |
 | `interface`     | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                 |
 | `alert_timeout` | No       | `{"type":"string","pattern":"^(?:none\|[1-9][0-9]{0,5}[smhd])$"}`                                                                                                                 |
-| `valid_server`  | No       | `{"type":"string","pattern":"^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}(?:,(?:[0-9a-f]{2}:){5}[0-9a-f]{2}){0,127}$"}`                                                                        |
+| `valid_server`  | No       | `{"type":"string","pattern":"^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}(?:,(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}){0,127}$"}`                                                            |
 | `disabled`      | No       | `{"type":"boolean"}`                                                                                                                                                              |
 | `comment`       | No       | `{"type":"string","maxLength":512}`                                                                                                                                               |
 | `reason`        | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |

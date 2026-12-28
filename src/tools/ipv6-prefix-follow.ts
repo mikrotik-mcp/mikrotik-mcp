@@ -25,7 +25,7 @@ import { parseRecords } from "../core/routeros-parse";
 const TAG = "pd-follow";
 const NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,30}$/;
 /** A suffix inside the prefix: `::10` (first subnet) or `::1:0:0:0:10` (subnet 1). */
-const SUFFIX = /^::[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,4}$/i;
+const SUFFIX = /^::[0-9a-fA-F]{1,4}(?::[0-9a-fA-F]{1,4}){0,4}$/;
 
 export interface PrefixHost {
   name: string;

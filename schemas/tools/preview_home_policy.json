@@ -5,7 +5,7 @@
   "properties": {
     "mac": {
       "type": "string",
-      "pattern": "^(?:[\\da-f]{2}:){5}[\\da-f]{2}$"
+      "pattern": "^(?:[\\da-fA-F]{2}:){5}[\\da-fA-F]{2}$"
     },
     "action": {
       "type": "string",

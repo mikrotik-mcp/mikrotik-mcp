@@ -9,7 +9,7 @@
     },
     "host_uniq": {
       "type": "string",
-      "pattern": "^(?:0x)?(?:[0-9a-f]{2})+$"
+      "pattern": "^(?:0[xX])?(?:[0-9a-fA-F]{2})+$"
     },
     "name": {
       "type": "string",

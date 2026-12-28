@@ -9,7 +9,7 @@
     },
     "copy_from": {
       "type": "string",
-      "pattern": "^\\*[\\da-f]+$"
+      "pattern": "^\\*[\\da-fA-F]+$"
     },
     "placement": {
       "type": "string",

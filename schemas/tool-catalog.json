@@ -670,7 +670,7 @@
             "default": "example.com",
             "type": "string",
             "maxLength": 253,
-            "pattern": "^[a-z\\d](?:[a-z\\d.-]*[a-z\\d])?$"
+            "pattern": "^[a-zA-Z\\d](?:[a-zA-Z\\d.-]*[a-zA-Z\\d])?$"
           }
         },
         "required": ["client"]
@@ -774,7 +774,7 @@
         "properties": {
           "mac": {
             "type": "string",
-            "pattern": "^(?:[\\da-f]{2}:){5}[\\da-f]{2}$"
+            "pattern": "^(?:[\\da-fA-F]{2}:){5}[\\da-fA-F]{2}$"
           },
           "name": {
             "type": "string",
@@ -804,7 +804,7 @@
         "properties": {
           "mac": {
             "type": "string",
-            "pattern": "^(?:[\\da-f]{2}:){5}[\\da-f]{2}$"
+            "pattern": "^(?:[\\da-fA-F]{2}:){5}[\\da-fA-F]{2}$"
           },
           "action": {
             "type": "string",
@@ -7184,7 +7184,7 @@
               },
               {
                 "type": "string",
-                "pattern": "^(?:[\\da-f]{2}:){5}[\\da-f]{2}$"
+                "pattern": "^(?:[\\da-fA-F]{2}:){5}[\\da-fA-F]{2}$"
               }
             ]
           },
@@ -7192,7 +7192,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 253,
-            "pattern": "^[a-z\\d](?:[a-z\\d.-]*[a-z\\d])?$"
+            "pattern": "^[a-zA-Z\\d](?:[a-zA-Z\\d.-]*[a-zA-Z\\d])?$"
           },
           "service": {
             "type": "string",
@@ -8328,7 +8328,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "pattern": "^\\*[0-9a-f]+$"
+                "pattern": "^\\*[0-9a-fA-F]+$"
               },
               {
                 "type": "string",
@@ -10987,7 +10987,7 @@
                   },
                   "mac": {
                     "type": "string",
-                    "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+                    "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"
                   },
                   "type": {
                     "type": "string",
@@ -11132,7 +11132,7 @@
                   },
                   "mac": {
                     "type": "string",
-                    "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+                    "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"
                   },
                   "count": {
                     "type": "integer",
@@ -11168,7 +11168,7 @@
                   },
                   "mac": {
                     "type": "string",
-                    "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+                    "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"
                   },
                   "hoplimit": {
                     "type": "integer",
@@ -12296,7 +12296,7 @@
                   },
                   "mac": {
                     "type": "string",
-                    "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+                    "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"
                   },
                   "ip": {
                     "type": "string",
@@ -13506,7 +13506,7 @@
           "isolation_before": {
             "description": "Current enabled forward rule .id from a fresh read; insert drops before this reviewed rule, not after broad accepts. Required with isolate_from",
             "type": "string",
-            "pattern": "^\\*[0-9a-f]+$"
+            "pattern": "^\\*[0-9a-fA-F]+$"
           },
           "configure_ports": {
             "default": false,
@@ -13526,7 +13526,7 @@
           "wifi_datapath_id": {
             "description": "Stable ID of a reviewed WiFi datapath. Affects all users of this profile.",
             "type": "string",
-            "pattern": "^\\*[0-9a-f]+$"
+            "pattern": "^\\*[0-9a-fA-F]+$"
           },
           "ipv6_gateway": {
             "description": "IPv6 interface address with prefix. Does not enable advertisements.",
@@ -13547,7 +13547,7 @@
           "ipv6_isolation_before": {
             "description": "Enabled IPv6 forward rule ID for insertion",
             "type": "string",
-            "pattern": "^\\*[0-9a-f]+$"
+            "pattern": "^\\*[0-9a-fA-F]+$"
           },
           "apply": {
             "default": false,
@@ -13591,7 +13591,7 @@
           "esi": {
             "description": "Ten-byte EVPN Ethernet segment identifier for 802.3ad",
             "type": "string",
-            "pattern": "^(?:[0-9a-f]{2}:){9}[0-9a-f]{2}$"
+            "pattern": "^(?:[0-9a-fA-F]{2}:){9}[0-9a-fA-F]{2}$"
           },
           "lacp_strict": {
             "description": "Count only collecting and distributing slaves towards min-links",
@@ -13777,7 +13777,7 @@
           "esi": {
             "description": "Ten-byte EVPN Ethernet segment identifier for 802.3ad",
             "type": "string",
-            "pattern": "^(?:[0-9a-f]{2}:){9}[0-9a-f]{2}$"
+            "pattern": "^(?:[0-9a-fA-F]{2}:){9}[0-9a-fA-F]{2}$"
           },
           "lacp_strict": {
             "description": "Count only collecting and distributing slaves towards min-links",
@@ -17866,7 +17866,7 @@
           },
           "mac_address": {
             "type": "string",
-            "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+            "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"
           },
           "master_interface": {
             "type": "string",
@@ -18226,7 +18226,7 @@
           },
           "interworking_hessid": {
             "type": "string",
-            "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+            "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"
           },
           "interworking_hotspot20": {
             "type": "boolean"
@@ -18343,7 +18343,7 @@
           },
           "radio_mac": {
             "type": "string",
-            "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+            "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"
           },
           "security_profile": {
             "type": "string",
@@ -18758,7 +18758,7 @@
           },
           "station_bridge_clone_mac": {
             "type": "string",
-            "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+            "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"
           },
           "station_roaming": {
             "type": "string",
@@ -19497,7 +19497,7 @@
           "place_before": {
             "description": "Insert before this stable ID or row position",
             "type": "string",
-            "pattern": "^(?:\\*[0-9a-f]+|\\d+)$"
+            "pattern": "^(?:\\*[0-9a-fA-F]+|\\d+)$"
           },
           "preview": {
             "description": "Resolve place_before and show the exact command without adding a rule. On apply, save the returned stable ID for targeted removal.",
@@ -19505,7 +19505,7 @@
           },
           "mac": {
             "type": "string",
-            "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+            "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"
           },
           "action": {
             "type": "string",
@@ -19546,7 +19546,7 @@
           },
           "mac": {
             "type": "string",
-            "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+            "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"
           },
           "interface": {
             "description": "Exact existing interface name, including embedded spaces",
@@ -19577,7 +19577,7 @@
           },
           "entry_id": {
             "type": "string",
-            "pattern": "^\\*[0-9a-f]+$"
+            "pattern": "^\\*[0-9a-fA-F]+$"
           }
         },
         "required": ["entry_id"]
@@ -19636,7 +19636,7 @@
           },
           "mac_address": {
             "type": "string",
-            "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+            "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"
           },
           "master_interface": {
             "type": "string",
@@ -19996,7 +19996,7 @@
           },
           "interworking_hessid": {
             "type": "string",
-            "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+            "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"
           },
           "interworking_hotspot20": {
             "type": "boolean"
@@ -20113,7 +20113,7 @@
           },
           "radio_mac": {
             "type": "string",
-            "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+            "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"
           },
           "security_profile": {
             "type": "string",
@@ -20528,7 +20528,7 @@
           },
           "station_bridge_clone_mac": {
             "type": "string",
-            "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+            "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"
           },
           "station_roaming": {
             "type": "string",
@@ -20674,7 +20674,7 @@
               },
               {
                 "type": "string",
-                "pattern": "^\\*[0-9a-f]+$"
+                "pattern": "^\\*[0-9a-fA-F]+$"
               }
             ],
             "description": "Current radio number or stable ID"
@@ -20893,7 +20893,7 @@
           },
           "job_id": {
             "type": "string",
-            "pattern": "^\\*[0-9a-f]+$"
+            "pattern": "^\\*[0-9a-fA-F]+$"
           }
         },
         "required": ["interface"]
@@ -21491,7 +21491,7 @@
           },
           "host_uniq": {
             "type": "string",
-            "pattern": "^(?:0x)?(?:[0-9a-f]{2})+$"
+            "pattern": "^(?:0[xX])?(?:[0-9a-fA-F]{2})+$"
           },
           "name": {
             "type": "string",
@@ -21638,7 +21638,7 @@
           },
           "host_uniq": {
             "type": "string",
-            "pattern": "^(?:0x)?(?:[0-9a-f]{2})+$"
+            "pattern": "^(?:0[xX])?(?:[0-9a-fA-F]{2})+$"
           },
           "name": {
             "type": "string",
@@ -22601,7 +22601,7 @@
           },
           "network": {
             "type": "string",
-            "pattern": "^[a-f0-9]{16}$"
+            "pattern": "^[a-fA-F0-9]{16}$"
           },
           "ip_range": {
             "type": "string",
@@ -22693,7 +22693,7 @@
           },
           "identity": {
             "type": "string",
-            "pattern": "^[a-f0-9]{10}:0:[a-f0-9]+$"
+            "pattern": "^[a-fA-F0-9]{10}:0:[a-fA-F0-9]+$"
           },
           "action": {
             "type": "string",
@@ -24433,7 +24433,7 @@
           },
           "connection_id": {
             "type": "string",
-            "pattern": "^\\*[0-9a-f]+$"
+            "pattern": "^\\*[0-9a-fA-F]+$"
           },
           "confirm": {
             "type": "boolean",
@@ -27182,7 +27182,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+              "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"
             }
           },
           "alert_timeout": {
@@ -27239,7 +27239,7 @@
           },
           "valid_server": {
             "type": "string",
-            "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}(?:,(?:[0-9a-f]{2}:){5}[0-9a-f]{2}){0,127}$"
+            "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}(?:,(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}){0,127}$"
           },
           "disabled": {
             "type": "boolean"
@@ -29403,7 +29403,7 @@
                 },
                 "suffix": {
                   "type": "string",
-                  "pattern": "^::[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,4}$",
+                  "pattern": "^::[0-9a-fA-F]{1,4}(?::[0-9a-fA-F]{1,4}){0,4}$",
                   "description": "Fixed part of the address, e.g. '::10'"
                 }
               },
@@ -39293,7 +39293,7 @@
           "rule_id": {
             "description": "Stable internal ID, e.g. *1F",
             "type": "string",
-            "pattern": "^\\*[0-9a-f]+$"
+            "pattern": "^\\*[0-9a-fA-F]+$"
           },
           "comment": {
             "description": "Exact rule comment",
@@ -40137,7 +40137,7 @@
           },
           "rule_id": {
             "type": "string",
-            "pattern": "^\\*[0-9a-f]+$"
+            "pattern": "^\\*[0-9a-fA-F]+$"
           },
           "all": {
             "default": false,
@@ -43197,7 +43197,7 @@
           },
           "copy_from": {
             "type": "string",
-            "pattern": "^\\*[\\da-f]+$"
+            "pattern": "^\\*[\\da-fA-F]+$"
           },
           "placement": {
             "type": "string",
@@ -43270,7 +43270,7 @@
                     },
                     "id": {
                       "type": "string",
-                      "pattern": "^\\*[\\da-f]+$"
+                      "pattern": "^\\*[\\da-fA-F]+$"
                     }
                   },
                   "required": ["list", "address", "table", "id"]
@@ -43284,7 +43284,7 @@
                     },
                     "id": {
                       "type": "string",
-                      "pattern": "^\\*[\\da-f]+$"
+                      "pattern": "^\\*[\\da-fA-F]+$"
                     },
                     "chain": {
                       "type": "string",
@@ -45785,7 +45785,7 @@
                   },
                   "id": {
                     "type": "string",
-                    "pattern": "^\\*[0-9a-f]+$"
+                    "pattern": "^\\*[0-9a-fA-F]+$"
                   },
                   "fingerprint": {
                     "type": "string",
@@ -54432,7 +54432,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "pattern": "^\\*[\\da-f]+$"
+            "pattern": "^\\*[\\da-fA-F]+$"
           },
           "user": {
             "type": "string",
@@ -54960,7 +54960,7 @@
                   "report_template": {
                     "description": "Trusted filename under um5files/PRIVATE/TEMPLATES/reports.",
                     "type": "string",
-                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,119}\\.(?:html?|xml|csv)$"
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,119}\\.(?:[hH][tT][mM][lL]?|[xX][mM][lL]|[cC][sS][vV])$"
                   }
                 },
                 "required": ["action"],
@@ -54989,7 +54989,7 @@
                   "voucher_template": {
                     "description": "Trusted filename under um5files/PRIVATE/TEMPLATES/vouchers, e.g. export.csv.",
                     "type": "string",
-                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,119}\\.(?:html?|xml|csv)$"
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,119}\\.(?:[hH][tT][mM][lL]?|[xX][mM][lL]|[cC][sS][vV])$"
                   }
                 },
                 "required": ["action", "id", "user", "private_storage"],
@@ -59352,11 +59352,11 @@
           },
           "firmware_file": {
             "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,126}\\.nvm$"
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,126}\\.[nN][vV][mM]$"
           },
           "pib_file": {
             "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,126}\\.pib$"
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,126}\\.[pP][iI][bB]$"
           },
           "firmware_verified": {
             "description": "Confirm image integrity and compatibility with the physical adapter.",
@@ -64987,7 +64987,7 @@
         "properties": {
           "job_id": {
             "type": "string",
-            "pattern": "^\\*[0-9a-f]+$"
+            "pattern": "^\\*[0-9a-fA-F]+$"
           }
         },
         "required": ["job_id"]
@@ -65434,7 +65434,7 @@
         "properties": {
           "user_id": {
             "type": "string",
-            "pattern": "^\\*[0-9a-f]+$"
+            "pattern": "^\\*[0-9a-fA-F]+$"
           },
           "method": {
             "default": "request-logout",
@@ -65663,7 +65663,7 @@
           },
           "id": {
             "type": "string",
-            "pattern": "^\\*[0-9a-f]+$"
+            "pattern": "^\\*[0-9a-fA-F]+$"
           },
           "user": {
             "type": "string",
@@ -66964,7 +66964,7 @@
           },
           "filename": {
             "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,90}\\.(?:txt|csv|log|md)$"
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,90}\\.(?:[tT][xX][tT]|[cC][sS][vV]|[lL][oO][gG]|[mM][dD])$"
           },
           "lines": {
             "type": "integer",
@@ -68181,7 +68181,7 @@
                   },
                   {
                     "type": "string",
-                    "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPE]i?B?)?$"
+                    "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPEkmgtpe][iI]?[bB]?)?$"
                   }
                 ]
               },
@@ -68200,7 +68200,7 @@
               },
               {
                 "type": "string",
-                "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPE]i?B?)?$"
+                "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPEkmgtpe][iI]?[bB]?)?$"
               }
             ]
           },
@@ -68219,7 +68219,7 @@
                   },
                   {
                     "type": "string",
-                    "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPE]i?B?)?$"
+                    "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPEkmgtpe][iI]?[bB]?)?$"
                   }
                 ]
               },
@@ -68238,7 +68238,7 @@
               },
               {
                 "type": "string",
-                "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPE]i?B?)?$"
+                "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPEkmgtpe][iI]?[bB]?)?$"
               }
             ]
           },
@@ -68251,7 +68251,7 @@
               },
               {
                 "type": "string",
-                "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPE]i?B?)?$"
+                "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPEkmgtpe][iI]?[bB]?)?$"
               }
             ]
           },
@@ -68264,7 +68264,7 @@
               },
               {
                 "type": "string",
-                "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPE]i?B?)?$"
+                "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPEkmgtpe][iI]?[bB]?)?$"
               }
             ]
           },
@@ -68296,7 +68296,7 @@
                   },
                   {
                     "type": "string",
-                    "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPE]i?B?)?$"
+                    "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPEkmgtpe][iI]?[bB]?)?$"
                   }
                 ]
               },
@@ -68609,7 +68609,7 @@
                   },
                   {
                     "type": "string",
-                    "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPE]i?B?)?$"
+                    "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPEkmgtpe][iI]?[bB]?)?$"
                   }
                 ]
               },
@@ -68628,7 +68628,7 @@
               },
               {
                 "type": "string",
-                "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPE]i?B?)?$"
+                "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPEkmgtpe][iI]?[bB]?)?$"
               }
             ]
           },
@@ -68647,7 +68647,7 @@
                   },
                   {
                     "type": "string",
-                    "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPE]i?B?)?$"
+                    "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPEkmgtpe][iI]?[bB]?)?$"
                   }
                 ]
               },
@@ -68666,7 +68666,7 @@
               },
               {
                 "type": "string",
-                "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPE]i?B?)?$"
+                "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPEkmgtpe][iI]?[bB]?)?$"
               }
             ]
           },
@@ -68679,7 +68679,7 @@
               },
               {
                 "type": "string",
-                "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPE]i?B?)?$"
+                "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPEkmgtpe][iI]?[bB]?)?$"
               }
             ]
           },
@@ -68692,7 +68692,7 @@
               },
               {
                 "type": "string",
-                "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPE]i?B?)?$"
+                "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPEkmgtpe][iI]?[bB]?)?$"
               }
             ]
           },
@@ -68724,7 +68724,7 @@
                   },
                   {
                     "type": "string",
-                    "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPE]i?B?)?$"
+                    "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPEkmgtpe][iI]?[bB]?)?$"
                   }
                 ]
               },
@@ -69370,7 +69370,7 @@
                 "pattern": "^(?=.{1,253}\\.?$)[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[-0-9a-zA-Z]{0,61}[0-9a-zA-Z])?)*\\.?$"
               },
               {
-                "pattern": "^[a-z0-9.-]+\\.[a-z]{2,63}$"
+                "pattern": "^[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,63}$"
               }
             ]
           },
@@ -70606,7 +70606,7 @@
           "file": {
             "type": "string",
             "maxLength": 240,
-            "pattern": "^(?:[\\w-][\\w.-]*\\/)*[\\w-][\\w.-]*\\.(?:tar(?:\\.gz|\\.xz|\\.zst)?|tgz)$"
+            "pattern": "^(?:[\\w-][\\w.-]*\\/)*[\\w-][\\w.-]*\\.(?:[tT][aA][rR](?:\\.[gG][zZ]|\\.[xX][zZ]|\\.[zZ][sS][tT])?|[tT][gG][zZ])$"
           },
           "layer_dir": {
             "type": "string",
@@ -70637,7 +70637,7 @@
           "file": {
             "type": "string",
             "maxLength": 240,
-            "pattern": "^(?:[\\w-][\\w.-]*\\/)*[\\w-][\\w.-]*\\.(?:tar(?:\\.gz|\\.xz|\\.zst)?|tgz)$"
+            "pattern": "^(?:[\\w-][\\w.-]*\\/)*[\\w-][\\w.-]*\\.(?:[tT][aA][rR](?:\\.[gG][zZ]|\\.[xX][zZ]|\\.[zZ][sS][tT])?|[tT][gG][zZ])$"
           },
           "offset": {
             "default": 0,
@@ -70711,7 +70711,7 @@
             "description": "Repull a staged local image archive instead of the remote image",
             "type": "string",
             "maxLength": 240,
-            "pattern": "^(?:[\\w-][\\w.-]*\\/)*[\\w-][\\w.-]*\\.(?:tar(?:\\.gz|\\.xz|\\.zst)?|tgz)$"
+            "pattern": "^(?:[\\w-][\\w.-]*\\/)*[\\w-][\\w.-]*\\.(?:[tT][aA][rR](?:\\.[gG][zZ]|\\.[xX][zZ]|\\.[zZ][sS][tT])?|[tT][gG][zZ])$"
           },
           "stop": {
             "default": false,
@@ -70766,7 +70766,7 @@
                   "description": "Local image archive already on the router, instead of image.",
                   "type": "string",
                   "maxLength": 240,
-                  "pattern": "^(?:[\\w-][\\w.-]*\\/)*[\\w-][\\w.-]*\\.(?:tar(?:\\.gz|\\.xz|\\.zst)?|tgz)$"
+                  "pattern": "^(?:[\\w-][\\w.-]*\\/)*[\\w-][\\w.-]*\\.(?:[tT][aA][rR](?:\\.[gG][zZ]|\\.[xX][zZ]|\\.[zZ][sS][tT])?|[tT][gG][zZ])$"
                 },
                 "veth": {
                   "type": "object",

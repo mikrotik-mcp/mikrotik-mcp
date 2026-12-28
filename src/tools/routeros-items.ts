@@ -471,7 +471,7 @@ const boundOperationInput = {
     }),
     z.strictObject({
       action: z.literal("binding"),
-      mac: z.string().regex(/^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$/i),
+      mac: z.string().regex(/^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/),
       type: z.enum(["regular", "blocked"]),
       comment: z.string().optional().describe("Comment for the new HotSpot IP binding."),
     }),
@@ -482,7 +482,7 @@ const boundOperationInput = {
       "Repeat action, ID, selected path/name/MAC and the requested value, separated by spaces. Hardware values: allow or deny.",
     ),
 };
-const linkMac = z.string().regex(/^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$/i);
+const linkMac = z.string().regex(/^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/);
 const linkCheckInput = {
   request: z.discriminatedUnion("action", [
     z.strictObject({ action: z.literal("romon-count") }),

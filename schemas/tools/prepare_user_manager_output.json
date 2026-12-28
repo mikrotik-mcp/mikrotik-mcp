@@ -39,7 +39,7 @@
             "report_template": {
               "description": "Trusted filename under um5files/PRIVATE/TEMPLATES/reports.",
               "type": "string",
-              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,119}\\.(?:html?|xml|csv)$"
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,119}\\.(?:[hH][tT][mM][lL]?|[xX][mM][lL]|[cC][sS][vV])$"
             }
           },
           "required": ["action"],
@@ -68,7 +68,7 @@
             "voucher_template": {
               "description": "Trusted filename under um5files/PRIVATE/TEMPLATES/vouchers, e.g. export.csv.",
               "type": "string",
-              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,119}\\.(?:html?|xml|csv)$"
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,119}\\.(?:[hH][tT][mM][lL]?|[xX][mM][lL]|[cC][sS][vV])$"
             }
           },
           "required": ["action", "id", "user", "private_storage"],

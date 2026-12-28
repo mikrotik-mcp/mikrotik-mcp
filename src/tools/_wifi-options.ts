@@ -5,7 +5,7 @@ import { cliOptions } from "./_cli-options";
 
 const value = z.string().min(1);
 const uint = z.number().int().nonnegative();
-export const mac = z.string().regex(/^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$/i);
+export const mac = z.string().regex(/^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/);
 const distance = z
   .union([z.number().nonnegative(), z.string().regex(/^(?:dynamic|indoors|\d+(?:\.\d+)?)$/)])
   .describe("Link distance in km. Legacy wireless also accepts dynamic or indoors.");

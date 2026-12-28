@@ -64,7 +64,7 @@
             },
             {
               "type": "string",
-              "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPE]i?B?)?$"
+              "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPEkmgtpe][iI]?[bB]?)?$"
             }
           ]
         },
@@ -83,7 +83,7 @@
         },
         {
           "type": "string",
-          "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPE]i?B?)?$"
+          "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPEkmgtpe][iI]?[bB]?)?$"
         }
       ]
     },
@@ -102,7 +102,7 @@
             },
             {
               "type": "string",
-              "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPE]i?B?)?$"
+              "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPEkmgtpe][iI]?[bB]?)?$"
             }
           ]
         },
@@ -121,7 +121,7 @@
         },
         {
           "type": "string",
-          "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPE]i?B?)?$"
+          "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPEkmgtpe][iI]?[bB]?)?$"
         }
       ]
     },
@@ -134,7 +134,7 @@
         },
         {
           "type": "string",
-          "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPE]i?B?)?$"
+          "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPEkmgtpe][iI]?[bB]?)?$"
         }
       ]
     },
@@ -147,7 +147,7 @@
         },
         {
           "type": "string",
-          "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPE]i?B?)?$"
+          "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPEkmgtpe][iI]?[bB]?)?$"
         }
       ]
     },
@@ -179,7 +179,7 @@
             },
             {
               "type": "string",
-              "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPE]i?B?)?$"
+              "pattern": "^\\d+(?:\\.\\d+)?(?:[KMGTPEkmgtpe][iI]?[bB]?)?$"
             }
           ]
         },

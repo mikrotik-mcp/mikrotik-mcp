@@ -512,7 +512,7 @@ export const userTools: ToolModule = [
       "Supply .id, address and when from get_active_users. Skips changed sessions and protects all sessions of the MCP management account. " +
       "Does NOT delete the user account — to delete the account use `remove_user`. To prevent future logins without deleting use `disable_user`.",
     inputSchema: {
-      user_id: z.string().regex(/^\*[0-9a-f]+$/i),
+      user_id: z.string().regex(/^\*[0-9a-fA-F]+$/),
       method: z.enum(["request-logout", "remove"]).default("request-logout"),
       expected_address: z.string().min(1),
       expected_when: z.string().min(1),
@@ -758,7 +758,7 @@ export const userTools: ToolModule = [
       "Expire a password for one local account or import a trusted encrypted SSH private key from one local root file for the named user. Requires both fresh .id and username. Private key import gives the router outbound identity. Check ownership and maintain independent administrative access. Never reads the key back.",
     inputSchema: {
       action: z.enum(["expire-password", "import-private-key"]),
-      id: z.string().regex(/^\*[0-9a-f]+$/i),
+      id: z.string().regex(/^\*[0-9a-fA-F]+$/),
       user: z.string().regex(/^[A-Za-z0-9_.@-]{1,64}$/),
       file: z
         .string()

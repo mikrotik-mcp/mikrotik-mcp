@@ -19,7 +19,7 @@
     },
     "identity": {
       "type": "string",
-      "pattern": "^[a-f0-9]{10}:0:[a-f0-9]+$"
+      "pattern": "^[a-fA-F0-9]{10}:0:[a-fA-F0-9]+$"
     },
     "action": {
       "type": "string",

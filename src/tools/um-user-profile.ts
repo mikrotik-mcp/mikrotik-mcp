@@ -9,7 +9,7 @@ const assignmentSchema = z
     z.object({
       ".id": z
         .string()
-        .regex(/^\*[0-9a-f]+$/i)
+        .regex(/^\*[0-9a-fA-F]+$/)
         .toUpperCase(),
       user: z.string(),
       profile: z.string(),

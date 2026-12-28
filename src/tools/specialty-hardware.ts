@@ -205,10 +205,10 @@ export const specialtyHardwareTools: ToolModule = [
       "Flash a verified vendor .nvm image and optional .pib file already staged on the router. Verify the exact adapter model, firmware integrity, independent management access and continuous power. An incompatible image or interrupted upgrade can disable the adapter. Omit confirm_target to check the interface, files and command syntax. Never retry automatically.",
     inputSchema: {
       id: coordinatorInput.id,
-      firmware_file: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,126}\.nvm$/i),
+      firmware_file: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,126}\.[nN][vV][mM]$/),
       pib_file: z
         .string()
-        .regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,126}\.pib$/i)
+        .regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,126}\.[pP][iI][bB]$/)
         .optional(),
       firmware_verified: z
         .boolean()

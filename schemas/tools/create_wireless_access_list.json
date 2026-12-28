@@ -73,7 +73,7 @@
     "place_before": {
       "description": "Insert before this stable ID or row position",
       "type": "string",
-      "pattern": "^(?:\\*[0-9a-f]+|\\d+)$"
+      "pattern": "^(?:\\*[0-9a-fA-F]+|\\d+)$"
     },
     "preview": {
       "description": "Resolve place_before and show the exact command without adding a rule. On apply, save the returned stable ID for targeted removal.",
@@ -81,7 +81,7 @@
     },
     "mac": {
       "type": "string",
-      "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+      "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"
     },
     "action": {
       "type": "string",

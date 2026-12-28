@@ -5,7 +5,7 @@
   "properties": {
     "user_id": {
       "type": "string",
-      "pattern": "^\\*[0-9a-f]+$"
+      "pattern": "^\\*[0-9a-fA-F]+$"
     },
     "method": {
       "default": "request-logout",

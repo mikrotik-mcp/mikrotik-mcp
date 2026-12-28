@@ -126,7 +126,7 @@ Manage a ZeroTier controller network. Creation requires name and instance. Expli
 | ----------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `instance`        | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
 | `name`            | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
-| `network`         | No       | `{"type":"string","pattern":"^[a-f0-9]{16}$"}`                                                                                                                                    |
+| `network`         | No       | `{"type":"string","pattern":"^[a-fA-F0-9]{16}$"}`                                                                                                                                 |
 | `ip_range`        | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
 | `ip6_range`       | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
 | `ip6_rfc4193`     | No       | `{"type":"boolean"}`                                                                                                                                                              |
@@ -155,7 +155,7 @@ Manage a peer hint with a public identity and address/port list. Private identit
 | `addresses` | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
 | `disabled`  | No       | `{"type":"boolean"}`                                                                                                                                                              |
 | `comment`   | No       | `{"type":"string"}`                                                                                                                                                               |
-| `identity`  | No       | `{"type":"string","pattern":"^[a-f0-9]{10}:0:[a-f0-9]+$"}`                                                                                                                        |
+| `identity`  | No       | `{"type":"string","pattern":"^[a-fA-F0-9]{10}:0:[a-fA-F0-9]+$"}`                                                                                                                  |
 | `action`    | Yes      | `{"type":"string","enum":["add","set","remove"]}`                                                                                                                                 |
 | `id`        | No       | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                 |
 | `confirm`   | Yes      | Set true after reviewing the target and impact `{"type":"boolean"}`                                                                                                               |

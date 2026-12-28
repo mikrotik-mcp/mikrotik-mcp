@@ -97,7 +97,7 @@ async function availableDisk(slot: string, ctx: ToolContext, minimumSize = 0, so
 const diskName = z.string().trim().min(1);
 const bytes = z.union([
   z.number().int().nonnegative(),
-  z.string().regex(/^\d+(?:\.\d+)?(?:[KMGTPE]i?B?)?$/i),
+  z.string().regex(/^\d+(?:\.\d+)?(?:[KMGTPEkmgtpe][iI]?[bB]?)?$/),
 ]);
 const address = z.union([z.ipv4(), z.ipv6()]);
 const raidType = z.enum([

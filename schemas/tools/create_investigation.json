@@ -12,7 +12,7 @@
         },
         {
           "type": "string",
-          "pattern": "^(?:[\\da-f]{2}:){5}[\\da-f]{2}$"
+          "pattern": "^(?:[\\da-fA-F]{2}:){5}[\\da-fA-F]{2}$"
         }
       ]
     },
@@ -20,7 +20,7 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 253,
-      "pattern": "^[a-z\\d](?:[a-z\\d.-]*[a-z\\d])?$"
+      "pattern": "^[a-zA-Z\\d](?:[a-zA-Z\\d.-]*[a-zA-Z\\d])?$"
     },
     "service": {
       "type": "string",

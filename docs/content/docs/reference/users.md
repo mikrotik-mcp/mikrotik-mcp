@@ -191,7 +191,7 @@ End one active session. Use method=remove for /user active remove, or omit it fo
 
 | Parameter          | Required | Definition                                                                        |
 | ------------------ | -------- | --------------------------------------------------------------------------------- |
-| `user_id`          | Yes      | `{"type":"string","pattern":"^\\*[0-9a-f]+$"}`                                    |
+| `user_id`          | Yes      | `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                 |
 | `method`           | No       | `{"default":"request-logout","type":"string","enum":["request-logout","remove"]}` |
 | `expected_address` | Yes      | `{"type":"string","minLength":1}`                                                 |
 | `expected_when`    | Yes      | `{"type":"string","minLength":1}`                                                 |
@@ -285,7 +285,7 @@ Expire a password for one local account or import a trusted encrypted SSH privat
 | Parameter        | Required | Definition                                                                                                                                                                        |
 | ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `action`         | Yes      | `{"type":"string","enum":["expire-password","import-private-key"]}`                                                                                                               |
-| `id`             | Yes      | `{"type":"string","pattern":"^\\*[0-9a-f]+$"}`                                                                                                                                    |
+| `id`             | Yes      | `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                                                 |
 | `user`           | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9_.@-]{1,64}$"}`                                                                                                                           |
 | `file`           | No       | `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.(?:pem\|key)$"}`                                                                                                              |
 | `info`           | No       | Label for an imported key. `{"type":"string"}`                                                                                                                                    |

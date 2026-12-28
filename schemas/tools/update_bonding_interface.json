@@ -19,7 +19,7 @@
     "esi": {
       "description": "Ten-byte EVPN Ethernet segment identifier for 802.3ad",
       "type": "string",
-      "pattern": "^(?:[0-9a-f]{2}:){9}[0-9a-f]{2}$"
+      "pattern": "^(?:[0-9a-fA-F]{2}:){9}[0-9a-fA-F]{2}$"
     },
     "lacp_strict": {
       "description": "Count only collecting and distributing slaves towards min-links",

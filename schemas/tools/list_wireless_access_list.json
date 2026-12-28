@@ -10,7 +10,7 @@
     },
     "mac": {
       "type": "string",
-      "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+      "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"
     },
     "interface": {
       "description": "Exact existing interface name, including embedded spaces",

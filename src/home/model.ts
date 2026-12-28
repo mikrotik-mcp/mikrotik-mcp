@@ -2,13 +2,13 @@ import { z } from "zod";
 import { Cmd, quoteValue } from "../core/routeros";
 import { isYes } from "../utils/yes";
 
-export const macInput = z.string().regex(/^(?:[\da-f]{2}:){5}[\da-f]{2}$/i);
+export const macInput = z.string().regex(/^(?:[\da-fA-F]{2}:){5}[\da-fA-F]{2}$/);
 export const diagnosisInput = z.object({
   client: z.ipv4(),
   target: z
     .string()
     .max(253)
-    .regex(/^[a-z\d](?:[a-z\d.-]*[a-z\d])?$/i)
+    .regex(/^[a-zA-Z\d](?:[a-zA-Z\d.-]*[a-zA-Z\d])?$/)
     .default("example.com"),
 });
 export const compareInput = z.object({

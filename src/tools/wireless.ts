@@ -817,7 +817,7 @@ For legacy systems:
       ...accessOptions.schema,
       place_before: z
         .string()
-        .regex(/^(?:\*[0-9a-f]+|\d+)$/i)
+        .regex(/^(?:\*[0-9a-fA-F]+|\d+)$/)
         .optional()
         .describe("Insert before this stable ID or row position"),
       preview: rulePreview,
@@ -876,7 +876,7 @@ For legacy systems:
       driver,
       mac: z
         .string()
-        .regex(/^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$/i)
+        .regex(/^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/)
         .optional(),
       interface: z
         .string()
@@ -916,7 +916,7 @@ For legacy systems:
     annotations: DESTRUCTIVE,
     description:
       "Delete one modern or legacy client access rule by its stable .id from list_wireless_access_list. Numeric display positions are not accepted.",
-    inputSchema: { driver, entry_id: z.string().regex(/^\*[0-9a-f]+$/i) },
+    inputSchema: { driver, entry_id: z.string().regex(/^\*[0-9a-fA-F]+$/) },
     async handler(a, ctx) {
       const path = await detectWirelessInterfaceType(ctx, a.driver);
       if (!path) return "Error: No wireless interface support detected on this device.";
@@ -1049,7 +1049,7 @@ For legacy systems:
       "Read the radio frequency ranges for a country on a specific modern Wi-Fi radio. Use list_wifi_radios first. This does not change the country or transmit settings.",
     inputSchema: {
       radio: z
-        .union([z.number().int().min(0), z.string().regex(/^\*[0-9a-f]+$/i)])
+        .union([z.number().int().min(0), z.string().regex(/^\*[0-9a-fA-F]+$/)])
         .describe("Current radio number or stable ID"),
       country: z.string().trim().min(1).max(100),
     },

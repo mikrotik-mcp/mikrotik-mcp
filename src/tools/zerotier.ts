@@ -329,7 +329,7 @@ export const zerotierTools: ToolModule = [
       name: z.string().trim().min(1).optional(),
       network: z
         .string()
-        .regex(/^[a-f0-9]{16}$/i)
+        .regex(/^[a-fA-F0-9]{16}$/)
         .optional(),
       ip_range: z.string().trim().min(1).optional(),
       ip6_range: z.string().trim().min(1).optional(),
@@ -363,7 +363,7 @@ export const zerotierTools: ToolModule = [
       comment: z.string().optional(),
       identity: z
         .string()
-        .regex(/^[a-f0-9]{10}:0:[a-f0-9]+$/i)
+        .regex(/^[a-fA-F0-9]{10}:0:[a-fA-F0-9]+$/)
         .optional(),
     },
     required: ["instance", "identity", "addresses"],

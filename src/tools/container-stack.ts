@@ -23,7 +23,9 @@ const read = (ctx: ToolContext): ToolContext => ({ ...ctx, risk: "READ" });
 const archive = z
   .string()
   .max(240)
-  .regex(/^(?:[\w-][\w.-]*\/)*[\w-][\w.-]*\.(?:tar(?:\.gz|\.xz|\.zst)?|tgz)$/i);
+  .regex(
+    /^(?:[\w-][\w.-]*\/)*[\w-][\w.-]*\.(?:[tT][aA][rR](?:\.[gG][zZ]|\.[xX][zZ]|\.[zZ][sS][tT])?|[tT][gG][zZ])$/,
+  );
 const serviceSchema = z
   .object({
     name: z.string().regex(NAME).describe("Container name; also names its env list and mounts"),

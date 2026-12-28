@@ -2,12 +2,12 @@
 import { z } from "zod";
 
 export const investigationInput = z.object({
-  client: z.union([z.ipv4(), z.string().regex(/^(?:[\da-f]{2}:){5}[\da-f]{2}$/i)]),
+  client: z.union([z.ipv4(), z.string().regex(/^(?:[\da-fA-F]{2}:){5}[\da-fA-F]{2}$/)]),
   target: z
     .string()
     .min(1)
     .max(253)
-    .regex(/^[a-z\d](?:[a-z\d.-]*[a-z\d])?$/i),
+    .regex(/^[a-zA-Z\d](?:[a-zA-Z\d.-]*[a-zA-Z\d])?$/),
   service: z.string().trim().min(1).max(120),
   vantage_devices: z.array(z.string().trim().min(1)).max(2).default([]),
 });

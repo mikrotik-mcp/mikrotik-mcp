@@ -25,7 +25,7 @@ export const firewallRuleCounters = defineTool({
       .describe("Exact action filter, e.g. 'fasttrack-connection', 'mark-routing', 'drop'"),
     rule_id: z
       .string()
-      .regex(/^\*[0-9a-f]+$/i)
+      .regex(/^\*[0-9a-fA-F]+$/)
       .optional()
       .describe("Stable internal ID, e.g. *1F"),
     comment: z.string().optional().describe("Exact rule comment"),

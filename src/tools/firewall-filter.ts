@@ -973,7 +973,7 @@ export const firewallFilterTools: ToolModule = [
       table: z.enum(["filter", "mangle", "nat", "raw"]),
       rule_id: z
         .string()
-        .regex(/^\*[0-9a-f]+$/i)
+        .regex(/^\*[0-9a-fA-F]+$/)
         .optional(),
       all: z
         .boolean()

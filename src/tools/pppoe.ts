@@ -10,7 +10,7 @@ import { interfaceName, mtuBytes, routeDistance, unsetProperties } from "../core
 const AllowedMethods = z
   .string()
   .regex(/^(pap|chap|mschap1|mschap2)(,(pap|chap|mschap1|mschap2))*$/);
-const HostUniq = z.string().regex(/^(?:0x)?(?:[0-9a-f]{2})+$/i);
+const HostUniq = z.string().regex(/^(?:0[xX])?(?:[0-9a-fA-F]{2})+$/);
 const VlanRanges = z.string().refine(
   (value) =>
     value.split(",").every((item) => {
