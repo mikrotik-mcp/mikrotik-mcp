@@ -1,6 +1,6 @@
 {
   "version": "7.21.2",
-  "toolCount": 1482,
+  "toolCount": 1483,
   "moduleCount": 197,
   "dashboardCount": 61,
   "modules": [
@@ -472,7 +472,13 @@
     },
     {
       "slug": "poe",
-      "tools": ["get_poe_monitor", "list_poe", "get_poe_settings", "manage_poe_port"]
+      "tools": [
+        "get_poe_monitor",
+        "list_poe",
+        "get_poe_settings",
+        "configure_poe_settings",
+        "manage_poe_port"
+      ]
     },
     {
       "slug": "pppoe",

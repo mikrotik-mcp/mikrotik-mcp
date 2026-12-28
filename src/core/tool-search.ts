@@ -709,6 +709,7 @@ tableRoutes.set("system ntp key add", "provision_routeros_credential");
 tableRoutes.set("ip ipsec key psk add", "provision_routeros_credential");
 tableRoutes.set("zerotier controller member set", "manage_zerotier_member");
 tableRoutes.set("interface ethernet poe power-cycle", "manage_poe_port");
+tableRoutes.set("interface ethernet poe settings set", "configure_poe_settings");
 tableRoutes.set("interface ethernet poe set", "manage_poe_port");
 tableRoutes.set("routing bgp session dump-saved-advertisements", "manage_bgp_session");
 tableRoutes.set("routing bgp session resend", "manage_bgp_session");

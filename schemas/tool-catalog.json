@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.21.2",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1482,
+  "toolCount": 1483,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -21564,6 +21564,97 @@
           }
         },
         "required": ["name"]
+      }
+    },
+    {
+      "name": "configure_poe_settings",
+      "title": "Configure RouterBOARD PoE Power Sources",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Configure /interface ethernet poe settings on a supported board. Use read_routeros_settings first. Supply only actual source ratings in watts. Overstating capacity can overload a supply. Reducing the budget may cut power to connected devices. Review the current and proposed settings before repeating the request with confirm_target. Use manage_poe_port for per-port controls.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "properties": {
+              "ether1-poe-in-long-cable": {
+                "description": "Long-cable mode disables strict input current monitoring. Check short-circuit protection before enabling.",
+                "type": "boolean"
+              },
+              "psu-max-power": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "psu1-max-power": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "psu2-max-power": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "jack-max-power": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "jack1-max-power": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "jack2-max-power": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "2pin-max-power": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "2pin1-max-power": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "2pin2-max-power": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "poe-in-max-power": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "additionalProperties": false,
+            "description": "Exact RouterOS field names. Use positive whole watts for the installed supply, jack, terminal block or PoE injector."
+          },
+          "confirm_target": {
+            "description": "Confirmation from the preview for this router and these settings.",
+            "type": "string"
+          },
+          "acknowledge_reduced_protection": {
+            "description": "Required to enable long-cable mode, which disables strict input current monitoring and short-circuit detection.",
+            "type": "boolean",
+            "const": true
+          },
+          "reason": {
+            "type": "string",
+            "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+          }
+        },
+        "required": ["properties", "reason"]
       }
     },
     {

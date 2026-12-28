@@ -1,6 +1,7 @@
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { z } from "zod";
 import type { ToolContext } from "../src/core/context";
+import { cliToolForQuery } from "../src/core/tool-search";
 import { moduleCatalog } from "../src/tools";
 
 const command = vi.hoisted(() => vi.fn<(text: string, ctx: ToolContext) => Promise<string>>());
@@ -114,3 +115,147 @@ test("invalid PoE durations, addresses and confirmations stop before port lookup
     expect(await run("manage_poe_port", { ...target, ...options })).toMatch(/^Error:/);
   expect(command).not.toHaveBeenCalled();
 });
+
+const configure = "configure_poe_settings";
+const menu = "/interface/ethernet/poe/settings";
+const print = "/interface ethernet poe settings print";
+const previous = "  jack-max-power: 96W\r\n  2pin-max-power: 150W\r\n  poe-out-limit-power: 240W";
+const props = { "jack-max-power": 90, "2pin-max-power": 120 };
+
+async function preview(properties: Record<string, number | boolean>, raw = previous) {
+  command.mockResolvedValueOnce(raw);
+  const out = await run(configure, { properties });
+  if (typeof out !== "string") throw new TypeError("Missing PoE preview");
+  return JSON.parse(out);
+}
+
+test("global PoE supports every supply with separate limits and read-only outputs", async () => {
+  expect(cliToolForQuery(`${menu}/set poe-in-max-power=144`)).toBe(configure);
+  expect(cliToolForQuery(`${menu}/print`)).toBe("read_routeros_settings");
+  const sources = [
+    "psu",
+    "psu1",
+    "psu2",
+    "jack",
+    "jack1",
+    "jack2",
+    "2pin",
+    "2pin1",
+    "2pin2",
+    "poe-in",
+  ];
+  for (const s of sources) {
+    const field = `${s}-max-power`,
+      limit = `${s}-poe-out-max-power`;
+    const current = { [field]: 96, [limit]: 66 };
+    command.mockResolvedValueOnce(JSON.stringify(current));
+    const result = await run("read_routeros_settings", { menu, fields: [field, limit] });
+    expect(result).toBe(JSON.stringify({ menu, values: current }));
+    const data = await preview({ [field]: 80 }, `${field}: 96W`);
+    expect(data.current).toEqual({ [field]: 96 });
+    await expect(run(configure, { properties: { [limit]: 80 } })).rejects.toThrow();
+  }
+  command.mockResolvedValueOnce("value=120W");
+  expect(
+    await run("read_routeros_settings", { menu, value_name: "2pin-poe-out-max-power" }),
+  ).toContain("120W");
+  expect(command.mock.calls.at(-1)?.[0]).toContain("get value-name=2pin-poe-out-max-power");
+});
+
+test("global PoE rechecks the preview then verifies the exact requested watts", async () => {
+  const data = await preview(props);
+  expect(data).toMatchObject({
+    device: "test",
+    current: { "jack-max-power": 96, "2pin-max-power": 150 },
+    proposed: props,
+  });
+  expect(command).toHaveBeenCalledOnce();
+  const confirm_target = data.confirm_target;
+  for (const [properties, raw] of [
+    [props, previous.replace("96", "97")],
+    [{ "jack-max-power": 75 }, previous],
+  ] as const) {
+    command.mockResolvedValueOnce(raw);
+    expect(await run(configure, { properties, confirm_target })).toContain("changed");
+  }
+  expect(command.mock.calls.every(([c]) => c === print)).toBe(true);
+  command
+    .mockResolvedValueOnce(previous)
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("jack-max-power: 90W\n2pin-max-power: 120");
+  expect(await run(configure, { properties: props, confirm_target })).toBe(
+    JSON.stringify({ device: "test", verified: props }),
+  );
+  expect(command.mock.calls.slice(-3).map(([c]) => c)).toEqual([
+    print,
+    "/interface ethernet poe settings set jack-max-power=90 2pin-max-power=120",
+    print,
+  ]);
+});
+
+test("long cable changes require a separate warning and acknowledgement", async () => {
+  const flag = "ether1-poe-in-long-cable";
+  const properties = { [flag]: true };
+  const data = await preview(properties, `${flag}: no`);
+  expect(data.warning).toContain("short-circuit");
+  const args = { properties, confirm_target: data.confirm_target };
+  command.mockResolvedValueOnce(`${flag}: no`);
+  expect(await run(configure, args)).toContain("acknowledgement");
+  expect(command.mock.calls.every(([c]) => c === print)).toBe(true);
+  command
+    .mockResolvedValueOnce(`${flag}: no`)
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce(`${flag}: yes`);
+  expect(await run(configure, { ...args, acknowledge_reduced_protection: true })).toContain(
+    "verified",
+  );
+  expect(command.mock.calls.at(-2)?.[0]).toBe(
+    "/interface ethernet poe settings set ether1-poe-in-long-cable=yes",
+  );
+  const reset = await preview({ [flag]: false }, `${flag}: yes`);
+  command
+    .mockResolvedValueOnce(`${flag}: yes`)
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce(`${flag}: no`);
+  expect(
+    await run(configure, { properties: { [flag]: false }, confirm_target: reset.confirm_target }),
+  ).toContain("verified");
+  expect(command.mock.calls.at(-2)?.[0]).toContain(`${flag}=no`);
+});
+
+test("PoE never writes unsupported, malformed, empty or unchanged settings", async () => {
+  for (const properties of [
+    { "psu-max-power": 0 },
+    { "jack-max-power": 1.5 },
+    { "2pin-max-power": "120W" },
+    { "poe-out-limit-power": 1 },
+    { "ether1-poe-in-long-cable": "no" },
+  ])
+    await expect(run(configure, { properties })).rejects.toThrow();
+  expect(await run(configure, { properties: {} })).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+  for (const raw of [
+    "bad command name settings",
+    "jack-max-power: 96W",
+    previous.replace("150W", "?"),
+  ]) {
+    command.mockResolvedValueOnce(raw);
+    expect(await run(configure, { properties: props })).toContain("Cannot verify");
+  }
+  command.mockResolvedValueOnce(previous);
+  expect(await run(configure, { properties: { "2pin-max-power": 150 } })).toContain("No change");
+  expect(command.mock.calls.every(([c]) => c === print)).toBe(true);
+});
+
+test.each(["lost", "rejected", "mismatch"])(
+  "PoE handles %s without repeating the write",
+  async (failure) => {
+    const { confirm_target } = await preview(props);
+    command.mockResolvedValueOnce(previous);
+    if (failure === "lost") command.mockRejectedValueOnce(new Error("lost"));
+    else if (failure === "rejected") command.mockResolvedValueOnce("failure: invalid setting");
+    else command.mockResolvedValueOnce("").mockResolvedValueOnce(previous);
+    expect(await run(configure, { properties: props, confirm_target })).toContain("Error:");
+    expect(command.mock.calls.filter(([c]) => c.includes(" set "))).toHaveLength(1);
+  },
+);

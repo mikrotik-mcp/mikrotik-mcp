@@ -44,6 +44,14 @@ describe("parseKeyValues", () => {
     expect(Object.keys(kv)).toContain("name");
   });
 
+  it("accepts terminal block keys without interpreting timestamps as fields", () => {
+    expect(
+      parseKeyValues("12:09:10 event\r\n  2pin-max-power: 150W\r\n  2pin2-poe-out-max-power: 120W"),
+    ).toEqual({
+      "2pin-max-power": "150W",
+      "2pin2-poe-out-max-power": "120W",
+    });
+  });
   it("returns an empty object for empty input", () => {
     expect(parseKeyValues("")).toEqual({});
   });

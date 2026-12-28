@@ -22,7 +22,7 @@ export function parseKeyValues(text: string): Record<string, string> {
   // trailing `\r` would otherwise defeat the `(.*)$` anchor below (a non-
   // multiline `$` won't match before a `\r`), yielding zero parsed keys.
   for (const line of text.split(/\r?\n/)) {
-    const m = line.match(/^\s*([A-Za-z][\w-]*):\s?(.*)$/);
+    const m = line.match(/^\s*(\d*[A-Za-z][\w-]*):\s?(.*)$/);
     if (!m) continue;
     const [, key, value] = m;
     // First occurrence wins; later duplicate keys (rare) are ignored.

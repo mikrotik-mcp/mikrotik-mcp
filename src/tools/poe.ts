@@ -1,6 +1,8 @@
 import { DANGEROUS, READ, defineTool, withRequires } from "../core/registry";
 /** Power over Ethernet — `/interface ethernet poe`. */
 import { z } from "zod";
+import { fingerprintOf } from "../core/approvals";
+import { parseKeyValues } from "../core/routeros-parse";
 import { exactRouterOSDurationSeconds } from "../core/routeros-time";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
@@ -48,6 +50,45 @@ const poeTime = (max?: number) =>
         ? "Use a positive RouterOS interval."
         : `Use a RouterOS time from 0s through ${max}s.`,
     );
+
+const settingsPath = "/interface ethernet poe settings";
+const watts = z.int().positive().optional();
+const poeProperties = z.strictObject({
+  "ether1-poe-in-long-cable": z
+    .boolean()
+    .optional()
+    .describe(
+      "Long-cable mode disables strict input current monitoring. Check short-circuit protection before enabling.",
+    ),
+  "psu-max-power": watts,
+  "psu1-max-power": watts,
+  "psu2-max-power": watts,
+  "jack-max-power": watts,
+  "jack1-max-power": watts,
+  "jack2-max-power": watts,
+  "2pin-max-power": watts,
+  "2pin1-max-power": watts,
+  "2pin2-max-power": watts,
+  "poe-in-max-power": watts,
+});
+
+function readPoeSettings(text: string, keys: string[]) {
+  if (looksLikeError(text) || commandUnsupported(text)) return;
+  const row = parseKeyValues(text);
+  const values: Record<string, number | boolean> = {};
+  for (const key of keys) {
+    const value = row[key];
+    if (key === "ether1-poe-in-long-cable") {
+      if (value !== "yes" && value !== "no") return;
+      values[key] = value === "yes";
+    } else {
+      const match = /^(\d+)\s*W?$/.exec(value ?? "");
+      if (!match || !Number.isSafeInteger(Number(match[1]))) return;
+      values[key] = Number(match[1]);
+    }
+  }
+  return values;
+}
 
 const poeToolsDefs: ToolModule = [
   defineTool({
@@ -117,6 +158,78 @@ const poeToolsDefs: ToolModule = [
       if (looksLikeError(result)) return `Failed to get PoE settings: ${result}`;
       if (isEmpty(result)) return `No PoE settings found for interface '${a.name}'.`;
       return `POE SETTINGS:\n\n${result}`;
+    },
+  }),
+  defineTool({
+    name: "configure_poe_settings",
+    title: "Configure RouterBOARD PoE Power Sources",
+    annotations: DANGEROUS,
+    description:
+      "Configure /interface ethernet poe settings on a supported board. Use read_routeros_settings first. Supply only actual source ratings in watts. " +
+      "Overstating capacity can overload a supply. Reducing the budget may cut power to connected devices. " +
+      "Review the current and proposed settings before repeating the request with confirm_target. Use manage_poe_port for per-port controls.",
+    inputSchema: {
+      properties: poeProperties.describe(
+        "Exact RouterOS field names. Use positive whole watts for the installed supply, jack, terminal block or PoE injector.",
+      ),
+      confirm_target: z
+        .string()
+        .optional()
+        .describe("Confirmation from the preview for this router and these settings."),
+      acknowledge_reduced_protection: z
+        .literal(true)
+        .optional()
+        .describe(
+          "Required to enable long-cable mode, which disables strict input current monitoring and short-circuit detection.",
+        ),
+    },
+    async handler(a, ctx) {
+      const changes = poeProperties.parse(a.properties);
+      const entries = Object.entries(changes).filter(([, value]) => value !== undefined);
+      const keys = entries.map(([key]) => key);
+      if (!keys.length) return "Error: Supply at least one PoE setting.";
+      const longCable = changes["ether1-poe-in-long-cable"] === true;
+      const read = async () =>
+        readPoeSettings(
+          await executeMikrotikCommand(`${settingsPath} print`, ctx).catch(() => ""),
+          keys,
+        );
+      const before = await read();
+      if (!before)
+        return "Error: Cannot verify every requested PoE setting. Check the board, power sources and privileges.";
+      if (entries.every(([key, value]) => before[key] === value))
+        return "PoE settings already match. No change.";
+      const token = fingerprintOf("configure_poe_settings", ctx.device, [before, changes]);
+      if (a.confirm_target === undefined)
+        return JSON.stringify({
+          device: ctx.device,
+          current: before,
+          proposed: changes,
+          confirm_target: token,
+          warning: longCable
+            ? "Enabling long-cable mode disables strict input current monitoring and short-circuit detection."
+            : "Verify each supply rating. Changing the budget can interrupt power.",
+        });
+      if (a.confirm_target !== token)
+        return "Error: PoE settings or target changed. Review a new preview.";
+      if (longCable && !a.acknowledge_reduced_protection)
+        return "Error: Enabling long-cable mode requires explicit acknowledgement of reduced protection.";
+      const cmd = new Cmd(`${settingsPath} set`);
+      for (const [key, value] of entries) {
+        if (typeof value === "boolean") cmd.bool(key, value);
+        else cmd.opt(key, value);
+      }
+      try {
+        const response = await executeMikrotikCommand(cmd.build(), ctx);
+        if (looksLikeError(response) || commandUnsupported(response))
+          return "Error: RouterOS rejected the PoE settings. Read the current limits before retrying.";
+      } catch {
+        return "Error: PoE settings outcome unknown. Check the power sources before retrying.";
+      }
+      const after = await read();
+      if (!after || entries.some(([key, value]) => after[key] !== value))
+        return "Error: Could not verify the requested PoE settings after writing. Check the board before retrying.";
+      return JSON.stringify({ device: ctx.device, verified: after });
     },
   }),
   defineTool({
