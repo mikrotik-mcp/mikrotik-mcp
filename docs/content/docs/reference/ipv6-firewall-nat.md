@@ -78,6 +78,7 @@ Creates an IPv6 NAT rule (`/ipv6 firewall nat add`) — the address/port transla
 | `disabled`                  | No       | `{"default":false,"type":"boolean"}`                                                                                                                                               |
 | `log`                       | No       | `{"default":false,"type":"boolean"}`                                                                                                                                               |
 | `log_prefix`                | No       | `{"type":"string"}`                                                                                                                                                                |
+| `preview`                   | No       | Resolve place_before and show the exact command without adding a rule. On apply, save the returned stable ID for targeted removal. `{"type":"boolean"}`                            |
 | `place_before`              | No       | Rule number or ID (*N) to insert before `{"type":"string"}`                                                                                                                        |
 
 ## list_ipv6_nat_rules

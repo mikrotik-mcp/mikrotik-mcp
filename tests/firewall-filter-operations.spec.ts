@@ -12,6 +12,46 @@ const run = async (name: string, input: Record<string, unknown> = {}) => {
 };
 beforeEach(() => command.mockReset());
 
+test.each([
+  "filter",
+  "mangle",
+  "nat",
+  "raw",
+  "ipv6_filter",
+  "ipv6_mangle",
+  "ipv6_nat",
+  "ipv6_raw",
+  "bridge_filter",
+  "bridge_nat",
+])("%s stores the prefix independently of the log switch", async (scope) => {
+  const chain = scope.endsWith("nat") ? "srcnat" : scope.endsWith("raw") ? "prerouting" : "forward";
+  const preview = await run(`create_${scope}_rule`, {
+    chain,
+    action: "log",
+    log_prefix: "lab prefix",
+    disabled: true,
+    preview: true,
+  });
+  expect(preview).toContain('log-prefix="lab prefix"');
+  expect(command).not.toHaveBeenCalled();
+  for (const [args, expected] of [
+    [{ log_prefix: "new prefix" }, 'log-prefix="new prefix"'],
+    [{ log_prefix: "" }, 'log-prefix=""'],
+    [{ unset: ["log_prefix"] }, 'log-prefix=""'],
+    [{ log: false, log_prefix: "later" }, "log=no log-prefix=later"],
+  ] as const) {
+    command.mockClear();
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("chain=forward");
+    await run(`update_${scope}_rule`, { rule_id: "*A", ...args });
+    const cmd = command.mock.calls[1]?.[0];
+    expect(cmd).toContain(` set *A ${expected}`);
+    if (!("log" in args)) expect(cmd).not.toMatch(/ log=/);
+  }
+});
+
 const fastTrack = {
   chain: "forward",
   action: "fasttrack-connection",

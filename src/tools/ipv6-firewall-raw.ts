@@ -15,7 +15,7 @@ import {
 } from "../core/routeros";
 import type { ToolContext } from "../core/context";
 import { moveRuleToPosition, ruleResolver } from "./_resolve-rule-id";
-import { executeRuleCreate, readCreatedRule } from "./_create-rule";
+import { rulePreview, executeRuleCreate, readCreatedRule } from "./_create-rule";
 
 const RawAction = z.enum([
   "add-src-to-address-list",
@@ -143,12 +143,8 @@ async function updateRawRule(
   put("limit", a.limit);
   if (a.comment !== undefined) updates.push(`comment=${quoteValue(a.comment)}`);
   if (a.disabled !== undefined) updates.push(`disabled=${a.disabled ? "yes" : "no"}`);
-  if (a.log !== undefined) {
-    updates.push(`log=${a.log ? "yes" : "no"}`);
-    if (a.log && a.log_prefix) updates.push(`log-prefix=${quoteValue(a.log_prefix)}`);
-  }
-
-  if (updates.length === 0) return "No updates specified.";
+  if (updates.length === 0 && a.log === undefined && a.log_prefix === undefined)
+    return "No updates specified.";
 
   const id = await resolveRuleId(a.rule_id, ctx);
   if (!id) return `IPv6 raw rule '${a.rule_id}' not found.`;
@@ -168,7 +164,12 @@ async function updateRawRule(
     if (!a.action && (/\baction=jump\b/.test(current) ? clearsTarget : a.jump_target))
       return "Error: Incompatible jump_target change.";
   }
-  const cmd = `/ipv6 firewall raw set ${id} ${updates.join(" ")}`;
+  const cmd = new Cmd("/ipv6 firewall raw set")
+    .raw(id)
+    .raw(updates.join(" "))
+    .bool("log", a.log)
+    .opt("log-prefix", a.log_prefix)
+    .build();
   const result = await executeMikrotikCommand(cmd, ctx);
   if (looksLikeError(result)) return `Failed to update IPv6 firewall raw rule: ${result}`;
 
@@ -258,6 +259,7 @@ export const ipv6FirewallRawTools: ToolModule = [
       disabled: z.boolean().default(false),
       log: z.boolean().default(false),
       log_prefix: z.string().optional(),
+      preview: rulePreview,
       place_before: z.string().optional().describe("Rule number or ID (*N) to insert before"),
     },
     async handler(a, ctx) {
@@ -318,9 +320,15 @@ export const ipv6FirewallRawTools: ToolModule = [
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)
         .flag("log", a.log)
-        .opt("log-prefix", a.log ? a.log_prefix : undefined);
+        .opt("log-prefix", a.log_prefix);
 
-      const result = await executeRuleCreate("/ipv6 firewall raw", cmd, ctx, a.place_before);
+      const result = await executeRuleCreate(
+        "/ipv6 firewall raw",
+        cmd,
+        ctx,
+        a.place_before,
+        a.preview,
+      );
 
       const trimmed = result.trim();
 
@@ -328,6 +336,7 @@ export const ipv6FirewallRawTools: ToolModule = [
         return `Failed to create IPv6 firewall raw rule: ${trimmed}`;
       }
 
+      if (a.preview) return result;
       return readCreatedRule(
         "/ipv6 firewall raw",
         trimmed,

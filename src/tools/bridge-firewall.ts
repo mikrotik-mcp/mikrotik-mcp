@@ -136,7 +136,7 @@ export const bridgeFirewallTools: ToolModule = [
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)
         .flag("log", a.log)
-        .opt("log-prefix", a.log ? a.log_prefix : undefined);
+        .opt("log-prefix", a.log_prefix);
       const scope = "/interface bridge filter";
       const result = await executeRuleCreate(scope, cmd, ctx, a.place_before, a.preview);
       if (looksLikeError(result)) return `Failed to create bridge filter rule: ${result}`;

@@ -16,7 +16,7 @@ import {
 } from "../core/routeros";
 import type { ToolContext } from "../core/context";
 import { ruleResolver } from "./_resolve-rule-id";
-import { executeRuleCreate, readCreatedRule } from "./_create-rule";
+import { rulePreview, executeRuleCreate, readCreatedRule } from "./_create-rule";
 
 const resolveRuleId = ruleResolver("/ip firewall raw");
 
@@ -135,17 +135,18 @@ async function updateRawRule(
   put("address-list-timeout", a.address_list_timeout);
   if (a.comment !== undefined) updates.push(`comment=${quoteValue(a.comment)}`);
   if (a.disabled !== undefined) updates.push(`disabled=${a.disabled ? "yes" : "no"}`);
-  if (a.log !== undefined) {
-    updates.push(`log=${a.log ? "yes" : "no"}`);
-    if (a.log && a.log_prefix) updates.push(`log-prefix=${quoteValue(a.log_prefix)}`);
-  }
-
-  if (updates.length === 0) return "No updates specified.";
+  if (updates.length === 0 && a.log === undefined && a.log_prefix === undefined)
+    return "No updates specified.";
 
   const id = await resolveRuleId(a.rule_id, ctx);
   if (!id) return `IPv4 raw rule '${a.rule_id}' not found.`;
 
-  const cmd = `/ip firewall raw set ${id} ${updates.join(" ")}`;
+  const cmd = new Cmd("/ip firewall raw set")
+    .raw(id)
+    .raw(updates.join(" "))
+    .bool("log", a.log)
+    .opt("log-prefix", a.log_prefix)
+    .build();
   const result = await executeMikrotikCommand(cmd, ctx);
   if (looksLikeError(result)) return `Failed to update IPv4 firewall raw rule: ${result}`;
 
@@ -231,6 +232,7 @@ export const firewallRawTools: ToolModule = [
       disabled: z.boolean().default(false),
       log: z.boolean().default(false),
       log_prefix: z.string().optional(),
+      preview: rulePreview,
       place_before: z.string().optional().describe("Rule ID to insert this rule before, e.g. '*1'"),
     },
     async handler(a, ctx) {
@@ -286,13 +288,20 @@ export const firewallRawTools: ToolModule = [
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)
         .flag("log", a.log)
-        .opt("log-prefix", a.log ? a.log_prefix : undefined);
+        .opt("log-prefix", a.log_prefix);
 
-      const result = await executeRuleCreate("/ip firewall raw", cmd, ctx, a.place_before);
+      const result = await executeRuleCreate(
+        "/ip firewall raw",
+        cmd,
+        ctx,
+        a.place_before,
+        a.preview,
+      );
       const trimmed = result.trim();
       if (looksLikeError(trimmed)) {
         return `Failed to create IPv4 firewall raw rule: ${trimmed}`;
       }
+      if (a.preview) return result;
       return readCreatedRule(
         "/ip firewall raw",
         trimmed,

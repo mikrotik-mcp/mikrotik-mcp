@@ -241,13 +241,13 @@ async function updateFilterRule(
   if (a.fragment !== undefined) updates.push(`fragment=${a.fragment ? "yes" : "no"}`);
   if (a.comment !== undefined) updates.push(`comment=${quoteValue(a.comment)}`);
   if (a.disabled !== undefined) updates.push(`disabled=${a.disabled ? "yes" : "no"}`);
-  if (a.log !== undefined) {
-    updates.push(`log=${a.log ? "yes" : "no"}`);
-  }
-  if ((a.log || a.action === "log") && a.log_prefix !== undefined)
-    updates.push(`log-prefix=${quoteValue(a.log_prefix)}`);
-
-  if (updates.length === 0 && a.hw_offload === undefined) return "No updates specified.";
+  if (
+    updates.length === 0 &&
+    a.log === undefined &&
+    a.log_prefix === undefined &&
+    a.hw_offload === undefined
+  )
+    return "No updates specified.";
 
   const id = await resolveFilterRuleId(a.rule_id, ctx);
   if (!id) return `Firewall filter rule '${a.rule_id}' not found.`;
@@ -256,6 +256,8 @@ async function updateFilterRule(
   const cmd = new Cmd("/ip firewall filter set")
     .raw(id)
     .raw(updates.join(" "))
+    .bool("log", a.log)
+    .opt("log-prefix", a.log_prefix)
     .bool("hw-offload", a.hw_offload)
     .build();
   if (a.preview) return `Preview: ${cmd}`;
@@ -584,7 +586,7 @@ export const firewallFilterTools: ToolModule = [
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)
         .flag("log", a.log)
-        .opt("log-prefix", a.log || a.action === "log" ? a.log_prefix : undefined);
+        .opt("log-prefix", a.log_prefix);
 
       const result = await executeRuleCreate(
         "/ip firewall filter",

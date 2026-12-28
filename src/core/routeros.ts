@@ -195,6 +195,11 @@ export function splitHostPort(value: string): { host: string; port?: number } {
   return { host: v };
 }
 
+// RouterOS rejects !comment and !log-prefix. An empty string clears either field.
+function clearsWithEmptyString(name: string) {
+  return name === "comment" || name === "log-prefix";
+}
+
 /**
  * `!prop` fragments that UNSET RouterOS properties (`set <item> !dst-address`).
  * Accepts snake_case or kebab-case names. Each name must be a bare property
@@ -207,8 +212,7 @@ export function unsetFragments(keys: string[] | undefined | null): string[] {
     if (!/^[a-z][a-z0-9-]*$/.test(name)) {
       throw new Error(`Invalid property name to unset: ${JSON.stringify(key)}`);
     }
-    // RouterOS accepts !comment during :parse but rejects it when executing set.
-    return name === "comment" ? 'comment=""' : `!${name}`;
+    return clearsWithEmptyString(name) ? `${name}=""` : `!${name}`;
   });
 }
 
@@ -245,9 +249,9 @@ export class Cmd {
     return this;
   }
 
-  /** Skip absent and empty values, except an explicit empty comment clears the existing label. */
+  /** Skip empty values unless RouterOS uses an empty string to clear the field. */
   opt(key: string, value: string | number | null | undefined): this {
-    if (value !== undefined && value !== null && (key === "comment" || value !== "")) {
+    if (value !== undefined && value !== null && (clearsWithEmptyString(key) || value !== "")) {
       this.set(key, value);
     }
     return this;
@@ -279,11 +283,11 @@ export class Cmd {
     return this;
   }
 
-  /** Clear comments with an empty string and other properties with !key. */
+  /** Use the RouterOS clearing syntax for the mapped field. */
   unset(keys: string[] | undefined | null, aliases?: ReadonlyMap<string, string>): this {
     for (const key of keys ?? []) {
       const field = aliases?.get(key.replaceAll("-", "_"));
-      if (field === "comment") this.set("comment", "");
+      if (field && clearsWithEmptyString(field)) this.set(field, "");
       else if (field) this.switch(field, false);
       else this.parts.push(...unsetFragments([key]));
     }
