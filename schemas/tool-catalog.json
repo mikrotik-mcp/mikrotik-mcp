@@ -14821,6 +14821,10 @@
             "description": "Sync firewall conntrack state between VRRP peers (RouterOS v7)",
             "type": "boolean"
           },
+          "group_master": {
+            "description": "Deprecated alias of group_authority. Supply only one.",
+            "type": "string"
+          },
           "group_authority": {
             "description": "Group authority VRRP interface name",
             "type": "string"
@@ -14958,6 +14962,10 @@
           },
           "sync_connection_tracking": {
             "type": "boolean"
+          },
+          "group_master": {
+            "description": "Deprecated alias of group_authority. Supply only one.",
+            "type": "string"
           },
           "group_authority": {
             "type": "string"
@@ -15995,6 +16003,12 @@
             "minLength": 1,
             "maxLength": 64
           },
+          "last_member_interval": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Deprecated alias of last_member_query_interval. Supply only one."
+          },
           "membership_interval": {
             "type": "string",
             "minLength": 1,
@@ -16319,6 +16333,12 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64
+          },
+          "last_member_interval": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Deprecated alias of last_member_query_interval. Supply only one."
           },
           "membership_interval": {
             "type": "string",

@@ -81,6 +81,10 @@
       "description": "Sync firewall conntrack state between VRRP peers (RouterOS v7)",
       "type": "boolean"
     },
+    "group_master": {
+      "description": "Deprecated alias of group_authority. Supply only one.",
+      "type": "string"
+    },
     "group_authority": {
       "description": "Group authority VRRP interface name",
       "type": "string"

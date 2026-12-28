@@ -6,6 +6,7 @@
  * and the VLAN table (`/interface bridge vlan`). Follows the canonical
  * tool-module pattern from `vlan.ts`.
  */
+import { routerOSVersion, legacyBridgeInterval } from "../core/routeros-v6";
 import { cliOptions } from "./_cli-options";
 import { writeInterface } from "./_checked-write";
 import { z } from "zod";
@@ -65,12 +66,23 @@ const bridgeOptions = cliOptions({
   "startup-query-count": z.number().int().positive(),
   "last-member-query-count": z.number().int().positive(),
   "last-member-query-interval": bridgeInterval,
+  "last-member-interval": bridgeInterval.describe(
+    "Deprecated alias of last_member_query_interval. Supply only one.",
+  ),
   "membership-interval": bridgeInterval,
   "querier-interval": bridgeInterval,
   "query-interval": bridgeInterval,
   "query-response-interval": bridgeInterval,
   "startup-query-interval": bridgeInterval,
 });
+
+async function bridgeInputs(input: Record<string, unknown>, device?: string) {
+  const interval = input.last_member_query_interval;
+  if (interval === undefined) return input;
+  if (input.last_member_interval !== undefined) return;
+  if (!legacyBridgeInterval(await routerOSVersion(device))) return input;
+  return { ...input, last_member_interval: interval, last_member_query_interval: undefined };
+}
 
 export const bridgeTools: ToolModule = [
   defineTool({
@@ -223,7 +235,10 @@ export const bridgeTools: ToolModule = [
         .opt("max-message-age", a.max_message_age)
         .opt("transmit-hold-count", a.transmit_hold_count)
         .flag("disabled", a.disabled);
-      const cmd = bridgeOptions.append(builder, a).build();
+      const options = await bridgeInputs(a, ctx.device);
+      if (!options)
+        return "Error: Supply last_member_query_interval or its legacy alias, not both.";
+      const cmd = bridgeOptions.append(builder, options).build();
 
       const result = await writeInterface("/interface/bridge", "add", a, cmd, ctx);
       if (result.startsWith("Error:")) return result;
@@ -441,7 +456,10 @@ export const bridgeTools: ToolModule = [
         .opt("forward-delay", a.forward_delay)
         .opt("max-message-age", a.max_message_age)
         .opt("transmit-hold-count", a.transmit_hold_count);
-      const cmd = bridgeOptions.append(builder, a).unset(a.unset).build();
+      const options = await bridgeInputs(a, ctx.device);
+      if (!options)
+        return "Error: Supply last_member_query_interval or its legacy alias, not both.";
+      const cmd = bridgeOptions.append(builder, options).unset(a.unset).build();
 
       // No updates were supplied -> the command would just be the `set [find ...]` stem.
       if (!/[=!]/.test(cmd.slice(cmd.indexOf("]")))) return "No updates specified.";

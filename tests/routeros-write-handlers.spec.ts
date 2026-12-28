@@ -328,6 +328,10 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
   if (args && (tool.name === "add_dot1x_server" || tool.name === "update_dot1x_server"))
     delete args.reauth_timeout; // RouterOS accepts either legacy timeout or the 7.25 period, not both.
   if (args) {
+    if (tool.name === "create_bridge" || tool.name === "update_bridge")
+      delete args.last_member_interval;
+    if (tool.name === "create_vrrp_interface" || tool.name === "update_vrrp_interface")
+      delete args.group_master;
     if (tool.name === "add_switch_rule" || tool.name === "update_switch_rule")
       args.confirm_drop = false; // Nonempty redirect destination.
     if (tool.name === "create_filter_rule" || tool.name === "update_filter_rule")

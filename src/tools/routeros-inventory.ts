@@ -1,7 +1,13 @@
 /** Fixed read projections from the RouterOS 7.25.3 and 7.26 trees and model-specific CLI reference.
  * Keep CLI fields and scope local. Do not select secrets, scripts or payloads.
  */
-import { routerOSVersion, isRouterOS6, legacyProjection, legacyRows } from "../core/routeros-v6";
+import {
+  routerOSVersion,
+  legacyBridgeInterval,
+  isRouterOS6,
+  legacyProjection,
+  legacyRows,
+} from "../core/routeros-v6";
 import { z } from "zod";
 import { Cmd, looksLikeError, quoted } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
@@ -111,7 +117,7 @@ function bgpTextField(menu: string, field: string) {
   );
 }
 
-async function readValue(a: ValueInput, available: string[], ctx: ToolContext) {
+async function readValue(a: ValueInput, available: string[], ctx: ToolContext, column?: string) {
   if (!a.value_name || !available.includes(a.value_name) || a.fields || a.config)
     return "Error: Select one public value_name without fields for get.";
   if (a.values && !valueSourceMenus.has(a.menu)) return "Error: This menu does not support values.";
@@ -127,7 +133,7 @@ async function readValue(a: ValueInput, available: string[], ctx: ToolContext) {
   const asString = a.as_string ?? (!a.as_string_value && bgpTextField(a.menu, a.value_name));
   const get = new Cmd(`${path} get`)
     .opt("number", a.id)
-    .set("value-name", a.value_name)
+    .set("value-name", column ?? a.value_name)
     .opt("values", a.values)
     .raw(asString ? "as-string" : undefined)
     .raw(a.as_string_value ? "as-string-value" : undefined);
@@ -228,10 +234,11 @@ async function groupedPage(
   base: string,
   where: string,
   ctx: ToolContext,
+  column: string,
 ) {
   const read = new Cmd(`${base} print as-value show-ids`)
     .raw(a.config ? "config" : undefined)
-    .set("group-by", a.group_by!)
+    .set("group-by", column)
     .raw(where.trim())
     .build();
   const end = a.offset + a.limit;
@@ -368,7 +375,27 @@ export const inventoryTools: ToolModule = [
         return "Error: Use supported entry_type and chain selectors only with print. Omit duplicate filters.";
       const previous = legacyFields[a.menu];
       const newer = since726[a.menu];
-      const version = previous || newer ? await routerOSVersion(ctx.device) : null;
+      const version =
+        previous || newer || a.menu === "/interface/bridge" || a.menu === "/interface/vrrp"
+          ? await routerOSVersion(ctx.device)
+          : null;
+      // Deprecated names can accept writes but return empty values from get and print.
+      const column = (key: string) => {
+        if (
+          a.menu === "/interface/bridge" &&
+          (key === "last-member-interval" || key === "last-member-query-interval")
+        )
+          return legacyBridgeInterval(version)
+            ? "last-member-interval"
+            : "last-member-query-interval";
+        if (
+          a.menu === "/interface/vrrp" &&
+          key === "group-master" &&
+          (!version || version.major > 7 || (version.major === 7 && version.minor >= 12))
+        )
+          return "group-authority";
+        return key;
+      };
       const older = version && (version.major < 7 || (version.major === 7 && version.minor < 26));
       const legacyColumns = previous && older ? previous : undefined;
       const supported = (field: string) => !older || !newer?.includes(field);
@@ -401,7 +428,7 @@ export const inventoryTools: ToolModule = [
           a.limit !== 25
         )
           return "Error: Table get requires a single id without filters, sorting, pagination or count options.";
-        return readValue(a, available, ctx);
+        return readValue(a, available, ctx, a.value_name && column(a.value_name));
       }
       if (
         !a.ids_only &&
@@ -433,8 +460,11 @@ export const inventoryTools: ToolModule = [
           !(a.order_scope === "table" ? available : selected).includes(sortKey))
       )
         return "Error: Select only public fields of this menu and sort by a selected field.";
-      const fields = selected.join(",");
-      const conditions = (a.filters ?? []).map(({ field, value }) => `${field}=${quoted(value)}`);
+      const columns = [...new Set(selected.map(column))];
+      const fields = columns.join(",");
+      const conditions = (a.filters ?? []).map(
+        ({ field, value }) => `${column(field)}=${quoted(value)}`,
+      );
       // Resolve the scope before paging so counts, IDs, sorting and rows agree.
       if (a.entry_type && a.entry_type !== "all")
         conditions.push(a.entry_type === "dynamic" ? "dynamic=yes" : "dynamic=no");
@@ -446,7 +476,7 @@ export const inventoryTools: ToolModule = [
       const path = a.menu.replaceAll("/", " ").trimStart();
       const base = `/${path}`;
       const view = a.config ? " config" : a.print_mode ? ` ${a.print_mode}` : "";
-      if (a.group_by) return groupedPage(a, base, where, ctx);
+      if (a.group_by) return groupedPage(a, base, where, ctx, column(a.group_by));
       if (a.count_only) {
         const count = await executeMikrotikCommand(
           new Cmd(`${base} print count-only${view}${where}`).build(),
@@ -497,8 +527,8 @@ export const inventoryTools: ToolModule = [
       const snapshotJobs = nativeOrder && a.menu === "/system/script/job";
       const ordering = nativeOrder
         ? new Cmd(`${base} print as-value${view}`)
-            .set("proplist", snapshotJobs ? fields : sortKey!)
-            .set("order-by", nativeOrder)
+            .set("proplist", snapshotJobs ? fields : column(sortKey!))
+            .set("order-by", (nativeOrder.startsWith("-") ? "-" : "") + column(sortKey!))
             .raw(where.trim())
             .build()
         : undefined;
@@ -537,7 +567,7 @@ export const inventoryTools: ToolModule = [
       const fetch = fallback
         ? `:do { ${assign} } on-error={ :set rows [${read(selected.filter((k) => k !== hardwareField).join(","))}]; :set reduced true }`
         : assign;
-      const keys = [".id", ...selected];
+      const keys = [".id", ...columns];
       // RouterOS can include comments even with proplist and !comments. Strip
       // unrequested keys on-device before serializing the page over SSH.
       // Re-read only projected BGP fields for the current page. Preserve absent columns and list types.
@@ -588,11 +618,15 @@ export const inventoryTools: ToolModule = [
                 }
               : JSON.parse(raw),
           );
-        const allowed = new Set(keys);
+        const allowed = new Set([".id", ...selected]);
         if (fallback && result.reduced) allowed.delete(hardwareField);
-        const rows = result.rows.map((row) =>
-          Object.fromEntries(Object.entries(row).filter(([k]) => allowed.has(k))),
-        );
+        const projection = [...allowed].map((key) => [key, column(key)] as const);
+        const rows = result.rows.map((row) => {
+          const item: Record<string, unknown> = {};
+          for (const [key, source] of projection)
+            if (Object.hasOwn(row, source)) item[key] = row[source];
+          return item;
+        });
         if (
           rows.some((row) => !Object.keys(row).length) ||
           (!rows.length && result.total > a.offset)

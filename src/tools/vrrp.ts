@@ -54,6 +54,10 @@ export const vrrpTools: ToolModule = [
         .boolean()
         .optional()
         .describe("Sync firewall conntrack state between VRRP peers (RouterOS v7)"),
+      group_master: z
+        .string()
+        .optional()
+        .describe("Deprecated alias of group_authority. Supply only one."),
       group_authority: z.string().optional().describe("Group authority VRRP interface name"),
       on_master: z.string().optional().describe("Script to run when transitioning to master"),
       on_backup: z.string().optional().describe("Script to run when transitioning to backup"),
@@ -62,6 +66,8 @@ export const vrrpTools: ToolModule = [
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
+      if (a.group_authority !== undefined && a.group_master !== undefined)
+        return "Error: Supply group_authority or its legacy alias, not both.";
       ctx.info(`Creating VRRP interface: name=${a.name}, interface=${a.interface}, vrid=${a.vrid}`);
       const builder = new Cmd("/interface vrrp add")
         .set("name", a.name)
@@ -76,6 +82,7 @@ export const vrrpTools: ToolModule = [
         .opt("password", a.password)
         .bool("sync-connection-tracking", a.sync_connection_tracking)
         .opt("group-authority", a.group_authority)
+        .opt("group-master", a.group_master)
         .opt("on-master", a.on_master)
         .opt("on-backup", a.on_backup)
         .opt("on-fail", a.on_fail)
@@ -137,6 +144,10 @@ export const vrrpTools: ToolModule = [
       authentication: VrrpAuth.optional(),
       password: z.string().optional(),
       sync_connection_tracking: z.boolean().optional(),
+      group_master: z
+        .string()
+        .optional()
+        .describe("Deprecated alias of group_authority. Supply only one."),
       group_authority: z.string().optional(),
       on_master: z.string().optional(),
       on_backup: z.string().optional(),
@@ -146,6 +157,8 @@ export const vrrpTools: ToolModule = [
       unset: unsetProperties,
     },
     async handler(a, ctx) {
+      if (a.group_authority !== undefined && a.group_master !== undefined)
+        return "Error: Supply group_authority or its legacy alias, not both.";
       ctx.info(`Updating VRRP interface: name=${a.name}`);
       const base = `/interface vrrp set [find name=${quoted(a.name)}]`;
       const builder = new Cmd(base)
@@ -161,6 +174,7 @@ export const vrrpTools: ToolModule = [
         .opt("password", a.password)
         .bool("sync-connection-tracking", a.sync_connection_tracking)
         .opt("group-authority", a.group_authority)
+        .opt("group-master", a.group_master)
         .opt("on-master", a.on_master)
         .opt("on-backup", a.on_backup)
         .opt("on-fail", a.on_fail)

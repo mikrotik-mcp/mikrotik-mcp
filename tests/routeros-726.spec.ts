@@ -197,6 +197,65 @@ test("source edits use the confirmed adlist handler and keep normal field edits 
     }),
   );
 });
+test.each([
+  ["/interface/bridge", 26, "last-member-interval", "last-member-query-interval", "5s"],
+  ["/interface/bridge", 24, "last-member-query-interval", "last-member-interval", "5s"],
+  ["/interface/vrrp", 26, "group-master", "group-authority", "self"],
+] as const)(
+  "%s on 7.%s reads the stored column for %s and preserves public keys",
+  async (menu, minor, alias, stored, value) => {
+    version.minor = minor;
+    command.mockResolvedValueOnce(`value=${value}`);
+    const read = async (args: Record<string, unknown>) =>
+      JSON.parse(z.string().parse(await run("read_routeros_table", { menu, ...args })));
+    expect((await read({ id: "*A", value_name: alias })).values).toEqual({ [alias]: value });
+    expect(command.mock.calls[0]?.[0]).toContain(`value-name=${stored}`);
+    const page = JSON.stringify({
+      total: 1,
+      rows: [{ ".id": "*A", [stored]: value, comment: "private" }],
+    });
+    command.mockResolvedValueOnce(page).mockResolvedValueOnce(page);
+    const one = await read({
+      fields: [alias],
+      filters: [{ field: alias, value }],
+      order_by: `-${alias}`,
+      order_scope: "table",
+    });
+    expect(one.rows).toEqual([{ ".id": "*A", [alias]: value }]);
+    const query = command.mock.calls[1]![0];
+    expect(query).toContain(`order-by=-${stored}`);
+    expect(query).toContain(`where ${stored}="${value}"`);
+    expect(query).not.toContain(alias);
+    expect((await read({ fields: [stored, alias] })).rows).toEqual([
+      { ".id": "*A", [alias]: value, [stored]: value },
+    ]);
+    command.mockResolvedValueOnce(JSON.stringify({ total: 1, groups: [{ value, count: 1 }] }));
+    expect((await read({ group_by: alias, count_only: true })).group_by).toBe(alias);
+    expect(command.mock.calls.at(-1)?.[0]).toContain(`group-by=${stored}`);
+  },
+);
+test.each(["create_bridge", "update_bridge", "create_vrrp_interface", "update_vrrp_interface"])(
+  "%s accepts one spelling per option",
+  async (name) => {
+    const bridge = name.endsWith("bridge");
+    const base = { name: "lab", interface: "ether1" };
+    const alias = bridge ? { last_member_interval: "5s" } : { group_master: "self" };
+    const current = bridge ? { last_member_query_interval: "5s" } : { group_authority: "self" };
+    expect(await run(name, { ...base, ...alias, ...current })).toContain("legacy alias");
+    expect(command).not.toHaveBeenCalled();
+    await run(name, { ...base, ...alias });
+    expect(command.mock.calls[0]?.[0]).toContain(
+      bridge ? "last-member-interval=5s" : "group-master=self",
+    );
+    if (bridge) {
+      version.minor = 24;
+      command.mockClear();
+      await run(name, { ...base, ...current });
+      expect(command.mock.calls[0]?.[0]).toContain("last-member-interval=5s");
+    }
+  },
+);
+
 test("dedicated add descriptions and audit bindings use the registered creation inputs", async () => {
   for (const menu of Object.keys(dedicatedAddFields)) {
     const path = `${menu}/add`;

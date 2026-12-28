@@ -75,6 +75,10 @@
     "sync_connection_tracking": {
       "type": "boolean"
     },
+    "group_master": {
+      "description": "Deprecated alias of group_authority. Supply only one.",
+      "type": "string"
+    },
     "group_authority": {
       "type": "string"
     },
