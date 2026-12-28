@@ -6,59 +6,56 @@ import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted } from "../core/routeros";
-import { unsetProperties } from "../core/schema";
+import { isisLevels, unsetProperties, originateDefault } from "../core/schema";
 import { redactSecrets } from "../utils";
 
-const positive = z.number().int().positive();
+const uint32 = z.int().min(0).max(4294967295);
 const label = z.string().trim().min(1);
-const defaultRoute = z.enum(["never", "always", "if-installed"]);
 const instanceOptions = cliOptions({
-  "areas-max": positive,
+  "areas-max": uint32,
   "in-filter-chain": label,
   "metric-type": z.enum(["old", "wide", "both"]),
   "l1.redistribute": label,
   "l1.out-filter-select": label,
   "l1.out-filter-chain": label,
-  "l1.originate-default": defaultRoute,
-  "l1.lsp-max-size": positive,
-  "l1.lsp-max-age": positive,
-  "l1.lsp-update-interval": positive,
-  "l1.lsp-refresh-interval": positive,
+  "l1.originate-default": originateDefault,
+  "l1.lsp-max-size": uint32,
+  "l1.lsp-max-age": uint32,
+  "l1.lsp-update-interval": uint32,
+  "l1.lsp-refresh-interval": uint32,
   "l2.redistribute": label,
   "l2.out-filter-select": label,
   "l2.out-filter-chain": label,
-  "l2.originate-default": defaultRoute,
-  "l2.lsp-max-size": positive,
-  "l2.lsp-max-age": positive,
-  "l2.lsp-update-interval": positive,
-  "l2.lsp-refresh-interval": positive,
+  "l2.originate-default": originateDefault,
+  "l2.lsp-max-size": uint32,
+  "l2.lsp-max-age": uint32,
+  "l2.lsp-update-interval": uint32,
+  "l2.lsp-refresh-interval": uint32,
 });
 
 const instanceNames = new Map(instanceOptions.names).set("af", "afi");
-const metric = z.number().int().min(0).max(16777215);
-const priority = z.number().int().min(0).max(127);
 const ptpOptions = cliOptions({
-  "ptp.hello-multiplier": positive,
-  "ptp.l1.csnp-interval": positive,
-  "ptp.l1.psnp-interval": positive,
-  "ptp.l1.metric": metric,
-  "ptp.l2.csnp-interval": positive,
-  "ptp.l2.psnp-interval": positive,
-  "ptp.l2.metric": metric,
+  "ptp.hello-multiplier": uint32,
+  "ptp.l1.csnp-interval": uint32,
+  "ptp.l1.psnp-interval": uint32,
+  "ptp.l1.metric": uint32,
+  "ptp.l2.csnp-interval": uint32,
+  "ptp.l2.psnp-interval": uint32,
+  "ptp.l2.metric": uint32,
 });
 const broadcastOptions = cliOptions({
-  "bcast.l1.hello-interval-dr": positive,
-  "bcast.l1.hello-multiplier": positive,
-  "bcast.l1.priority": priority,
-  "bcast.l1.csnp-interval": positive,
-  "bcast.l1.psnp-interval": positive,
-  "bcast.l1.metric": metric,
-  "bcast.l2.hello-interval-dr": positive,
-  "bcast.l2.hello-multiplier": positive,
-  "bcast.l2.priority": priority,
-  "bcast.l2.csnp-interval": positive,
-  "bcast.l2.psnp-interval": positive,
-  "bcast.l2.metric": metric,
+  "bcast.l1.hello-interval-dr": uint32,
+  "bcast.l1.hello-multiplier": uint32,
+  "bcast.l1.priority": uint32,
+  "bcast.l1.csnp-interval": uint32,
+  "bcast.l1.psnp-interval": uint32,
+  "bcast.l1.metric": uint32,
+  "bcast.l2.hello-interval-dr": uint32,
+  "bcast.l2.hello-multiplier": uint32,
+  "bcast.l2.priority": uint32,
+  "bcast.l2.csnp-interval": uint32,
+  "bcast.l2.psnp-interval": uint32,
+  "bcast.l2.metric": uint32,
 });
 
 export const routingIsisTools: ToolModule = [
@@ -211,9 +208,9 @@ export const routingIsisTools: ToolModule = [
     description:
       "Adds an interface template to an IS-IS instance (`/routing isis interface-template add`).",
     inputSchema: {
-      instance: z.string().describe("IS-IS instance name"),
-      interfaces: z.string().describe("Comma-separated interface names"),
-      levels: z.enum(["l1", "l2", "l1,l2"]),
+      instance: label.describe("IS-IS instance name"),
+      interfaces: label.describe("Comma-separated interface names"),
+      levels: isisLevels,
       passive: z.boolean().optional(),
       ptp: z.boolean().optional(),
       ...ptpOptions.schema,
@@ -224,12 +221,18 @@ export const routingIsisTools: ToolModule = [
         .regex(/^\*[0-9A-Fa-f]+$/)
         .optional()
         .describe(
-          "Stable ID of a template in this instance. Unsupported on RouterOS 7.25.3, which always appends.",
+          "Stable ID of a template in this instance. Unsupported on RouterOS 7.25.3 and 7.26rc4. Both always append.",
         ),
-      bcast_l1_hello_interval: positive.optional(),
-      bcast_l2_hello_interval: positive.optional(),
+      bcast_l1_hello_interval: uint32.optional(),
+      bcast_l2_hello_interval: uint32.optional(),
       hello_interval: z
-        .union([z.number().int().positive(), z.string().regex(/^[1-9]\d*s?$/)])
+        .union([
+          uint32,
+          z
+            .string()
+            .regex(/^(?:0|[1-9]\d{0,9})s?$/)
+            .refine((v) => uint32.safeParse(Number(v.replace(/s$/, ""))).success),
+        ])
         .optional()
         .describe("Hello interval in seconds for the selected levels or point-to-point link"),
       comment: z.string().optional(),
@@ -247,7 +250,7 @@ export const routingIsisTools: ToolModule = [
           ? broadcastOptions.supplied(a) ||
             a.bcast_l1_hello_interval !== undefined ||
             a.bcast_l2_hello_interval !== undefined
-          : ptpOptions.supplied(a) || a.ptp_hello_3way !== undefined
+          : ptpOptions.supplied(a) || a.ptp_hello_3way === true
       )
         return "Error: Match the timer and metric options to the link type.";
       const hasParams =
@@ -255,7 +258,7 @@ export const routingIsisTools: ToolModule = [
         hello !== undefined ||
         a.bcast_l1_hello_interval !== undefined ||
         a.bcast_l2_hello_interval !== undefined ||
-        a.ptp_hello_3way !== undefined;
+        a.ptp_hello_3way === true;
       if (a.passive && hasParams)
         return "Error: Passive IS-IS circuits do not accept link parameters.";
       if (a.copy_from && hasParams && a.ptp === undefined)

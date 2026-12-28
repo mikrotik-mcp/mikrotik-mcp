@@ -28167,8 +28167,8 @@
           },
           "areas_max": {
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 4294967295
           },
           "in_filter_chain": {
             "type": "string",
@@ -28196,23 +28196,23 @@
           },
           "l1_lsp_max_size": {
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 4294967295
           },
           "l1_lsp_max_age": {
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 4294967295
           },
           "l1_lsp_update_interval": {
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 4294967295
           },
           "l1_lsp_refresh_interval": {
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 4294967295
           },
           "l2_redistribute": {
             "type": "string",
@@ -28232,23 +28232,23 @@
           },
           "l2_lsp_max_size": {
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 4294967295
           },
           "l2_lsp_max_age": {
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 4294967295
           },
           "l2_lsp_update_interval": {
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 4294967295
           },
           "l2_lsp_refresh_interval": {
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 4294967295
           },
           "name": {
             "type": "string"
@@ -28299,8 +28299,8 @@
         "properties": {
           "areas_max": {
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 4294967295
           },
           "in_filter_chain": {
             "type": "string",
@@ -28328,23 +28328,23 @@
           },
           "l1_lsp_max_size": {
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 4294967295
           },
           "l1_lsp_max_age": {
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 4294967295
           },
           "l1_lsp_update_interval": {
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 4294967295
           },
           "l1_lsp_refresh_interval": {
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 4294967295
           },
           "l2_redistribute": {
             "type": "string",
@@ -28364,23 +28364,23 @@
           },
           "l2_lsp_max_size": {
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 4294967295
           },
           "l2_lsp_max_age": {
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 4294967295
           },
           "l2_lsp_update_interval": {
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 4294967295
           },
           "l2_lsp_refresh_interval": {
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 4294967295
           },
           "name": {
             "type": "string"
@@ -28455,15 +28455,17 @@
         "properties": {
           "instance": {
             "type": "string",
+            "minLength": 1,
             "description": "IS-IS instance name"
           },
           "interfaces": {
             "type": "string",
+            "minLength": 1,
             "description": "Comma-separated interface names"
           },
           "levels": {
             "type": "string",
-            "enum": ["l1", "l2", "l1,l2"]
+            "enum": ["l1", "l2", "l1,l2", "l2,l1"]
           },
           "passive": {
             "type": "boolean"
@@ -28473,128 +28475,128 @@
           },
           "ptp_hello_multiplier": {
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 4294967295
           },
           "ptp_l1_csnp_interval": {
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 4294967295
           },
           "ptp_l1_psnp_interval": {
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 4294967295
           },
           "ptp_l1_metric": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 16777215
+            "maximum": 4294967295
           },
           "ptp_l2_csnp_interval": {
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 4294967295
           },
           "ptp_l2_psnp_interval": {
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 4294967295
           },
           "ptp_l2_metric": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 16777215
+            "maximum": 4294967295
           },
           "bcast_l1_hello_interval_dr": {
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 4294967295
           },
           "bcast_l1_hello_multiplier": {
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 4294967295
           },
           "bcast_l1_priority": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 127
+            "maximum": 4294967295
           },
           "bcast_l1_csnp_interval": {
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 4294967295
           },
           "bcast_l1_psnp_interval": {
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 4294967295
           },
           "bcast_l1_metric": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 16777215
+            "maximum": 4294967295
           },
           "bcast_l2_hello_interval_dr": {
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 4294967295
           },
           "bcast_l2_hello_multiplier": {
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 4294967295
           },
           "bcast_l2_priority": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 127
+            "maximum": 4294967295
           },
           "bcast_l2_csnp_interval": {
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 4294967295
           },
           "bcast_l2_psnp_interval": {
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 4294967295
           },
           "bcast_l2_metric": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 16777215
+            "maximum": 4294967295
           },
           "ptp_hello_3way": {
             "type": "boolean"
           },
           "place_before": {
-            "description": "Stable ID of a template in this instance. Unsupported on RouterOS 7.25.3, which always appends.",
+            "description": "Stable ID of a template in this instance. Unsupported on RouterOS 7.25.3 and 7.26rc4. Both always append.",
             "type": "string",
             "pattern": "^\\*[0-9A-Fa-f]+$"
           },
           "bcast_l1_hello_interval": {
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 4294967295
           },
           "bcast_l2_hello_interval": {
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 4294967295
           },
           "hello_interval": {
             "description": "Hello interval in seconds for the selected levels or point-to-point link",
             "anyOf": [
               {
                 "type": "integer",
-                "exclusiveMinimum": 0,
-                "maximum": 9007199254740991
+                "minimum": 0,
+                "maximum": 4294967295
               },
               {
                 "type": "string",
-                "pattern": "^[1-9]\\d*s?$"
+                "pattern": "^(?:0|[1-9]\\d{0,9})s?$"
               }
             ]
           },

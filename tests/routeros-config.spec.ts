@@ -119,13 +119,20 @@ test("every supported table edit binds exactly one present row and one selected 
     if (spec.values?.split(" ").includes("comment"))
       expect(cliToolForQuery(`${menu}/comment`)).toBe("edit_routeros_item");
     if (spec.unset) expect(cliToolForQuery(`${menu}/unset`)).toBe("edit_routeros_item");
-    command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+    const template = menu === "/routing/isis/interface-template";
+    const snapshot = template ? '[{".id":"*A","levels":["l1"]}]' : "1";
+    command
+      .mockResolvedValueOnce(snapshot)
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(snapshot);
     expect(
       await run("edit_routeros_item", { menu, confirm_target: `${menu} *A`, id: "*A", properties }),
     ).toContain("accepted");
     const path = `/${menu.slice(1).replaceAll("/", " ")}`;
     const staged = menu === "/tool/netinstall";
-    const check = `${path} print count-only where .id=*A${staged ? " and disabled=yes" : ""}`;
+    const check = template
+      ? `:put [:serialize to=json options=json.no-string-conversion value=[${path} print as-value where .id=*A]]`
+      : `${path} print count-only where .id=*A${staged ? " and disabled=yes" : ""}`;
     expect(command.mock.calls.map(([text]) => text)).toEqual([
       check,
       `${path} set numbers=*A ${expected}`,
@@ -1249,6 +1256,10 @@ test("only documented writable properties can be cleared, including dotted and n
     ).toEqual(new Set(unset));
     command.mockClear().mockResolvedValue("1");
     const confirm = row ? { id: "*A", confirm_target: `${menu} *A` } : { confirm_menu: menu };
+    if (menu === "/routing/isis/interface-template") {
+      const row = '[{".id":"*A","levels":["l1"]}]';
+      command.mockResolvedValueOnce(row).mockResolvedValueOnce("").mockResolvedValueOnce(row);
+    }
     await run(tool, { menu, ...confirm, unset });
     const base = `/${menu.slice(1).replaceAll("/", " ")} set${row ? " numbers=*A" : ""}`;
     expect(command.mock.calls[row ? 1 : 0]?.[0]).toBe(`${base} !${unset.join(" !")}`);
@@ -1640,8 +1651,8 @@ test.each([
   ["/routing/ospf/area", { "no-summaries": true, disabled: true }, "no-summaries disabled=yes"],
   [
     "/routing/isis/interface-template",
-    { "ptp.hello-3way": false, ptp: true },
-    "!ptp.hello-3way ptp",
+    { interfaces: "lo", "ptp.hello-3way": false, ptp: true },
+    "interfaces=lo !ptp.hello-3way ptp",
   ],
   [
     "/queue/type",

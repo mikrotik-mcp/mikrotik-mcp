@@ -11,6 +11,7 @@ import {
   mvrpApplicantState,
   mvrpRegistrarState,
   nexthopChoice,
+  isisLevels,
   originateDefault,
   radiusProtocol,
   tlsVersion,
@@ -576,6 +577,7 @@ export const configChoices: Readonly<Record<string, Readonly<Record<string, read
       "ra-preference": ["low", "medium", "high"],
     },
     "/queue/type": queueTypeChoices,
+    "/routing/isis/interface-template": { levels: isisLevels.options },
     "/routing/isis/instance": {
       "l1.originate-default": originateDefault.options,
       "l2.originate-default": originateDefault.options,

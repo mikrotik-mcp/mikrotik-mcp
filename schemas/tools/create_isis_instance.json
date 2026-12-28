@@ -10,8 +10,8 @@
     },
     "areas_max": {
       "type": "integer",
-      "exclusiveMinimum": 0,
-      "maximum": 9007199254740991
+      "minimum": 0,
+      "maximum": 4294967295
     },
     "in_filter_chain": {
       "type": "string",
@@ -39,23 +39,23 @@
     },
     "l1_lsp_max_size": {
       "type": "integer",
-      "exclusiveMinimum": 0,
-      "maximum": 9007199254740991
+      "minimum": 0,
+      "maximum": 4294967295
     },
     "l1_lsp_max_age": {
       "type": "integer",
-      "exclusiveMinimum": 0,
-      "maximum": 9007199254740991
+      "minimum": 0,
+      "maximum": 4294967295
     },
     "l1_lsp_update_interval": {
       "type": "integer",
-      "exclusiveMinimum": 0,
-      "maximum": 9007199254740991
+      "minimum": 0,
+      "maximum": 4294967295
     },
     "l1_lsp_refresh_interval": {
       "type": "integer",
-      "exclusiveMinimum": 0,
-      "maximum": 9007199254740991
+      "minimum": 0,
+      "maximum": 4294967295
     },
     "l2_redistribute": {
       "type": "string",
@@ -75,23 +75,23 @@
     },
     "l2_lsp_max_size": {
       "type": "integer",
-      "exclusiveMinimum": 0,
-      "maximum": 9007199254740991
+      "minimum": 0,
+      "maximum": 4294967295
     },
     "l2_lsp_max_age": {
       "type": "integer",
-      "exclusiveMinimum": 0,
-      "maximum": 9007199254740991
+      "minimum": 0,
+      "maximum": 4294967295
     },
     "l2_lsp_update_interval": {
       "type": "integer",
-      "exclusiveMinimum": 0,
-      "maximum": 9007199254740991
+      "minimum": 0,
+      "maximum": 4294967295
     },
     "l2_lsp_refresh_interval": {
       "type": "integer",
-      "exclusiveMinimum": 0,
-      "maximum": 9007199254740991
+      "minimum": 0,
+      "maximum": 4294967295
     },
     "name": {
       "type": "string"

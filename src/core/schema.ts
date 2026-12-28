@@ -114,6 +114,7 @@ export const bgpInputAffinity = z.union([
   z.int().min(0).max(2147483647),
 ]);
 export const bgpOutputAffinity = bgpInputAffinity.or(z.literal("input"));
+export const isisLevels = z.enum(["l1", "l2", "l1,l2", "l2,l1"]);
 export const originateDefault = z.enum(["never", "always", "if-installed"]);
 export const nexthopChoice = z.enum(["default", "force-self", "propagate"]);
 export const mvrpApplicantState = z.enum(["normal-participant", "non-participant"]);

@@ -3763,14 +3763,123 @@ test("IS-IS insertion checks the instance and rejects incompatible timers before
   );
 });
 
+test("CHR 7.26rc4 ignores IS-IS placement, so no template is added", async () => {
+  Object.assign(version, { raw: "7.26rc4" });
+  try {
+    expect(
+      await run("add_isis_interface_template", {
+        instance: "lab",
+        interfaces: "lo",
+        levels: "l1",
+        place_before: "*2",
+      }),
+    ).toContain("ignores place-before");
+    expect(command).toHaveBeenCalledOnce();
+  } finally {
+    Reflect.deleteProperty(version, "raw");
+  }
+});
+
+test("IS-IS accepts unsigned CLI numbers and rejects invalid timers before I/O", async () => {
+  const menu = "/routing/isis/interface-template",
+    id = "*A";
+  const add = { instance: "lab", interfaces: "lo", levels: "l2,l1" };
+  for (const hello_interval of [-1, 0.1, "4294967296s"])
+    await expect(run("add_isis_interface_template", { ...add, hello_interval })).rejects.toThrow();
+  for (const properties of [
+    { "ptp.hello-interval": -1 },
+    { "bcast.l1.metric": "4294967296" },
+    { "bcast.l2.priority": false },
+    { levels: "l3" },
+  ])
+    expect(
+      await run("edit_routeros_item", { menu, id, properties, confirm_target: `${menu} ${id}` }),
+    ).toMatch(/^Error:/);
+  for (const properties of [
+    {},
+    { passive: true, interfaces: "lo", "bcast.l1.priority": 0 },
+    { interfaces: "lo", "ptp.hello-interval": "7s" },
+  ])
+    expect(await run("reset_routeros_properties", { menu, id, properties })).toMatch(/^Error:/);
+  expect(
+    await run("reset_routeros_properties", {
+      menu: "/routing/isis/instance",
+      id,
+      properties: { "l1.lsp-max-size": 4294967296 },
+    }),
+  ).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  await run("add_isis_interface_template", {
+    ...add,
+    hello_interval: "0s",
+    bcast_l1_priority: 129,
+    bcast_l2_metric: 4294967295,
+    disabled: true,
+    ptp_hello_3way: false,
+  });
+  expect(command.mock.calls[0]?.[0]).toContain(
+    "!ptp.hello-3way bcast.l1.hello-interval=0 bcast.l2.hello-interval=0 disabled=yes bcast.l1.priority=129 bcast.l2.metric=4294967295",
+  );
+});
+
+test("IS-IS checks retained parameters including zero and verifies the resulting stable row", async () => {
+  const menu = "/routing/isis/interface-template",
+    id = "*A";
+  const edit = (properties: Record<string, unknown>, unset?: string[]) =>
+    run("edit_routeros_item", { menu, id, properties, unset, confirm_target: `${menu} ${id}` });
+  const snapshot = '[{".id":"*A","levels":["l1"],"bcast.l1.metric":0}]';
+  for (const properties of [{ ptp: true }, { passive: true }, { levels: "l2" }]) {
+    command.mockReset().mockResolvedValueOnce(snapshot);
+    expect(await edit(properties)).toContain("bcast.l1.metric");
+    expect(command).toHaveBeenCalledOnce();
+  }
+  const changes = { ptp: true, levels: "l2,l1", "ptp.l2.metric": "42" };
+  for (const [after, expected] of [
+    [snapshot, "unconfirmed"],
+    ['[{".id":"*A","levels":["l1","l2"],"ptp":true,"ptp.l2.metric":42}]', "verified"],
+  ] as const) {
+    command
+      .mockReset()
+      .mockResolvedValueOnce(snapshot)
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(after);
+    expect(await edit(changes, ["bcast.l1.metric"])).toContain(expected);
+    expect(command.mock.calls[1]?.[0]).toContain(
+      "!bcast.l1.metric ptp levels=l2,l1 ptp.l2.metric=42",
+    );
+  }
+  command.mockReset().mockResolvedValueOnce('[{".id":"*B","levels":["l2"]}]');
+  expect(await edit({ passive: true })).toContain("No changes");
+  expect(command).toHaveBeenCalledOnce();
+});
+
+test("IS-IS status and LSP bodies can be requested explicitly", async () => {
+  for (const [table, value_name] of [
+    ["lsp", "body"],
+    ["lsp", "inactive"],
+    ["instance", "inactive"],
+    ["interface-template", "inactive"],
+  ] as const) {
+    command.mockClear();
+    await run("read_routeros_table", { menu: `/routing/isis/${table}`, id: "*A", value_name });
+    expect(command.mock.calls.at(-1)?.[0]).toContain(`value-name=${value_name}`);
+  }
+});
+
 test("generic row operations distinguish switches from booleans and exclude runtime-only tables", async () => {
   const menu = "/routing/isis/interface-template";
-  await run("edit_routeros_item", {
-    menu,
-    id: "*A",
-    confirm_target: `${menu} *A`,
-    properties: { ptp: true, passive: false, "ptp.hello-3way": "no", disabled: false },
-  });
+  command
+    .mockResolvedValueOnce('[{".id":"*A","levels":["l1"],"passive":true}]')
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce('[{".id":"*A","levels":["l1"],"ptp":true}]');
+  expect(
+    await run("edit_routeros_item", {
+      menu,
+      id: "*A",
+      confirm_target: `${menu} *A`,
+      properties: { ptp: true, passive: false, "ptp.hello-3way": "no", disabled: false },
+    }),
+  ).toContain("verified");
   expect(command.mock.calls[1]?.[0]).toBe(
     "/routing isis interface-template set numbers=*A ptp !passive !ptp.hello-3way disabled=no",
   );

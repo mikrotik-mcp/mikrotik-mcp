@@ -192,7 +192,21 @@ const cliInteger = (min: number, max: number) =>
     (v) => (typeof v === "string" && /^0x[0-9a-fA-F]+$/.test(v) ? Number(v) : v),
     integer(min, max),
   );
+const isisTemplate = "/routing/isis/interface-template";
+const isisInstance = "/routing/isis/instance";
+const isisNumber = numericField(z.uint32()).describe(
+  "Use an integer from 0 to 4294967295. Check protocol limits before enabling the circuit.",
+);
+function isisNumbers(menu: string, match: RegExp) {
+  return Object.fromEntries(
+    fieldsOf(resetFields[menu]!)
+      .values.filter((k) => match.test(k))
+      .map((k) => [k, isisNumber]),
+  );
+}
 const numericChoices: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
+  [isisInstance]: isisNumbers(isisInstance, /^(?:areas-max$|l[12]\.lsp-)/),
+  [isisTemplate]: isisNumbers(isisTemplate, /^(?:ptp|bcast)\./),
   "/ip/hotspot/profile": {
     "nas-port-type": z
       .union([z.enum(["ethernet", "cable", "wireless-802.11"]), cliInteger(0, 2147483647)])
@@ -740,6 +754,75 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
     ),
 };
 
+const isisFlag = (value: unknown) => value === true || value === "yes";
+function isisLinkError(row: Record<string, unknown>) {
+  const levels = typeof row.levels === "string" ? row.levels.split(",") : row.levels;
+  if (levels !== undefined && !Array.isArray(levels)) return "Error: Invalid IS-IS levels.";
+  for (const [key, value] of Object.entries(row)) {
+    if (!key.startsWith("ptp.") && !key.startsWith("bcast.")) continue;
+    if (key === "ptp.hello-3way" && !isisFlag(value)) continue;
+    if (isisFlag(row.passive)) return `Error: Clear ${key} before enabling passive mode.`;
+    if (isisFlag(row.ptp) !== key.startsWith("ptp."))
+      return `Error: ${key} conflicts with the IS-IS link type.`;
+    const level = key.split(".")[1]!;
+    if (levels && (level === "l1" || level === "l2") && !levels.includes(level))
+      return `Error: ${key} requires level ${level}.`;
+  }
+}
+
+async function editIsisTemplate(
+  ctx: ToolContext,
+  id: string,
+  cmd: Cmd,
+  changes: NonNullable<z.infer<typeof properties>>,
+  unset: string[] = [],
+) {
+  const read = new Cmd("/routing isis interface-template print as-value where")
+    .set(".id", id)
+    .jsonResult(true);
+  async function current() {
+    try {
+      const rows = JSON.parse(await executeMikrotikCommand(read, ctx));
+      if (
+        Array.isArray(rows) &&
+        rows.length === 1 &&
+        rows[0]?.[".id"]?.toUpperCase() === id.toUpperCase() &&
+        Array.isArray(rows[0].levels) &&
+        rows[0].levels.length
+      )
+        return rows[0] as Record<string, unknown>;
+    } catch {
+      // Invalid or unavailable snapshots cannot confirm an edit.
+    }
+  }
+  const before = await current();
+  if (!before) return "Error: Could not read the selected IS-IS template. No changes made.";
+  const merged = { ...before, ...changes };
+  for (const key of unset) delete merged[key];
+  const problem = isisLinkError(merged);
+  if (problem) return problem;
+  const uncertain = "Error: IS-IS template edit unconfirmed. Inspect the row before retrying.";
+  const reply = await executeMikrotikCommand(cmd.build(), ctx).catch(() => undefined);
+  if (reply === undefined || looksLikeError(reply)) return uncertain;
+  const after = await current();
+  if (!after || unset.some((key) => Object.hasOwn(after, key))) return uncertain;
+  for (const [key, value] of Object.entries(changes)) {
+    const field = after[key];
+    const actual = Array.isArray(field) ? field.join(",") : field;
+    if (key === "levels" && value === "l2,l1" && actual === "l1,l2") continue;
+    if (["disabled", "ptp", "passive", "ptp.hello-3way"].includes(key)) {
+      if (actual !== undefined && typeof actual !== "boolean") return uncertain;
+      if (isisFlag(actual) !== isisFlag(value)) return uncertain;
+    } else if (
+      numericChoices[isisTemplate]![key]
+        ? actual !== Number(value)
+        : (actual ?? "") !== String(value)
+    )
+      return uncertain;
+  }
+  return "Edit accepted. IS-IS template changes verified.";
+}
+
 async function applyFields(
   ctx: ToolContext,
   menu: string,
@@ -796,6 +879,14 @@ async function applyFields(
       } else cmd.set(key, scalar);
     } else
       return "Error: Property is unavailable for this menu. Omit properties to inspect accepted fields.";
+  }
+  if (menu === isisTemplate) {
+    for (const key of ["interfaces", "instance"])
+      if (key in changes && !label.safeParse(changes[key]).success)
+        return `Error: Supply a nonempty ${key} value.`;
+    if (!row) {
+      return isisLinkError(changes);
+    }
   }
   if (menu === "/iot/lora/servers") {
     const udp = ["up-port", "down-port", "netid", "joineui"].some((key) => key in changes);
@@ -1912,6 +2003,8 @@ export const routerConfigTools: ToolModule = [
         const problem = await applyFields(ctx, menu, cmd, spec, properties);
         if (problem) return problem;
       }
+      if (menu === isisTemplate && !properties.interfaces)
+        return "Error: IS-IS template reset requires interfaces.";
       if (menu === "/interface/bridge") {
         const issue = bridgeModeError(
           properties["protocol-mode"],
@@ -2375,6 +2468,7 @@ export const routerConfigTools: ToolModule = [
           ? undefined
           : await applyFields(ctx, menu, cmd, spec, changes, unset, id);
       if (problem) return problem;
+      if (menu === isisTemplate) return editIsisTemplate(ctx, id, cmd, changes, unset);
       if (netinstallChange) {
         const problem = await netinstallFileError(ctx, args.confirm_files, changes);
         if (problem) return problem;
