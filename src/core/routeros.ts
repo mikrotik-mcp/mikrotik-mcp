@@ -294,7 +294,18 @@ export class Cmd {
     if (
       !/^[a-z][a-z0-9.-]*$/.test(key) &&
       !Cmd.rateFields.has(key) &&
-      !["2g-probe-delay", "3gpp-info", "3gpp-info-raw", "802.3-sap", "802.3-type"].includes(key)
+      ![
+        "2g-probe-delay",
+        "3gpp-info",
+        "3gpp-info-raw",
+        "802.3-sap",
+        "802.3-type",
+        "AH",
+        "ESP",
+        "HTTPS",
+        "DHCP",
+        "downloading/extracting",
+      ].includes(key)
     )
       throw new Error("Invalid RouterOS switch name.");
     if (value !== undefined) this.parts.push(value ? key : `!${key}`);

@@ -249,6 +249,18 @@ describe("find_tools", () => {
       },
     ],
     [
+      "/container get *1 downloading/extracting",
+      { menu: "/container", id: "*1", value_name: "downloading/extracting" },
+    ],
+    [
+      "/certificate get *C private-key",
+      { menu: "/certificate", id: "*C", value_name: "private-key" },
+    ],
+    [
+      "/ip hotspot find where !HTTPS",
+      { menu: "/ip/hotspot", ids_only: true, filters: [{ field: "HTTPS", value: false }] },
+    ],
+    [
       "/file get number=**ABcd value-name=name as-string",
       { menu: "/file", id: "**ABcd", value_name: "name", as_string: true },
     ],
@@ -299,6 +311,10 @@ describe("find_tools", () => {
   test("does not turn unsupported fields or expressions into a broader call", async () => {
     for (const query of [
       "/file get value-name=contents",
+      "/certificate get *A private-key as-string",
+      "/certificate find where private-key",
+      "/container get *A downloading/invalid",
+      "/ip hotspot find where !https",
       "/interface/ethernet/find where name=ether1 or running",
       "/interface bridge print where name=private and comment=hidden",
       "/interface bridge print where !disabled and name~guest",

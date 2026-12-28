@@ -43,6 +43,8 @@ import {
   monitorMenus,
   inventoryFields,
   tableQueryFields,
+  tableSummaryFields,
+  statusOnlyFlags,
   defaultScripts,
   menuPrintModes,
   printSelectors,
@@ -676,6 +678,11 @@ tableRoutes.set("system logging action find", "list_logging_actions");
 for (const [path, tool] of dedicatedOperations)
   tableRoutes.set(path.slice(1).replaceAll("/", " "), tool);
 
+// A slash separates menu tokens except inside the container status field.
+export function inventoryTokens(head: string) {
+  return head.trim().split(/[ /\t]+(?<!downloading\/)/);
+}
+
 // Recognize only exact conditions the inventory tool can represent. Never drop part of an expression.
 export function tableFilters(where: string, allowed: readonly string[]) {
   const tests = where.trim().split(/[ \t]and[ \t]/i, 9);
@@ -683,12 +690,12 @@ export function tableFilters(where: string, allowed: readonly string[]) {
   const filters: { field: string; value: string | boolean }[] = [];
   for (const test of tests) {
     const term = test.trim();
-    const flag = /^(!?)([a-z][a-z0-9.-]*)$/.exec(term);
+    const flag = /^(!?)([a-zA-Z][a-zA-Z0-9./-]*)$/.exec(term);
     if (flag && allowed.includes(flag[2]!)) {
       filters.push({ field: flag[2]!, value: !flag[1] });
       continue;
     }
-    const pair = /^([a-z0-9.-]+)=(?:"([^"\\$\r\n;]*)"|([A-Za-z0-9_.:@,%*/+-]+))$/.exec(term);
+    const pair = /^([a-zA-Z0-9./-]+)=(?:"([^"\\$\r\n;]*)"|([A-Za-z0-9_.:@,%*/+-]+))$/.exec(term);
     if (!pair || !allowed.includes(pair[1]!)) return;
     const value = pair[2] ?? pair[3]!;
     if (value.length > 512) return;
@@ -703,7 +710,7 @@ export function printSelection(
 ): { tool: string; args: InvocationExample } | undefined {
   const [head, where, extra] = query.trim().split(/[ \t]where[ \t]/i, 3);
   if (extra !== undefined || /[;\r\n]/.test(query)) return;
-  const tokens = head!.trim().split(/[ /\t]+/);
+  const tokens = inventoryTokens(head!);
   const pos = tokens.findIndex((t) => t.toLowerCase() === "print");
   if (tokens[0] !== "" || pos < 2 || (pos === tokens.length - 1 && where === undefined)) return;
   const menu = `/${tokens.slice(1, pos).join("/").toLowerCase()}`;
@@ -864,6 +871,24 @@ export function cliToolForQuery(query: string): string | undefined {
       : "configure_routeros_settings";
   }
   const get = words.indexOf("get");
+  if (get > 0) {
+    const path = `/${words.slice(0, get).join("/")}`;
+    const tokens = inventoryTokens(query);
+    const id = tokens[get + 2];
+    const field = tokens[get + 3];
+    // Keep dedicated get tools for summary fields, including container running.
+    if (
+      id &&
+      field &&
+      tokens.length === get + 4 &&
+      validId(path, id) &&
+      Object.hasOwn(tableQueryFields, path) &&
+      (statusOnlyFlags[path]?.includes(field) ||
+        ((tableQueryFields as Record<string, string>)[path]!.split(",").includes(field) &&
+          !(tableSummaryFields as Record<string, string>)[path]?.split(",").includes(field)))
+    )
+      return "read_routeros_table";
+  }
   if (
     get > 0 &&
     words

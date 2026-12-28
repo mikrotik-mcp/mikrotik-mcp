@@ -37,6 +37,7 @@ import {
   searchToolIndex,
   printSelection,
   tableFilters,
+  inventoryTokens,
 } from "../core/tool-search";
 import type { ScoredTool, ToolForIndex, ToolSearchIndex } from "../core/tool-search";
 import {
@@ -57,6 +58,7 @@ import {
   defaultScripts,
   logLevels,
   tableQueryFields,
+  statusOnlyFlags,
   settingsQueryFields,
   validId,
   valueSourceMenus,
@@ -294,7 +296,7 @@ function inventoryExamples(name: string, query: string): InvocationExample[] {
       .map((menu) => ({ menu }));
   const [head, where, extra] = query.trim().split(/[ \t]where[ \t]/i, 3);
   if (extra !== undefined || /[;\r\n]/.test(query)) return [];
-  const tokens = head!.trim().split(/[ /\t]+/);
+  const tokens = inventoryTokens(head!);
   const op = tokens.findIndex((t) => t === "get" || t === "find");
   if (op > 1 && tokens[0] === "") {
     const menu = `/${tokens.slice(1, op).join("/").toLowerCase()}`;
@@ -305,6 +307,7 @@ function inventoryExamples(name: string, query: string): InvocationExample[] {
     if (!Object.hasOwn(queries, menu)) return [];
     const allowed = queries[menu]!.split(",");
     const find = tokens[op] === "find";
+    if (table && !find) allowed.push(...(statusOnlyFlags[menu] ?? []));
     if ((find && !table) || (!find && where !== undefined)) return [];
     const args: InvocationExample = { menu };
     let valueName: string | undefined;
@@ -336,6 +339,13 @@ function inventoryExamples(name: string, query: string): InvocationExample[] {
     } else {
       if (!valueName && tokens.length > op + 1) return [];
       if (table) args.id ??= "<id>";
+      if (
+        valueName &&
+        table &&
+        statusOnlyFlags[menu]?.includes(valueName) &&
+        (args.as_string || args.as_string_value || args.values)
+      )
+        return [];
       args.value_name = valueName ?? allowed[0]!;
     }
     return [args];

@@ -10,6 +10,7 @@ import {
   inventoryFields,
   settingsFields,
   tableQueryFields,
+  statusOnlyFlags,
   menuPrintModes,
   settingsQueryFields,
 } from "../src/core/routeros-menus";
@@ -5294,7 +5295,8 @@ test("public queries preserve dedicated prints and expose only approved fields",
     for (const [menu, projection] of Object.entries(queries)) {
       const defaults = (print as Readonly<Record<string, string>>)[menu]?.split(",") ?? [];
       const fields = projection.split(",");
-      expect(projection).toMatch(/^[a-z0-9,.-]+$/);
+      for (const field of fields)
+        expect(field, menu).toMatch(/^(?:[a-z0-9.-]+|AH|ESP|HTTPS|DHCP|downloading\/extracting)$/);
       expect(new Set(fields).size, menu).toBe(fields.length);
       expect(fields, menu).toEqual(expect.arrayContaining(defaults));
       const metadata = [
@@ -5807,6 +5809,73 @@ test("grouped ID pages validate identifiers and page size", async () => {
   expect(await read()).toContain("Error:");
   expect(await read()).toContain("Error:");
 });
+test("status-only flags test membership by ID without reading the underlying field", async () => {
+  for (const [menu, flags] of Object.entries(statusOnlyFlags)) {
+    for (const value_name of flags) {
+      const input = { menu, id: "*A", value_name };
+      command.mockClear();
+      for (const extra of [
+        { as_string: true },
+        { as_string_value: true },
+        { fields: ["name"] },
+        { id: undefined },
+      ])
+        expect(await run("read_routeros_table", { ...input, ...extra })).toContain("Error:");
+      for (const args of [
+        { fields: [value_name] },
+        { filters: [{ field: value_name, value: true }] },
+      ])
+        expect(await run("read_routeros_table", { menu, ...args })).toContain("Error:");
+      expect(command).not.toHaveBeenCalled();
+      for (const value of ["true", "false"]) {
+        command.mockResolvedValueOnce(`${value}\r\n`);
+        expect(JSON.parse((await run("read_routeros_table", input)) as string)).toEqual({
+          menu,
+          id: "*A",
+          values: { [value_name]: value },
+        });
+        const query = command.mock.calls.at(-1)![0];
+        expect(query).toContain("find where .id=*A]");
+        expect(query).toContain(`find where .id=*A and ${value_name}]`);
+        expect(query).not.toMatch(/\b(get|print)\b/);
+      }
+      for (const reply of ["", "unexpected payload"]) {
+        command.mockResolvedValueOnce(reply);
+        expect(await run("read_routeros_table", input)).toBe("Error: Cannot verify row status.");
+      }
+    }
+  }
+});
+
+test.each([
+  ["/ip/hotspot", "HTTPS"],
+  ["/ip/ipsec/installed-sa", "AH"],
+  ["/ip/ipsec/installed-sa", "ESP"],
+  ["/ip/hotspot/host", "DHCP"],
+  ["/container", "downloading/extracting"],
+])("preserves the literal %s flag %s in projections and filters", async (menu, field) => {
+  const selection = printSelection(`${menu}/print proplist=${field} where !${field}`)!;
+  expect(selection.args).toEqual({ menu, fields: [field], filters: [{ field, value: false }] });
+  command.mockResolvedValueOnce('{"total":0,"rows":[]}');
+  expect(await run(selection.tool, selection.args)).not.toContain("Error:");
+  expect(command.mock.calls[0]![0]).toContain(`where !${field}`);
+  command.mockResolvedValueOnce("value=\r\n");
+  const result = await run(selection.tool, { menu, id: "*A", value_name: field });
+  expect(JSON.parse(result as string).values).toEqual({ [field]: "" });
+});
+
+test("rejects newer status fields on older RouterOS", async () => {
+  version.minor = 25;
+  for (const [menu, value_name] of [
+    ["/container", "dynamic"],
+    ["/interface/vrrp", "hw-offloaded"],
+    ["/cmr/device", "inactive"],
+    ["/routing/bgp/evpn/esi", "inactive"],
+  ])
+    expect(await run("read_routeros_table", { menu, id: "*1", value_name })).toContain("7.26");
+  expect(command).not.toHaveBeenCalled();
+});
+
 test("preserves bare and negated filters without replacing them with equality checks", async () => {
   const menu = "/interface";
   const filters = [

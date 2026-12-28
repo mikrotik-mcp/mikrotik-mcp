@@ -20,6 +20,7 @@ import {
   inventoryFields,
   valueSourceMenus,
   tableQueryFields,
+  statusOnlyFlags,
   tableSummaryFields,
   defaultScripts,
   menuPrintModes,
@@ -43,7 +44,19 @@ const legacyFields: Partial<Record<Menu, string>> = {
 
 const since726: Partial<Record<Menu, readonly string[]>> = {
   "/system/resource/hardware": ["overcurrent"],
-  "/container": ["check-update-result"],
+  "/container": ["check-update-result", "dynamic"],
+  "/cmr/device": [
+    "controller",
+    "inactive",
+    "pending",
+    "remote-pending",
+    "stale",
+    "upgrade-available",
+  ],
+  "/cmr/upgrade": ["dynamic"],
+  "/cmr/upgrade/job": ["disabled"],
+  "/routing/bgp/evpn/esi": ["inactive"],
+  "/interface/vrrp": ["hw-offloaded"],
   "/iot/lora": ["ftime-mode"],
   "/ip/dhcp-client": ["cmr-address"],
   "/ip/dhcp-server/network": ["cmr-none", "cmr-server"],
@@ -119,6 +132,20 @@ function bgpTextField(menu: string, field: string) {
 }
 
 async function readValue(a: ValueInput, available: string[], ctx: ToolContext, column?: string) {
+  const path = `/${a.menu.slice(1).replaceAll("/", " ")}`;
+  const find = a.id ? new Cmd(`${path} find where`).set(".id", a.id) : undefined;
+  const exists = find?.build();
+  if (find && a.value_name && statusOnlyFlags[a.menu]?.includes(a.value_name)) {
+    if (a.fields || a.config || a.values || a.as_string || a.as_string_value)
+      return "Error: This status flag only accepts id and value_name.";
+    const flagged = find.raw("and").switch(a.value_name, true).build();
+    const query = `:if ([:len [${exists}]] = 1) do={ :put ([:len [${flagged}]] = 1) }`;
+    const value = (
+      await executeMikrotikCommand(query, ctx, { maxMs: 10000 }).catch(() => "")
+    ).trim();
+    if (value !== "true" && value !== "false") return "Error: Cannot verify row status.";
+    return JSON.stringify({ menu: a.menu, id: a.id, values: { [a.value_name]: value } });
+  }
   if (!a.value_name || !available.includes(a.value_name) || a.fields || a.config)
     return "Error: Select one public value_name without fields for get.";
   if (a.values && !valueSourceMenus.has(a.menu)) return "Error: This menu does not support values.";
@@ -130,7 +157,6 @@ async function readValue(a: ValueInput, available: string[], ctx: ToolContext, c
     if (version && (version.major < 7 || (version.major === 7 && version.minor < 26)))
       return `Error: ${a.value_name} in ${a.menu} requires RouterOS 7.26 or later.`;
   }
-  const path = `/${a.menu.slice(1).replaceAll("/", " ")}`;
   const asString = a.as_string ?? (!a.as_string_value && bgpTextField(a.menu, a.value_name));
   const get = new Cmd(`${path} get`)
     .opt("number", a.id)
@@ -140,7 +166,6 @@ async function readValue(a: ValueInput, available: string[], ctx: ToolContext, c
     .raw(a.as_string_value ? "as-string-value" : undefined);
   // CHR returns an empty value for both missing rows and unset properties.
   const read = `:put ("value=" . [:tostr [${get.build()}]])`;
-  const exists = a.id ? new Cmd(`${path} find where`).set(".id", a.id).build() : undefined;
   const query = exists ? `:if ([:len [${exists}]] = 1) do={ ${read} }` : read;
   const raw = await executeMikrotikCommand(query, ctx, { maxMs: 10000 }).catch(() => "");
   if (!raw.startsWith("value=")) {
@@ -343,7 +368,7 @@ export const inventoryTools: ToolModule = [
     title: "Read a RouterOS Inventory Table",
     annotations: READ,
     description:
-      "Read public fields and .id values from a supported RouterOS table. For find use ids_only with optional exact filters. For get select one stable id and value_name. BGP rd and route targets use text by default to avoid time conversion. Use fields for print proplist, from for selected stable IDs, and print_mode=stats for traffic counters. Menus with dedicated summaries require explicit selectors. Includes User Manager payments, routing tables, DNS cache metadata, Dude inventory, bridge MST, VXLAN VTEPs, DNS adlists and forwarders, HotSpot, DHCP options, routing, Wi-Fi, container layers, switch host/VLAN tables, switch QoS ports and profiles, powerline, PTP, BFD key metadata, EVPN and optional packages. Use the exact slash-separated menu enum. Results are projections, not full configurations. Missing package or device support returns an error.",
+      "Read public fields and .id values from a supported RouterOS table. For find use ids_only with optional exact filters. For get select one stable id and value_name. Use exact flag names including HTTPS, DHCP, AH, ESP and downloading/extracting. For private-key on certificate or IPsec RSA rows, HotSpot mac-cookie, OpenVPN tls-auth and tls-crypt, and active IPsec peer ppk, only boolean status is available by id and value_name. No key or cookie values are read. BGP rd and route targets use text by default to avoid time conversion. Use fields for print proplist, from for selected stable IDs, and print_mode=stats for traffic counters. Menus with dedicated summaries require explicit selectors. Includes User Manager payments, routing tables, DNS cache metadata, Dude inventory, bridge MST, VXLAN VTEPs, DNS adlists and forwarders, HotSpot, DHCP options, routing, Wi-Fi, container layers, switch host/VLAN tables, switch QoS ports and profiles, powerline, PTP, BFD key metadata, EVPN and optional packages. Use the exact slash-separated menu enum. Results are projections, not full configurations. Missing package or device support returns an error.",
     inputSchema: inventoryInput,
     async handler(input, ctx) {
       const a = z.object(inventoryInput).parse(input);
@@ -467,7 +492,7 @@ export const inventoryTools: ToolModule = [
         selected.some((k) => !available.includes(k)) ||
         a.filters?.some(
           ({ field, value }) =>
-            !available.includes(field) || (typeof value === "boolean" && !/^[a-z]/.test(field)),
+            !available.includes(field) || (typeof value === "boolean" && !/^[a-zA-Z]/.test(field)),
         ) ||
         !order
       )
