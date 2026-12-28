@@ -32,9 +32,18 @@
       "enum": ["above", "below", "always"]
     },
     "threshold": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 9007199254740991
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        {
+          "type": "string",
+          "maxLength": 64
+        }
+      ],
+      "description": "Threshold in whole bits per second (0..4294967295). Accepts decimal, hex or scaled rates, e.g. 1.5M."
     },
     "on_event": {
       "type": "string"

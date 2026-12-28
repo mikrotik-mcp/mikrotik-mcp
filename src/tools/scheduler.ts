@@ -7,7 +7,74 @@ import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
+import { routerOSDurationNanos } from "../core/routeros-time";
 import { unsetProperties } from "../core/schema";
+
+const second = 1_000_000_000n;
+const day = 86400n * second;
+const months = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
+function validStartDate(value: string) {
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(value);
+  const old = /^([a-z]{3})\/(\d{1,2})\/(\d{4})$/i.exec(value);
+  if (!iso && !old) return false;
+  const year = iso ? iso[1] : old![3];
+  const month = iso ? iso[2] : String(months.indexOf(old![1].toLowerCase()) + 1);
+  const date = iso ? iso[3] : old![2];
+  const normalized = `${year}-${month.padStart(2, "0")}-${date.padStart(2, "0")}`;
+  return (
+    normalized >= "1970-01-01" &&
+    normalized <= "2106-02-07" &&
+    z.iso.date().safeParse(normalized).success
+  );
+}
+const scheduleFields = {
+  days: z
+    .string()
+    .regex(
+      /^(?:never|always|(?:sun|mon|tue|wed|thu|fri|sat)(?:,(?:sun|mon|tue|wed|thu|fri|sat))*)$/,
+    )
+    .describe(
+      "Weekdays such as mon,wed,fri, or always or never. Use intervals shorter than 1d when days is set. Omit for continuous scheduling.",
+    )
+    .optional(),
+  interval: z
+    .string()
+    .trim()
+    .max(128)
+    .refine((value) => {
+      const time = routerOSDurationNanos(value);
+      return time !== null && time <= 4294967295n * second && time % second === 0n;
+    }, "Use 0..4294967295 whole seconds.")
+    .optional()
+    .describe(
+      "Repeat interval in whole seconds, e.g. 5m. Zero runs once, or once each selected day.",
+    ),
+  start_time: z
+    .string()
+    .trim()
+    .max(128)
+    .refine((value) => {
+      if (value === "startup") return true;
+      if (value.includes(":") && !/^\d{1,2}:[0-5]?\d(?::[0-5]?\d)?$/.test(value)) return false;
+      const time = routerOSDurationNanos(value);
+      return time !== null && time < day && time % second === 0n;
+    }, "Use startup or a time within one day, e.g. 12:00:00.")
+    .optional()
+    .describe(
+      "Local wall-clock time in whole seconds, or startup. A nonzero interval delays the first startup run.",
+    ),
+  start_date: z
+    .string()
+    .trim()
+    .refine(validStartDate, "Use a calendar date from 1970-01-01 through 2106-02-07.")
+    .optional()
+    .describe("First run date as YYYY-MM-DD or mmm/DD/YYYY, e.g. 2028-02-29 or feb/29/2028."),
+};
+const dayConflict =
+  "Error: Weekday scheduling requires an interval below 1d. Use 0s for one run per selected day or unset days for continuous intervals.";
+function multiDay(interval?: string) {
+  return interval !== undefined && routerOSDurationNanos(interval)! >= day;
+}
 
 export const schedulerTools: ToolModule = [
   defineTool({
@@ -18,27 +85,16 @@ export const schedulerTools: ToolModule = [
       "Creates a scheduler entry (`/system scheduler add`) — time-driven automation that runs an inline script or calls a named script at a fixed interval or date/time. " +
       "Use this to trigger recurring or one-shot tasks without an interactive session. " +
       "For storing reusable scripts by name use add_script; to reference a stored script set on_event to its name. " +
-      "interval accepts RouterOS duration strings like '00:05:00' (every 5 minutes); '0' means run once. " +
-      "start_time accepts 'startup' or a wall-clock time like '12:00:00'; start_date accepts 'jan/01/2026'. " +
+      "interval accepts RouterOS duration strings like '00:05:00' (every 5 minutes); '0' runs once or once per selected day. " +
+      "start_time accepts 'startup' or a wall-clock time like '12:00:00'; start_date accepts '2026-01-01' or 'jan/01/2026'. " +
       "Returns the created entry's detail. To suspend without deleting use disable_scheduler; to re-activate use enable_scheduler.",
     inputSchema: {
-      days: z
-        .string()
-        .regex(
-          /^(?:never|always|(?:sun|mon|tue|wed|thu|fri|sat)(?:,(?:sun|mon|tue|wed|thu|fri|sat))*)$/,
-        )
-        .describe(
-          "Weekdays such as mon,wed,fri, or always or never. Omit for continuous interval scheduling.",
-        )
-        .optional(),
+      ...scheduleFields,
 
-      name: z.string().describe("Name for the scheduler entry"),
+      name: z.string().min(1).describe("Name for the scheduler entry"),
       on_event: z
         .string()
         .describe("Script source to run on event (may contain spaces/semicolons)"),
-      interval: z.string().optional().describe("Run interval, e.g. '00:05:00' (0 = run once)"),
-      start_time: z.string().optional().describe("Start time, e.g. '12:00:00' or 'startup'"),
-      start_date: z.string().optional().describe("Start date, e.g. 'jan/01/2026'"),
       policy: z
         .string()
         .optional()
@@ -47,6 +103,7 @@ export const schedulerTools: ToolModule = [
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
+      if (a.days && multiDay(a.interval)) return dayConflict;
       ctx.info(`Creating scheduler: name=${a.name}`);
       const cmd = new Cmd("/system scheduler add")
         .set("name", a.name)
@@ -127,35 +184,22 @@ export const schedulerTools: ToolModule = [
     annotations: WRITE_IDEMPOTENT,
     description:
       "Modifies an existing scheduler entry (`/system scheduler set [find name=...]`) in place without deleting and recreating it. " +
-      "Targets the entry by its current `name`; supply `new_name` to rename it. Any combination of `on_event`, `interval`, `start_time`, `start_date`, `policy`, `comment`, or `disabled` can be updated. " +
+      "Targets the entry by its current `name`; supply `new_name` to rename it. Any combination of `on_event`, `days`, `interval`, `start_time`, `start_date`, `policy`, `comment`, or `disabled` can be updated. " +
       "To inspect the current entry first use get_scheduler. To update a stored script in `/system script` use update_script.",
     inputSchema: {
-      days: z
-        .string()
-        .regex(
-          /^(?:never|always|(?:sun|mon|tue|wed|thu|fri|sat)(?:,(?:sun|mon|tue|wed|thu|fri|sat))*)$/,
-        )
-        .describe(
-          "Weekdays such as mon,wed,fri, or always or never. Omit for continuous interval scheduling.",
-        )
-        .optional(),
+      ...scheduleFields,
 
-      unset: unsetProperties,
+      unset: z
+        .array(z.literal("days"))
+        .max(1)
+        .optional()
+        .describe("Unset days to resume continuous scheduling."),
       name: z.string().describe("Current name of the scheduler entry to update"),
       new_name: z.string().optional().describe("New name if renaming the scheduler entry"),
       on_event: z
         .string()
         .optional()
         .describe("Updated script source or script name to run on event"),
-      interval: z
-        .string()
-        .optional()
-        .describe("Updated run interval, e.g. '00:05:00' or '5s' (0 = run once)"),
-      start_time: z
-        .string()
-        .optional()
-        .describe("Updated start time, e.g. '12:00:00' or 'startup'"),
-      start_date: z.string().optional().describe("Updated start date, e.g. 'jan/01/2026'"),
       policy: z
         .string()
         .optional()
@@ -164,12 +208,33 @@ export const schedulerTools: ToolModule = [
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
+      if (a.days && a.unset?.length) return "Error: Cannot set and unset days together.";
+      if (a.days && multiDay(a.interval)) return dayConflict;
       ctx.info(`Updating scheduler: name=${a.name}`);
       const count = await executeMikrotikCommand(
         `/system scheduler print count-only where name=${quoted(a.name)}`,
         ctx,
       );
       if (count.trim() === "0") return `Scheduler '${a.name}' not found.`;
+
+      if (count.trim() !== "1") return "Error: Expected exactly one matching schedule.";
+      // A partial change must also be compatible with the value kept on the router.
+      const condition =
+        a.days && a.interval === undefined
+          ? "interval<1d"
+          : multiDay(a.interval) && !a.unset?.length
+            ? "!days"
+            : undefined;
+      if (condition) {
+        const check = new Cmd("/system scheduler print count-only where")
+          .set("name", a.name)
+          .raw("and")
+          .raw(condition);
+        const compatible = (await executeMikrotikCommand(check.build(), ctx)).trim();
+        if (compatible === "0") return dayConflict;
+        if (compatible !== "1")
+          return "Error: Could not verify the current scheduling constraints.";
+      }
 
       const cmd = new Cmd(`/system scheduler set [find name=${quoted(a.name)}]`)
         .opt("name", a.new_name)

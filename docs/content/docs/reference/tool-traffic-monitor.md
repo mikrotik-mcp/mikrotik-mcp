@@ -27,16 +27,16 @@ trigger: fire when rate goes `above`, `below`, or `always` relative to the thres
 threshold: rate in bits/second.
 on_event: RouterOS script source or script name to execute when the trigger fires.
 
-| Parameter   | Required | Definition                                                                                |
-| ----------- | -------- | ----------------------------------------------------------------------------------------- |
-| `name`      | Yes      | `{"type":"string"}`                                                                       |
-| `interface` | Yes      | `{"type":"string"}`                                                                       |
-| `traffic`   | Yes      | `{"type":"string","enum":["received","transmitted"]}`                                     |
-| `trigger`   | Yes      | `{"type":"string","enum":["above","below","always"]}`                                     |
-| `threshold` | Yes      | Rate threshold in bits/second `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
-| `on_event`  | No       | Script source/name to run on trigger `{"type":"string"}`                                  |
-| `comment`   | No       | `{"type":"string"}`                                                                       |
-| `disabled`  | No       | `{"default":false,"type":"boolean"}`                                                      |
+| Parameter   | Required | Definition                                                                                                                                                                                              |
+| ----------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`      | Yes      | `{"type":"string"}`                                                                                                                                                                                     |
+| `interface` | Yes      | `{"type":"string"}`                                                                                                                                                                                     |
+| `traffic`   | Yes      | `{"type":"string","enum":["received","transmitted"]}`                                                                                                                                                   |
+| `trigger`   | Yes      | `{"type":"string","enum":["above","below","always"]}`                                                                                                                                                   |
+| `threshold` | Yes      | Threshold in whole bits per second (0..4294967295). Accepts decimal, hex or scaled rates, e.g. 1.5M. `{"anyOf":[{"type":"integer","minimum":0,"maximum":4294967295},{"type":"string","maxLength":64}]}` |
+| `on_event`  | No       | Script source/name to run on trigger `{"type":"string"}`                                                                                                                                                |
+| `comment`   | No       | `{"type":"string"}`                                                                                                                                                                                     |
+| `disabled`  | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                                    |
 
 ## list_traffic_monitors
 
@@ -74,7 +74,7 @@ Modifies an existing traffic-monitor entry by name (`/tool traffic-monitor set [
 | `interface` | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `traffic`   | No       | `{"type":"string","enum":["received","transmitted"]}`                                                                                                                                                                                                        |
 | `trigger`   | No       | `{"type":"string","enum":["above","below","always"]}`                                                                                                                                                                                                        |
-| `threshold` | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                                                                                                                                  |
+| `threshold` | No       | Threshold in whole bits per second (0..4294967295). Accepts decimal, hex or scaled rates, e.g. 1.5M. `{"anyOf":[{"type":"integer","minimum":0,"maximum":4294967295},{"type":"string","maxLength":64}]}`                                                      |
 | `on_event`  | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `comment`   | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `disabled`  | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |

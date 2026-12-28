@@ -1913,6 +1913,115 @@ test("dotted netmasks participate in overlap checks before ID-based read-back", 
   expect(issued()).toContain("print detail show-ids where .id=*F");
 });
 
+test.each(["create_scheduler", "update_scheduler"])(
+  "%s rejects calendar rollover and truncation",
+  async (name) => {
+    const base = { name: "job", on_event: "notify", disabled: true };
+    for (const input of [
+      { start_date: "2026-02-29" },
+      { start_date: "apr/31/2026" },
+      { start_date: "1969-12-31" },
+      { start_date: "2106-02-08" },
+      { start_time: "24:00:00" },
+      { start_time: "12:70" },
+      { start_time: "10:00:00.5" },
+      { start_time: "1d" },
+      { interval: "0.1s" },
+      { interval: "4294967296s" },
+      { interval: "-1s" },
+    ])
+      expect(() => parse(name, { ...base, ...input })).toThrow();
+    for (const input of [
+      { start_date: "feb/29/2024", start_time: "startup" },
+      { start_date: "2024-2-29", interval: "7101w3d06:28:15" },
+      { start_date: "1970-01-01", start_time: "23:59:59" },
+      { start_date: "2106-02-07", start_time: "1:2:3", interval: "1000ms" },
+    ])
+      expect(() => parse(name, { ...base, ...input })).not.toThrow();
+    for (const days of ["always", "never", "mon,wed"])
+      expect(await run(name, { ...base, days, interval: "24:00:00" })).toContain("below 1d");
+    expect(command).not.toHaveBeenCalled();
+  },
+);
+test("scheduler checks the other saved field on partial changes and permits clearing days", async () => {
+  const update = (patch: Record<string, unknown>) =>
+    run("update_scheduler", { name: "job", ...patch });
+  expect(await update({ days: "always", unset: ["days"] })).toContain("Cannot");
+  expect(() => parse("update_scheduler", { name: "job", unset: ["interval"] })).toThrow();
+  expect(command).not.toHaveBeenCalled();
+  for (const patch of [{ days: "mon" }, { interval: "1d" }]) {
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
+    expect(await update(patch)).toContain("below 1d");
+  }
+  expect(issued()).toContain("where name=job and interval<1d");
+  expect(issued()).toContain("where name=job and !days");
+  expect(issued()).not.toContain("scheduler set");
+  await update({ interval: "1d", unset: ["days"] });
+  expect(issued()).toContain("interval=1d !days");
+});
+test("scheduler emits explicit date, weekday, interval and policy fields", async () => {
+  await run("create_scheduler", {
+    name: "job",
+    on_event: "notify",
+    days: "mon,fri",
+    start_date: "2028-02-29",
+    start_time: "12:15:00",
+    interval: "0s",
+    policy: "read",
+    comment: "lab",
+    disabled: true,
+  });
+  expect(issued()).toContain(
+    "/system scheduler add name=job on-event=notify interval=0s start-time=12:15:00 start-date=2028-02-29 days=mon,fri policy=read comment=lab disabled=yes",
+  );
+});
+test.each(["add_traffic_monitor", "update_traffic_monitor"])(
+  "%s accepts exact scaled 32-bit bit rates",
+  async (name) => {
+    const base = {
+      name: "watch",
+      interface: "ether2",
+      traffic: "received",
+      trigger: "above",
+      on_event: "notify",
+      comment: "lab",
+      disabled: true,
+    };
+    for (const threshold of [
+      4294967296,
+      -1,
+      "1m",
+      "1.0001k",
+      "4.294967296G",
+      "1kbps",
+      "0X11",
+      "0x100000000",
+      "1E",
+      "1.5",
+    ]) {
+      expect(() => parse(name, { ...base, threshold })).toThrow();
+    }
+    for (const threshold of [
+      0,
+      4294967295,
+      "4.294967295G",
+      "0xFFFFFFFF",
+      ".5M",
+      "0.001k",
+      "1.5K",
+      "0.000000000001T",
+      "0.000000000000001P",
+    ]) {
+      await run(name, { ...base, threshold });
+      expect(issued()).toContain(`threshold=${threshold}`);
+    }
+    if (name === "add_traffic_monitor")
+      expect(issued()).toContain(
+        "/tool traffic-monitor add name=watch interface=ether2 traffic=received trigger=above threshold=.5M on-event=notify comment=lab disabled=yes",
+      );
+  },
+);
+
 test("RouterOS and User Manager use distinct weekday lists", async () => {
   expect(() => parse("update_scheduler", { name: "daily", days: "monday" })).toThrow();
   expect(() => parse("update_scheduler", { name: "daily", days: "never,tue" })).toThrow();

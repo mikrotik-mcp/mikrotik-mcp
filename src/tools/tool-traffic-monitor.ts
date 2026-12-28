@@ -17,6 +17,28 @@ import {
 
 const Traffic = z.enum(["received", "transmitted"]);
 const Trigger = z.enum(["above", "below", "always"]);
+const threshold = z
+  .union([
+    z.int().min(0).max(4294967295),
+    z
+      .string()
+      .trim()
+      .max(64, { abort: true })
+      .refine((value) => {
+        if (/^0x[0-9a-fA-F]+$/.test(value)) return Number(value) <= 4294967295;
+        const match = /^(\d+(?:\.\d+)?|\.\d+)([kKMGTP]?)$/.exec(value);
+        if (!match) return false;
+        const [whole, fraction = ""] = match[1].split(".");
+        const digits = 3 * ["", "K", "M", "G", "T", "P"].indexOf(match[2].toUpperCase());
+        return (
+          fraction.replace(/0+$/, "").length <= digits &&
+          Number(whole + fraction.slice(0, digits).padEnd(digits, "0")) <= 4294967295
+        );
+      }, "Use 0..4294967295 whole bits per second, optionally scaled."),
+  ])
+  .describe(
+    "Threshold in whole bits per second (0..4294967295). Accepts decimal, hex or scaled rates, e.g. 1.5M.",
+  );
 
 export const trafficMonitorTools: ToolModule = [
   defineTool({
@@ -42,7 +64,7 @@ export const trafficMonitorTools: ToolModule = [
       interface: z.string(),
       traffic: Traffic,
       trigger: Trigger,
-      threshold: z.number().int().min(0).describe("Rate threshold in bits/second"),
+      threshold,
       on_event: z.string().optional().describe("Script source/name to run on trigger"),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
@@ -145,7 +167,7 @@ export const trafficMonitorTools: ToolModule = [
       interface: z.string().optional(),
       traffic: Traffic.optional(),
       trigger: Trigger.optional(),
-      threshold: z.number().int().min(0).optional(),
+      threshold: threshold.optional(),
       on_event: z.string().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),

@@ -6,14 +6,29 @@
     "days": {
       "type": "string",
       "pattern": "^(?:never|always|(?:sun|mon|tue|wed|thu|fri|sat)(?:,(?:sun|mon|tue|wed|thu|fri|sat))*)$",
-      "description": "Weekdays such as mon,wed,fri, or always or never. Omit for continuous interval scheduling."
+      "description": "Weekdays such as mon,wed,fri, or always or never. Use intervals shorter than 1d when days is set. Omit for continuous scheduling."
+    },
+    "interval": {
+      "description": "Repeat interval in whole seconds, e.g. 5m. Zero runs once, or once each selected day.",
+      "type": "string",
+      "maxLength": 128
+    },
+    "start_time": {
+      "description": "Local wall-clock time in whole seconds, or startup. A nonzero interval delays the first startup run.",
+      "type": "string",
+      "maxLength": 128
+    },
+    "start_date": {
+      "description": "First run date as YYYY-MM-DD or mmm/DD/YYYY, e.g. 2028-02-29 or feb/29/2028.",
+      "type": "string"
     },
     "unset": {
-      "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+      "description": "Unset days to resume continuous scheduling.",
+      "maxItems": 1,
       "type": "array",
       "items": {
         "type": "string",
-        "pattern": "^[a-z][a-z0-9_-]*$"
+        "const": "days"
       }
     },
     "name": {
@@ -26,18 +41,6 @@
     },
     "on_event": {
       "description": "Updated script source or script name to run on event",
-      "type": "string"
-    },
-    "interval": {
-      "description": "Updated run interval, e.g. '00:05:00' or '5s' (0 = run once)",
-      "type": "string"
-    },
-    "start_time": {
-      "description": "Updated start time, e.g. '12:00:00' or 'startup'",
-      "type": "string"
-    },
-    "start_date": {
-      "description": "Updated start date, e.g. 'jan/01/2026'",
       "type": "string"
     },
     "policy": {

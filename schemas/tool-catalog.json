@@ -66811,10 +66811,18 @@
             "enum": ["above", "below", "always"]
           },
           "threshold": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991,
-            "description": "Rate threshold in bits/second"
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string",
+                "maxLength": 64
+              }
+            ],
+            "description": "Threshold in whole bits per second (0..4294967295). Accepts decimal, hex or scaled rates, e.g. 1.5M."
           },
           "on_event": {
             "description": "Script source/name to run on trigger",
@@ -66922,9 +66930,18 @@
             "enum": ["above", "below", "always"]
           },
           "threshold": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string",
+                "maxLength": 64
+              }
+            ],
+            "description": "Threshold in whole bits per second (0..4294967295). Accepts decimal, hex or scaled rates, e.g. 1.5M."
           },
           "on_event": {
             "type": "string"
@@ -67921,7 +67938,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates a scheduler entry (`/system scheduler add`) — time-driven automation that runs an inline script or calls a named script at a fixed interval or date/time. Use this to trigger recurring or one-shot tasks without an interactive session. For storing reusable scripts by name use add_script; to reference a stored script set on_event to its name. interval accepts RouterOS duration strings like '00:05:00' (every 5 minutes); '0' means run once. start_time accepts 'startup' or a wall-clock time like '12:00:00'; start_date accepts 'jan/01/2026'. Returns the created entry's detail. To suspend without deleting use disable_scheduler; to re-activate use enable_scheduler.",
+      "description": "Creates a scheduler entry (`/system scheduler add`) — time-driven automation that runs an inline script or calls a named script at a fixed interval or date/time. Use this to trigger recurring or one-shot tasks without an interactive session. For storing reusable scripts by name use add_script; to reference a stored script set on_event to its name. interval accepts RouterOS duration strings like '00:05:00' (every 5 minutes); '0' runs once or once per selected day. start_time accepts 'startup' or a wall-clock time like '12:00:00'; start_date accepts '2026-01-01' or 'jan/01/2026'. Returns the created entry's detail. To suspend without deleting use disable_scheduler; to re-activate use enable_scheduler.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -67929,27 +67946,30 @@
           "days": {
             "type": "string",
             "pattern": "^(?:never|always|(?:sun|mon|tue|wed|thu|fri|sat)(?:,(?:sun|mon|tue|wed|thu|fri|sat))*)$",
-            "description": "Weekdays such as mon,wed,fri, or always or never. Omit for continuous interval scheduling."
+            "description": "Weekdays such as mon,wed,fri, or always or never. Use intervals shorter than 1d when days is set. Omit for continuous scheduling."
+          },
+          "interval": {
+            "description": "Repeat interval in whole seconds, e.g. 5m. Zero runs once, or once each selected day.",
+            "type": "string",
+            "maxLength": 128
+          },
+          "start_time": {
+            "description": "Local wall-clock time in whole seconds, or startup. A nonzero interval delays the first startup run.",
+            "type": "string",
+            "maxLength": 128
+          },
+          "start_date": {
+            "description": "First run date as YYYY-MM-DD or mmm/DD/YYYY, e.g. 2028-02-29 or feb/29/2028.",
+            "type": "string"
           },
           "name": {
             "type": "string",
+            "minLength": 1,
             "description": "Name for the scheduler entry"
           },
           "on_event": {
             "type": "string",
             "description": "Script source to run on event (may contain spaces/semicolons)"
-          },
-          "interval": {
-            "description": "Run interval, e.g. '00:05:00' (0 = run once)",
-            "type": "string"
-          },
-          "start_time": {
-            "description": "Start time, e.g. '12:00:00' or 'startup'",
-            "type": "string"
-          },
-          "start_date": {
-            "description": "Start date, e.g. 'jan/01/2026'",
-            "type": "string"
           },
           "policy": {
             "description": "Permission policy list, e.g. 'read,write,test,policy'",
@@ -68017,7 +68037,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Modifies an existing scheduler entry (`/system scheduler set [find name=...]`) in place without deleting and recreating it. Targets the entry by its current `name`; supply `new_name` to rename it. Any combination of `on_event`, `interval`, `start_time`, `start_date`, `policy`, `comment`, or `disabled` can be updated. To inspect the current entry first use get_scheduler. To update a stored script in `/system script` use update_script.",
+      "description": "Modifies an existing scheduler entry (`/system scheduler set [find name=...]`) in place without deleting and recreating it. Targets the entry by its current `name`; supply `new_name` to rename it. Any combination of `on_event`, `days`, `interval`, `start_time`, `start_date`, `policy`, `comment`, or `disabled` can be updated. To inspect the current entry first use get_scheduler. To update a stored script in `/system script` use update_script.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -68025,14 +68045,29 @@
           "days": {
             "type": "string",
             "pattern": "^(?:never|always|(?:sun|mon|tue|wed|thu|fri|sat)(?:,(?:sun|mon|tue|wed|thu|fri|sat))*)$",
-            "description": "Weekdays such as mon,wed,fri, or always or never. Omit for continuous interval scheduling."
+            "description": "Weekdays such as mon,wed,fri, or always or never. Use intervals shorter than 1d when days is set. Omit for continuous scheduling."
+          },
+          "interval": {
+            "description": "Repeat interval in whole seconds, e.g. 5m. Zero runs once, or once each selected day.",
+            "type": "string",
+            "maxLength": 128
+          },
+          "start_time": {
+            "description": "Local wall-clock time in whole seconds, or startup. A nonzero interval delays the first startup run.",
+            "type": "string",
+            "maxLength": 128
+          },
+          "start_date": {
+            "description": "First run date as YYYY-MM-DD or mmm/DD/YYYY, e.g. 2028-02-29 or feb/29/2028.",
+            "type": "string"
           },
           "unset": {
-            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+            "description": "Unset days to resume continuous scheduling.",
+            "maxItems": 1,
             "type": "array",
             "items": {
               "type": "string",
-              "pattern": "^[a-z][a-z0-9_-]*$"
+              "const": "days"
             }
           },
           "name": {
@@ -68045,18 +68080,6 @@
           },
           "on_event": {
             "description": "Updated script source or script name to run on event",
-            "type": "string"
-          },
-          "interval": {
-            "description": "Updated run interval, e.g. '00:05:00' or '5s' (0 = run once)",
-            "type": "string"
-          },
-          "start_time": {
-            "description": "Updated start time, e.g. '12:00:00' or 'startup'",
-            "type": "string"
-          },
-          "start_date": {
-            "description": "Updated start date, e.g. 'jan/01/2026'",
             "type": "string"
           },
           "policy": {
