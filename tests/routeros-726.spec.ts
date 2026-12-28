@@ -1,7 +1,7 @@
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { z } from "zod";
 import { toJsonSchemaCompat } from "@modelcontextprotocol/sdk/server/zod-json-schema-compat.js";
-import { redact, redactAuditText } from "../src/observability/event";
+import { auditArguments, redact, redactAuditText } from "../src/observability/event";
 import type { ToolContext } from "../src/core/context";
 import {
   dedicatedOperations,
@@ -1296,6 +1296,88 @@ test("disk sharing uses its own tool, while disk secrets are set-only", async ()
     expect.objectContaining({ name: "slot", input_key: "new_slot" }),
   );
 });
+
+test.each([
+  ["/container/config", "password"],
+  ["/container/envs", "value"],
+  ["/interface/dot1x/client", "password"],
+  ["/interface/eoip", "ipsec-secret"],
+  ["/interface/gre", "ipsec-secret"],
+  ["/interface/ipip", "ipsec-secret"],
+  ["/interface/l2tp-server/server", "ipsec-secret"],
+  ["/interface/pppoe-client", "password"],
+  ["/interface/vrrp", "password"],
+  ["/interface/wifi", "aaa.password-format"],
+  ["/interface/wireguard/peers", "preshared-key private-key"],
+  ["/interface/wireguard", "private-key"],
+  ["/ip/hotspot/user", "otp-secret password"],
+  ["/ip/ipsec/identity", "key password remote-key secret"],
+  ["/ip/ipsec/peer", "ppk-secret"],
+  ["/mpls/ldp/neighbor", "tcp-md5-key"],
+  ["/ppp/secret", "password"],
+  ["/radius", "secret"],
+  ["/tool/e-mail", "password"],
+  ["/tool/sms", "secret sim-pin"],
+  ["/tr069-client", "connection-request-password password"],
+  ["/user-manager/user", "otp-secret password"],
+  ["/user", "password"],
+])(
+  "%s routes set-only inputs to the dedicated writer without exposing secrets",
+  async (menu, fields) => {
+    const spec = dedicatedEditFields[menu]!;
+    const selector = spec.selector;
+    const tool = dedicatedOperations.get(`${menu}/set`)!;
+    for (const field of fields.split(" ")) {
+      const info = JSON.parse(
+        z.string().parse(await run("describe_routeros_fields", { menu, operation: "set", field })),
+      );
+      const sensitive = !["key", "remote-key", "aaa.password-format"].includes(field);
+      expect(info.fields).toMatchObject([{ name: field, sensitive }]);
+      expect(await run("describe_routeros_fields", { menu, operation: "edit", field })).toMatch(
+        /^Error:/,
+      );
+      const key = info.fields[0].input_key;
+      const value =
+        field === "otp-secret"
+          ? "JBSWY3DPEHPK3PXP"
+          : field === "sim-pin"
+            ? "0197"
+            : field === "preshared-key" || field === "private-key"
+              ? "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+              : field === "aaa.password-format"
+                ? "MAC"
+                : "fixture-value";
+      const args = {
+        ...spec.fixed,
+        ...(selector ? { [selector]: selector === "name" ? "lab" : "*A" } : {}),
+        confirm: true,
+        reason: "test fixture",
+        ...(menu === "/ip/hotspot/user" ? { confirm_current_name: "lab" } : {}),
+        [key]: value,
+      };
+      command.mockClear().mockImplementation(async (cmd) => {
+        if (cmd.startsWith(":local ids [/container envs")) return "1\n*A";
+        if (cmd.includes("count-only")) return "1";
+        if (cmd.startsWith(":put [")) return "*A";
+        if (cmd.includes(" print")) return "*A name=lab disabled=yes";
+        return "";
+      });
+      const result = await run(tool, args);
+      expect(
+        command.mock.calls.some(
+          ([cmd]) =>
+            cmd.includes(" set ") &&
+            (cmd.includes(` ${field}=${value}`) || cmd.includes(` ${field}="${value}"`)),
+        ),
+        field,
+      ).toBe(true);
+      if (sensitive) {
+        expect(JSON.stringify(result)).not.toContain(value);
+        expect(JSON.stringify(auditArguments(tool, args, false))).not.toContain(value);
+      }
+    }
+  },
+);
 
 test("dedicated set discovery agrees with audited selectors and tool schemas", async () => {
   for (const [menu, spec] of Object.entries(dedicatedEditFields)) {

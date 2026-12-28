@@ -3239,8 +3239,12 @@ export const routerConfigTools: ToolModule = [
               name === "pin" ||
               name === "tcp-md5-key" ||
               name === "encryption-key" ||
+              name === "sim-pin" ||
+              name === "preshared-key" ||
+              (a.menu === "/container/envs" && name === "value") ||
               name === "on-event" ||
               (name !== "token-refresh-handicap" &&
+                name !== "aaa.password-format" &&
                 /password|secret|passphrase|private-key|token|key-material|will-message/i.test(
                   name,
                 )),

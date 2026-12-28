@@ -1864,7 +1864,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
       "check-certificate comment cpu-list dns domain-name envlists healthcheck-interval healthcheck-retries healthcheck-start-interval healthcheck-start-period healthcheck-timeout hostname hosts ignore-remote-image-change interface labels layer-dir logging memory-high memory-max mount mountlists name restart-interval restart-max-count restart-policy root-dir shm-size start-on-boot stop-on-unhealthy stop-signal stop-time swap-max tmpfs user workdir",
   },
   "/container/envs": {
-    setOnly: "disabled",
+    setOnly: "disabled value",
     selector: "id",
     aliases: { key: "new_key", list: "new_list" },
     values: "comment key list",
@@ -1896,13 +1896,13 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
       "allow-lan client-allowed-address client-dns comment expires file-access file-access-path name",
   },
   "/ip/hotspot/user": {
-    setOnly: "disabled",
+    setOnly: "disabled otp-secret password",
     selector: "id",
     values:
       "address comment email limit-bytes-in limit-bytes-out limit-bytes-total limit-uptime mac-address name profile routes server",
   },
   "/ip/ipsec/identity": {
-    setOnly: "disabled",
+    setOnly: "disabled key password remote-key secret",
     selector: "id",
     values:
       "auth-method certificate comment eap-methods generate-policy match-by mode-config my-id notrack-chain peer policy-template-group remote-certificate remote-id username",
@@ -1953,7 +1953,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
     values: `${dedicatedUnset["/interface/bridge/nat"]} action chain comment jump-target log log-prefix new-packet-mark new-priority passthrough to-arp-reply-mac-address to-dst-mac-address to-src-mac-address`,
   },
   "/interface/dot1x/client": {
-    setOnly: "disabled",
+    setOnly: "disabled password",
     selector: "client_id",
     values: "anon-identity certificate check-certificate comment eap-methods identity interface",
     aliases: { "anon-identity": "anonymous_identity" },
@@ -1964,7 +1964,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
     values: `${dedicatedUnset["/interface/dot1x/server"]} accounting auth-timeout auth-types comment interface interim-update mac-auth-mode radius-mac-format retrans-timeout`,
   },
   "/interface/eoip": {
-    setOnly: "disabled",
+    setOnly: "disabled ipsec-secret",
     selector: "name",
     values:
       "allow-fast-path arp arp-accept arp-timeout clamp-tcp-mss comment dont-fragment dscp keepalive local-address loop-protect loop-protect-disable-time loop-protect-send-interval mac-address mtu name remote-address tunnel-id",
@@ -1975,13 +1975,13 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
     values: `${dedicatedUnset["/interface/ethernet/switch/rule"]} comment switch`,
   },
   "/interface/gre": {
-    setOnly: "disabled",
+    setOnly: "disabled ipsec-secret",
     selector: "name",
     values:
       "allow-fast-path clamp-tcp-mss comment dont-fragment dscp keepalive local-address mtu name remote-address",
   },
   "/interface/ipip": {
-    setOnly: "disabled",
+    setOnly: "disabled ipsec-secret",
     selector: "name",
     values:
       "allow-fast-path clamp-tcp-mss comment dont-fragment dscp keepalive local-address mtu name remote-address",
@@ -2005,7 +2005,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
       "name auth certificate cipher comment default-profile enable-tun-ipv6 ipv6-prefix-len keepalive-timeout mac-address max-mtu mode netmask port protocol push-routes push-routes-ipv6 redirect-gateway reneg-sec require-client-certificate tls-version tun-server-ipv6 user-auth-method vrf",
   },
   "/interface/pppoe-client": {
-    setOnly: "disabled",
+    setOnly: "disabled password",
     selector: "name",
     values:
       "ac-name add-default-route allow comment default-route-distance dial-on-demand host-uniq interface keepalive-timeout max-mru max-mtu mrru name profile service-name use-peer-dns user",
@@ -2024,7 +2024,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
       "arp arp-accept arp-timeout comment forced-mac-address interface loop-protect loop-protect-disable-time loop-protect-send-interval mtu mvrp name use-service-tag vlan-id",
   },
   "/interface/vrrp": {
-    setOnly: "disabled",
+    setOnly: "disabled password",
     selector: "name",
     values:
       "group-master arp arp-timeout authentication comment connection-tracking-mode connection-tracking-port group-authority interface interval name preemption-mode priority remote-address sync-connection-tracking v3-checksum-as-v2 v3-protocol version vrid",
@@ -2035,19 +2035,19 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
     values: `${dedicatedUnset["/interface/vxlan"]} allow-fast-path arp arp-accept arp-timeout bridge-pvid checksum comment dont-fragment hw learning loop-protect loop-protect-disable-time loop-protect-send-interval mac-address max-fdb-size mtu name port rem-csum ttl vni vtep-vrf vteps-ip-version`,
   },
   "/interface/wifi": {
-    setOnly: "disabled",
+    setOnly: "disabled aaa.password-format",
     selector: "name",
     values: `${dedicatedUnset["/interface/wifi"]} arp-timeout comment configuration.manager mac-address name security.multi-passphrase-group`,
     fixed: { driver: "wifi" },
     aliases: wifiInputNames,
   },
   "/interface/wireguard": {
-    setOnly: "disabled",
+    setOnly: "disabled private-key",
     selector: "name",
     values: "comment listen-port mtu name vrf",
   },
   "/interface/wireguard/peers": {
-    setOnly: "disabled",
+    setOnly: "disabled preshared-key private-key",
     selector: "peer_id",
     values: `${dedicatedUnset["/interface/wireguard/peers"]} allowed-address client-endpoint client-keepalive client-mtu comment endpoint-address endpoint-port interface name persistent-keepalive public-key responder`,
   },
@@ -2103,7 +2103,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
     values: `${dedicatedUnset["/ip/firewall/raw"]} action address-list address-list-timeout chain comment jump-target log log-prefix`,
   },
   "/ip/ipsec/peer": {
-    setOnly: "disabled",
+    setOnly: "disabled ppk-secret",
     selector: "name",
     values:
       "address comment exchange-mode local-address name passive port profile send-initial-contact",
@@ -2157,7 +2157,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
     values: `${dedicatedUnset["/ppp/profile"]} address-list bridge-learning change-tcp-mss comment dhcpv6-pd-pool name only-one remote-ipv6-prefix-pool use-compression use-encryption use-ipv6 use-mpls use-upnp`,
   },
   "/ppp/secret": {
-    setOnly: "disabled",
+    setOnly: "disabled password",
     selector: "name",
     values: `${dedicatedUnset["/ppp/secret"]} caller-id comment ipv6-routes limit-bytes-in limit-bytes-out name profile routes service`,
   },
@@ -2173,7 +2173,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
       "bucket-size burst-limit burst-threshold burst-time comment limit-at max-limit name packet-mark parent priority queue",
   },
   "/radius": {
-    setOnly: "disabled",
+    setOnly: "disabled secret",
     selector: "radius_id",
     values:
       "accounting-backup accounting-port address authentication-port called-id certificate comment domain protocol radsec-timeout realm require-message-auth service src-address timeout",
@@ -2235,12 +2235,12 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
     values: "name comment interface threshold traffic trigger",
   },
   "/user": {
-    setOnly: "disabled",
+    setOnly: "disabled password",
     selector: "name",
     values: "address comment group inactivity-policy inactivity-timeout name",
   },
   "/user-manager/user": {
-    setOnly: "disabled",
+    setOnly: "disabled otp-secret password",
     selector: "name",
     values: "attributes caller-id comment group name shared-users",
   },
@@ -2312,7 +2312,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
     fixed: { action: "set", direction: "local" },
   },
   "/mpls/ldp/neighbor": {
-    setOnly: "disabled",
+    setOnly: "disabled tcp-md5-key",
     unset: "send-targeted",
     values: "comment send-targeted transport",
     selector: "id",
@@ -2350,6 +2350,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
     fixed: { action: "set" },
   },
   "/container/config": {
+    setOnly: "password",
     values: "layer-dir memory-high memory-max registry-url swap-max tmpdir username",
   },
   "/dude": { values: "data-directory enabled" },
@@ -2358,6 +2359,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
       "detect-interface-list internet-interface-list lan-interface-list request-interval wan-interface-list",
   },
   "/interface/l2tp-server/server": {
+    setOnly: "ipsec-secret",
     values:
       "accept-proto-version accept-pseudowire-type allow-fast-path authentication caller-id-type default-profile enabled keepalive-timeout l2tpv3-circuit-id l2tpv3-cookie-length l2tpv3-digest-hash l2tpv3-ether-interface-list max-mru max-mtu max-sessions mrru one-session-per-host use-ipsec",
   },
@@ -2431,16 +2433,21 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
     values:
       "allocate-udp-ports-from allowed-addresses4 allowed-addresses6 authenticate enabled max-sessions",
   },
-  "/tool/e-mail": { values: "certificate-verification from port server tls tls-version user vrf" },
+  "/tool/e-mail": {
+    setOnly: "password",
+    values: "certificate-verification from port server tls tls-version user vrf",
+  },
   "/tool/mac-server": { values: "allowed-interface-list" },
   "/tool/mac-server/mac-winbox": { values: "allowed-interface-list" },
   "/tool/mac-server/ping": { values: "enabled" },
   "/tool/romon": { setOnly: "secrets", values: "enabled id" },
   "/tool/sms": {
+    setOnly: "secret sim-pin",
     values:
       "allowed-number channel polling port receive-enabled remove-sent-sms-after-send sms-storage",
   },
   "/tr069-client": {
+    setOnly: "connection-request-password password",
     values:
       "acs-url check-certificate client-certificate connection-request-port connection-request-username enabled periodic-inform-enabled periodic-inform-interval provisioning-code username vrf",
   },
