@@ -1121,6 +1121,91 @@ test("SNMP copies verify the source and stage private read-only access for one n
   expect(command.mock.calls[3]?.[0]).toContain("read-access=yes and write-access=no and .id=*B");
 });
 
+test("sync edits normalize peers, exclude the selected row and keep credentials out of verification", async () => {
+  const menu = "/file/sync",
+    input = {
+      menu,
+      id: "*A",
+      confirm_target: `${menu} *A`,
+      sync_password: "fixture-secret",
+      properties: {
+        mode: "download",
+        "remote-address": "192.0.2.1, 2001:0db8::1",
+        "local-path": "disk1/data/",
+        "remote-path": "archive/data/",
+        user: "lab",
+      },
+    };
+  const info = JSON.parse(
+    (await run("describe_routeros_fields", {
+      menu,
+      operation: "set",
+      field: "password",
+    })) as string,
+  );
+  expect(info.fields).toMatchObject([{ sensitive: true, input_key: "sync_password" }]);
+  const edit = () => run("edit_routeros_item", input);
+  command.mockResolvedValueOnce("0");
+  expect(await edit()).toContain("disabled file sync");
+  command.mockClear().mockResolvedValueOnce("1").mockResolvedValueOnce("1");
+  expect(await edit()).toContain("Duplicate");
+  expect(command).toHaveBeenCalledTimes(2);
+  for (const count of ["1", "0"]) {
+    command
+      .mockClear()
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(count);
+    expect(await edit()).toContain(count === "1" ? "verified" : "unconfirmed");
+    const calls = command.mock.calls.map(([c]) => c);
+    expect(calls[0]).toBe("/file sync print count-only where .id=*A and disabled=yes");
+    expect(calls[1]).toContain('local-path=disk1/data/ and .id!="*A"');
+    expect(calls[2]).toContain("set numbers=*A password=fixture-secret");
+    expect(calls[2]).toContain("remote-address=192.0.2.1,2001:db8::1");
+    expect(calls[3]).toContain(calls[0]);
+    expect(calls[3]).toContain("remote-path=archive/data/ and user=lab");
+    expect(calls[3]).not.toContain("password");
+  }
+  expect(JSON.stringify(auditArguments("edit_routeros_item", input, false))).not.toContain(
+    "fixture-secret",
+  );
+  command.mockResolvedValueOnce("1").mockRejectedValueOnce(new Error("fixture-secret"));
+  expect(await run("edit_routeros_item", { ...input, properties: undefined })).toContain(
+    "unconfirmed",
+  );
+});
+
+test("sync edits reject unsafe paths, activation and credential reuse before device I/O", async () => {
+  const menu = "/file/sync",
+    args = { menu, id: "*B", confirm_target: `${menu} *B` };
+  for (const properties of [{ "remote-address": "192.0.2.2" }, { user: "other" }]) {
+    expect(await run("edit_routeros_item", { ...args, properties })).toContain("sync_password");
+  }
+  for (const properties of [
+    { disabled: false },
+    { password: "bad" },
+    { "local-path": "../unsafe" },
+    { "remote-path": "auto.rsc" },
+    { "local-path": "update.npk" },
+    { "remote-address": "224.0.0.1" },
+    { "remote-address": "2001:db8::2,2001:0db8::2" },
+    { user: "invalid name" },
+  ]) {
+    expect(
+      await run("edit_routeros_item", { ...args, properties, sync_password: "fixture-secret" }),
+    ).toMatch(/^Error:/);
+  }
+  expect(
+    await run("edit_routeros_item", {
+      menu: "/ip/pool",
+      id: "*B",
+      confirm_target: "/ip/pool *B",
+      sync_password: "fixture-secret",
+    }),
+  ).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+});
 test("sync copies require an existing source and verify the replacement destination without inheriting upload mode", async () => {
   const menu = "/file/sync";
   const request = {

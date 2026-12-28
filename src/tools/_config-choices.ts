@@ -155,8 +155,10 @@ const wifiInterworking = {
   "interworking.wan-status": wanStatus,
 };
 
+export const syncModes = ["download", "upload"] as const;
 export const configChoices: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> =
   {
+    "/file/sync": { mode: syncModes },
     "/caps-man/aaa": {
       "called-format": calledFormat,
       "mac-mode": ["as-username", "as-username-and-password"],

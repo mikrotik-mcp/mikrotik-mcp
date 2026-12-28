@@ -3,6 +3,12 @@
   "title": "edit_routeros_item",
   "type": "object",
   "properties": {
+    "sync_password": {
+      "description": "Replacement password for a disabled /file/sync rule. Required when setting remote-address or user. Use a trusted client and transport.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
     "scep_challenge_password": {
       "description": "One-time registration authority challenge. Use a disabled row. For add, supply a template, server-url, name and disabled=true.",
       "type": "string",

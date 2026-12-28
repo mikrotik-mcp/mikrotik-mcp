@@ -11737,11 +11737,17 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Edit only selected properties of one row in a supported menu. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys and Wi-Fi multi-passphrases. For Wi-Fi rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept. Never include a credential in properties or the reason.",
+      "description": "Edit only selected properties of one row in a supported menu. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys and Wi-Fi multi-passphrases. For Wi-Fi rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "sync_password": {
+            "description": "Replacement password for a disabled /file/sync rule. Required when setting remote-address or user. Use a trusted client and transport.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
           "scep_challenge_password": {
             "description": "One-time registration authority challenge. Use a disabled row. For add, supply a template, server-url, name and disabled=true.",
             "type": "string",

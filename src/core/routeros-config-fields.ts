@@ -342,7 +342,7 @@ export const rowSetFields: FieldMap = {
     switches: "auto-update disabled network-outgoing-access use-https",
   },
   "/file/sync": {
-    values: "comment",
+    values: "comment local-path mode remote-address remote-path user",
     switches: "disabled",
   },
   "/port/remote-access": {
@@ -2999,6 +2999,7 @@ export const editableCredentials: Readonly<Record<string, Record<string, string>
     passphrase: "wifi_passphrase",
     "eap-password": "wifi_eap_password",
   },
+  "/file/sync": { password: "sync_password" },
   "/interface/wifi/access-list": { passphrase: "wifi_passphrase" },
   ...Object.fromEntries(
     Array.from(stagedCredentials, ([menu, { field }]) => [menu, { [field]: "secret" }]),

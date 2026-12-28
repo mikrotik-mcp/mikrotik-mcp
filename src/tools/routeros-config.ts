@@ -59,7 +59,7 @@ import {
   isRouterOS7253,
 } from "../core/routeros-v6";
 import { mac, wifiVersionError, wifiCredentials, appendWifiCredentials } from "./_wifi-options";
-import { configChoices } from "./_config-choices";
+import { configChoices, syncModes } from "./_config-choices";
 import { listLifetimeError } from "./_address-list";
 import { addSelectors, addVerifiedRow, executeRuleCreate, placement } from "./_create-rule";
 import { Cmd, quoted, looksLikeError } from "../core/routeros";
@@ -693,7 +693,13 @@ const rowCredentials = {
       "LoRa LNS or CUPS server key. Use ssl=true and import the trusted root certificate first.",
     ),
 };
+const syncPassword = z.string().min(1).max(256);
 const rowInput = {
+  sync_password: syncPassword
+    .optional()
+    .describe(
+      "Replacement password for a disabled /file/sync rule. Required when setting remote-address or user. Use a trusted client and transport.",
+    ),
   ...rowCredentials,
   ...wifiCredentials,
   secret: z
@@ -1090,6 +1096,61 @@ const syncPath = z
     return dataPath.safeParse(path).success && !reservedFile.test(path);
   }, "Use a relative data file or directory path. Packages and automatic scripts are excluded.")
   .describe("Relative file or folder, e.g. disk1/reports/ or disk1/stats.txt.");
+const syncPeers = z.array(serviceHost).min(1).max(32);
+const syncMode = z.enum(syncModes);
+function normalizePeers(peers: string[]) {
+  const addresses = peers.map((address) => ipaddr.parse(address).toString());
+  return new Set(addresses).size === addresses.length ? addresses.join(",") : undefined;
+}
+function prepareSyncChanges(changes: NonNullable<z.infer<typeof properties>>, password?: string) {
+  if (changes.disabled === false)
+    return "Error: Activate separately after reviewing the disabled rule.";
+  if ((changes["remote-address"] !== undefined || changes.user !== undefined) && !password)
+    return "Error: Supply sync_password when setting remote-address or user.";
+  if (changes.user !== undefined && !serviceLabel.safeParse(changes.user).success)
+    return "Error: Invalid file sync user.";
+  for (const key of ["local-path", "remote-path"]) {
+    if (changes[key] !== undefined && !syncPath.safeParse(changes[key]).success)
+      return "Error: Use a relative data file or folder path.";
+  }
+  const addresses = changes["remote-address"];
+  if (addresses !== undefined) {
+    const peers = syncPeers.safeParse(
+      typeof addresses === "string" ? addresses.split(",").map((a) => a.trim()) : addresses,
+    );
+    if (!peers.success) return "Error: Supply 1 to 32 comma-separated unicast addresses.";
+    const normalized = normalizePeers(peers.data);
+    if (!normalized) return "Error: Supply distinct file sync peers.";
+    changes["remote-address"] = normalized;
+  }
+}
+async function writeSyncRule(
+  id: string,
+  cmd: Cmd,
+  changes: NonNullable<z.infer<typeof properties>>,
+  ctx: ToolContext,
+) {
+  const check = new Cmd("/file sync print count-only where").set(".id", id).raw("and disabled=yes");
+  if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+    return "Error: Edit only a disabled file sync rule.";
+  if (typeof changes["local-path"] === "string") {
+    const duplicate = new Cmd("/file sync print count-only where")
+      .set("local-path", changes["local-path"])
+      .raw(`and .id!=${quoted(id)}`);
+    if ((await executeMikrotikCommand(duplicate.build(), ctx)).trim() !== "0")
+      return "Error: Duplicate or inaccessible local sync path.";
+  }
+  try {
+    if (looksLikeError(await executeMikrotikCommand(cmd.build(), ctx)))
+      return "Error: RouterOS rejected the file sync edit.";
+    matchSettings(check, changes);
+    if ((await executeMikrotikCommand(check.build(), ctx)).trim() === "1")
+      return "Edit accepted. Disabled file sync settings verified. Review both paths before enabling.";
+  } catch {
+    // A transport error may contain the password. Never replay the write.
+  }
+  return "Error: File sync change unconfirmed. Verify state before retrying.";
+}
 const appRequest = z.discriminatedUnion("action", [
   z.strictObject({
     action: z.literal("setup"),
@@ -1141,13 +1202,12 @@ const stageServiceInput = {
       copy_from: addSelectors.copy_from.describe(
         "Copy settings from this stable .id. Supply a new local path, remote path, peers and replacement credentials. Starts disabled. Omitted mode selects download.",
       ),
-      address: z.union([serviceHost, z.array(serviceHost).min(1).max(32)]),
-      mode: z
-        .enum(["download", "upload"])
+      address: z.union([serviceHost, syncPeers]),
+      mode: syncMode
         .optional()
         .describe("Default download. Upload sends local data to the named peers if enabled later."),
       user: serviceLabel,
-      password: z.string().min(1).max(256),
+      password: syncPassword,
       local: syncPath,
       remote: syncPath,
       comment: z.string().max(512).optional(),
@@ -1434,7 +1494,7 @@ export const routerConfigTools: ToolModule = [
     title: "Edit one existing RouterOS configuration row",
     annotations: DANGEROUS,
     description:
-      "Edit only selected properties of one row in a supported menu. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys and Wi-Fi multi-passphrases. For Wi-Fi rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept. Never include a credential in properties or the reason.",
+      "Edit only selected properties of one row in a supported menu. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys and Wi-Fi multi-passphrases. For Wi-Fi rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason.",
     inputSchema: rowInput,
     async handler(input, ctx) {
       const {
@@ -1446,16 +1506,24 @@ export const routerConfigTools: ToolModule = [
         scep_challenge_password,
         lora_auth_key,
         secret,
+        sync_password,
         wifi_passphrase,
         wifi_eap_password,
       } = z.object(rowInput).parse(input);
       const staged = stagedCredentials.get(menu);
       const wifi = !!(wifi_passphrase || wifi_eap_password);
-      const rotating = !!(scep_challenge_password || lora_auth_key || secret || wifi);
+      const rotating = !!(
+        scep_challenge_password ||
+        lora_auth_key ||
+        secret ||
+        wifi ||
+        sync_password
+      );
       if (
         (scep_challenge_password && menu !== "/certificate/scep-server/ra") ||
         (lora_auth_key && menu !== "/iot/lora/servers") ||
         (secret && !staged) ||
+        (sync_password && menu !== "/file/sync") ||
         (wifi && !editableCredentials[menu]) ||
         (rotating && unset)
       )
@@ -1516,6 +1584,14 @@ export const routerConfigTools: ToolModule = [
         );
         if (problem) return problem;
       }
+      const syncChange =
+        menu === "/file/sync" &&
+        (!!sync_password || Object.keys(changes).some((k) => k !== "comment" && k !== "disabled"));
+      if (syncChange) {
+        const error = prepareSyncChanges(changes, sync_password);
+        if (error) return error;
+        if (sync_password) cmd.set("password", sync_password);
+      }
       if (staged && secret) {
         if (changes.disabled === false)
           return "Error: Keep the record disabled during credential rotation.";
@@ -1538,6 +1614,7 @@ export const routerConfigTools: ToolModule = [
           ? undefined
           : await applyFields(ctx, menu, cmd, spec, changes, unset, id);
       if (problem) return problem;
+      if (syncChange) return writeSyncRule(id, cmd, changes, ctx);
       if (menu === "/system/logging/action") {
         const versionError = await loggingVersionError(ctx, { target: changes.target });
         if (versionError) return versionError;
@@ -2400,13 +2477,9 @@ export const routerConfigTools: ToolModule = [
       try {
         switch (r.menu) {
           case "/file/sync": {
-            const peers = (Array.isArray(r.address) ? r.address : [r.address]).map((addr) =>
-              ipaddr.parse(addr).toString(),
-            );
-            if (new Set(peers).size !== peers.length)
-              return "Error: Supply distinct file sync peers.";
-            const mode = r.mode ?? "download",
-              addresses = peers.join(",");
+            const addresses = normalizePeers(Array.isArray(r.address) ? r.address : [r.address]);
+            if (!addresses) return "Error: Supply distinct file sync peers.";
+            const mode = r.mode ?? "download";
             if (r.copy_from) {
               if (!(await exists(menu, r.copy_from, ctx)))
                 return "Error: File sync source missing. Refresh the table.";
@@ -2878,23 +2951,28 @@ export const routerConfigTools: ToolModule = [
             name,
             input_key: inputKey,
             input_hint:
-              a.menu === "/system/health/settings" && name === "cpu-overtemp-check"
-                ? "Supply true to enable monitoring. This tool cannot disable overtemperature protection."
-                : inputKey === "type" && name === "blackhole"
-                  ? "Use type=blackhole to discard traffic or type=unicast for next-hop routing."
-                  : a.menu === "/ip/dhcp-server/lease" && inputKey === "new_server"
-                    ? "Supply the current server and id. Set new_server to the replacement server or all."
-                    : a.menu === "/port/remote-access" && nested
-                      ? name === "remote-addresses"
-                        ? "Supply request.remote_port only for tcp-client, where it is required."
-                        : name === "ip-port"
-                          ? "Supply request.ip_port or its legacy alias request.tcp_port."
-                          : undefined
-                      : undefined,
+              a.menu === "/file/sync" && name === "remote-address" && !nested
+                ? "Supply 1 to 32 comma-separated unicast IP addresses and a new sync_password. Keep this rule disabled."
+                : a.menu === "/system/health/settings" && name === "cpu-overtemp-check"
+                  ? "Supply true to enable monitoring. This tool cannot disable overtemperature protection."
+                  : inputKey === "type" && name === "blackhole"
+                    ? "Use type=blackhole to discard traffic or type=unicast for next-hop routing."
+                    : a.menu === "/ip/dhcp-server/lease" && inputKey === "new_server"
+                      ? "Supply the current server and id. Set new_server to the replacement server or all."
+                      : a.menu === "/port/remote-access" && nested
+                        ? name === "remote-addresses"
+                          ? "Supply request.remote_port only for tcp-client, where it is required."
+                          : name === "ip-port"
+                            ? "Supply request.ip_port or its legacy alias request.tcp_port."
+                            : undefined
+                        : undefined,
             fixed_arguments: fileEdit ? fileAction(name) : undefined,
             input_schema: inputSchema,
             type:
-              credential || name === "copy-from" || name === "place-before"
+              credential ||
+              name === "copy-from" ||
+              name === "place-before" ||
+              (a.menu === "/file/sync" && !nested && name !== "disabled")
                 ? "string"
                 : tool
                   ? inputSchema?.type
