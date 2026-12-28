@@ -781,10 +781,10 @@ const deviceTools: ToolModule = [
       "List environment .ids, list names and keys WITHOUT retrieving values. Treat every value as potentially secret. Shared lists may have multiple container consumers.",
     inputSchema: { list_filter: z.string().optional().describe("Exact list name") },
     async handler(a, ctx) {
-      const field = await envGroupField(ctx.device);
+      const { field, supportsDisabled } = await envDialect(ctx.device);
       const cmd = new Cmd("/container envs print")
         .raw("detail show-ids")
-        .set("proplist", field === "name" ? "name,key" : "list,key,disabled");
+        .set("proplist", supportsDisabled ? "list,key,disabled" : `${field},key`);
       if (a.list_filter !== undefined) cmd.raw("where").set(field, a.list_filter);
       return `CONTAINER ENV METADATA (values omitted):\n\n${redactContainerText(await containerRead(cmd.build(), ctx))}`;
     },
@@ -800,10 +800,12 @@ const deviceTools: ToolModule = [
       key: textValue,
       value: z.string(),
       comment: z.string().optional().describe("Public comment. Do not include the value."),
-      disabled: z.boolean().optional(),
+      disabled: z.boolean().optional().describe("RouterOS 7.21 or later."),
     },
     async handler(a, ctx) {
-      const field = await envGroupField(ctx.device);
+      const { field, supportsDisabled } = await envDialect(ctx.device);
+      if (a.disabled !== undefined && !supportsDisabled)
+        return "Error: Container environment disabled requires RouterOS 7.21 or later.";
       const count = await containerRead(
         new Cmd("/container envs print count-only where")
           .set(field, a.list)
@@ -823,13 +825,12 @@ const deviceTools: ToolModule = [
           .build(),
         ctx,
       );
-      const countAfter = await containerReadBack(
-        new Cmd("/container envs print count-only where")
-          .set(field, a.list)
-          .set("key", a.key)
-          .build(),
-        ctx,
-      );
+      const check = new Cmd("/container envs print count-only where")
+        .set(field, a.list)
+        .raw("and")
+        .set("key", a.key);
+      if (a.disabled !== undefined) check.raw("and").bool("disabled", a.disabled);
+      const countAfter = await containerReadBack(check.build(), ctx);
       return countAfter.trim() === "1"
         ? "Env entry creation verified; value omitted."
         : "Env add accepted; read-back UNVERIFIED. Inspect before retrying.";
@@ -848,13 +849,15 @@ const deviceTools: ToolModule = [
       new_list: textValue.optional(),
       new_key: textValue.optional(),
       value: z.string().optional(),
-      disabled: z.boolean().optional(),
+      disabled: z.boolean().optional().describe("RouterOS 7.21 or later."),
       comment: z.string().optional(),
       unset: z.array(z.literal("comment")).max(1).optional(),
       confirm: z.boolean(),
     },
     async handler(a, ctx) {
-      const field = await envGroupField(ctx.device);
+      const { field, supportsDisabled } = await envDialect(ctx.device);
+      if (a.disabled !== undefined && !supportsDisabled)
+        return "Error: Container environment disabled requires RouterOS 7.21 or later.";
       if (!a.confirm) return "Error: Confirm the change to the shared environment.";
       if (a.id ? a.list !== undefined || a.key !== undefined : !a.list || !a.key)
         return "Error: Select one ID or one list and key.";
@@ -908,7 +911,7 @@ const deviceTools: ToolModule = [
       "Remove one env entry by stable id OR exact list+key. Reject duplicates/unreadable selection. Review containers consuming this list first; no implicit restart.",
     inputSchema: { id: IDENTITY.id, list: textValue.optional(), key: textValue.optional() },
     async handler(a, ctx) {
-      const field = await envGroupField(ctx.device);
+      const { field } = await envDialect(ctx.device);
       if (a.id ? a.list !== undefined || a.key !== undefined : !a.list || !a.key)
         throw new Error("Provide id OR both list and key.");
       const id = await resolveContainerItem(
@@ -1078,8 +1081,9 @@ export const containerTools: ToolModule = [
   ),
 ];
 
-// RouterOS 7.17 groups environment variables by name and has no disabled flag.
-async function envGroupField(device?: string) {
+// Grouping changed in 7.20, one release before env entries gained a disabled flag.
+async function envDialect(device?: string) {
   const version = await routerOSVersion(device);
-  return version?.major === 7 && version.minor <= 17 ? "name" : "list";
+  const minor = version?.major === 7 ? version.minor : Infinity;
+  return { field: minor < 20 ? "name" : "list", supportsDisabled: minor >= 21 };
 }

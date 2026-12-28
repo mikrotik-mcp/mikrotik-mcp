@@ -379,7 +379,7 @@ Add a sensitive value to a named env list. Current CLI groups by list; check tar
 | `key`      | Yes      | `{"type":"string","minLength":1}`                             |
 | `value`    | Yes      | `{"type":"string"}`                                           |
 | `comment`  | No       | Public comment. Do not include the value. `{"type":"string"}` |
-| `disabled` | No       | `{"type":"boolean"}`                                          |
+| `disabled` | No       | RouterOS 7.21 or later. `{"type":"boolean"}`                  |
 
 ## update_container_env
 
@@ -395,7 +395,7 @@ Edit one environment variable selected by stable ID or unique list and key. Trea
 | `new_list` | No       | `{"type":"string","minLength":1}`                                                                     |
 | `new_key`  | No       | `{"type":"string","minLength":1}`                                                                     |
 | `value`    | No       | `{"type":"string"}`                                                                                   |
-| `disabled` | No       | `{"type":"boolean"}`                                                                                  |
+| `disabled` | No       | RouterOS 7.21 or later. `{"type":"boolean"}`                                                          |
 | `comment`  | No       | `{"type":"string"}`                                                                                   |
 | `unset`    | No       | `{"maxItems":1,"type":"array","items":{"type":"string","const":"comment"}}`                           |
 | `confirm`  | Yes      | `{"type":"boolean"}`                                                                                  |

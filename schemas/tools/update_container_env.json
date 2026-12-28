@@ -28,6 +28,7 @@
       "type": "string"
     },
     "disabled": {
+      "description": "RouterOS 7.21 or later.",
       "type": "boolean"
     },
     "comment": {

@@ -70,7 +70,11 @@ const serviceSchema = z
 export type StackService = z.infer<typeof serviceSchema>;
 
 /** The commands for one service. `legacy` uses the setting names of older RouterOS. */
-export function serviceCommands(service: StackService, legacy: boolean): string[] {
+export function serviceCommands(
+  service: StackService,
+  legacy: boolean,
+  legacyMounts = legacy,
+): string[] {
   const commands = [
     new Cmd("/interface veth add")
       .set("name", service.veth.name)
@@ -99,7 +103,7 @@ export function serviceCommands(service: StackService, legacy: boolean): string[
     commands.push(
       // Newer RouterOS groups mounts in a list named after the service; older names each mount.
       new Cmd("/container mounts add")
-        .set(legacy ? "name" : "list", legacy ? mount.name : service.name)
+        .set(legacyMounts ? "name" : "list", legacyMounts ? mount.name : service.name)
         .set("src", mount.src)
         .set("dst", mount.dst)
         .build(),
@@ -112,8 +116,8 @@ export function serviceCommands(service: StackService, legacy: boolean): string[
   if (Object.keys(service.env).length > 0) add.set(legacy ? "envlist" : "envlists", service.name);
   if (service.mounts.length > 0)
     add.set(
-      legacy ? "mounts" : "mountlists",
-      legacy ? service.mounts.map((m) => m.name).join(",") : service.name,
+      legacyMounts ? "mounts" : "mountlists",
+      legacyMounts ? service.mounts.map((m) => m.name).join(",") : service.name,
     );
   add.opt("root-dir", service.root_dir).opt("cmd", service.cmd);
   commands.push(
@@ -644,7 +648,7 @@ export const containerStackTools: ToolModule = [
       "DEFAULTS TO A DRY RUN (`apply=false`) that returns every command, with env values hidden. " +
       "Before it writes anything, every command is parsed on the router; if one is not valid for " +
       "that RouterOS version, nothing is written. It picks the setting names the router knows " +
-      "(`envlists`/`mountlists`, or the older `envlist`/`mounts`). A service whose container name " +
+      "(`envlists`/`mountlists`, 7.20 `envlists`/`mounts`, or older `envlist`/`mounts`). A service whose container name " +
       "already exists is skipped, so the tool can be run again after a failure. It does NOT start " +
       "the containers: the image is pulled in the background, so wait until `get_container` shows " +
       "`stopped`, then `start_container`. The router must have the container package and " +
@@ -676,11 +680,18 @@ export const containerStackTools: ToolModule = [
         "/container add name=x remote-image=x interface=x envlists=x mountlists=x",
         ctx,
       );
-      const legacy = probe !== null && probe !== undefined;
+      // RouterOS 7.20 accepts envlists but still uses named mounts.
+      const legacyMounts = !!probe;
+      const legacy =
+        legacyMounts &&
+        (await checkSyntax(
+          "/container add name=x remote-image=x interface=x envlists=x mounts=x",
+          ctx,
+        )) !== null;
       const plan = todo.map((service) => ({
         service,
         // A veth that is already there is used, not created again.
-        commands: serviceCommands(service, legacy).filter(
+        commands: serviceCommands(service, legacy, legacyMounts).filter(
           (command) =>
             !veths.has(service.veth.name) ||
             !(

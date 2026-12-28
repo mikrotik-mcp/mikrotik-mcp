@@ -350,6 +350,39 @@ test.each([
   expect(command.mock.calls[1][0]).toContain("place-before=*A]");
 });
 
+test.each([
+  [18, "name"],
+  [19, "name"],
+  [20, "list"],
+  [21, "list"],
+] as const)("container env settings follow RouterOS 7.%s", async (minor, field) => {
+  ros.minor = minor;
+  const input = { list: "lab", key: "LANG", value: "test" };
+  if (minor < 21) {
+    expect(await run("add_container_env", { ...input, disabled: false })).toContain("7.21");
+    expect(
+      await run("update_container_env", { ...input, confirm: true, disabled: true }),
+    ).toContain("7.21");
+    expect(command).not.toHaveBeenCalled();
+  }
+  command
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1");
+  await run("list_container_envs", { list_filter: "lab" });
+  expect(command.mock.calls[0]?.[0]).toContain(
+    `proplist=${field},key${minor >= 21 ? ",disabled" : ""} where ${field}=lab`,
+  );
+  await run("add_container_env", { ...input, disabled: minor >= 21 ? true : undefined });
+  expect(command.mock.calls[2]?.[0]).toBe(
+    `/container envs add ${field}=lab key=LANG value=test${minor >= 21 ? " disabled=yes" : ""}`,
+  );
+  expect(command.mock.calls[3]?.[0]).toContain(
+    `${field}=lab and key=LANG${minor >= 21 ? " and disabled=yes" : ""}`,
+  );
+});
+
 test("RADIUS creation does not echo the shared secret on failure", async () => {
   const input = {
     address: "192.0.2.3",

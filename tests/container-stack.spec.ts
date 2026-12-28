@@ -86,6 +86,22 @@ test("deploy shows a dry run with secrets hidden, then writes in order", async (
   expect(command.mock.calls.some((c) => String(c[0]).includes("/container start"))).toBe(false);
 });
 
+test("7.20 stacks use environment lists alongside individually named mounts", async () => {
+  command.mockImplementation(
+    router({
+      parse: (t) =>
+        t.includes("mountlists=")
+          ? "(evl bad parameter mountlists (line 1 column 55))"
+          : "(evl ok)",
+    }),
+  );
+  const plan = await run("deploy_container_stack", { services: [pihole] });
+  expect(plan).toContain("/container envs add list=pihole");
+  expect(plan).toContain("/container mounts add name=pihole-etc");
+  expect(plan).toContain("envlists=pihole mounts=pihole-etc");
+  expect(plan).not.toContain("s3cret");
+});
+
 test("deploy uses the setting names the router knows, skips what exists, and stops before a bad command", async () => {
   // An older RouterOS: `envlists` is not a parameter.
   command.mockImplementation(
