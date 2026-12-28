@@ -541,3 +541,111 @@ test("modern creation needs exactly one radio, parent or MLD selector", async ()
   );
   expect(command.mock.calls.some(([cmd]) => cmd.includes("mld-name=mld1"))).toBe(true);
 });
+
+const copySettings = { copy_from: "*A", disabled: true };
+test.each(["wifi", "wireless"])("copies an exact %s client with verified scope", async (driver) => {
+  const input = {
+    driver,
+    mac: "02:00:00:00:00:01",
+    action: "accept",
+    ...copySettings,
+    passphrase: "testphrase",
+  };
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1");
+  const result = await run("create_wireless_access_list", input);
+  expect(result).toContain("*F");
+  expect(result).not.toContain("testphrase");
+  expect(command.mock.calls[1]?.[0]).toBe(
+    `/interface ${driver} access-list print count-only where .id=*A`,
+  );
+  const cmd = command.mock.calls[2]?.[0];
+  expect(cmd).toContain("copy-from=*A");
+  expect(cmd).toContain(
+    driver === "wifi" ? "mac-address-mask=FF:FF:FF:FF:FF:FF" : "private-pre-shared-key=testphrase",
+  );
+  expect(command.mock.calls[3]?.[0]).toContain("disabled=yes");
+});
+
+test.each(["wifi", "wireless"])(
+  "copies an unassigned %s profile with a replacement PSK",
+  async (driver) => {
+    const input = {
+      driver,
+      name: "lab",
+      copy_from: "*A",
+      disabled: driver === "wifi" ? true : undefined,
+      passphrase: "testphrase",
+    };
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("1");
+    expect(await run("create_wireless_security_profile", input)).toContain("profile created");
+    const cmd = command.mock.calls[3]?.[0];
+    expect(cmd).toContain("copy-from=*A");
+    expect(cmd).toContain(
+      driver === "wifi" ? "passphrase=testphrase" : "wpa2-pre-shared-key=testphrase",
+    );
+  },
+);
+
+test.each(["wifi", "wireless"])(
+  "stages a disabled %s interface copy and verifies its ID",
+  async (driver) => {
+    const input = { driver, name: "guest", master_interface: "radio1", ...copySettings };
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("*F")
+      .mockResolvedValueOnce("1");
+    expect(await run("create_wireless_interface", input)).toContain("verified *F");
+    const cmd = command.mock.calls[2]?.[0];
+    for (const part of ["master-interface=radio1", "disabled=yes", "copy-from=*A"])
+      expect(cmd).toContain(part);
+  },
+);
+
+test.each([
+  ["create_wireless_interface", { name: "guest", master_interface: "radio1" }],
+  ["create_wireless_security_profile", { name: "guest", passphrase: "testphrase" }],
+  ["create_wireless_access_list", { mac: "02:00:00:00:00:01", action: "reject" }],
+] as const)("requires a driver and checks the source on %s", async (name, fields) => {
+  const input = { ...fields, ...copySettings };
+  expect(await run(name, input)).toContain("driver");
+  expect(await run(name, { ...input, driver: "wifi", disabled: false })).toContain("disabled=true");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
+  expect(await run(name, { ...input, driver: "wifi" })).toContain("missing");
+  expect(command).toHaveBeenCalledTimes(2);
+});
+
+test("inline Wi-Fi credentials never reach the response, even on transport errors", async () => {
+  const input = { driver: "wifi", name: "guest", radio_mac: "02:00:00:00:00:01", disabled: true };
+  command.mockResolvedValueOnce("1").mockRejectedValueOnce(new Error("testphrase"));
+  const result = await run("create_wireless_interface", {
+    ...input,
+    authentication_types: "wpa2-psk",
+    wifi_passphrase: "testphrase",
+  });
+  expect(result).toMatch(/^Error:/);
+  expect(result).not.toContain("testphrase");
+  expect(command.mock.calls[1]?.[0]).toContain("security.passphrase=testphrase");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  expect(
+    await run("create_wireless_interface", {
+      ...input,
+      authentication_types: "wpa2-eap",
+      security_eap_username: "lab",
+      security_eap_methods: "peap",
+      security_eap_certificate_mode: "verify-certificate",
+      wifi_eap_password: "testphrase",
+    }),
+  ).toContain("verified *F");
+  expect(command.mock.calls[3]?.[0]).toContain("security.eap-password=testphrase");
+});

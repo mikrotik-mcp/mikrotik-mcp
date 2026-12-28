@@ -2393,6 +2393,43 @@ function firewallAddFields(menu: string) {
 // CLI fields accepted by dedicated creation tools. Never grant generic write access here.
 export const dedicatedAddFields: Readonly<Record<string, FieldList & Pick<EditorSpec, "aliases">>> =
   {
+    "/interface/wifi/access-list": {
+      values:
+        "action allow-signal-out-of-range client-isolation comment copy-from days disabled interface mac-address mac-address-mask multi-passphrase-group passphrase place-before radius-accounting signal-range ssid-regexp time vlan-id",
+      aliases: { "mac-address": "mac" },
+    },
+    "/interface/wifi": {
+      values:
+        "aaa aaa.called-format aaa.calling-format aaa.interim-update aaa.mac-caching aaa.nas-identifier aaa.password-format aaa.username-format arp arp-timeout channel channel.afc channel.band channel.deprioritize-unii-3-4 channel.frequency channel.preamble-puncturing channel.reselect-interval channel.reselect-time channel.secondary-frequency channel.skip-dfs-channels channel.width comment configuration configuration.antenna-gain configuration.beacon-interval configuration.chains configuration.country configuration.distance configuration.dtim-period configuration.hide-ssid configuration.hw-protection-mode configuration.installation configuration.manager configuration.max-clients configuration.mode configuration.multicast-enhance configuration.qos-classifier configuration.ssid configuration.station-roaming configuration.tx-chains configuration.tx-power copy-from datapath datapath.batman-adv datapath.bridge datapath.bridge-cost datapath.bridge-horizon datapath.client-isolation datapath.interface-list datapath.openflow-switch datapath.traffic-processing datapath.vlan-id disable-running-check disabled interworking interworking.3gpp-info interworking.3gpp-info-raw interworking.authentication-types interworking.connection-capabilities interworking.domain-names interworking.esr interworking.hessid interworking.hotspot20 interworking.hotspot20-dgaf interworking.internet interworking.ipv4-availability interworking.ipv6-availability interworking.network-type interworking.operational-classes interworking.operator-names interworking.realms interworking.realms-raw interworking.roaming-ois interworking.uesa interworking.venue interworking.venue-names interworking.wan-at-capacity interworking.wan-downlink interworking.wan-downlink-load interworking.wan-measurement-duration interworking.wan-status interworking.wan-symmetric interworking.wan-uplink interworking.wan-uplink-load l2mtu mac-address master-interface mld-interface mld-name mtu name radio-mac security security.authentication-types security.beacon-protection security.connect-group security.connect-priority security.dh-groups security.disable-pmkid security.eap-accounting security.eap-anonymous-identity security.eap-certificate-mode security.eap-methods security.eap-password security.eap-tls-certificate security.eap-username security.encryption security.ft security.ft-mobility-domain security.ft-nas-identifier security.ft-over-ds security.ft-preserve-vlanid security.ft-r0-key-lifetime security.ft-reassociation-deadline security.group-encryption security.group-key-update security.management-encryption security.management-protection security.multi-passphrase-group security.owe-transition-interface security.passphrase security.sae-anti-clogging-threshold security.sae-max-failure-rate security.sae-pwe security.wps steering steering.2g-probe-delay steering.neighbor-group steering.rrm steering.transition-request-count steering.transition-request-period steering.transition-threshold steering.transition-threshold-time steering.transition-time steering.wnm",
+      aliases: {
+        ...wifiInputNames,
+        "security.eap-password": "wifi_eap_password",
+        "security.passphrase": "wifi_passphrase",
+      },
+    },
+    "/interface/wifi/security": {
+      values:
+        "authentication-types beacon-protection comment connect-group connect-priority copy-from dh-groups disable-pmkid disabled eap-accounting eap-anonymous-identity eap-certificate-mode eap-methods eap-password eap-tls-certificate eap-username encryption ft ft-mobility-domain ft-nas-identifier ft-over-ds ft-preserve-vlanid ft-r0-key-lifetime ft-reassociation-deadline group-encryption group-key-update management-encryption management-protection multi-passphrase-group name owe-transition-interface passphrase sae-anti-clogging-threshold sae-max-failure-rate sae-pwe wps",
+      aliases: { "authentication-types": "authentication" },
+    },
+    "/interface/wireless/access-list": {
+      values:
+        "allow-signal-out-of-range ap-tx-limit authentication client-tx-limit comment copy-from disabled forwarding interface mac-address place-before private-pre-shared-key signal-range time vlan-id vlan-mode",
+      aliases: {
+        authentication: "action",
+        "mac-address": "mac",
+        "private-pre-shared-key": "passphrase",
+      },
+    },
+    "/interface/wireless": {
+      values:
+        "adaptive-noise-immunity ampdu-priorities amsdu-limit amsdu-threshold antenna-gain antenna-mode area arp arp-timeout band basic-rates-a/g basic-rates-b bridge-mode burst-time channel-width comment compression copy-from country default-ap-tx-limit default-authentication default-client-tx-limit default-forwarding disable-running-check disabled disconnect-timeout distance frame-lifetime frequency frequency-mode frequency-offset guard-interval hide-ssid ht-basic-mcs ht-supported-mcs hw-fragmentation-threshold hw-protection-mode hw-protection-threshold hw-retries installation interworking-profile keepalive-frames l2mtu mac-address master-interface max-station-count mode mtu multicast-buffering multicast-helper name noise-floor-threshold nv2-cell-radius nv2-downlink-ratio nv2-mode nv2-noise-floor-offset nv2-qos nv2-queue-count nv2-security on-fail-retry-time preamble-mode prism-cardtype radio-name rate-selection rate-set rx-chains scan-list secondary-frequency security-profile skip-dfs-channels ssid station-bridge-clone-mac station-roaming supported-rates-a/g supported-rates-b tdma-period-size tx-chains tx-power tx-power-mode update-stats-interval vht-basic-mcs vht-supported-mcs vlan-id vlan-mode wds-cost-range wds-default-bridge wds-default-cost wds-ignore-ssid wds-mode wireless-protocol wmm-support wps-mode",
+    },
+    "/interface/wireless/security-profiles": {
+      values:
+        "authentication-types comment copy-from disable-pmkid eap-methods group-ciphers group-key-update interim-update management-protection mschapv2-password mschapv2-username name radius-called-format radius-eap-accounting radius-mac-accounting radius-mac-authentication radius-mac-caching radius-mac-format radius-mac-mode supplicant-identity tls-certificate tls-mode unicast-ciphers wpa2-pre-shared-key",
+      aliases: { "authentication-types": "authentication", "wpa2-pre-shared-key": "passphrase" },
+    },
     "/ip/dhcp-server/network": {
       values:
         "address boot-file-name caps-manager cmr-none cmr-server comment copy-from dhcp-option dhcp-option-set dns-none dns-server domain gateway netmask next-server ntp-none ntp-server wins-server",

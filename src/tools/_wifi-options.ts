@@ -201,6 +201,70 @@ const modernProfile = cliOptions({
 const sharedProfile = cliOptions(commonProfile);
 const modernMethods = list(["tls", "peap", "ttls"]);
 const legacyMethods = list(["passthrough", "eap-tls", "peap", "eap-ttls-mschapv2"]);
+export const wifiCredentials = {
+  wifi_passphrase: z
+    .string()
+    .min(1)
+    .max(63)
+    .regex(/^[ -~]+$/)
+    .optional()
+    .describe(
+      "Wi-Fi or CAPsMAN PSK. Set WPA2/WPA3 PSK authentication explicitly. Minimum 8 characters except for WPA3-only. Use a trusted client.",
+    ),
+  wifi_eap_password: z
+    .string()
+    .min(1)
+    .max(512)
+    .optional()
+    .describe(
+      "Wi-Fi station password. Set security.authentication-types, security.eap-username, PEAP or TTLS and certificate verification. Use a trusted client.",
+    ),
+};
+
+export function appendWifiCredentials(
+  cmd: Cmd,
+  changes: Record<string, string | number | boolean | undefined>,
+  psk?: string,
+  password?: string,
+  field = "security.passphrase",
+  modern = true,
+) {
+  const auth = String(
+    changes[field === "passphrase" ? "authentication-types" : "security.authentication-types"] ??
+      "",
+  ).split(",");
+  if (password) {
+    if (
+      !modern ||
+      psk ||
+      !auth.every((type) => ["wpa2-eap", "wpa3-eap"].includes(type)) ||
+      !String(changes["security.eap-username"] ?? "").trim() ||
+      !String(changes["security.eap-methods"])
+        .split(",")
+        .some((method) => method === "peap" || method === "ttls") ||
+      !["verify-certificate", "verify-certificate-with-crl"].includes(
+        String(changes["security.eap-certificate-mode"]),
+      )
+    )
+      return "Error: Use only Wi-Fi EAP authentication with a username, PEAP or TTLS and server certificate verification.";
+    cmd.set("security.eap-password", password);
+  }
+  if (psk) {
+    if (
+      field !== "private-passphrase" &&
+      !auth.every(
+        (type) =>
+          type === "wpa2-psk" ||
+          (modern && ["wpa2-psk-sha2", "wpa3-psk", "wpa3-psk-gd"].includes(type)),
+      )
+    )
+      return "Error: Select WPA2 or WPA3 PSK authentication for this menu.";
+    if (psk.length < 8 && (!modern || auth.some((type) => type.startsWith("wpa2"))))
+      return "Error: This passphrase must have at least 8 characters.";
+    cmd.set(field, psk);
+  }
+}
+
 export const profileInputs = {
   ...modernProfile.schema,
   ...station.schema,

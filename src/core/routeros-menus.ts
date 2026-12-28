@@ -2113,6 +2113,8 @@ export const dedicatedOperations = new Map<string, string>([
   ["/interface/monitor-traffic", "monitor_interface_traffic"],
   ["/interface/pppoe-client/monitor", "monitor_pppoe_client"],
   ["/interface/wifi/add", "create_wireless_interface"],
+  ["/interface/wifi/access-list/add", "create_wireless_access_list"],
+  ["/interface/wifi/security/add", "create_wireless_security_profile"],
   ["/interface/wifi/remove", "remove_wireless_interface"],
   ["/interface/wifi/dashboard/show", "read_routeros_dashboard"],
   ["/interface/wifi/dashboard/show-clients", "read_routeros_dashboard"],

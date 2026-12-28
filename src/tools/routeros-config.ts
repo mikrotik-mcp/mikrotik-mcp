@@ -52,7 +52,7 @@ import {
   loggingVersionError,
   isRouterOS7253,
 } from "../core/routeros-v6";
-import { mac, wifiVersionError } from "./_wifi-options";
+import { mac, wifiVersionError, wifiCredentials, appendWifiCredentials } from "./_wifi-options";
 import { configChoices } from "./_config-choices";
 import { listLifetimeError } from "./_address-list";
 import { addSelectors, addVerifiedRow, executeRuleCreate, placement } from "./_create-rule";
@@ -672,23 +672,7 @@ async function commentRow(path: string, id: string, value: string, ctx: ToolCont
 }
 
 const createInput = {
-  wifi_passphrase: z
-    .string()
-    .min(1)
-    .max(63)
-    .regex(/^[ -~]+$/)
-    .optional()
-    .describe(
-      "Wi-Fi or CAPsMAN PSK. Set WPA2/WPA3 PSK authentication explicitly. Minimum 8 characters except for WPA3-only. Use a trusted client.",
-    ),
-  wifi_eap_password: z
-    .string()
-    .min(1)
-    .max(512)
-    .optional()
-    .describe(
-      "Wi-Fi station password. Set security.authentication-types, security.eap-username, PEAP or TTLS and certificate verification. Use a trusted client.",
-    ),
+  ...wifiCredentials,
   menu: menuOf(rowAddFields),
   properties,
   confirm_menu: z.string().optional().describe("Repeat the selected menu to confirm creation."),
@@ -733,41 +717,7 @@ function applyWifiCreation(
     if (psk && changes.action !== "accept")
       return "Error: Only an accept rule can have a client passphrase.";
   }
-  const auth = String(
-    changes[
-      menu === "/caps-man/security" ? "authentication-types" : "security.authentication-types"
-    ] ?? "",
-  ).split(",");
-  if (password) {
-    if (
-      !modern ||
-      psk ||
-      !auth.every((type) => ["wpa2-eap", "wpa3-eap"].includes(type)) ||
-      !String(changes["security.eap-username"] ?? "").trim() ||
-      !String(changes["security.eap-methods"])
-        .split(",")
-        .some((method) => method === "peap" || method === "ttls") ||
-      !["verify-certificate", "verify-certificate-with-crl"].includes(
-        String(changes["security.eap-certificate-mode"]),
-      )
-    )
-      return "Error: Use only Wi-Fi EAP authentication with a username, PEAP or TTLS and server certificate verification.";
-    cmd.set("security.eap-password", password);
-  }
-  if (psk) {
-    if (
-      menu !== "/caps-man/access-list" &&
-      !auth.every(
-        (type) =>
-          type === "wpa2-psk" ||
-          (modern && ["wpa2-psk-sha2", "wpa3-psk", "wpa3-psk-gd"].includes(type)),
-      )
-    )
-      return "Error: Select WPA2 or WPA3 PSK authentication for this menu.";
-    if (psk.length < 8 && (!modern || auth.some((type) => type.startsWith("wpa2"))))
-      return "Error: This passphrase must have at least 8 characters.";
-    cmd.set(field, psk);
-  }
+  return appendWifiCredentials(cmd, changes, psk, password, field, modern);
 }
 
 const label = z.string().trim().min(1).max(128);

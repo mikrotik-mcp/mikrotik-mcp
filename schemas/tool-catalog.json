@@ -18881,7 +18881,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Create a Wi-Fi or legacy wireless interface on the detected driver. Use master_interface for a virtual AP. Legacy wireless requires it and defaults to ap-bridge. radio_name is an optional legacy label. For /interface wifi supply exactly one of radio_mac, master_interface or mld_name. On modern Wi-Fi, ap-bridge maps to ap. Use a named security_profile for credentials. Driver-specific options depend on hardware and RouterOS version.",
+      "description": "Create a Wi-Fi or legacy wireless interface on the detected driver. Use master_interface for a virtual AP. Legacy wireless requires it and defaults to ap-bridge. radio_name is an optional legacy label. For /interface wifi supply exactly one of radio_mac, master_interface or mld_name. On modern Wi-Fi, ap-bridge maps to ap. Use a named security_profile or explicit Wi-Fi credentials. Set disabled=true for copies and explicit credentials. Driver-specific options depend on hardware and RouterOS version.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -18890,6 +18890,24 @@
             "description": "Select a specific installed driver on mixed systems. Omit for automatic detection.",
             "type": "string",
             "enum": ["wifi", "wifiwave2", "wireless", "wlan"]
+          },
+          "copy_from": {
+            "description": "Stable .id on the selected wifi or wireless driver. Review inherited settings and credentials before use.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
+          "wifi_passphrase": {
+            "description": "Wi-Fi or CAPsMAN PSK. Set WPA2/WPA3 PSK authentication explicitly. Minimum 8 characters except for WPA3-only. Use a trusted client.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 63,
+            "pattern": "^[ -~]+$"
+          },
+          "wifi_eap_password": {
+            "description": "Wi-Fi station password. Set security.authentication-types, security.eap-username, PEAP or TTLS and certificate verification. Use a trusted client.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
           },
           "arp": {
             "type": "string",
@@ -20214,7 +20232,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Create an unassigned Wi-Fi profile. PSK requires passphrase. For enterprise authentication choose WPA2-EAP or modern WPA3-EAP. Configure RADIUS separately for APs. Wi-Fi station EAP options default to server certificate verification. Modern Wi-Fi also supports OWE. Select driver on mixed systems. Use set_wireless_security_profile to assign it.",
+      "description": "Create an unassigned Wi-Fi profile. PSK requires passphrase. For enterprise authentication choose WPA2-EAP or modern WPA3-EAP. Configure RADIUS separately for APs. Wi-Fi station EAP options default to server certificate verification. Modern Wi-Fi also supports OWE. Select driver on mixed systems. Supply a new PSK when copying a PSK profile. Wi-Fi copies require disabled=true. Use set_wireless_security_profile to assign it.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -20223,6 +20241,11 @@
             "description": "Select a specific installed driver on mixed systems. Omit for automatic detection.",
             "type": "string",
             "enum": ["wifi", "wifiwave2", "wireless", "wlan"]
+          },
+          "copy_from": {
+            "description": "Stable .id on the selected wifi or wireless driver. Review inherited settings and credentials before use.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
           },
           "beacon_protection": {
             "type": "string",
@@ -20596,7 +20619,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Create a MAC-specific accept, reject or modern query-radius rule on Wi-Fi or legacy wireless. A Wi-Fi mask can match multiple clients. Preview hides a client passphrase. Earlier matches take priority. Omitting interface applies the rule across interfaces. Check list_wireless_access_list first.",
+      "description": "Create a MAC-specific accept, reject or modern query-radius rule on Wi-Fi or legacy wireless. A Wi-Fi mask can match multiple clients. Preview hides a client passphrase. Copies require disabled=true and an exact client MAC. Earlier matches take priority. Omitting interface applies the rule across interfaces. Check list_wireless_access_list first.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -20605,6 +20628,11 @@
             "description": "Select a specific installed driver on mixed systems. Omit for automatic detection.",
             "type": "string",
             "enum": ["wifi", "wifiwave2", "wireless", "wlan"]
+          },
+          "copy_from": {
+            "description": "Stable .id on the selected wifi or wireless driver. Review inherited settings and credentials before use.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
           },
           "mac_address_mask": {
             "type": "string",

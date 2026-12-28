@@ -8,6 +8,11 @@
       "type": "string",
       "enum": ["wifi", "wifiwave2", "wireless", "wlan"]
     },
+    "copy_from": {
+      "description": "Stable .id on the selected wifi or wireless driver. Review inherited settings and credentials before use.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "mac_address_mask": {
       "type": "string",
       "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$",

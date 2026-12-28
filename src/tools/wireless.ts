@@ -6,7 +6,8 @@
  * around a lot between v6 and v7, so every tool first auto-detects which wireless
  * command path the device speaks before issuing its real command.
  */
-import { executeRuleCreate, rulePreview } from "./_create-rule";
+import { ruleResolver } from "./_resolve-rule-id";
+import { addSelectors, addVerifiedRow, executeRuleCreate, rulePreview } from "./_create-rule";
 import { resolveSingleRowId, rowId } from "./_row-operation";
 import { projectedRows } from "./_projected-rows";
 import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
@@ -22,6 +23,8 @@ import { z } from "zod";
 import { runWifiSurvey } from "../core/wifi-survey";
 import {
   wifiVersionError,
+  wifiCredentials,
+  appendWifiCredentials,
   wirelessSettings,
   applyWirelessSettings,
   profileInputs,
@@ -184,14 +187,25 @@ export const wirelessTools: ToolModule = [
     title: "Create Wireless Interface",
     annotations: WRITE,
     description:
-      "Create a Wi-Fi or legacy wireless interface on the detected driver. Use master_interface for a virtual AP. Legacy wireless requires it and defaults to ap-bridge. radio_name is an optional legacy label. For /interface wifi supply exactly one of radio_mac, master_interface or mld_name. On modern Wi-Fi, ap-bridge maps to ap. Use a named security_profile for credentials. Driver-specific options depend on hardware and RouterOS version.",
+      "Create a Wi-Fi or legacy wireless interface on the detected driver. Use master_interface for a virtual AP. Legacy wireless requires it and defaults to ap-bridge. radio_name is an optional legacy label. For /interface wifi supply exactly one of radio_mac, master_interface or mld_name. On modern Wi-Fi, ap-bridge maps to ap. Use a named security_profile or explicit Wi-Fi credentials. Set disabled=true for copies and explicit credentials. Driver-specific options depend on hardware and RouterOS version.",
     inputSchema: {
       driver,
+      copy_from: addSelectors.copy_from.describe(
+        "Stable .id on the selected wifi or wireless driver. Review inherited settings and credentials before use.",
+      ),
+      ...wifiCredentials,
       ...wirelessSettings,
       name: interfaceName("Name for the new wireless interface"),
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
+      if (a.copy_from && a.driver !== "wifi" && a.driver !== "wireless")
+        return "Error: Select driver wifi or wireless when copying by .id.";
+      const credentials = a.wifi_passphrase || a.wifi_eap_password;
+      if ((a.copy_from || credentials) && !a.disabled)
+        return "Error: Stage copies and credentials with disabled=true.";
+      if (credentials && a.driver !== "wifi")
+        return "Error: Select driver wifi for inline credentials.";
       const interfaceType = await detectWirelessInterfaceType(ctx, a.driver);
       if (!interfaceType)
         return "Error: Requested wireless driver unavailable or no wireless support detected.";
@@ -213,6 +227,24 @@ export const wirelessTools: ToolModule = [
       if (error) return error;
       const unsupported = await wifiVersionError(ctx, a);
       if (unsupported) return unsupported;
+      if (credentials) {
+        const problem = appendWifiCredentials(
+          cmd,
+          {
+            "security.authentication-types": a.authentication_types,
+            "security.eap-username": a.security_eap_username,
+            "security.eap-methods": a.security_eap_methods,
+            "security.eap-certificate-mode": a.security_eap_certificate_mode,
+          },
+          a.wifi_passphrase,
+          a.wifi_eap_password,
+        );
+        if (problem) return problem;
+      }
+      if (a.copy_from || credentials)
+        return addVerifiedRow(interfaceType, cmd, ctx, { copy_from: a.copy_from }).catch(
+          () => "Error: Wireless interface creation interrupted. Check the table before retrying.",
+        );
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result))
         return `Failed to create wireless interface: ${redactSecrets(result)}`;
@@ -639,14 +671,21 @@ For legacy systems:
     title: "Create a Wi-Fi Security Profile",
     annotations: WRITE,
     description:
-      "Create an unassigned Wi-Fi profile. PSK requires passphrase. For enterprise authentication choose WPA2-EAP or modern WPA3-EAP. Configure RADIUS separately for APs. Wi-Fi station EAP options default to server certificate verification. Modern Wi-Fi also supports OWE. Select driver on mixed systems. Use set_wireless_security_profile to assign it.",
+      "Create an unassigned Wi-Fi profile. PSK requires passphrase. For enterprise authentication choose WPA2-EAP or modern WPA3-EAP. Configure RADIUS separately for APs. Wi-Fi station EAP options default to server certificate verification. Modern Wi-Fi also supports OWE. Select driver on mixed systems. Supply a new PSK when copying a PSK profile. Wi-Fi copies require disabled=true. Use set_wireless_security_profile to assign it.",
     inputSchema: {
       driver,
+      copy_from: addSelectors.copy_from.describe(
+        "Stable .id on the selected wifi or wireless driver. Review inherited settings and credentials before use.",
+      ),
       ...profileInputs,
       name: z.string().trim().min(1),
       comment: z.string().optional(),
     },
     async handler(a, ctx) {
+      if (a.copy_from && a.driver !== "wifi" && a.driver !== "wireless")
+        return "Error: Select driver wifi or wireless when copying by .id.";
+      if (a.copy_from && a.driver === "wifi" && !a.disabled)
+        return "Error: Stage a Wi-Fi security profile copy with disabled=true.";
       const unsupported = await wifiVersionError(ctx, a);
       if (unsupported) return unsupported;
       const path = await detectWirelessInterfaceType(ctx, a.driver);
@@ -663,6 +702,11 @@ For legacy systems:
       check.raw("and").set("authentication-types", a.authentication);
       const error = appendProfile(cmd, check, modern, a);
       if (error) return error;
+      if (a.copy_from) {
+        if (!(await ruleResolver(menu)(a.copy_from, ctx)))
+          return "Error: Security profile source missing.";
+        cmd.set("copy-from", a.copy_from);
+      }
       if ((await executeMikrotikCommand(unique, ctx)).trim() !== "0")
         return "Error: Profile name already used or availability could not be verified.";
       try {
@@ -814,9 +858,12 @@ For legacy systems:
     title: "Add a Wi-Fi Access Rule",
     annotations: WRITE,
     description:
-      "Create a MAC-specific accept, reject or modern query-radius rule on Wi-Fi or legacy wireless. A Wi-Fi mask can match multiple clients. Preview hides a client passphrase. Earlier matches take priority. Omitting interface applies the rule across interfaces. Check list_wireless_access_list first.",
+      "Create a MAC-specific accept, reject or modern query-radius rule on Wi-Fi or legacy wireless. A Wi-Fi mask can match multiple clients. Preview hides a client passphrase. Copies require disabled=true and an exact client MAC. Earlier matches take priority. Omitting interface applies the rule across interfaces. Check list_wireless_access_list first.",
     inputSchema: {
       driver,
+      copy_from: addSelectors.copy_from.describe(
+        "Stable .id on the selected wifi or wireless driver. Review inherited settings and credentials before use.",
+      ),
       ...wifiAccess.schema,
       ...legacyAccess.schema,
       ...accessOptions.schema,
@@ -842,8 +889,18 @@ For legacy systems:
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
+      if (a.copy_from && a.driver !== "wifi" && a.driver !== "wireless")
+        return "Error: Select driver wifi or wireless when copying by .id.";
       const address: string = a.mac.toUpperCase();
       const mask: string | undefined = a.mac_address_mask?.toUpperCase();
+      if (
+        a.copy_from &&
+        (!a.disabled ||
+          address === "00:00:00:00:00:00" ||
+          Number.parseInt(address.slice(0, 2), 16) & 1 ||
+          (mask && mask !== "FF:FF:FF:FF:FF:FF"))
+      )
+        return "Error: Copy only to an exact unicast MAC with disabled=true.";
       if (mask && mask !== "FF:FF:FF:FF:FF:FF") {
         const bytes = mask.split(":").map((part) => Number.parseInt(part, 16));
         if (address.split(":").some((part, i) => (Number.parseInt(part, 16) & ~bytes[i]!) !== 0))
@@ -874,6 +931,12 @@ For legacy systems:
         return "Error: Modern access options require Wi-Fi.";
       accessOptions.append(cmd, a);
       (modern ? wifiAccess : legacyAccess).append(cmd, a);
+      if (a.copy_from) {
+        if (!(await ruleResolver(`${path} access-list`)(a.copy_from, ctx)))
+          return "Error: Access rule source missing.";
+        cmd.set("copy-from", a.copy_from);
+        if (modern && !mask) cmd.set("mac-address-mask", "FF:FF:FF:FF:FF:FF");
+      }
       if (modern) cmd.set("action", a.action);
       else cmd.bool("authentication", a.action === "accept");
       if (a.passphrase)
@@ -896,12 +959,14 @@ For legacy systems:
       const id = extractCreatedId(result);
       if (looksLikeError(result) || !id)
         return "Error: Access rule creation not confirmed. Inspect list_wireless_access_list before retrying.";
-      if (mask || a.passphrase) {
+      if (mask || a.passphrase || a.copy_from) {
         const check = new Cmd(`${path} access-list print count-only where`)
           .set(".id", id)
           .raw("and")
           .set("mac-address", address);
-        if (mask) check.raw("and").set("mac-address-mask", mask);
+        if (a.copy_from) check.raw("and").bool("disabled", true);
+        if (mask || (modern && a.copy_from))
+          check.raw("and").set("mac-address-mask", mask ?? "FF:FF:FF:FF:FF:FF");
         if (modern) check.raw("and").set("action", a.action);
         else check.raw("and").bool("authentication", a.action === "accept");
         if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "1")
