@@ -1968,7 +1968,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
     values: "name backup-priorities comment interfaces port route-distance",
   },
   "/disk": {
-    setOnly: "disabled encryption-key nvme-tcp-password smb-password sshfs-password",
+    setOnly: "disabled encryption-key nvme-tcp-password smb-password sshfs-password type",
     selector: "slot",
     aliases: { slot: "new_slot" },
     values:
@@ -2549,6 +2549,18 @@ export function alternateEditor(menu: string, operation: string) {
     };
 }
 
+export function alternateEditors(menu: string, operation: string) {
+  const editor = alternateEditor(menu, operation);
+  const editors = editor ? [editor] : [];
+  if (menu === "/disk" && operation === "set")
+    editors.push({
+      tool: "set_raid_member_failed",
+      selector: "slot",
+      fields: ["raid-member-failed"],
+    });
+  return editors;
+}
+
 // Dedicated setters accept some arguments that edit value-name never offers.
 export function dedicatedSetFields(menu: string) {
   const spec = dedicatedEditFields[menu];
@@ -2968,7 +2980,7 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & DedicatedCr
     "/container/mounts": { values: "comment copy-from disabled dst list mode src" },
     "/disk": {
       values:
-        "comment compress copy-from crypted-backend disabled encryption-key file-offset file-path file-size iscsi-address iscsi-export iscsi-iqn iscsi-port iscsi-server-iqn iscsi-server-port media-interface media-sharing mount-filesystem mount-point-template mount-read-only nfs-address nfs-share nfs-sharing nvme-tcp-address nvme-tcp-export nvme-tcp-host-name nvme-tcp-nqn nvme-tcp-password nvme-tcp-port nvme-tcp-server-allow-host-name nvme-tcp-server-nqn nvme-tcp-server-password nvme-tcp-server-port parent partition-number partition-offset partition-size raid-chunk-size raid-device-count raid-master raid-max-component-size raid-role raid-type ramdisk-size slot smb-address smb-encryption smb-password smb-server-encryption smb-server-password smb-server-user smb-share smb-sharing smb-user sshfs-address sshfs-password sshfs-path sshfs-port sshfs-user swap tmpfs-max-size type",
+        "comment compress copy-from crypted-backend disabled encryption-key file-offset file-path file-size iscsi-address iscsi-export iscsi-iqn iscsi-port iscsi-server-iqn iscsi-server-port media-interface media-sharing mount-filesystem mount-point-template mount-read-only nfs-address nfs-share nfs-sharing nvme-tcp-address nvme-tcp-export nvme-tcp-host-name nvme-tcp-nqn nvme-tcp-password nvme-tcp-port nvme-tcp-server-allow-host-name nvme-tcp-server-nqn nvme-tcp-server-password nvme-tcp-server-port parent partition-number partition-offset partition-size raid-chunk-size raid-device-count raid-master raid-max-component-size raid-member-failed raid-role raid-type ramdisk-size slot smb-address smb-encryption smb-password smb-server-encryption smb-server-password smb-server-user smb-share smb-sharing smb-user sshfs-address sshfs-password sshfs-path sshfs-port sshfs-user swap tmpfs-max-size type",
     },
     "/interface/bridge/port": {
       values:

@@ -16,6 +16,130 @@ beforeEach(() => {
   execute.mockResolvedValue("");
 });
 
+test("set_disk treats type as an exact precondition and verifies it after setting", async () => {
+  const args = { slot: "temp", type: "tmpfs", tmpfs_max_size: "8M" };
+  execute.mockResolvedValueOnce("0");
+  expect(await call("set_disk", args)).toMatchObject({ isError: true });
+  expect(execute.mock.calls[0][0]).toContain('slot="temp" and type=tmpfs');
+  expect(execute).toHaveBeenCalledTimes(1);
+  execute
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("temp")
+    .mockResolvedValueOnce("0");
+  expect(await call("set_disk", args)).toContain("type verification failed");
+  expect(execute.mock.calls[2][0]).toBe(
+    '/disk set [find slot="temp" and type=tmpfs] type=tmpfs tmpfs-max-size=8M',
+  );
+  expect(await call("set_disk", { ...args, new_slot: "new" })).toContain("separately");
+});
+
+test.each([true, false])(
+  "add_disk verifies the initial RAID flag %s on its own member",
+  async (failed) => {
+    const args = {
+      type: "ramdisk",
+      slot: "member",
+      raid_master: "array",
+      raid_role: 0,
+      raid_member_failed: failed,
+    };
+    for (const bad of [
+      { slot: undefined },
+      { raid_role: undefined },
+      { raid_master: "none" },
+      { raid_master: "member" },
+    ])
+      expect(await call("add_disk", { ...args, ...bad })).toMatch(/^Error/);
+    expect(execute).not.toHaveBeenCalled();
+    execute.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+    expect(await call("add_disk", args)).toContain("failure flag verified");
+    const value = failed ? "yes" : "no";
+    expect(execute.mock.calls[0][0]).toContain(`raid-member-failed=${value}`);
+    expect(execute.mock.calls[1][0]).toContain(
+      `.id=*F and type=ramdisk and slot=member and raid-member=yes and raid-master=array and raid-role=0 and raid-member-failed=${value}`,
+    );
+    execute.mockResolvedValueOnce("*F").mockResolvedValueOnce("0");
+    expect(await call("add_disk", args)).toContain("UNVERIFIED");
+  },
+);
+
+const raidUUID = "12345678-91234567-abcdefab-01234567";
+const raidMember = {
+  id: "*A",
+  slot: "pcie1",
+  raid_master: "array",
+  raid_role: 0,
+  raid_member_failed: true,
+};
+const flag = (extra = {}) => call("set_raid_member_failed", { ...raidMember, ...extra });
+const confirmed = { confirm_target: `fail array ${raidUUID} *A pcie1 0`, backup_verified: true };
+
+test("a RAID preview never marks a disk and cannot authorize a different member or flag", async () => {
+  execute.mockResolvedValueOnce(raidUUID).mockResolvedValueOnce("ready");
+  expect(await flag()).toContain(confirmed.confirm_target);
+  expect(execute.mock.calls[1][0]).toContain("raid-member-state=0:in_sync");
+  expect(execute.mock.calls[1][0]).toContain("raid-device-count");
+  execute.mockResolvedValue(raidUUID);
+  for (const key of [
+    { id: "*B" },
+    { raid_role: 1 },
+    { slot: "pcie2" },
+    { raid_master: "other" },
+    { backup_verified: false },
+    { raid_member_failed: false },
+  ]) {
+    expect(await flag({ ...confirmed, ...key })).toMatch(/^Error/);
+  }
+  expect(execute.mock.calls.every(([cmd]) => !cmd.includes("/disk set"))).toBe(true);
+});
+
+test("a RAID change checks redundancy in the write and verifies the flag by ID even after a spare takes over", async () => {
+  execute.mockResolvedValueOnce(raidUUID).mockResolvedValueOnce("sent").mockResolvedValueOnce("1");
+  expect(await flag(confirmed)).toContain("failure flag set");
+  const write = execute.mock.calls[1][0];
+  expect(write).toContain(`raid-uuid=${raidUUID}`);
+  expect(write).toContain("raid-master=array and .id=*A and slot=pcie1");
+  expect(write).toContain("raid-member-failed=yes]]=0");
+  expect(write).toContain("/disk set numbers=*A raid-member-failed=yes");
+  expect(execute.mock.calls[2][0]).toContain(
+    "raid-master=array and .id=*A and slot=pcie1 and raid-member-failed=yes",
+  );
+  expect(execute.mock.calls[2][0]).not.toContain("raid-role");
+});
+
+test.each([0, "spare"])(
+  "clearing a RAID flag checks role %s and rejects an unverified result",
+  async (raid_role) => {
+    execute
+      .mockResolvedValueOnce(raidUUID)
+      .mockResolvedValueOnce("sent")
+      .mockResolvedValueOnce("0");
+    expect(
+      await flag({
+        raid_role,
+        raid_member_failed: false,
+        confirm_target: `clear array ${raidUUID} *A pcie1 ${raid_role}`,
+        backup_verified: true,
+      }),
+    ).toContain("unconfirmed");
+    expect(execute.mock.calls[0][0].includes("degraded by 1, clean")).toBe(raid_role === 0);
+    expect(execute.mock.calls[1][0]).toContain(`raid-member-failed=yes and raid-role=${raid_role}`);
+    expect(execute.mock.calls[1][0]).toContain("/disk set numbers=*A raid-member-failed=no");
+  },
+);
+
+test("unexpected RAID state and transport failures fail closed", async () => {
+  execute.mockResolvedValueOnce("failure: no such item");
+  expect(await flag(confirmed)).toMatch(/^Error/);
+  expect(execute).toHaveBeenCalledTimes(1);
+  execute.mockResolvedValueOnce(raidUUID).mockResolvedValueOnce("changed");
+  expect(await flag(confirmed)).toContain("state changed");
+  execute.mockResolvedValueOnce(raidUUID).mockRejectedValueOnce(new Error("lost"));
+  expect(await flag(confirmed)).toContain("unconfirmed");
+  expect(execute).toHaveBeenCalledTimes(5);
+});
+
 test("disk listing distinguishes unsupported menu, empty inventory and filtered detail", async () => {
   execute.mockResolvedValueOnce("bad command name disk");
   expect(await call("list_disks", {})).toContain("not available");

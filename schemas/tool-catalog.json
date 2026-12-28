@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.21.2",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1502,
+  "toolCount": 1503,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -14560,7 +14560,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -74379,7 +74379,7 @@
         "type": "object",
         "properties": {
           "show_ids": {
-            "description": "Show stable IDs for cleanup_migration_resource",
+            "description": "Show stable IDs for RAID maintenance or cleanup_migration_resource",
             "type": "boolean"
           },
           "slot_filter": {
@@ -74491,6 +74491,69 @@
       }
     },
     {
+      "name": "set_raid_member_failed",
+      "title": "Set a RAID member failure flag",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Set /disk raid-member-failed on one verified member of RAID 1, 4, 5 or 6. Marking a member failed reduces redundancy and can immediately start recovery on a spare. Clear the flag only after checking the disk independently. Use list_disks with show_ids and inspect the array, member and current role first. Omit confirm_target to preview. Verify a current backup and repeat the exact target. Does not detach, erase or replace disks.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
+          },
+          "slot": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$",
+            "description": "Current member slot, for example nvme3."
+          },
+          "raid_master": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$",
+            "description": "Current RAID array slot."
+          },
+          "raid_role": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967294
+              },
+              {
+                "type": "string",
+                "const": "spare"
+              }
+            ],
+            "description": "Current zero-based role. Use spare for role 4294967295. Recheck after a rebuild."
+          },
+          "raid_member_failed": {
+            "type": "boolean",
+            "description": "Mark failed (true) or clear the flag (false). Neither proves hardware health."
+          },
+          "backup_verified": {
+            "description": "Required to proceed after preview.",
+            "type": "boolean",
+            "const": true
+          },
+          "confirm_target": {
+            "description": "Repeat the preview target including the action, array UUID, member ID, slot and role.",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+          }
+        },
+        "required": ["id", "slot", "raid_master", "raid_role", "raid_member_failed", "reason"]
+      }
+    },
+    {
       "name": "set_disk",
       "title": "Set Disk Properties",
       "risk": "write-idempotent",
@@ -74499,7 +74562,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Update storage settings on one disk by slot. Verify the device and backups before changing mounts, RAID membership, partition layout or swap. Use share_disk for network exports and format_disk for formatting.",
+      "description": "Update storage settings on one disk by slot. Optional type must match the existing device. Use set_raid_member_failed to prepare a RAID replacement. Verify the device and backups before changing mounts, RAID membership, partition layout or swap. Use share_disk for network exports and format_disk for formatting.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -74823,6 +74886,24 @@
             "type": "string",
             "minLength": 1,
             "description": "Disk slot to modify"
+          },
+          "type": {
+            "description": "Require the current disk type. RouterOS does not support converting disk types in place.",
+            "type": "string",
+            "enum": [
+              "crypted",
+              "raid",
+              "nvme-tcp",
+              "iscsi",
+              "nfs",
+              "smb",
+              "partition",
+              "tmpfs",
+              "ramdisk",
+              "sshfs",
+              "file",
+              "hardware"
+            ]
           },
           "new_slot": {
             "description": "Rename an unmounted disk outside RAID and swap. Send separately. Check parent references, scripts and services first.",
@@ -75331,6 +75412,10 @@
               "file",
               "rsync"
             ]
+          },
+          "raid_member_failed": {
+            "description": "Initial failure flag for a new RAID member. Requires slot, raid_master and raid_role. Verify the array and backup first.",
+            "type": "boolean"
           },
           "slot": {
             "type": "string",

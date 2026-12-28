@@ -2899,6 +2899,7 @@
         "list_disks",
         "get_disk",
         "format_disk",
+        "set_raid_member_failed",
         "set_disk",
         "share_disk",
         "add_disk",
@@ -16149,6 +16150,14 @@
     },
     {
       "name": "format_disk",
+      "module": "disk",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "set_raid_member_failed",
       "module": "disk",
       "group": "System & Ops",
       "noDevice": false,

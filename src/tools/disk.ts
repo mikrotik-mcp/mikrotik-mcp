@@ -224,6 +224,12 @@ const newDisk = {
     "Stable .id of an unshared tmpfs or ramdisk of the same type outside RAID and swap. Supply a new slot and disabled=true.",
   ),
   type: diskTypes,
+  raid_member_failed: z
+    .boolean()
+    .optional()
+    .describe(
+      "Initial failure flag for a new RAID member. Requires slot, raid_master and raid_role. Verify the array and backup first.",
+    ),
   slot: diskName.optional(),
 };
 const diskSchema = z.object(newDisk);
@@ -262,7 +268,10 @@ export const diskTools: ToolModule = [
       "(e.g. raid, partition, tmpfs) or `interface_filter` (e.g. nvme, usb, sata). Set `detail=true` for the " +
       "full per-disk property block. For one disk use get_disk.",
     inputSchema: {
-      show_ids: z.boolean().optional().describe("Show stable IDs for cleanup_migration_resource"),
+      show_ids: z
+        .boolean()
+        .optional()
+        .describe("Show stable IDs for RAID maintenance or cleanup_migration_resource"),
       slot_filter: z.string().optional().describe("Partial slot match, e.g. 'usb'"),
       type_filter: z.string().optional().describe("Partial type match, e.g. 'raid', 'partition'"),
       interface_filter: z
@@ -424,14 +433,131 @@ export const diskTools: ToolModule = [
   }),
 
   defineTool({
+    name: "set_raid_member_failed",
+    title: "Set a RAID member failure flag",
+    annotations: DANGEROUS,
+    description:
+      "Set /disk raid-member-failed on one verified member of RAID 1, 4, 5 or 6. Marking a member failed reduces redundancy and can immediately start recovery on a spare. Clear the flag only after checking the disk independently. Use list_disks with show_ids and inspect the array, member and current role first. Omit confirm_target to preview. Verify a current backup and repeat the exact target. Does not detach, erase or replace disks.",
+    inputSchema: {
+      id: rowId,
+      slot: diskSlot.describe("Current member slot, for example nvme3."),
+      raid_master: diskSlot.describe("Current RAID array slot."),
+      raid_role: z
+        .union([z.number().int().min(0).max(4294967294), z.literal("spare")])
+        .describe(
+          "Current zero-based role. Use spare for role 4294967295. Recheck after a rebuild.",
+        ),
+      raid_member_failed: z
+        .boolean()
+        .describe("Mark failed (true) or clear the flag (false). Neither proves hardware health."),
+      backup_verified: z.literal(true).optional().describe("Required to proceed after preview."),
+      confirm_target: z
+        .string()
+        .optional()
+        .describe(
+          "Repeat the preview target including the action, array UUID, member ID, slot and role.",
+        ),
+    },
+    async handler(a, ctx) {
+      if (a.slot === a.raid_master) return "Error: Select a member distinct from its array.";
+      const fail = a.raid_member_failed;
+      const spare = a.raid_role === "spare";
+      const missing = !fail && !spare ? 1 : 0;
+      const array = new Cmd("/disk find where")
+        .set("slot", a.raid_master)
+        .raw(
+          "and disabled=no and type=raid and (raid-type=1 or raid-type=4 or raid-type=5 or raid-type=6)",
+        )
+        .raw(
+          missing ? 'and state="degraded by 1, clean"' : 'and (state="clean" or state="active")',
+        );
+      const uuid = (
+        await executeMikrotikCommand(
+          new Cmd(":put").raw(`[/disk get [${array.build()}] raid-uuid]`).build(),
+          ctx,
+        ).catch(() => "")
+      ).trim();
+      if (!/^[a-f\d]{8}(?:-[a-f\d]{8}){3}$/i.test(uuid))
+        return "Error: Check the redundant array state and UUID. Wait for any rebuild before proceeding.";
+      const target = [fail ? "fail" : "clear", a.raid_master, uuid, a.id, a.slot, a.raid_role].join(
+        " ",
+      );
+      if (a.confirm_target !== undefined && (!a.backup_verified || a.confirm_target !== target))
+        return "Error: Verify the backup and repeat the exact RAID member target.";
+      array.raw("and").set("raid-uuid", uuid);
+      const members = new Cmd("/disk find where raid-member=yes and")
+        .set("raid-master", a.raid_master)
+        .build();
+      const member = new Cmd(members)
+        .raw("and")
+        .set(".id", a.id)
+        .raw("and")
+        .set("slot", a.slot)
+        .build();
+      const current = new Cmd(member)
+        .raw("and disabled=no and")
+        .bool("raid-member-failed", !fail)
+        .raw("and")
+        .set("raid-role", a.raid_role);
+      if (fail)
+        current
+          .raw("and")
+          .set("raid-member-state", spare ? "none:spare" : `${a.raid_role}:in_sync`);
+      const synced = new Cmd(members)
+        .raw("and raid-member-failed=no and")
+        .raw(`raid-member-state~${quoted("^[0-9]+:in_sync$")}`);
+      const preview = a.confirm_target === undefined;
+      // A spare can take over the role between preview and execution. Check every
+      // predicate on the router again in the same script as the flag change.
+      const cmd = new Cmd(":do {")
+        .raw(`:local pool [${array.build()}]; :if (`)
+        .raw(`([:len $pool]=1) and ([:len [${current.build()}]]=1)`)
+        .raw(`and ([:len [${members} and raid-member-failed=yes]]=${fail ? 0 : 1})`)
+        .raw(`and (([:len [${synced.build()}]] + ${missing})=[/disk get $pool raid-device-count])`)
+        .raw(") do={")
+        .raw(
+          preview
+            ? ':put "ready"'
+            : new Cmd("/disk set")
+                .set("numbers", a.id)
+                .bool("raid-member-failed", fail)
+                .raw('; :put "sent"')
+                .build(),
+        )
+        .raw('} else={ :put "changed" } }');
+      const status = (await executeMikrotikCommand(cmd.build(), ctx).catch(() => "")).trim();
+      if (status === "changed")
+        return "Error: Member or array state changed. Check active roles, synchronization and redundancy.";
+      if (preview)
+        return status === "ready"
+          ? `Preview only. This can change redundancy or start a rebuild. Confirm backup_verified=true and confirm_target=${target}`
+          : "Error: RAID member verification failed.";
+      if (status === "sent") {
+        // Verify by identity and flag, since the role may already have changed.
+        const check = new Cmd(member).raw("and").bool("raid-member-failed", fail);
+        const verify = new Cmd(":put").raw(`[:len [${check.build()}]]`);
+        if ((await executeMikrotikCommand(verify.build(), ctx).catch(() => "")).trim() === "1")
+          return `RAID member ${a.slot} failure flag ${fail ? "set" : "cleared"}. Inspect ${a.raid_master} for degradation or recovery before further maintenance.`;
+      }
+      return "Error: RAID flag change unconfirmed. Inspect the array and member before retrying.";
+    },
+  }),
+
+  defineTool({
     name: "set_disk",
     title: "Set Disk Properties",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Update storage settings on one disk by slot. Verify the device and backups before changing mounts, RAID membership, partition layout or swap. Use share_disk for network exports and format_disk for formatting.",
+      "Update storage settings on one disk by slot. Optional type must match the existing device. Use set_raid_member_failed to prepare a RAID replacement. Verify the device and backups before changing mounts, RAID membership, partition layout or swap. Use share_disk for network exports and format_disk for formatting.",
     inputSchema: {
       ...storage.schema,
       slot: diskName.describe("Disk slot to modify"),
+      type: z
+        .enum([...diskTypes.exclude(["rsync"]).options, "hardware"])
+        .optional()
+        .describe(
+          "Require the current disk type. RouterOS does not support converting disk types in place.",
+        ),
       new_slot: diskSlot
         .optional()
         .describe(
@@ -441,7 +567,7 @@ export const diskTools: ToolModule = [
     },
     async handler(a, ctx) {
       if (a.new_slot !== undefined) {
-        if (a.label !== undefined || storage.supplied(a))
+        if (a.label !== undefined || a.type !== undefined || storage.supplied(a))
           return "Error: Rename the disk separately from other changes.";
         const rename = await prepareSelectorChange("/disk", "slot", a.slot, a.new_slot, ctx);
         if (!rename || typeof rename === "string")
@@ -451,8 +577,13 @@ export const diskTools: ToolModule = [
       if (a.label !== undefined && (await isRouterOS725OrLater(ctx)))
         return "Error: Disk labels cannot be modified with disk set.";
       ctx.info(`Setting disk properties: slot=${a.slot}`);
-      const selector = `slot=${quoted(a.slot)}`;
-      const builder = new Cmd(`/disk set [find ${selector}]`).opt("label", a.label);
+      const selector = new Cmd(`slot=${quoted(a.slot)}`)
+        .raw(a.type ? "and" : undefined)
+        .opt("type", a.type)
+        .build();
+      const builder = new Cmd(`/disk set [find ${selector}]`)
+        .opt("type", a.type)
+        .opt("label", a.label);
       const cmd = storage
         .append(builder, { ...a, raid_type: a.raid_type?.replace(/^raid/, "") })
         .build();
@@ -460,7 +591,10 @@ export const diskTools: ToolModule = [
       const count = await executeMikrotikCommand(`/disk print count-only where ${selector}`, ctx);
       if (commandUnsupported(count)) return NOT_AVAILABLE;
       if (count.trim() !== "1")
-        return { isError: true, text: "Expected one exact disk slot. No changes made." };
+        return {
+          isError: true,
+          text: "Expected one exact disk slot and matching type when supplied. No changes made.",
+        };
       const result = await diskWrite(cmd, ctx);
       if (commandUnsupported(result)) return NOT_AVAILABLE;
       if (looksLikeError(result)) return `Failed to update disk: ${redactSecrets(result)}`;
@@ -469,6 +603,16 @@ export const diskTools: ToolModule = [
       const detail = sensitive
         ? "Credentials were not read back."
         : await executeMikrotikCommand(`/disk print detail where slot=${quoted(a.slot)}`, ctx);
+      if (
+        a.type &&
+        (
+          await executeMikrotikCommand(
+            new Cmd("/disk print count-only where").raw(selector).build(),
+            ctx,
+          ).catch(() => "")
+        ).trim() !== "1"
+      )
+        return "Error: Disk type verification failed. Inspect the disk before retrying.";
       if (a.mount_filesystem !== undefined) {
         const state = await executeMikrotikCommand(
           `:put [/disk get [find ${selector}] mount-filesystem]`,
@@ -588,6 +732,15 @@ export const diskTools: ToolModule = [
         (await isRouterOS725OrLater(ctx))
       )
         return "Error: Legacy disk properties unavailable. For NFS use nfs_address and nfs_share.";
+      if (
+        disk.raid_member_failed !== undefined &&
+        (!disk.slot ||
+          !disk.raid_master ||
+          disk.raid_master === "none" ||
+          disk.raid_master === disk.slot ||
+          disk.raid_role === undefined)
+      )
+        return "Error: An initial failure flag requires a new member slot, RAID master and explicit role.";
       if (disk.copy_from) {
         if (!disk.slot || !disk.disabled || !["tmpfs", "ramdisk"].includes(disk.type))
           return "Error: Copy only to a new disabled tmpfs or ramdisk slot.";
@@ -608,7 +761,11 @@ export const diskTools: ToolModule = [
       storage.append(cmd, { ...disk, raid_type: disk.raid_type?.replace(/^raid/, "") });
       for (const [key, value] of Object.entries(legacy)) cmd.opt(key, value);
       sharing.append(cmd, disk);
-      const verify = disk.copy_from !== undefined || sharing.supplied(disk);
+      cmd.bool("raid-member-failed", disk.raid_member_failed);
+      const verify =
+        disk.copy_from !== undefined ||
+        sharing.supplied(disk) ||
+        disk.raid_member_failed !== undefined;
       const result = await diskWrite(verify ? `:put [${cmd.build()}]` : cmd.build(), ctx);
       if (commandUnsupported(result)) return NOT_AVAILABLE;
       if (looksLikeError(result)) return `Failed to add virtual disk: ${redactSecrets(result)}`;
@@ -623,10 +780,20 @@ export const diskTools: ToolModule = [
           .set("type", disk.type);
         if (disk.slot) check.raw("and").set("slot", disk.slot);
         if (disk.disabled !== undefined) check.raw("and").bool("disabled", disk.disabled);
+        if (disk.raid_member_failed !== undefined)
+          check
+            .raw("and raid-member=yes and")
+            .set("raid-master", disk.raid_master!)
+            .raw("and")
+            .set("raid-role", disk.raid_role!)
+            .raw("and")
+            .bool("raid-member-failed", disk.raid_member_failed);
         matchSharing(check, disk);
         const count = await executeMikrotikCommand(check.build(), ctx).catch(() => "");
         return count.trim() === "1"
-          ? "Virtual disk added. Public sharing options verified. Credentials were not read back."
+          ? disk.raid_member_failed !== undefined
+            ? "Virtual disk added. RAID membership, role and failure flag verified. Check array status before further changes."
+            : "Virtual disk added. Public sharing options verified. Credentials were not read back."
           : unknown;
       }
       return `Virtual disk (type=${a.type}) added.\n\n${redactSecrets(result)}`;

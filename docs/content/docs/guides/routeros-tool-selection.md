@@ -77,6 +77,31 @@ Use `configure_routeros_settings` with `menu` and `confirm_menu` both set to
 Keep these inputs separate from `properties` and `unset`. The router acknowledges
 the write. The tool does not read the credentials back or contact PayPal.
 
+## Disk type and RAID member replacement
+
+`set_disk` accepts `type` as a check on the current device type. RouterOS rejects
+in-place type changes. Use `add_disk` to create a different virtual disk.
+
+For a new RAID member, `add_disk` accepts an initial `raid_member_failed` flag
+with `slot`, `raid_master` and `raid_role`. It checks membership and the flag on
+the returned ID. If verification fails, inspect the new disk before retrying.
+
+For `/disk set raid-member-failed`, use `set_raid_member_failed`. Marking a member
+failed reduces redundancy and can immediately start recovery on a hot spare.
+
+1. Inspect the array and disk with `list_disks(show_ids=true, detail=true)`.
+   Verify the physical device, a current backup and the RAID state. Use the
+   active zero-based role or `spare` for RouterOS role `4294967295`.
+2. Preview with `id`, `slot`, `raid_master`, `raid_role`, `raid_member_failed` and
+   the reason. Check the array UUID and intended action in the returned target.
+3. To proceed, repeat the inputs with the exact `confirm_target` and
+   `backup_verified=true`. Inspect the array again before further maintenance.
+
+The tool supports redundant RAID levels 1, 4, 5 and 6. It refuses to mark
+a second member while another failure is present. Use `false` only after
+checking the drive independently. Clearing a flag does not repair hardware.
+If a spare has taken over, refresh the member roles before another preview.
+
 ## Edit one table row
 
 Use `edit_routeros_item` with only the slash-separated menu to inspect its fields. For example, `/ip/arp` accepts selected ARP attributes. To write, include a fresh `id`, a nonempty `properties` object and `confirm_target` containing the menu, one space and the ID. Review the device and any downstream managed router. The tool checks the row before and after the edit. The second check proves the row is still present. Read it again to verify effective values, especially where RouterOS normalizes addresses, durations or defaults.

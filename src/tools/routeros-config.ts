@@ -38,7 +38,7 @@ import {
   stagedCredentials,
   dedicatedEditFields,
   dedicatedSetFields,
-  alternateEditor,
+  alternateEditors,
   editorInputName,
   resetFields,
   resetSettingsFields,
@@ -3745,7 +3745,7 @@ export const routerConfigTools: ToolModule = [
     title: "Discover permitted RouterOS fields",
     annotations: READ,
     description:
-      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
     inputSchema: {
       menu: menuOf({
         ...resetFields,
@@ -3766,8 +3766,11 @@ export const routerConfigTools: ToolModule = [
       const member =
         a.menu === "/zerotier/controller/member" &&
         (a.operation === "edit" || a.operation === "set");
-      const alternate = alternateEditor(a.menu, a.operation);
-      const selected = a.field && alternate?.fields.includes(a.field) ? alternate : undefined;
+      const alternatives = alternateEditors(a.menu, a.operation);
+      const [alternate, ...additional] = alternatives;
+      const selected = a.field
+        ? alternatives.find((entry) => entry.fields.includes(a.field!))
+        : undefined;
       const authorization = member && selected;
       const setter = selected
         ? selected.tool
@@ -3939,6 +3942,7 @@ export const routerConfigTools: ToolModule = [
               menu: a.menu,
               selector_key: selected ? selected.selector : editor?.selector,
               alternative: selected ? undefined : alternate,
+              additional_alternatives: !selected && additional.length ? additional : undefined,
               authorization_tool: member && !authorization ? "manage_zerotier_member" : undefined,
               fixed_arguments:
                 fileEdit && names.length === 1

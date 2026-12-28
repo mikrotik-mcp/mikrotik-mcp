@@ -1825,6 +1825,36 @@ test("tunnel writes never relay a secret from a device or transport failure", as
   expect(command).toHaveBeenCalledTimes(4);
 });
 
+test("failure flags use dedicated RAID maintenance, leaving sharing and disk type separate", async () => {
+  const name = "set_raid_member_failed";
+  const menu = "/disk";
+  const describe = async (field?: string) =>
+    JSON.parse(
+      z.string().parse(await run("describe_routeros_fields", { menu, operation: "set", field })),
+    );
+  expect(tools.get(name)?.annotations).toEqual((await import("../src/core/registry")).DANGEROUS);
+  expect(cliToolForQuery("/disk set nvme1 raid-member-failed=yes")).toBe(name);
+  expect(cliToolForQuery("/disk/set numbers=*1 raid-member-failed=no")).toBe(name);
+  expect(cliToolForQuery("/disk/set numbers=*1 type=hardware")).toBe("set_disk");
+  expect(bindings("/disk/set", [])).toContainEqual(
+    expect.objectContaining({ tool: name, fields: ["numbers", "raid-member-failed"] }),
+  );
+  expect((await describe()).edit.additional_alternatives).toContainEqual({
+    tool: name,
+    selector: "slot",
+    fields: ["raid-member-failed"],
+  });
+  expect(await describe("raid-member-failed")).toMatchObject({
+    edit: { tool: name, selector_key: "slot" },
+    fields: [{ input_key: "raid_member_failed" }],
+  });
+  expect(await describe("type")).toMatchObject({
+    edit: { tool: "set_disk" },
+    fields: [{ input_key: "type" }],
+  });
+  expect(command).not.toHaveBeenCalled();
+});
+
 test("disk sharing uses its own tool, while disk secrets are set-only", async () => {
   const menu = "/disk";
   const lookup = async (operation: string, field?: string) =>

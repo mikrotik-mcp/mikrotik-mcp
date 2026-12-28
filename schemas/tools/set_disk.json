@@ -323,6 +323,24 @@
       "minLength": 1,
       "description": "Disk slot to modify"
     },
+    "type": {
+      "description": "Require the current disk type. RouterOS does not support converting disk types in place.",
+      "type": "string",
+      "enum": [
+        "crypted",
+        "raid",
+        "nvme-tcp",
+        "iscsi",
+        "nfs",
+        "smb",
+        "partition",
+        "tmpfs",
+        "ramdisk",
+        "sshfs",
+        "file",
+        "hardware"
+      ]
+    },
     "new_slot": {
       "description": "Rename an unmounted disk outside RAID and swap. Send separately. Check parent references, scripts and services first.",
       "type": "string",

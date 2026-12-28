@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "set_raid_member_failed",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$",
+      "description": "Stable .id from a fresh listing"
+    },
+    "slot": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$",
+      "description": "Current member slot, for example nvme3."
+    },
+    "raid_master": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$",
+      "description": "Current RAID array slot."
+    },
+    "raid_role": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967294
+        },
+        {
+          "type": "string",
+          "const": "spare"
+        }
+      ],
+      "description": "Current zero-based role. Use spare for role 4294967295. Recheck after a rebuild."
+    },
+    "raid_member_failed": {
+      "type": "boolean",
+      "description": "Mark failed (true) or clear the flag (false). Neither proves hardware health."
+    },
+    "backup_verified": {
+      "description": "Required to proceed after preview.",
+      "type": "boolean",
+      "const": true
+    },
+    "confirm_target": {
+      "description": "Repeat the preview target including the action, array UUID, member ID, slot and role.",
+      "type": "string"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+    }
+  },
+  "required": ["id", "slot", "raid_master", "raid_role", "raid_member_failed", "reason"]
+}

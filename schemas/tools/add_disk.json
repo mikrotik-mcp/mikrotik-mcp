@@ -398,6 +398,10 @@
         "rsync"
       ]
     },
+    "raid_member_failed": {
+      "description": "Initial failure flag for a new RAID member. Requires slot, raid_master and raid_role. Verify the array and backup first.",
+      "type": "boolean"
+    },
     "slot": {
       "type": "string",
       "minLength": 1

@@ -37,7 +37,7 @@ import {
   editableCredentials,
   dedicatedEditFields,
   dedicatedSetFields,
-  alternateEditor,
+  alternateEditors,
 } from "../../core/routeros-config-fields";
 import { cmrActionFields } from "../_cmr-actions";
 import { wizardFields } from "../_filter-wizard";
@@ -315,8 +315,7 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
   const fields = setter?.values
     ? [...(setter.selector ? ["numbers"] : []), ...setter.values.split(" ")]
     : ((create ?? dedicatedFields[path])?.split(" ") ?? []);
-  const alternate = alternateEditor(menu, op);
-  if (alternate)
+  for (const alternate of alternateEditors(menu, op))
     result.push({
       path,
       source: "dedicated",

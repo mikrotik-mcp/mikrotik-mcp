@@ -353,6 +353,13 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
     if (tool.name === "create_filter_rule" || tool.name === "update_filter_rule")
       delete args.hw_offload; // The default accept fixture is not a FastTrack rule.
     if (tool.name === "set_disk") delete args.new_slot; // Slot changes are submitted separately.
+    if (tool.name === "add_disk")
+      Object.assign(args, {
+        type: "ramdisk",
+        slot: "member",
+        raid_master: "array",
+        raid_role: "spare",
+      });
     if (tool.name === "create_l2tp_client") args.allow_fast_path = false;
     if (tool.name === "add_ospf_area") args.type = "nssa";
     if (tool.name === "add_rip_interface_template") delete args.passive;
