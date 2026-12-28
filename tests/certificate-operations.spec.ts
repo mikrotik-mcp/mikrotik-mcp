@@ -1,3 +1,5 @@
+import { X509Certificate } from "node:crypto";
+import { rootCertificates } from "node:tls";
 import { redactSecrets } from "../src/utils/redact-secrets";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { z } from "zod";
@@ -335,6 +337,137 @@ test("an unsupported export restriction or empty import never reports success", 
   expect(await run("import_certificate", importInput)).toContain("did not import");
   expect(await run("import_certificate", importInput)).toContain("Failed to import");
 });
+function templateRow(fields: Record<string, string> = {}) {
+  const keys = [
+    ".id",
+    "name",
+    "common-name",
+    "organization",
+    "unit",
+    "locality",
+    "state",
+    "country",
+    "key-size",
+    "days-valid",
+    "key-usage",
+    "digest-algorithm",
+    "subject-alt-name",
+    "trust-store",
+    "trusted",
+    "private-key",
+    "serial-number",
+    "fingerprint",
+  ];
+  const row: Record<string, string> = {
+    ".id": "*C",
+    name: "copy",
+    "common-name": "lab.test",
+    "days-valid": "17",
+    "key-size": "prime256v1",
+    "trust-store": "www,fetch",
+    "private-key": "false",
+    ...fields,
+  };
+  return keys
+    .map((k) => row[k] ?? "")
+    .map((v) => `${Buffer.byteLength(v)}:${v},`)
+    .join("\r\n");
+}
+test("certificate copies preserve validity and key settings, check a new ID and never inherit a private key", async () => {
+  const input = { name: "copy", copy_from: "*B" };
+  const source = templateRow({
+    ".id": "*B",
+    name: "base",
+    "private-key": "true",
+    fingerprint: "abc",
+  });
+  command
+    .mockResolvedValueOnce(source)
+    .mockResolvedValueOnce("*C")
+    .mockResolvedValueOnce(templateRow());
+  const result = await run("create_certificate", input);
+  expect(result).toContain("created successfully");
+  expect(result).not.toContain("abc");
+  expect(command.mock.calls[1]?.[0]).toBe(":put [/certificate add name=copy copy-from=*B]");
+  expect(command.mock.calls[2]?.[0]).toContain("where .id=*C");
+  for (const fields of [
+    { ".id": "*D" },
+    { "days-valid": "365" },
+    { "key-size": "2048" },
+    { "private-key": "true" },
+    { "serial-number": "123" },
+    { "trust-store": "all" },
+  ] as Record<string, string>[]) {
+    command
+      .mockResolvedValueOnce(source)
+      .mockResolvedValueOnce("*C")
+      .mockResolvedValueOnce(templateRow(fields));
+    expect(await run("create_certificate", input)).toContain("unconfirmed");
+  }
+  command
+    .mockResolvedValueOnce(source)
+    .mockResolvedValueOnce("*C")
+    .mockResolvedValueOnce(templateRow());
+  expect(
+    await run("create_certificate", { ...input, subject_alt_name: "DNS:other.test" }),
+  ).toContain("unconfirmed");
+});
+test("certificate creation requires a template subject or an exact existing source", async () => {
+  await expect(run("create_certificate", { name: "name", copy_from: "*1;bad" })).rejects.toThrow();
+  expect(await run("create_certificate", { name: "name" })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce(templateRow({ ".id": "*D" }));
+  expect(await run("create_certificate", { name: "name", copy_from: "*B" })).toMatch(/^Error/);
+  expect(command).toHaveBeenCalledTimes(1);
+  command
+    .mockResolvedValueOnce("*C")
+    .mockResolvedValueOnce(templateRow({ "days-valid": "365", "key-size": "2048" }));
+  expect(
+    await run("create_certificate", { name: "copy", common_name: "lab.test", trusted: false }),
+  ).toContain("trust was not verified");
+  expect(command.mock.calls[1]?.[0]).toContain("key-size=2048 days-valid=365 trusted=no");
+});
+test("certificate add probes inline PEM support before transmitting one public certificate", async () => {
+  const input = { name: "copy", pem: rootCertificates[0]! };
+  const fingerprint = new X509Certificate(input.pem).fingerprint256
+    .replaceAll(":", "")
+    .toLowerCase();
+  const probe = "(evl /certificate/addpem=probe;trusted=false)";
+  await expect(
+    run("create_certificate", {
+      name: "copy",
+      pem: "-----BEGIN PRIVATE KEY-----\nQUJD\n-----END PRIVATE KEY-----",
+    }),
+  ).rejects.toThrow();
+  for (const extra of [{ copy_from: "*1" }, { days_valid: 30 }, { common_name: "bad" }, { pem }])
+    expect(await run("create_certificate", { ...input, ...extra })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("(evl bad parameter pem (line 1 column 27) /certificate/add)");
+  expect(await run("create_certificate", input)).toContain("No certificate added");
+  expect(command.mock.calls[0]?.[0]).not.toContain("BEGIN");
+  command.mockResolvedValueOnce(probe).mockResolvedValueOnce("1");
+  expect(await run("create_certificate", input)).toContain("new certificate fingerprint");
+  expect(command).toHaveBeenCalledTimes(3);
+  for (const fields of [
+    { trusted: "false", fingerprint },
+    { trusted: "true", fingerprint },
+    { trusted: "false", fingerprint: "bad" },
+  ]) {
+    command.mockClear();
+    command
+      .mockResolvedValueOnce(probe)
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce("*C")
+      .mockResolvedValueOnce(templateRow(fields));
+    const result = await run("create_certificate", input);
+    expect(result).not.toContain("BEGIN");
+    expect(typeof result === "string" && result.includes("created successfully")).toBe(
+      fields.trusted === "false" && fields.fingerprint === fingerprint,
+    );
+    expect(command.mock.calls[2]?.[0]).toContain("trusted=no");
+    expect(redactSecrets(command.mock.calls[2]![0])).not.toContain("BEGIN");
+  }
+});
 test("elliptic curve templates and signing use separate template and output names", async () => {
   const args = {
     name: "root",
@@ -344,8 +477,15 @@ test("elliptic curve templates and signing use separate template and output name
     trust_store: ["fetch", "www"],
   };
   await expect(run("create_certificate", { ...args, key_size: 3072 })).rejects.toThrow();
-  command.mockResolvedValueOnce("").mockResolvedValueOnce("root");
-  await run("create_certificate", args);
+  command.mockResolvedValueOnce("*C").mockResolvedValueOnce(
+    templateRow({
+      name: "root",
+      "common-name": "root.invalid",
+      "digest-algorithm": "sha384",
+      "days-valid": "365",
+    }),
+  );
+  expect(await run("create_certificate", args)).toContain("created successfully");
   expect(command.mock.calls[0]?.[0]).toContain(
     "key-size=prime256v1 digest-algorithm=sha384 trust-store=fetch,www",
   );

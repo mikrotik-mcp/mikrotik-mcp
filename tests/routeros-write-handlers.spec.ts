@@ -119,6 +119,7 @@ function argsFor(shape: z.ZodRawShape): Record<string, unknown> | null {
       inspectPublicKey(sshKey)!.fingerprint,
     ]);
   }
+  if ("common_name" in shape && "pem" in shape) input.common_name = "fixture.test";
   if ("comment" in shape) input.comment = "coverage-contract";
   if ("connect_to" in shape && "password" in shape && "user" in shape)
     input.password = "fixture-password";

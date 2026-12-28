@@ -374,6 +374,7 @@ function fixture(name: string) {
     delete input.new_name;
     input.apn_profile = "lab";
   }
+  if (name === "create_certificate") input.common_name = "fixture.test";
   if (name === "create_wireless_interface") input.master_interface = "wifi1";
   if (name === "disconnect_ppp_active" || name === "remove_wireless_interface") input.name = "lab";
   if (name === "remove_back_to_home_user" || name === "update_back_to_home_user") {

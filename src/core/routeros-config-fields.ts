@@ -2604,7 +2604,7 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & DedicatedCr
   {
     "/certificate": {
       values:
-        "name common-name key-size days-valid key-usage country state locality organization unit subject-alt-name trusted trust-store digest-algorithm",
+        "name common-name key-size days-valid key-usage country state locality organization unit subject-alt-name trusted trust-store digest-algorithm copy-from pem",
     },
     "/container": {
       values: `${dedicatedEditFields["/container"]!.values} ${dedicatedEditFields["/container"]!.setOnly} file remote-image`,

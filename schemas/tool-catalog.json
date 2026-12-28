@@ -48329,28 +48329,39 @@
     },
     {
       "name": "create_certificate",
-      "title": "Create Certificate Template",
+      "title": "Create a Certificate Template or Add a Public Certificate",
       "risk": "write",
       "annotations": {
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates an unsigned certificate template in the device store (`/certificate add`). Use as the first step in generating a local PKI certificate — sets subject fields (common-name, country, organization), RSA key size, validity period in days, and key-usage flags (e.g. 'tls-server', 'key-cert-sign'). The resulting certificate is NOT yet signed; call `sign_certificate` next to self-sign it or sign it with a named CA certificate. To register an externally generated cert/key file already on the device filesystem use `import_certificate`. Returns the created certificate's full detail including its name.",
+      "description": "Create an unsigned certificate template with common_name, copy public template settings from copy_from, or add one public PEM certificate on supported RouterOS versions. Copies can inherit SANs and key usage. Check them before using sign_certificate. Signing can change trust. For key or file imports use import_certificate. Returns public metadata verified by the new .id.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "name": {
             "type": "string",
-            "description": "Name for the certificate"
+            "minLength": 1,
+            "description": "New name in the certificate store"
           },
           "common_name": {
+            "description": "Required for new templates. Inherited on copy unless overridden.",
             "type": "string",
-            "description": "Common name (CN), e.g. a hostname or domain"
+            "minLength": 1
+          },
+          "copy_from": {
+            "description": "Source certificate or template .id from list_certificates. Creates an unsigned template without a private key.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
+          "pem": {
+            "description": "One public PEM certificate, without a private key or template fields. Defaults to untrusted.",
+            "type": "string",
+            "maxLength": 65536
           },
           "key_size": {
-            "default": 2048,
-            "description": "RSA size or EC curve. secp256r1 uses the compatible prime256v1 spelling.",
+            "description": "RSA size or EC curve. Defaults to 2048 for a new template. secp256r1 uses the compatible prime256v1 spelling.",
             "anyOf": [
               {
                 "type": "number",
@@ -48434,8 +48445,7 @@
             ]
           },
           "days_valid": {
-            "default": 365,
-            "description": "Validity period in days",
+            "description": "Validity in days. Defaults to 365 for a new template.",
             "type": "integer",
             "minimum": 1,
             "maximum": 9007199254740991
@@ -48469,11 +48479,11 @@
             "type": "string"
           },
           "trusted": {
-            "description": "Whether the certificate is trusted for chain verification",
+            "description": "Trust the imported PEM. On unsigned templates RouterOS may ignore this setting. Check trust after signing.",
             "type": "boolean"
           }
         },
-        "required": ["name", "common_name"]
+        "required": ["name"]
       }
     },
     {

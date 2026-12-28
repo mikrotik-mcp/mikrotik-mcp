@@ -1,13 +1,15 @@
 /** Certificates — `/certificate`. */
 import { directoryUrl, eabId, eabKey } from "./cert-steward";
 import { readParseAnswer } from "../core/syntax-check";
-import { projectedRows } from "./_projected-rows";
+import { X509Certificate } from "node:crypto";
+import { rowId } from "./_row-operation";
+import { projectedRecords, projectedRows } from "./_projected-rows";
 import type { ToolContext } from "../core/context";
 import { DANGEROUS, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
-import { looksLikeError, Cmd, quoted, quoteValue } from "../core/routeros";
+import { extractCreatedId, looksLikeError, Cmd, quoted, quoteValue } from "../core/routeros";
 
 const certLabel = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$/);
 const digest = z.enum(["sha256", "sha384", "sha512"]);
@@ -273,6 +275,36 @@ export async function importCertificate(a: z.infer<typeof importSchema>, ctx: To
   return `Certificate import verified: ${verified} for ${added.map((row) => row[".id"]).join(", ")}.`;
 }
 
+// Only public metadata, including a flag indicating whether a key exists.
+const templateFields = [
+  ".id",
+  "name",
+  "common-name",
+  "organization",
+  "unit",
+  "locality",
+  "state",
+  "country",
+  "key-size",
+  "days-valid",
+  "key-usage",
+  "digest-algorithm",
+  "subject-alt-name",
+  "trust-store",
+  "trusted",
+  "private-key",
+  "serial-number",
+  "fingerprint",
+];
+async function certificateRow(id: string, ctx: ToolContext) {
+  const cmd = new Cmd("/certificate print as-value")
+    .set("proplist", templateFields.slice(1).join(","))
+    .raw("where")
+    .set(".id", id);
+  const rows = await projectedRecords(cmd, templateFields, ctx);
+  if (rows?.length === 1 && rows[0]?.[".id"]?.toUpperCase() === id.toUpperCase()) return rows[0];
+}
+
 export const certificateTools: ToolModule = [
   defineTool({
     name: "list_certificates",
@@ -415,30 +447,49 @@ export const certificateTools: ToolModule = [
 
   defineTool({
     name: "create_certificate",
-    title: "Create Certificate Template",
+    title: "Create a Certificate Template or Add a Public Certificate",
     annotations: WRITE,
     description:
-      "Creates an unsigned certificate template in the device store (`/certificate add`). " +
-      "Use as the first step in generating a local PKI certificate — sets subject fields " +
-      "(common-name, country, organization), RSA key size, validity period in days, and key-usage flags " +
-      "(e.g. 'tls-server', 'key-cert-sign'). " +
-      "The resulting certificate is NOT yet signed; call `sign_certificate` next to self-sign it " +
-      "or sign it with a named CA certificate. " +
-      "To register an externally generated cert/key file already on the device filesystem use `import_certificate`. " +
-      "Returns the created certificate's full detail including its name.",
+      "Create an unsigned certificate template with common_name, copy public template settings from copy_from, or add one public PEM certificate on supported RouterOS versions. Copies can inherit SANs and key usage. Check them before using sign_certificate. Signing can change trust. For key or file imports use import_certificate. Returns public metadata verified by the new .id.",
     inputSchema: {
-      name: z.string().describe("Name for the certificate"),
-      common_name: z.string().describe("Common name (CN), e.g. a hostname or domain"),
+      name: z.string().min(1).describe("New name in the certificate store"),
+      common_name: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Required for new templates. Inherited on copy unless overridden."),
+      copy_from: rowId
+        .optional()
+        .describe(
+          "Source certificate or template .id from list_certificates. Creates an unsigned template without a private key.",
+        ),
+      pem: certificateImportInput.pem
+        .unwrap()
+        .refine(
+          (v) => v.startsWith("-----BEGIN CERTIFICATE-----"),
+          "Use import_certificate for keys.",
+        )
+        .optional()
+        .describe(
+          "One public PEM certificate, without a private key or template fields. Defaults to untrusted.",
+        ),
       key_size: z
         .union([
           z.literal([1024, 1536, 2048, 4096, 8192]),
           z.enum(["prime256v1", "secp256r1", "secp384r1", "secp521r1"]),
         ])
-        .default(2048)
-        .describe("RSA size or EC curve. secp256r1 uses the compatible prime256v1 spelling."),
+        .optional()
+        .describe(
+          "RSA size or EC curve. Defaults to 2048 for a new template. secp256r1 uses the compatible prime256v1 spelling.",
+        ),
       digest_algorithm: digest.optional(),
       trust_store: trustStore,
-      days_valid: z.number().int().min(1).default(365).describe("Validity period in days"),
+      days_valid: z
+        .number()
+        .int()
+        .min(1)
+        .optional()
+        .describe("Validity in days. Defaults to 365 for a new template."),
       key_usage: z.string().optional().describe("Comma-separated key usages, e.g. 'tls-server'"),
       country: z.string().optional().describe("Country code (C), e.g. 'US'"),
       state: z.string().optional().describe("State or province (ST)"),
@@ -452,37 +503,126 @@ export const certificateTools: ToolModule = [
       trusted: z
         .boolean()
         .optional()
-        .describe("Whether the certificate is trusted for chain verification"),
+        .describe(
+          "Trust the imported PEM. On unsigned templates RouterOS may ignore this setting. Check trust after signing.",
+        ),
     },
     async handler(a, ctx) {
-      ctx.info(`Creating certificate: name=${a.name}`);
-      const cmd = new Cmd("/certificate add")
-        .set("name", a.name)
-        .set("common-name", a.common_name)
-        .opt("key-size", a.key_size === "secp256r1" ? "prime256v1" : a.key_size)
-        .opt("digest-algorithm", a.digest_algorithm)
-        .opt("trust-store", storeList(a.trust_store))
-        .opt("days-valid", a.days_valid)
-        .opt("key-usage", a.key_usage)
-        .opt("country", a.country)
-        .opt("state", a.state)
-        .opt("locality", a.locality)
-        .opt("organization", a.organization)
-        .opt("unit", a.unit)
-        .opt("subject-alt-name", a.subject_alt_name)
-        .bool("trusted", a.trusted)
-        .build();
-
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to create certificate: ${result}`;
-
-      const details = await executeMikrotikCommand(
-        `/certificate print detail where name=${quoted(a.name)}`,
-        ctx,
-      );
-      return details.trim()
-        ? `Certificate created successfully:\n\n${details}`
-        : "Certificate creation completed but unable to verify.";
+      const store = storeList(a.trust_store);
+      const cmd = new Cmd("/certificate add").set("name", a.name);
+      let fingerprint: string | undefined;
+      let source: Record<string, string> | undefined;
+      const keySize =
+        a.key_size === "secp256r1"
+          ? "prime256v1"
+          : (a.key_size ?? (a.copy_from ? undefined : 2048));
+      const days = a.days_valid ?? (a.copy_from ? undefined : 365);
+      if (a.pem) {
+        if (
+          Object.entries(a).some(
+            ([k, v]) => v !== undefined && !["name", "pem", "trusted", "trust_store"].includes(k),
+          )
+        )
+          return "Error: Do not combine pem with template or copy options.";
+        try {
+          fingerprint = new X509Certificate(a.pem).fingerprint256.replaceAll(":", "").toLowerCase();
+        } catch {
+          return "Error: Invalid public certificate.";
+        }
+        // Probe with a placeholder so unsupported versions never receive the PEM.
+        const probe = new Cmd("/certificate add")
+          .set("pem", "probe")
+          .bool("trusted", a.trusted ?? false)
+          .opt("trust-store", store)
+          .build();
+        const parsed = await executeMikrotikCommand(`:put [:parse ${quoted(probe)}]`, {
+          ...ctx,
+          risk: "READ",
+        }).catch(() => "");
+        if (
+          readParseAnswer(parsed, probe) ||
+          !parsed.includes("/certificate/add") ||
+          !parsed.includes("pem=probe") ||
+          !parsed.includes(`trusted=${String(a.trusted ?? false)}`) ||
+          (store !== undefined && !parsed.includes("trust-store="))
+        )
+          return "Error: Cannot verify inline certificate support. No certificate added.";
+        const existing = new Cmd("/certificate print count-only where").set(
+          "fingerprint",
+          fingerprint,
+        );
+        if ((await executeMikrotikCommand(existing.build(), ctx)).trim() !== "0")
+          return "Error: Expected a new certificate fingerprint.";
+        cmd
+          .set("pem", a.pem)
+          .bool("trusted", a.trusted ?? false)
+          .opt("trust-store", store);
+      } else {
+        if (a.copy_from) {
+          source = await certificateRow(a.copy_from, ctx);
+          if (!source?.name || source.name === a.name)
+            return "Error: Expected an existing certificate ID and a distinct new name.";
+        } else if (!a.common_name) return "Error: A new template requires common_name.";
+        cmd
+          .opt("copy-from", a.copy_from)
+          .opt("common-name", a.common_name)
+          .opt("key-size", keySize)
+          .opt("digest-algorithm", a.digest_algorithm)
+          .opt("trust-store", store)
+          .opt("days-valid", days)
+          .opt("key-usage", a.key_usage)
+          .opt("country", a.country)
+          .opt("state", a.state)
+          .opt("locality", a.locality)
+          .opt("organization", a.organization)
+          .opt("unit", a.unit)
+          .opt("subject-alt-name", a.subject_alt_name)
+          .bool("trusted", a.trusted);
+      }
+      const unverified =
+        "Error: Certificate addition unconfirmed. Check list_certificates before retrying.";
+      const result = await executeMikrotikCommand(`:put [${cmd.build()}]`, ctx).catch(() => "");
+      const id = extractCreatedId(result);
+      if (!id || looksLikeError(result) || id === source?.[".id"]) return unverified;
+      const row = await certificateRow(id, ctx);
+      const scope = store ?? source?.["trust-store"];
+      if (
+        !row ||
+        row.name !== a.name ||
+        row["private-key"] !== "false" ||
+        (scope && (!trustScope(scope) || trustScope(row["trust-store"]) !== trustScope(scope)))
+      )
+        return unverified;
+      if (fingerprint) {
+        if (
+          row.fingerprint?.toLowerCase() !== fingerprint ||
+          row.trusted !== String(a.trusted ?? false)
+        )
+          return unverified;
+      } else {
+        const comparable = (value: string) => value.split(/[,;]/).sort().join(",");
+        for (const [key, value] of [
+          ["subject-alt-name", a.subject_alt_name],
+          ["key-usage", a.key_usage],
+          ["digest-algorithm", a.digest_algorithm],
+        ] as const) {
+          const expected = value ?? source?.[key];
+          if (expected && comparable(row[key] ?? "") !== comparable(expected)) return unverified;
+        }
+        if (
+          row.fingerprint ||
+          row["serial-number"] ||
+          row["common-name"] !== (a.common_name ?? source?.["common-name"]) ||
+          row["days-valid"] !== String(days ?? source?.["days-valid"]) ||
+          row["key-size"] !== String(keySize ?? source?.["key-size"])
+        )
+          return unverified;
+      }
+      const notice =
+        !a.pem && a.trusted !== undefined && row.trusted !== String(a.trusted)
+          ? " Template trust was not verified. Check and set trust after signing."
+          : "";
+      return `Certificate created successfully.${notice}\n\n${JSON.stringify(row)}`;
     },
   }),
 
