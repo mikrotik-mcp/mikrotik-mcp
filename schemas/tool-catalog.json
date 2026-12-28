@@ -11737,7 +11737,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Edit only selected properties of one row in a supported menu. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys and Wi-Fi multi-passphrases. For Wi-Fi rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason.",
+      "description": "Edit only selected properties of one row in a supported menu. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys and Wi-Fi multi-passphrases. For Wi-Fi rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept. For PPP dialing or credentials, L2TP Ethernet secrets and OSPF keys, select a disabled interface and supply disabled=true. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -11747,6 +11747,29 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 256
+          },
+          "ppp_password": {
+            "description": "Serial PPP client password. Supply user and disabled=true.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "sim_pin": {
+            "description": "SIM PIN for serial PPP or for new LTE interfaces. Stage disabled and verify before enabling. Repeated wrong PINs can lock the SIM.",
+            "type": "string",
+            "pattern": "^\\d{4,8}$"
+          },
+          "ipsec_secret": {
+            "description": "L2TP Ethernet shared secret. Set use-ipsec and disabled to true. Supply circuit-id for managed L2TPv3 if the row has none.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "ospf_auth_key": {
+            "description": "OSPF interface authentication key. Supply auth=sha256, sha384 or sha512, auth-id and disabled=true. Use a trusted client.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
           },
           "scep_challenge_password": {
             "description": "One-time registration authority challenge. Use a disabled row. For add, supply a template, server-url, name and disabled=true.",
@@ -12196,9 +12219,21 @@
             "maxLength": 512
           },
           "sim_pin": {
-            "description": "SIM PIN for serial PPP or LTE. Stage disabled and verify before enabling. Repeated wrong PINs can lock the SIM.",
+            "description": "SIM PIN for serial PPP or for new LTE interfaces. Stage disabled and verify before enabling. Repeated wrong PINs can lock the SIM.",
             "type": "string",
             "pattern": "^\\d{4,8}$"
+          },
+          "ipsec_secret": {
+            "description": "L2TP Ethernet shared secret. Set use-ipsec and disabled to true. Supply circuit-id for managed L2TPv3 if the row has none.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "ospf_auth_key": {
+            "description": "OSPF interface authentication key. Supply auth=sha256, sha384 or sha512, auth-id and disabled=true. Use a trusted client.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
           },
           "scep_challenge_password": {
             "description": "One-time registration authority challenge. Use a disabled row. For add, supply a template, server-url, name and disabled=true.",
@@ -12212,20 +12247,8 @@
             "minLength": 1,
             "maxLength": 4096
           },
-          "ipsec_secret": {
-            "description": "L2TP Ethernet shared secret. Set use-ipsec and disabled to true.",
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 512
-          },
           "mac_auth_password": {
             "description": "HotSpot profile password for login-by=mac and mac-auth-mode=mac-as-username. Use a trusted client.",
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 255
-          },
-          "ospf_auth_key": {
-            "description": "OSPF interface authentication key. Supply auth=sha256, sha384 or sha512, auth-id and disabled=true. Use a trusted client.",
             "type": "string",
             "minLength": 1,
             "maxLength": 255

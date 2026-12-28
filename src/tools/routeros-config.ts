@@ -676,6 +676,33 @@ const resetInput = {
     .describe("Copy from the preview after reviewing all defaults and overrides."),
 };
 const rowCredentials = {
+  ppp_password: z
+    .string()
+    .min(1)
+    .max(512)
+    .optional()
+    .describe("Serial PPP client password. Supply user and disabled=true."),
+  sim_pin: ltePin
+    .optional()
+    .describe(
+      "SIM PIN for serial PPP or for new LTE interfaces. Stage disabled and verify before enabling. Repeated wrong PINs can lock the SIM.",
+    ),
+  ipsec_secret: z
+    .string()
+    .min(1)
+    .max(512)
+    .optional()
+    .describe(
+      "L2TP Ethernet shared secret. Set use-ipsec and disabled to true. Supply circuit-id for managed L2TPv3 if the row has none.",
+    ),
+  ospf_auth_key: z
+    .string()
+    .min(1)
+    .max(255)
+    .optional()
+    .describe(
+      "OSPF interface authentication key. Supply auth=sha256, sha384 or sha512, auth-id and disabled=true. Use a trusted client.",
+    ),
   scep_challenge_password: z
     .string()
     .min(1)
@@ -694,7 +721,7 @@ const rowCredentials = {
     ),
 };
 const syncPassword = z.string().min(1).max(256);
-const rowInput = {
+const editCredentialInputs = {
   sync_password: syncPassword
     .optional()
     .describe(
@@ -710,6 +737,9 @@ const rowInput = {
     .describe(
       "Replace a credential on a disabled, non-default SMB user, SOCKS user, RIP key or Wi-Fi multi-passphrase. Use only a trusted client and transport. Enable separately.",
     ),
+};
+const rowInput = {
+  ...editCredentialInputs,
   menu: menuOf(rowEditFields),
   unset: unsetFields,
   id: stableId.optional().describe("Stable .id, required for changes."),
@@ -781,24 +811,7 @@ async function commentRow(path: string, id: string, value: string, ctx: ToolCont
 
 const createInput = {
   ...wifiCredentials,
-  ppp_password: z
-    .string()
-    .min(1)
-    .max(512)
-    .optional()
-    .describe("Serial PPP client password. Supply user and disabled=true."),
-  sim_pin: ltePin
-    .optional()
-    .describe(
-      "SIM PIN for serial PPP or LTE. Stage disabled and verify before enabling. Repeated wrong PINs can lock the SIM.",
-    ),
   ...rowCredentials,
-  ipsec_secret: z
-    .string()
-    .min(1)
-    .max(512)
-    .optional()
-    .describe("L2TP Ethernet shared secret. Set use-ipsec and disabled to true."),
   mac_auth_password: z
     .string()
     .min(1)
@@ -807,18 +820,80 @@ const createInput = {
     .describe(
       "HotSpot profile password for login-by=mac and mac-auth-mode=mac-as-username. Use a trusted client.",
     ),
-  ospf_auth_key: z
-    .string()
-    .min(1)
-    .max(255)
-    .optional()
-    .describe(
-      "OSPF interface authentication key. Supply auth=sha256, sha384 or sha512, auth-id and disabled=true. Use a trusted client.",
-    ),
   menu: menuOf(rowAddFields),
   properties,
   confirm_menu: z.string().optional().describe("Repeat the selected menu to confirm creation."),
 };
+
+async function applyLinkCredentials(
+  ctx: ToolContext,
+  cmd: Cmd,
+  changes: NonNullable<z.infer<typeof properties>>,
+  {
+    menu,
+    ppp_password,
+    sim_pin,
+    ipsec_secret,
+    ospf_auth_key,
+  }: { menu: string } & z.infer<z.ZodObject<typeof rowCredentials>>,
+) {
+  const source = changes["copy-from"];
+  if (menu === "/routing/ospf/interface" && (source || ospf_auth_key)) {
+    if (changes.disabled !== true)
+      return "Error: Stage OSPF copies and credentials with disabled=true.";
+    if (
+      source &&
+      (changes.type === "virtual-link" || changes["vlink-neighbor-id"] !== undefined
+        ? !z.ipv4().safeParse(changes["vlink-neighbor-id"]).success ||
+          changes.interface !== undefined
+        : !String(changes.interface ?? "").trim())
+    )
+      return "Error: Supply an interface or a virtual link neighbor ID for the copy.";
+    if (ospf_auth_key) {
+      if (
+        !["sha256", "sha384", "sha512"].includes(String(changes.auth)) ||
+        !integer(0, 255).safeParse(changes["auth-id"]).success
+      )
+        return "Error: Supply auth=sha256, sha384 or sha512 and auth-id from 0 to 255.";
+      cmd.set("auth-key", ospf_auth_key);
+    }
+  }
+  if (menu === "/interface/l2tp-ether" && (source || ipsec_secret)) {
+    if (
+      changes.disabled !== true ||
+      changes["use-ipsec"] !== true ||
+      !ipsec_secret ||
+      changes["allow-fast-path"] === true
+    )
+      return "Error: Supply disabled=true, use-ipsec=true, an ipsec_secret and keep FastPath off.";
+    if (source) {
+      if (!String(changes["connect-to"] ?? "").trim())
+        return "Error: Supply connect-to for the L2TP copy.";
+      const error = await tunnelMacError(ctx, changes["mac-address"], "mac-address", true);
+      if (error) return error;
+    }
+    if (changes["allow-fast-path"] === undefined) {
+      cmd.bool("allow-fast-path", false);
+      changes["allow-fast-path"] = false;
+    }
+    cmd.set("ipsec-secret", ipsec_secret);
+  }
+  if (menu === "/interface/ppp-client" || menu === "/interface/ppp-server") {
+    if (
+      (source || ppp_password || sim_pin || changes["dial-command"] !== undefined) &&
+      changes.disabled !== true
+    )
+      return "Error: Stage serial PPP copies, credentials and dial commands with disabled=true.";
+    if (source && !String(changes.port ?? "").trim())
+      return "Error: Supply the destination serial port.";
+    if (ppp_password && !String(changes.user ?? "").trim())
+      return "Error: Supply the PPP username.";
+    if (menu === "/interface/ppp-client") {
+      if (source || ppp_password) cmd.set("password", ppp_password ?? "");
+      if (source || sim_pin) cmd.set("pin", sim_pin ?? "");
+    }
+  }
+}
 
 function applyWifiCredentials(
   cmd: Cmd,
@@ -1494,9 +1569,10 @@ export const routerConfigTools: ToolModule = [
     title: "Edit one existing RouterOS configuration row",
     annotations: DANGEROUS,
     description:
-      "Edit only selected properties of one row in a supported menu. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys and Wi-Fi multi-passphrases. For Wi-Fi rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason.",
+      "Edit only selected properties of one row in a supported menu. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys and Wi-Fi multi-passphrases. For Wi-Fi rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept. For PPP dialing or credentials, L2TP Ethernet secrets and OSPF keys, select a disabled interface and supply disabled=true. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason.",
     inputSchema: rowInput,
     async handler(input, ctx) {
+      const args = z.object(rowInput).parse(input);
       const {
         menu,
         id,
@@ -1509,24 +1585,15 @@ export const routerConfigTools: ToolModule = [
         sync_password,
         wifi_passphrase,
         wifi_eap_password,
-      } = z.object(rowInput).parse(input);
+      } = args;
       const staged = stagedCredentials.get(menu);
       const wifi = !!(wifi_passphrase || wifi_eap_password);
-      const rotating = !!(
-        scep_challenge_password ||
-        lora_auth_key ||
-        secret ||
-        wifi ||
-        sync_password
-      );
-      if (
-        (scep_challenge_password && menu !== "/certificate/scep-server/ra") ||
-        (lora_auth_key && menu !== "/iot/lora/servers") ||
-        (secret && !staged) ||
-        (sync_password && menu !== "/file/sync") ||
-        (wifi && !editableCredentials[menu]) ||
-        (rotating && unset)
-      )
+      const supplied = (
+        Object.keys(editCredentialInputs) as (keyof typeof editCredentialInputs)[]
+      ).filter((key) => args[key] !== undefined);
+      const rotating = supplied.length > 0;
+      const allowed = Object.values(editableCredentials[menu] ?? {});
+      if ((rotating && unset) || supplied.some((key) => !allowed.includes(key)))
         return "Error: Supply credentials for the selected menu separately from unset.";
       const spec = rowEditFields[menu]!;
       if (!rotating && properties === undefined && !unset) return preview(menu, spec);
@@ -1615,6 +1682,11 @@ export const routerConfigTools: ToolModule = [
           : await applyFields(ctx, menu, cmd, spec, changes, unset, id);
       if (problem) return problem;
       if (syncChange) return writeSyncRule(id, cmd, changes, ctx);
+      const dialChange = menu === "/interface/ppp-client" && changes["dial-command"] !== undefined;
+      if (rotating || dialChange) {
+        const linkError = await applyLinkCredentials(ctx, cmd, changes, args);
+        if (linkError) return linkError;
+      }
       if (menu === "/system/logging/action") {
         const versionError = await loggingVersionError(ctx, { target: changes.target });
         if (versionError) return versionError;
@@ -1638,17 +1710,18 @@ export const routerConfigTools: ToolModule = [
       const appNetworkChange =
         menu === "/app" &&
         Object.keys(changes).some((key) => key === "network" || key.startsWith("network-"));
-      const rotationCheck = rotating
-        ? new Cmd(`${path} print count-only where`)
-            .set(".id", id)
-            .raw(
-              lora_auth_key
-                ? "and ssl=yes and (protocol=LNS or protocol=CUPS)"
-                : staged?.kind === "smb"
-                  ? "and disabled=yes and !default"
-                  : "and disabled=yes",
-            )
-        : undefined;
+      const rotationCheck =
+        rotating || dialChange
+          ? new Cmd(`${path} print count-only where`)
+              .set(".id", id)
+              .raw(
+                lora_auth_key
+                  ? "and ssl=yes and (protocol=LNS or protocol=CUPS)"
+                  : staged?.kind === "smb"
+                    ? "and disabled=yes and !default"
+                    : "and disabled=yes",
+              )
+          : undefined;
       if (rotationCheck) {
         if (wifi && menu === "/caps-man/interface") rotationCheck.raw("and !dynamic");
         if (wifi && menu.endsWith("/access-list")) {
@@ -1664,7 +1737,9 @@ export const routerConfigTools: ToolModule = [
             ? "Error: Expected a disabled Wi-Fi record. For access rules match one existing client without a passphrase group."
             : staged
               ? "Error: Expected a disabled, non-default credential record."
-              : "Error: Expected a disabled SCEP registration authority or a TLS-enabled LoRa LNS or CUPS server.";
+              : !lora_auth_key && !scep_challenge_password
+                ? "Error: Expected a disabled interface."
+                : "Error: Expected a disabled SCEP registration authority or a TLS-enabled LoRa LNS or CUPS server.";
       } else if (appNetworkChange || netinstallChange) {
         const disabled = new Cmd(`${path} print count-only where`)
           .set(".id", id)
@@ -1702,14 +1777,20 @@ export const routerConfigTools: ToolModule = [
         )
           return "Error: Set install-hotspot-queue=true to apply a server rate limit.";
       }
+      const missingCircuit = (result: unknown) =>
+        menu === "/interface/l2tp-ether" &&
+        /circuit ID cannot be an empty value/i.test(String(result));
+      const circuitError = "Error: Supply circuit-id for this L2TPv3 interface.";
       let raw: string;
       try {
         raw = await executeMikrotikCommand(cmd.build(), ctx);
       } catch (error) {
+        if (missingCircuit(error)) return circuitError;
         if (rotating) return "Error: Credential change unconfirmed. Verify state before retrying.";
         if (changes["will-message"] === undefined) throw error;
         return "Error: MQTT broker edit unconfirmed. Check the row before retrying.";
       }
+      if (missingCircuit(raw)) return circuitError;
       if (looksLikeError(raw)) return "Error: RouterOS rejected the edit.";
       if (rotationCheck) {
         matchSettings(rotationCheck, changes);
@@ -1760,6 +1841,7 @@ export const routerConfigTools: ToolModule = [
       "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Scope active HotSpot walled garden rules with a match condition. When listed in the preview, copy-from and place-before take stable .id strings in properties. Supply a new name for named copies, a distinct /scep/ path for SCEP, a new sni for reverse proxies, a free port/channel pair for consoles and an unused mac-address for VPLS. Review inherited settings and enabled state before confirming. For Btrfs subvolumes supply fs and name. Use parent for a snapshot. For a transfer supply type, fs and a relative file path or SSH destination. Send takes send-subvolumes. Transfers start immediately. Copies require a local file, the same direction and a new path. LTE creation requires RouterOS 7.26+, master and one apn-profile. Stage copies, SIM PIN and modem-init disabled. Copies clear omitted PIN and modem-init. LTE modem-init supports the documented AT%CLCMD and AT^SYSCFGEX settings. LoRa up-port, down-port, netid and joineui require UDP. Use port for LNS or CUPS and interval (600..4294967295 seconds) only for CUPS. LoRa server copies require the same protocol, a new name and address and a replacement key for LNS or CUPS. Supply the certificate again or it defaults to none. SCEP RA copies require a fresh challenge and a unique ra-path and start disabled. MQTT subscription copies require broker and topic and clear on-message. Serial PPP copies require a port, start disabled and clear omitted passwords and PINs. L2TP Ethernet copies require a distinct MAC, connect-to and a replacement IPsec secret. HotSpot profile copies omit login/logout scripts and require a replacement for any MAC password. Stage Wi-Fi copies disabled where supported. For OSPF copies use disabled=true and supply the destination interface or virtual link neighbor. Copies can inherit secrets. Use only the separate credential inputs listed in the menu preview. Order is verified after insertion.",
     inputSchema: createInput,
     async handler(input, ctx) {
+      const args = z.object(createInput).parse(input);
       const {
         menu,
         properties: changes,
@@ -1773,7 +1855,7 @@ export const routerConfigTools: ToolModule = [
         sim_pin,
         scep_challenge_password,
         lora_auth_key,
-      } = z.object(createInput).parse(input);
+      } = args;
       const spec = rowAddFields[menu]!;
       if (changes === undefined) return preview(menu, spec, true);
       if (confirm_menu !== menu) return "Error: Confirm the exact menu before adding a row.";
@@ -1993,26 +2075,8 @@ export const routerConfigTools: ToolModule = [
         !String(changes.switch ?? "").trim()
       )
         return "Error: Supply a distinct port-id or another switch when copying an OpenFlow port.";
-      if (menu === "/routing/ospf/interface" && (source || ospf_auth_key)) {
-        if (changes.disabled !== true)
-          return "Error: Stage OSPF copies and credentials with disabled=true.";
-        if (
-          source &&
-          (changes.type === "virtual-link" || changes["vlink-neighbor-id"] !== undefined
-            ? !z.ipv4().safeParse(changes["vlink-neighbor-id"]).success ||
-              changes.interface !== undefined
-            : !String(changes.interface ?? "").trim())
-        )
-          return "Error: Supply an interface or a virtual link neighbor ID for the copy.";
-        if (ospf_auth_key) {
-          if (
-            !["sha256", "sha384", "sha512"].includes(String(changes.auth)) ||
-            !integer(0, 255).safeParse(changes["auth-id"]).success
-          )
-            return "Error: Supply auth=sha256, sha384 or sha512 and auth-id from 0 to 255.";
-          cmd.set("auth-key", ospf_auth_key);
-        }
-      }
+      const linkError = await applyLinkCredentials(ctx, cmd, changes, args);
+      if (linkError) return linkError;
       if (source && menu === "/ip/hotspot/user/profile")
         cmd.set("on-login", "").set("on-logout", "");
       if (source && menu === "/ip/hotspot/profile" && !mac_auth_password) {
@@ -2027,38 +2091,7 @@ export const routerConfigTools: ToolModule = [
           return "Error: Source missing or protected. Supply a new MAC authentication password for a protected profile.";
         cmd.set("mac-auth-password", "");
       }
-      if (menu === "/interface/l2tp-ether" && (source || ipsec_secret)) {
-        if (
-          changes.disabled !== true ||
-          changes["use-ipsec"] !== true ||
-          !ipsec_secret ||
-          changes["allow-fast-path"] === true
-        )
-          return "Error: Stage disabled with use-ipsec=true, an ipsec_secret and FastPath off.";
-        if (source) {
-          if (!String(changes["connect-to"] ?? "").trim())
-            return "Error: Supply connect-to for the L2TP copy.";
-          const error = await tunnelMacError(ctx, changes["mac-address"], "mac-address", true);
-          if (error) return error;
-        }
-        if (changes["allow-fast-path"] === undefined) cmd.bool("allow-fast-path", false);
-        cmd.set("ipsec-secret", ipsec_secret);
-      }
-      if (menu === "/interface/ppp-client" || menu === "/interface/ppp-server") {
-        if (
-          (source || ppp_password || sim_pin || changes["dial-command"] !== undefined) &&
-          changes.disabled !== true
-        )
-          return "Error: Stage serial PPP copies, credentials and dial commands with disabled=true.";
-        if (source && !String(changes.port ?? "").trim())
-          return "Error: Supply the destination serial port.";
-        if (ppp_password && !String(changes.user ?? "").trim())
-          return "Error: Supply the PPP username.";
-        if (menu === "/interface/ppp-client") {
-          if (source || ppp_password) cmd.set("password", ppp_password ?? "");
-          if (source || sim_pin) cmd.set("pin", sim_pin ?? "");
-        }
-      }
+
       if (source && menu === "/interface/vpls") {
         const error = await tunnelMacError(ctx, changes["mac-address"], "mac-address");
         if (error) return error;

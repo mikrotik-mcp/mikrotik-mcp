@@ -5106,6 +5106,102 @@ test("VPN copies stop on duplicate MACs, missing credentials or unverified TLS",
   expect(command.mock.calls[1]?.[0]).toContain("ovpn-server server print count-only");
 });
 
+test.each([
+  [
+    "/interface/ppp-client",
+    { user: "lab", "dial-command": "ATDT" },
+    { ppp_password: "fixture", sim_pin: "0102" },
+    "password=fixture pin=0102",
+  ],
+  [
+    "/interface/l2tp-ether",
+    { "use-ipsec": true, "circuit-id": "test" },
+    { ipsec_secret: "fixture" },
+    "allow-fast-path=no ipsec-secret=fixture",
+  ],
+  [
+    "/routing/ospf/interface",
+    { auth: "sha256", "auth-id": 20 },
+    { ospf_auth_key: "fixture" },
+    "auth-key=fixture",
+  ],
+] as const)(
+  "rotates credentials only on disabled %s rows",
+  async (menu, settings, credentials, fragment) => {
+    const args = { menu, id: "*A", confirm_target: `${menu} *A`, ...credentials };
+    const input = { ...args, properties: { ...settings, disabled: true } };
+    const edit = () => run("edit_routeros_item", input);
+    expect(await run("edit_routeros_item", { ...args, properties: settings })).toContain(
+      "disabled=true",
+    );
+    expect(await run("edit_routeros_item", { ...input, unset: ["comment"] })).toMatch(/^Error:/);
+    expect(await run("edit_routeros_item", { ...input, wifi_passphrase: "wrong-secret" })).toMatch(
+      /^Error:/,
+    );
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("0");
+    expect(await edit()).toContain("disabled");
+    expect(command).toHaveBeenCalledTimes(1);
+    command.mockClear().mockResolvedValueOnce("1").mockRejectedValueOnce(new Error("fixture"));
+    expect(await edit()).toContain("unconfirmed");
+    command
+      .mockClear()
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("1");
+    expect(await edit()).toContain("verified without reading");
+    const [before, write, after] = command.mock.calls.map(([cmd]) => cmd);
+    expect(before).toContain(".id=*A and disabled=yes");
+    expect(write).toContain("set numbers=*A");
+    expect(write).toContain(fragment);
+    expect(after).toContain(".id=*A and disabled=yes");
+    expect(after).not.toMatch(/fixture|0102|password=|auth-key=|ipsec-secret=/);
+  },
+);
+
+test("rejects incomplete or mixed link settings and explains an empty L2TPv3 circuit ID", async () => {
+  const edit = (
+    menu: string,
+    properties: Record<string, unknown>,
+    credentials: Record<string, string> = {},
+  ) =>
+    run("edit_routeros_item", {
+      menu,
+      id: "*A",
+      confirm_target: `${menu} *A`,
+      properties,
+      ...credentials,
+    });
+  const ppp = "/interface/ppp-client",
+    l2tp = "/interface/l2tp-ether",
+    ospf = "/routing/ospf/interface";
+  expect(await edit(ppp, { "dial-command": "ATD" })).toContain("disabled=true");
+  expect(await edit(ppp, { disabled: true }, { ppp_password: "fixture" })).toContain("username");
+  await expect(edit(ppp, { disabled: true }, { sim_pin: "0A02" })).rejects.toThrow();
+  for (const settings of [
+    { auth: "sha256", "auth-id": 256 },
+    { auth: "simple", "auth-id": 1 },
+  ])
+    expect(await edit(ospf, { disabled: true, ...settings }, { ospf_auth_key: "fixture" })).toMatch(
+      /^Error:/,
+    );
+  const credentials = { ipsec_secret: "fixture" },
+    properties = { disabled: true, "use-ipsec": true };
+  expect(await edit(l2tp, { ...properties, "allow-fast-path": true }, credentials)).toContain(
+    "FastPath",
+  );
+  expect(command).not.toHaveBeenCalled();
+  for (const value of [
+    "failure: circuit ID cannot be an empty value",
+    new Error("circuit ID cannot be an empty value"),
+  ]) {
+    command.mockClear().mockResolvedValueOnce("1");
+    if (typeof value === "string") command.mockResolvedValueOnce(value);
+    else command.mockRejectedValueOnce(value);
+    expect(await edit(l2tp, properties, credentials)).toContain("circuit-id");
+  }
+});
+
 test("serial PPP copies clear omitted credentials, preserve explicit PIN zeros and validate dialing", async () => {
   const menu = "/interface/ppp-client";
   const properties = {

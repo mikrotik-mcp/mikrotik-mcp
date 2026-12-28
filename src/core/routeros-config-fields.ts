@@ -656,7 +656,7 @@ export const rowSetFields: FieldMap = {
   "/interface/ppp-client": {
     unset: "network-mode",
     values:
-      "allow apn comment data-channel default-route-distance info-channel keepalive-timeout max-mru max-mtu modem-init mrru name network-mode phone port profile remote-address user",
+      "allow apn comment data-channel default-route-distance info-channel keepalive-timeout max-mru max-mtu modem-init mrru name network-mode phone port profile remote-address user dial-command",
     switches: "add-default-route dial-on-demand disabled null-modem use-peer-dns",
   },
   "/interface/ppp-server": {
@@ -2977,6 +2977,9 @@ const stationCredentials = {
   "security.eap-password": "wifi_eap_password",
 };
 const sharedCredentials = {
+  "/routing/ospf/interface": { "auth-key": "ospf_auth_key" },
+  "/interface/ppp-client": { password: "ppp_password", pin: "sim_pin" },
+  "/interface/l2tp-ether": { "ipsec-secret": "ipsec_secret" },
   "/caps-man/access-list": { "private-passphrase": "wifi_passphrase" },
   "/caps-man/interface": { "security.passphrase": "wifi_passphrase" },
   "/cmr/wifi": stationCredentials,
@@ -3009,9 +3012,6 @@ export const creationCredentials: Readonly<Record<string, Record<string, string>
   "/caps-man/security": { passphrase: "wifi_passphrase" },
   "/caps-man/configuration": { "security.passphrase": "wifi_passphrase" },
   "/ip/hotspot/profile": { "mac-auth-password": "mac_auth_password" },
-  "/routing/ospf/interface": { "auth-key": "ospf_auth_key" },
-  "/interface/ppp-client": { password: "ppp_password", pin: "sim_pin" },
-  "/interface/l2tp-ether": { "ipsec-secret": "ipsec_secret" },
   "/interface/lte": { pin: "sim_pin" },
   ...sharedCredentials,
 };

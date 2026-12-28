@@ -9,6 +9,29 @@
       "minLength": 1,
       "maxLength": 256
     },
+    "ppp_password": {
+      "description": "Serial PPP client password. Supply user and disabled=true.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "sim_pin": {
+      "description": "SIM PIN for serial PPP or for new LTE interfaces. Stage disabled and verify before enabling. Repeated wrong PINs can lock the SIM.",
+      "type": "string",
+      "pattern": "^\\d{4,8}$"
+    },
+    "ipsec_secret": {
+      "description": "L2TP Ethernet shared secret. Set use-ipsec and disabled to true. Supply circuit-id for managed L2TPv3 if the row has none.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "ospf_auth_key": {
+      "description": "OSPF interface authentication key. Supply auth=sha256, sha384 or sha512, auth-id and disabled=true. Use a trusted client.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
     "scep_challenge_password": {
       "description": "One-time registration authority challenge. Use a disabled row. For add, supply a template, server-url, name and disabled=true.",
       "type": "string",
