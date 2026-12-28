@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.21.2",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1494,
+  "toolCount": 1499,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -3903,6 +3903,254 @@
           }
         },
         "required": ["interface", "samples"]
+      }
+    },
+    {
+      "name": "learning_lab",
+      "title": "Explore Interactive Learning Lab",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "List offline MikroTik lessons, resume progress or preview an answer. Start with no arguments. Use lesson and step IDs, then demo for a worked example. Never runs a router command.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "routeros": {
+            "default": "7.25.3",
+            "description": "Practice RouterOS release, e.g. 6.49.18 or 7.25.3. Never probes a router.",
+            "type": "string",
+            "pattern": "^(6|7)\\.(0|[1-9]\\d?)(\\.(0|[1-9]\\d{0,2}))?$"
+          },
+          "mcp": {
+            "default": "installed",
+            "description": "Use the running MCP build or rehearse a historical feature set.",
+            "type": "string",
+            "enum": ["installed", "7.19.0", "7.10.0"]
+          },
+          "learner": {
+            "default": "local",
+            "description": "Shared workspace progress label. Use a nickname, never a secret.",
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,32}$"
+          },
+          "lesson": {
+            "description": "Lesson ID. Omit to resume the last unfinished lesson.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 48
+          },
+          "step": {
+            "description": "Step ID for preview or review. Omit for the next unfinished step.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 48
+          },
+          "answer": {
+            "description": "Try an answer without recording progress.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "demo": {
+            "description": "Show a worked example with the expected outcome. Does not advance progress.",
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    {
+      "name": "learning_lab_packet",
+      "title": "Trace a practice packet",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Trace a synthetic TCP packet through a sample RouterOS firewall. LAN crosses the router, WAN targets the router. No live export or router connection.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "packet": {
+            "type": "object",
+            "properties": {
+              "side": {
+                "type": "string",
+                "enum": ["LAN", "WAN"]
+              },
+              "port": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              "policy": {
+                "type": "string",
+                "enum": ["baseline", "open-ssh", "deny-web"]
+              }
+            },
+            "required": ["side", "port", "policy"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["packet"]
+      }
+    },
+    {
+      "name": "learning_lab_tutor",
+      "title": "Ask the learning tutor",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Ask about a practice step or an MCP tool. Retrieve lesson guidance and current schema fields. Only supply model when the user requests local Ollama inference. Never submit secrets. No router I/O.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "routeros": {
+            "default": "7.25.3",
+            "description": "Practice RouterOS release, e.g. 6.49.18 or 7.25.3. Never probes a router.",
+            "type": "string",
+            "pattern": "^(6|7)\\.(0|[1-9]\\d?)(\\.(0|[1-9]\\d{0,2}))?$"
+          },
+          "mcp": {
+            "default": "installed",
+            "description": "Use the running MCP build or rehearse a historical feature set.",
+            "type": "string",
+            "enum": ["installed", "7.19.0", "7.10.0"]
+          },
+          "question": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600,
+            "description": "Ask about the lesson or a tool. Never include credentials or real network data."
+          },
+          "lesson": {
+            "type": "string",
+            "maxLength": 48
+          },
+          "step": {
+            "type": "string",
+            "maxLength": 48
+          },
+          "attempt": {
+            "description": "Optional practice answer for this lesson and step. Only the grading explanation enters the model prompt.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "model": {
+            "description": "Explicitly opt into a locally installed Ollama model on the MCP host. Omit for offline reference answers.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[\\w.\\-/:]+$"
+          }
+        },
+        "required": ["question"]
+      }
+    },
+    {
+      "name": "learning_lab_submit",
+      "title": "Check a lesson step and save progress",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Validate one current step in order and save its attempt and completion counters in the selected workspace learner profile. Check feedback.passed. No router I/O.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "routeros": {
+            "default": "7.25.3",
+            "description": "Practice RouterOS release, e.g. 6.49.18 or 7.25.3. Never probes a router.",
+            "type": "string",
+            "pattern": "^(6|7)\\.(0|[1-9]\\d?)(\\.(0|[1-9]\\d{0,2}))?$"
+          },
+          "mcp": {
+            "default": "installed",
+            "description": "Use the running MCP build or rehearse a historical feature set.",
+            "type": "string",
+            "enum": ["installed", "7.19.0", "7.10.0"]
+          },
+          "learner": {
+            "default": "local",
+            "description": "Shared workspace progress label. Use a nickname, never a secret.",
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,32}$"
+          },
+          "lesson": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 48
+          },
+          "step": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 48
+          },
+          "answer": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "description": "Use an option value or the requested practice input. Never include real router data."
+          }
+        },
+        "required": ["lesson", "step", "answer"]
+      }
+    },
+    {
+      "name": "learning_lab_reset",
+      "title": "Reset a practice lesson",
+      "risk": "destructive",
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Clear only the specified workspace learner’s lesson counters on this version track after explicit confirmation. No router I/O.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "routeros": {
+            "default": "7.25.3",
+            "description": "Practice RouterOS release, e.g. 6.49.18 or 7.25.3. Never probes a router.",
+            "type": "string",
+            "pattern": "^(6|7)\\.(0|[1-9]\\d?)(\\.(0|[1-9]\\d{0,2}))?$"
+          },
+          "mcp": {
+            "default": "installed",
+            "description": "Use the running MCP build or rehearse a historical feature set.",
+            "type": "string",
+            "enum": ["installed", "7.19.0", "7.10.0"]
+          },
+          "learner": {
+            "default": "local",
+            "description": "Shared workspace progress label. Use a nickname, never a secret.",
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,32}$"
+          },
+          "lesson": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 48
+          },
+          "confirm": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": ["lesson", "confirm"]
       }
     },
     {

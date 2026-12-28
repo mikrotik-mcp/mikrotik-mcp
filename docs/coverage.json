@@ -1,7 +1,7 @@
 {
   "version": "7.21.2",
-  "toolCount": 1494,
-  "moduleCount": 197,
+  "toolCount": 1499,
+  "moduleCount": 198,
   "dashboardCount": 61,
   "modules": [
     {
@@ -115,6 +115,16 @@
         "get_routerboard_usb_mode",
         "inspect_snmp_configuration",
         "analyze_lte_handover"
+      ]
+    },
+    {
+      "slug": "learning-lab",
+      "tools": [
+        "learning_lab",
+        "learning_lab_packet",
+        "learning_lab_tutor",
+        "learning_lab_submit",
+        "learning_lab_reset"
       ]
     },
     {

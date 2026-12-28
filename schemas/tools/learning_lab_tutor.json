@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "learning_lab_tutor",
+  "type": "object",
+  "properties": {
+    "routeros": {
+      "default": "7.25.3",
+      "description": "Practice RouterOS release, e.g. 6.49.18 or 7.25.3. Never probes a router.",
+      "type": "string",
+      "pattern": "^(6|7)\\.(0|[1-9]\\d?)(\\.(0|[1-9]\\d{0,2}))?$"
+    },
+    "mcp": {
+      "default": "installed",
+      "description": "Use the running MCP build or rehearse a historical feature set.",
+      "type": "string",
+      "enum": ["installed", "7.19.0", "7.10.0"]
+    },
+    "question": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600,
+      "description": "Ask about the lesson or a tool. Never include credentials or real network data."
+    },
+    "lesson": {
+      "type": "string",
+      "maxLength": 48
+    },
+    "step": {
+      "type": "string",
+      "maxLength": 48
+    },
+    "attempt": {
+      "description": "Optional practice answer for this lesson and step. Only the grading explanation enters the model prompt.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160
+    },
+    "model": {
+      "description": "Explicitly opt into a locally installed Ollama model on the MCP host. Omit for offline reference answers.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[\\w.\\-/:]+$"
+    }
+  },
+  "required": ["question"]
+}

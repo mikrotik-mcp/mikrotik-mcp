@@ -95,6 +95,7 @@ import { veyrRoute } from "../veyr/http";
 import { getFlowCollector } from "../flows/collector";
 import { flowStore } from "../tools/traffic-flow";
 import { ipIntelligenceRoutes } from "./ip-intelligence-routes";
+import { learningLabRoute } from "./learning-lab-routes";
 import { networkLabRead } from "./network-lab-routes";
 import { activity as labActivity } from "./active-calls";
 import { bandwidthRoutes } from "./bandwidth-routes";
@@ -2482,6 +2483,8 @@ export async function runDashboard(
       });
     }
 
+    if (url.pathname.startsWith("/api/learning-lab/"))
+      return learningLabRoute(req, url.pathname.slice("/api/learning-lab/".length));
     if (url.pathname === "/api/network-lab/read") return networkLabRead(req);
     if (url.pathname === "/api/lab-events" && req.method === "GET") {
       const device = url.searchParams.get("device");
