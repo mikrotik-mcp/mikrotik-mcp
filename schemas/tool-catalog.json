@@ -5406,7 +5406,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Review a decision against the evidence available to the agent at that time. Supply availableAt for delayed results. The report separates late arrivals from checks performed later. Offline analysis of supplied evidence. No device I/O or changes. Omit credentials and sensitive content.",
+      "description": "Review a decision against the evidence available to the agent at that time. Supply availableAt for delayed results. Give repeated checks the same subjectId to flag newer results outside a Decision's dependency chain without changing its verdict. Offline analysis of supplied evidence. No device I/O or changes. Omit credentials and sensitive content.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5448,6 +5448,12 @@
                 "state": {
                   "type": "string",
                   "enum": ["supported", "disputed", "unverified"]
+                },
+                "subjectId": {
+                  "description": "Stable ID shared by checks of the same property and scope. Use distinct IDs for different tests on one device.",
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
                 },
                 "at": {
                   "type": "integer",

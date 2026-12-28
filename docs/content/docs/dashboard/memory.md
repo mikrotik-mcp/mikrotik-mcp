@@ -345,6 +345,8 @@ Use `observed`, `inferred`, `applied`, `unverified`, `reverted` or `superseded` 
 
 To inspect whether a result reached an agent in time to justify a decision, use the [Memory decision tree](/docs/dashboard/network-lab#what-did-the-agent-know-when-it-decided). Supply both the check time and the time the result became available. A later confirmation cannot retroactively support the original decision.
 
+Give repeated checks of the same property a shared `subjectId` to [identify newer results outside the decision's dependency chain](/docs/dashboard/network-lab#did-the-decision-miss-a-newer-check). This warning leaves the recorded verdict unchanged.
+
 #### Compare incidents across devices
 
 Call `memory_find_similar_incidents` with `entityName` and `query`. Matching calls are grouped by task. The result lists changes, errors and counts of measured checks by tool across the displayed sample. One task can contain multiple changes. These counts describe the selected cases and cannot establish a fix's success rate across the fleet.
