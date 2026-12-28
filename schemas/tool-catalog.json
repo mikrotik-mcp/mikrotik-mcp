@@ -12850,7 +12850,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Add one disabled file sync download or upload, TCP or RFC 2217 serial service restricted to one client (ip_port or tcp_port), read-only private SNMPv3 community for one manager, or Netinstall rule bound to an exact interface and MAC. Check the target service, path, authentication and local access policies separately before enabling anything. The rule defaults to a single installation with no automatic reboot. Staging does not start synchronization, activate a listener or install anything.",
+      "description": "Add one disabled file sync download or upload, TCP, UDP or RFC 2217 serial service restricted to one peer (ip_port or tcp_port), read-only private SNMPv3 community for one manager, or Netinstall rule bound to an exact interface and MAC. Check the target service, path, authentication and local access policies separately before enabling anything. The rule defaults to a single installation with no automatic reboot. Staging does not start synchronization, activate a listener or install anything.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -12947,6 +12947,17 @@
                     "type": "string",
                     "const": "/port/remote-access"
                   },
+                  "copy_from": {
+                    "description": "Copy a stable .id into a disabled service on an unused IP port. Supply the port and peer again. Omitted channel selects 0. Logging is cleared.",
+                    "type": "string",
+                    "pattern": "^\\*[0-9a-fA-F]+$"
+                  },
+                  "remote_port": {
+                    "description": "Destination TCP port. Required only with tcp-client, in addition to ip_port.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65535
+                  },
                   "port": {
                     "type": "string",
                     "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$"
@@ -12972,7 +12983,7 @@
                     "maximum": 65535
                   },
                   "ip_port": {
-                    "description": "Listening port. Supply this or tcp_port.",
+                    "description": "Local IP port for the serial service. Supply this or tcp_port.",
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 65535
@@ -12980,7 +12991,7 @@
                   "protocol": {
                     "description": "Defaults to tcp-server (raw on older routers).",
                     "type": "string",
-                    "enum": ["tcp-server", "rfc2217"]
+                    "enum": ["tcp-server", "rfc2217", "tcp-client", "udp"]
                   },
                   "channel": {
                     "type": "integer",
@@ -13214,7 +13225,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated add operations use add.tool and each input_key directly. Choose edit or unset to list allowed value-name entries. For edit, the response identifies the tool that can replace one property without opening the interactive editor. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "description": "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Choose edit or unset to list allowed value-name entries. For edit, the response identifies the tool that can replace one property without opening the interactive editor. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -13678,7 +13689,8 @@
               "/user-manager",
               "/user/aaa",
               "/user-manager/user-profile",
-              "/certificate/crl"
+              "/certificate/crl",
+              "/ip/ipsec/key/psk"
             ]
           },
           "operation": {

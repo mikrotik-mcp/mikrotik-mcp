@@ -1,9 +1,11 @@
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { z } from "zod";
+import { toJsonSchemaCompat } from "@modelcontextprotocol/sdk/server/zod-json-schema-compat.js";
 import { redact, redactAuditText } from "../src/observability/event";
 import type { ToolContext } from "../src/core/context";
 import {
   dedicatedOperations,
+  nestedAddFields,
   snapshotCommands,
   inventoryFields,
   settingsFields,
@@ -1092,6 +1094,48 @@ test("RIP copies can explicitly clear a passive template mode", async () => {
   expect(command.mock.calls[1]?.[0]).toContain("!mode copy-from=*1]");
 });
 
+test("nested add descriptions resolve against the selected SDK schema branch", async () => {
+  const tool = tools.get("describe_routeros_fields")!;
+  const registry = {
+    schema: (name: string) =>
+      toJsonSchemaCompat(z.object(tools.get(name)!.inputSchema!) as never, {
+        strictUnions: true,
+        pipeStrategy: "input",
+      }),
+  } as ToolContext["tools"];
+  for (const [menu, spec] of Object.entries(nestedAddFields)) {
+    const info = JSON.parse(
+      z
+        .string()
+        .parse(
+          await tool.handler(
+            z.object(tool.inputSchema!).parse({ menu, operation: "add" }) as never,
+            { ...ctx, tools: registry },
+          ),
+        ),
+    );
+    const section = spec.kind ? "target" : "request";
+    expect(info.add.fixed_arguments).toEqual({
+      confirm_menu: menu,
+      [section]: spec.kind ? { kind: spec.kind } : { menu },
+    });
+    expect(info.add.required_inputs, menu).toBeDefined();
+    expect(info.add.available).toBe(true);
+    expect(rowAddFields[menu]).toBeUndefined();
+    expect(bindings(`${menu}/add`, [])[0]?.fields).toEqual(
+      info.fields.map((field: { name: string }) => field.name),
+    );
+    for (const field of info.fields) {
+      expect(field.input_schema, `${menu} ${field.name}`).toBeDefined();
+      if (field.name === spec.secret)
+        expect(field).toMatchObject({ input_key: "secret", sensitive: true });
+      else expect(field.input_key.startsWith(`${section}.`)).toBe(true);
+      if (field.name === "remote-addresses")
+        expect(field.input_hint).toContain("request.remote_port");
+    }
+  }
+  expect(command).not.toHaveBeenCalled();
+});
 test("dedicated add descriptions and audit bindings use the registered creation inputs", async () => {
   for (const menu of Object.keys(dedicatedAddFields)) {
     const path = `${menu}/add`;

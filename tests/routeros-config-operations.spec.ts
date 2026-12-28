@@ -596,6 +596,40 @@ test.each([18, 25, 26])(
     );
   },
 );
+test("serial client copies clear logging and verify both ports on a disabled row", async () => {
+  const menu = "/port/remote-access",
+    request = {
+      menu,
+      port: "serial0",
+      ip_port: 29911,
+      client: "192.0.2.1",
+      local_address: "192.0.2.2",
+      protocol: "tcp-client",
+      remote_port: 29912,
+      copy_from: "*A",
+    };
+  const stage = (override = {}) =>
+    run("stage_routeros_service", { confirm_menu: menu, request: { ...request, ...override } });
+  expect(await stage()).toContain("modern remote-addresses");
+  ros.minor = 25;
+  expect(await stage({ remote_port: undefined })).toContain("requires remote_port");
+  expect(await stage({ protocol: "udp" })).toContain("Omit it");
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1");
+  expect(await stage()).toContain("Disabled service entry verified");
+  expect(command.mock.calls[2]?.[0]).toContain(
+    'add disabled=yes copy-from=*A log-file="" port=serial0 channel=0 protocol=tcp-client ip-port=29911',
+  );
+  expect(command.mock.calls[3]?.[0]).toContain("ip-port=29911 and disabled=yes and .id=*F");
+  for (const [cmd] of command.mock.calls.slice(2)) {
+    expect(cmd).toContain("192.0.2.1@29912");
+    expect(cmd).toContain('log-file=""');
+  }
+});
 test("modern serial defaults keep tcp_port as an input alias and report a mismatched client", async () => {
   ros.minor = 25;
   const menu = "/port/remote-access",

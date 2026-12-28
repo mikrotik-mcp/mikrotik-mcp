@@ -462,7 +462,8 @@
         "/user-manager",
         "/user/aaa",
         "/user-manager/user-profile",
-        "/certificate/crl"
+        "/certificate/crl",
+        "/ip/ipsec/key/psk"
       ]
     },
     "operation": {

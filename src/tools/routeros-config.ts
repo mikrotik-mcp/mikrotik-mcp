@@ -15,7 +15,7 @@ import {
   globalSetFields,
 } from "../core/routeros-config-fields";
 import { addressInterval, numeric } from "../core/address-interval";
-import { dedicatedOperations } from "../core/routeros-menus";
+import { dedicatedOperations, provisionMenus, nestedAddFields } from "../core/routeros-menus";
 import { clockDate, clockTime, clockZone, clockDateError, clockMatches } from "./_clock";
 import { bridgeModeError, vlanRanges } from "./bridge";
 import { verifyTunnelDscp, tunnelMacError } from "./ipv6-tunnels";
@@ -957,16 +957,6 @@ const provisionInput = {
     ),
   confirm_menu: z.string().describe("Repeat the exact slash-separated menu without /add."),
 };
-const provisionMenus = {
-  ipsec: ["/ip/ipsec/key/psk", "key"],
-  ntp: ["/system/ntp/key", "key-val"],
-  rip: ["/routing/rip/keys", "key"],
-  l2tp: ["/ppp/l2tp-secret", "secret"],
-  wifi: ["/interface/wifi/security/multi-passphrase", "passphrase"],
-  smb: ["/ip/smb/users", "password"],
-  socks: ["/ip/socks/users", "password"],
-  package_source: ["/system/package/local-update/update-package-source", "password"],
-} as const;
 const serviceHost = z
   .union([z.ipv4(), z.ipv6()])
   .refine(
@@ -1049,6 +1039,12 @@ const stageServiceInput = {
     }),
     z.strictObject({
       menu: z.literal("/port/remote-access"),
+      copy_from: addSelectors.copy_from.describe(
+        "Copy a stable .id into a disabled service on an unused IP port. Supply the port and peer again. Omitted channel selects 0. Logging is cleared.",
+      ),
+      remote_port: portNumber()
+        .optional()
+        .describe("Destination TCP port. Required only with tcp-client, in addition to ip_port."),
       port: serviceLabel,
       local_address: serviceHost,
       tcp_port: z
@@ -1058,9 +1054,11 @@ const stageServiceInput = {
         .max(65535)
         .optional()
         .describe("Legacy input alias for ip_port."),
-      ip_port: portNumber().optional().describe("Listening port. Supply this or tcp_port."),
+      ip_port: portNumber()
+        .optional()
+        .describe("Local IP port for the serial service. Supply this or tcp_port."),
       protocol: z
-        .enum(["tcp-server", "rfc2217"])
+        .enum(["tcp-server", "rfc2217", "tcp-client", "udp"])
         .optional()
         .describe("Defaults to tcp-server (raw on older routers)."),
       channel: z.number().int().min(0).max(4294967295).optional(),
@@ -2067,7 +2065,7 @@ export const routerConfigTools: ToolModule = [
     title: "Prepare a disabled service entry for review",
     annotations: DANGEROUS,
     description:
-      "Add one disabled file sync download or upload, TCP or RFC 2217 serial service restricted to one client (ip_port or tcp_port), read-only private SNMPv3 community for one manager, or Netinstall rule bound to an exact interface and MAC. Check the target service, path, authentication and local access policies separately before enabling anything. The rule defaults to a single installation with no automatic reboot. Staging does not start synchronization, activate a listener or install anything.",
+      "Add one disabled file sync download or upload, TCP, UDP or RFC 2217 serial service restricted to one peer (ip_port or tcp_port), read-only private SNMPv3 community for one manager, or Netinstall rule bound to an exact interface and MAC. Check the target service, path, authentication and local access policies separately before enabling anything. The rule defaults to a single installation with no automatic reboot. Staging does not start synchronization, activate a listener or install anything.",
     inputSchema: stageServiceInput,
     async handler(input, ctx) {
       const { request: r, confirm_menu } = z.object(stageServiceInput).parse(input);
@@ -2115,6 +2113,9 @@ export const routerConfigTools: ToolModule = [
             const port = r.ip_port ?? r.tcp_port;
             if (port === undefined || (r.ip_port !== undefined && r.tcp_port !== undefined))
               return "Error: Supply exactly one of ip_port or tcp_port.";
+            const outbound = r.protocol === "tcp-client";
+            if (outbound !== (r.remote_port !== undefined))
+              return "Error: tcp-client requires remote_port. Omit it for other protocols.";
             const local = ipaddr.parse(r.local_address),
               client = ipaddr.parse(r.client);
             if (local.kind() !== client.kind())
@@ -2130,10 +2131,23 @@ export const routerConfigTools: ToolModule = [
             }
             if (!modern && local.kind() !== "ipv4")
               return "Error: IPv6 serial services require remote-addresses support.";
+            if (!modern && (r.copy_from || outbound || r.protocol === "udp"))
+              return "Error: Serial copies, tcp-client and udp require the modern remote-addresses dialect.";
             const portField = modern ? "ip-port" : "tcp-port";
             const clientField = modern ? "remote-addresses" : "allowed-addresses";
-            const protocol = r.protocol === "rfc2217" ? "rfc2217" : modern ? "tcp-server" : "raw";
-            const peer = client.toString() + (client.kind() === "ipv6" ? "/128" : "/32");
+            const protocol = modern
+              ? (r.protocol ?? "tcp-server")
+              : r.protocol === "rfc2217"
+                ? "rfc2217"
+                : "raw";
+            const peer = outbound
+              ? `${client.toString()}@${r.remote_port}`
+              : client.toString() + (client.kind() === "ipv6" ? "/128" : "/32");
+            if (r.copy_from) {
+              if (!(await exists(menu, r.copy_from, ctx)))
+                return "Error: Serial source missing. Refresh the table.";
+              cmd.set("copy-from", r.copy_from).set("log-file", "");
+            }
             if (r.channel !== undefined) {
               const find = new Cmd("/port find where").set("name", r.port);
               const channel = new Cmd(":put").raw(`[/port get [${find.build()}] channels]`);
@@ -2144,7 +2158,7 @@ export const routerConfigTools: ToolModule = [
             check.set(portField, port);
             cmd
               .set("port", r.port)
-              .opt("channel", r.channel)
+              .opt("channel", r.channel ?? (r.copy_from ? 0 : undefined))
               .set("protocol", protocol)
               .set(portField, port)
               .set("local-address", local.toString())
@@ -2171,6 +2185,7 @@ export const routerConfigTools: ToolModule = [
               .set("local-address", local.toString())
               .raw("and")
               .set("channel", r.channel ?? 0);
+            if (r.copy_from) check.raw("and").set("log-file", "");
             return (await executeMikrotikCommand(check.build(), ctx)).trim() === "1"
               ? "Disabled service entry verified. Review configuration before any activation."
               : "Error: Serial service settings unconfirmed. Verify state before retrying.";
@@ -2308,7 +2323,7 @@ export const routerConfigTools: ToolModule = [
     title: "Discover permitted RouterOS fields",
     annotations: READ,
     description:
-      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated add operations use add.tool and each input_key directly. Choose edit or unset to list allowed value-name entries. For edit, the response identifies the tool that can replace one property without opening the interactive editor. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Choose edit or unset to list allowed value-name entries. For edit, the response identifies the tool that can replace one property without opening the interactive editor. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
     inputSchema: {
       menu: menuOf({
         ...resetFields,
@@ -2317,6 +2332,7 @@ export const routerConfigTools: ToolModule = [
         ...rowEditFields,
         ...dedicatedEditFields,
         ...dedicatedAddFields,
+        ...nestedAddFields,
       }),
       operation: z.enum(["add", "set", "comment", "unset", "edit", "reset"]),
       field: z.string().optional(),
@@ -2332,14 +2348,16 @@ export const routerConfigTools: ToolModule = [
             ? dedicatedOperations.get(path)
             : undefined
         : undefined;
+      const nested = a.operation === "add" ? nestedAddFields[a.menu] : undefined;
       const creator =
-        a.operation === "add" && Object.hasOwn(dedicatedAddFields, a.menu)
+        a.operation === "add" && (nested || Object.hasOwn(dedicatedAddFields, a.menu))
           ? dedicatedOperations.get(path)
           : undefined;
       const tool = creator ?? setter;
       const editor = setter ? dedicatedEditFields[a.menu] : undefined;
       let spec: FieldList | undefined;
-      if (a.operation === "add") spec = creator ? dedicatedAddFields[a.menu] : rowAddFields[a.menu];
+      if (a.operation === "add")
+        spec = creator ? (nested ?? dedicatedAddFields[a.menu]) : rowAddFields[a.menu];
       else if (a.operation === "reset") spec = resetFields[a.menu];
       else if (a.operation === "comment") {
         if (setter || supportsRowEdit(a.menu, "comment")) spec = { values: "comment" };
@@ -2353,7 +2371,18 @@ export const routerConfigTools: ToolModule = [
         a.operation === "add" || a.operation === "reset",
       );
       const schema = tool ? ctx.tools?.schema(tool) : undefined;
-      const inputs = schema?.properties as Record<string, { type?: string }> | undefined;
+      type Property = {
+        type?: string;
+        const?: string;
+        oneOf?: { properties: Record<string, Property>; required?: string[] }[];
+      };
+      const inputs = schema?.properties as Record<string, Property> | undefined;
+      const section = nested?.kind ? "target" : "request";
+      const tag = nested?.kind ? "kind" : "menu";
+      const selector = nested?.kind ?? a.menu;
+      const variant = nested
+        ? inputs?.[section]?.oneOf?.find((v) => v.properties[tag]?.const === selector)
+        : undefined;
       const names = (a.operation === "unset" ? unset : [...values, ...switches]).filter(
         (k) =>
           (a.field === undefined || a.field === k) &&
@@ -2432,6 +2461,12 @@ export const routerConfigTools: ToolModule = [
         add: creator
           ? {
               tool: creator,
+              fixed_arguments: nested
+                ? { confirm_menu: a.menu, [section]: { [tag]: selector } }
+                : undefined,
+              required_inputs: variant?.required
+                ?.filter((k) => k !== tag)
+                .map((k) => `${section}.${k}`),
               required: schema?.required,
               available: ctx.tools ? !!schema : undefined,
             }
@@ -2471,20 +2506,38 @@ export const routerConfigTools: ToolModule = [
         reference: a.reference ? "7.25 (since is earliest observed stable release)" : undefined,
         fields: names.map((name) => {
           const r = details.get(name);
-          const inputKey = creator
-            ? (dedicatedAddFields[a.menu]?.aliases?.[name] ??
-              (name === "blackhole" ? "type" : name.replaceAll(/[./-]/g, "_")))
-            : setter
-              ? a.operation === "unset"
-                ? "unset"
-                : editorInputName(a.menu, name)
-              : undefined;
-          const inputSchema = inputKey ? inputs?.[inputKey] : undefined;
+          const key = nested?.aliases?.[name] ?? name.replaceAll(/[./-]/g, "_");
+          const inputKey = nested
+            ? nested.secret === name
+              ? "secret"
+              : `${section}.${key}`
+            : creator
+              ? (dedicatedAddFields[a.menu]?.aliases?.[name] ??
+                (name === "blackhole" ? "type" : key))
+              : setter
+                ? a.operation === "unset"
+                  ? "unset"
+                  : editorInputName(a.menu, name)
+                : undefined;
+          const inputSchema =
+            nested && name !== nested.secret
+              ? variant?.properties[key]
+              : inputKey
+                ? inputs?.[inputKey]
+                : undefined;
           const choice =
             creator || a.operation === "unset" ? undefined : configChoices[a.menu]?.[name];
           return {
             name,
             input_key: inputKey,
+            input_hint:
+              a.menu === "/port/remote-access" && nested
+                ? name === "remote-addresses"
+                  ? "Supply request.remote_port only for tcp-client, where it is required."
+                  : name === "ip-port"
+                    ? "Supply request.ip_port or its legacy alias request.tcp_port."
+                    : undefined
+                : undefined,
             fixed_arguments: fileEdit ? fileAction(name) : undefined,
             input_schema: inputSchema,
             type:
@@ -2512,8 +2565,11 @@ export const routerConfigTools: ToolModule = [
                 : undefined,
             advertised: available?.has(name),
             sensitive:
-              name !== "token-refresh-handicap" &&
-              /password|secret|passphrase|private-key|token|key-material|will-message/i.test(name),
+              inputKey === "secret" ||
+              (name !== "token-refresh-handicap" &&
+                /password|secret|passphrase|private-key|token|key-material|will-message/i.test(
+                  name,
+                )),
           };
         }),
       });

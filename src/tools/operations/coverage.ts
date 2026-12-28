@@ -18,6 +18,7 @@ import {
   itemSelector,
   serviceActions,
   dedicatedOperations,
+  nestedAddFields,
   snapshotCommands,
 } from "../../core/routeros-menus";
 import {
@@ -68,8 +69,6 @@ const reads = new Map(
 const wifiFilters = "address bssid event time time-start time-end";
 const dedicatedFields: Readonly<Record<string, string>> = {
   "/ip/ssh/known-hosts/add": "host key comment",
-  "/tool/netinstall/add":
-    "interface mac-address ip-range version extra-packages comment place-before copy-from allow-etherboot allow-flashfig wait keep-old-configuration apply-default-configuration remove-branding auto-reboot install-once",
   "/tool/netinstall/cache/add": "arch version packages as-value",
   "/tool/netinstall/devices/install": "numbers version extra-packages",
   "/user-manager/user/add-batch-users":
@@ -237,8 +236,9 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
             : dedicated === "write_log_message"
               ? ["message"]
               : ((
-                  (op === "add" ? dedicatedAddFields[menu]?.values : undefined) ??
-                  dedicatedFields[path]
+                  (op === "add"
+                    ? (dedicatedAddFields[menu]?.values ?? nestedAddFields[menu]?.values)
+                    : undefined) ?? dedicatedFields[path]
                 )?.split(" ") ?? []),
     });
   if (itemActions.some((a) => a === path)) add("run_routeros_item_action", [itemSelector(path)]);

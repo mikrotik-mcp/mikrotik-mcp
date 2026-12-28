@@ -1926,6 +1926,62 @@ export const snapshotCommands = {
 
 export const logLevels = ["info", "warning", "error", "debug"] as const;
 
+export const provisionMenus = {
+  ipsec: ["/ip/ipsec/key/psk", "key", "copy-from id peer"],
+  ntp: ["/system/ntp/key", "key-val", "comment copy-from key-id"],
+  rip: ["/routing/rip/keys", "key", "chain copy-from key-id valid-from valid-till"],
+  l2tp: ["/ppp/l2tp-secret", "secret", "address comment copy-from"],
+  wifi: [
+    "/interface/wifi/security/multi-passphrase",
+    "passphrase",
+    "comment copy-from expires group isolation vlan-id",
+  ],
+  smb: ["/ip/smb/users", "password", "comment copy-from name read-only"],
+  socks: ["/ip/socks/users", "password", "copy-from name only-one rate-limit"],
+  package_source: [
+    "/system/package/local-update/update-package-source",
+    "password",
+    "address copy-from user",
+  ],
+} as const;
+
+export const nestedAddFields: Readonly<
+  Record<
+    string,
+    {
+      values: string;
+      aliases?: Record<string, string>;
+      kind?: string;
+      secret?: string;
+    }
+  >
+> = {
+  ...Object.fromEntries(
+    Object.entries(provisionMenus).map(([kind, [menu, secret, keys]]) => [
+      menu,
+      { kind, secret, values: `${keys} ${secret}` },
+    ]),
+  ),
+  "/file/sync": {
+    values: "comment copy-from local-path mode password remote-address remote-path user",
+    aliases: { "local-path": "local", "remote-path": "remote", "remote-address": "address" },
+  },
+  "/snmp/community": {
+    values:
+      "addresses authentication-password authentication-protocol comment copy-from denied-oids encryption-password encryption-protocol name",
+    aliases: { addresses: "manager" },
+  },
+  "/port/remote-access": {
+    values: "channel comment copy-from ip-port local-address port protocol remote-addresses",
+    aliases: { "remote-addresses": "client" },
+  },
+  "/tool/netinstall": {
+    values:
+      "interface mac-address ip-range version extra-packages comment place-before copy-from allow-etherboot allow-flashfig wait keep-old-configuration apply-default-configuration remove-branding auto-reboot install-once",
+    aliases: { "mac-address": "mac", "ip-range": "ip" },
+  },
+};
+
 // Exact action bindings are shared by CLI discovery and the offline coverage audit.
 export const dedicatedOperations = new Map<string, string>([
   ["/file/set", "manage_router_file"],
@@ -2800,7 +2856,10 @@ export const dedicatedOperations = new Map<string, string>([
   ["/tool/mac-server/ping/print", "get_mac_ping"],
   ["/tool/mac-server/ping/set", "update_mac_ping"],
   ["/tool/mac-server/print", "get_mac_server"],
-  ["/tool/netinstall/add", "stage_routeros_service"],
+  ...Object.entries(nestedAddFields).map(([menu, spec]): [string, string] => [
+    `${menu}/add`,
+    spec.kind ? "provision_routeros_credential" : "stage_routeros_service",
+  ]),
   ["/tool/netinstall/cache/add", "request_routeros_installation"],
   ["/tool/netinstall/devices/install", "request_routeros_installation"],
   ["/system/package/downgrade", "request_routeros_installation"],

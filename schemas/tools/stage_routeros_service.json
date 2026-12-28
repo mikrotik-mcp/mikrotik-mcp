@@ -95,6 +95,17 @@
               "type": "string",
               "const": "/port/remote-access"
             },
+            "copy_from": {
+              "description": "Copy a stable .id into a disabled service on an unused IP port. Supply the port and peer again. Omitted channel selects 0. Logging is cleared.",
+              "type": "string",
+              "pattern": "^\\*[0-9a-fA-F]+$"
+            },
+            "remote_port": {
+              "description": "Destination TCP port. Required only with tcp-client, in addition to ip_port.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535
+            },
             "port": {
               "type": "string",
               "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$"
@@ -120,7 +131,7 @@
               "maximum": 65535
             },
             "ip_port": {
-              "description": "Listening port. Supply this or tcp_port.",
+              "description": "Local IP port for the serial service. Supply this or tcp_port.",
               "type": "integer",
               "minimum": 1,
               "maximum": 65535
@@ -128,7 +139,7 @@
             "protocol": {
               "description": "Defaults to tcp-server (raw on older routers).",
               "type": "string",
-              "enum": ["tcp-server", "rfc2217"]
+              "enum": ["tcp-server", "rfc2217", "tcp-client", "udp"]
             },
             "channel": {
               "type": "integer",

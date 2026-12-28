@@ -586,9 +586,6 @@ tableRoutes.set("interface pppoe-client scan", "check_local_link_health");
 tableRoutes.set("tool romon discover", "check_local_link_health");
 tableRoutes.set("routing filter test-as-path-regexp", "review_routing_filter");
 tableRoutes.set("routing filter filter-wizard", "review_routing_filter");
-tableRoutes.set("snmp community add", "stage_routeros_service");
-tableRoutes.set("port remote-access add", "stage_routeros_service");
-tableRoutes.set("file sync add", "stage_routeros_service");
 tableRoutes.set("snmp send-trap", "check_snmp_health");
 tableRoutes.set("tool snmp-walk", "check_snmp_health");
 tableRoutes.set("tool snmp-get", "check_snmp_health");
@@ -679,17 +676,6 @@ for (const view of ["", ...defaultScripts]) {
   for (const op of ["get", "print"])
     tableRoutes.set(`${path} ${op}`, "inspect_default_configuration");
 }
-tableRoutes.set(
-  "system package local-update update-package-source add",
-  "provision_routeros_credential",
-);
-tableRoutes.set("ip socks users add", "provision_routeros_credential");
-tableRoutes.set("ip smb users add", "provision_routeros_credential");
-tableRoutes.set("interface wifi security multi-passphrase add", "provision_routeros_credential");
-tableRoutes.set("ppp l2tp-secret add", "provision_routeros_credential");
-tableRoutes.set("routing rip keys add", "provision_routeros_credential");
-tableRoutes.set("system ntp key add", "provision_routeros_credential");
-tableRoutes.set("ip ipsec key psk add", "provision_routeros_credential");
 tableRoutes.set("zerotier controller member set", "manage_zerotier_member");
 tableRoutes.set("interface ethernet poe power-cycle", "manage_poe_port");
 tableRoutes.set("interface ethernet poe settings set", "configure_poe_settings");
