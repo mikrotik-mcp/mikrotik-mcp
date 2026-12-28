@@ -8,17 +8,104 @@ import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/
 import type { ToolModule } from "../core/registry";
 import {
   whereClause,
-  quoteValue,
+  extractCreatedId,
   looksLikeError,
   isEmpty,
   Cmd,
-  unsetFragments,
   quoted,
 } from "../core/routeros";
 import type { ToolContext } from "../core/context";
 import { executeRuleCreate, readCreatedRule } from "./_create-rule";
 
-interface SwitchRuleArgs {
+import { cliOptions } from "./_cli-options";
+import { inspectArguments } from "./_checked-write";
+import { ruleResolver, notFoundMessage } from "./_resolve-rule-id";
+const scope = "/interface ethernet switch rule";
+const resolveId = ruleResolver(scope);
+const profileName = z
+  .string()
+  .trim()
+  .min(1)
+  .max(255)
+  .regex(/^[^\p{Cc}]+$/u);
+const prestera = cliOptions({
+  "new-qos-profile": profileName.describe("Prestera QoS profile assigned to matching traffic."),
+  "keep-qos-fields": z
+    .boolean()
+    .describe("Retain original PCP and DSCP. Supply new_qos_profile in the same request."),
+  "cpu-high-priority": z
+    .boolean()
+    .describe(
+      "Use CPU queue 1. Enabling requires redirect_to_cpu or copy_to_cpu in the same request.",
+    ),
+  "new-vrf": profileName.describe(
+    "Ingress VRF. On 98DX2xxx and 98DX3xxx, a non-main VRF redirects traffic to the CPU.",
+  ),
+});
+const actions = {
+  ...prestera.schema,
+  confirm_vrf_change: z
+    .boolean()
+    .optional()
+    .describe("Acknowledge hardware VRF support, the routing policy and possible CPU redirection."),
+  confirm_drop: z
+    .boolean()
+    .optional()
+    .describe("Set true with an empty new_dst_ports to drop matched traffic."),
+};
+
+async function checkActions(a: SwitchRuleArgs, op: "add" | "set", ctx: ToolContext) {
+  if (a.confirm_drop && a.new_dst_ports !== "")
+    return "Error: confirm_drop requires an empty new_dst_ports.";
+  if (op === "add" && a.new_dst_ports === "" && !a.confirm_drop)
+    return "Error: Empty new_dst_ports drops traffic. Set confirm_drop=true or omit new_dst_ports.";
+  if (
+    a.new_dst_ports !== undefined &&
+    a.new_dst_ports !== "" &&
+    a.new_dst_ports.split(",").some((p) => !p.trim())
+  )
+    return "Error: Invalid destination port list.";
+  if (a.new_vrf && !a.confirm_vrf_change)
+    return "Error: Review VRF support and CPU redirection, then set confirm_vrf_change=true.";
+  if (a.keep_qos_fields !== undefined && !a.new_qos_profile)
+    return "Error: Supply new_qos_profile with keep_qos_fields.";
+  if (a.cpu_high_priority && !(a.redirect_to_cpu || a.copy_to_cpu))
+    return "Error: cpu_high_priority requires redirect_to_cpu or copy_to_cpu.";
+  if (!prestera.supplied(a)) return;
+  const args = await inspectArguments(`/interface/ethernet/switch/rule/${op}`, ctx).catch(
+    () => undefined,
+  );
+  for (const [input, key] of prestera.names)
+    if (a[input] !== undefined && !args?.has(key))
+      return `Error: ${key} unavailable. No change sent.`;
+}
+
+async function verifyActions(a: SwitchRuleArgs, id: string | undefined, ctx: ToolContext) {
+  if (!id) return;
+  const error = `Error: Switch rule ${id} action unconfirmed. Inspect the rule before retrying.`;
+  if (a.confirm_drop) {
+    const read = new Cmd(`${scope} get`).set("number", id).set("value-name", "new-dst-ports");
+    const check = `:do { :local dest [${read.build()}]; :put (([:typeof $dest]!="nil") && ([:len $dest]=0)) }`;
+    if ((await executeMikrotikCommand(check, ctx).catch(() => "")).trim() !== "true") return error;
+  }
+  if (!prestera.supplied(a)) return;
+  const count = new Cmd(`${scope} print count-only where`).set(".id", id);
+  for (const [input, key] of prestera.names) {
+    const v = a[input];
+    if (typeof v === "boolean") count.raw("and").bool(key, v);
+    else if (typeof v === "string") count.raw("and").set(key, v);
+  }
+  if ((await executeMikrotikCommand(count.build(), ctx).catch(() => "")).trim() !== "1")
+    return error;
+}
+
+interface SwitchRuleArgs extends Record<string, unknown> {
+  confirm_drop?: boolean;
+  confirm_vrf_change?: boolean;
+  new_vrf?: string;
+  keep_qos_fields?: boolean;
+  cpu_high_priority?: boolean;
+  new_qos_profile?: string;
   rule_id?: string;
   switch?: string;
   ports?: string;
@@ -55,16 +142,16 @@ async function updateSwitchRule(
 ): Promise<string> {
   ctx.info(`Updating switch rule: rule_id=${a.rule_id}`);
 
-  const updates: string[] = unsetFragments(a.unset);
+  if (a.unset?.some((key) => a[key.replaceAll("-", "_")] !== undefined))
+    return "Error: Cannot set and unset the same switch rule field.";
+  const error = await checkActions(a, "set", ctx);
+  if (error) return error;
+  const cmd = new Cmd(`${scope} set`).unset(a.unset);
   const put = (key: string, val: string | undefined): void => {
-    if (val === undefined) return;
-    updates.push(val === "" ? `!${key}` : `${key}=${quoteValue(val)}`);
+    if (val === "") cmd.unset([key]);
+    else cmd.opt(key, val);
   };
-  const putBool = (key: string, val: boolean | undefined): void => {
-    if (val !== undefined) updates.push(`${key}=${val ? "yes" : "no"}`);
-  };
-
-  if (a.switch) updates.push(`switch=${quoteValue(a.switch)}`);
+  cmd.opt("switch", a.switch);
   put("ports", a.ports);
   put("src-address", a.src_address);
   put("dst-address", a.dst_address);
@@ -82,26 +169,29 @@ async function updateSwitchRule(
   put("dscp", a.dscp);
   put("traffic-class", a.traffic_class?.toString());
   put("flow-label", a.flow_label);
-  put("new-dst-ports", a.new_dst_ports);
+  if (a.confirm_drop) cmd.set("new-dst-ports", "");
+  else put("new-dst-ports", a.new_dst_ports);
+  prestera.append(cmd, a);
   put("new-vlan-id", a.new_vlan_id);
   put("new-vlan-priority", a.new_vlan_priority);
-  putBool("redirect-to-cpu", a.redirect_to_cpu);
-  putBool("copy-to-cpu", a.copy_to_cpu);
-  putBool("mirror", a.mirror);
+  cmd.bool("redirect-to-cpu", a.redirect_to_cpu);
+  cmd.bool("copy-to-cpu", a.copy_to_cpu);
+  cmd.bool("mirror", a.mirror);
   put("rate", a.rate);
-  if (a.comment !== undefined) updates.push(`comment=${quoteValue(a.comment)}`);
-  putBool("disabled", a.disabled);
-
-  if (updates.length === 0) return "No updates specified.";
-
-  const cmd = `/interface ethernet switch rule set ${quoteValue(a.rule_id)} ${updates.join(" ")}`;
-  const result = await executeMikrotikCommand(cmd, ctx);
+  cmd.opt("comment", a.comment).bool("disabled", a.disabled);
+  if (cmd.build() === `${scope} set`) return "No updates specified.";
+  const id = await resolveId(a.rule_id, ctx);
+  if (!id) return notFoundMessage("Switch rule", a.rule_id, "list_switch_rules");
+  const result = await executeMikrotikCommand(cmd.set("numbers", id).build(), ctx);
   if (looksLikeError(result)) return `Failed to update switch rule: ${result}`;
-
+  const warning = await verifyActions(a, id, ctx);
+  if (warning) return warning;
   const details = await executeMikrotikCommand(
-    `/interface ethernet switch rule print detail where .id=${quoteValue(a.rule_id)}`,
+    new Cmd(`${scope} print detail where`).set(".id", id).build(),
     ctx,
   );
+  if (isEmpty(details) || looksLikeError(details))
+    return "Error: Switch rule update unconfirmed. Inspect the rule before retrying.";
   return `Switch rule updated successfully:\n\n${details}`;
 }
 
@@ -119,14 +209,14 @@ export const switchRuleTools: ToolModule = [
       "Arguments:\n" +
       "    switch: the switch chip the rule belongs to, e.g. 'switch1'.\n" +
       "    ports: comma-separated source switch ports the rule matches on, e.g. 'ether1,ether2'.\n" +
-      "    new_dst_ports: redirect matched traffic to these ports (non-empty string; omit to leave unset).\n" +
+      "    new_dst_ports: redirect matched traffic to these ports (omit to leave unset, empty with confirm_drop=true drops packets).\n" +
       "    redirect_to_cpu / copy_to_cpu / mirror: divert exclusively, duplicate, or span\n" +
       "        matched traffic to CPU.\n" +
       "    rate: rate limit in bits/second.\n" +
       "    mac_protocol: e.g. 'ip', 'arp', 'vlan', or an EtherType number.",
     inputSchema: {
-      switch: z.string().describe("Owning switch chip, e.g. 'switch1'"),
-      ports: z.string().describe("Comma-separated source ports the rule matches"),
+      switch: z.string().trim().min(1).describe("Owning switch chip, e.g. 'switch1'"),
+      ports: z.string().trim().min(1).describe("Comma-separated source ports the rule matches"),
       src_address: z.string().optional().describe("Source IP/mask"),
       dst_address: z.string().optional().describe("Destination IP/mask"),
       src_address6: z.string().optional().describe("Source IPv6 address/mask"),
@@ -152,8 +242,9 @@ export const switchRuleTools: ToolModule = [
       new_dst_ports: z
         .string()
         .optional()
-        .describe("Redirect target ports; empty string drops the traffic"),
+        .describe("Redirect target ports. Empty with confirm_drop=true drops traffic."),
       new_vlan_id: z.string().optional(),
+      ...actions,
       new_vlan_priority: z.string().optional(),
       redirect_to_cpu: z.boolean().optional(),
       copy_to_cpu: z.boolean().optional(),
@@ -164,7 +255,9 @@ export const switchRuleTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Adding switch rule: switch=${a.switch}, ports=${a.ports}`);
-      const cmd = new Cmd("/interface ethernet switch rule add")
+      const error = await checkActions(a, "add", ctx);
+      if (error) return error;
+      const cmd = new Cmd(`${scope} add`)
         .set("switch", a.switch)
         .set("ports", a.ports)
         .opt("src-address", a.src_address)
@@ -193,7 +286,9 @@ export const switchRuleTools: ToolModule = [
         .opt("comment", a.comment)
         .flag("disabled", a.disabled);
 
-      const result = await executeRuleCreate("/interface ethernet switch rule", cmd, ctx);
+      if (a.confirm_drop) cmd.set("new-dst-ports", "");
+      prestera.append(cmd, a);
+      const result = await executeRuleCreate(scope, cmd, ctx);
 
       const trimmed = result.trim();
 
@@ -201,7 +296,9 @@ export const switchRuleTools: ToolModule = [
         return `Failed to add switch rule: ${trimmed}`;
       }
 
-      return readCreatedRule("/interface ethernet switch rule", trimmed, "Switch rule", ctx);
+      const warning = await verifyActions(a, extractCreatedId(trimmed), ctx);
+      if (warning) return warning;
+      return readCreatedRule(scope, trimmed, "Switch rule", ctx);
     },
   }),
 
@@ -229,7 +326,7 @@ export const switchRuleTools: ToolModule = [
       if (a.disabled_only) filters.push("disabled=yes");
 
       const result = await executeMikrotikCommand(
-        `/interface ethernet switch rule print${whereClause(filters)}`,
+        `/interface ethernet switch rule print show-ids${whereClause(filters)}`,
         ctx,
       );
       return isEmpty(result)
@@ -254,8 +351,10 @@ export const switchRuleTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Getting switch rule: rule_id=${a.rule_id}`);
+      const id = await resolveId(a.rule_id, ctx);
+      if (!id) return notFoundMessage("Switch rule", a.rule_id, "list_switch_rules");
       const result = await executeMikrotikCommand(
-        `/interface ethernet switch rule print detail where .id=${quoteValue(a.rule_id)}`,
+        new Cmd(`${scope} print detail where`).set(".id", id).build(),
         ctx,
       );
       return isEmpty(result)
@@ -273,7 +372,7 @@ export const switchRuleTools: ToolModule = [
       "(`/interface ethernet switch rule set`) by `.id`. " +
       "Use this to change match criteria (ports, addresses, VLAN, protocol) or actions " +
       "(redirect target ports, mirror, rate limit, disabled state). " +
-      'Pass an empty string ("") for any optional field to clear it. ' +
+      "An empty new_dst_ports clears redirection unless confirm_drop=true. Use unset to clear optional matches. " +
       "`rule_id` takes the `.id` from list_switch_rules. Returns the updated rule's full detail. " +
       "For software firewall rule edits use update_filter_rule; " +
       "to only toggle the enabled state use enable_switch_rule or disable_switch_rule.",
@@ -300,6 +399,7 @@ export const switchRuleTools: ToolModule = [
       flow_label: z.string().optional(),
       new_dst_ports: z.string().optional(),
       new_vlan_id: z.string().optional(),
+      ...actions,
       new_vlan_priority: z.string().optional(),
       redirect_to_cpu: z.boolean().optional(),
       copy_to_cpu: z.boolean().optional(),
@@ -327,14 +427,10 @@ export const switchRuleTools: ToolModule = [
     inputSchema: { rule_id: z.string() },
     async handler(a, ctx) {
       ctx.info(`Removing switch rule: rule_id=${a.rule_id}`);
-      const count = await executeMikrotikCommand(
-        `/interface ethernet switch rule print count-only where .id=${quoteValue(a.rule_id)}`,
-        ctx,
-      );
-      if (count.trim() === "0") return `Switch rule '${a.rule_id}' not found.`;
-
+      const id = await resolveId(a.rule_id, ctx);
+      if (!id) return notFoundMessage("Switch rule", a.rule_id, "list_switch_rules");
       const result = await executeMikrotikCommand(
-        `/interface ethernet switch rule remove ${quoteValue(a.rule_id)}`,
+        new Cmd(`${scope} remove`).set("numbers", id).build(),
         ctx,
       );
       if (looksLikeError(result)) return `Failed to remove switch rule: ${result}`;

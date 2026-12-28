@@ -5,10 +5,12 @@
   "properties": {
     "switch": {
       "type": "string",
+      "minLength": 1,
       "description": "Owning switch chip, e.g. 'switch1'"
     },
     "ports": {
       "type": "string",
+      "minLength": 1,
       "description": "Comma-separated source ports the rule matches"
     },
     "src_address": {
@@ -75,11 +77,41 @@
       "type": "string"
     },
     "new_dst_ports": {
-      "description": "Redirect target ports; empty string drops the traffic",
+      "description": "Redirect target ports. Empty with confirm_drop=true drops traffic.",
       "type": "string"
     },
     "new_vlan_id": {
       "type": "string"
+    },
+    "new_qos_profile": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "pattern": "^[^\\p{Cc}]+$",
+      "description": "Prestera QoS profile assigned to matching traffic."
+    },
+    "keep_qos_fields": {
+      "type": "boolean",
+      "description": "Retain original PCP and DSCP. Supply new_qos_profile in the same request."
+    },
+    "cpu_high_priority": {
+      "type": "boolean",
+      "description": "Use CPU queue 1. Enabling requires redirect_to_cpu or copy_to_cpu in the same request."
+    },
+    "new_vrf": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "pattern": "^[^\\p{Cc}]+$",
+      "description": "Ingress VRF. On 98DX2xxx and 98DX3xxx, a non-main VRF redirects traffic to the CPU."
+    },
+    "confirm_vrf_change": {
+      "description": "Acknowledge hardware VRF support, the routing policy and possible CPU redirection.",
+      "type": "boolean"
+    },
+    "confirm_drop": {
+      "description": "Set true with an empty new_dst_ports to drop matched traffic.",
+      "type": "boolean"
     },
     "new_vlan_priority": {
       "type": "string"

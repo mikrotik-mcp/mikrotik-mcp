@@ -23706,17 +23706,19 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates a hardware switch ACL/redirect rule (`/interface ethernet switch rule add`) on the built-in switch chip. Use this to match traffic in hardware at Layer 2/3 on specified source ports and redirect, rate-limit, mirror, or drop it without CPU involvement. This is NOT a software firewall rule — for software packet filtering use create_filter_rule, for address translation use create_nat_rule. Returns the created rule's detail including its `.id`.\n\nArguments:\n    switch: the switch chip the rule belongs to, e.g. 'switch1'.\n    ports: comma-separated source switch ports the rule matches on, e.g. 'ether1,ether2'.\n    new_dst_ports: redirect matched traffic to these ports (non-empty string; omit to leave unset).\n    redirect_to_cpu / copy_to_cpu / mirror: divert exclusively, duplicate, or span\n        matched traffic to CPU.\n    rate: rate limit in bits/second.\n    mac_protocol: e.g. 'ip', 'arp', 'vlan', or an EtherType number.",
+      "description": "Creates a hardware switch ACL/redirect rule (`/interface ethernet switch rule add`) on the built-in switch chip. Use this to match traffic in hardware at Layer 2/3 on specified source ports and redirect, rate-limit, mirror, or drop it without CPU involvement. This is NOT a software firewall rule — for software packet filtering use create_filter_rule, for address translation use create_nat_rule. Returns the created rule's detail including its `.id`.\n\nArguments:\n    switch: the switch chip the rule belongs to, e.g. 'switch1'.\n    ports: comma-separated source switch ports the rule matches on, e.g. 'ether1,ether2'.\n    new_dst_ports: redirect matched traffic to these ports (omit to leave unset, empty with confirm_drop=true drops packets).\n    redirect_to_cpu / copy_to_cpu / mirror: divert exclusively, duplicate, or span\n        matched traffic to CPU.\n    rate: rate limit in bits/second.\n    mac_protocol: e.g. 'ip', 'arp', 'vlan', or an EtherType number.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "switch": {
             "type": "string",
+            "minLength": 1,
             "description": "Owning switch chip, e.g. 'switch1'"
           },
           "ports": {
             "type": "string",
+            "minLength": 1,
             "description": "Comma-separated source ports the rule matches"
           },
           "src_address": {
@@ -23783,11 +23785,41 @@
             "type": "string"
           },
           "new_dst_ports": {
-            "description": "Redirect target ports; empty string drops the traffic",
+            "description": "Redirect target ports. Empty with confirm_drop=true drops traffic.",
             "type": "string"
           },
           "new_vlan_id": {
             "type": "string"
+          },
+          "new_qos_profile": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[^\\p{Cc}]+$",
+            "description": "Prestera QoS profile assigned to matching traffic."
+          },
+          "keep_qos_fields": {
+            "type": "boolean",
+            "description": "Retain original PCP and DSCP. Supply new_qos_profile in the same request."
+          },
+          "cpu_high_priority": {
+            "type": "boolean",
+            "description": "Use CPU queue 1. Enabling requires redirect_to_cpu or copy_to_cpu in the same request."
+          },
+          "new_vrf": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[^\\p{Cc}]+$",
+            "description": "Ingress VRF. On 98DX2xxx and 98DX3xxx, a non-main VRF redirects traffic to the CPU."
+          },
+          "confirm_vrf_change": {
+            "description": "Acknowledge hardware VRF support, the routing policy and possible CPU redirection.",
+            "type": "boolean"
+          },
+          "confirm_drop": {
+            "description": "Set true with an empty new_dst_ports to drop matched traffic.",
+            "type": "boolean"
           },
           "new_vlan_priority": {
             "type": "string"
@@ -23874,7 +23906,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Modifies an existing hardware switch ACL/redirect rule (`/interface ethernet switch rule set`) by `.id`. Use this to change match criteria (ports, addresses, VLAN, protocol) or actions (redirect target ports, mirror, rate limit, disabled state). Pass an empty string (\"\") for any optional field to clear it. `rule_id` takes the `.id` from list_switch_rules. Returns the updated rule's full detail. For software firewall rule edits use update_filter_rule; to only toggle the enabled state use enable_switch_rule or disable_switch_rule.",
+      "description": "Modifies an existing hardware switch ACL/redirect rule (`/interface ethernet switch rule set`) by `.id`. Use this to change match criteria (ports, addresses, VLAN, protocol) or actions (redirect target ports, mirror, rate limit, disabled state). An empty new_dst_ports clears redirection unless confirm_drop=true. Use unset to clear optional matches. `rule_id` takes the `.id` from list_switch_rules. Returns the updated rule's full detail. For software firewall rule edits use update_filter_rule; to only toggle the enabled state use enable_switch_rule or disable_switch_rule.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -23952,6 +23984,36 @@
           },
           "new_vlan_id": {
             "type": "string"
+          },
+          "new_qos_profile": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[^\\p{Cc}]+$",
+            "description": "Prestera QoS profile assigned to matching traffic."
+          },
+          "keep_qos_fields": {
+            "type": "boolean",
+            "description": "Retain original PCP and DSCP. Supply new_qos_profile in the same request."
+          },
+          "cpu_high_priority": {
+            "type": "boolean",
+            "description": "Use CPU queue 1. Enabling requires redirect_to_cpu or copy_to_cpu in the same request."
+          },
+          "new_vrf": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[^\\p{Cc}]+$",
+            "description": "Ingress VRF. On 98DX2xxx and 98DX3xxx, a non-main VRF redirects traffic to the CPU."
+          },
+          "confirm_vrf_change": {
+            "description": "Acknowledge hardware VRF support, the routing policy and possible CPU redirection.",
+            "type": "boolean"
+          },
+          "confirm_drop": {
+            "description": "Set true with an empty new_dst_ports to drop matched traffic.",
+            "type": "boolean"
           },
           "new_vlan_priority": {
             "type": "string"

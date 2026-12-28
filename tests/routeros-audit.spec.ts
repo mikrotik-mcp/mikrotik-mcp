@@ -1404,6 +1404,124 @@ test("move_routeros_item accepts switch rules and avoids redundant moves", async
   expect(command).toHaveBeenCalledTimes(1);
 });
 
+const ruleBase = { switch: "switch1", ports: "ether3" };
+const ruleDetails = "0 switch=switch1 ports=ether3 disabled=yes";
+
+test("empty switch rule destinations require explicit drop on add, preserving legacy clear on edit", async () => {
+  const input = { ...ruleBase, new_dst_ports: "" };
+  expect(await run("add_switch_rule", input)).toContain("confirm_drop");
+  expect(
+    await run("add_switch_rule", { ...input, new_dst_ports: " ", confirm_drop: true }),
+  ).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("true")
+    .mockResolvedValueOnce(ruleDetails)
+    .mockResolvedValueOnce("*F");
+  expect(await run("add_switch_rule", { ...input, confirm_drop: true, disabled: true })).toContain(
+    "created successfully",
+  );
+  expect(command.mock.calls[0]?.[0]).toContain('new-dst-ports=""');
+  expect(command.mock.calls[1]?.[0]).toContain('[:typeof $dest]!="nil"');
+  command
+    .mockReset()
+    .mockResolvedValueOnce("*D\n*F")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce(ruleDetails);
+  expect(await run("update_switch_rule", { rule_id: "1", new_dst_ports: "" })).toContain(
+    "updated successfully",
+  );
+  expect(command.mock.calls[1]?.[0]).toBe(
+    "/interface ethernet switch rule set !new-dst-ports numbers=*F",
+  );
+  command
+    .mockReset()
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("false");
+  expect(
+    await run("update_switch_rule", { rule_id: "*F", new_dst_ports: "", confirm_drop: true }),
+  ).toContain("unconfirmed");
+  expect(command.mock.calls[1]?.[0]).toContain('new-dst-ports=""');
+});
+
+test("Prestera switch actions require a supported target, valid combinations and policy acknowledgement", async () => {
+  for (const a of [
+    { keep_qos_fields: false },
+    { cpu_high_priority: true },
+    { new_vrf: "isolated" },
+    { confirm_drop: true },
+    { new_dst_ports: "ether2," },
+  ]) {
+    expect(await run("add_switch_rule", { ...ruleBase, ...a })).toContain("Error:");
+  }
+  expect(
+    await run("update_switch_rule", {
+      rule_id: "*D",
+      new_qos_profile: "voice",
+      unset: ["new-qos-profile"],
+    }),
+  ).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+  expect(await run("add_switch_rule", { ...ruleBase, new_qos_profile: "voice" })).toContain(
+    "No change sent",
+  );
+  expect(command).toHaveBeenCalledTimes(1);
+});
+
+test("switch QoS and VRF changes check the target by ID and preserve explicit false", async () => {
+  const fields = ["cpu-high-priority", "new-qos-profile", "keep-qos-fields", "new-vrf"]
+    .map((k) => `child ${k} arg`)
+    .join("\n");
+  const input = {
+    new_qos_profile: "lab profile",
+    keep_qos_fields: false,
+    cpu_high_priority: false,
+    new_vrf: "main",
+    confirm_vrf_change: true,
+  };
+  command
+    .mockResolvedValueOnce(fields)
+    .mockResolvedValueOnce("*C")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce(ruleDetails)
+    .mockResolvedValueOnce("*C");
+  expect(await run("add_switch_rule", { ...ruleBase, ...input, disabled: true })).toContain(
+    "created successfully",
+  );
+  expect(command.mock.calls[1]?.[0]).toContain(
+    'new-qos-profile="lab profile" keep-qos-fields=no cpu-high-priority=no new-vrf=main',
+  );
+  expect(command.mock.calls[2]?.[0]).toContain('where .id=*C and new-qos-profile="lab profile"');
+  command
+    .mockReset()
+    .mockResolvedValueOnce(fields)
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("0");
+  expect(await run("update_switch_rule", { rule_id: "*A", ...input })).toContain("unconfirmed");
+  expect(command.mock.calls[2]?.[0]).toContain("new-vrf=main numbers=*A");
+});
+
+test.each([
+  "remove_switch_rule",
+  "enable_switch_rule",
+  "disable_switch_rule",
+  "get_switch_rule",
+  "update_switch_rule",
+])("%s never uses an unresolved ordinal or a list of IDs", async (tool) => {
+  const invoke = (rule_id: string) => run(tool, { rule_id, comment: "one" });
+  expect(await invoke("*1,*2")).toContain("not found");
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("*A\n*F")
+    .mockResolvedValueOnce("ok")
+    .mockResolvedValueOnce(ruleDetails);
+  await invoke("1");
+  expect(command.mock.calls[1]?.[0]).toContain("=*F");
+});
+
 test("move_switch_rule confirms adjacency by stable id", async () => {
   const data = { rule_id: "*A", destination: "*B", confirm: true };
   expect(() => parse("move_switch_rule", { ...data, rule_id: "1" })).toThrow();
