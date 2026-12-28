@@ -2589,8 +2589,8 @@ export const routerConfigTools: ToolModule = [
       };
       const inputs = schema?.properties as Record<string, Property> | undefined;
       const section = nested?.kind ? "target" : "request";
-      const tag = nested?.kind ? "kind" : "menu";
-      const selector = nested?.kind ?? a.menu;
+      const tag = nested?.action ? "action" : nested?.kind ? "kind" : "menu";
+      const selector = nested?.action ?? nested?.kind ?? a.menu;
       const variant = nested
         ? inputs?.[section]?.oneOf?.find((v) => v.properties[tag]?.const === selector)
         : undefined;
@@ -2682,9 +2682,12 @@ export const routerConfigTools: ToolModule = [
         add: creator
           ? {
               tool: creator,
-              fixed_arguments: nested
-                ? { confirm_menu: a.menu, [section]: { [tag]: selector } }
-                : undefined,
+              confirmation: nested?.action ? inputs?.confirm_target : undefined,
+              fixed_arguments: nested?.action
+                ? { request: { action: selector } }
+                : nested
+                  ? { confirm_menu: a.menu, [section]: { [tag]: selector } }
+                  : undefined,
               required_inputs: variant?.required
                 ?.filter((k) => k !== tag)
                 .map((k) => `${section}.${k}`),
@@ -2729,12 +2732,16 @@ export const routerConfigTools: ToolModule = [
           const r = details.get(name);
           const key = nested?.aliases?.[name] ?? name.replaceAll(/[./-]/g, "_");
           const credential = credentials?.[name];
+          const rootInput =
+            nested?.action && name === "version"
+              ? "version"
+              : nested?.secret === name
+                ? "secret"
+                : undefined;
           const inputKey =
             credential ??
             (nested
-              ? nested.secret === name
-                ? "secret"
-                : `${section}.${key}`
+              ? (rootInput ?? `${section}.${key}`)
               : creator
                 ? (dedicatedAddFields[a.menu]?.aliases?.[name] ??
                   (name === "blackhole" ? "type" : key))
@@ -2744,7 +2751,7 @@ export const routerConfigTools: ToolModule = [
                     : editorInputName(a.menu, name)
                   : undefined);
           const inputSchema =
-            nested && name !== nested.secret
+            nested && !rootInput
               ? variant?.properties[key]
               : inputKey
                 ? inputs?.[inputKey]

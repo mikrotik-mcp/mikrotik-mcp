@@ -17,6 +17,11 @@
               "type": "string",
               "const": "cache"
             },
+            "copy_from": {
+              "description": "Stable cache row .id. Supply the target version, arch and packages explicitly. Only requests a download, never an install.",
+              "type": "string",
+              "pattern": "^\\*[0-9a-fA-F]+$"
+            },
             "packages": {
               "minItems": 1,
               "maxItems": 23,
@@ -182,7 +187,7 @@
     },
     "confirm_target": {
       "type": "string",
-      "description": "Repeat action and version (latest for cache without version), then architecture for cache, ID and MAC for install, or reboot for downgrade. For cache and install append any selected package names joined by commas in input order. Separate parts with spaces."
+      "description": "Repeat action and version (latest for cache without version), then architecture for cache, ID and MAC for install, or reboot for downgrade. For cache and install append any selected package names joined by commas in input order. For a cache copy append copy-from=*ID as a final part. Separate parts with spaces."
     },
     "reason": {
       "type": "string",

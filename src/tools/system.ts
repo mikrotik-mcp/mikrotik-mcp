@@ -8,6 +8,8 @@
 import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { backupDir } from "../backups/vault";
+import { addSelectors } from "./_create-rule";
+import { inspectArguments } from "./_checked-write";
 import { checkUpdates, ignoreMissingDescription } from "./_update-check";
 import { terse, tersePrint } from "./_terse";
 import { z } from "zod";
@@ -775,7 +777,7 @@ export const systemTools: ToolModule = [
     title: "Review a downgrade, Netinstall cache or selected installation",
     annotations: DANGEROUS,
     description:
-      "Download selected Netinstall packages to cache for an architecture (omit version to use the update channel), request installation on one verified Netinstall client without automatic reboot, or request a local downgrade and reboot using verified uploaded packages. Installation can erase the target. Require explicit physical recovery and backups for installation or downgrade. Confirm the selected device and target version. A timeout or reboot prompt does not prove success.",
+      "Download selected Netinstall packages to cache for an architecture (omit version to use the update channel unless using copy_from with a verified cache ID), request installation on one verified Netinstall client without automatic reboot, or request a local downgrade and reboot using verified uploaded packages. Installation can erase the target. Require explicit physical recovery and backups for installation or downgrade. Confirm the selected device and target version. A timeout or reboot prompt does not prove success.",
     inputSchema: {
       version: z
         .string()
@@ -785,6 +787,9 @@ export const systemTools: ToolModule = [
       request: z.discriminatedUnion("action", [
         z.strictObject({
           action: z.literal("cache"),
+          copy_from: addSelectors.copy_from.describe(
+            "Stable cache row .id. Supply the target version, arch and packages explicitly. Only requests a download, never an install.",
+          ),
           packages: netinstallCachePackages,
           as_value: z
             .boolean()
@@ -817,7 +822,7 @@ export const systemTools: ToolModule = [
       confirm_target: z
         .string()
         .describe(
-          "Repeat action and version (latest for cache without version), then architecture for cache, ID and MAC for install, or reboot for downgrade. For cache and install append any selected package names joined by commas in input order. Separate parts with spaces.",
+          "Repeat action and version (latest for cache without version), then architecture for cache, ID and MAC for install, or reboot for downgrade. For cache and install append any selected package names joined by commas in input order. For a cache copy append copy-from=*ID as a final part. Separate parts with spaces.",
         ),
     },
     async handler(a, ctx) {
@@ -827,16 +832,31 @@ export const systemTools: ToolModule = [
       const packages = (
         r.action === "cache" ? r.packages : r.action === "install" ? r.extra_packages : undefined
       )?.join(",");
+      const source = r.action === "cache" ? r.copy_from : undefined;
+      if (source && (!a.version || !packages))
+        return "Error: Cache copies require explicit version and packages.";
       const target = [
         r.action,
         a.version ?? "latest",
         r.action === "cache" ? r.arch : r.action === "install" ? `${r.id} ${r.mac}` : "reboot",
         ...(packages ? [packages] : []),
+        ...(source ? [`copy-from=${source}`] : []),
       ].join(" ");
       if (a.confirm_target !== target) return "Error: Confirm the exact installation target.";
       let cmd: Cmd;
       if (r.action === "cache") {
+        if (source) {
+          const fields = await inspectArguments("/tool/netinstall/cache/add", ctx, true).catch(
+            () => undefined,
+          );
+          if (!fields?.has("copy-from"))
+            return "Error: Cannot confirm cache copy support on this router.";
+          const check = new Cmd("/tool netinstall cache print count-only where").set(".id", source);
+          if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "1")
+            return "Error: Missing or inaccessible cache source. Refresh the table.";
+        }
         cmd = new Cmd("/tool netinstall cache add")
+          .opt("copy-from", source)
           .set("arch", r.arch)
           .opt("version", a.version)
           .opt("packages", packages)

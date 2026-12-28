@@ -1953,6 +1953,7 @@ export const nestedAddFields: Readonly<
       aliases?: Record<string, string>;
       kind?: string;
       secret?: string;
+      action?: "cache";
     }
   >
 > = {
@@ -1962,6 +1963,7 @@ export const nestedAddFields: Readonly<
       { kind, secret, values: `${keys} ${secret}` },
     ]),
   ),
+  "/tool/netinstall/cache": { action: "cache", values: "arch version packages as-value copy-from" },
   "/file/sync": {
     values: "comment copy-from local-path mode password remote-address remote-path user",
     aliases: { "local-path": "local", "remote-path": "remote", "remote-address": "address" },
@@ -2858,9 +2860,12 @@ export const dedicatedOperations = new Map<string, string>([
   ["/tool/mac-server/print", "get_mac_server"],
   ...Object.entries(nestedAddFields).map(([menu, spec]): [string, string] => [
     `${menu}/add`,
-    spec.kind ? "provision_routeros_credential" : "stage_routeros_service",
+    spec.action
+      ? "request_routeros_installation"
+      : spec.kind
+        ? "provision_routeros_credential"
+        : "stage_routeros_service",
   ]),
-  ["/tool/netinstall/cache/add", "request_routeros_installation"],
   ["/tool/netinstall/devices/install", "request_routeros_installation"],
   ["/system/package/downgrade", "request_routeros_installation"],
   ["/tool/romon/print", "get_romon"],

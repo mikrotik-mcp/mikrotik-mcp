@@ -463,7 +463,8 @@
         "/user/aaa",
         "/user-manager/user-profile",
         "/certificate/crl",
-        "/ip/ipsec/key/psk"
+        "/ip/ipsec/key/psk",
+        "/tool/netinstall/cache"
       ]
     },
     "operation": {

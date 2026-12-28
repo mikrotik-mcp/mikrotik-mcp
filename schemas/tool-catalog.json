@@ -13714,7 +13714,8 @@
               "/user/aaa",
               "/user-manager/user-profile",
               "/certificate/crl",
-              "/ip/ipsec/key/psk"
+              "/ip/ipsec/key/psk",
+              "/tool/netinstall/cache"
             ]
           },
           "operation": {
@@ -60284,7 +60285,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Download selected Netinstall packages to cache for an architecture (omit version to use the update channel), request installation on one verified Netinstall client without automatic reboot, or request a local downgrade and reboot using verified uploaded packages. Installation can erase the target. Require explicit physical recovery and backups for installation or downgrade. Confirm the selected device and target version. A timeout or reboot prompt does not prove success.",
+      "description": "Download selected Netinstall packages to cache for an architecture (omit version to use the update channel unless using copy_from with a verified cache ID), request installation on one verified Netinstall client without automatic reboot, or request a local downgrade and reboot using verified uploaded packages. Installation can erase the target. Require explicit physical recovery and backups for installation or downgrade. Confirm the selected device and target version. A timeout or reboot prompt does not prove success.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -60302,6 +60303,11 @@
                   "action": {
                     "type": "string",
                     "const": "cache"
+                  },
+                  "copy_from": {
+                    "description": "Stable cache row .id. Supply the target version, arch and packages explicitly. Only requests a download, never an install.",
+                    "type": "string",
+                    "pattern": "^\\*[0-9a-fA-F]+$"
                   },
                   "packages": {
                     "minItems": 1,
@@ -60468,7 +60474,7 @@
           },
           "confirm_target": {
             "type": "string",
-            "description": "Repeat action and version (latest for cache without version), then architecture for cache, ID and MAC for install, or reboot for downgrade. For cache and install append any selected package names joined by commas in input order. Separate parts with spaces."
+            "description": "Repeat action and version (latest for cache without version), then architecture for cache, ID and MAC for install, or reboot for downgrade. For cache and install append any selected package names joined by commas in input order. For a cache copy append copy-from=*ID as a final part. Separate parts with spaces."
           },
           "reason": {
             "type": "string",

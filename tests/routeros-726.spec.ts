@@ -1137,10 +1137,14 @@ test("nested add descriptions resolve against the selected SDK schema branch", a
         ),
     );
     const section = spec.kind ? "target" : "request";
-    expect(info.add.fixed_arguments).toEqual({
-      confirm_menu: menu,
-      [section]: spec.kind ? { kind: spec.kind } : { menu },
-    });
+    if (menu === "/tool/netinstall/cache") {
+      expect(info.add.fixed_arguments).toEqual({ request: { action: "cache" } });
+      expect(info.add.confirmation.description).toContain("copy-from=");
+    } else
+      expect(info.add.fixed_arguments).toEqual({
+        confirm_menu: menu,
+        [section]: spec.kind ? { kind: spec.kind } : { menu },
+      });
     expect(info.add.required_inputs, menu).toBeDefined();
     expect(info.add.available).toBe(true);
     expect(rowAddFields[menu]).toBeUndefined();
@@ -1151,6 +1155,7 @@ test("nested add descriptions resolve against the selected SDK schema branch", a
       expect(field.input_schema, `${menu} ${field.name}`).toBeDefined();
       if (field.name === spec.secret)
         expect(field).toMatchObject({ input_key: "secret", sensitive: true });
+      else if (spec.action && field.name === "version") expect(field.input_key).toBe("version");
       else expect(field.input_key.startsWith(`${section}.`)).toBe(true);
       if (field.name === "remote-addresses")
         expect(field.input_hint).toContain("request.remote_port");

@@ -230,6 +230,55 @@ test("cache accepts channel defaults only with an exact package selection", asyn
   expect(await run(tool, structured)).toContain("unconfirmed");
   expect(command).toHaveBeenCalledTimes(4);
 });
+test("cache copies bind the source ID and exact packages to the confirmed download", async () => {
+  const tool = "request_routeros_installation";
+  const request = {
+    action: "cache",
+    arch: "arm64",
+    packages: ["container", "iot"],
+    copy_from: "*A",
+  };
+  const input = {
+    request,
+    version: "7.25.3",
+    confirm_target: "cache 7.25.3 arm64 container,iot copy-from=*A",
+  };
+  for (const extra of [
+    { version: undefined },
+    { request: { ...request, packages: undefined } },
+    { request: { ...request, copy_from: "*B" } },
+    { confirm_target: "cache 7.25.3 arm64 container,iot" },
+  ])
+    expect(await run(tool, { ...input, ...extra })).toMatch(/^Error:/);
+  await expect(
+    run(tool, { ...input, request: { ...request, copy_from: "*A;quit" } }),
+  ).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  const inspect = "self add cmd\nchild copy-from arg\nchild packages arg";
+  command.mockResolvedValueOnce("self add cmd\nchild arch arg");
+  expect(await run(tool, input)).toContain("support");
+  command.mockResolvedValueOnce(inspect).mockResolvedValueOnce("0");
+  expect(await run(tool, input)).toContain("inaccessible");
+  expect(command.mock.calls[2]?.[0]).toBe("/tool netinstall cache print count-only where .id=*A");
+  expect(command.mock.calls.flatMap(([c]) => c).some((c) => c.includes(" cache add "))).toBe(false);
+  command
+    .mockClear()
+    .mockResolvedValueOnce(inspect)
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("");
+  expect(await run(tool, input)).toContain("Cache request sent");
+  expect(command.mock.calls[2]?.[0]).toBe(
+    "/tool netinstall cache add copy-from=*A arch=arm64 version=7.25.3 packages=container,iot",
+  );
+  command
+    .mockResolvedValueOnce(inspect)
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce('{"status":"queued","url":"private"}');
+  const result = await run(tool, { ...input, request: { ...request, as_value: true } });
+  expect(result).not.toContain("private");
+  expect(result).toContain("queued");
+  expect(command.mock.calls[5]?.[0]).toContain("packages=container,iot as-value]]");
+});
 test("install requires the explicit version, exact packages and recovery consent", async () => {
   const tool = "request_routeros_installation";
   const request = {
