@@ -1,10 +1,55 @@
 /** IPv6 address/prefix pools — `/ipv6 pool`. */
-import { unsetProperties } from "../core/schema";
+import { inspectArguments } from "./_checked-write";
+import { resolveSingleRowId } from "./_row-operation";
+import type { ToolContext } from "../core/context";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { whereClause, quoteValue, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
+import {
+  whereClause,
+  extractCreatedId,
+  readBackUnavailable,
+  looksLikeError,
+  isEmpty,
+  Cmd,
+  quoted,
+} from "../core/routeros";
+
+const menu = "/ipv6 pool";
+const name = z.string().refine((v) => v.trim().length > 0, "Expected a non-empty pool name.");
+const addressLists = z
+  .string()
+  .trim()
+  .min(1)
+  .optional()
+  .describe(
+    "Comma-separated IPv6 firewall address lists. Requires support for address-lists (7.26).",
+  );
+async function supportsLists(op: "add" | "set", ctx: ToolContext) {
+  return (await inspectArguments(`/ipv6/pool/${op}`, ctx))?.has("address-lists");
+}
+
+function lengthError(prefix?: string, length?: number) {
+  if (prefix && length !== undefined && length < Number(prefix.split("/")[1]))
+    return "Error: prefix_length must be at least the supplied prefix length.";
+}
+
+async function poolResult(
+  id: string,
+  expectedName: string,
+  action: "created" | "updated",
+  ctx: ToolContext,
+) {
+  const read = new Cmd("/ipv6 pool print detail where")
+    .set(".id", id)
+    .raw("and")
+    .set("name", expectedName);
+  const details = await executeMikrotikCommand(read.build(), ctx).catch(() => "");
+  return readBackUnavailable(details)
+    ? `IPv6 pool ${id} ${action} but read-back unverified. Inspect the pool before retrying.`
+    : `IPv6 pool ${action} successfully (.id=${id}):\n\n${details}`;
+}
 
 export const ipv6PoolTools: ToolModule = [
   defineTool({
@@ -18,13 +63,13 @@ export const ipv6PoolTools: ToolModule = [
       "For IPv4 address pools use `create_ip_pool`. " +
       "Use `prefix` for a static block (e.g. `2001:db8::/48`) or `from_pool` to acquire it dynamically. " +
       "`prefix_length` is the size of each carved delegation (e.g. 64) and must be " +
-      "longer than the pool prefix length. " +
+      "equal to or longer than the pool prefix length. When both prefix and from_pool are supplied, prefix requests a specific parent allocation. " +
       "Returns the created pool's full detail including name and prefix configuration.",
     inputSchema: {
-      name: z.string(),
+      name,
       from_pool: z.string().trim().min(1).optional(),
       prefix: z.cidrv6().optional().describe("Overall block, e.g. '2001:db8::/48'"),
-      address_lists: z.string().trim().min(1).optional(),
+      address_lists: addressLists,
       prefix_length: z
         .number()
         .int()
@@ -34,7 +79,12 @@ export const ipv6PoolTools: ToolModule = [
       comment: z.string().optional(),
     },
     async handler(a, ctx) {
-      if (!a.prefix && !a.from_pool) return "Specify prefix or from_pool to create an IPv6 pool.";
+      if ((!a.prefix || a.prefix === "::/0") && !a.from_pool)
+        return "Specify prefix or from_pool to create an IPv6 pool.";
+      const error = lengthError(a.prefix, a.prefix_length);
+      if (error) return error;
+      if (a.address_lists && !(await supportsLists("add", ctx)))
+        return "Error: Cannot verify IPv6 pool address-lists support on this router.";
       ctx.info(`Creating IPv6 pool: name=${a.name}`);
       const cmd = new Cmd("/ipv6 pool add")
         .set("name", a.name)
@@ -45,13 +95,11 @@ export const ipv6PoolTools: ToolModule = [
         .opt("comment", a.comment)
         .build();
 
-      const result = await executeMikrotikCommand(cmd, ctx);
+      const result = await executeMikrotikCommand(`:put [${cmd}]`, ctx);
       if (looksLikeError(result)) return `Failed to create IPv6 pool: ${result}`;
-      const details = await executeMikrotikCommand(
-        `/ipv6 pool print detail where name=${quoted(a.name)}`,
-        ctx,
-      );
-      return `IPv6 pool created successfully:\n\n${details}`;
+      const id = extractCreatedId(result);
+      if (!id) return "IPv6 pool creation unverified. Inspect pools before retrying.";
+      return poolResult(id, a.name, "created", ctx);
     },
   }),
 
@@ -93,7 +141,7 @@ export const ipv6PoolTools: ToolModule = [
       "For scanning all pools use `list_ipv6_pools`. " +
       "To check active delegations handed out from a pool use `list_ipv6_pool_used`. " +
       "Returns the pool's prefix, prefix-length, comment, and all configuration fields.",
-    inputSchema: { name: z.string() },
+    inputSchema: { name },
     async handler(a, ctx) {
       ctx.info(`Getting IPv6 pool details: name=${a.name}`);
       const result = await executeMikrotikCommand(
@@ -146,36 +194,47 @@ export const ipv6PoolTools: ToolModule = [
       'Pass comment="" to clear the comment. ' +
       "Returns the updated pool's full detail after the change.",
     inputSchema: {
-      unset: unsetProperties,
-      name: z.string(),
-      new_name: z.string().optional(),
+      unset: z
+        .array(z.enum(["comment", "prefix", "from-pool", "from_pool"]))
+        .optional()
+        .describe(
+          "Clear a preferred prefix to use the parent pool, detach the parent with a valid static prefix, or clear the comment.",
+        ),
+      name,
+      new_name: name.optional(),
       from_pool: z.string().trim().min(1).optional(),
       prefix: z.cidrv6().optional(),
-      address_lists: z.string().trim().min(1).optional(),
+      address_lists: addressLists,
       prefix_length: z.number().int().min(1).max(128).optional(),
       comment: z.string().optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Updating IPv6 pool: name=${a.name}`);
-      const base = `/ipv6 pool set [find name=${quoted(a.name)}]`;
-      const cmd = new Cmd(base);
-      if (a.new_name) cmd.set("name", a.new_name);
-      if (a.prefix) cmd.set("prefix", a.prefix);
-      if (a.prefix_length !== undefined) cmd.set("prefix-length", a.prefix_length);
-      cmd.opt("from-pool", a.from_pool);
-      cmd.opt("address-lists", a.address_lists);
-      if (a.comment !== undefined) cmd.raw(`comment=${quoteValue(a.comment)}`);
-
-      const built = cmd.unset(a.unset).build();
-      if (built === base) return "No updates specified.";
-
-      const result = await executeMikrotikCommand(built, ctx);
+      const clear: string[] = a.unset?.map((k: string) => k.replaceAll("_", "-")) ?? [];
+      if (
+        new Set(clear).size !== clear.length ||
+        clear.some((k) => a[k.replaceAll("-", "_") as keyof typeof a] !== undefined)
+      )
+        return "Error: Do not repeat a field or both set and clear it.";
+      const error = lengthError(a.prefix, a.prefix_length);
+      if (error) return error;
+      const cmd = new Cmd("/ipv6 pool set")
+        .opt("name", a.new_name)
+        .opt("prefix", clear.includes("prefix") ? "::/0" : a.prefix)
+        .opt("prefix-length", a.prefix_length)
+        .opt("from-pool", a.from_pool)
+        .opt("address-lists", a.address_lists)
+        .opt("comment", clear.includes("comment") ? "" : a.comment);
+      if (clear.includes("from-pool")) cmd.set("from-pool", "");
+      if (cmd.build() === "/ipv6 pool set") return "No updates specified.";
+      if (a.address_lists && !(await supportsLists("set", ctx)))
+        return "Error: Cannot verify IPv6 pool address-lists support on this router.";
+      const id = await resolveSingleRowId(menu, "name", a.name, undefined, ctx);
+      if (!id) return "Error: IPv6 pool not found or name ambiguous.";
+      cmd.set("numbers", id);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to update IPv6 pool: ${result}`;
-      const details = await executeMikrotikCommand(
-        `/ipv6 pool print detail where name=${quoted(a.new_name || a.name)}`,
-        ctx,
-      );
-      return `IPv6 pool updated successfully:\n\n${details}`;
+      return poolResult(id, a.new_name ?? a.name, "updated", ctx);
     },
   }),
 
@@ -185,24 +244,21 @@ export const ipv6PoolTools: ToolModule = [
     annotations: DESTRUCTIVE,
     description:
       "Permanently removes an IPv6 prefix pool (`/ipv6 pool remove`) by name. " +
-      "Performs a count-only existence check first and returns an error if the pool is not found. " +
+      "Resolves one stable ID before removal and verifies that the row is gone. " +
       "Active delegations visible via `list_ipv6_pool_used` may be disrupted. " +
       "Use `list_ipv6_pools` to confirm the exact pool name before removing. " +
       "Returns a success confirmation or an error message if the pool does not exist.",
-    inputSchema: { name: z.string() },
+    inputSchema: { name },
     async handler(a, ctx) {
       ctx.info(`Removing IPv6 pool: name=${a.name}`);
-      const count = await executeMikrotikCommand(
-        `/ipv6 pool print count-only where name=${quoted(a.name)}`,
-        ctx,
-      );
-      if (count.trim() === "0") return `IPv6 pool '${a.name}' not found.`;
-
-      const result = await executeMikrotikCommand(
-        `/ipv6 pool remove [find name=${quoted(a.name)}]`,
-        ctx,
-      );
+      const id = await resolveSingleRowId(menu, "name", a.name, undefined, ctx);
+      if (!id) return "Error: IPv6 pool not found or name ambiguous.";
+      const cmd = new Cmd("/ipv6 pool remove").set("numbers", id);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to remove IPv6 pool: ${result}`;
+      const check = new Cmd("/ipv6 pool print count-only where").set(".id", id);
+      if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "0")
+        return "Error: IPv6 pool removal unverified. Inspect the pool before retrying.";
       return `IPv6 pool '${a.name}' removed successfully.`;
     },
   }),

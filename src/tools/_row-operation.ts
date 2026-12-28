@@ -23,6 +23,7 @@ export async function resolveSingleRowId(
     | "/interface pppoe-server server"
     | "/ip dhcp-server lease"
     | "/ipv6 dhcp-client"
+    | "/ipv6 pool"
     | "/interface wifi"
     | "/interface wifiwave2"
     | "/interface wireless"

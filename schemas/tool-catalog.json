@@ -11385,7 +11385,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "RouterOS reset restores ALL omitted properties to defaults, including names and enabled state. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a row. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
+      "description": "RouterOS reset can restore omitted properties to defaults, including names and enabled state. IPv6 pools require a name and may retain their prefix source. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a row. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -34705,7 +34705,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates an IPv6 prefix pool (`/ipv6 pool`) — defines a large address block from which smaller per-client prefix delegations are carved, typically used with DHCPv6 prefix delegation (PD). For IPv4 address pools use `create_ip_pool`. Use `prefix` for a static block (e.g. `2001:db8::/48`) or `from_pool` to acquire it dynamically. `prefix_length` is the size of each carved delegation (e.g. 64) and must be longer than the pool prefix length. Returns the created pool's full detail including name and prefix configuration.",
+      "description": "Creates an IPv6 prefix pool (`/ipv6 pool`) — defines a large address block from which smaller per-client prefix delegations are carved, typically used with DHCPv6 prefix delegation (PD). For IPv4 address pools use `create_ip_pool`. Use `prefix` for a static block (e.g. `2001:db8::/48`) or `from_pool` to acquire it dynamically. `prefix_length` is the size of each carved delegation (e.g. 64) and must be equal to or longer than the pool prefix length. When both prefix and from_pool are supplied, prefix requests a specific parent allocation. Returns the created pool's full detail including name and prefix configuration.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -34724,6 +34724,7 @@
             "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))\\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$"
           },
           "address_lists": {
+            "description": "Comma-separated IPv6 firewall address lists. Requires support for address-lists (7.26).",
             "type": "string",
             "minLength": 1
           },
@@ -34820,11 +34821,11 @@
         "type": "object",
         "properties": {
           "unset": {
-            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+            "description": "Clear a preferred prefix to use the parent pool, detach the parent with a valid static prefix, or clear the comment.",
             "type": "array",
             "items": {
               "type": "string",
-              "pattern": "^[a-z][a-z0-9_-]*$"
+              "enum": ["comment", "prefix", "from-pool", "from_pool"]
             }
           },
           "name": {
@@ -34843,6 +34844,7 @@
             "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))\\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$"
           },
           "address_lists": {
+            "description": "Comma-separated IPv6 firewall address lists. Requires support for address-lists (7.26).",
             "type": "string",
             "minLength": 1
           },
@@ -34867,7 +34869,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Permanently removes an IPv6 prefix pool (`/ipv6 pool remove`) by name. Performs a count-only existence check first and returns an error if the pool is not found. Active delegations visible via `list_ipv6_pool_used` may be disrupted. Use `list_ipv6_pools` to confirm the exact pool name before removing. Returns a success confirmation or an error message if the pool does not exist.",
+      "description": "Permanently removes an IPv6 prefix pool (`/ipv6 pool remove`) by name. Resolves one stable ID before removal and verifies that the row is gone. Active delegations visible via `list_ipv6_pool_used` may be disrupted. Use `list_ipv6_pools` to confirm the exact pool name before removing. Returns a success confirmation or an error message if the pool does not exist.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

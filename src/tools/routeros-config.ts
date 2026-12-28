@@ -614,14 +614,14 @@ export const routerConfigTools: ToolModule = [
     title: "Reset one RouterOS row or settings menu to defaults",
     annotations: DANGEROUS,
     description:
-      "RouterOS reset restores ALL omitted properties to defaults, including names and enabled state. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a row. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
+      "RouterOS reset can restore omitted properties to defaults, including names and enabled state. IPv6 pools require a name and may retain their prefix source. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a row. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
     inputSchema: resetInput,
     async handler(input, ctx) {
       const { menu, id, properties, confirm_target } = z.object(resetInput).parse(input);
       const spec = resetFields[menu]!;
       const row = !Object.hasOwn(resetSettingsFields, menu);
       const warning =
-        "All omitted properties revert to device defaults. This can rename or enable the target.";
+        "Omitted properties can revert to device defaults. This can rename or enable the target.";
       if (properties === undefined)
         return JSON.stringify({ menu, ...fieldsOf(spec, true), id_required: row, warning });
       if (row !== (id !== undefined))
@@ -637,6 +637,8 @@ export const routerConfigTools: ToolModule = [
       }
       if (menu === "/ip/pool" && !String(properties.ranges ?? "").trim())
         return "Error: Specify replacement ranges for the pool.";
+      if (menu === "/ipv6/pool" && !String(properties.name ?? "").trim())
+        return "Error: Specify a name for the IPv6 pool reset.";
       const args = await inspectArguments(`${menu}/reset`, ctx, true);
       if (!args?.size || args.has("numbers") !== row || keys.some((k) => !args.has(k)))
         return "Error: Cannot verify reset and its arguments on this router.";
@@ -1430,7 +1432,7 @@ export const routerConfigTools: ToolModule = [
             ? {
                 tool: "reset_routeros_properties",
                 id_required: !Object.hasOwn(resetSettingsFields, a.menu),
-                warning: "All omitted properties revert to device defaults.",
+                warning: "Omitted properties can revert to device defaults.",
               }
             : undefined,
         edit: setter

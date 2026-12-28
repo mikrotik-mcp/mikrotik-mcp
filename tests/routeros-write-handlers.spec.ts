@@ -211,7 +211,8 @@ const cases = moduleCatalog.flatMap((module) => {
     if (tool.name === "update_igmp_proxy_mfc") args.disabled = true;
     if (tool.name === "add_bfd_configuration") args.interfaces = "ether1";
     if (tool.name === "add_ipv6_dhcp_client") args.pool_name = "isp-pd";
-    if (tool.name === "create_ipv6_pool") args.prefix = "2001:db8::/48";
+    if (tool.name === "create_ipv6_pool")
+      Object.assign(args, { prefix: "2001:db8::/48", prefix_length: 64 });
     if (tool.name === "add_dns_static")
       Object.assign(args, { name: "router.test", address: "192.0.2.1" });
     return [
@@ -246,6 +247,8 @@ beforeEach(() => {
       return ["new-vrf", "new-qos-profile", "keep-qos-fields", "cpu-high-priority"]
         .map((name) => `child ${name} arg`)
         .join("\n");
+    if (text.startsWith("/console inspect ") && text.includes("ipv6,pool,"))
+      return "child address-lists arg";
     if (text.startsWith(":put [/system script find where")) return "*C";
     if (text.includes("value-name=on-alert")) return "true";
     if (text.startsWith(":put [/interface ethernet switch find where")) return "*A";
@@ -274,6 +277,7 @@ beforeEach(() => {
     if (text.endsWith(" mount-filesystem]")) return "true";
     if (text.startsWith(":foreach")) return "*A\n*B";
     if (
+      text.startsWith(":put [/ipv6 pool find where ") ||
       text.startsWith(":put [/ipv6 dhcp-client find where ") ||
       text.startsWith(":put [/queue type find where name=") ||
       text.startsWith(":put [/routing rip instance find where name=")
@@ -335,6 +339,8 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
       delete args.bsd_syslog;
       delete args.script; // This fixture uses the memory target.
     }
+    if (tool.name === "create_ipv6_pool" || tool.name === "update_ipv6_pool")
+      Object.assign(args, { prefix: "2001:db8::/48", prefix_length: 64, unset: undefined });
     if (tool.name === "add_ipv6_dhcp_client") args.pool_name = "isp-pd";
     if (tool.name === "add_ipv6_dhcp_binding") delete args.prefix;
     if (tool.name === "add_ipv6_dhcp_relay") delete args.delay_time;

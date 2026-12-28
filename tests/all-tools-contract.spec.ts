@@ -359,7 +359,8 @@ function fixture(name: string) {
   }
   if (name === "add_bfd_configuration") input.interfaces = "ether1";
   if (name === "add_ipv6_dhcp_client") input.pool_name = "isp-pd";
-  if (name === "create_ipv6_pool") input.prefix = "2001:db8::/48";
+  if (name === "create_ipv6_pool")
+    Object.assign(input, { prefix: "2001:db8::/48", prefix_length: 64 });
   if (name === "update_wireless_interface")
     return tool.handler({ name: "wifi1", ssid: "lab" } as never, ctx);
   if (name === "set_ip_service") delete input.available_from;
@@ -531,13 +532,15 @@ update_script update_wireguard_peer
   expect(await reply(name)).toMatch(/not found|does not exist|not exist|no such/i);
   expect(command).toHaveBeenCalledOnce();
   expect(command.mock.calls[0][0]).toContain(
-    name === "remove_pppoe_server"
-      ? "pppoe-server server find where service-name="
-      : name === "remove_back_to_home_user"
-        ? "find where name=lab"
-        : name === "remove_netwatch"
-          ? "netwatch find where host="
-          : "count-only",
+    name === "remove_ipv6_pool"
+      ? "ipv6 pool find where name="
+      : name === "remove_pppoe_server"
+        ? "pppoe-server server find where service-name="
+        : name === "remove_back_to_home_user"
+          ? "find where name=lab"
+          : name === "remove_netwatch"
+            ? "netwatch find where host="
+            : "count-only",
   );
 });
 
@@ -656,6 +659,9 @@ create_wireguard_interface
     .split(/\s+/),
 )("%s omits missing detail rows from the creation message", async (name) => {
   command.mockResolvedValue("");
-  expect((await reply(name))?.trim()).toMatch(/success[^\n]*$/i);
+  if (name === "create_ipv6_pool") {
+    command.mockResolvedValueOnce("*1");
+    expect(await reply(name)).toContain("read-back unverified");
+  } else expect((await reply(name))?.trim()).toMatch(/success[^\n]*$/i);
   expect(command.mock.calls.length).toBeGreaterThan(1);
 });

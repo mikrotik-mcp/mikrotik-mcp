@@ -331,3 +331,71 @@ test("static DNS declines an unverified delete and flags a missing update read-b
     "Read-back unavailable",
   );
 });
+
+test("IPv6 pools reject invalid lengths, unsupported lists and conflicting clears before writing", async () => {
+  const pool = { name: "lan", prefix: "2001:db8::/64", prefix_length: 56 };
+  for (const name of ["create_ipv6_pool", "update_ipv6_pool"])
+    expect(await run(name, pool)).toContain("prefix_length");
+  expect(
+    await run("update_ipv6_pool", { name: "lan", from_pool: "isp", unset: ["from-pool"] }),
+  ).toContain("both set and clear");
+  expect(
+    await run("update_ipv6_pool", { name: "lan", unset: ["from_pool", "from-pool"] }),
+  ).toContain("repeat");
+  expect(command).not.toHaveBeenCalled();
+  for (const name of ["create_ipv6_pool", "update_ipv6_pool"])
+    expect(await run(name, { ...pool, prefix_length: 64, address_lists: "lab" })).toContain(
+      "Cannot verify",
+    );
+  expect(command.mock.calls.every(([c]) => c.startsWith("/console inspect"))).toBe(true);
+});
+
+test("IPv6 pool writes follow one stable id and clear preferred prefix, parent and comment with native values", async () => {
+  const name = "lan";
+  command
+    .mockResolvedValueOnce("child address-lists arg")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("name=lan");
+  expect(
+    await run("create_ipv6_pool", {
+      name,
+      prefix: "2001:db8::/64",
+      prefix_length: 64,
+      address_lists: "leases",
+    }),
+  ).toContain(".id=*F");
+  expect(issued()).toContain("address-lists=leases");
+  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("").mockResolvedValueOnce("name=lan");
+  await run("update_ipv6_pool", { name, unset: ["prefix", "comment"] });
+  expect(issued()).toContain('/ipv6 pool set prefix=::/0 comment="" numbers=*F');
+  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("").mockResolvedValueOnce("");
+  expect(
+    await run("update_ipv6_pool", {
+      name,
+      new_name: "new",
+      prefix: "2001:db8:1::/48",
+      unset: ["from_pool"],
+    }),
+  ).toContain("unverified");
+  expect(issued()).toContain('from-pool="" numbers=*F');
+  expect(issued()).toContain("where .id=*F and name=new");
+  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("").mockResolvedValueOnce("0");
+  expect(await run("remove_ipv6_pool", { name: "new" })).toContain("removed successfully");
+  expect(issued()).toContain("/ipv6 pool remove numbers=*F");
+});
+
+test("IPv6 pool writes stop for a missing or ambiguous target and report uncertain outcomes", async () => {
+  const pool = { name: "lan" };
+  for (const result of ["", "*A;*B"]) {
+    command.mockResolvedValueOnce(result).mockResolvedValueOnce(result);
+    expect(await run("update_ipv6_pool", { ...pool, comment: "x" })).toContain("not found");
+    expect(await run("remove_ipv6_pool", pool)).toContain("not found");
+  }
+  expect(issued()).not.toMatch(/pool (set|remove)/);
+  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(await run("remove_ipv6_pool", pool)).toContain("unverified");
+  command.mockResolvedValueOnce("");
+  expect(await run("create_ipv6_pool", { ...pool, from_pool: "isp", prefix_length: 64 })).toContain(
+    "unverified",
+  );
+});
