@@ -242,6 +242,29 @@ test("confirmed HTTPS review masks secrets and binds the exact body", async () =
   expect(command).not.toHaveBeenCalled();
 });
 
+test("HTTPS file review binds the destination without disclosing it", async () => {
+  const url = "https://example.org/summary";
+  const request = (dst_path: string) => ({
+    device: "lab",
+    tool: "send_routeros_https_request",
+    args: {
+      method: "get",
+      url,
+      output: "file",
+      dst_path,
+      confirm_request: `GET ${url} file ${dst_path}`,
+      reason: "Save a reviewed report",
+    },
+  });
+  const first = request("reports/private.txt");
+  const { confirmation, summary } = await review(first);
+  expect(confirmation).toBeTruthy();
+  expect(summary.output).toBe("file");
+  expect(JSON.stringify(summary)).not.toMatch(/private|reports|example\.org/);
+  expect((await call({ ...request("reports/different.txt"), confirmation })).status).toBe(409);
+  expect(command).not.toHaveBeenCalled();
+});
+
 test("snapshot actions respect menu support and current write permissions", async () => {
   const actions = async (menu: string) => {
     const { operations } = await call();

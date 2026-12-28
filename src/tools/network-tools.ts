@@ -15,6 +15,8 @@ import {
 } from "./_checked-write";
 import {
   confirmScripts,
+  dataPath,
+  reservedFile,
   eventScriptName,
   portNumber,
   tlsVersion,
@@ -511,11 +513,36 @@ const httpsRequest = fetchInput
       "Optional approved destination IP, IP@VRF or @VRF. Include it in confirm_request.",
     ),
     method: z.enum(["get", "head", "post", "put", "patch", "delete"]),
+    output: z
+      .enum(["none", "file"])
+      .optional()
+      .describe("Default none. File output requires a new dst_path. Omit when using keep_result."),
+    dst_path: dataPath
+      .refine(
+        (path) => !reservedFile.test(path) && !path.endsWith("."),
+        "Expected an ordinary data file.",
+      )
+      .optional()
+      .describe(
+        "Save the response at a new relative file path under an existing directory. Implies output=file. Check free space first.",
+      ),
+    keep_result: z
+      .boolean()
+      .optional()
+      .describe(
+        "Deprecated RouterOS alternative to output. True requires dst_path. Do not combine with output.",
+      ),
+    as_value: z
+      .boolean()
+      .optional()
+      .describe(
+        "Return selected JSON transfer metadata. Counts are in KiB. File saves include exact size_bytes.",
+      ),
     confirm_request: z
       .string()
-      .max(2400)
+      .max(2650)
       .describe(
-        "Repeat uppercase method, exact URL and optional address separated by spaces. Example: POST https://example.org/api",
+        "Repeat uppercase method, exact URL and optional address separated by spaces. To save a file append file and the exact dst_path, e.g. GET https://example.org/status file reports/status.txt",
       ),
     http_data: z
       .string()
@@ -596,8 +623,17 @@ function requestError(a: z.infer<typeof httpsRequest>, url: URL) {
   const path = a.url.slice(a.url.indexOf("://") + 3).replace(/^[^/]*/, "") || "/";
   if (path !== url.pathname)
     return "Use the final, percent-encoded HTTPS path without dot segments.";
-  if (a.confirm_request !== [a.method.toUpperCase(), a.url, a.address].filter(Boolean).join(" "))
-    return "Confirm the method, URL and any destination address.";
+  if (a.output !== undefined && a.keep_result !== undefined)
+    return "Use output or keep_result, never both.";
+  if (a.dst_path && (a.output === "none" || a.keep_result === false || a.method === "head"))
+    return "A response file requires a body-capable method and file output.";
+  if (!a.dst_path && (a.output === "file" || a.keep_result))
+    return "Supply a new dst_path for file output.";
+  const target = [a.method.toUpperCase(), a.url, a.address, a.dst_path && "file", a.dst_path]
+    .filter(Boolean)
+    .join(" ");
+  if (a.confirm_request !== target)
+    return "Confirm the method, URL, any destination address and file path.";
   if (a.http_data !== undefined && !["post", "put", "patch"].includes(a.method))
     return "http_data requires POST, PUT or PATCH.";
   if (a.http_content_encoding && (!a.http_data || !["post", "put"].includes(a.method)))
@@ -633,6 +669,71 @@ async function applyHttpsRequest(cmd: Cmd, a: z.infer<typeof httpsRequest>, ctx:
     .opt("http-content-encoding", a.http_content_encoding)
     .opt("http-auth-scheme", a.http_auth_scheme);
   if (a.user && a.password) cmd.raw(`user=${quoted(a.user)}`).raw(`password=${quoted(a.password)}`);
+}
+
+const fetchMetadata = z.object({
+  status: z.literal("finished"),
+  code: z.number().int().min(200).max(299),
+  downloaded: z.number().int().nonnegative().optional(),
+  uploaded: z.number().int().nonnegative().optional(),
+  total: z.number().int().nonnegative().optional(),
+  duration: z
+    .string()
+    .regex(/^[0-9:.]+$/)
+    .optional(),
+});
+
+async function fetchResult(cmd: Cmd, ctx: ToolContext, path?: string, structured = false) {
+  const parent = path?.slice(0, path.lastIndexOf("/") + 1) ?? "";
+  const temp = path ? `${parent}fetch-${crypto.randomUUID()}.part` : undefined;
+  const target = new Cmd("/file find where").opt("name", path).build();
+  const staged = new Cmd("/file find where").opt("name", temp).build();
+  if (temp && !dataPath.safeParse(temp).success)
+    return "Error: The destination directory path is too long for a temporary file.";
+  if (temp) cmd.set("dst-path", temp);
+  const request = cmd.raw("as-value").jsonResult(true);
+  const transfer = new Cmd(":if (");
+  if (path) {
+    if (parent) {
+      const dir = new Cmd("/file find where")
+        .set("name", parent.slice(0, -1))
+        .raw("and (type=directory or type=disk)");
+      transfer.raw(`([:len [${dir.build()}]]=1) and`);
+    }
+    transfer
+      .raw(`([:len [${target}]]=0) and ([:len [${staged}]]=0)`)
+      .raw(") do={")
+      .raw(request)
+      .raw('} else={ :put "occupied" }');
+  }
+  const uncertain = path
+    ? `Error: Download unconfirmed. Inspect the destination and ${temp!.slice(parent.length)} in the same directory before retrying.`
+    : "Error: HTTPS request unconfirmed. Verify the destination before retrying.";
+  try {
+    const raw = (
+      await executeMikrotikCommand(path ? transfer.build() : request, ctx, { maxMs: 15000 })
+    ).trim();
+    if (path && raw === "occupied")
+      return "Error: Expected an existing parent and unused file path. No request sent.";
+    const meta = fetchMetadata.parse(JSON.parse(raw));
+    if (!path) return JSON.stringify(meta);
+    // Fetch can overwrite a destination created during the request. Rename only
+    // a finished sibling transfer and verify exact bytes, not rounded KiB.
+    const save = new Cmd(":do { :local incoming")
+      .raw(`[${staged} and type!=directory and type!=disk];`)
+      .raw(`:if (([:len $incoming]=1) and ([:len [${target}]]=0)) do={`)
+      .raw(":local bytes [/file get $incoming size]; /file set numbers=$incoming")
+      .set("name", path)
+      .raw(`; :if (([:len [${target} and size=$bytes and type!=directory and type!=disk]]=1)`)
+      .raw(`and ([:len [${staged}]]=0)) do={ :put $bytes } } }`);
+    const bytes = (await executeMikrotikCommand(save.build(), ctx)).trim();
+    if (!/^\d+$/.test(bytes) || !Number.isSafeInteger(Number(bytes))) return uncertain;
+    return structured
+      ? JSON.stringify({ ...meta, size_bytes: Number(bytes) })
+      : `HTTPS ${meta.code} finished. Saved and verified ${bytes} bytes at the confirmed destination.`;
+  } catch {
+    return uncertain;
+  }
 }
 
 async function fetchFromRouter(
@@ -698,7 +799,15 @@ async function fetchFromRouter(
     .set("http-max-redirect-count", 0)
     .set("duration", `${a.duration_seconds}s`)
     .set("idle-timeout", a.idle_timeout === "none" ? "none" : `${a.idle_timeout}s`)
-    .set("output", "none")
+    .opt(
+      "output",
+      advanced && a.keep_result !== undefined
+        ? undefined
+        : advanced && a.dst_path
+          ? "file"
+          : "none",
+    )
+    .bool("keep-result", advanced ? a.keep_result : undefined)
     .opt("src-address", a.src_address)
     .opt("ip-type", a.ip_type)
     .opt("http-version", a.http_version);
@@ -708,6 +817,7 @@ async function fetchFromRouter(
     if (advanced) {
       const error = await applyHttpsRequest(cmd, a, ctx);
       if (error) return error;
+      if (a.dst_path || a.as_value) return fetchResult(cmd, ctx, a.dst_path, a.as_value);
     }
     result = flattenLiveOutput(await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 15000 }));
   } catch {
@@ -1239,7 +1349,7 @@ export const networkToolTools: ToolModule = [
     title: "Send one confirmed HTTPS request from the router",
     annotations: DANGEROUS,
     description:
-      "Use /tool fetch for one authorized HTTPS request with optional request headers, client certificate, authentication or text body. POST, PUT, PATCH and DELETE can change remote data. Confirm the exact method and destination. Never include secrets in the reason. No redirects, disk writes or response body. Verify the remote result before retrying. For an ordinary GET or HEAD probe use fetch_from_router.",
+      "Use /tool fetch for one authorized HTTPS request with optional request headers, client certificate, authentication or text body. POST, PUT, PATCH and DELETE can change remote data. Confirm the exact method and destination. Never include secrets in the reason. No redirects or inline response bodies. To save the response, confirm a new dst_path under an existing directory. Allow space for the transfer. Failed downloads may leave a .part file. Check the destination before retrying. For an ordinary GET or HEAD probe use fetch_from_router.",
     inputSchema: httpsRequest.shape,
     handler: (input, ctx) => fetchFromRouter(httpsRequest.parse(input), ctx),
   }),

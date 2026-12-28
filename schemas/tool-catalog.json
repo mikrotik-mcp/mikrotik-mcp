@@ -66327,7 +66327,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Use /tool fetch for one authorized HTTPS request with optional request headers, client certificate, authentication or text body. POST, PUT, PATCH and DELETE can change remote data. Confirm the exact method and destination. Never include secrets in the reason. No redirects, disk writes or response body. Verify the remote result before retrying. For an ordinary GET or HEAD probe use fetch_from_router.",
+      "description": "Use /tool fetch for one authorized HTTPS request with optional request headers, client certificate, authentication or text body. POST, PUT, PATCH and DELETE can change remote data. Confirm the exact method and destination. Never include secrets in the reason. No redirects or inline response bodies. To save the response, confirm a new dst_path under an existing directory. Allow space for the transfer. Failed downloads may leave a .part file. Check the destination before retrying. For an ordinary GET or HEAD probe use fetch_from_router.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -66400,10 +66400,30 @@
             "type": "string",
             "enum": ["get", "head", "post", "put", "patch", "delete"]
           },
+          "output": {
+            "description": "Default none. File output requires a new dst_path. Omit when using keep_result.",
+            "type": "string",
+            "enum": ["none", "file"]
+          },
+          "dst_path": {
+            "description": "Save the response at a new relative file path under an existing directory. Implies output=file. Check free space first.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"
+          },
+          "keep_result": {
+            "description": "Deprecated RouterOS alternative to output. True requires dst_path. Do not combine with output.",
+            "type": "boolean"
+          },
+          "as_value": {
+            "description": "Return selected JSON transfer metadata. Counts are in KiB. File saves include exact size_bytes.",
+            "type": "boolean"
+          },
           "confirm_request": {
             "type": "string",
-            "maxLength": 2400,
-            "description": "Repeat uppercase method, exact URL and optional address separated by spaces. Example: POST https://example.org/api"
+            "maxLength": 2650,
+            "description": "Repeat uppercase method, exact URL and optional address separated by spaces. To save a file append file and the exact dst_path, e.g. GET https://example.org/status file reports/status.txt"
           },
           "http_data": {
             "description": "Request body for POST, PUT or PATCH. RouterOS defaults to application/x-www-form-urlencoded.",

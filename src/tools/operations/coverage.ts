@@ -338,6 +338,10 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
   if (path === "/snmp/send-trap") add("check_snmp_health", ["oid", "type", "value"]);
   if (path === "/tool/fetch")
     add("send_routeros_https_request", [
+      "output",
+      "dst-path",
+      "keep-result",
+      "as-value",
       "url",
       "address",
       "src-address",

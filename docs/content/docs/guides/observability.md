@@ -26,7 +26,7 @@ The registry reports a failure when a tool returns a message starting with `Erro
 
 ### Secrets are redacted
 
-For `fetch_from_router` and `send_routeros_https_request`, new activity records omit the URL, destination address, confirmation, client certificate name, credentials, request headers, body and failure details, even for rejected input and calls through `invoke_tool`. Keep secrets out of the reason. A URL path can contain a signed link. The HTTP method and successful transfer summary remain available when body capture is enabled.
+For `fetch_from_router` and `send_routeros_https_request`, new activity records omit the URL, destination address, file path, confirmation, client certificate name, credentials, request headers, body and failure details, even for rejected input and calls through `invoke_tool`. Keep secrets out of the reason. A URL path can contain a signed link. The HTTP method and successful transfer summary remain available when body capture is enabled.
 
 The recorder masks known credential fields, including passwords, private keys,
 pre-shared keys, tokens and container environment values, before storing or

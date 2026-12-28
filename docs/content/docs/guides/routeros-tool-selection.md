@@ -32,19 +32,19 @@ The two changes require `confirm: true`. Confirm with the operator before any di
 
 ## Common workflows
 
-| Task                   | Tools and boundaries                                                                                                                                                                                                                                            |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Wi-Fi policy           | [Wi-Fi diagnostics](/docs/guides/wifi-diagnostics) covers personal profiles, assignment and client access rules. Delete a profile only after releasing its references.                                                                                          |
-| Interfaces             | `list_interfaces` accepts `exact_name`, `detail` and `show_ids`. Use `get_interface_stats` for traffic. `reset_interface_counters` targets one confirmed ID. `update_interface` edits the name, MTU and comment where supported.                                |
-| VPN                    | `update_ovpn_client` edits specified settings on one named client. Check the tunnel with `monitor_ovpn_client`. A change can interrupt the management connection.                                                                                               |
-| Firewall               | `list_filter_rules` and `list_mangle_rules` compare complete port fields. A filter of `443` does not match `443,8443`. Use `get_firewall_rule_counters` before `reset_firewall_rule_counters`. Resetting all rows discards the whole table's counter history.   |
-| Tracked connections    | Use `list_firewall_connections` or `list_ipv6_firewall_connections` with `show_ids`. `remove_firewall_connections` ends one confirmed entry in the chosen family.                                                                                               |
-| Probes and addressing  | `list_dhcp_networks` reads network settings. `update_netwatch` requires a unique host. Existing scripts may run when a probe is enabled.                                                                                                                        |
-| Endpoint health        | `fetch_from_router` checks GET or HEAD status for an authorized HTTP(S) endpoint. HTTPS validates the certificate. No credentials, query, redirects, file or body retrieval. [Activity history](/docs/guides/observability) omits this URL.                     |
-| HTTPS requests         | `send_routeros_https_request` requires a reason and `confirm_request` matching the uppercase method, URL and any destination address. Use it for authenticated requests, custom headers or POST, PUT, PATCH and DELETE. Check the remote state before retrying. |
-| Files and certificates | `create_router_file` creates an empty file or directory at an unused relative path. `export_certificate` exports a public PEM certificate only.                                                                                                                 |
-| Script execution       | Use `list_script_jobs` and `stop_script_job` to manage an active execution independently of its saved script.                                                                                                                                                   |
-| User Manager           | `list_user_manager_profile_limitations` and `add_user_manager_profile_limitation` handle links between profiles and limitations.                                                                                                                                |
+| Task                   | Tools and boundaries                                                                                                                                                                                                                                          |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Wi-Fi policy           | [Wi-Fi diagnostics](/docs/guides/wifi-diagnostics) covers personal profiles, assignment and client access rules. Delete a profile only after releasing its references.                                                                                        |
+| Interfaces             | `list_interfaces` accepts `exact_name`, `detail` and `show_ids`. Use `get_interface_stats` for traffic. `reset_interface_counters` targets one confirmed ID. `update_interface` edits the name, MTU and comment where supported.                              |
+| VPN                    | `update_ovpn_client` edits specified settings on one named client. Check the tunnel with `monitor_ovpn_client`. A change can interrupt the management connection.                                                                                             |
+| Firewall               | `list_filter_rules` and `list_mangle_rules` compare complete port fields. A filter of `443` does not match `443,8443`. Use `get_firewall_rule_counters` before `reset_firewall_rule_counters`. Resetting all rows discards the whole table's counter history. |
+| Tracked connections    | Use `list_firewall_connections` or `list_ipv6_firewall_connections` with `show_ids`. `remove_firewall_connections` ends one confirmed entry in the chosen family.                                                                                             |
+| Probes and addressing  | `list_dhcp_networks` reads network settings. `update_netwatch` requires a unique host. Existing scripts may run when a probe is enabled.                                                                                                                      |
+| Endpoint health        | `fetch_from_router` checks GET or HEAD status for an authorized HTTP(S) endpoint. HTTPS validates the certificate. No credentials, query, redirects, file or body retrieval. [Activity history](/docs/guides/observability) omits this URL.                   |
+| HTTPS requests         | `send_routeros_https_request` requires a reason and `confirm_request` matching the method, URL, any address and any file destination. See [saving responses](#save-an-https-response-on-the-router). Check remote state before retrying.                      |
+| Files and certificates | `create_router_file` creates an empty file or directory at an unused relative path. `export_certificate` exports a public PEM certificate only.                                                                                                               |
+| Script execution       | Use `list_script_jobs` and `stop_script_job` to manage an active execution independently of its saved script.                                                                                                                                                 |
+| User Manager           | `list_user_manager_profile_limitations` and `add_user_manager_profile_limitation` handle links between profiles and limitations.                                                                                                                              |
 
 These mappings describe supported operations, not every possible CLI argument. Check the [tool reference](/docs/reference) for exact parameters and risk annotations. When a package or permission is missing, a raw command does not supply it.
 
@@ -76,6 +76,28 @@ Use `configure_routeros_settings` with `menu` and `confirm_menu` both set to
 
 Keep these inputs separate from `properties` and `unset`. The router acknowledges
 the write. The tool does not read the credentials back or contact PayPal.
+
+## Save an HTTPS response on the router
+
+For a status check, use `fetch_from_router`. To store a response, use `send_routeros_https_request` with a reviewed HTTPS URL, a new relative `dst_path` under an existing directory and sufficient free space. For example, use the following arguments after creating the `reports` directory and substituting an authorized endpoint.
+
+```json
+{
+  "method": "get",
+  "url": "https://example.org/status",
+  "output": "file",
+  "dst_path": "reports/status.txt",
+  "as_value": true,
+  "confirm_request": "GET https://example.org/status file reports/status.txt",
+  "reason": "Save a status report for review"
+}
+```
+
+Include any explicit address or VRF between the URL and `file` in the confirmation. The default is `output=none` unless `dst_path` is present. The deprecated `keep_result` flag is an alternative to `output`. RouterOS rejects requests containing both. File downloads require a response body, so HEAD cannot save a file. The tool rejects package, firmware and auto-import paths. TLS certificate verification stays enabled and redirects are disabled.
+
+The tool downloads to a temporary sibling file and renames it after a finished 2xx transfer. It checks the destination again and verifies the file size. If the operation is unconfirmed, check the destination and any reported `.part` file with `list_files` before retrying. A remote write may have succeeded. Review the file before using it. The reported size does not establish content integrity.
+
+Use `as_value=true` to return selected transfer metadata in JSON. RouterOS reports transfer counts in KiB with rounding. The tool adds `size_bytes` from the saved file. Response bodies and headers are omitted. See the [RouterOS Fetch command reference](https://manual.mikrotik.com/docs/cli-reference/tool/fetch/).
 
 ## PON interfaces and Netinstall clients
 

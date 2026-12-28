@@ -217,6 +217,7 @@ function auditInputFor(tool: string, args: unknown): unknown {
       "address",
       "host",
       "src_path",
+      "dst_path",
       "confirm_request",
       "http_data",
       "http_header_field",

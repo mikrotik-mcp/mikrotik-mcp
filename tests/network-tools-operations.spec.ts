@@ -291,12 +291,144 @@ test("fetch rejects ambiguous destinations and invalid option combinations befor
   await expect(run("fetch_from_router", post)).rejects.toThrow();
   expect(command).not.toHaveBeenCalled();
 });
+const save = {
+  url,
+  method: "get",
+  dst_path: "reports/current.bin",
+  confirm_request: `GET ${url} file reports/current.bin`,
+};
+const transfer = JSON.stringify({
+  status: "finished",
+  code: 200,
+  downloaded: 68,
+  total: 68,
+  duration: "00:00:01",
+  data: "private",
+  "http-headers": { "set-cookie": "private" },
+});
+
+test.each([{ output: "file" }, { keep_result: true }, {}])(
+  "saves HTTPS responses only after confirmed completion and checks exact bytes %j",
+  async (options) => {
+    command.mockResolvedValueOnce(transfer).mockResolvedValueOnce("70416");
+    const reply = await run(requestTool, { ...save, ...options, as_value: true });
+    expect(JSON.parse(z.string().parse(reply))).toEqual({
+      status: "finished",
+      code: 200,
+      downloaded: 68,
+      total: 68,
+      duration: "00:00:01",
+      size_bytes: 70416,
+    });
+    const [request, rename] = command.mock.calls.map(([c]) => c);
+    expect(request).toContain("/file find where name=reports and (type=directory or type=disk)");
+    expect(request).toContain("/file find where name=reports/current.bin");
+    expect(request).toContain("http-max-redirect-count=0");
+    expect(request).toContain("check-certificate=yes");
+    const tmp = request!.match(/dst-path=(reports\/fetch-[a-f0-9-]+\.part) as-value/)![1]!;
+    expect(request).toContain(`/file find where name=${tmp}`);
+    if ("keep_result" in options) {
+      expect(request).toContain("keep-result=yes");
+      expect(request).not.toContain("output=");
+    } else expect(request).toContain("output=file");
+    expect(rename).toContain(`/file find where name=${tmp} and type!=directory and type!=disk`);
+    expect(rename).toContain("[/file find where name=reports/current.bin]]=0");
+    expect(rename).toContain("/file set numbers=$incoming name=reports/current.bin");
+    expect(rename).toContain("name=reports/current.bin and size=$bytes");
+    expect(rename).not.toContain("/tool fetch");
+    expect(command).toHaveBeenCalledTimes(2);
+  },
+);
+
+test("HTTPS file output binds the path and method to confirmation and rejects unsafe combinations", async () => {
+  for (const extra of [
+    { dst_path: "another.txt" },
+    { confirm_request: `GET ${url}` },
+    { method: "head", confirm_request: `HEAD ${url} file reports/current.bin` },
+    { output: "none" },
+    { keep_result: false },
+    { keep_result: true, output: "file" },
+    { dst_path: undefined, output: "file", confirm_request: `GET ${url}` },
+    { dst_path: undefined, keep_result: true, confirm_request: `GET ${url}` },
+  ])
+    expect(await run(requestTool, { ...save, ...extra })).toMatch(/^Error:/);
+  for (const dst_path of [
+    "",
+    "/report",
+    "../path",
+    "flash/a/../b",
+    "flash/double//path",
+    "a;b",
+    "x$y",
+    "file.",
+    "flash/update.NPK",
+    "flash/auto.rsc",
+    "r.auto.rsc",
+    "file.dpk",
+    "file.fwf",
+  ])
+    await expect(run(requestTool, { ...save, dst_path })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
+
+test.each([
+  "occupied",
+  "failure: private",
+  JSON.stringify({ status: "downloading", code: 200 }),
+  JSON.stringify({ status: "finished", code: 302 }),
+  "{}",
+])("failed transfer never renames or retries: %s", async (result) => {
+  command.mockResolvedValueOnce(result);
+  const response = await run(requestTool, save);
+  expect(response).toMatch(/^Error:/);
+  expect(response).not.toContain("private");
+  expect(command).toHaveBeenCalledTimes(1);
+});
+
+test("failed rename reports a temporary filename without leaking a private URL or retrying", async () => {
+  command.mockResolvedValueOnce(transfer).mockRejectedValueOnce(new Error("private"));
+  const result = await run(requestTool, save);
+  expect(result).toMatch(/^Error: .*fetch-[a-f0-9-]+\.part/);
+  expect(result).not.toMatch(/private|reports|example\.org/);
+  expect(command).toHaveBeenCalledTimes(2);
+});
+
+test("zero bytes is a valid file size. Non-file requests keep only public metadata", async () => {
+  command
+    .mockResolvedValueOnce(JSON.stringify({ status: "finished", code: 204, downloaded: 0 }))
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce(transfer);
+  expect(await run(requestTool, save)).toContain("verified 0 bytes");
+  const result = await run(requestTool, { ...post, as_value: true, keep_result: false });
+  expect(result).not.toMatch(/private|http-headers|size_bytes/);
+  expect(command.mock.calls[2]![0]).toContain("keep-result=no");
+  expect(command.mock.calls[2]![0]).not.toMatch(/output=|dst-path=|\/file /);
+});
+
+test("fetch discovery routes explicit saves and advanced methods to the confirmed tool", async () => {
+  const { cliToolForQuery } = await import("../src/core/tool-search");
+  for (const suffix of [
+    "dst-path=report.txt",
+    "output=file",
+    "keep-result=yes",
+    "as-value",
+    "http-method=post",
+    "certificate=client",
+  ])
+    expect(cliToolForQuery(`/tool/fetch url=https://example.org/data ${suffix}`)).toBe(requestTool);
+  expect(cliToolForQuery("/tool fetch url=https://example.org/data")).toBe("fetch_from_router");
+});
+
 test("fetch exposes the separate HTTPS binding for authenticated requests", async () => {
   const { bindings } = await import("../src/tools/operations/coverage");
   expect(bindings("/tool/fetch", [])).toContainEqual(
     expect.objectContaining({
       tool: requestTool,
       fields: expect.arrayContaining([
+        "dst-path",
+        "output",
+        "keep-result",
+        "as-value",
         "http-data",
         "http-content-encoding",
         "http-header-field",

@@ -159,6 +159,11 @@ export function redactSecrets(text: string): string {
     return "/app [environment check omitted]";
   if (text.includes("contents=") && (text.includes("/file add ") || text.includes("/file set ")))
     return "/file [content write omitted]";
+  if (
+    text.includes(":local incoming [/file find where") &&
+    text.includes("/file set numbers=$incoming")
+  )
+    return "/file [fetch destination omitted]";
   if (text.includes(":local dohResult [/tool fetch ")) return "/tool fetch [DoH request omitted]";
   if (
     text.includes("/tool fetch ") &&

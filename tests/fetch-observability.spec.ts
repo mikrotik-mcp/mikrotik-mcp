@@ -38,7 +38,8 @@ test.each([true, false])("omits confirmed HTTPS request data even when broad=%s"
     method: "post",
     url: "https://example.org/private",
     address: "192.0.2.1",
-    confirm_request: "POST https://example.org/private 192.0.2.1",
+    dst_path: "reports/private.txt",
+    confirm_request: "POST https://example.org/private 192.0.2.1 file reports/private.txt",
     user: "alice",
     password: "private",
     certificate: "client",
@@ -52,6 +53,11 @@ test.each([true, false])("omits confirmed HTTPS request data even when broad=%s"
   expect(auditArguments(name, args, broad)).toEqual(expected);
   expect(auditArguments("invoke_tool", wrapper, broad)).toEqual({ name, arguments: expected });
   expect(auditOutput("invoke_tool", wrapper, "private", true)).not.toContain("private");
+  expect(
+    redactSecrets(
+      ":do { :local incoming [/file find where name=reports/private.part]; /file set numbers=$incoming name=reports/private.txt }",
+    ),
+  ).not.toContain("private");
   expect(redactSecrets('/tool fetch url=https://example.org/private http-data="private"')).toBe(
     "/tool fetch [request omitted]",
   );

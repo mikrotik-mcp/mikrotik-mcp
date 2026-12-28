@@ -838,6 +838,13 @@ export function cliToolForQuery(query: string): string | undefined {
   const q = query.trim().toLowerCase();
   if (!q.startsWith("/") || /[;\r\n]/.test(q)) return undefined;
   const words = q.slice(1).split(/[ /\t]+/, 16);
+  if (
+    /^\/tool[ \t/]+fetch[ \t]/.test(q) &&
+    /[ \t](?:(?:dst-path|keep-result|certificate|http-auth-scheme|http-data|http-content-encoding|http-header-field|user|password)=|output=file(?:\s|$)|http-method=(?:post|put|patch|delete)(?:\s|$)|as-value(?:\s|$))/.test(
+      q,
+    )
+  )
+    return "send_routeros_https_request";
   if (words.slice(0, 3).join(" ") === "ip cloud set" && words[3]?.startsWith("back-to-home-vpn="))
     return "set_back_to_home_vpn";
   // Keep dedicated summaries for bare commands, but route explicit CLI fields and
