@@ -89,13 +89,16 @@ test.each([
     const emptyArgs = name === "set_port" ? { name: "serial0" } : {};
     expect(await call(name, emptyArgs)).toContain("No updates specified");
     expect(execute).not.toHaveBeenCalled();
+    const lookup = name === "set_port" ? 1 : 0;
+    if (lookup) execute.mockResolvedValueOnce("*A");
     expect(await call(name, args)).toContain(success);
-    expect(execute.mock.calls[0]?.[0]).toContain(menu);
-    expect(execute).toHaveBeenCalledTimes(2);
+    expect(execute.mock.calls[lookup]?.[0]).toContain(menu);
+    expect(execute).toHaveBeenCalledTimes(2 + lookup);
     execute.mockReset();
+    if (lookup) execute.mockResolvedValueOnce("*A");
     execute.mockResolvedValueOnce("failure: denied");
     expect(await call(name, args)).toContain("Failed to set");
-    expect(execute).toHaveBeenCalledTimes(1);
+    expect(execute).toHaveBeenCalledTimes(1 + lookup);
   },
 );
 

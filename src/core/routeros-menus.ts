@@ -1693,6 +1693,7 @@ export const dedicatedOperations = new Map<string, string>([
   ["/mpls/traffic-eng/interface/print", "list_mpls_traffic_eng"],
   ["/mpls/traffic-eng/path/print", "list_mpls_traffic_eng"],
   ["/mpls/traffic-eng/tunnel/print", "list_mpls_traffic_eng"],
+  ["/port/get", "get_port"],
   ["/port/print", "list_ports"],
   ["/port/set", "set_port"],
   ["/ppp/aaa/print", "get_ppp_aaa"],

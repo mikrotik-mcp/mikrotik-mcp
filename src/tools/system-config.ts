@@ -9,11 +9,14 @@
  * message when `commandUnsupported(result)`.
  */
 import { z } from "zod";
+import { resolveSingleRowId, rowId } from "./_row-operation";
+import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
 import { ntpKeyReference } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, defineTool, DANGEROUS } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import {
+  readBackUnavailable,
   whereClause,
   looksLikeError,
   isEmpty,
@@ -296,9 +299,10 @@ export const systemConfigTools: ToolModule = [
       "Use to discover available serial ports and their current line settings before reconfiguring. " +
       "For auto-login rules tied to a serial port use `list_special_login`; " +
       "for console session entries use `list_system_console`. " +
-      "Accepts optional `name_filter` for partial name match. " +
+      "Use name_filter for a partial name match and show_ids for stable port IDs. " +
       "Returns port entries or an empty message when none match.",
     inputSchema: {
+      show_ids: z.boolean().optional(),
       name_filter: z.string().optional().describe("Partial port name match"),
     },
     async handler(a, ctx) {
@@ -306,7 +310,11 @@ export const systemConfigTools: ToolModule = [
       const filters: string[] = [];
       if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
 
-      const result = await executeMikrotikCommand(`/port print${whereClause(filters)}`, ctx);
+      const query = `/port print${a.show_ids ? " detail show-ids" : ""}${whereClause(filters)}`;
+      const result = await executeMikrotikCommand(
+        a.show_ids && (await isRouterOS6(ctx)) ? legacyPrint(query) : query,
+        ctx,
+      );
       return isEmpty(result)
         ? "No serial ports found matching the criteria."
         : `SERIAL PORTS:\n\n${result}`;
@@ -318,21 +326,51 @@ export const systemConfigTools: ToolModule = [
     title: "Get Serial Port Details",
     annotations: READ,
     description:
-      "Reads detailed settings for a named serial port (`/port print detail where name=...`). " +
-      "Use to inspect baud rate, parity, data/stop bits, and flow control for a specific port. " +
-      "For an overview of all ports use `list_ports`; to change settings use `set_port`. " +
-      "Requires `name` (e.g. `serial0`). Returns full detail for the named port.",
+      "Read one serial port by name or stable number from list_ports with show_ids. Omit value_name for full detail. For /port get select one value_name and optionally request as_string or as_string_value.",
     inputSchema: {
-      name: z.string().describe("Serial port name, e.g. 'serial0'"),
+      name: z.string().min(1).optional().describe("Serial port name, e.g. serial0"),
+      number: rowId.optional(),
+      value_name: z
+        .enum([
+          "about",
+          "baud-rate",
+          "channels",
+          "data-bits",
+          "device",
+          "flow-control",
+          "inactive",
+          "latency-timer",
+          "line-state",
+          "name",
+          "parity",
+          "stop-bits",
+          "used-by",
+        ])
+        .optional(),
+      as_string: z.boolean().optional(),
+      as_string_value: z.boolean().optional(),
     },
     async handler(a, ctx) {
-      ctx.info(`Getting serial port details: name=${a.name}`);
-      const result = await executeMikrotikCommand(
-        `/port print detail where name=${quoted(a.name)}`,
-        ctx,
-      );
+      if ((a.name === undefined) === (a.number === undefined))
+        return "Error: Supply one serial port name or number.";
+      const selector = a.number ?? a.name!;
+      if (a.value_name) {
+        const get = new Cmd("/port get")
+          .set("number", selector)
+          .set("value-name", a.value_name)
+          .raw(a.as_string ? "as-string" : undefined)
+          .raw(a.as_string_value ? "as-string-value" : undefined);
+        const value = await executeMikrotikCommand(`:put [${get.build()}]`, ctx);
+        if (looksLikeError(value)) return "Error: Port value unavailable.";
+        return `${a.value_name}=${value.trimEnd()}`;
+      }
+      if (a.as_string || a.as_string_value) return "Error: String options require value_name.";
+      const query = new Cmd("/port print detail where");
+      if (a.number) query.set(".id", a.number);
+      else query.raw(`name=${quoted(selector)}`);
+      const result = await executeMikrotikCommand(query.build(), ctx);
       return isEmpty(result)
-        ? `Serial port '${a.name}' not found.`
+        ? `Serial port '${selector}' not found.`
         : `SERIAL PORT DETAILS:\n\n${result}`;
     },
   }),
@@ -342,29 +380,72 @@ export const systemConfigTools: ToolModule = [
     title: "Configure Serial Port Settings",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Writes line settings for a named serial port (`/port set [find name=...]`). " +
-      "Use to change baud rate, data bits, parity, stop bits, or flow control on a serial port. " +
-      "To read current settings first use `get_port`; for a list of all ports use `list_ports`. " +
-      "Requires `name` (e.g. `serial0`), plus optional `baud_rate` (e.g. `115200` or `auto`), " +
-      "`data_bits`, `parity` (`none`|`odd`|`even`), `stop_bits`, " +
-      "`flow_control` (`none`|`hardware`|`xon-xoff`). " +
-      "Returns the updated port detail on success.",
+      "Set one serial port by current name or stable numbers ID from list_ports with show_ids. Use new_name to rename. Choose hardware-supported line settings. A speed change may interrupt serial console access. Only FTDI adapters support latency_timer.",
     inputSchema: {
+      name: z.string().min(1).optional(),
+      numbers: rowId.optional(),
+      new_name: z.string().trim().min(1).optional(),
       latency_timer: z.number().int().min(0).optional(),
+      unset: z
+        .array(z.enum(["latency-timer", "latency_timer"]))
+        .max(1)
+        .optional(),
       rts: z.enum(["off", "on"]).optional(),
       dtr: z.enum(["off", "on"]).optional(),
-
-      name: z.string().describe("Serial port name to update"),
-      baud_rate: z.string().optional().describe("e.g. '115200' or 'auto'"),
-      data_bits: z.number().int().min(5).max(8).optional(),
+      baud_rate: z
+        .enum([
+          "auto",
+          "50",
+          "75",
+          "110",
+          "134",
+          "150",
+          "200",
+          "300",
+          "600",
+          "1200",
+          "1800",
+          "2400",
+          "4800",
+          "9600",
+          "19200",
+          "38400",
+          "57600",
+          "115200",
+          "230400",
+          "460800",
+          "500000",
+          "576000",
+          "921600",
+          "1000000",
+          "1152000",
+          "1500000",
+          "2000000",
+          "2500000",
+          "3000000",
+          "3500000",
+          "4000000",
+        ])
+        .optional(),
+      data_bits: z.number().int().min(7).max(8).optional(),
       parity: z.enum(["none", "odd", "even"]).optional(),
       stop_bits: z.number().int().min(1).max(2).optional(),
       flow_control: z.enum(["none", "hardware", "xon-xoff"]).optional(),
     },
     async handler(a, ctx) {
-      ctx.info(`Setting serial port: name=${a.name}`);
-      const base = `/port set [find name=${quoted(a.name)}]`;
-      const cmd = new Cmd(base)
+      if ((a.name === undefined) === (a.numbers === undefined))
+        return "Error: Supply one serial port name or numbers ID.";
+      if (a.unset?.length && a.latency_timer !== undefined)
+        return "Error: Cannot set and clear latency_timer together.";
+      const { name, numbers, unset, ...changes } = a;
+      if (!unset?.length && !Object.values(changes).some((v) => v !== undefined))
+        return "No updates specified.";
+      const id = await resolveSingleRowId("/port", "name", name, numbers, ctx);
+      if (!id) return "Error: Expected one serial port. Refresh list_ports before editing.";
+      const cmd = new Cmd("/port set")
+        .set("numbers", id)
+        .opt("name", a.new_name)
+        .unset(unset)
         .opt("baud-rate", a.baud_rate)
         .opt("data-bits", a.data_bits)
         .opt("parity", a.parity)
@@ -374,14 +455,14 @@ export const systemConfigTools: ToolModule = [
         .opt("dtr", a.dtr)
         .opt("flow-control", a.flow_control)
         .build();
-      if (cmd === base) return "No updates specified.";
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to set serial port: ${result}`;
 
-      const details = await executeMikrotikCommand(
-        `/port print detail where name=${quoted(a.name)}`,
-        ctx,
-      );
+      const verify = new Cmd("/port print detail where").set(".id", id);
+      if (a.new_name) verify.raw("and").set("name", a.new_name);
+      const details = await executeMikrotikCommand(verify.build(), ctx).catch(() => "");
+      if (readBackUnavailable(details))
+        return `Error: Update unconfirmed for serial port ${id}. Check list_ports before retrying.`;
       return `Serial port updated successfully:\n\n${details}`;
     },
   }),

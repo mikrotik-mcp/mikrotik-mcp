@@ -3,6 +3,9 @@
   "title": "list_ports",
   "type": "object",
   "properties": {
+    "show_ids": {
+      "type": "boolean"
+    },
     "name_filter": {
       "description": "Partial port name match",
       "type": "string"

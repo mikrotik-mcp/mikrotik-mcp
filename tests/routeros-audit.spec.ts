@@ -1525,6 +1525,7 @@ test("single-field system changes bypass the empty-update guard", async () => {
   await run("set_note", { show_at_cli_login: false });
   await run("set_watchdog", { send_smtp_server: "192.0.2.1" });
   await run("set_ntp_server", { vrf: "clock" });
+  command.mockResolvedValueOnce("*A");
   await run("set_port", { name: "serial0", dtr: "off" });
   expect(issued()).toContain("/system note set show-at-cli-login=no");
   expect(issued()).toContain("/system watchdog set send-smtp-server=192.0.2.1");

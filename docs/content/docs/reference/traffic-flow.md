@@ -38,16 +38,16 @@ No tool-specific parameters.
 
 Configures `/ip traffic-flow` — enable/disable export, choose interfaces, and tune the flow cache and timeouts. Idempotent: setting the same values twice changes nothing. `active_flow_timeout` (default 30m) caps how long a long-lived flow is held before it is reported, so a lower value gives fresher data at the cost of more exports; `inactive_flow_timeout` (default 15s) is how quickly a finished flow is flushed. `cache_entries` bounds device memory — raise it on a busy router that reports dropped flows. Enabling export alone does nothing until a collector target exists (add_traffic_flow_target).
 
-| Parameter               | Required | Definition                                                                     |
-| ----------------------- | -------- | ------------------------------------------------------------------------------ |
-| `packet_sampling`       | No       | `{"type":"boolean"}`                                                           |
-| `sampling_interval`     | No       | `{"type":"integer","minimum":1,"maximum":4294967295}`                          |
-| `sampling_space`        | No       | `{"type":"integer","minimum":0,"maximum":4294967295}`                          |
-| `enabled`               | No       | Turn flow export on or off `{"type":"boolean"}`                                |
-| `interfaces`            | No       | Interface list, or "all" (default). e.g. "ether1,bridge" `{"type":"string"}`   |
-| `cache_entries`         | No       | Flow cache size, e.g. "4k", "16k" — bound on device memory `{"type":"string"}` |
-| `active_flow_timeout`   | No       | e.g. "30m" — report long flows sooner `{"type":"string"}`                      |
-| `inactive_flow_timeout` | No       | e.g. "15s" `{"type":"string"}`                                                 |
+| Parameter               | Required | Definition                                                                                                                                                                         |
+| ----------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packet_sampling`       | No       | `{"type":"boolean"}`                                                                                                                                                               |
+| `sampling_interval`     | No       | `{"type":"integer","minimum":1,"maximum":4294967295}`                                                                                                                              |
+| `sampling_space`        | No       | `{"type":"integer","minimum":0,"maximum":4294967295}`                                                                                                                              |
+| `enabled`               | No       | Turn flow export on or off `{"type":"boolean"}`                                                                                                                                    |
+| `interfaces`            | No       | Interface list, or "all" (default). e.g. "ether1,bridge" `{"type":"string"}`                                                                                                       |
+| `cache_entries`         | No       | Flow cache size, e.g. "4k", "16k" — bound on device memory `{"type":"string","enum":["1k","2k","4k","8k","16k","32k","64k","128k","256k","512k","1M","2M","4M","8M","16M","32M"]}` |
+| `active_flow_timeout`   | No       | e.g. "30m" — report long flows sooner `{"type":"string"}`                                                                                                                          |
+| `inactive_flow_timeout` | No       | e.g. "15s" `{"type":"string"}`                                                                                                                                                     |
 
 ## list_traffic_flow_targets
 

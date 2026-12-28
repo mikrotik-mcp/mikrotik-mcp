@@ -14,6 +14,7 @@ export const rowId = z
 export async function resolveSingleRowId(
   menu:
     | "/ip cloud back-to-home-user"
+    | "/port"
     | "/ppp active"
     | "/ip dhcp-server lease"
     | "/interface wifi"

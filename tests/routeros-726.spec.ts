@@ -1670,3 +1670,69 @@ test.each(["", "ipv6_"])("%smangle distinguishes action values, zero and unset",
     ),
   ).toBe(true);
 });
+
+test("serial port reads support named fields, stable IDs and bare formatting options", async () => {
+  expect(cliToolForQuery("/port get serial0 baud-rate")).toBe("get_port");
+  await run("list_ports", { show_ids: true });
+  expect(command.mock.calls[0]?.[0]).toBe("/port print detail show-ids");
+  await run("get_port", {
+    number: "*B",
+    value_name: "baud-rate",
+    as_string: true,
+    as_string_value: false,
+  });
+  expect(command.mock.calls[1]?.[0]).toBe(
+    ":put [/port get number=*B value-name=baud-rate as-string]",
+  );
+  await run("get_port", { name: "serial0", value_name: "used-by", as_string_value: true });
+  expect(command.mock.calls[2]?.[0]).toBe(
+    ":put [/port get number=serial0 value-name=used-by as-string-value]",
+  );
+  expect(await run("get_port", { number: "*B", as_string: true })).toContain("Error:");
+  expect(command).toHaveBeenCalledTimes(3);
+});
+
+test("port renames resolve one ID, clear latency and read back the same row", async () => {
+  command.mockResolvedValueOnce("*A").mockResolvedValueOnce("").mockResolvedValueOnce("name=lab");
+  expect(
+    await run("set_port", {
+      name: "serial0",
+      new_name: "lab",
+      baud_rate: "115200",
+      data_bits: 7,
+      unset: ["latency_timer"],
+    }),
+  ).toContain("updated");
+  expect(command.mock.calls.map(([text]) => text)).toEqual([
+    ":put [/port find where name=serial0]",
+    "/port set numbers=*A name=lab !latency-timer baud-rate=115200 data-bits=7",
+    "/port print detail where .id=*A and name=lab",
+  ]);
+  command.mockResolvedValueOnce("*A").mockResolvedValueOnce("").mockResolvedValueOnce("");
+  expect(await run("set_port", { numbers: "*a", data_bits: 8 })).toContain("unconfirmed");
+});
+test("port writes reject unsupported line settings and ambiguous targets", async () => {
+  for (const args of [
+    { baud_rate: "11000" },
+    { data_bits: 6 },
+    { numbers: "*1,*2" },
+    { unset: ["baud-rate"] },
+  ])
+    await expect(run("set_port", { name: "serial0", ...args })).rejects.toThrow();
+  for (const args of [{ numbers: "*1" }, { latency_timer: 0, unset: ["latency-timer"] }])
+    expect(await run("set_port", { name: "serial0", ...args })).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("*A;*B");
+  expect(await run("set_port", { name: "serial0", data_bits: 8 })).toContain("Error:");
+  expect(command).toHaveBeenCalledTimes(1);
+});
+
+test.each([
+  ["add_container", "stop_signal", "6-SIGABTR", "6-SIGABRT"],
+  ["update_container", "stop_signal", "15-SIGTERM", "32-SIGTERM"],
+  ["set_traffic_flow_settings", "cache_entries", "4k", "3k"],
+] as const)("%s validates %s against RouterOS choices", (name, key, valid, invalid) => {
+  const schema = tools.get(name)!.inputSchema![key]!;
+  expect(z.safeParse(schema, valid).success).toBe(true);
+  expect(z.safeParse(schema, invalid).success).toBe(false);
+});

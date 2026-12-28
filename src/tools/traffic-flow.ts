@@ -175,7 +175,24 @@ export const trafficFlowTools: ToolModule = [
         .optional()
         .describe('Interface list, or "all" (default). e.g. "ether1,bridge"'),
       cache_entries: z
-        .string()
+        .enum([
+          "1k",
+          "2k",
+          "4k",
+          "8k",
+          "16k",
+          "32k",
+          "64k",
+          "128k",
+          "256k",
+          "512k",
+          "1M",
+          "2M",
+          "4M",
+          "8M",
+          "16M",
+          "32M",
+        ])
         .optional()
         .describe('Flow cache size, e.g. "4k", "16k" — bound on device memory'),
       active_flow_timeout: z.string().optional().describe('e.g. "30m" — report long flows sooner'),

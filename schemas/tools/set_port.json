@@ -3,10 +3,31 @@
   "title": "set_port",
   "type": "object",
   "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "numbers": {
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$",
+      "description": "Stable .id from a fresh listing"
+    },
+    "new_name": {
+      "type": "string",
+      "minLength": 1
+    },
     "latency_timer": {
       "type": "integer",
       "minimum": 0,
       "maximum": 9007199254740991
+    },
+    "unset": {
+      "maxItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["latency-timer", "latency_timer"]
+      }
     },
     "rts": {
       "type": "string",
@@ -16,17 +37,45 @@
       "type": "string",
       "enum": ["off", "on"]
     },
-    "name": {
-      "type": "string",
-      "description": "Serial port name to update"
-    },
     "baud_rate": {
-      "description": "e.g. '115200' or 'auto'",
-      "type": "string"
+      "type": "string",
+      "enum": [
+        "50",
+        "75",
+        "110",
+        "134",
+        "150",
+        "200",
+        "300",
+        "600",
+        "1200",
+        "1800",
+        "2400",
+        "4800",
+        "9600",
+        "19200",
+        "38400",
+        "57600",
+        "115200",
+        "230400",
+        "460800",
+        "500000",
+        "576000",
+        "921600",
+        "1000000",
+        "1152000",
+        "1500000",
+        "2000000",
+        "2500000",
+        "3000000",
+        "3500000",
+        "4000000",
+        "auto"
+      ]
     },
     "data_bits": {
       "type": "integer",
-      "minimum": 5,
+      "minimum": 7,
       "maximum": 8
     },
     "parity": {
@@ -42,6 +91,5 @@
       "type": "string",
       "enum": ["none", "hardware", "xon-xoff"]
     }
-  },
-  "required": ["name"]
+  }
 }

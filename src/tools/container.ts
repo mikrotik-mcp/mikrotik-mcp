@@ -83,6 +83,41 @@ const runtimeSettings = {
   check_certificate: z.boolean().optional(),
   stop_time: z.string().trim().min(1).optional(),
 };
+// RouterOS spells signal 6 SIGABTR in its completion list.
+const containerSignal = z.enum([
+  "1-SIGHUP",
+  "2-SIGINT",
+  "3-SIGQUIT",
+  "4-SIGILL",
+  "5-SIGTRAP",
+  "6-SIGABTR",
+  "7-SIGBUS",
+  "8-SIGFPE",
+  "9-SIGKILL",
+  "10-SIGUSR1",
+  "11-SIGSEGV",
+  "12-SIGUSR2",
+  "13-SIGPIPE",
+  "14-SIGALRM",
+  "15-SIGTERM",
+  "16-SIGSTKFLT",
+  "17-SIGCHLD",
+  "18-SIGCONT",
+  "19-SIGSTOP",
+  "20-SIGTSTP",
+  "21-SIGTTIN",
+  "22-SIGTTOU",
+  "23-SIGURG",
+  "24-SIGXCPU",
+  "25-SIGXFSZ",
+  "26-SIGVTALRM",
+  "27-SIGPROF",
+  "28-SIGWINCH",
+  "29-SIGIO",
+  "30-SIGPWR",
+  "31-SIGSYS",
+]);
+
 const SETTINGS = {
   interface: textValue
     .optional()
@@ -106,7 +141,7 @@ const SETTINGS = {
   hostname: z.string().optional(),
   dns: z.string().optional(),
   user: z.string().optional(),
-  stop_signal: z.string().optional(),
+  stop_signal: containerSignal.optional(),
   devices: z
     .string()
     .optional()
@@ -245,41 +280,7 @@ const deviceTools: ToolModule = [
     inputSchema: {
       id: IDENTITY.id.unwrap(),
       action: z.enum(["run", "kill", "update", "save"]),
-      // RouterOS spells signal 6 SIGABTR in its completion list.
-      signal: z
-        .enum([
-          "1-SIGHUP",
-          "2-SIGINT",
-          "3-SIGQUIT",
-          "4-SIGILL",
-          "5-SIGTRAP",
-          "6-SIGABTR",
-          "7-SIGBUS",
-          "8-SIGFPE",
-          "9-SIGKILL",
-          "10-SIGUSR1",
-          "11-SIGSEGV",
-          "12-SIGUSR2",
-          "13-SIGPIPE",
-          "14-SIGALRM",
-          "15-SIGTERM",
-          "16-SIGSTKFLT",
-          "17-SIGCHLD",
-          "18-SIGCONT",
-          "19-SIGSTOP",
-          "20-SIGTSTP",
-          "21-SIGTTIN",
-          "22-SIGTTOU",
-          "23-SIGURG",
-          "24-SIGXCPU",
-          "25-SIGXFSZ",
-          "26-SIGVTALRM",
-          "27-SIGPROF",
-          "28-SIGWINCH",
-          "29-SIGIO",
-          "30-SIGPWR",
-          "31-SIGSYS",
-        ])
+      signal: containerSignal
         .optional()
         .describe("For kill only. Append this exact signal to confirm_target when supplied."),
       archive: z

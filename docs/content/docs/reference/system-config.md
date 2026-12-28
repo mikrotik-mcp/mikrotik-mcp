@@ -128,39 +128,47 @@ Changes the password of the currently authenticated user (`/password`). Use to r
 
 **List Serial Ports** · Risk: **read**
 
-Lists the physical serial ports registered on the device (`/port print`). Use to discover available serial ports and their current line settings before reconfiguring. For auto-login rules tied to a serial port use `list_special_login`; for console session entries use `list_system_console`. Accepts optional `name_filter` for partial name match. Returns port entries or an empty message when none match.
+Lists the physical serial ports registered on the device (`/port print`). Use to discover available serial ports and their current line settings before reconfiguring. For auto-login rules tied to a serial port use `list_special_login`; for console session entries use `list_system_console`. Use name_filter for a partial name match and show_ids for stable port IDs. Returns port entries or an empty message when none match.
 
 | Parameter     | Required | Definition                                  |
 | ------------- | -------- | ------------------------------------------- |
+| `show_ids`    | No       | `{"type":"boolean"}`                        |
 | `name_filter` | No       | Partial port name match `{"type":"string"}` |
 
 ## get_port
 
 **Get Serial Port Details** · Risk: **read**
 
-Reads detailed settings for a named serial port (`/port print detail where name=...`). Use to inspect baud rate, parity, data/stop bits, and flow control for a specific port. For an overview of all ports use `list_ports`; to change settings use `set_port`. Requires `name` (e.g. `serial0`). Returns full detail for the named port.
+Read one serial port by name or stable number from list_ports with show_ids. Omit value_name for full detail. For /port get select one value_name and optionally request as_string or as_string_value.
 
-| Parameter | Required | Definition                                           |
-| --------- | -------- | ---------------------------------------------------- |
-| `name`    | Yes      | Serial port name, e.g. 'serial0' `{"type":"string"}` |
+| Parameter         | Required | Definition                                                                                                                                                                    |
+| ----------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`            | No       | Serial port name, e.g. serial0 `{"type":"string","minLength":1}`                                                                                                              |
+| `number`          | No       | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                             |
+| `value_name`      | No       | `{"type":"string","enum":["about","baud-rate","channels","data-bits","device","flow-control","inactive","latency-timer","line-state","name","parity","stop-bits","used-by"]}` |
+| `as_string`       | No       | `{"type":"boolean"}`                                                                                                                                                          |
+| `as_string_value` | No       | `{"type":"boolean"}`                                                                                                                                                          |
 
 ## set_port
 
 **Configure Serial Port Settings** · Risk: **write-idempotent**
 
-Writes line settings for a named serial port (`/port set [find name=...]`). Use to change baud rate, data bits, parity, stop bits, or flow control on a serial port. To read current settings first use `get_port`; for a list of all ports use `list_ports`. Requires `name` (e.g. `serial0`), plus optional `baud_rate` (e.g. `115200` or `auto`), `data_bits`, `parity` (`none`|`odd`|`even`), `stop_bits`, `flow_control` (`none`|`hardware`|`xon-xoff`). Returns the updated port detail on success.
+Set one serial port by current name or stable numbers ID from list_ports with show_ids. Use new_name to rename. Choose hardware-supported line settings. A speed change may interrupt serial console access. Only FTDI adapters support latency_timer.
 
-| Parameter       | Required | Definition                                                  |
-| --------------- | -------- | ----------------------------------------------------------- |
-| `latency_timer` | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
-| `rts`           | No       | `{"type":"string","enum":["off","on"]}`                     |
-| `dtr`           | No       | `{"type":"string","enum":["off","on"]}`                     |
-| `name`          | Yes      | Serial port name to update `{"type":"string"}`              |
-| `baud_rate`     | No       | e.g. '115200' or 'auto' `{"type":"string"}`                 |
-| `data_bits`     | No       | `{"type":"integer","minimum":5,"maximum":8}`                |
-| `parity`        | No       | `{"type":"string","enum":["none","odd","even"]}`            |
-| `stop_bits`     | No       | `{"type":"integer","minimum":1,"maximum":2}`                |
-| `flow_control`  | No       | `{"type":"string","enum":["none","hardware","xon-xoff"]}`   |
+| Parameter       | Required | Definition                                                                                                                                                                                                                                                                         |
+| --------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`          | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                                                  |
+| `numbers`       | No       | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                                                                                                                  |
+| `new_name`      | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                                                  |
+| `latency_timer` | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                                                                                                                                                        |
+| `unset`         | No       | `{"maxItems":1,"type":"array","items":{"type":"string","enum":["latency-timer","latency_timer"]}}`                                                                                                                                                                                 |
+| `rts`           | No       | `{"type":"string","enum":["off","on"]}`                                                                                                                                                                                                                                            |
+| `dtr`           | No       | `{"type":"string","enum":["off","on"]}`                                                                                                                                                                                                                                            |
+| `baud_rate`     | No       | `{"type":"string","enum":["50","75","110","134","150","200","300","600","1200","1800","2400","4800","9600","19200","38400","57600","115200","230400","460800","500000","576000","921600","1000000","1152000","1500000","2000000","2500000","3000000","3500000","4000000","auto"]}` |
+| `data_bits`     | No       | `{"type":"integer","minimum":7,"maximum":8}`                                                                                                                                                                                                                                       |
+| `parity`        | No       | `{"type":"string","enum":["none","odd","even"]}`                                                                                                                                                                                                                                   |
+| `stop_bits`     | No       | `{"type":"integer","minimum":1,"maximum":2}`                                                                                                                                                                                                                                       |
+| `flow_control`  | No       | `{"type":"string","enum":["none","hardware","xon-xoff"]}`                                                                                                                                                                                                                          |
 
 ## get_regulatory
 

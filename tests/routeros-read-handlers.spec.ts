@@ -186,6 +186,7 @@ const cases = moduleCatalog.flatMap((module) => {
       return [];
     if (!tool.inputSchema) return [];
     const args = fixtureArgs(tool.inputSchema);
+    if (args && tool.name === "get_port") args.name = "serial0";
     if (!args) return [];
     const actualMenu = menuOverrides[tool.name] ?? menu;
     return [{ name: tool.name, menu: actualMenu, tool, args }];

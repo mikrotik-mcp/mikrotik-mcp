@@ -4,9 +4,38 @@
   "type": "object",
   "properties": {
     "name": {
+      "description": "Serial port name, e.g. serial0",
       "type": "string",
-      "description": "Serial port name, e.g. 'serial0'"
+      "minLength": 1
+    },
+    "number": {
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$",
+      "description": "Stable .id from a fresh listing"
+    },
+    "value_name": {
+      "type": "string",
+      "enum": [
+        "about",
+        "baud-rate",
+        "channels",
+        "data-bits",
+        "device",
+        "flow-control",
+        "inactive",
+        "latency-timer",
+        "line-state",
+        "name",
+        "parity",
+        "stop-bits",
+        "used-by"
+      ]
+    },
+    "as_string": {
+      "type": "boolean"
+    },
+    "as_string_value": {
+      "type": "boolean"
     }
-  },
-  "required": ["name"]
+  }
 }
