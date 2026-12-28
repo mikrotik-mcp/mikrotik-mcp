@@ -223,11 +223,16 @@ export const routingPimsmTools: ToolModule = [
         .string()
         .optional()
         .describe("Source IP address(es) used for PIM messages on these interfaces"),
-      comment: z.string().optional(),
+      comment: z
+        .string()
+        .optional()
+        .describe("Legacy only. RouterOS 7.25+ templates have no comment field."),
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Adding PIM-SM interface template for instance ${a.instance}`);
+      if (a.comment !== undefined && (await isRouterOS725OrLater(ctx)))
+        return "Error: RouterOS 7.25+ PIM-SM interface templates do not accept comment.";
       const legacy = await isRouterOS6(ctx);
       if (legacy && a.instance !== "default")
         return "Error: RouterOS 6 has only the default instance.";

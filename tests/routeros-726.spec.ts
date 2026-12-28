@@ -14,7 +14,7 @@ import {
 import { cliToolForQuery } from "../src/core/tool-search";
 import { moduleCatalog } from "../src/tools";
 import { bindings } from "../src/tools/operations/coverage";
-import { rowAddFields } from "../src/core/routeros-config-fields";
+import { rowAddFields, dedicatedAddFields } from "../src/core/routeros-config-fields";
 
 const command = vi.hoisted(() => vi.fn<(text: string) => Promise<string>>());
 const version = vi.hoisted(() => ({ major: 7, minor: 26 }));
@@ -197,6 +197,43 @@ test("source edits use the confirmed adlist handler and keep normal field edits 
     }),
   );
 });
+test("dedicated add descriptions and audit bindings use the registered creation inputs", async () => {
+  for (const menu of Object.keys(dedicatedAddFields)) {
+    const path = `${menu}/add`;
+    const name = dedicatedOperations.get(path)!;
+    const schema = tools.get(name)!.inputSchema!;
+    const info = JSON.parse(
+      z.string().parse(await run("describe_routeros_fields", { menu, operation: "add" })),
+    );
+    expect(info.add.tool, menu).toBe(name);
+    expect(info.edit).toBeUndefined();
+    expect(rowAddFields[menu]).toBeUndefined();
+    for (const field of info.fields)
+      expect(Object.hasOwn(schema, field.input_key), `${menu} ${field.name}`).toBe(true);
+    expect(bindings(path, [])[0]?.fields).toEqual(
+      info.fields.map((field: { name: string }) => field.name),
+    );
+  }
+  const netinstall = bindings("/tool/netinstall/add", [])[0]!;
+  expect(netinstall.tool).toBe("stage_routeros_service");
+  expect(netinstall.fields).toContain("place-before");
+  expect(netinstall.fields).not.toContain("disabled");
+  expect(command).not.toHaveBeenCalled();
+});
+test("PIM-SM v7.25+ rejects unsupported template comments before copying", async () => {
+  const input = {
+    instance: "default",
+    interfaces: "ether2",
+    comment: "unsupported",
+    copy_from: "*A",
+  };
+  expect(await run("add_pimsm_interface_template", input)).toContain("do not accept comment");
+  expect(command).not.toHaveBeenCalled();
+  version.minor = 24;
+  await run("add_pimsm_interface_template", { ...input, copy_from: undefined });
+  expect(command.mock.calls[0]?.[0]).toContain(" comment=unsupported");
+});
+
 test("exact CLI routes and audit bindings resolve to registered tools", () => {
   for (const [path, tool] of dedicatedOperations) {
     expect(tools.has(tool), path).toBe(true);

@@ -7,6 +7,7 @@ import {
   dedicatedUnset,
   supportsRowEdit,
   editorFields,
+  dedicatedAddFields,
   dedicatedEditFields,
   editorInputName,
   resetFields,
@@ -1530,7 +1531,7 @@ export const routerConfigTools: ToolModule = [
     title: "Discover permitted RouterOS fields",
     annotations: READ,
     description:
-      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. Choose edit or unset to list allowed value-name entries. For edit, the response identifies the tool that can replace one property without opening the interactive editor. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. For dedicated add operations use add.tool and each input_key directly. Choose edit or unset to list allowed value-name entries. For edit, the response identifies the tool that can replace one property without opening the interactive editor. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
     inputSchema: {
       menu: menuOf({
         ...resetFields,
@@ -1538,6 +1539,7 @@ export const routerConfigTools: ToolModule = [
         ...rowAddFields,
         ...rowEditFields,
         ...dedicatedEditFields,
+        ...dedicatedAddFields,
       }),
       operation: z.enum(["add", "set", "comment", "unset", "edit", "reset"]),
       field: z.string().optional(),
@@ -1553,9 +1555,14 @@ export const routerConfigTools: ToolModule = [
             ? dedicatedOperations.get(path)
             : undefined
         : undefined;
+      const creator =
+        a.operation === "add" && Object.hasOwn(dedicatedAddFields, a.menu)
+          ? dedicatedOperations.get(path)
+          : undefined;
+      const tool = creator ?? setter;
       const editor = setter ? dedicatedEditFields[a.menu] : undefined;
       let spec: FieldList | undefined;
-      if (a.operation === "add") spec = rowAddFields[a.menu];
+      if (a.operation === "add") spec = creator ? dedicatedAddFields[a.menu] : rowAddFields[a.menu];
       else if (a.operation === "reset") spec = resetFields[a.menu];
       else if (a.operation === "comment") {
         if (setter || supportsRowEdit(a.menu, "comment")) spec = { values: "comment" };
@@ -1568,7 +1575,7 @@ export const routerConfigTools: ToolModule = [
         spec,
         a.operation === "add" || a.operation === "reset",
       );
-      const schema = setter ? ctx.tools?.schema(setter) : undefined;
+      const schema = tool ? ctx.tools?.schema(tool) : undefined;
       const inputs = schema?.properties as Record<string, { type?: string }> | undefined;
       const names = (a.operation === "unset" ? unset : [...values, ...switches]).filter(
         (k) =>
@@ -1645,6 +1652,13 @@ export const routerConfigTools: ToolModule = [
                 warning: "Omitted properties can revert to device defaults.",
               }
             : undefined,
+        add: creator
+          ? {
+              tool: creator,
+              required: schema?.required,
+              available: ctx.tools ? !!schema : undefined,
+            }
+          : undefined,
         edit: setter
           ? {
               tool: setter,
@@ -1680,13 +1694,18 @@ export const routerConfigTools: ToolModule = [
         reference: a.reference ? "7.25 (since is earliest observed stable release)" : undefined,
         fields: names.map((name) => {
           const r = details.get(name);
-          const inputKey = setter
-            ? a.operation === "unset"
-              ? "unset"
-              : editorInputName(a.menu, name)
-            : undefined;
+          const inputKey = creator
+            ? name === "blackhole"
+              ? "type"
+              : name.replaceAll("-", "_")
+            : setter
+              ? a.operation === "unset"
+                ? "unset"
+                : editorInputName(a.menu, name)
+              : undefined;
           const inputSchema = inputKey ? inputs?.[inputKey] : undefined;
-          const choice = a.operation === "unset" ? undefined : configChoices[a.menu]?.[name];
+          const choice =
+            creator || a.operation === "unset" ? undefined : configChoices[a.menu]?.[name];
           return {
             name,
             input_key: inputKey,
@@ -1695,7 +1714,7 @@ export const routerConfigTools: ToolModule = [
             type:
               name === "copy-from" || name === "place-before"
                 ? "string"
-                : setter
+                : tool
                   ? inputSchema?.type
                   : a.operation === "comment" || a.operation === "unset"
                     ? "string"

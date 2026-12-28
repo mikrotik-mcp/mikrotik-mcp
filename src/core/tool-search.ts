@@ -593,7 +593,6 @@ tableRoutes.set("interface pppoe-client scan", "check_local_link_health");
 tableRoutes.set("tool romon discover", "check_local_link_health");
 tableRoutes.set("routing filter test-as-path-regexp", "review_routing_filter");
 tableRoutes.set("routing filter filter-wizard", "review_routing_filter");
-tableRoutes.set("tool netinstall add", "stage_routeros_service");
 tableRoutes.set("snmp community add", "stage_routeros_service");
 tableRoutes.set("port remote-access add", "stage_routeros_service");
 tableRoutes.set("file sync add", "stage_routeros_service");

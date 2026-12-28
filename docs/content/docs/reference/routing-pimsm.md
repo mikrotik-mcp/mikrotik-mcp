@@ -86,7 +86,7 @@ Activate PIM-SM on one or more interfaces by creating an interface template (`/r
 | `override_interval`     | No       | Randomized Join override interval, e.g. "2s500ms" `{"type":"string"}`                                                                                                |
 | `propagation_delay`     | No       | Expected link propagation delay, e.g. "500ms" `{"type":"string"}`                                                                                                    |
 | `source_addresses`      | No       | Source IP address(es) used for PIM messages on these interfaces `{"type":"string"}`                                                                                  |
-| `comment`               | No       | `{"type":"string"}`                                                                                                                                                  |
+| `comment`               | No       | Legacy only. RouterOS 7.25+ templates have no comment field. `{"type":"string"}`                                                                                     |
 | `disabled`              | No       | `{"type":"boolean"}`                                                                                                                                                 |
 
 ## remove_pimsm_interface_template

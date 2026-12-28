@@ -2788,6 +2788,7 @@ export const dedicatedOperations = new Map<string, string>([
   ["/tool/mac-server/ping/print", "get_mac_ping"],
   ["/tool/mac-server/ping/set", "update_mac_ping"],
   ["/tool/mac-server/print", "get_mac_server"],
+  ["/tool/netinstall/add", "stage_routeros_service"],
   ["/tool/romon/print", "get_romon"],
   ["/tool/romon/set", "update_romon"],
   ["/tool/romon/port/add", "add_romon_port"],

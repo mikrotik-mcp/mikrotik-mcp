@@ -28,6 +28,7 @@ import {
   globalSetFields,
   supportsRowEdit,
   editorFields,
+  dedicatedAddFields,
   dedicatedEditFields,
 } from "../../core/routeros-config-fields";
 export const pathName = z
@@ -66,6 +67,7 @@ const reads = new Map(
 // Only mark arguments wired to a handler. Do not infer fields from a matching path.
 const wifiFilters = "address bssid event time time-start time-end";
 const dedicatedFields: Readonly<Record<string, string>> = {
+  "/tool/netinstall/add": "interface mac-address ip-range version comment place-before",
   "/user-manager/user/add-batch-users":
     "username-prefix number-of-users username-length username-characters password-length password-characters profile group caller-id shared-users comment disabled",
   "/user-manager/user/generate-voucher": "numbers voucher-template",
@@ -229,7 +231,10 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
             ? ["numbers", "value-name"]
             : dedicated === "write_log_message"
               ? ["message"]
-              : (dedicatedFields[path]?.split(" ") ?? []),
+              : ((
+                  (op === "add" ? dedicatedAddFields[menu]?.values : undefined) ??
+                  dedicatedFields[path]
+                )?.split(" ") ?? []),
     });
   if (itemActions.some((a) => a === path)) add("run_routeros_item_action", [itemSelector(path)]);
   if (serviceActions.some((a) => a === path)) add("run_routeros_service_action");
