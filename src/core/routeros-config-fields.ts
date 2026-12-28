@@ -346,7 +346,7 @@ export const rowSetFields: FieldMap = {
     switches: "disabled",
   },
   "/port/remote-access": {
-    values: "comment",
+    values: "comment port channel local-address remote-addresses ip-port protocol log-file",
     switches: "disabled",
   },
   "/system/keymat-provider": {

@@ -1199,32 +1199,121 @@ function prepareSyncChanges(changes: NonNullable<z.infer<typeof properties>>, pa
     changes["remote-address"] = normalized;
   }
 }
-async function writeSyncRule(
+const serialProtocol = z.enum(["tcp-server", "rfc2217", "tcp-client", "udp"]);
+async function modernSerial(ctx: ToolContext, operation: "add" | "set") {
+  const v = await routerOSVersion(ctx.device);
+  // 6.49 and 7.17 use raw/tcp-port. Unknown intermediate builds must advertise a matching pair.
+  let modern = !!v && (v.major > 7 || (v.major === 7 && v.minor >= 25));
+  if (!v || (v.major === 7 && v.minor > 17 && v.minor < 25)) {
+    const available = await inspectArguments(`/port/remote-access/${operation}`, ctx);
+    modern = !!available?.has("ip-port") && available.has("remote-addresses");
+    if (!modern && !(available?.has("tcp-port") && available.has("allowed-addresses")))
+      return undefined;
+  }
+
+  return modern;
+}
+function serialPeer(client: ReturnType<typeof ipaddr.parse>, remotePort?: number) {
+  return remotePort !== undefined
+    ? `${client.toString()}@${remotePort}`
+    : client.toString() + (client.kind() === "ipv6" ? "/128" : "/32");
+}
+async function serialChannelError(ctx: ToolContext, port: string, index: number) {
+  const find = new Cmd("/port find where").set("name", port);
+  const channel = new Cmd(":put").raw(`[/port get [${find.build()}] channels]`);
+  const count = Number((await executeMikrotikCommand(channel.build(), ctx)).trim());
+  if (!Number.isSafeInteger(count) || index >= count)
+    return "Error: Serial channel unavailable on this port.";
+}
+function prepareSerialChanges(changes: NonNullable<z.infer<typeof properties>>) {
+  if (changes.disabled === false)
+    return "Error: Activate separately after reviewing the disabled service.";
+  if (changes["log-file"] !== undefined && changes["log-file"] !== "")
+    return "Error: Only an empty log-file is supported to stop serial logging.";
+  if (changes.port !== undefined || changes.channel !== undefined) {
+    if (
+      !serviceLabel.safeParse(changes.port).success ||
+      !integer(0, 4294967295).safeParse(changes.channel).success
+    )
+      return "Error: Supply the serial port and channel together.";
+    changes.channel = Number(changes.channel);
+  }
+  if (
+    !["local-address", "remote-addresses", "ip-port", "protocol"].some(
+      (key) => changes[key] !== undefined,
+    )
+  )
+    return;
+  const local = serviceHost.safeParse(changes["local-address"]);
+  const protocol = serialProtocol.safeParse(changes.protocol);
+  if (
+    !local.success ||
+    !protocol.success ||
+    !integer(1, 65535).safeParse(changes["ip-port"]).success
+  )
+    return "Error: Supply local-address, remote-addresses, ip-port and protocol together.";
+  const outbound = protocol.data === "tcp-client";
+  const parts = String(changes["remote-addresses"] ?? "").split(outbound ? "@" : "/");
+  const host = serviceHost.safeParse(parts[0]);
+  if (!host.success || parts.length > 2) return "Error: Supply one unicast peer.";
+  const peer = ipaddr.parse(host.data);
+  const localIP = ipaddr.parse(local.data);
+  if (peer.kind() !== localIP.kind())
+    return "Error: Client and local address must use the same IP family.";
+  if (
+    outbound
+      ? !integer(1, 65535).safeParse(parts[1]).success
+      : parts[1] !== undefined && parts[1] !== (peer.kind() === "ipv6" ? "128" : "32")
+  )
+    return "Error: Use host@port for tcp-client or a single host for other protocols.";
+  changes["ip-port"] = Number(changes["ip-port"]);
+  changes["local-address"] = localIP.toString();
+  changes["remote-addresses"] = serialPeer(peer, outbound ? Number(parts[1]) : undefined);
+}
+
+async function writeDisabledService(
+  menu: string,
   id: string,
   cmd: Cmd,
   changes: NonNullable<z.infer<typeof properties>>,
   ctx: ToolContext,
 ) {
-  const check = new Cmd("/file sync print count-only where").set(".id", id).raw("and disabled=yes");
+  const serial = menu === "/port/remote-access";
+  const label = serial ? "serial service" : "file sync rule";
+  const path = cli(menu);
+  if (serial && !(await modernSerial(ctx, "set")))
+    return "Error: Editing serial settings requires ip-port and remote-addresses support.";
+  const check = new Cmd(`${path} print count-only where`).set(".id", id).raw("and disabled=yes");
   if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
-    return "Error: Edit only a disabled file sync rule.";
-  if (typeof changes["local-path"] === "string") {
-    const duplicate = new Cmd("/file sync print count-only where")
-      .set("local-path", changes["local-path"])
+    return `Error: Edit only a disabled ${label}.`;
+  if (serial && typeof changes.port === "string" && typeof changes.channel === "number") {
+    const problem = await serialChannelError(ctx, changes.port, changes.channel);
+    if (problem) return problem;
+  }
+  const key = serial ? "ip-port" : "local-path";
+  if (changes[key] !== undefined) {
+    const duplicate = new Cmd(`${path} print count-only where`)
+      .set(key, changes[key])
       .raw(`and .id!=${quoted(id)}`);
     if ((await executeMikrotikCommand(duplicate.build(), ctx)).trim() !== "0")
-      return "Error: Duplicate or inaccessible local sync path.";
+      return serial
+        ? "Error: Duplicate or inaccessible serial IP port."
+        : "Error: Duplicate or inaccessible local sync path.";
   }
   try {
     if (looksLikeError(await executeMikrotikCommand(cmd.build(), ctx)))
-      return "Error: RouterOS rejected the file sync edit.";
+      return `Error: RouterOS rejected the ${label} edit.`;
     matchSettings(check, changes);
     if ((await executeMikrotikCommand(check.build(), ctx)).trim() === "1")
-      return "Edit accepted. Disabled file sync settings verified. Review both paths before enabling.";
+      return serial
+        ? "Edit accepted. Disabled serial settings verified. Review the peer before enabling."
+        : "Edit accepted. Disabled file sync settings verified. Review both paths before enabling.";
   } catch {
     // A transport error may contain the password. Never replay the write.
   }
-  return "Error: File sync change unconfirmed. Verify state before retrying.";
+  return serial
+    ? "Error: Serial settings unconfirmed. Verify state before retrying."
+    : "Error: File sync change unconfirmed. Verify state before retrying.";
 }
 const appRequest = z.discriminatedUnion("action", [
   z.strictObject({
@@ -1307,8 +1396,7 @@ const stageServiceInput = {
       ip_port: portNumber()
         .optional()
         .describe("Local IP port for the serial service. Supply this or tcp_port."),
-      protocol: z
-        .enum(["tcp-server", "rfc2217", "tcp-client", "udp"])
+      protocol: serialProtocol
         .optional()
         .describe("Defaults to tcp-server (raw on older routers)."),
       channel: z.number().int().min(0).max(4294967295).optional(),
@@ -1569,7 +1657,7 @@ export const routerConfigTools: ToolModule = [
     title: "Edit one existing RouterOS configuration row",
     annotations: DANGEROUS,
     description:
-      "Edit only selected properties of one row in a supported menu. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys and Wi-Fi multi-passphrases. For Wi-Fi rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept. For PPP dialing or credentials, L2TP Ethernet secrets and OSPF keys, select a disabled interface and supply disabled=true. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason.",
+      "Edit only selected properties of one row in a supported menu. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys and Wi-Fi multi-passphrases. For Wi-Fi rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept. For PPP dialing or credentials, L2TP Ethernet secrets and OSPF keys, select a disabled interface and supply disabled=true. For disabled remote serial rows supply port with channel, or protocol, ip-port, local-address and remote-addresses together. Use one peer (host@port for tcp-client). Only an empty log-file is supported. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason.",
     inputSchema: rowInput,
     async handler(input, ctx) {
       const args = z.object(rowInput).parse(input);
@@ -1651,6 +1739,13 @@ export const routerConfigTools: ToolModule = [
         );
         if (problem) return problem;
       }
+      const serialChange =
+        menu === "/port/remote-access" &&
+        Object.keys(changes).some((k) => k !== "comment" && k !== "disabled");
+      if (serialChange) {
+        const error = prepareSerialChanges(changes);
+        if (error) return error;
+      }
       const syncChange =
         menu === "/file/sync" &&
         (!!sync_password || Object.keys(changes).some((k) => k !== "comment" && k !== "disabled"));
@@ -1681,7 +1776,7 @@ export const routerConfigTools: ToolModule = [
           ? undefined
           : await applyFields(ctx, menu, cmd, spec, changes, unset, id);
       if (problem) return problem;
-      if (syncChange) return writeSyncRule(id, cmd, changes, ctx);
+      if (syncChange || serialChange) return writeDisabledService(menu, id, cmd, changes, ctx);
       const dialChange = menu === "/interface/ppp-client" && changes["dial-command"] !== undefined;
       if (rotating || dialChange) {
         const linkError = await applyLinkCredentials(ctx, cmd, changes, args);
@@ -2549,15 +2644,9 @@ export const routerConfigTools: ToolModule = [
               client = ipaddr.parse(r.client);
             if (local.kind() !== client.kind())
               return "Error: Client and local address must use the same IP family.";
-            const v = await routerOSVersion(ctx.device);
-            // 6.49 and 7.17 use raw/tcp-port. Unknown intermediate builds must advertise a matching pair.
-            let modern = !!v && (v.major > 7 || (v.major === 7 && v.minor >= 25));
-            if (!v || (v.major === 7 && v.minor > 17 && v.minor < 25)) {
-              const available = await inspectArguments("/port/remote-access/add", ctx);
-              modern = !!available?.has("ip-port") && available.has("remote-addresses");
-              if (!modern && !(available?.has("tcp-port") && available.has("allowed-addresses")))
-                return "Error: Unable to confirm the remote serial command dialect.";
-            }
+            const modern = await modernSerial(ctx, "add");
+            if (modern === undefined)
+              return "Error: Unable to confirm the remote serial command dialect.";
             if (!modern && local.kind() !== "ipv4")
               return "Error: IPv6 serial services require remote-addresses support.";
             if (!modern && (r.copy_from || outbound || r.protocol === "udp"))
@@ -2569,20 +2658,15 @@ export const routerConfigTools: ToolModule = [
               : r.protocol === "rfc2217"
                 ? "rfc2217"
                 : "raw";
-            const peer = outbound
-              ? `${client.toString()}@${r.remote_port}`
-              : client.toString() + (client.kind() === "ipv6" ? "/128" : "/32");
+            const peer = serialPeer(client, r.remote_port);
             if (r.copy_from) {
               if (!(await exists(menu, r.copy_from, ctx)))
                 return "Error: Serial source missing. Refresh the table.";
               cmd.set("copy-from", r.copy_from).set("log-file", "");
             }
             if (r.channel !== undefined) {
-              const find = new Cmd("/port find where").set("name", r.port);
-              const channel = new Cmd(":put").raw(`[/port get [${find.build()}] channels]`);
-              const count = Number((await executeMikrotikCommand(channel.build(), ctx)).trim());
-              if (!Number.isSafeInteger(count) || r.channel >= count)
-                return "Error: Serial channel unavailable on this port.";
+              const problem = await serialChannelError(ctx, r.port, r.channel);
+              if (problem) return problem;
             }
             check.set(portField, port);
             cmd

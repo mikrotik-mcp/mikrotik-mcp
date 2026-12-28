@@ -596,6 +596,79 @@ test.each([18, 25, 26])(
     );
   },
 );
+test("serial edits validate the disabled row, channel and unique port before verifying the stored peer", async () => {
+  const menu = "/port/remote-access";
+  const request = { menu, id: "*A", confirm_target: `${menu} *A` };
+  const properties = {
+    port: "serial0",
+    channel: "0",
+    protocol: "tcp-client",
+    "local-address": "::1",
+    "ip-port": 5234,
+    "remote-addresses": "2001:0db8::8@4321",
+    "log-file": "",
+  };
+  const edit = (changes: Record<string, unknown> = {}) =>
+    run("edit_routeros_item", { ...request, properties: { ...properties, ...changes } });
+  for (const changes of [
+    { disabled: false },
+    { channel: 4294967296 },
+    { port: "" },
+    { protocol: "raw" },
+    { "ip-port": 0 },
+    { "log-file": "session.log" },
+    { "remote-addresses": "2001:db8::8" },
+    { "remote-addresses": "::@12" },
+    { "remote-addresses": "192.0.2.1@12" },
+    { "remote-addresses": "::1@65536" },
+    { protocol: "udp", "remote-addresses": "2001:db8::8/64" },
+  ])
+    expect(await edit(changes)).toMatch(/^Error:/);
+  expect(await edit()).toContain("requires ip-port");
+  expect(command).not.toHaveBeenCalled();
+  ros.minor = 25;
+  command.mockResolvedValueOnce("0");
+  expect(await edit()).toContain("disabled serial");
+  command.mockClear().mockResolvedValueOnce("1").mockResolvedValueOnce("1");
+  expect(await edit({ channel: 1 })).toContain("channel unavailable");
+  command
+    .mockClear()
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1");
+  expect(await edit()).toContain("Duplicate");
+  expect(command.mock.calls[2]?.[0]).toContain('ip-port=5234 and .id!="*A"');
+  for (const count of ["0", "1"]) {
+    command
+      .mockClear()
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(count);
+    expect(await edit()).toContain(count === "1" ? "verified" : "unconfirmed");
+    expect(command.mock.calls[3]?.[0]).toContain("set numbers=*A");
+    expect(command.mock.calls[4]?.[0]).toContain(".id=*A and disabled=yes");
+    for (const [cmd] of command.mock.calls.slice(3)) {
+      expect(cmd).toContain("remote-addresses=2001:db8::8@4321");
+      expect(cmd).toContain('log-file=""');
+    }
+  }
+  ros.minor = 18;
+  command
+    .mockClear()
+    .mockResolvedValueOnce("child ip-port arg\nchild remote-addresses arg")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1");
+  expect(await edit({ protocol: "rfc2217", "remote-addresses": "2001:db8::9" })).toContain(
+    "verified",
+  );
+  expect(command.mock.calls.at(-1)?.[0]).toContain("remote-addresses=2001:db8::9/128");
+});
+
 test("serial client copies clear logging and verify both ports on a disabled row", async () => {
   const menu = "/port/remote-access",
     request = {
