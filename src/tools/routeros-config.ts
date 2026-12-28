@@ -14,6 +14,7 @@ import {
   resetSettingsFields,
   globalSetFields,
 } from "../core/routeros-config-fields";
+import { addressInterval, numeric } from "../core/address-interval";
 import { dedicatedOperations } from "../core/routeros-menus";
 import { clockDate, clockTime, clockZone, clockDateError, clockMatches } from "./_clock";
 import { bridgeModeError, vlanRanges } from "./bridge";
@@ -738,6 +739,19 @@ const syncPath = z
     return dataPath.safeParse(path).success && !reservedFile.test(path);
   }, "Use a relative data file or directory path. Packages and automatic scripts are excluded.")
   .describe("Relative file or folder, e.g. disk1/reports/ or disk1/stats.txt.");
+const netinstallRange = z
+  .string()
+  .max(31)
+  .refine((value) => {
+    const range = addressInterval(value, 4);
+    return (
+      range !== null &&
+      (!value.includes("/") ||
+        (z.cidrv4().safeParse(value).success && numeric(value.split("/")[0]) === range.low))
+    );
+  }, "Use a single IPv4 address, an ordered start-end range or a network CIDR.")
+  .describe("Address or IPv4 range for the selected MAC. Use the network address for CIDR.");
+
 const stageServiceInput = {
   request: z.discriminatedUnion("menu", [
     z.strictObject({
@@ -803,12 +817,37 @@ const stageServiceInput = {
     z.strictObject({
       menu: z.literal("/tool/netinstall"),
       extra_packages: netinstallExtras,
+      copy_from: addSelectors.copy_from.describe(
+        "Copy a disabled rule without scripts or custom packages. Configuration retention defaults to yes. Branding removal defaults to no.",
+      ),
       place_before: addSelectors.place_before,
+      allow_etherboot: z.boolean().optional().describe("Answer Etherboot requests when enabled."),
+      allow_flashfig: z.boolean().optional().describe("Allow FlashFig when enabled."),
+      wait: z
+        .boolean()
+        .optional()
+        .describe("Wait for a separate install command after the device enters Etherboot."),
+      keep_old_configuration: z
+        .boolean()
+        .optional()
+        .describe(
+          "Restore configuration after installation. Defaults to true. User files are not retained.",
+        ),
+      apply_default_configuration: z
+        .boolean()
+        .optional()
+        .describe(
+          "Requires keep_old_configuration=false. Replaces configuration during installation.",
+        ),
+      remove_branding: z
+        .boolean()
+        .optional()
+        .describe("Remove non-factory branding during installation."),
       comment: z.string().max(512).optional(),
       interface: serviceLabel,
       mac: z.string().regex(/^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/),
-      ip: z.ipv4(),
-      version: z.string().regex(/^7\.\d{1,3}(?:\.\d{1,3})?$/),
+      ip: netinstallRange,
+      version: z.string().regex(/^7\.\d{1,3}(?:\.\d{1,3})?(?:(?:beta|rc)\d{1,3})?$/),
     }),
   ]),
   confirm_menu: z.string(),
@@ -1647,29 +1686,75 @@ export const routerConfigTools: ToolModule = [
               .opt("comment", r.comment);
             break;
           }
-          case "/tool/netinstall":
+          case "/tool/netinstall": {
+            const keep = r.keep_old_configuration ?? true;
+            if (keep && r.apply_default_configuration)
+              return "Error: Applying defaults requires keep_old_configuration=false.";
             if ((Number.parseInt(r.mac.slice(0, 2), 16) & 1) !== 0 || r.mac === "00:00:00:00:00:00")
               return "Error: Use one unicast hardware address.";
+            if (r.copy_from) {
+              const source = new Cmd("/tool netinstall print count-only where")
+                .set(".id", r.copy_from)
+                .raw(
+                  "and disabled=yes and !script-file and !mode-file and !branding-and-custom-packages",
+                );
+              if ((await executeMikrotikCommand(source.build(), ctx)).trim() !== "1")
+                return "Error: Expected one disabled Netinstall source without scripts or custom packages.";
+            }
+            const range = addressInterval(r.ip, 4)!;
+            const ip = range.low === range.high ? r.ip.split(/[-/]/)[0] : r.ip;
             check.set("mac-address", r.mac);
             if (r.extra_packages)
               verify.raw("and").set("extra-packages", r.extra_packages.join(","));
             cmd
               .set("interface", r.interface)
               .set("mac-address", r.mac)
-              .set("ip-range", r.ip)
+              .set("ip-range", ip)
               .set("version", r.version)
               .opt("extra-packages", r.extra_packages?.join(","))
               .opt("comment", r.comment)
               .set("auto-reboot", "none")
               .bool("install-once", true)
-              .bool("keep-old-configuration", true);
+              .bool("keep-old-configuration", keep)
+              .opt("copy-from", r.copy_from)
+              .bool("allow-etherboot", r.allow_etherboot)
+              .bool("allow-flashfig", r.allow_flashfig)
+              .bool("wait", r.wait)
+              .bool(
+                "apply-default-configuration",
+                r.apply_default_configuration ?? (r.copy_from ? false : undefined),
+              )
+              .bool("remove-branding", r.remove_branding ?? (r.copy_from ? false : undefined));
+            verify
+              .raw("and")
+              .set("interface", r.interface)
+              .raw("and")
+              .set("ip-range", ip)
+              .raw("and")
+              .set("version", r.version)
+              .raw("and auto-reboot=none and install-once=yes and")
+              .bool("keep-old-configuration", keep)
+              .raw("and")
+              .bool("apply-default-configuration", r.apply_default_configuration ?? false)
+              .raw("and")
+              .bool("remove-branding", r.remove_branding ?? false);
+            // RouterOS omits the default values from these three properties.
+            if (r.allow_etherboot !== undefined)
+              verify.raw(r.allow_etherboot ? "and allow-etherboot!=no" : "and allow-etherboot=no");
+            if (r.allow_flashfig !== undefined)
+              verify.raw(r.allow_flashfig ? "and allow-flashfig!=no" : "and allow-flashfig=no");
+            if (r.wait !== undefined) verify.raw(r.wait ? "and wait=yes" : "and wait!=yes");
             break;
+          }
         }
         if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "0")
           return "Error: Duplicate or inaccessible target.";
         const before = r.menu === "/tool/netinstall" ? r.place_before : undefined;
         const needsId =
-          before !== undefined || r.menu === "/snmp/community" || r.menu === "/file/sync";
+          before !== undefined ||
+          (r.menu === "/tool/netinstall" && r.copy_from !== undefined) ||
+          r.menu === "/snmp/community" ||
+          r.menu === "/file/sync";
         const raw = (
           needsId
             ? await executeRuleCreate(menu, cmd, ctx, before)

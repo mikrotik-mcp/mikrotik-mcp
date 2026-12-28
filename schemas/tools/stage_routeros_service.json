@@ -256,10 +256,39 @@
                 ]
               }
             },
+            "copy_from": {
+              "description": "Copy a disabled rule without scripts or custom packages. Configuration retention defaults to yes. Branding removal defaults to no.",
+              "type": "string",
+              "pattern": "^\\*[0-9a-fA-F]+$"
+            },
             "place_before": {
               "description": "Insert before this stable .id and check the resulting order.",
               "type": "string",
               "pattern": "^\\*[0-9a-fA-F]+$"
+            },
+            "allow_etherboot": {
+              "description": "Answer Etherboot requests when enabled.",
+              "type": "boolean"
+            },
+            "allow_flashfig": {
+              "description": "Allow FlashFig when enabled.",
+              "type": "boolean"
+            },
+            "wait": {
+              "description": "Wait for a separate install command after the device enters Etherboot.",
+              "type": "boolean"
+            },
+            "keep_old_configuration": {
+              "description": "Restore configuration after installation. Defaults to true. User files are not retained.",
+              "type": "boolean"
+            },
+            "apply_default_configuration": {
+              "description": "Requires keep_old_configuration=false. Replaces configuration during installation.",
+              "type": "boolean"
+            },
+            "remove_branding": {
+              "description": "Remove non-factory branding during installation.",
+              "type": "boolean"
             },
             "comment": {
               "type": "string",
@@ -275,12 +304,12 @@
             },
             "ip": {
               "type": "string",
-              "format": "ipv4",
-              "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+              "maxLength": 31,
+              "description": "Address or IPv4 range for the selected MAC. Use the network address for CIDR."
             },
             "version": {
               "type": "string",
-              "pattern": "^7\\.\\d{1,3}(?:\\.\\d{1,3})?$"
+              "pattern": "^7\\.\\d{1,3}(?:\\.\\d{1,3})?(?:(?:beta|rc)\\d{1,3})?$"
             }
           },
           "required": ["menu", "interface", "mac", "ip", "version"],

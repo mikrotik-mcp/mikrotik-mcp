@@ -69,7 +69,7 @@ const wifiFilters = "address bssid event time time-start time-end";
 const dedicatedFields: Readonly<Record<string, string>> = {
   "/ip/ssh/known-hosts/add": "host key comment",
   "/tool/netinstall/add":
-    "interface mac-address ip-range version extra-packages comment place-before",
+    "interface mac-address ip-range version extra-packages comment place-before copy-from allow-etherboot allow-flashfig wait keep-old-configuration apply-default-configuration remove-branding",
   "/tool/netinstall/cache/add": "arch version packages as-value",
   "/tool/netinstall/devices/install": "numbers version extra-packages",
   "/user-manager/user/add-batch-users":

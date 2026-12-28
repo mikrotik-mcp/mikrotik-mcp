@@ -449,8 +449,9 @@ test("Netinstall placement preserves disabled staging and verifies the returned 
     "extra-packages=container,ups comment=lab auto-reboot=none install-once=yes keep-old-configuration=yes place-before=*A]",
   );
   expect(command.mock.calls[3][0]).toContain(
-    "mac-address=02:11:22:33:44:55 and disabled=yes and extra-packages=container,ups and .id=*F",
+    "mac-address=02:11:22:33:44:55 and disabled=yes and extra-packages=container,ups and interface=bridge1 and ip-range=192.0.2.149",
   );
+  expect(command.mock.calls[3][0]).toContain("and .id=*F");
 });
 
 test("credential provisioning checks expiration, VLAN and RIP date order before creating records", async () => {
@@ -713,5 +714,85 @@ test("CRL copies require a source and never downgrade HTTPS on HTTP-only RouterO
     expect(command).toHaveBeenCalledTimes(5);
   } finally {
     ros.patch = 2;
+  }
+});
+
+test("Netinstall copies a disabled, script-free rule and verifies sparse BOOTP defaults", async () => {
+  const menu = "/tool/netinstall";
+  const request = {
+    menu,
+    interface: "ether1",
+    mac: "02:11:22:33:44:55",
+    ip: "192.0.2.20-192.0.2.29",
+    version: "7.26rc4",
+    copy_from: "*B",
+    wait: false,
+    allow_flashfig: true,
+    allow_etherboot: false,
+  };
+  const submit = () => run("stage_routeros_service", { confirm_menu: menu, request });
+  command.mockResolvedValueOnce("0");
+  expect(await submit()).toContain("without scripts");
+  expect(command).toHaveBeenCalledTimes(1);
+  expect(command.mock.calls[0][0]).toContain(
+    ".id=*B and disabled=yes and !script-file and !mode-file and !branding-and-custom-packages",
+  );
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1");
+  expect(await submit()).toContain("verified");
+  expect(command.mock.calls[3][0]).toContain(
+    "copy-from=*B allow-etherboot=no allow-flashfig=yes wait=no apply-default-configuration=no remove-branding=no",
+  );
+  expect(command.mock.calls[4][0]).toContain(
+    "allow-etherboot=no and allow-flashfig!=no and wait!=yes and .id=*F",
+  );
+});
+
+test("Netinstall guards configuration replacement, ranges and disabled readback", async () => {
+  const menu = "/tool/netinstall";
+  const submit = (extra: Record<string, unknown>) =>
+    run("stage_routeros_service", {
+      confirm_menu: menu,
+      request: {
+        menu,
+        interface: "ether1",
+        mac: "02:11:22:33:44:55",
+        ip: "192.0.2.16/28",
+        version: "7.25.3",
+        ...extra,
+      },
+    });
+  for (const ip of [
+    "192.0.2.17/28",
+    "192.0.2.77-192.0.2.10",
+    "192.0.2.1/33",
+    "::1",
+    "10.0.0.1;bad",
+  ])
+    await expect(submit({ ip })).rejects.toThrow();
+  expect(await submit({ apply_default_configuration: true })).toContain(
+    "keep_old_configuration=false",
+  );
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0").mockResolvedValueOnce("").mockResolvedValueOnce("0");
+  expect(
+    await submit({
+      apply_default_configuration: true,
+      keep_old_configuration: false,
+      wait: true,
+      remove_branding: true,
+    }),
+  ).toContain("unconfirmed");
+  expect(command.mock.calls[1][0]).toContain("ip-range=192.0.2.16/28");
+  expect(command.mock.calls[1][0]).toContain(
+    "keep-old-configuration=no wait=yes apply-default-configuration=yes remove-branding=yes",
+  );
+  for (const ip of ["192.0.2.77/32", "192.0.2.77-192.0.2.77"]) {
+    command.mockResolvedValueOnce("0").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+    expect(await submit({ ip })).toContain("verified");
+    expect(command.mock.calls.at(-1)?.[0]).toContain("ip-range=192.0.2.77 and version=");
   }
 });
