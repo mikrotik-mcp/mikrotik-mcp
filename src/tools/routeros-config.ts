@@ -1731,7 +1731,7 @@ export const routerConfigTools: ToolModule = [
           const r = details.get(name);
           const inputKey = creator
             ? (dedicatedAddFields[a.menu]?.aliases?.[name] ??
-              (name === "blackhole" ? "type" : name.replaceAll("-", "_")))
+              (name === "blackhole" ? "type" : name.replaceAll(/[./-]/g, "_")))
             : setter
               ? a.operation === "unset"
                 ? "unset"

@@ -3,6 +3,11 @@
   "title": "create_isis_instance",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "areas_max": {
       "type": "integer",
       "exclusiveMinimum": 0,
@@ -115,7 +120,6 @@
       "type": "string"
     },
     "disabled": {
-      "default": false,
       "type": "boolean"
     }
   },

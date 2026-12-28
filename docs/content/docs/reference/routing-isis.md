@@ -29,35 +29,36 @@ Inspects RouterOS v7 IS-IS routing instances (`/routing isis instance print deta
 
 Creates a RouterOS v7 IS-IS routing instance (`/routing isis instance add`) with `system_id` and `areas` (NET/area IDs).
 
-| Parameter                 | Required | Definition                                                                                                          |
-| ------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------- |
-| `areas_max`               | No       | `{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}`                                                |
-| `in_filter_chain`         | No       | `{"type":"string","minLength":1}`                                                                                   |
-| `metric_type`             | No       | `{"type":"string","enum":["old","wide","both"]}`                                                                    |
-| `l1_redistribute`         | No       | `{"type":"string","minLength":1}`                                                                                   |
-| `l1_out_filter_select`    | No       | `{"type":"string","minLength":1}`                                                                                   |
-| `l1_out_filter_chain`     | No       | `{"type":"string","minLength":1}`                                                                                   |
-| `l1_originate_default`    | No       | `{"type":"string","enum":["never","always","if-installed"]}`                                                        |
-| `l1_lsp_max_size`         | No       | `{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}`                                                |
-| `l1_lsp_max_age`          | No       | `{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}`                                                |
-| `l1_lsp_update_interval`  | No       | `{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}`                                                |
-| `l1_lsp_refresh_interval` | No       | `{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}`                                                |
-| `l2_redistribute`         | No       | `{"type":"string","minLength":1}`                                                                                   |
-| `l2_out_filter_select`    | No       | `{"type":"string","minLength":1}`                                                                                   |
-| `l2_out_filter_chain`     | No       | `{"type":"string","minLength":1}`                                                                                   |
-| `l2_originate_default`    | No       | `{"type":"string","enum":["never","always","if-installed"]}`                                                        |
-| `l2_lsp_max_size`         | No       | `{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}`                                                |
-| `l2_lsp_max_age`          | No       | `{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}`                                                |
-| `l2_lsp_update_interval`  | No       | `{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}`                                                |
-| `l2_lsp_refresh_interval` | No       | `{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}`                                                |
-| `name`                    | Yes      | `{"type":"string"}`                                                                                                 |
-| `system_id`               | Yes      | 6-byte IS-IS system ID, e.g. '1921.6800.1001' `{"type":"string"}`                                                   |
-| `areas`                   | Yes      | Comma-separated area IDs, e.g. '49.0001' `{"type":"string"}`                                                        |
-| `af`                      | No       | Address families, e.g. 'ip,ipv6' `{"type":"string"}`                                                                |
-| `l1_l2_type`              | No       | Unsupported on instances. Set levels on add_isis_interface_template. `{"type":"string","enum":["l1","l2","l1-l2"]}` |
-| `vrf`                     | No       | `{"type":"string"}`                                                                                                 |
-| `comment`                 | No       | `{"type":"string"}`                                                                                                 |
-| `disabled`                | No       | `{"default":false,"type":"boolean"}`                                                                                |
+| Parameter                 | Required | Definition                                                                                                                                                           |
+| ------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`               | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `areas_max`               | No       | `{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}`                                                                                                 |
+| `in_filter_chain`         | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
+| `metric_type`             | No       | `{"type":"string","enum":["old","wide","both"]}`                                                                                                                     |
+| `l1_redistribute`         | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
+| `l1_out_filter_select`    | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
+| `l1_out_filter_chain`     | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
+| `l1_originate_default`    | No       | `{"type":"string","enum":["never","always","if-installed"]}`                                                                                                         |
+| `l1_lsp_max_size`         | No       | `{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}`                                                                                                 |
+| `l1_lsp_max_age`          | No       | `{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}`                                                                                                 |
+| `l1_lsp_update_interval`  | No       | `{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}`                                                                                                 |
+| `l1_lsp_refresh_interval` | No       | `{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}`                                                                                                 |
+| `l2_redistribute`         | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
+| `l2_out_filter_select`    | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
+| `l2_out_filter_chain`     | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
+| `l2_originate_default`    | No       | `{"type":"string","enum":["never","always","if-installed"]}`                                                                                                         |
+| `l2_lsp_max_size`         | No       | `{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}`                                                                                                 |
+| `l2_lsp_max_age`          | No       | `{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}`                                                                                                 |
+| `l2_lsp_update_interval`  | No       | `{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}`                                                                                                 |
+| `l2_lsp_refresh_interval` | No       | `{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}`                                                                                                 |
+| `name`                    | Yes      | `{"type":"string"}`                                                                                                                                                  |
+| `system_id`               | Yes      | 6-byte IS-IS system ID, e.g. '1921.6800.1001' `{"type":"string"}`                                                                                                    |
+| `areas`                   | Yes      | Comma-separated area IDs, e.g. '49.0001' `{"type":"string"}`                                                                                                         |
+| `af`                      | No       | Address families, e.g. 'ip,ipv6' `{"type":"string"}`                                                                                                                 |
+| `l1_l2_type`              | No       | Unsupported on instances. Set levels on add_isis_interface_template. `{"type":"string","enum":["l1","l2","l1-l2"]}`                                                  |
+| `vrf`                     | No       | `{"type":"string"}`                                                                                                                                                  |
+| `comment`                 | No       | `{"type":"string"}`                                                                                                                                                  |
+| `disabled`                | No       | `{"type":"boolean"}`                                                                                                                                                 |
 
 ## update_isis_instance
 

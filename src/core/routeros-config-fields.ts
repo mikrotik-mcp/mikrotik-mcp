@@ -2422,6 +2422,51 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & Pick<Editor
       values:
         "address advertise auto-link-local comment copy-from disabled eui-64 from-pool from-pool-policy interface no-dad",
     },
+    "/mpls/ldp": {
+      values:
+        "afi comment copy-from disabled distribute-for-default hop-limit loop-detect lsr-id path-vector-limit preferred-afi tcp-md5-key transport-addresses use-explicit-null vrf",
+      aliases: { afi: "af" },
+    },
+    "/mpls/ldp/interface": {
+      values:
+        "accept-dynamic-neighbors afi comment copy-from disabled hello-interval hold-time interface transport-addresses",
+    },
+    "/routing/igmp-proxy/interface": {
+      values:
+        "alternative-subnets comment copy-from disabled interface last-member-query-interval query-interval query-response-interval robustness threshold upstream",
+    },
+    "/routing/isis/instance": {
+      values:
+        "afi areas areas-max comment copy-from disabled in-filter-chain l1.lsp-max-age l1.lsp-max-size l1.lsp-refresh-interval l1.lsp-update-interval l1.originate-default l1.out-filter-chain l1.out-filter-select l1.redistribute l2.lsp-max-age l2.lsp-max-size l2.lsp-refresh-interval l2.lsp-update-interval l2.originate-default l2.out-filter-chain l2.out-filter-select l2.redistribute metric-type name system-id vrf",
+      aliases: { afi: "af" },
+    },
+    "/routing/ospf/area": {
+      values:
+        "area-id comment copy-from default-cost disabled instance name no-summaries nssa-translator type",
+    },
+    "/routing/ospf/area/range": { values: "advertise area comment copy-from cost disabled prefix" },
+    "/routing/ospf/instance": {
+      values:
+        "comment copy-from disabled domain-id domain-tag in-filter-chain mpls-te-address mpls-te-area name originate-default out-filter-chain out-filter-select redistribute router-id routing-table use-dn version vrf",
+    },
+    "/routing/pimsm/instance": {
+      values:
+        "afi bsm-forward-back copy-from crp-advertise-contained disabled name rp-hash-mask-length rp-static-override ssm-range switch-to-spt switch-to-spt-bytes switch-to-spt-interval vrf",
+    },
+    "/routing/pimsm/static-rp": { values: "address comment copy-from disabled group instance" },
+    "/routing/rip/instance": {
+      values:
+        "afi copy-from disabled in-filter-chain name originate-default out-filter-chain out-filter-select redistribute route-gc-timeout route-timeout routing-table update-interval vrf",
+    },
+    "/routing/rip/interface-template": {
+      values:
+        "copy-from cost disabled instance interfaces key-chain mode password poison-reverse source-addresses split-horizon use-bfd",
+    },
+    "/routing/rip/static-neighbor": { values: "address copy-from disabled instance" },
+    "/routing/rpki": {
+      values:
+        "address comment copy-from disabled expire-interval group port preference refresh-interval retry-interval vrf",
+    },
     "/ip/pool": { values: "comment copy-from name next-pool ranges" },
     "/ipv6/pool": { values: "address-lists comment copy-from from-pool name prefix prefix-length" },
     "/ipv6/nd/prefix": {

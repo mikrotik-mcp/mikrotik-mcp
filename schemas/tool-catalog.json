@@ -26606,6 +26606,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "tcp_md5_key": {
             "type": "string",
             "minLength": 1,
@@ -26640,7 +26645,6 @@
             "description": "Transport IP address(es), e.g. loopback IP"
           },
           "af": {
-            "default": "ip",
             "description": "LDP address families (afi)",
             "type": "string",
             "enum": ["ip", "ipv6", "ip,ipv6", "ipv6,ip"]
@@ -26661,7 +26665,6 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
         },
@@ -26681,6 +26684,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "transport_addresses": {
             "type": "string",
             "minLength": 1
@@ -26694,7 +26702,6 @@
             "description": "Interface name"
           },
           "accept_dynamic_neighbors": {
-            "default": true,
             "type": "boolean"
           },
           "hello_interval": {
@@ -26707,7 +26714,6 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
         },
@@ -26994,6 +27000,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "areas_max": {
             "type": "integer",
             "exclusiveMinimum": 0,
@@ -27106,7 +27117,6 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
         },
@@ -38867,6 +38877,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "out_filter_select": {
             "type": "string",
             "minLength": 1
@@ -38877,10 +38892,10 @@
           },
           "name": {
             "type": "string",
+            "minLength": 1,
             "description": "Unique instance name"
           },
           "version": {
-            "default": 2,
             "description": "2 = OSPFv2, 3 = OSPFv3",
             "type": "integer",
             "minimum": 2,
@@ -38936,7 +38951,6 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
         },
@@ -39085,12 +39099,18 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "nssa_translator": {
             "type": "string",
             "enum": ["candidate", "no", "yes"]
           },
           "name": {
             "type": "string",
+            "minLength": 1,
             "description": "Unique area name"
           },
           "area_id": {
@@ -39119,7 +39139,6 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
         },
@@ -39177,6 +39196,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "area": {
             "type": "string",
             "description": "OSPF area name"
@@ -39186,7 +39210,6 @@
             "description": "Aggregate prefix, e.g. \"10.10.0.0/16\""
           },
           "advertise": {
-            "default": true,
             "description": "Advertise the summary (false suppresses it)",
             "type": "boolean"
           },
@@ -39449,8 +39472,14 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "name": {
             "type": "string",
+            "minLength": 1,
             "description": "Unique instance name"
           },
           "afi": {
@@ -39458,16 +39487,46 @@
             "enum": ["ip", "ipv6"]
           },
           "route_timeout": {
-            "type": "string",
-            "minLength": 1
+            "description": "Whole seconds (5..1800) or an equivalent duration such as 1m30s.",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 5,
+                "maximum": 1800
+              },
+              {
+                "type": "string",
+                "maxLength": 48
+              }
+            ]
           },
           "route_gc_timeout": {
-            "type": "string",
-            "minLength": 1
+            "description": "Whole seconds (5..1800) or an equivalent duration such as 1m30s.",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 5,
+                "maximum": 1800
+              },
+              {
+                "type": "string",
+                "maxLength": 48
+              }
+            ]
           },
           "update_interval": {
-            "type": "string",
-            "minLength": 1
+            "description": "Whole seconds (1..1800) or an equivalent duration such as 1m30s.",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1800
+              },
+              {
+                "type": "string",
+                "maxLength": 48
+              }
+            ]
           },
           "out_filter_select": {
             "type": "string",
@@ -39503,7 +39562,6 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
         },
@@ -39550,16 +39608,46 @@
             "enum": ["ip", "ipv6"]
           },
           "route_timeout": {
-            "type": "string",
-            "minLength": 1
+            "description": "Whole seconds (5..1800) or an equivalent duration such as 1m30s.",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 5,
+                "maximum": 1800
+              },
+              {
+                "type": "string",
+                "maxLength": 48
+              }
+            ]
           },
           "route_gc_timeout": {
-            "type": "string",
-            "minLength": 1
+            "description": "Whole seconds (5..1800) or an equivalent duration such as 1m30s.",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 5,
+                "maximum": 1800
+              },
+              {
+                "type": "string",
+                "maxLength": 48
+              }
+            ]
           },
           "update_interval": {
-            "type": "string",
-            "minLength": 1
+            "description": "Whole seconds (1..1800) or an equivalent duration such as 1m30s.",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1800
+              },
+              {
+                "type": "string",
+                "maxLength": 48
+              }
+            ]
           },
           "out_filter_select": {
             "type": "string",
@@ -39646,6 +39734,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "source_addresses": {
             "type": "string",
             "minLength": 1
@@ -39694,7 +39787,6 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
         },
@@ -39752,6 +39844,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "address": {
             "type": "string",
             "description": "Neighbor IP address"
@@ -39764,7 +39861,6 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
         },
@@ -39838,12 +39934,17 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "name": {
             "type": "string",
+            "minLength": 1,
             "description": "Unique instance name"
           },
           "afi": {
-            "default": "ip",
             "description": "Address family",
             "type": "string",
             "enum": ["ip", "ipv4", "ipv6"]
@@ -39895,7 +39996,6 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
         },
@@ -40067,6 +40167,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "instance": {
             "type": "string",
             "description": "PIM-SM instance name"
@@ -40083,7 +40188,6 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
         },
@@ -40277,6 +40381,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "last_member_query_interval": {
             "type": "string",
             "minLength": 1
@@ -40299,7 +40408,6 @@
             "description": "Interface name"
           },
           "upstream": {
-            "default": false,
             "description": "true = upstream (toward source), false = downstream",
             "type": "boolean"
           },
@@ -40317,7 +40425,6 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
         },
@@ -40816,6 +40923,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "preference": {
             "type": "integer",
             "minimum": 0,
@@ -40830,7 +40942,6 @@
             "description": "Validator (RTR cache) IP address or hostname"
           },
           "port": {
-            "default": 8282,
             "description": "RTR port, e.g. 8282 or 323",
             "type": "integer",
             "minimum": 1,
@@ -40855,7 +40966,6 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
         },

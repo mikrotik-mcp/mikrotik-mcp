@@ -35,25 +35,26 @@ No tool-specific parameters.
 
 Create an OSPF instance (`/routing ospf instance add`) — the top-level OSPF process. `version` 2 = OSPFv2 (IPv4 routing), 3 = OSPFv3 (IPv6 routing); each address family needs its own instance. `router_id` may be an IPv4 address, 'main', or the name of a `/routing id`. `redistribute` is a comma-separated list (connected,static,rip,bgp,…). Requires RouterOS v7 with the routing package. After creating an instance, add areas with add_ospf_area and bind interfaces with add_ospf_interface_template. Returns the created instance's full detail.
 
-| Parameter           | Required | Definition                                                                                        |
-| ------------------- | -------- | ------------------------------------------------------------------------------------------------- |
-| `out_filter_select` | No       | `{"type":"string","minLength":1}`                                                                 |
-| `routing_table`     | No       | `{"type":"string","minLength":1}`                                                                 |
-| `name`              | Yes      | Unique instance name `{"type":"string"}`                                                          |
-| `version`           | No       | 2 = OSPFv2, 3 = OSPFv3 `{"default":2,"type":"integer","minimum":2,"maximum":3}`                   |
-| `router_id`         | No       | IPv4 address, 'main', or a /routing id name `{"type":"string"}`                                   |
-| `vrf`               | No       | `{"type":"string"}`                                                                               |
-| `redistribute`      | No       | Comma list, e.g. "connected,static" `{"type":"string"}`                                           |
-| `in_filter_chain`   | No       | Routing filter chain for received routes `{"type":"string"}`                                      |
-| `out_filter_chain`  | No       | Routing filter chain for redistributed routes `{"type":"string"}`                                 |
-| `originate_default` | No       | never, if-installed, or always `{"type":"string","enum":["never","always","if-installed"]}`       |
-| `domain_id`         | No       | OSPF domain ID (MPLS VPN PE-CE OSPF) `{"type":"string"}`                                          |
-| `domain_tag`        | No       | OSPF domain tag (MPLS VPN PE-CE OSPF) `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
-| `use_dn`            | No       | Use/ignore DN bit on OSPF routes (MPLS VPN) `{"type":"boolean"}`                                  |
-| `mpls_te_area`      | No       | Area used for MPLS traffic engineering `{"type":"string"}`                                        |
-| `mpls_te_address`   | No       | Router address advertised for MPLS TE `{"type":"string"}`                                         |
-| `comment`           | No       | `{"type":"string"}`                                                                               |
-| `disabled`          | No       | `{"default":false,"type":"boolean"}`                                                              |
+| Parameter           | Required | Definition                                                                                                                                                           |
+| ------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`         | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `out_filter_select` | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
+| `routing_table`     | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
+| `name`              | Yes      | Unique instance name `{"type":"string","minLength":1}`                                                                                                               |
+| `version`           | No       | 2 = OSPFv2, 3 = OSPFv3 `{"type":"integer","minimum":2,"maximum":3}`                                                                                                  |
+| `router_id`         | No       | IPv4 address, 'main', or a /routing id name `{"type":"string"}`                                                                                                      |
+| `vrf`               | No       | `{"type":"string"}`                                                                                                                                                  |
+| `redistribute`      | No       | Comma list, e.g. "connected,static" `{"type":"string"}`                                                                                                              |
+| `in_filter_chain`   | No       | Routing filter chain for received routes `{"type":"string"}`                                                                                                         |
+| `out_filter_chain`  | No       | Routing filter chain for redistributed routes `{"type":"string"}`                                                                                                    |
+| `originate_default` | No       | never, if-installed, or always `{"type":"string","enum":["never","always","if-installed"]}`                                                                          |
+| `domain_id`         | No       | OSPF domain ID (MPLS VPN PE-CE OSPF) `{"type":"string"}`                                                                                                             |
+| `domain_tag`        | No       | OSPF domain tag (MPLS VPN PE-CE OSPF) `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                    |
+| `use_dn`            | No       | Use/ignore DN bit on OSPF routes (MPLS VPN) `{"type":"boolean"}`                                                                                                     |
+| `mpls_te_area`      | No       | Area used for MPLS traffic engineering `{"type":"string"}`                                                                                                           |
+| `mpls_te_address`   | No       | Router address advertised for MPLS TE `{"type":"string"}`                                                                                                            |
+| `comment`           | No       | `{"type":"string"}`                                                                                                                                                  |
+| `disabled`          | No       | `{"type":"boolean"}`                                                                                                                                                 |
 
 ## update_ospf_instance
 
@@ -106,17 +107,18 @@ No tool-specific parameters.
 
 Create an OSPF area (`/routing ospf area add`) within a named instance — area-id must be in IPv4 dotted notation (backbone = '0.0.0.0'). `type` controls LSA flooding: default (normal), stub (no external LSAs), or nssa (allow external redistribution via NSSA LSAs). `no_summaries=true` makes a totally-stubby or totally-NSSA area by blocking summary LSAs. Requires the instance to already exist (add_ospf_instance). After adding an area, bind interfaces to it with add_ospf_interface_template. Returns a success confirmation.
 
-| Parameter         | Required | Definition                                                                                                                 |
-| ----------------- | -------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `nssa_translator` | No       | `{"type":"string","enum":["candidate","no","yes"]}`                                                                        |
-| `name`            | Yes      | Unique area name `{"type":"string"}`                                                                                       |
-| `area_id`         | Yes      | Area id in IPv4 notation, e.g. "0.0.0.0" for backbone `{"type":"string"}`                                                  |
-| `instance`        | Yes      | OSPF instance name this area belongs to `{"type":"string"}`                                                                |
-| `type`            | No       | `{"type":"string","enum":["default","stub","nssa"]}`                                                                       |
-| `no_summaries`    | No       | Make a totally-stubby/NSSA area (block summary LSAs) `{"type":"boolean"}`                                                  |
-| `default_cost`    | No       | Cost of the default route an ABR injects into a stub/NSSA area `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
-| `comment`         | No       | `{"type":"string"}`                                                                                                        |
-| `disabled`        | No       | `{"default":false,"type":"boolean"}`                                                                                       |
+| Parameter         | Required | Definition                                                                                                                                                           |
+| ----------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`       | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `nssa_translator` | No       | `{"type":"string","enum":["candidate","no","yes"]}`                                                                                                                  |
+| `name`            | Yes      | Unique area name `{"type":"string","minLength":1}`                                                                                                                   |
+| `area_id`         | Yes      | Area id in IPv4 notation, e.g. "0.0.0.0" for backbone `{"type":"string"}`                                                                                            |
+| `instance`        | Yes      | OSPF instance name this area belongs to `{"type":"string"}`                                                                                                          |
+| `type`            | No       | `{"type":"string","enum":["default","stub","nssa"]}`                                                                                                                 |
+| `no_summaries`    | No       | Make a totally-stubby/NSSA area (block summary LSAs) `{"type":"boolean"}`                                                                                            |
+| `default_cost`    | No       | Cost of the default route an ABR injects into a stub/NSSA area `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                           |
+| `comment`         | No       | `{"type":"string"}`                                                                                                                                                  |
+| `disabled`        | No       | `{"type":"boolean"}`                                                                                                                                                 |
 
 ## remove_ospf_area
 
@@ -142,14 +144,15 @@ No tool-specific parameters.
 
 Add an OSPF area summarisation range (`/routing ospf area range add`) to a named area — the ABR will aggregate matching intra-area prefixes into a single Type-3 LSA advertised to other areas. `advertise=false` suppresses the summary entirely (null-routes the aggregate). `cost` overrides the auto-computed metric. Area must already exist (add_ospf_area). `prefix` is the aggregate prefix, e.g. '10.10.0.0/16'. Use list_ospf_area_ranges to verify after creation. Returns a success confirmation.
 
-| Parameter   | Required | Definition                                                                      |
-| ----------- | -------- | ------------------------------------------------------------------------------- |
-| `area`      | Yes      | OSPF area name `{"type":"string"}`                                              |
-| `prefix`    | Yes      | Aggregate prefix, e.g. "10.10.0.0/16" `{"type":"string"}`                       |
-| `advertise` | No       | Advertise the summary (false suppresses it) `{"default":true,"type":"boolean"}` |
-| `cost`      | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                     |
-| `comment`   | No       | `{"type":"string"}`                                                             |
-| `disabled`  | No       | `{"type":"boolean"}`                                                            |
+| Parameter   | Required | Definition                                                                                                                                                           |
+| ----------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from` | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `area`      | Yes      | OSPF area name `{"type":"string"}`                                                                                                                                   |
+| `prefix`    | Yes      | Aggregate prefix, e.g. "10.10.0.0/16" `{"type":"string"}`                                                                                                            |
+| `advertise` | No       | Advertise the summary (false suppresses it) `{"type":"boolean"}`                                                                                                     |
+| `cost`      | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                                          |
+| `comment`   | No       | `{"type":"string"}`                                                                                                                                                  |
+| `disabled`  | No       | `{"type":"boolean"}`                                                                                                                                                 |
 
 ## remove_ospf_area_range
 

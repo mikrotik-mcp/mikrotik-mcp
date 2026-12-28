@@ -3,12 +3,17 @@
   "title": "add_pimsm_instance",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "name": {
       "type": "string",
+      "minLength": 1,
       "description": "Unique instance name"
     },
     "afi": {
-      "default": "ip",
       "description": "Address family",
       "type": "string",
       "enum": ["ip", "ipv4", "ipv6"]
@@ -60,7 +65,6 @@
       "type": "string"
     },
     "disabled": {
-      "default": false,
       "type": "boolean"
     }
   },

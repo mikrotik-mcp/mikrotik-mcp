@@ -3,8 +3,14 @@
   "title": "add_rip_instance",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "name": {
       "type": "string",
+      "minLength": 1,
       "description": "Unique instance name"
     },
     "afi": {
@@ -12,16 +18,46 @@
       "enum": ["ip", "ipv6"]
     },
     "route_timeout": {
-      "type": "string",
-      "minLength": 1
+      "description": "Whole seconds (5..1800) or an equivalent duration such as 1m30s.",
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 1800
+        },
+        {
+          "type": "string",
+          "maxLength": 48
+        }
+      ]
     },
     "route_gc_timeout": {
-      "type": "string",
-      "minLength": 1
+      "description": "Whole seconds (5..1800) or an equivalent duration such as 1m30s.",
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 1800
+        },
+        {
+          "type": "string",
+          "maxLength": 48
+        }
+      ]
     },
     "update_interval": {
-      "type": "string",
-      "minLength": 1
+      "description": "Whole seconds (1..1800) or an equivalent duration such as 1m30s.",
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1800
+        },
+        {
+          "type": "string",
+          "maxLength": 48
+        }
+      ]
     },
     "out_filter_select": {
       "type": "string",
@@ -57,7 +93,6 @@
       "type": "string"
     },
     "disabled": {
-      "default": false,
       "type": "boolean"
     }
   },

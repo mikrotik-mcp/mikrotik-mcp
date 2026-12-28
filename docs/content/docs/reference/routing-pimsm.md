@@ -31,22 +31,23 @@ No tool-specific parameters.
 
 Create a PIM-SM protocol instance (`/routing pimsm instance`). An instance is required before any interface templates or static RPs can be added — it anchors the address family (ipv4/ipv6) and VRF that multicast routing runs in. Once created, bind interfaces with add_pimsm_interface_template and add RPs with add_pimsm_rp. Returns the detail of the newly created instance including its name and settings.
 
-| Parameter                 | Required | Definition                                                                                                         |
-| ------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------ |
-| `name`                    | Yes      | Unique instance name `{"type":"string"}`                                                                           |
-| `afi`                     | No       | Address family `{"default":"ip","type":"string","enum":["ip","ipv4","ipv6"]}`                                      |
-| `vrf`                     | No       | `{"type":"string"}`                                                                                                |
-| `rp_set`                  | No       | Static RP-set name, if used `{"type":"string"}`                                                                    |
-| `ssm_range`               | No       | Source-Specific Multicast group range(s) for this instance `{"type":"string"}`                                     |
-| `rp_hash_mask_length`     | No       | RP hash mask length for group-to-RP mapping `{"type":"integer","minimum":0,"maximum":128}`                         |
-| `rp_static_override`      | No       | Static RP entries override dynamically learned (BSR) RPs `{"type":"boolean"}`                                      |
-| `switch_to_spt`           | No       | Switch from the shared (RP) tree to the shortest-path tree `{"type":"boolean"}`                                    |
-| `switch_to_spt_bytes`     | No       | Traffic threshold in bytes before switching to the SPT `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
-| `switch_to_spt_interval`  | No       | SPT switchover measurement interval, e.g. "1m" `{"type":"string"}`                                                 |
-| `bsm_forward_back`        | No       | Forward bootstrap (BSM) messages back out the receiving interface `{"type":"boolean"}`                             |
-| `crp_advertise_contained` | No       | Candidate-RP advertises only contained group ranges `{"type":"boolean"}`                                           |
-| `comment`                 | No       | `{"type":"string"}`                                                                                                |
-| `disabled`                | No       | `{"default":false,"type":"boolean"}`                                                                               |
+| Parameter                 | Required | Definition                                                                                                                                                           |
+| ------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`               | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `name`                    | Yes      | Unique instance name `{"type":"string","minLength":1}`                                                                                                               |
+| `afi`                     | No       | Address family `{"type":"string","enum":["ip","ipv4","ipv6"]}`                                                                                                       |
+| `vrf`                     | No       | `{"type":"string"}`                                                                                                                                                  |
+| `rp_set`                  | No       | Static RP-set name, if used `{"type":"string"}`                                                                                                                      |
+| `ssm_range`               | No       | Source-Specific Multicast group range(s) for this instance `{"type":"string"}`                                                                                       |
+| `rp_hash_mask_length`     | No       | RP hash mask length for group-to-RP mapping `{"type":"integer","minimum":0,"maximum":128}`                                                                           |
+| `rp_static_override`      | No       | Static RP entries override dynamically learned (BSR) RPs `{"type":"boolean"}`                                                                                        |
+| `switch_to_spt`           | No       | Switch from the shared (RP) tree to the shortest-path tree `{"type":"boolean"}`                                                                                      |
+| `switch_to_spt_bytes`     | No       | Traffic threshold in bytes before switching to the SPT `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                   |
+| `switch_to_spt_interval`  | No       | SPT switchover measurement interval, e.g. "1m" `{"type":"string"}`                                                                                                   |
+| `bsm_forward_back`        | No       | Forward bootstrap (BSM) messages back out the receiving interface `{"type":"boolean"}`                                                                               |
+| `crp_advertise_contained` | No       | Candidate-RP advertises only contained group ranges `{"type":"boolean"}`                                                                                             |
+| `comment`                 | No       | `{"type":"string"}`                                                                                                                                                  |
+| `disabled`                | No       | `{"type":"boolean"}`                                                                                                                                                 |
 
 ## remove_pimsm_instance
 
@@ -113,13 +114,14 @@ No tool-specific parameters.
 
 Register a static Rendezvous Point (RP) for a multicast group range (`/routing pimsm static-rp`). Tells PIM-SM routers which IP address is the root of the shared distribution tree for a given multicast prefix. The group field accepts a multicast prefix e.g. '239.0.0.0/8'; omit to cover the default multicast range. Requires the target instance to exist — use add_pimsm_instance first. To enable PIM on interfaces (not configure an RP) use add_pimsm_interface_template. Returns a success message; use list_pimsm_rps to retrieve the new entry's `.id`.
 
-| Parameter  | Required | Definition                                                    |
-| ---------- | -------- | ------------------------------------------------------------- |
-| `instance` | Yes      | PIM-SM instance name `{"type":"string"}`                      |
-| `address`  | Yes      | RP IP address `{"type":"string"}`                             |
-| `group`    | No       | Multicast group range, e.g. "239.0.0.0/8" `{"type":"string"}` |
-| `comment`  | No       | `{"type":"string"}`                                           |
-| `disabled` | No       | `{"default":false,"type":"boolean"}`                          |
+| Parameter   | Required | Definition                                                                                                                                                           |
+| ----------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from` | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `instance`  | Yes      | PIM-SM instance name `{"type":"string"}`                                                                                                                             |
+| `address`   | Yes      | RP IP address `{"type":"string"}`                                                                                                                                    |
+| `group`     | No       | Multicast group range, e.g. "239.0.0.0/8" `{"type":"string"}`                                                                                                        |
+| `comment`   | No       | `{"type":"string"}`                                                                                                                                                  |
+| `disabled`  | No       | `{"type":"boolean"}`                                                                                                                                                 |
 
 ## remove_pimsm_rp
 

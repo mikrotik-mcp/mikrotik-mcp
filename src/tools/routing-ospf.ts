@@ -2,6 +2,7 @@
 import { isRouterOS6, isRouterOS725OrLater } from "../core/routeros-v6";
 import { originateDefault, unsetProperties } from "../core/schema";
 import { z } from "zod";
+import { addVerifiedRow, addSelectors } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -51,11 +52,12 @@ export const routingOspfTools: ToolModule = [
       "After creating an instance, add areas with add_ospf_area and bind interfaces with add_ospf_interface_template. " +
       "Returns the created instance's full detail.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       out_filter_select: z.string().trim().min(1).optional(),
       routing_table: z.string().trim().min(1).optional(),
 
-      name: z.string().describe("Unique instance name"),
-      version: z.number().int().min(2).max(3).default(2).describe("2 = OSPFv2, 3 = OSPFv3"),
+      name: z.string().trim().min(1).describe("Unique instance name"),
+      version: z.number().int().min(2).max(3).optional().describe("2 = OSPFv2, 3 = OSPFv3"),
       router_id: z.string().optional().describe("IPv4 address, 'main', or a /routing id name"),
       vrf: z.string().optional(),
       redistribute: z.string().optional().describe('Comma list, e.g. "connected,static"'),
@@ -76,15 +78,16 @@ export const routingOspfTools: ToolModule = [
       mpls_te_area: z.string().optional().describe("Area used for MPLS traffic engineering"),
       mpls_te_address: z.string().optional().describe("Router address advertised for MPLS TE"),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Adding OSPF instance: ${a.name}`);
       const legacy = await isRouterOS6(ctx);
-      if (legacy && a.version !== 2) return "Error: RouterOS 6 uses a separate OSPFv3 menu.";
+      if (legacy && a.version !== undefined && a.version !== 2)
+        return "Error: RouterOS 6 uses a separate OSPFv3 menu.";
       const cmd = new Cmd("/routing ospf instance add")
         .set("name", a.name)
-        .opt("version", legacy ? undefined : a.version)
+        .opt("version", legacy ? undefined : (a.version ?? (a.copy_from ? undefined : 2)))
         .opt("out-filter-select", a.out_filter_select)
         .opt("routing-table", a.routing_table)
         .opt("router-id", a.router_id)
@@ -98,8 +101,9 @@ export const routingOspfTools: ToolModule = [
         .opt("mpls-te-area", a.mpls_te_area)
         .opt("mpls-te-address", a.mpls_te_address);
       if (a.use_dn !== undefined) cmd.bool("use-dn", a.use_dn);
-      cmd.opt("comment", a.comment).flag("disabled", a.disabled);
+      cmd.opt("comment", a.comment).bool("disabled", a.disabled);
 
+      if (a.copy_from) return addVerifiedRow("/routing ospf instance", cmd, ctx, a);
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
       if (looksLikeError(result)) return `Failed to add OSPF instance: ${result}`;
@@ -238,9 +242,10 @@ export const routingOspfTools: ToolModule = [
       "After adding an area, bind interfaces to it with add_ospf_interface_template. " +
       "Returns a success confirmation.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       nssa_translator: z.enum(["candidate", "no", "yes"]).optional(),
 
-      name: z.string().describe("Unique area name"),
+      name: z.string().trim().min(1).describe("Unique area name"),
       area_id: z.string().describe('Area id in IPv4 notation, e.g. "0.0.0.0" for backbone'),
       instance: z.string().describe("OSPF instance name this area belongs to"),
       type: z.enum(["default", "stub", "nssa"]).optional(),
@@ -255,7 +260,7 @@ export const routingOspfTools: ToolModule = [
         .optional()
         .describe("Cost of the default route an ABR injects into a stub/NSSA area"),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       if (a.nssa_translator !== undefined && a.type !== "nssa")
@@ -269,8 +274,9 @@ export const routingOspfTools: ToolModule = [
         .opt("nssa-translator", a.nssa_translator)
         .opt("default-cost", a.default_cost);
       cmd.switch("no-summaries", a.no_summaries);
-      cmd.opt("comment", a.comment).flag("disabled", a.disabled);
+      cmd.opt("comment", a.comment).bool("disabled", a.disabled);
 
+      if (a.copy_from) return addVerifiedRow("/routing ospf area", cmd, ctx, a);
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
       if (looksLikeError(result)) return `Failed to add OSPF area: ${result}`;
@@ -331,9 +337,10 @@ export const routingOspfTools: ToolModule = [
       "`prefix` is the aggregate prefix, e.g. '10.10.0.0/16'. " +
       "Use list_ospf_area_ranges to verify after creation. Returns a success confirmation.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       area: z.string().describe("OSPF area name"),
       prefix: z.string().describe('Aggregate prefix, e.g. "10.10.0.0/16"'),
-      advertise: z.boolean().default(true).describe("Advertise the summary (false suppresses it)"),
+      advertise: z.boolean().optional().describe("Advertise the summary (false suppresses it)"),
       cost: z.number().int().min(0).optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
@@ -343,11 +350,12 @@ export const routingOspfTools: ToolModule = [
       const cmd = new Cmd("/routing ospf area range add")
         .set("area", a.area)
         .set((await isRouterOS6(ctx)) ? "range" : "prefix", a.prefix)
-        .bool("advertise", a.advertise)
+        .bool("advertise", a.advertise ?? (a.copy_from ? undefined : true))
         .opt("cost", a.cost)
         .opt("comment", a.comment);
-      if (a.disabled !== undefined) cmd.flag("disabled", a.disabled);
+      if (a.disabled !== undefined) cmd.bool("disabled", a.disabled);
 
+      if (a.copy_from) return addVerifiedRow("/routing ospf area range", cmd, ctx, a);
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
       if (looksLikeError(result)) return `Failed to add OSPF area range: ${result}`;

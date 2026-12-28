@@ -52,8 +52,9 @@ export const routingPimsmTools: ToolModule = [
       "Once created, bind interfaces with add_pimsm_interface_template and add RPs with add_pimsm_rp. " +
       "Returns the detail of the newly created instance including its name and settings.",
     inputSchema: {
-      name: z.string().describe("Unique instance name"),
-      afi: z.enum(["ip", "ipv4", "ipv6"]).default("ip").describe("Address family"),
+      copy_from: addSelectors.copy_from,
+      name: z.string().trim().min(1).describe("Unique instance name"),
+      afi: z.enum(["ip", "ipv4", "ipv6"]).optional().describe("Address family"),
       vrf: z.string().optional(),
       rp_set: z.string().optional().describe("Static RP-set name, if used"),
       ssm_range: z
@@ -94,7 +95,7 @@ export const routingPimsmTools: ToolModule = [
         .optional()
         .describe("Candidate-RP advertises only contained group ranges"),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       if ((a.rp_set !== undefined || a.comment !== undefined) && (await isRouterOS725OrLater(ctx)))
@@ -102,7 +103,7 @@ export const routingPimsmTools: ToolModule = [
       ctx.info(`Adding PIM-SM instance: ${a.name}`);
       const cmd = new Cmd("/routing pimsm instance add")
         .set("name", a.name)
-        .opt("afi", a.afi === "ipv4" ? "ip" : a.afi)
+        .opt("afi", a.afi === "ipv4" ? "ip" : (a.afi ?? (a.copy_from ? undefined : "ip")))
         .opt("vrf", a.vrf)
         .opt("rp-set", a.rp_set)
         .opt("ssm-range", a.ssm_range)
@@ -114,10 +115,10 @@ export const routingPimsmTools: ToolModule = [
         .bool("bsm-forward-back", a.bsm_forward_back)
         .bool("crp-advertise-contained", a.crp_advertise_contained)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
+        .bool("disabled", a.disabled);
 
-      const result = await executeMikrotikCommand(cmd, ctx);
+      if (a.copy_from) return addVerifiedRow("/routing pimsm instance", cmd, ctx, a);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
       if (looksLikeError(result)) return `Failed to add PIM-SM instance: ${result}`;
       const details = await executeMikrotikCommand(
@@ -321,11 +322,12 @@ export const routingPimsmTools: ToolModule = [
       "To enable PIM on interfaces (not configure an RP) use add_pimsm_interface_template. " +
       "Returns a success message; use list_pimsm_rps to retrieve the new entry's `.id`.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       instance: z.string().describe("PIM-SM instance name"),
       address: z.string().describe("RP IP address"),
       group: z.string().optional().describe('Multicast group range, e.g. "239.0.0.0/8"'),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Adding PIM-SM RP ${a.address}`);
@@ -334,10 +336,10 @@ export const routingPimsmTools: ToolModule = [
         .set("address", a.address)
         .opt("group", a.group)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
+        .bool("disabled", a.disabled);
 
-      const result = await executeMikrotikCommand(cmd, ctx);
+      if (a.copy_from) return addVerifiedRow("/routing pimsm static-rp", cmd, ctx, a);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
       if (looksLikeError(result)) return `Failed to add PIM-SM RP: ${result}`;
       return `PIM-SM RP '${a.address}' added successfully.`;

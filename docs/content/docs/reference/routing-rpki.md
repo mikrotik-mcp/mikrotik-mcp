@@ -28,18 +28,19 @@ Lists all RPKI RTR sessions (`/routing rpki print detail`) — each session is a
 
 Adds an RPKI RTR session (`/routing rpki add`) connecting to a validator cache for BGP Route Origin Validation. The `group` name is what BGP route-policy filters match against to mark prefixes valid/invalid/unknown; `address`/`port` identify the RTR cache (port 8282 is the common default, 323 for RTR-over-TLS). Tune `refresh_interval`, `retry_interval`, and `expire_interval` (e.g. "10m", "30s", "2h") to control how frequently VRPs are pulled and when stale data is dropped. For BGP peer configuration use `add_bgp_connection`; to inspect existing sessions use `list_rpki_sessions`. Returns the new session `.id`.
 
-| Parameter          | Required | Definition                                                                                 |
-| ------------------ | -------- | ------------------------------------------------------------------------------------------ |
-| `preference`       | No       | `{"type":"integer","minimum":0,"maximum":4294967295}`                                      |
-| `group`            | Yes      | RPKI group name referenced by BGP route filters `{"type":"string"}`                        |
-| `address`          | Yes      | Validator (RTR cache) IP address or hostname `{"type":"string"}`                           |
-| `port`             | No       | RTR port, e.g. 8282 or 323 `{"default":8282,"type":"integer","minimum":1,"maximum":65535}` |
-| `refresh_interval` | No       | e.g. "10m" `{"type":"string"}`                                                             |
-| `expire_interval`  | No       | e.g. "2h" `{"type":"string"}`                                                              |
-| `retry_interval`   | No       | e.g. "30s" `{"type":"string"}`                                                             |
-| `vrf`              | No       | `{"type":"string"}`                                                                        |
-| `comment`          | No       | `{"type":"string"}`                                                                        |
-| `disabled`         | No       | `{"default":false,"type":"boolean"}`                                                       |
+| Parameter          | Required | Definition                                                                                                                                                           |
+| ------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`        | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `preference`       | No       | `{"type":"integer","minimum":0,"maximum":4294967295}`                                                                                                                |
+| `group`            | Yes      | RPKI group name referenced by BGP route filters `{"type":"string"}`                                                                                                  |
+| `address`          | Yes      | Validator (RTR cache) IP address or hostname `{"type":"string"}`                                                                                                     |
+| `port`             | No       | RTR port, e.g. 8282 or 323 `{"type":"integer","minimum":1,"maximum":65535}`                                                                                          |
+| `refresh_interval` | No       | e.g. "10m" `{"type":"string"}`                                                                                                                                       |
+| `expire_interval`  | No       | e.g. "2h" `{"type":"string"}`                                                                                                                                        |
+| `retry_interval`   | No       | e.g. "30s" `{"type":"string"}`                                                                                                                                       |
+| `vrf`              | No       | `{"type":"string"}`                                                                                                                                                  |
+| `comment`          | No       | `{"type":"string"}`                                                                                                                                                  |
+| `disabled`         | No       | `{"type":"boolean"}`                                                                                                                                                 |
 
 ## update_rpki_session
 

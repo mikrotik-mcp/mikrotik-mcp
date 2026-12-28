@@ -4,6 +4,8 @@ import { isRouterOS6, isRouterOS725OrLater } from "../core/routeros-v6";
 import { originateDefault, unsetProperties } from "../core/schema";
 import { redactSecrets } from "../utils/redact-secrets";
 import { z } from "zod";
+import { exactRouterOSDurationSeconds } from "../core/routeros-time";
+import { addVerifiedRow, addSelectors } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -15,6 +17,31 @@ import {
   quoted,
   quoteValue,
 } from "../core/routeros";
+
+function ripSeconds(value?: string | number) {
+  if (typeof value !== "string") return value;
+  return /^\d+$/.test(value) ? Number(value) : (exactRouterOSDurationSeconds(value) ?? undefined);
+}
+const ripTimer = (min: number) =>
+  z
+    .union([
+      z.int().min(min).max(1800),
+      z
+        .string()
+        .trim()
+        .max(48)
+        .refine((v) => {
+          const n = ripSeconds(v);
+          return n !== undefined && Number.isInteger(n) && n >= min && n <= 1800;
+        }, "Expected a whole number of seconds within the RIP timer range."),
+    ])
+    .optional()
+    .describe(`Whole seconds (${min}..1800) or an equivalent duration such as 1m30s.`);
+const ripTimers = {
+  route_timeout: ripTimer(5),
+  route_gc_timeout: ripTimer(5),
+  update_interval: ripTimer(1),
+};
 
 const UNSUPPORTED =
   "RIP is not available on this device (requires RouterOS v7 with the routing package).";
@@ -55,11 +82,10 @@ export const routingRipTools: ToolModule = [
       "add_bgp_connection. Returns the created instance's detail including its name. Requires RouterOS v7 with " +
       "the routing package.",
     inputSchema: {
-      name: z.string().describe("Unique instance name"),
+      copy_from: addSelectors.copy_from,
+      name: z.string().trim().min(1).describe("Unique instance name"),
       afi: z.enum(["ip", "ipv6"]).optional(),
-      route_timeout: z.string().trim().min(1).optional(),
-      route_gc_timeout: z.string().trim().min(1).optional(),
-      update_interval: z.string().trim().min(1).optional(),
+      ...ripTimers,
       out_filter_select: z.string().trim().min(1).optional(),
       router_id: z.string().optional().describe("IPv4 address, 'main', or a /routing id name"),
       vrf: z.string().optional(),
@@ -69,7 +95,7 @@ export const routingRipTools: ToolModule = [
       out_filter_chain: z.string().optional(),
       originate_default: originateDefault.optional().describe("never, if-installed, or always"),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       if (
@@ -81,9 +107,9 @@ export const routingRipTools: ToolModule = [
       const cmd = new Cmd("/routing rip instance add")
         .set("name", a.name)
         .opt("afi", a.afi)
-        .opt("route-timeout", a.route_timeout)
-        .opt("route-gc-timeout", a.route_gc_timeout)
-        .opt("update-interval", a.update_interval)
+        .opt("route-timeout", ripSeconds(a.route_timeout))
+        .opt("route-gc-timeout", ripSeconds(a.route_gc_timeout))
+        .opt("update-interval", ripSeconds(a.update_interval))
         .opt("out-filter-select", a.out_filter_select)
         .opt("router-id", a.router_id)
         .opt("vrf", a.vrf)
@@ -93,16 +119,18 @@ export const routingRipTools: ToolModule = [
         .opt("out-filter-chain", a.out_filter_chain)
         .opt("originate-default", a.originate_default)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
+        .bool("disabled", a.disabled);
 
-      const result = await executeMikrotikCommand(cmd, ctx);
+      if (a.copy_from) return addVerifiedRow("/routing rip instance", cmd, ctx, a);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
       if (looksLikeError(result)) return `Failed to add RIP instance: ${result}`;
       const details = await executeMikrotikCommand(
         `/routing rip instance print detail where name=${quoted(a.name)}`,
         ctx,
       );
+      if (isEmpty(details) || looksLikeError(details))
+        return "Error: RIP instance creation unconfirmed. Inspect the instance before retrying.";
       return `RIP instance '${a.name}' added successfully:\n\n${details}`;
     },
   }),
@@ -124,9 +152,7 @@ export const routingRipTools: ToolModule = [
       name: z.string().min(1).describe("Existing RIP instance name"),
       new_name: z.string().trim().min(1).optional(),
       afi: z.enum(["ip", "ipv6"]).optional(),
-      route_timeout: z.string().trim().min(1).optional(),
-      route_gc_timeout: z.string().trim().min(1).optional(),
-      update_interval: z.string().trim().min(1).optional(),
+      ...ripTimers,
       out_filter_select: z.string().trim().min(1).optional(),
       router_id: z.string().optional(),
       routing_table: z.string().optional().describe("Routing table to install routes into"),
@@ -148,9 +174,9 @@ export const routingRipTools: ToolModule = [
       const cmd = new Cmd(base)
         .opt("name", a.new_name)
         .opt("afi", a.afi)
-        .opt("route-timeout", a.route_timeout)
-        .opt("route-gc-timeout", a.route_gc_timeout)
-        .opt("update-interval", a.update_interval)
+        .opt("route-timeout", ripSeconds(a.route_timeout))
+        .opt("route-gc-timeout", ripSeconds(a.route_gc_timeout))
+        .opt("update-interval", ripSeconds(a.update_interval))
         .opt("out-filter-select", a.out_filter_select)
         .opt("router-id", a.router_id)
         .opt("vrf", a.vrf)
@@ -246,6 +272,7 @@ export const routingRipTools: ToolModule = [
       "add_rip_static_neighbor instead. Returns the new template's .id. Requires RouterOS v7 with the " +
       "routing package.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       source_addresses: z.string().trim().min(1).optional(),
       use_bfd: z.boolean().optional(),
       cost: z.number().int().min(0).optional(),
@@ -263,7 +290,7 @@ export const routingRipTools: ToolModule = [
       poison_reverse: z.boolean().optional().describe("Advertise back with infinite metric"),
       key_chain: z.string().optional().describe("Key-chain name for authentication"),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Adding RIP interface template for instance ${a.instance}`);
@@ -272,9 +299,8 @@ export const routingRipTools: ToolModule = [
       const legacy = await isRouterOS6(ctx);
       if (legacy && a.instance !== "default")
         return "Error: RouterOS 6 has only the default instance.";
-      const cmd = new Cmd(
-        legacy ? "/routing rip interface add" : "/routing rip interface-template add",
-      )
+      const path = legacy ? "/routing rip interface" : "/routing rip interface-template";
+      const cmd = new Cmd(`${path} add`)
         .opt("instance", legacy ? undefined : a.instance)
         .set(legacy ? "interface" : "interfaces", a.interfaces)
         .opt("source-addresses", a.source_addresses)
@@ -295,12 +321,17 @@ export const routingRipTools: ToolModule = [
           return "Error: These RIP template options require RouterOS 7.";
         cmd.bool("passive", a.mode === "passive" ? true : a.passive);
       } else {
-        cmd.opt("mode", a.mode ?? (a.passive ? "passive" : undefined));
+        if (a.copy_from && a.passive === false) cmd.switch("mode", false);
+        else cmd.opt("mode", a.mode ?? (a.passive ? "passive" : undefined));
       }
       if (a.split_horizon !== undefined) cmd.bool("split-horizon", a.split_horizon);
       if (a.poison_reverse !== undefined) cmd.bool("poison-reverse", a.poison_reverse);
-      cmd.flag("disabled", a.disabled);
+      cmd.bool("disabled", a.disabled);
 
+      if (a.copy_from)
+        return addVerifiedRow(path, cmd, ctx, a).catch(
+          () => "Error: Copy unconfirmed. Check the table before retrying.",
+        );
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
       if (looksLikeError(result))
@@ -371,24 +402,28 @@ export const routingRipTools: ToolModule = [
       "add_rip_interface_template is sufficient. Returns a confirmation message on success. Requires RouterOS v7 " +
       "with the routing package.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       address: z.string().describe("Neighbor IP address"),
       instance: z.string().optional().describe("RIP instance name"),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Adding RIP static neighbor ${a.address}`);
+      if (a.comment !== undefined && (await isRouterOS725OrLater(ctx)))
+        return "Error: RIP static neighbors do not support comments on this version.";
       const legacy = await isRouterOS6(ctx);
       if (legacy && a.instance && a.instance !== "default")
         return "Error: RouterOS 6 has only the default instance.";
-      const cmd = new Cmd(legacy ? "/routing rip neighbor add" : "/routing rip static-neighbor add")
+      const path = legacy ? "/routing rip neighbor" : "/routing rip static-neighbor";
+      const cmd = new Cmd(`${path} add`)
         .set("address", a.address)
         .opt("instance", legacy ? undefined : a.instance)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
+        .bool("disabled", a.disabled);
 
-      const result = await executeMikrotikCommand(cmd, ctx);
+      if (a.copy_from) return addVerifiedRow(path, cmd, ctx, a);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
       if (looksLikeError(result)) return `Failed to add RIP static neighbor: ${result}`;
       return `RIP static neighbor '${a.address}' added successfully.`;

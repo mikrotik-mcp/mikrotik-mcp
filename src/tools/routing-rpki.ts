@@ -1,6 +1,7 @@
 /** RPKI — `/routing rpki` (BGP origin-validation sessions) — RouterOS v7. */
 import { portNumber, unsetProperties } from "../core/schema";
 import { z } from "zod";
+import { addVerifiedRow, addSelectors } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -57,34 +58,36 @@ export const routingRpkiTools: ToolModule = [
       '"2h") to control how frequently VRPs are pulled and when stale data is dropped. For BGP peer configuration ' +
       "use `add_bgp_connection`; to inspect existing sessions use `list_rpki_sessions`. Returns the new session `.id`.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       preference: z.number().int().min(0).max(4294967295).optional(),
 
       group: z.string().describe("RPKI group name referenced by BGP route filters"),
       address: z.string().describe("Validator (RTR cache) IP address or hostname"),
-      port: portNumber().default(8282).describe("RTR port, e.g. 8282 or 323"),
+      port: portNumber().optional().describe("RTR port, e.g. 8282 or 323"),
       refresh_interval: z.string().optional().describe('e.g. "10m"'),
       expire_interval: z.string().optional().describe('e.g. "2h"'),
       retry_interval: z.string().optional().describe('e.g. "30s"'),
       vrf: z.string().optional(),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
-      ctx.info(`Adding RPKI session group=${a.group} -> ${a.address}:${a.port}`);
+      const port = a.port ?? (a.copy_from ? undefined : 8282);
+      ctx.info(`Adding RPKI session group=${a.group} -> ${a.address}:${port ?? "inherited"}`);
       const cmd = new Cmd("/routing rpki add")
         .set("group", a.group)
         .set("address", a.address)
-        .set("port", a.port)
+        .opt("port", port)
         .opt("preference", a.preference)
         .opt("refresh-interval", a.refresh_interval)
         .opt("expire-interval", a.expire_interval)
         .opt("retry-interval", a.retry_interval)
         .opt("vrf", a.vrf)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
+        .bool("disabled", a.disabled);
 
-      const result = await executeMikrotikCommand(cmd, ctx);
+      if (a.copy_from) return addVerifiedRow("/routing rpki", cmd, ctx, a);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
       if (looksLikeError(result)) return `Failed to add RPKI session: ${result}`;
       const t = result.trim();

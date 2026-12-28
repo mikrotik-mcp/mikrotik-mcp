@@ -506,6 +506,75 @@ test.each([
   },
 );
 
+test.each([
+  ["create_mpls_ldp_instance", { lsr_id: "192.0.2.1", transport_addresses: "192.0.2.1" }, "afi"],
+  ["add_mpls_ldp_interface", { interface: "lan" }, "accept-dynamic-neighbors"],
+  ["add_igmp_proxy_interface", { interface: "lan" }, "upstream"],
+  ["add_ospf_instance", { name: "ospf" }, "version"],
+  ["add_ospf_area_range", { area: "lab", prefix: "10.0.0.0/8" }, "advertise"],
+  ["add_pimsm_instance", { name: "pim" }, "afi"],
+  ["add_rpki_session", { address: "192.0.2.1", group: "lab" }, "port"],
+] as const)(
+  "%s preserves inherited defaults and sends explicit disabled=no",
+  async (tool, args, key) => {
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+    expect(await run(tool, { ...args, copy_from: "*A", disabled: false })).toContain("verified *F");
+    expect(command.mock.calls[1]?.[0]).not.toContain(` ${key}=`);
+    expect(command.mock.calls[1]?.[0]).toContain("disabled=no copy-from=*A]");
+  },
+);
+
+test("RIP timers are bounded whole seconds on create and update", async () => {
+  const name = "lab";
+  for (const settings of [
+    { route_timeout: 4 },
+    { route_gc_timeout: "4s" },
+    { update_interval: "1.5s" },
+    { update_interval: 0 },
+    { update_interval: "1801" },
+    { route_timeout: "30m1s" },
+  ])
+    for (const tool of ["add_rip_instance", "update_rip_instance"])
+      await expect(run(tool, { name, ...settings })).rejects.toThrow();
+  expect(
+    await run("add_rip_static_neighbor", { address: "192.0.2.3", comment: "invalid" }),
+  ).toContain("do not support comments");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("");
+  expect(
+    await run("add_rip_instance", {
+      name,
+      update_interval: "35s",
+      route_timeout: "3m",
+      route_gc_timeout: "00:01:20",
+    }),
+  ).toContain("unconfirmed");
+  expect(command.mock.calls[0]?.[0]).toBe(
+    "/routing rip instance add name=lab route-timeout=180 route-gc-timeout=80 update-interval=35",
+  );
+  command.mockResolvedValueOnce("*B").mockResolvedValueOnce("").mockResolvedValueOnce("name=lab");
+  await run("update_rip_instance", {
+    name,
+    update_interval: 1,
+    route_timeout: "1800",
+    route_gc_timeout: "5s",
+  });
+  expect(command.mock.calls[3]?.[0]).toContain(
+    "route-timeout=1800 route-gc-timeout=5 update-interval=1 numbers=*B",
+  );
+});
+
+test("RIP copies can explicitly clear a passive template mode", async () => {
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  await run("add_rip_interface_template", {
+    instance: "lab",
+    interfaces: "ether1",
+    copy_from: "*1",
+    passive: false,
+  });
+  expect(command.mock.calls[1]?.[0]).toContain("!mode copy-from=*1]");
+});
+
 test("dedicated add descriptions and audit bindings use the registered creation inputs", async () => {
   for (const menu of Object.keys(dedicatedAddFields)) {
     const path = `${menu}/add`;
@@ -1038,7 +1107,7 @@ test.each([
   [
     "add_rip_instance",
     { name: "edge", afi: "ipv6", update_interval: "30s" },
-    "afi=ipv6 update-interval=30s",
+    "afi=ipv6 update-interval=30",
   ],
   [
     "manage_bgp_session",

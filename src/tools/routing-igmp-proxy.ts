@@ -3,6 +3,7 @@ import { rowOperation } from "./_row-operation";
 import { unsetProperties } from "../core/schema";
 import { isRouterOS725OrLater } from "../core/routeros-v6";
 import { z } from "zod";
+import { addVerifiedRow, addSelectors } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -112,6 +113,7 @@ export const routingIgmpProxyTools: ToolModule = [
       '"10.0.0.0/8"); `threshold` sets the minimum TTL required to forward. For updating an existing entry ' +
       "use `update_igmp_proxy_interface`; to view current entries use `list_igmp_proxy_interfaces`.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       last_member_query_interval: z.string().trim().min(1).optional(),
       query_interval: z.string().trim().min(1).optional(),
       query_response_interval: z.string().trim().min(1).optional(),
@@ -120,7 +122,7 @@ export const routingIgmpProxyTools: ToolModule = [
       interface: z.string().describe("Interface name"),
       upstream: z
         .boolean()
-        .default(false)
+        .optional()
         .describe("true = upstream (toward source), false = downstream"),
       alternative_subnets: z
         .string()
@@ -128,13 +130,13 @@ export const routingIgmpProxyTools: ToolModule = [
         .describe('Comma list of source subnets, e.g. "10.0.0.0/8"'),
       threshold: z.number().int().min(0).optional().describe("Minimum TTL to forward"),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Adding IGMP proxy interface ${a.interface}`);
       const cmd = new Cmd("/routing igmp-proxy interface add")
         .set("interface", a.interface)
-        .bool("upstream", a.upstream)
+        .bool("upstream", a.upstream ?? (a.copy_from ? undefined : false))
         .opt("alternative-subnets", a.alternative_subnets)
         .opt("last-member-query-interval", a.last_member_query_interval)
         .opt("query-interval", a.query_interval)
@@ -142,10 +144,10 @@ export const routingIgmpProxyTools: ToolModule = [
         .opt("robustness", a.robustness)
         .opt("threshold", a.threshold)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
+        .bool("disabled", a.disabled);
 
-      const result = await executeMikrotikCommand(cmd, ctx);
+      if (a.copy_from) return addVerifiedRow("/routing igmp-proxy interface", cmd, ctx, a);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
       if (looksLikeError(result)) return `Failed to add IGMP proxy interface: ${result}`;
       return `IGMP proxy interface '${a.interface}' added successfully.`;

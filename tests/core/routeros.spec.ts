@@ -63,6 +63,8 @@ describe("indicatesFailure", () => {
 test.each([
   "missing values (5) (/task/add; line 1)",
   "missing values (5)",
+  "Script Error: missing value(s) of argument(s) eap-methods identity (/interface/dot1x/client/add; line 1)",
+  "value of update-interval contains invalid trailing characters (/routing/rip/instance/add (update-interval); line 1)",
   "no such item (4) (/interface/lte/cell-monitor; line 1)",
   "value of thread-count out of range (1..4294967295) (/disk/test (thread-count); line 1)",
   "value of save-interval is out of range (00:00:10 .. 01:00:00) (/task/add (save-interval); line 1)",

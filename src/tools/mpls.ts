@@ -141,6 +141,7 @@ export const mplsTools: ToolModule = [
     description:
       "Creates an MPLS LDP instance (`/mpls ldp add`) on RouterOS v7 with LSR ID and transport addresses.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       tcp_md5_key: ldpKey.optional(),
       distribute_for_default: z.boolean().optional(),
       loop_detect: z.boolean().optional(),
@@ -150,12 +151,12 @@ export const mplsTools: ToolModule = [
 
       lsr_id: z.string().describe("LDP Router ID (typically loopback IPv4)"),
       transport_addresses: z.string().describe("Transport IP address(es), e.g. loopback IP"),
-      af: LdpFamilies.default("ip").describe("LDP address families (afi)"),
+      af: LdpFamilies.optional().describe("LDP address families (afi)"),
       vrf: z.string().optional(),
       preferred_afi: z.enum(["ip", "ipv6"]).optional(),
       preferred_path: z.enum(["ip", "ipv6"]).optional().describe("Alias for preferred_afi"),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       if (a.preferred_path && a.preferred_afi)
@@ -166,7 +167,7 @@ export const mplsTools: ToolModule = [
       const cmd = new Cmd("/mpls ldp add")
         .set("lsr-id", a.lsr_id)
         .set("transport-addresses", a.transport_addresses)
-        .set("afi", a.af)
+        .opt("afi", a.af ?? (a.copy_from ? undefined : "ip"))
         .opt("vrf", a.vrf)
         .opt("preferred-afi", a.preferred_afi ?? a.preferred_path)
         .opt("tcp-md5-key", a.tcp_md5_key)
@@ -176,9 +177,12 @@ export const mplsTools: ToolModule = [
         .opt("hop-limit", a.hop_limit)
         .opt("path-vector-limit", a.path_vector_limit)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
-      const result = await executeMikrotikCommand(cmd, ctx).catch((err: unknown) => {
+        .bool("disabled", a.disabled);
+      if (a.copy_from)
+        return addVerifiedRow("/mpls ldp", cmd, ctx, a).catch(
+          () => "Error: Copy unconfirmed. Check the table before retrying.",
+        );
+      const result = await executeMikrotikCommand(cmd.build(), ctx).catch((err: unknown) => {
         if (a.tcp_md5_key !== undefined) return;
         throw err;
       });
@@ -202,29 +206,33 @@ export const mplsTools: ToolModule = [
     annotations: WRITE,
     description: "Adds an interface to LDP discovery (`/mpls ldp interface add`).",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       transport_addresses: z.string().trim().min(1).optional(),
       afi: LdpFamilies.optional(),
 
       interface: z.string().describe("Interface name"),
-      accept_dynamic_neighbors: z.boolean().default(true),
+      accept_dynamic_neighbors: z.boolean().optional(),
       hello_interval: z.string().optional(),
       hold_time: z.string().optional(),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Adding MPLS LDP interface: interface=${a.interface}`);
       const cmd = new Cmd("/mpls ldp interface add")
         .set("interface", a.interface)
-        .bool("accept-dynamic-neighbors", a.accept_dynamic_neighbors)
+        .bool(
+          "accept-dynamic-neighbors",
+          a.accept_dynamic_neighbors ?? (a.copy_from ? undefined : true),
+        )
         .opt("hello-interval", a.hello_interval)
         .opt("hold-time", a.hold_time)
         .opt("transport-addresses", a.transport_addresses)
         .opt("afi", a.afi)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
+        .bool("disabled", a.disabled);
+      if (a.copy_from) return addVerifiedRow("/mpls ldp interface", cmd, ctx, a);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to add MPLS LDP interface: ${result}`;
       const details = await executeMikrotikCommand("/mpls ldp interface print detail", ctx);
       return `MPLS LDP interface added successfully:\n\n${details}`;

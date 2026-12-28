@@ -3,6 +3,11 @@
   "title": "create_mpls_ldp_instance",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "tcp_md5_key": {
       "type": "string",
       "minLength": 1,
@@ -37,7 +42,6 @@
       "description": "Transport IP address(es), e.g. loopback IP"
     },
     "af": {
-      "default": "ip",
       "description": "LDP address families (afi)",
       "type": "string",
       "enum": ["ip", "ipv6", "ip,ipv6", "ipv6,ip"]
@@ -58,7 +62,6 @@
       "type": "string"
     },
     "disabled": {
-      "default": false,
       "type": "boolean"
     }
   },

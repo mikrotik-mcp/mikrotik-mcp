@@ -1,6 +1,7 @@
 /** IS-IS routing and Routing Engine Stats — `/routing isis` & `/routing stats`. */
 import { cliOptions } from "./_cli-options";
 import { z } from "zod";
+import { addVerifiedRow, addSelectors } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -100,6 +101,7 @@ export const routingIsisTools: ToolModule = [
       "Creates a RouterOS v7 IS-IS routing instance (`/routing isis instance add`) with `system_id` " +
       "and `areas` (NET/area IDs).",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       ...instanceOptions.schema,
       name: z.string(),
       system_id: z.string().describe("6-byte IS-IS system ID, e.g. '1921.6800.1001'"),
@@ -111,7 +113,7 @@ export const routingIsisTools: ToolModule = [
         .describe("Unsupported on instances. Set levels on add_isis_interface_template."),
       vrf: z.string().optional(),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       if (a.l1_l2_type)
@@ -124,9 +126,10 @@ export const routingIsisTools: ToolModule = [
         .opt("afi", a.af)
         .opt("vrf", a.vrf)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled);
-      const cmd = instanceOptions.append(builder, a).build();
-      const result = await executeMikrotikCommand(cmd, ctx);
+        .bool("disabled", a.disabled);
+      const cmd = instanceOptions.append(builder, a);
+      if (a.copy_from) return addVerifiedRow("/routing isis instance", cmd, ctx, a);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to create IS-IS instance: ${result}`;
       const details = await executeMikrotikCommand(
         `/routing isis instance print detail where name=${quoted(a.name)}`,

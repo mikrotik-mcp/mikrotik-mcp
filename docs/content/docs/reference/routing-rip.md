@@ -31,23 +31,24 @@ No tool-specific parameters.
 
 Create a RIP process instance (`/routing rip instance add`) — the top-level RIPv2 process object that governs route redistribution and filter chains. Required before attaching interfaces with add_rip_interface_template. `redistribute` is a comma-separated list (e.g. "connected,static,ospf,bgp"); `originate_default` accepts never, if-installed, or always; `afi` selects IPv4 or IPv6. Filter chains reference /routing filter. For OSPF use the OSPF tools; for BGP use add_bgp_connection. Returns the created instance's detail including its name. Requires RouterOS v7 with the routing package.
 
-| Parameter           | Required | Definition                                                                                  |
-| ------------------- | -------- | ------------------------------------------------------------------------------------------- |
-| `name`              | Yes      | Unique instance name `{"type":"string"}`                                                    |
-| `afi`               | No       | `{"type":"string","enum":["ip","ipv6"]}`                                                    |
-| `route_timeout`     | No       | `{"type":"string","minLength":1}`                                                           |
-| `route_gc_timeout`  | No       | `{"type":"string","minLength":1}`                                                           |
-| `update_interval`   | No       | `{"type":"string","minLength":1}`                                                           |
-| `out_filter_select` | No       | `{"type":"string","minLength":1}`                                                           |
-| `router_id`         | No       | IPv4 address, 'main', or a /routing id name `{"type":"string"}`                             |
-| `vrf`               | No       | `{"type":"string"}`                                                                         |
-| `routing_table`     | No       | Routing table to install routes into `{"type":"string"}`                                    |
-| `redistribute`      | No       | Comma list, e.g. "connected,static" `{"type":"string"}`                                     |
-| `in_filter_chain`   | No       | `{"type":"string"}`                                                                         |
-| `out_filter_chain`  | No       | `{"type":"string"}`                                                                         |
-| `originate_default` | No       | never, if-installed, or always `{"type":"string","enum":["never","always","if-installed"]}` |
-| `comment`           | No       | `{"type":"string"}`                                                                         |
-| `disabled`          | No       | `{"default":false,"type":"boolean"}`                                                        |
+| Parameter           | Required | Definition                                                                                                                                                           |
+| ------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`         | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `name`              | Yes      | Unique instance name `{"type":"string","minLength":1}`                                                                                                               |
+| `afi`               | No       | `{"type":"string","enum":["ip","ipv6"]}`                                                                                                                             |
+| `route_timeout`     | No       | Whole seconds (5..1800) or an equivalent duration such as 1m30s. `{"anyOf":[{"type":"integer","minimum":5,"maximum":1800},{"type":"string","maxLength":48}]}`        |
+| `route_gc_timeout`  | No       | Whole seconds (5..1800) or an equivalent duration such as 1m30s. `{"anyOf":[{"type":"integer","minimum":5,"maximum":1800},{"type":"string","maxLength":48}]}`        |
+| `update_interval`   | No       | Whole seconds (1..1800) or an equivalent duration such as 1m30s. `{"anyOf":[{"type":"integer","minimum":1,"maximum":1800},{"type":"string","maxLength":48}]}`        |
+| `out_filter_select` | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
+| `router_id`         | No       | IPv4 address, 'main', or a /routing id name `{"type":"string"}`                                                                                                      |
+| `vrf`               | No       | `{"type":"string"}`                                                                                                                                                  |
+| `routing_table`     | No       | Routing table to install routes into `{"type":"string"}`                                                                                                             |
+| `redistribute`      | No       | Comma list, e.g. "connected,static" `{"type":"string"}`                                                                                                              |
+| `in_filter_chain`   | No       | `{"type":"string"}`                                                                                                                                                  |
+| `out_filter_chain`  | No       | `{"type":"string"}`                                                                                                                                                  |
+| `originate_default` | No       | never, if-installed, or always `{"type":"string","enum":["never","always","if-installed"]}`                                                                          |
+| `comment`           | No       | `{"type":"string"}`                                                                                                                                                  |
+| `disabled`          | No       | `{"type":"boolean"}`                                                                                                                                                 |
 
 ## update_rip_instance
 
@@ -62,9 +63,9 @@ Modify an existing RIP process instance (`/routing rip instance set`) identified
 | `name`              | Yes      | Existing RIP instance name `{"type":"string","minLength":1}`                                                                                                                                                                                                 |
 | `new_name`          | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
 | `afi`               | No       | `{"type":"string","enum":["ip","ipv6"]}`                                                                                                                                                                                                                     |
-| `route_timeout`     | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
-| `route_gc_timeout`  | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
-| `update_interval`   | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `route_timeout`     | No       | Whole seconds (5..1800) or an equivalent duration such as 1m30s. `{"anyOf":[{"type":"integer","minimum":5,"maximum":1800},{"type":"string","maxLength":48}]}`                                                                                                |
+| `route_gc_timeout`  | No       | Whole seconds (5..1800) or an equivalent duration such as 1m30s. `{"anyOf":[{"type":"integer","minimum":5,"maximum":1800},{"type":"string","maxLength":48}]}`                                                                                                |
+| `update_interval`   | No       | Whole seconds (1..1800) or an equivalent duration such as 1m30s. `{"anyOf":[{"type":"integer","minimum":1,"maximum":1800},{"type":"string","maxLength":48}]}`                                                                                                |
 | `out_filter_select` | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
 | `router_id`         | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `routing_table`     | No       | Routing table to install routes into `{"type":"string"}`                                                                                                                                                                                                     |
@@ -99,21 +100,22 @@ No tool-specific parameters.
 
 Bind interfaces to a RIP instance (`/routing rip interface-template add`) so they participate in RIP route advertisement. The `instance` must already exist — create it first with add_rip_instance. `passive=true` suppresses outbound RIP updates while still receiving; `key_chain` names a /routing key-chain for MD5 authentication. For static unicast neighbors on non-broadcast links use add_rip_static_neighbor instead. Returns the new template's .id. Requires RouterOS v7 with the routing package.
 
-| Parameter          | Required | Definition                                                                                         |
-| ------------------ | -------- | -------------------------------------------------------------------------------------------------- |
-| `source_addresses` | No       | `{"type":"string","minLength":1}`                                                                  |
-| `use_bfd`          | No       | `{"type":"boolean"}`                                                                               |
-| `cost`             | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                        |
-| `password`         | No       | Plain-text RIP authentication. The password travels unencrypted. `{"type":"string","minLength":1}` |
-| `instance`         | Yes      | RIP instance name `{"type":"string"}`                                                              |
-| `interfaces`       | Yes      | Interface or interface-list name `{"type":"string"}`                                               |
-| `mode`             | No       | `{"type":"string","enum":["passive","strict"]}`                                                    |
-| `passive`          | No       | `{"type":"boolean"}`                                                                               |
-| `split_horizon`    | No       | Enable split-horizon loop prevention `{"type":"boolean"}`                                          |
-| `poison_reverse`   | No       | Advertise back with infinite metric `{"type":"boolean"}`                                           |
-| `key_chain`        | No       | Key-chain name for authentication `{"type":"string"}`                                              |
-| `comment`          | No       | `{"type":"string"}`                                                                                |
-| `disabled`         | No       | `{"default":false,"type":"boolean"}`                                                               |
+| Parameter          | Required | Definition                                                                                                                                                           |
+| ------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`        | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `source_addresses` | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
+| `use_bfd`          | No       | `{"type":"boolean"}`                                                                                                                                                 |
+| `cost`             | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                                          |
+| `password`         | No       | Plain-text RIP authentication. The password travels unencrypted. `{"type":"string","minLength":1}`                                                                   |
+| `instance`         | Yes      | RIP instance name `{"type":"string"}`                                                                                                                                |
+| `interfaces`       | Yes      | Interface or interface-list name `{"type":"string"}`                                                                                                                 |
+| `mode`             | No       | `{"type":"string","enum":["passive","strict"]}`                                                                                                                      |
+| `passive`          | No       | `{"type":"boolean"}`                                                                                                                                                 |
+| `split_horizon`    | No       | Enable split-horizon loop prevention `{"type":"boolean"}`                                                                                                            |
+| `poison_reverse`   | No       | Advertise back with infinite metric `{"type":"boolean"}`                                                                                                             |
+| `key_chain`        | No       | Key-chain name for authentication `{"type":"string"}`                                                                                                                |
+| `comment`          | No       | `{"type":"string"}`                                                                                                                                                  |
+| `disabled`         | No       | `{"type":"boolean"}`                                                                                                                                                 |
 
 ## remove_rip_interface_template
 
@@ -139,12 +141,13 @@ No tool-specific parameters.
 
 Add a static RIP neighbor entry (`/routing rip static-neighbor add`) to unicast RIP updates to a specific IPv4 address on non-broadcast or point-to-point links. Optionally scope to a specific RIP instance by name (obtain from list_rip_instances). For multicast-reachable peers, binding an interface with add_rip_interface_template is sufficient. Returns a confirmation message on success. Requires RouterOS v7 with the routing package.
 
-| Parameter  | Required | Definition                              |
-| ---------- | -------- | --------------------------------------- |
-| `address`  | Yes      | Neighbor IP address `{"type":"string"}` |
-| `instance` | No       | RIP instance name `{"type":"string"}`   |
-| `comment`  | No       | `{"type":"string"}`                     |
-| `disabled` | No       | `{"default":false,"type":"boolean"}`    |
+| Parameter   | Required | Definition                                                                                                                                                           |
+| ----------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from` | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `address`   | Yes      | Neighbor IP address `{"type":"string"}`                                                                                                                              |
+| `instance`  | No       | RIP instance name `{"type":"string"}`                                                                                                                                |
+| `comment`   | No       | `{"type":"string"}`                                                                                                                                                  |
+| `disabled`  | No       | `{"type":"boolean"}`                                                                                                                                                 |
 
 ## remove_rip_static_neighbor
 

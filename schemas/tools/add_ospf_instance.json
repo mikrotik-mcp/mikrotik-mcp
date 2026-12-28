@@ -3,6 +3,11 @@
   "title": "add_ospf_instance",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "out_filter_select": {
       "type": "string",
       "minLength": 1
@@ -13,10 +18,10 @@
     },
     "name": {
       "type": "string",
+      "minLength": 1,
       "description": "Unique instance name"
     },
     "version": {
-      "default": 2,
       "description": "2 = OSPFv2, 3 = OSPFv3",
       "type": "integer",
       "minimum": 2,
@@ -72,7 +77,6 @@
       "type": "string"
     },
     "disabled": {
-      "default": false,
       "type": "boolean"
     }
   },
