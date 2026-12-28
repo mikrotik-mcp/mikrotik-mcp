@@ -653,6 +653,22 @@ export const moveMenus = [
   "/routing/pimsm/interface-template",
   "/routing/rule",
 ] as const;
+export const gpsMonitorFields = [
+  "date-and-time",
+  "latitude",
+  "longitude",
+  "altitude",
+  "speed",
+  "destination-bearing",
+  "true-bearing",
+  "magnetic-bearing",
+  "valid",
+  "satellites",
+  "fix-quality",
+  "horizontal-dilution",
+  "data-age",
+] as const;
+
 export const monitorMenus = [
   "/interface/ethernet/switch/l3hw-settings/advanced",
   "/interface/pwr-line",

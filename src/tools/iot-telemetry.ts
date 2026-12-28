@@ -1,5 +1,7 @@
 /** IoT, LoRa, GPS & UPS — `/iot`, `/lora`, `/system gps`, `/system ups`. */
 import { addSelectors, addVerifiedRow } from "./_create-rule";
+import { inspectArguments } from "./_checked-write";
+import { gpsMonitorFields, settingsQueryFields } from "../core/routeros-menus";
 import {
   DANGEROUS,
   DESTRUCTIVE,
@@ -18,6 +20,32 @@ import { Cmd, commandUnsupported, isEmpty, looksLikeError, quoted } from "../cor
 
 const defaultSections = ["bluetooth", "gpio_digital", "gpio_analog", "modbus"] as const;
 const iotSection = z.enum([...defaultSections, "mqtt"]);
+
+const gpsChannel = z.number().int().min(0).max(4294967295);
+const gpsCommand = z.enum([
+  "AT^WPDST=1",
+  "AT^WPDGP",
+  "AT+QGPS=1",
+  "AT+QGPSEND",
+  'AT+QGPSCFG="priority",0',
+  'AT+QGPSCFG="priority",1',
+  'AT+QGPSCFG="gnssconfig",1',
+  'AT+QGPSCFG="gnssconfig",2',
+  'AT+QGPSCFG="gnssconfig",3',
+  'AT+QGPSCFG="gnssconfig",4',
+  'AT+QGPSCFG="gnssconfig",5',
+]);
+
+// Project on the device. Plain print can wrap saved modem commands onto unlabelled lines.
+const gpsSettings = new Cmd(":local gps [/system gps print as-value];")
+  .raw(
+    `:foreach k in={${settingsQueryFields["/system/gps"].split(",").map(quoted).join(";")}} do={`,
+  )
+  .raw(
+    ':local v ($gps->$k); :if ([:typeof $v]="bool") do={ :if ($v) do={ :set v "yes" } else={ :set v "no" } };',
+  )
+  .raw(':if ([:typeof $v]!="nil" && [:typeof $v]!="nothing") do={ :put ($k . ": " . $v) } }')
+  .build();
 
 export const iotTelemetryTools: ToolModule = [
   // ── IoT (MQTT, Bluetooth, GPIO, Modbus) — `/iot` ─────────────────────────
@@ -255,11 +283,60 @@ export const iotTelemetryTools: ToolModule = [
     annotations: READ,
     description:
       "Reads GPS configuration (`/system gps print`) and live fix (`/system gps monitor once`) — " +
-      "latitude, longitude, altitude, speed, satellites, and validity.",
-    async handler(_a, ctx) {
-      ctx.info("Getting /system gps settings and live fix");
-      const settings = await executeMikrotikCommand("/system gps print", ctx);
-      const fix = await executeMikrotikCommand("/system gps monitor once", ctx);
+      "latitude, longitude, altitude, speed, satellites, and validity. Saved modem initialization commands are omitted.",
+    inputSchema: {
+      view: z
+        .enum(["settings", "monitor"])
+        .optional()
+        .describe(
+          "Select only settings or a single live sample. Omit for both. Monitor options imply monitor only.",
+        ),
+      proplist: z
+        .array(z.enum(gpsMonitorFields))
+        .min(1)
+        .max(gpsMonitorFields.length)
+        .optional()
+        .describe(
+          "Only these live fields. Use valid and satellites to omit location. Missing measurements are omitted.",
+        ),
+      as_value: z
+        .boolean()
+        .optional()
+        .describe(
+          "Return the one-shot monitor sample as JSON on RouterOS with :serialize support.",
+        ),
+    },
+    async handler(a, ctx) {
+      if (a.view === "settings" && (a.proplist || a.as_value))
+        return "Error: Monitor options require a live sample.";
+      const monitor = a.view === "monitor" || !!a.proplist || a.as_value;
+      const settings = monitor ? "" : await executeMikrotikCommand(gpsSettings, ctx);
+      if (a.view === "settings") return settings;
+      const sample = new Cmd("/system gps monitor once")
+        .raw(a.as_value ? "as-value" : undefined)
+        .opt("proplist", a.proplist && [...new Set(a.proplist)].join(","))
+        .build();
+      if (a.as_value) {
+        const raw = await executeMikrotikCommand(
+          new Cmd(
+            `:put [:serialize to=json options=json.no-string-conversion value=[${sample}]]`,
+          ).build(),
+          ctx,
+        );
+        try {
+          const values: unknown = JSON.parse(raw);
+          if (Array.isArray(values) && !values.length) return "{}";
+          const row = z.record(z.string(), z.unknown()).parse(values);
+          const fields: readonly string[] = a.proplist ?? gpsMonitorFields;
+          return JSON.stringify(
+            Object.fromEntries(fields.filter((k) => Object.hasOwn(row, k)).map((k) => [k, row[k]])),
+          );
+        } catch {
+          return "Error: Cannot read GPS monitor JSON. Check GPS package and RouterOS serialization support.";
+        }
+      }
+      const fix = await executeMikrotikCommand(sample, ctx);
+      if (monitor) return isEmpty(fix) ? "(no measurements)" : fix;
       return `GPS SETTINGS:\n\n${isEmpty(settings) ? "(none)" : settings}\n\nGPS FIX:\n\n${isEmpty(fix) ? "(no fix)" : fix}`;
     },
   }),
@@ -269,18 +346,39 @@ export const iotTelemetryTools: ToolModule = [
     title: "Update System GPS Settings",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Configures `/system gps set` — enable/disable, port, channel, coordinate-format, set-system-time.",
+      "Configure /system gps set, including GPS antenna selection on supported boards and ordered Huawei or BG77 startup commands. These run on GPS initialization. BG77 GNSS priority may interrupt cellular connectivity. Check the modem model before applying.",
     inputSchema: {
-      init_channel: z.number().int().min(0).optional(),
+      init_channel: gpsChannel
+        .optional()
+        .describe(
+          "GPS command channel. 4294967295 clears the explicit selection on RouterOS 7.26rc4.",
+        ),
+      init_string: z
+        .union([gpsCommand, z.literal("AT^WPDST=1,AT^WPDGP"), z.literal(""), z.array(gpsCommand)])
+        .optional()
+        .describe(
+          "A documented GPS command or an ordered list. Keep a comma inside a BG77 command. Empty list or empty string clears the list. BG77 gnssconfig takes effect after a modem reboot.",
+        ),
+      gps_antenna_select: z
+        .enum(["internal", "external"])
+        .optional()
+        .describe("Requires a board with switchable GPS antennas (rb-gps)."),
 
       enabled: z.boolean().optional(),
       port: z.string().optional(),
-      channel: z.number().int().min(0).optional(),
+      channel: gpsChannel.optional(),
       coordinate_format: z.enum(["dd", "dms", "ddmm"]).optional(),
       set_system_time: z.boolean().optional(),
     },
     async handler(a, ctx) {
       ctx.info("Updating /system gps");
+      if (a.gps_antenna_select) {
+        const supported = await inspectArguments("/system/gps/set", ctx, true).catch(
+          () => undefined,
+        );
+        if (!supported?.has("gps-antenna-select"))
+          return "Error: Cannot confirm switchable GPS antenna support. No settings changed.";
+      }
       const cmd = new Cmd("/system gps set")
         .bool("enabled", a.enabled)
         .opt("port", a.port)
@@ -288,11 +386,35 @@ export const iotTelemetryTools: ToolModule = [
         .opt("init-channel", a.init_channel)
         .opt("coordinate-format", a.coordinate_format)
         .bool("set-system-time", a.set_system_time)
-        .build();
-      if (cmd === "/system gps set") return "No updates specified.";
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to update GPS settings: ${result}`;
-      const details = await executeMikrotikCommand("/system gps print", ctx);
+        .opt("gps-antenna-select", a.gps_antenna_select);
+      const init = a.init_string;
+      const commands = typeof init === "string" ? init.split(/,(?=AT)/).filter(Boolean) : init;
+      // RouterOS parses this string a second time as a list, including commas inside AT arguments.
+      if (commands) cmd.set("init-string", commands.map(quoted).join(","));
+      const write = cmd.build();
+      if (write === "/system gps set") return "No updates specified.";
+      const result = await executeMikrotikCommand(write, ctx);
+      if (looksLikeError(result))
+        return commands
+          ? "Error: Failed to update GPS settings."
+          : `Failed to update GPS settings: ${result}`;
+      if (commands) {
+        const check = new Cmd(":local seq [/system gps get init-string];")
+          .raw(
+            `:put (([:typeof $seq]="array") && ([:len $seq]=${commands.length}) && ([:tostr $seq]=${quoted(commands.join(";"))}))`,
+          )
+          .build();
+        if ((await executeMikrotikCommand(check, ctx).catch(() => "")).trim() !== "true")
+          return "Error: GPS settings may have changed. Cannot verify the saved initialization sequence.";
+      }
+      if (
+        a.gps_antenna_select &&
+        (
+          await executeMikrotikCommand("/system gps get gps-antenna-select", ctx).catch(() => "")
+        ).trim() !== a.gps_antenna_select
+      )
+        return "Error: GPS settings may have changed. Cannot verify the selected antenna.";
+      const details = await executeMikrotikCommand(gpsSettings, ctx);
       return `GPS settings updated successfully:\n\n${details}`;
     },
   }),

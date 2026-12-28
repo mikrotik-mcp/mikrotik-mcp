@@ -169,6 +169,7 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/routing/filter/test-as-path-regexp": "regexp as-path",
   "/routing/filter/filter-wizard": wizardFields,
   "/special-login/remove": "numbers",
+  "/system/gps/monitor": "once proplist as-value",
   "/system/script/set": "numbers comment dont-require-permissions name policy source",
   "/system/scheduler/set":
     "numbers comment days disabled interval name on-event policy start-date start-time",

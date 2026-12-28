@@ -62846,11 +62846,45 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Reads GPS configuration (`/system gps print`) and live fix (`/system gps monitor once`) — latitude, longitude, altitude, speed, satellites, and validity.",
+      "description": "Reads GPS configuration (`/system gps print`) and live fix (`/system gps monitor once`) — latitude, longitude, altitude, speed, satellites, and validity. Saved modem initialization commands are omitted.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
-        "properties": {}
+        "properties": {
+          "view": {
+            "description": "Select only settings or a single live sample. Omit for both. Monitor options imply monitor only.",
+            "type": "string",
+            "enum": ["settings", "monitor"]
+          },
+          "proplist": {
+            "description": "Only these live fields. Use valid and satellites to omit location. Missing measurements are omitted.",
+            "minItems": 1,
+            "maxItems": 13,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "date-and-time",
+                "latitude",
+                "longitude",
+                "altitude",
+                "speed",
+                "destination-bearing",
+                "true-bearing",
+                "magnetic-bearing",
+                "valid",
+                "satellites",
+                "fix-quality",
+                "horizontal-dilution",
+                "data-age"
+              ]
+            }
+          },
+          "as_value": {
+            "description": "Return the one-shot monitor sample as JSON on RouterOS with :serialize support.",
+            "type": "boolean"
+          }
+        }
       }
     },
     {
@@ -62862,15 +62896,69 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Configures `/system gps set` — enable/disable, port, channel, coordinate-format, set-system-time.",
+      "description": "Configure /system gps set, including GPS antenna selection on supported boards and ordered Huawei or BG77 startup commands. These run on GPS initialization. BG77 GNSS priority may interrupt cellular connectivity. Check the modem model before applying.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "init_channel": {
+            "description": "GPS command channel. 4294967295 clears the explicit selection on RouterOS 7.26rc4.",
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 4294967295
+          },
+          "init_string": {
+            "description": "A documented GPS command or an ordered list. Keep a comma inside a BG77 command. Empty list or empty string clears the list. BG77 gnssconfig takes effect after a modem reboot.",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "AT^WPDST=1",
+                  "AT^WPDGP",
+                  "AT+QGPS=1",
+                  "AT+QGPSEND",
+                  "AT+QGPSCFG=\"priority\",0",
+                  "AT+QGPSCFG=\"priority\",1",
+                  "AT+QGPSCFG=\"gnssconfig\",1",
+                  "AT+QGPSCFG=\"gnssconfig\",2",
+                  "AT+QGPSCFG=\"gnssconfig\",3",
+                  "AT+QGPSCFG=\"gnssconfig\",4",
+                  "AT+QGPSCFG=\"gnssconfig\",5"
+                ]
+              },
+              {
+                "type": "string",
+                "const": "AT^WPDST=1,AT^WPDGP"
+              },
+              {
+                "type": "string",
+                "const": ""
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "AT^WPDST=1",
+                    "AT^WPDGP",
+                    "AT+QGPS=1",
+                    "AT+QGPSEND",
+                    "AT+QGPSCFG=\"priority\",0",
+                    "AT+QGPSCFG=\"priority\",1",
+                    "AT+QGPSCFG=\"gnssconfig\",1",
+                    "AT+QGPSCFG=\"gnssconfig\",2",
+                    "AT+QGPSCFG=\"gnssconfig\",3",
+                    "AT+QGPSCFG=\"gnssconfig\",4",
+                    "AT+QGPSCFG=\"gnssconfig\",5"
+                  ]
+                }
+              }
+            ]
+          },
+          "gps_antenna_select": {
+            "description": "Requires a board with switchable GPS antennas (rb-gps).",
+            "type": "string",
+            "enum": ["internal", "external"]
           },
           "enabled": {
             "type": "boolean"
@@ -62881,7 +62969,7 @@
           "channel": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 4294967295
           },
           "coordinate_format": {
             "type": "string",

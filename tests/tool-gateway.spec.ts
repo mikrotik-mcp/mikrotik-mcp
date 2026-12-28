@@ -289,6 +289,12 @@ describe("find_tools", () => {
     expect(call).toEqual({ name: "read_routeros_table", arguments: expected });
   });
   test.each([
+    [
+      "/system gps monitor once proplist=valid,satellites as-value",
+      "get_system_gps",
+      { view: "monitor", proplist: ["valid", "satellites"], as_value: true },
+    ],
+    ["/system/gps/print", "get_system_gps", { view: "settings" }],
     ["/container print where name=web.1", "list_containers", { exact_name: "web.1" }],
     ["/interface print where name=Guest", "list_interfaces", { exact_name: "Guest" }],
     [

@@ -2451,7 +2451,10 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
     values: "last-member-query-interval query-interval query-response-interval robustness",
   },
   "/system/clock": { values: "date time time-zone-autodetect time-zone-name" },
-  "/system/gps": { values: "channel coordinate-format enabled init-channel port set-system-time" },
+  "/system/gps": {
+    values: "channel coordinate-format enabled init-channel init-string port set-system-time",
+    setOnly: "gps-antenna-select",
+  },
   "/system/identity": { values: "name" },
   "/system/leds/settings": { values: "all-leds-off" },
   "/system/note": { values: "note show-at-cli-login show-at-login" },

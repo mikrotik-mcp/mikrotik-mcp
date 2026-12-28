@@ -2,5 +2,39 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "get_system_gps",
   "type": "object",
-  "properties": {}
+  "properties": {
+    "view": {
+      "description": "Select only settings or a single live sample. Omit for both. Monitor options imply monitor only.",
+      "type": "string",
+      "enum": ["settings", "monitor"]
+    },
+    "proplist": {
+      "description": "Only these live fields. Use valid and satellites to omit location. Missing measurements are omitted.",
+      "minItems": 1,
+      "maxItems": 13,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "date-and-time",
+          "latitude",
+          "longitude",
+          "altitude",
+          "speed",
+          "destination-bearing",
+          "true-bearing",
+          "magnetic-bearing",
+          "valid",
+          "satellites",
+          "fix-quality",
+          "horizontal-dilution",
+          "data-age"
+        ]
+      }
+    },
+    "as_value": {
+      "description": "Return the one-shot monitor sample as JSON on RouterOS with :serialize support.",
+      "type": "boolean"
+    }
+  }
 }

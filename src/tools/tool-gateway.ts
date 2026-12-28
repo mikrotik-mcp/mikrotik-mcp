@@ -59,6 +59,7 @@ import {
   logLevels,
   tableQueryFields,
   statusOnlyFlags,
+  gpsMonitorFields,
   settingsQueryFields,
   validId,
   valueSourceMenus,
@@ -372,6 +373,30 @@ export function howToRun(name: string, ctx: Pick<ToolContext, "tools">, query = 
       return invokeCall(name, ctx.tools?.schema(name), {
         menu: parts.slice(0, parts.indexOf("reset")).join("/"),
       });
+    if (name === "get_system_gps" && parts.slice(0, 3).join("/") === "/system/gps") {
+      const schema = ctx.tools?.schema(name);
+      if (parts[3] === "print" && parts.slice(4).every((token) => token === "without-paging"))
+        return invokeCall(name, schema, { view: "settings" });
+      if (parts[3] === "monitor") {
+        const args: InvocationExample = { view: "monitor" };
+        const unsupported =
+          "Only one GPS sample is supported. Choose public proplist fields, once or as-value.";
+        for (const token of parts.slice(4)) {
+          if (token === "once" || token === "without-paging") continue;
+          if (token === "as-value") args.as_value = true;
+          else if (token.startsWith("proplist=") && !args.proplist) {
+            const keys = token.slice(9).split(",");
+            if (
+              keys.length > gpsMonitorFields.length ||
+              keys.some((k) => !gpsMonitorFields.some((field) => k === field))
+            )
+              return unsupported;
+            args.proplist = keys;
+          } else return unsupported;
+        }
+        return invokeCall(name, schema, args);
+      }
+    }
     const operation = name === "change_static_route" && parts[3] === "unset" ? "unset" : "edit";
     const edit = parts.indexOf(operation);
     const describe = "describe_routeros_fields";

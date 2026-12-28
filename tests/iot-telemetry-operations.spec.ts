@@ -12,6 +12,117 @@ const run = async (name: string, input: Record<string, unknown> = {}) => {
 };
 beforeEach(() => command.mockReset());
 
+test("GPS monitor projects fields before transport and keeps false and zero", async () => {
+  const input = { proplist: ["valid", "satellites", "valid"], as_value: true };
+  command.mockResolvedValueOnce('{"valid":false,"satellites":0,"latitude":"private"}');
+  expect(JSON.parse(z.string().parse(await run("get_system_gps", input)))).toEqual({
+    valid: false,
+    satellites: 0,
+  });
+  expect(command.mock.calls[0]![0]).toContain(
+    "[/system gps monitor once as-value proplist=valid,satellites]",
+  );
+  command.mockResolvedValueOnce("[]");
+  expect(await run("get_system_gps", { as_value: true, proplist: ["horizontal-dilution"] })).toBe(
+    "{}",
+  );
+  command.mockResolvedValueOnce("enabled: no");
+  expect(await run("get_system_gps", { view: "settings" })).toBe("enabled: no");
+  command.mockResolvedValueOnce("valid: no");
+  expect(await run("get_system_gps", { proplist: ["valid"] })).toBe("valid: no");
+  expect(await run("get_system_gps", { ...input, view: "settings" })).toContain("Error:");
+  await expect(run("get_system_gps", { proplist: ["valid;:put"] })).rejects.toThrow();
+  expect(command).toHaveBeenCalledTimes(4);
+});
+
+test("GPS preserves the comma in a BG77 command and omits the sequence from public reads and logs", async () => {
+  const { auditArguments, redactAuditText } = await import("../src/observability/event");
+  const input = {
+    init_string: ['AT+QGPSCFG="priority",0', "AT+QGPS=1"],
+    channel: 4294967295,
+    init_channel: 4294967294,
+  };
+  command
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("true\r\n")
+    .mockResolvedValueOnce("enabled: no");
+  expect(await run("update_system_gps", input)).toContain("enabled: no");
+  const [write, check, read] = command.mock.calls.map(([c]) => c);
+  expect(write).toContain(
+    String.raw`init-string="\"AT+QGPSCFG=\\\"priority\\\",0\",\"AT+QGPS=1\""`,
+  );
+  expect(write).toContain("channel=4294967295 init-channel=4294967294");
+  expect(check).toContain("[:len $seq]=2");
+  expect(read).toContain("/system gps print as-value");
+  expect(read).not.toContain("init-string");
+  expect(JSON.stringify(auditArguments("update_system_gps", input, false))).not.toContain("QGPS");
+  for (const cmd of [write, check]) expect(redactAuditText(cmd!)).not.toContain("QGPS");
+  command.mockResolvedValueOnce("enabled: no").mockResolvedValueOnce("valid: no");
+  expect(await run("get_system_gps")).toContain("valid: no");
+  expect(command.mock.calls[3]![0]).toBe(read);
+});
+
+test("GPS verifies the complete ordered list including explicit clears", async () => {
+  for (const init_string of ["AT^WPDST=1,AT^WPDGP", "", []]) {
+    command.mockClear().mockResolvedValueOnce("").mockResolvedValueOnce("false");
+    expect(await run("update_system_gps", { init_string })).toContain("Cannot verify");
+    expect(command.mock.calls[0]![0]).toContain(
+      typeof init_string === "string" && init_string
+        ? String.raw`init-string="\"AT^WPDST=1\",\"AT^WPDGP\""`
+        : 'init-string=""',
+    );
+    expect(command).toHaveBeenCalledTimes(2);
+  }
+  for (const input of [
+    { channel: 4294967296 },
+    { init_channel: 4294967296 },
+    { init_string: ["AT+QGPS=1", "ATZ"] },
+    { init_string: 'AT+QGPSCFG="gnssconfig",6' },
+    { init_string: "AT+QGPSEND\r\nATZ" },
+  ])
+    await expect(run("update_system_gps", input)).rejects.toThrow();
+  expect(command).toHaveBeenCalledTimes(2);
+});
+
+test("GPS checks the exact set menu before changing any fields and verifies antenna selection", async () => {
+  const input = { gps_antenna_select: "external", enabled: false };
+  const supported = "self set cmd\nchild gps-antenna-select arg";
+  command.mockResolvedValueOnce("self set cmd\nchild enabled arg");
+  expect(await run("update_system_gps", input)).toContain("No settings changed");
+  expect(command).toHaveBeenCalledTimes(1);
+  expect(command.mock.calls[0]![0]).toContain("path=system,gps,set");
+  command
+    .mockResolvedValueOnce(supported)
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("internal");
+  expect(await run("update_system_gps", input)).toContain("Cannot verify");
+  expect(command.mock.calls[2]![0]).toBe("/system gps set enabled=no gps-antenna-select=external");
+  command
+    .mockResolvedValueOnce(supported)
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("external")
+    .mockResolvedValueOnce("gps-antenna-select: external");
+  expect(await run("update_system_gps", input)).toContain("gps-antenna-select: external");
+});
+
+test("GPS edit and set map init-string to the protected writer", async () => {
+  for (const operation of ["edit", "set"]) {
+    const info = JSON.parse(
+      z.string().parse(
+        await run("describe_routeros_fields", {
+          menu: "/system/gps",
+          operation,
+          field: "init-string",
+        }),
+      ),
+    );
+    expect(info.edit.tool).toBe("update_system_gps");
+    expect(info.fields).toMatchObject([
+      { name: "init-string", input_key: "init_string", sensitive: true },
+    ]);
+  }
+});
+
 test.each(["connect", "disconnect", "subscribe", "unsubscribe"])(
   "MQTT %s uses an existing broker and one exact topic when required",
   async (action) => {

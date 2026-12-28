@@ -4045,6 +4045,7 @@ export const routerConfigTools: ToolModule = [
               (a.menu === "/container/envs" && name === "value") ||
               (a.menu === "/container" &&
                 ["env", "cmd", "entrypoint", "shell", "healthcheck-cmd"].includes(name)) ||
+              name === "init-string" ||
               name === "on-event" ||
               (a.menu === "/system/script" && name === "source") ||
               (a.menu === "/tool/netwatch" && name.endsWith("-script")) ||

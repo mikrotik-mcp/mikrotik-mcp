@@ -113,6 +113,8 @@ function redactValue(value: unknown, broad: boolean): unknown {
       const sensitive =
         (k === "write" && typeof v === "string") ||
         k === "cmr_actions" ||
+        k === "init_string" ||
+        k === "init-string" ||
         k === "app_definition" ||
         isEventScriptField(k) ||
         /^action\.http-(?:url|headers|body)$/i.test(k) ||
