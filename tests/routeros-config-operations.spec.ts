@@ -596,6 +596,100 @@ test.each([18, 25, 26])(
     );
   },
 );
+test("app sources preserve ordered lists, clear overrides and verify without returning stored URLs", async () => {
+  const menu = "/app/settings";
+  const edit = (properties: Record<string, unknown>) =>
+    run("configure_routeros_settings", { menu, confirm_menu: menu, properties });
+  const urls = "https://store.example.com/apps.yaml,https://store.example.com/more.yaml";
+  const mirrors = "docker.io:mirror.example.com,ghcr.io:backup.example.com:5443";
+  const available = "child app-store-urls arg\nchild registry-mirrors arg";
+  const discovery = JSON.parse(
+    z.string().parse(
+      await run("describe_routeros_fields", {
+        menu,
+        operation: "edit",
+        field: "registry-mirrors",
+      }),
+    ),
+  );
+  expect(discovery.fields).toMatchObject([
+    {
+      type: "string",
+      name: "registry-mirrors",
+      input_hint: expect.stringContaining("*:mirror.example.com"),
+    },
+  ]);
+  for (const value of [
+    false,
+    3,
+    "http://host.invalid/file",
+    "https://user:pass@store.invalid/",
+    "https://host.invalid/?key=pass",
+    "https://host.invalid/a#secret",
+    "https://a.invalid,https://A.invalid/",
+    "https://host.invalid,",
+    " https://host.invalid/",
+    "https://host.invalid:0/",
+  ])
+    expect(await edit({ "app-store-urls": value })).toMatch(/^Error:/);
+  for (const value of [
+    "*:mirror:0",
+    "*:mirror:65536",
+    "*:first,*:second",
+    "repo:target,REPO:example.com",
+    "docker.io:https://mirror.example.com",
+    "registry:mirror:3:4",
+    "registry:account@host",
+    "*:",
+    "x:y,",
+  ])
+    expect(await edit({ "registry-mirrors": value })).toMatch(/^Error:/);
+  expect(await edit({ "auto-update": true, "app-store-urls": urls })).toContain("before enabling");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("child disk arg");
+  expect(await edit({ "registry-mirrors": mirrors })).toContain("support");
+  command.mockClear().mockResolvedValueOnce(available).mockResolvedValueOnce("true");
+  expect(await edit({ "registry-mirrors": mirrors })).toContain("disable automatic");
+  expect(command).toHaveBeenCalledTimes(2);
+  for (const answer of ["true", "false"]) {
+    command
+      .mockClear()
+      .mockResolvedValueOnce(available)
+      .mockResolvedValueOnce("false")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(answer);
+    expect(await edit({ "app-store-urls": urls, "registry-mirrors": mirrors })).toContain(
+      answer === "true" ? "verified" : "unconfirmed",
+    );
+    const calls = command.mock.calls.map(([cmd]) => cmd);
+    expect(calls[2]).toContain("/app settings set");
+    for (const cmd of calls.slice(2)) {
+      expect(cmd).toContain(urls);
+      expect(cmd).toContain(mirrors);
+    }
+    expect(calls[3]).toContain(":toarray");
+    expect(calls[3]).not.toContain("print");
+  }
+  command
+    .mockClear()
+    .mockResolvedValueOnce(available)
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("true");
+  expect(
+    await edit({ "auto-update": false, "app-store-urls": "", "registry-mirrors": "" }),
+  ).toContain("verified");
+  expect(command.mock.calls[1][0]).toBe(
+    '/app settings set auto-update=no app-store-urls="" registry-mirrors=""',
+  );
+  command
+    .mockClear()
+    .mockResolvedValueOnce(available)
+    .mockRejectedValueOnce(new Error("private diagnostic"));
+  expect(
+    await edit({ "auto-update": false, "registry-mirrors": "*:mirror.example.com" }),
+  ).toContain("unconfirmed");
+  expect(command).toHaveBeenCalledTimes(2);
+});
 test("serial edits validate the disabled row, channel and unique port before verifying the stored peer", async () => {
   const menu = "/port/remote-access";
   const request = { menu, id: "*A", confirm_target: `${menu} *A` };

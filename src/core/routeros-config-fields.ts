@@ -78,7 +78,7 @@ export const globalSetFields: FieldMap = {
     values: "cache-directory",
   },
   "/app/settings": {
-    values: "disk download-path lan-bridge media-path router-ip",
+    values: "disk download-path lan-bridge media-path router-ip app-store-urls registry-mirrors",
     switches: "auto-update show-in-webfig",
   },
   "/caps-man/aaa": {

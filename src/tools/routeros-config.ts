@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { directoryUrl } from "./cert-steward";
 import { exactRouterOSDurationSeconds } from "../core/routeros-time";
 import {
   requiredOnCreate,
@@ -229,6 +230,79 @@ function matchSettings(check: Cmd, fields: Record<string, string | number | bool
     else check.set(field, value);
   }
 }
+const appSources = ["app-store-urls", "registry-mirrors"] as const;
+function validAppStores(value: string) {
+  if (value === "") return true;
+  const seen = new Set<string>();
+  for (const entry of value.split(",")) {
+    if (
+      !/^https:\/\/[^/?#]/i.test(entry) ||
+      /[\s\\?#]/.test(entry) ||
+      !directoryUrl.safeParse(entry).success
+    )
+      return false;
+    const url = new URL(entry);
+    if (url.port === "0" || seen.has(url.href)) return false;
+    seen.add(url.href);
+  }
+  return true;
+}
+function validAppMirrors(value: string) {
+  if (value === "") return true;
+  const seen = new Set<string>();
+  for (const mapping of value.toLowerCase().split(",")) {
+    const [src, dst, port, ...extra] = mapping.split(":");
+    if (
+      !src ||
+      (src !== "*" && !z.hostname().safeParse(src).success) ||
+      !z.hostname().safeParse(dst).success ||
+      extra.length ||
+      seen.has(src)
+    )
+      return false;
+    if (
+      port !== undefined &&
+      (!/^\d{1,5}$/.test(port) || !portNumber().safeParse(Number(port)).success)
+    )
+      return false;
+    seen.add(src);
+  }
+  return true;
+}
+async function writeAppSources(
+  cmd: Cmd,
+  changes: NonNullable<z.infer<typeof properties>>,
+  ctx: ToolContext,
+) {
+  const fields = appSources.filter((key) => changes[key] !== undefined);
+  if (changes["auto-update"] === true)
+    return "Error: Review the new app sources before enabling automatic updates.";
+  const available = await inspectArguments("/app/settings/set", ctx);
+  if (!available || fields.some((key) => !available.has(key)))
+    return "Error: Could not confirm app source support on this router.";
+  if (
+    changes["auto-update"] !== false &&
+    (await executeMikrotikCommand(":put [/app settings get auto-update]", ctx)).trim() !== "false"
+  )
+    return "Error: Review per-app update overrides and disable automatic updates before changing sources.";
+  // Compare on-device so existing store URLs never enter the response.
+  const checks = fields.map(
+    (key) => `([/app settings get ${key}] = [:toarray ${quoted(String(changes[key]))}])`,
+  );
+  try {
+    if (looksLikeError(await executeMikrotikCommand(cmd.build(), ctx)))
+      return "Error: RouterOS rejected the app settings.";
+    const check = new Cmd(":put").raw(
+      `(${checks.join(" and ")} and ![/app settings get auto-update])`,
+    );
+    if ((await executeMikrotikCommand(check.build(), ctx)).trim() === "true")
+      return "Settings accepted. App source lists verified. Check per-app update overrides and source trust before installing.";
+  } catch {
+    // Do not echo transport details or retry a possibly applied change.
+  }
+  return "Error: App source change unconfirmed. Verify settings before retrying.";
+}
+
 const appNetwork = z.enum(["default", "internal", "lan"]);
 const fieldChecks: Readonly<Record<string, z.ZodType>> = {
   "/zerotier/peer/hint": z.object(zerotierHintFields),
@@ -243,6 +317,22 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
         .refine(
           (value) => value === "" || netinstallExtras.safeParse(value.split(",")).success,
           "Use a comma-separated list of distinct extra packages.",
+        ),
+    })
+    .partial(),
+  "/app/settings": z
+    .object({
+      "app-store-urls": z
+        .string()
+        .refine(
+          validAppStores,
+          "Use distinct HTTPS URLs without credentials, queries or fragments.",
+        ),
+      "registry-mirrors": z
+        .string()
+        .refine(
+          validAppMirrors,
+          "Use distinct source:destination mappings, such as *:mirror.example.com. Only the destination may include a port.",
         ),
     })
     .partial(),
@@ -1631,7 +1721,7 @@ export const routerConfigTools: ToolModule = [
     title: "Configure a RouterOS singleton",
     annotations: DANGEROUS,
     description:
-      "Change supported global settings, e.g. /user/settings, DHCP server defaults, SNMP, IPv6 ND, Wi-Fi CAP or bridge settings. For CLI edit, put the value-name and replacement in properties. Use unset to clear listed overrides. First supply only menu to see the allowed properties without device I/O. Confirm the exact menu after operator review. Use seconds with s for fan and boot delays. Fan switch supports auto or on. On supported boards cpu-overtemp-check accepts true only, cpu-overtemp-threshold accepts 0..105 and cpu-overtemp-startup-delay accepts 30s..5m. Check fan-on-threshold against the board specifications. Review Modbus access rules first and set disable-security-rules=false when enabling it. Modbus timeout is in milliseconds. Boot, cooling and service changes can interrupt access. Never put secrets in these fields.",
+      "Change supported global settings, e.g. /user/settings, DHCP server defaults, SNMP, IPv6 ND, Wi-Fi CAP or bridge settings. For CLI edit, put the value-name and replacement in properties. Use unset to clear listed overrides. First supply only menu to see the allowed properties without device I/O. Confirm the exact menu after operator review. For /app/settings, review trust and per-app update overrides. With auto-update off, use comma-separated HTTPS app-store-urls and registry-mirrors in source:destination form. A wildcard source applies to every registry. An empty string clears the list. Use seconds with s for fan and boot delays. Fan switch supports auto or on. On supported boards cpu-overtemp-check accepts true only, cpu-overtemp-threshold accepts 0..105 and cpu-overtemp-startup-delay accepts 30s..5m. Check fan-on-threshold against the board specifications. Review Modbus access rules first and set disable-security-rules=false when enabling it. Modbus timeout is in milliseconds. Boot, cooling and service changes can interrupt access. Never put secrets in these fields.",
     inputSchema: settingsInput,
     async handler(input, ctx) {
       const { menu, properties, unset, confirm_menu } = z.object(settingsInput).parse(input);
@@ -1642,6 +1732,8 @@ export const routerConfigTools: ToolModule = [
       const cmd = new Cmd(`${cli(menu)} set`);
       const problem = await applyFields(ctx, menu, cmd, spec, changes, unset);
       if (problem) return problem;
+      if (menu === "/app/settings" && appSources.some((key) => changes[key] !== undefined))
+        return writeAppSources(cmd, changes, ctx);
       if (
         menu === "/system/health/settings" &&
         Object.keys(changes).some((key) => Object.hasOwn(thermalFields, key))
@@ -3088,27 +3180,32 @@ export const routerConfigTools: ToolModule = [
             name,
             input_key: inputKey,
             input_hint:
-              a.menu === "/file/sync" && name === "remote-address" && !nested
-                ? "Supply 1 to 32 comma-separated unicast IP addresses and a new sync_password. Keep this rule disabled."
-                : a.menu === "/system/health/settings" && name === "cpu-overtemp-check"
-                  ? "Supply true to enable monitoring. This tool cannot disable overtemperature protection."
-                  : inputKey === "type" && name === "blackhole"
-                    ? "Use type=blackhole to discard traffic or type=unicast for next-hop routing."
-                    : a.menu === "/ip/dhcp-server/lease" && inputKey === "new_server"
-                      ? "Supply the current server and id. Set new_server to the replacement server or all."
-                      : a.menu === "/port/remote-access" && nested
-                        ? name === "remote-addresses"
-                          ? "Supply request.remote_port only for tcp-client, where it is required."
-                          : name === "ip-port"
-                            ? "Supply request.ip_port or its legacy alias request.tcp_port."
-                            : undefined
-                        : undefined,
+              a.menu === "/app/settings" && name === "app-store-urls"
+                ? "Comma-separated trusted HTTPS catalog URLs without credentials, queries or fragments. An empty string clears all custom stores."
+                : a.menu === "/app/settings" && name === "registry-mirrors"
+                  ? "Comma-separated source:destination pairs. *:mirror.example.com applies to all registries. An empty string clears all mirrors."
+                  : a.menu === "/file/sync" && name === "remote-address" && !nested
+                    ? "Supply 1 to 32 comma-separated unicast IP addresses and a new sync_password. Keep this rule disabled."
+                    : a.menu === "/system/health/settings" && name === "cpu-overtemp-check"
+                      ? "Supply true to enable monitoring. This tool cannot disable overtemperature protection."
+                      : inputKey === "type" && name === "blackhole"
+                        ? "Use type=blackhole to discard traffic or type=unicast for next-hop routing."
+                        : a.menu === "/ip/dhcp-server/lease" && inputKey === "new_server"
+                          ? "Supply the current server and id. Set new_server to the replacement server or all."
+                          : a.menu === "/port/remote-access" && nested
+                            ? name === "remote-addresses"
+                              ? "Supply request.remote_port only for tcp-client, where it is required."
+                              : name === "ip-port"
+                                ? "Supply request.ip_port or its legacy alias request.tcp_port."
+                                : undefined
+                            : undefined,
             fixed_arguments: fileEdit ? fileAction(name) : undefined,
             input_schema: inputSchema,
             type:
               credential ||
               name === "copy-from" ||
               name === "place-before" ||
+              (a.menu === "/app/settings" && appSources.some((key) => key === name)) ||
               (a.menu === "/file/sync" && !nested && name !== "disabled")
                 ? "string"
                 : tool
