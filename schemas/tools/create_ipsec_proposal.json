@@ -3,22 +3,25 @@
   "title": "create_ipsec_proposal",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy a stable .id with disabled=true. Review inherited settings before enabling.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "name": {
       "type": "string",
+      "minLength": 1,
       "description": "Name for the new IPsec proposal"
     },
     "auth_algorithms": {
-      "default": "sha256",
-      "description": "Authentication algorithms, e.g. 'sha256'",
+      "description": "For AES-GCM or ChaCha20-Poly1305 only, omit this field or supply an empty string. These algorithms provide authentication.",
       "type": "string"
     },
     "enc_algorithms": {
-      "default": "aes-256-cbc",
       "description": "Encryption algorithms, e.g. 'aes-256-cbc'",
       "type": "string"
     },
     "pfs_group": {
-      "default": "modp2048",
       "description": "PFS group, e.g. 'modp2048'",
       "type": "string"
     },

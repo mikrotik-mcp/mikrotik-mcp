@@ -19,6 +19,7 @@
       "type": "string"
     },
     "auth_algorithms": {
+      "description": "For AES-GCM or ChaCha20-Poly1305 only, omit this field or supply an empty string. These algorithms provide authentication.",
       "type": "string"
     },
     "enc_algorithms": {

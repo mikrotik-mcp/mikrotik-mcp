@@ -3,12 +3,18 @@
   "title": "create_ipsec_peer",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy a stable .id with disabled=true. Review inherited settings before enabling. Supply a new address. Omitted ppk_secret is cleared.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "ppk_secret": {
       "type": "string",
       "minLength": 1
     },
     "name": {
       "type": "string",
+      "minLength": 1,
       "description": "Name for the new IPsec peer"
     },
     "address": {
@@ -20,7 +26,6 @@
       "type": "string"
     },
     "exchange_mode": {
-      "default": "ike2",
       "description": "IKE exchange mode",
       "type": "string",
       "enum": ["main", "aggressive", "ike2"]

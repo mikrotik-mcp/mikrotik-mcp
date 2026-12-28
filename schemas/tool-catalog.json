@@ -50744,11 +50744,16 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates an IPsec phase-1 profile (`/ip ipsec profile add`) — the IKE algorithm set (DH group, encryption, hash, lifetime, NAT-T, DPD) shared by one or more peers. A profile governs IKE negotiation only; for the ESP/AH parameters negotiated inside the tunnel use create_ipsec_proposal, for the remote endpoint use create_ipsec_peer, and for the authentication credentials use create_ipsec_identity. Returns the newly created profile's detail print including its name.",
+      "description": "Creates an IPsec phase-1 profile (`/ip ipsec profile add`) — the IKE algorithm set (DH group, encryption, hash, lifetime, NAT-T, DPD) shared by one or more peers. A profile governs IKE negotiation only; for the ESP/AH parameters negotiated inside the tunnel use create_ipsec_proposal, for the remote endpoint use create_ipsec_peer, and for the authentication credentials use create_ipsec_identity. Copies return the verified ID. A new entry returns the newly created profile's detail print including its name.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a stable .id into a new name. Omitted algorithms are inherited.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "ppk": {
             "type": "string",
             "minLength": 1,
@@ -50765,10 +50770,10 @@
           },
           "name": {
             "type": "string",
+            "minLength": 1,
             "description": "Name for the new IPsec profile"
           },
           "dh_group": {
-            "default": "modp2048",
             "description": "Diffie-Hellman group, e.g. 'modp2048'",
             "type": "string"
           },
@@ -50777,7 +50782,6 @@
             "type": "string"
           },
           "hash_algorithm": {
-            "default": "sha256",
             "description": "Hash algorithm, e.g. 'sha256'",
             "type": "string"
           },
@@ -50951,17 +50955,23 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates an IPsec peer (`/ip ipsec peer add`) — the named remote-gateway entry that controls IKE exchange mode, remote address, and local source address. Use to define the far-end of a site-to-site VPN or a road-warrior responder (set address='0.0.0.0/0' and passive=true for responder-only). A peer defines WHO and HOW to reach; for the authentication credentials use create_ipsec_identity, for the IKE algorithm set use create_ipsec_profile, and for the traffic selector use create_ipsec_policy. exchange_mode accepts 'main', 'aggressive', or 'ike2' (default 'ike2'). Returns the newly created peer's full detail.",
+      "description": "Creates an IPsec peer (`/ip ipsec peer add`) — the named remote-gateway entry that controls IKE exchange mode, remote address, and local source address. Use to define the far-end of a site-to-site VPN or a road-warrior responder (set address='0.0.0.0/0' and passive=true for responder-only). A peer defines WHO and HOW to reach; for the authentication credentials use create_ipsec_identity, for the IKE algorithm set use create_ipsec_profile, and for the traffic selector use create_ipsec_policy. exchange_mode accepts 'main', 'aggressive', or 'ike2' (default 'ike2'). Copies return the verified ID. A new entry returns the newly created peer's full detail.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a stable .id with disabled=true. Review inherited settings before enabling. Supply a new address. Omitted ppk_secret is cleared.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "ppk_secret": {
             "type": "string",
             "minLength": 1
           },
           "name": {
             "type": "string",
+            "minLength": 1,
             "description": "Name for the new IPsec peer"
           },
           "address": {
@@ -50973,7 +50983,6 @@
             "type": "string"
           },
           "exchange_mode": {
-            "default": "ike2",
             "description": "IKE exchange mode",
             "type": "string",
             "enum": ["main", "aggressive", "ike2"]
@@ -51143,11 +51152,16 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates an IPsec identity (`/ip ipsec identity add`) — the authentication binding that ties a peer to its credentials (pre-shared key, RSA certificate, or EAP). An identity is mandatory alongside every peer before IKE negotiation can succeed. The peer field must match an existing peer name from list_ipsec_peers. auth_method supports PSK, XAuth, RSA key and signature modes, 'digital-signature', 'eap', or 'eap-radius'; supply secret for PSK, certificate for RSA/digital-signature. generate_policy ('port-override'/'port-strict') and mode_config enable dynamic policy creation for road-warrior/IKEv2 EAP clients. For the remote endpoint use create_ipsec_peer; for traffic selectors use create_ipsec_policy. Returns the identity detail for the peer on success.",
+      "description": "Creates an IPsec identity (`/ip ipsec identity add`) — the authentication binding that ties a peer to its credentials (pre-shared key, RSA certificate, or EAP). An identity is mandatory alongside every peer before IKE negotiation can succeed. The peer field must match an existing peer name from list_ipsec_peers. auth_method supports PSK, XAuth, RSA key and signature modes, 'digital-signature', 'eap', or 'eap-radius'; supply secret for PSK, certificate for RSA/digital-signature. generate_policy ('port-override'/'port-strict') and mode_config enable dynamic policy creation for road-warrior/IKEv2 EAP clients. For the remote endpoint use create_ipsec_peer; for traffic selectors use create_ipsec_policy. Copies return the verified ID. A new entry returns the identity detail for the peer on success.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a stable .id with disabled=true. Review inherited settings before enabling. Only static pre-shared-key sources. Supply a fresh secret and a peer without identities.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "key": {
             "type": "string",
             "minLength": 1,
@@ -51287,27 +51301,30 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates an IPsec phase-2 proposal (`/ip ipsec proposal add`) — the named ESP/AH algorithm set (auth, encryption, PFS group, SA lifetime) used by IPsec policies. A proposal defines WHAT transforms protect the data inside the tunnel; for IKE algorithm settings (phase-1) use create_ipsec_profile instead. auth_algorithms e.g. 'sha256'; enc_algorithms e.g. 'aes-256-cbc'; pfs_group e.g. 'modp2048'; lifetime e.g. '30m'. Reference the proposal name in create_ipsec_policy via the proposal field. Returns the newly created proposal's detail on success.",
+      "description": "Creates an IPsec phase-2 proposal (`/ip ipsec proposal add`) — the named ESP/AH algorithm set (auth, encryption, PFS group, SA lifetime) used by IPsec policies. A proposal defines WHAT transforms protect the data inside the tunnel; for IKE algorithm settings (phase-1) use create_ipsec_profile instead. auth_algorithms e.g. 'sha256'; enc_algorithms e.g. 'aes-256-cbc'; pfs_group e.g. 'modp2048'; lifetime e.g. '30m'. Reference the proposal name in create_ipsec_policy via the proposal field. Copies return the verified ID. A new entry returns the newly created proposal's detail on success.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a stable .id with disabled=true. Review inherited settings before enabling.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "name": {
             "type": "string",
+            "minLength": 1,
             "description": "Name for the new IPsec proposal"
           },
           "auth_algorithms": {
-            "default": "sha256",
-            "description": "Authentication algorithms, e.g. 'sha256'",
+            "description": "For AES-GCM or ChaCha20-Poly1305 only, omit this field or supply an empty string. These algorithms provide authentication.",
             "type": "string"
           },
           "enc_algorithms": {
-            "default": "aes-256-cbc",
             "description": "Encryption algorithms, e.g. 'aes-256-cbc'",
             "type": "string"
           },
           "pfs_group": {
-            "default": "modp2048",
             "description": "PFS group, e.g. 'modp2048'",
             "type": "string"
           },
@@ -51398,6 +51415,7 @@
             "type": "string"
           },
           "auth_algorithms": {
+            "description": "For AES-GCM or ChaCha20-Poly1305 only, omit this field or supply an empty string. These algorithms provide authentication.",
             "type": "string"
           },
           "enc_algorithms": {
@@ -51448,11 +51466,16 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates an IPsec policy (`/ip ipsec policy add`) — the traffic selector that decides which source/destination subnet pairs are encrypted, discarded, or passed through, and how (tunnel vs transport mode, which peer and proposal to use). A policy is the glue between traffic and a configured peer+proposal; for the peer endpoint use create_ipsec_peer, for ESP/AH algorithms use create_ipsec_proposal. action accepts 'encrypt' (default), 'discard', or 'none'; tunnel=true enables tunnel mode (site-to-site VPN); set template=true for a policy template used with generate_policy on the identity (road-warrior / dynamic-IP clients). src_address and dst_address are CIDR subnets, e.g. '10.0.0.0/24'. Returns the full policy table detail after creation.",
+      "description": "Creates an IPsec policy (`/ip ipsec policy add`) — the traffic selector that decides which source/destination subnet pairs are encrypted, discarded, or passed through, and how (tunnel vs transport mode, which peer and proposal to use). A policy is the glue between traffic and a configured peer+proposal; for the peer endpoint use create_ipsec_peer, for ESP/AH algorithms use create_ipsec_proposal. action accepts 'encrypt' (default), 'discard', or 'none'; tunnel=true enables tunnel mode (site-to-site VPN); set template=true for a policy template used with generate_policy on the identity (road-warrior / dynamic-IP clients). src_address and dst_address are CIDR subnets, e.g. '10.0.0.0/24'. Copies return the verified ID. A new entry returns the full policy table detail after creation.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a stable .id with disabled=true. Review inherited settings before enabling.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "ipsec_protocols": {
             "type": "string",
             "minLength": 1
@@ -51470,26 +51493,41 @@
             "type": "string"
           },
           "src_port": {
-            "description": "Source port to match (0 = any)",
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 65535
+            "description": "Port to match. Use any or 0 for all ports.",
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "any"
+              },
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              }
+            ]
           },
           "dst_address": {
             "description": "Destination subnet, e.g. '10.0.1.0/24'",
             "type": "string"
           },
           "dst_port": {
-            "description": "Destination port to match (0 = any)",
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 65535
+            "description": "Port to match. Use any or 0 for all ports.",
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "any"
+              },
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              }
+            ]
           },
           "protocol": {
             "type": "string"
           },
           "action": {
-            "default": "encrypt",
             "type": "string",
             "enum": ["encrypt", "discard", "none"]
           },
@@ -51502,7 +51540,6 @@
             "type": "string"
           },
           "tunnel": {
-            "default": true,
             "description": "Tunnel mode (vs transport)",
             "type": "boolean"
           },
@@ -51699,14 +51736,32 @@
             ]
           },
           "src_port": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 65535
+            "description": "Port to match. Use any or 0 for all ports.",
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "any"
+              },
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              }
+            ]
           },
           "dst_port": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 65535
+            "description": "Port to match. Use any or 0 for all ports.",
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "any"
+              },
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              }
+            ]
           },
           "protocol": {
             "type": "string",

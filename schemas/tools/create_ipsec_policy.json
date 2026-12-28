@@ -3,6 +3,11 @@
   "title": "create_ipsec_policy",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy a stable .id with disabled=true. Review inherited settings before enabling.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "ipsec_protocols": {
       "type": "string",
       "minLength": 1
@@ -20,26 +25,41 @@
       "type": "string"
     },
     "src_port": {
-      "description": "Source port to match (0 = any)",
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 65535
+      "description": "Port to match. Use any or 0 for all ports.",
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "any"
+        },
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        }
+      ]
     },
     "dst_address": {
       "description": "Destination subnet, e.g. '10.0.1.0/24'",
       "type": "string"
     },
     "dst_port": {
-      "description": "Destination port to match (0 = any)",
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 65535
+      "description": "Port to match. Use any or 0 for all ports.",
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "any"
+        },
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        }
+      ]
     },
     "protocol": {
       "type": "string"
     },
     "action": {
-      "default": "encrypt",
       "type": "string",
       "enum": ["encrypt", "discard", "none"]
     },
@@ -52,7 +72,6 @@
       "type": "string"
     },
     "tunnel": {
-      "default": true,
       "description": "Tunnel mode (vs transport)",
       "type": "boolean"
     },

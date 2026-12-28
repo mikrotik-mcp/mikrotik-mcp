@@ -51,14 +51,32 @@
       ]
     },
     "src_port": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 65535
+      "description": "Port to match. Use any or 0 for all ports.",
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "any"
+        },
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        }
+      ]
     },
     "dst_port": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 65535
+      "description": "Port to match. Use any or 0 for all ports.",
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "any"
+        },
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        }
+      ]
     },
     "protocol": {
       "type": "string",

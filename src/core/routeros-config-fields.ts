@@ -2729,6 +2729,25 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & Pick<Editor
       values:
         "address comment copy-from disabled email limit-bytes-in limit-bytes-out limit-bytes-total limit-uptime mac-address name otp-secret password profile routes server",
     },
+    "/ip/ipsec/profile": {
+      values:
+        "copy-from dh-group dpd-interval dpd-maximum-failures enc-algorithm hash-algorithm lifebytes lifetime name nat-traversal ppk prf-algorithm proposal-check",
+    },
+    "/ip/ipsec/proposal": {
+      values: "auth-algorithms comment copy-from disabled enc-algorithms lifetime name pfs-group",
+    },
+    "/ip/ipsec/peer": {
+      values:
+        "address comment copy-from disabled exchange-mode local-address name passive port ppk-secret profile send-initial-contact",
+    },
+    "/ip/ipsec/identity": {
+      values:
+        "auth-method certificate comment copy-from disabled eap-methods generate-policy key match-by mode-config my-id notrack-chain password peer policy-template-group remote-certificate remote-id remote-key secret username",
+    },
+    "/ip/ipsec/policy": {
+      values:
+        "action comment copy-from disabled dst-address dst-port group ipsec-protocols level peer place-before proposal protocol sa-dst-address sa-src-address src-address src-port template tunnel",
+    },
     "/interface/ovpn-client": {
       values:
         "add-default-route auth certificate cipher comment connect-to copy-from disabled disconnect-notify mac-address max-mtu mode name password port profile protocol route-nopull tls-version use-peer-dns user verify-server-certificate",

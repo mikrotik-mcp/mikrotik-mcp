@@ -8,6 +8,7 @@
 import { redactSecrets } from "../utils/redact-secrets";
 import { cliOptions } from "./_cli-options";
 import { projectedText } from "./_projected-rows";
+import { addSelectors, addVerifiedRow, copyVpnRow } from "./_create-rule";
 import { isRouterOS725OrLater } from "../core/routeros-v6";
 import {
   DANGEROUS,
@@ -31,6 +32,35 @@ import {
   quoteValue,
 } from "../core/routeros";
 
+const proposalAuth = z
+  .string()
+  .optional()
+  .describe(
+    "For AES-GCM or ChaCha20-Poly1305 only, omit this field or supply an empty string. These algorithms provide authentication.",
+  );
+function appendProposalAuth(
+  builder: Cmd,
+  a: { enc_algorithms?: string; auth_algorithms?: string },
+  fresh = false,
+) {
+  const aead = a.enc_algorithms
+    ?.split(",")
+    .every((name) => /^(?:aes-(?:128|192|256)-gcm|chacha20poly1305)$/.test(name.trim()));
+  if (aead) {
+    if (a.auth_algorithms) return "Error: AEAD provides authentication. Omit auth_algorithms.";
+    // Cmd.opt would omit the explicit empty list required by RouterOS.
+    builder.set("auth-algorithms", "");
+  } else {
+    if (a.auth_algorithms === "")
+      return "Error: Supply only AEAD encryption algorithms to clear separate authentication.";
+    builder.opt("auth-algorithms", a.auth_algorithms ?? (fresh ? "sha256" : undefined));
+  }
+}
+
+const policyPort = z
+  .union([z.literal("any"), z.number().int().min(0).max(65535)])
+  .optional()
+  .describe("Port to match. Use any or 0 for all ports.");
 const IdentityAuth = z.enum([
   "pre-shared-key",
   "digital-signature",
@@ -95,16 +125,19 @@ export const ipsecTools: ToolModule = [
       " A profile governs IKE negotiation only; for the ESP/AH parameters negotiated inside" +
       " the tunnel use create_ipsec_proposal, for the remote endpoint use create_ipsec_peer," +
       " and for the authentication credentials use create_ipsec_identity." +
-      " Returns the newly created profile's detail print including its name.",
+      " Copies return the verified ID. A new entry returns the newly created profile's detail print including its name.",
     inputSchema: {
+      copy_from: addSelectors.copy_from.describe(
+        "Copy a stable .id into a new name. Omitted algorithms are inherited.",
+      ),
       ppk: z.string().trim().min(1).describe("IKEv2 PPK mode or configured key name").optional(),
       proposal_check: z.enum(["obey", "strict", "claim", "exact"]).optional(),
       lifebytes: z.number().int().min(0).optional(),
 
-      name: z.string().describe("Name for the new IPsec profile"),
-      dh_group: z.string().default("modp2048").describe("Diffie-Hellman group, e.g. 'modp2048'"),
+      name: z.string().min(1).describe("Name for the new IPsec profile"),
+      dh_group: z.string().optional().describe("Diffie-Hellman group, e.g. 'modp2048'"),
       enc_algorithm: z.string().optional().describe("Encryption algorithm, e.g. 'aes-256'"),
-      hash_algorithm: z.string().default("sha256").describe("Hash algorithm, e.g. 'sha256'"),
+      hash_algorithm: z.string().optional().describe("Hash algorithm, e.g. 'sha256'"),
       prf_algorithm: z.string().optional().describe("PRF algorithm, e.g. 'auto' or 'sha256'"),
       lifetime: z.string().optional().describe("Phase-1 lifetime, e.g. '1d'"),
       nat_traversal: z.boolean().optional().describe("Enable NAT-T"),
@@ -118,11 +151,11 @@ export const ipsecTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Creating IPsec profile: name=${a.name}`);
-      const cmd = new Cmd("/ip ipsec profile add")
+      const builder = new Cmd("/ip ipsec profile add")
         .set("name", a.name)
-        .opt("dh-group", a.dh_group)
+        .opt("dh-group", a.dh_group ?? (a.copy_from ? undefined : "modp2048"))
         .opt("enc-algorithm", a.enc_algorithm)
-        .opt("hash-algorithm", a.hash_algorithm)
+        .opt("hash-algorithm", a.hash_algorithm ?? (a.copy_from ? undefined : "sha256"))
         .opt("prf-algorithm", a.prf_algorithm)
         .opt("lifetime", a.lifetime)
         .bool("nat-traversal", a.nat_traversal)
@@ -130,8 +163,9 @@ export const ipsecTools: ToolModule = [
         .opt("proposal-check", a.proposal_check)
         .opt("lifebytes", a.lifebytes)
         .opt("dpd-interval", a.dpd_interval)
-        .opt("dpd-maximum-failures", a.dpd_maximum_failures)
-        .build();
+        .opt("dpd-maximum-failures", a.dpd_maximum_failures);
+      if (a.copy_from) return copyVpnRow("/ip ipsec profile", builder, ctx, a.copy_from, a.name);
+      const cmd = builder.build();
 
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to create IPsec profile: ${result}`;
@@ -167,7 +201,7 @@ export const ipsecTools: ToolModule = [
       if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
 
       const result = await executeMikrotikCommand(
-        `/ip ipsec profile print${whereClause(filters)}`,
+        `/ip ipsec profile print${(await isRouterOS725OrLater(ctx)) ? " show-ids" : ""}${whereClause(filters)}`,
         ctx,
       );
       return isEmpty(result) ? "No IPsec profiles found." : `IPSEC PROFILES:\n\n${result}`;
@@ -298,11 +332,14 @@ export const ipsecTools: ToolModule = [
       " create_ipsec_identity, for the IKE algorithm set use create_ipsec_profile, and for" +
       " the traffic selector use create_ipsec_policy." +
       " exchange_mode accepts 'main', 'aggressive', or 'ike2' (default 'ike2')." +
-      " Returns the newly created peer's full detail.",
+      " Copies return the verified ID. A new entry returns the newly created peer's full detail.",
     inputSchema: {
+      copy_from: addSelectors.copy_from.describe(
+        "Copy a stable .id with disabled=true. Review inherited settings before enabling. Supply a new address. Omitted ppk_secret is cleared.",
+      ),
       ppk_secret: z.string().min(1).optional(),
 
-      name: z.string().describe("Name for the new IPsec peer"),
+      name: z.string().min(1).describe("Name for the new IPsec peer"),
       address: z
         .string()
         .optional()
@@ -310,7 +347,7 @@ export const ipsecTools: ToolModule = [
       profile: z.string().optional().describe("Phase-1 profile name"),
       exchange_mode: z
         .enum(["main", "aggressive", "ike2"])
-        .default("ike2")
+        .optional()
         .describe("IKE exchange mode"),
       local_address: z.string().optional(),
       port: portNumber().optional().describe("UDP port for IKE negotiation (default 500)"),
@@ -320,20 +357,27 @@ export const ipsecTools: ToolModule = [
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
+      if (a.copy_from && !a.disabled) return "Error: Stage copies with disabled=true.";
       ctx.info(`Creating IPsec peer: name=${a.name}`);
-      const cmd = new Cmd("/ip ipsec peer add")
+      const builder = new Cmd("/ip ipsec peer add")
         .set("name", a.name)
         .opt("address", a.address)
         .opt("profile", a.profile)
-        .opt("exchange-mode", a.exchange_mode)
+        .opt("exchange-mode", a.exchange_mode ?? (a.copy_from ? undefined : "ike2"))
         .opt("local-address", a.local_address)
         .opt("ppk-secret", a.ppk_secret)
         .opt("port", a.port)
         .bool("passive", a.passive)
         .bool("send-initial-contact", a.send_initial_contact)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
+        .flag("disabled", a.disabled);
+      if (a.copy_from && !a.address?.trim()) return "Error: Supply the new peer address.";
+      if (a.copy_from) {
+        // Cmd.opt omits empty strings. Explicitly clear any inherited PPK.
+        if (a.ppk_secret === undefined) builder.set("ppk-secret", "");
+        return copyVpnRow("/ip ipsec peer", builder, ctx, a.copy_from, a.name);
+      }
+      const cmd = builder.build();
 
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to create IPsec peer: ${redactSecrets(result)}`;
@@ -369,7 +413,7 @@ export const ipsecTools: ToolModule = [
       if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
 
       const result = await executeMikrotikCommand(
-        `/ip ipsec peer print${whereClause(filters)}`,
+        `/ip ipsec peer print${(await isRouterOS725OrLater(ctx)) ? " show-ids" : ""}${whereClause(filters)}`,
         ctx,
       );
       return isEmpty(result) ? "No IPsec peers found." : `IPSEC PEERS:\n\n${redactSecrets(result)}`;
@@ -502,8 +546,11 @@ export const ipsecTools: ToolModule = [
       " generate_policy ('port-override'/'port-strict') and mode_config enable dynamic" +
       " policy creation for road-warrior/IKEv2 EAP clients." +
       " For the remote endpoint use create_ipsec_peer; for traffic selectors use" +
-      " create_ipsec_policy. Returns the identity detail for the peer on success.",
+      " create_ipsec_policy. Copies return the verified ID. A new entry returns the identity detail for the peer on success.",
     inputSchema: {
+      copy_from: addSelectors.copy_from.describe(
+        "Copy a stable .id with disabled=true. Review inherited settings before enabling. Only static pre-shared-key sources. Supply a fresh secret and a peer without identities.",
+      ),
       ...identityCredentials.schema,
       peer: z.string().describe("Peer name this identity authenticates"),
       auth_method: IdentityAuth.default("pre-shared-key").describe("Authentication method"),
@@ -531,6 +578,7 @@ export const ipsecTools: ToolModule = [
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
+      if (a.copy_from && !a.disabled) return "Error: Stage copies with disabled=true.";
       ctx.info(`Creating IPsec identity: peer=${a.peer}`);
       const builder = new Cmd("/ip ipsec identity add")
         .set("peer", a.peer)
@@ -553,7 +601,33 @@ export const ipsecTools: ToolModule = [
         .opt("notrack-chain", a.notrack_chain)
         .opt("comment", a.comment)
         .flag("disabled", a.disabled);
-      const cmd = identityCredentials.append(builder, a).build();
+      identityCredentials.append(builder, a);
+      if (a.copy_from) {
+        if (
+          a.auth_method !== "pre-shared-key" ||
+          !a.secret ||
+          !a.peer ||
+          a.password ||
+          a.username ||
+          a.key ||
+          a.remote_key ||
+          a.certificate ||
+          a.remote_certificate ||
+          a.eap_methods
+        )
+          return "Error: Copy only a pre-shared-key identity with a new secret and peer.";
+        const path = "/ip ipsec identity";
+        const source = new Cmd(`${path} print count-only where`)
+          .set(".id", a.copy_from)
+          .raw("and dynamic=no and auth-method=pre-shared-key");
+        if ((await executeMikrotikCommand(source.build(), ctx)).trim() !== "1")
+          return "Error: Select a static pre-shared-key identity.";
+        const findCreated = new Cmd(`${path} find where`).set("peer", a.peer);
+        return addVerifiedRow(path, builder, ctx, { copy_from: a.copy_from, findCreated }).catch(
+          () => "Error: Identity copy unconfirmed. Verify state before retrying.",
+        );
+      }
+      const cmd = builder.build();
 
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result))
@@ -590,7 +664,7 @@ export const ipsecTools: ToolModule = [
       if (a.peer_filter) filters.push(`peer~${quoted(a.peer_filter)}`);
 
       const result = await executeMikrotikCommand(
-        `/ip ipsec identity print${whereClause(filters)}`,
+        `/ip ipsec identity print${(await isRouterOS725OrLater(ctx)) ? " show-ids" : ""}${whereClause(filters)}`,
         ctx,
       );
       return isEmpty(result)
@@ -644,33 +718,33 @@ export const ipsecTools: ToolModule = [
       " auth_algorithms e.g. 'sha256'; enc_algorithms e.g. 'aes-256-cbc'; pfs_group e.g." +
       " 'modp2048'; lifetime e.g. '30m'." +
       " Reference the proposal name in create_ipsec_policy via the proposal field." +
-      " Returns the newly created proposal's detail on success.",
+      " Copies return the verified ID. A new entry returns the newly created proposal's detail on success.",
     inputSchema: {
-      name: z.string().describe("Name for the new IPsec proposal"),
-      auth_algorithms: z
-        .string()
-        .default("sha256")
-        .describe("Authentication algorithms, e.g. 'sha256'"),
-      enc_algorithms: z
-        .string()
-        .default("aes-256-cbc")
-        .describe("Encryption algorithms, e.g. 'aes-256-cbc'"),
-      pfs_group: z.string().default("modp2048").describe("PFS group, e.g. 'modp2048'"),
+      copy_from: addSelectors.copy_from.describe(
+        "Copy a stable .id with disabled=true. Review inherited settings before enabling.",
+      ),
+      name: z.string().min(1).describe("Name for the new IPsec proposal"),
+      auth_algorithms: proposalAuth,
+      enc_algorithms: z.string().optional().describe("Encryption algorithms, e.g. 'aes-256-cbc'"),
+      pfs_group: z.string().optional().describe("PFS group, e.g. 'modp2048'"),
       lifetime: z.string().optional().describe("Phase-2 lifetime, e.g. '30m'"),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
+      if (a.copy_from && !a.disabled) return "Error: Stage copies with disabled=true.";
       ctx.info(`Creating IPsec proposal: name=${a.name}`);
-      const cmd = new Cmd("/ip ipsec proposal add")
-        .set("name", a.name)
-        .opt("auth-algorithms", a.auth_algorithms)
-        .opt("enc-algorithms", a.enc_algorithms)
-        .opt("pfs-group", a.pfs_group)
+      const builder = new Cmd("/ip ipsec proposal add").set("name", a.name);
+      const error = appendProposalAuth(builder, a, !a.copy_from);
+      if (error) return error;
+      builder
+        .opt("enc-algorithms", a.enc_algorithms ?? (a.copy_from ? undefined : "aes-256-cbc"))
+        .opt("pfs-group", a.pfs_group ?? (a.copy_from ? undefined : "modp2048"))
         .opt("lifetime", a.lifetime)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
+        .flag("disabled", a.disabled);
+      if (a.copy_from) return copyVpnRow("/ip ipsec proposal", builder, ctx, a.copy_from, a.name);
+      const cmd = builder.build();
 
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to create IPsec proposal: ${result}`;
@@ -705,7 +779,7 @@ export const ipsecTools: ToolModule = [
       if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
 
       const result = await executeMikrotikCommand(
-        `/ip ipsec proposal print${whereClause(filters)}`,
+        `/ip ipsec proposal print${(await isRouterOS725OrLater(ctx)) ? " show-ids" : ""}${whereClause(filters)}`,
         ctx,
       );
       return isEmpty(result) ? "No IPsec proposals found." : `IPSEC PROPOSALS:\n\n${result}`;
@@ -749,7 +823,7 @@ export const ipsecTools: ToolModule = [
       unset: unsetProperties,
       name: z.string().describe("Current name of the IPsec proposal to update"),
       new_name: z.string().optional(),
-      auth_algorithms: z.string().optional(),
+      auth_algorithms: proposalAuth,
       enc_algorithms: z.string().optional(),
       pfs_group: z.string().optional(),
       lifetime: z.string().optional(),
@@ -759,9 +833,10 @@ export const ipsecTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info(`Updating IPsec proposal: name=${a.name}`);
       const base = `/ip ipsec proposal set [find name=${quoted(a.name)}]`;
-      const cmd = new Cmd(base)
-        .opt("name", a.new_name)
-        .opt("auth-algorithms", a.auth_algorithms)
+      const builder = new Cmd(base).opt("name", a.new_name);
+      const error = appendProposalAuth(builder, a);
+      if (error) return error;
+      const cmd = builder
         .opt("enc-algorithms", a.enc_algorithms)
         .opt("pfs-group", a.pfs_group)
         .opt("lifetime", a.lifetime)
@@ -827,8 +902,11 @@ export const ipsecTools: ToolModule = [
       " mode (site-to-site VPN); set template=true for a policy template used with" +
       " generate_policy on the identity (road-warrior / dynamic-IP clients)." +
       " src_address and dst_address are CIDR subnets, e.g. '10.0.0.0/24'." +
-      " Returns the full policy table detail after creation.",
+      " Copies return the verified ID. A new entry returns the full policy table detail after creation.",
     inputSchema: {
+      copy_from: addSelectors.copy_from.describe(
+        "Copy a stable .id with disabled=true. Review inherited settings before enabling.",
+      ),
       ipsec_protocols: z.string().trim().min(1).optional(),
       place_before: z
         .string()
@@ -837,14 +915,14 @@ export const ipsecTools: ToolModule = [
 
       peer: z.string().optional().describe("Peer name this policy applies to"),
       src_address: z.string().optional().describe("Source subnet, e.g. '10.0.0.0/24'"),
-      src_port: portNumber().optional().describe("Source port to match (0 = any)"),
+      src_port: policyPort,
       dst_address: z.string().optional().describe("Destination subnet, e.g. '10.0.1.0/24'"),
-      dst_port: portNumber().optional().describe("Destination port to match (0 = any)"),
+      dst_port: policyPort,
       protocol: z.string().optional(),
-      action: z.enum(["encrypt", "discard", "none"]).default("encrypt"),
+      action: z.enum(["encrypt", "discard", "none"]).optional(),
       level: z.enum(["require", "unique", "use"]).optional(),
       proposal: z.string().optional().describe("Phase-2 proposal name"),
-      tunnel: z.boolean().default(true).describe("Tunnel mode (vs transport)"),
+      tunnel: z.boolean().optional().describe("Tunnel mode (vs transport)"),
       sa_src_address: z.string().optional(),
       sa_dst_address: z.string().optional(),
       priority: z.number().int().min(0).optional().describe("Policy ordering priority"),
@@ -854,30 +932,38 @@ export const ipsecTools: ToolModule = [
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
+      if (a.copy_from && !a.disabled) return "Error: Stage copies with disabled=true.";
       if (a.priority !== undefined && (await isRouterOS725OrLater(ctx)))
         return "Error: IPsec policies use ordered rows, not a priority property.";
       ctx.info(`Creating IPsec policy: peer=${a.peer ?? "(none)"}`);
-      const cmd = new Cmd("/ip ipsec policy add")
+      const builder = new Cmd("/ip ipsec policy add")
         .opt("peer", a.peer)
         .opt("src-address", a.src_address)
         .opt("src-port", a.src_port)
         .opt("dst-address", a.dst_address)
         .opt("dst-port", a.dst_port)
         .opt("protocol", a.protocol)
-        .opt("action", a.action)
+        .opt("action", a.action ?? (a.copy_from ? undefined : "encrypt"))
         .opt("level", a.level)
         .opt("proposal", a.proposal)
-        .bool("tunnel", a.tunnel)
+        .bool("tunnel", a.tunnel ?? (a.copy_from ? undefined : true))
         .opt("sa-src-address", a.sa_src_address)
         .opt("sa-dst-address", a.sa_dst_address)
         .opt("priority", a.priority)
         .bool("template", a.template)
         .opt("group", a.group)
         .opt("ipsec-protocols", a.ipsec_protocols)
-        .opt("place-before", a.place_before)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
+        .flag("disabled", a.disabled);
+      if (a.copy_from) {
+        const source = new Cmd("/ip ipsec policy print count-only where")
+          .set(".id", a.copy_from)
+          .raw("and dynamic=no");
+        if ((await executeMikrotikCommand(source.build(), ctx)).trim() !== "1")
+          return "Error: Select a static policy.";
+        return addVerifiedRow("/ip ipsec policy", builder, ctx, a);
+      }
+      const cmd = builder.opt("place-before", a.place_before).build();
 
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to create IPsec policy: ${result}`;
@@ -902,7 +988,10 @@ export const ipsecTools: ToolModule = [
       " Returns a table of all policies or 'No IPsec policies found.' if none exist.",
     async handler(_a, ctx) {
       ctx.info("Listing IPsec policies");
-      const result = await executeMikrotikCommand("/ip ipsec policy print", ctx);
+      const result = await executeMikrotikCommand(
+        `/ip ipsec policy print${(await isRouterOS725OrLater(ctx)) ? " show-ids" : ""}`,
+        ctx,
+      );
       return isEmpty(result) ? "No IPsec policies found." : `IPSEC POLICIES:\n\n${result}`;
     },
   }),
@@ -1043,8 +1132,8 @@ export const ipsecTools: ToolModule = [
       peer: z.string().min(1).optional(),
       src_address: z.union([z.cidrv4(), z.cidrv6()]).optional(),
       dst_address: z.union([z.cidrv4(), z.cidrv6()]).optional(),
-      src_port: z.number().int().min(0).max(65535).optional(),
-      dst_port: z.number().int().min(0).max(65535).optional(),
+      src_port: policyPort,
+      dst_port: policyPort,
       protocol: z.string().min(1).optional(),
       action: z.enum(["encrypt", "discard", "none"]).optional(),
       level: z.enum(["require", "unique", "use"]).optional(),

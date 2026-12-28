@@ -3,6 +3,11 @@
   "title": "create_ipsec_identity",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy a stable .id with disabled=true. Review inherited settings before enabling. Only static pre-shared-key sources. Supply a fresh secret and a peer without identities.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "key": {
       "type": "string",
       "minLength": 1,
