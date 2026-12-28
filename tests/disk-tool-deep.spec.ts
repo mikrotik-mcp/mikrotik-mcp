@@ -1,4 +1,5 @@
 import { beforeEach, expect, test, vi } from "vite-plus/test";
+import { redactSecrets } from "../src/utils";
 import { diskTools } from "../src/tools/disk";
 
 const execute = vi.hoisted(() => vi.fn());
@@ -63,6 +64,69 @@ test.each([true, false])(
     expect(await call("add_disk", args)).toContain("UNVERIFIED");
   },
 );
+
+const drive = { id: "*2", slot: "nvme1", serial: "1234567" };
+const activate = {
+  ...drive,
+  confirm_target: "enable *2 nvme1 1234567",
+  recovery_verified: true,
+  self_encryption_password: 'test-secret"$; /disk print',
+};
+const opal = (args: Record<string, unknown>) => call("enable_disk_self_encryption", args);
+
+test("Opal requires a matching confirmation, backup and separate password copy", async () => {
+  for (const extra of [
+    { serial: "new" },
+    { id: "*3" },
+    { slot: "sata1" },
+    { recovery_verified: undefined },
+    { self_encryption_password: undefined },
+    { confirm_target: undefined },
+  ])
+    expect(await opal({ ...activate, ...extra })).toMatch(/^Error:/);
+  expect(execute).not.toHaveBeenCalled();
+  execute
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockRejectedValueOnce(new Error("offline"));
+  expect(await opal(drive)).toContain(activate.confirm_target);
+  expect(await opal(activate)).toMatch(/^Error:/);
+  expect(await opal(activate)).toMatch(/^Error:/);
+  expect(execute).toHaveBeenCalledTimes(3);
+  for (const [cmd] of execute.mock.calls) {
+    expect(cmd).toContain('[:len [/disk find where .id=*2 and slot="nvme1" and serial="1234567"');
+    expect(cmd).toContain("self-encryption-supported=yes and !self-encryption-enabled");
+    expect(cmd).not.toMatch(/password|test-secret|\/disk set/);
+  }
+});
+
+test("Opal rechecks the drive inside the write and verifies public active state", async () => {
+  execute.mockResolvedValueOnce("1").mockResolvedValueOnce("sent").mockResolvedValueOnce("1");
+  expect(await opal(activate)).toContain("active on nvme1");
+  const [probe, write, verify] = execute.mock.calls.map(([cmd]) => cmd);
+  expect(write).toContain(probe.slice(5));
+  expect(write).toContain(
+    '/disk set numbers=*2 self-encryption-password="test-secret\\"\\$; /disk print"',
+  );
+  expect(redactSecrets(write)).not.toContain("test-secret");
+  expect(verify).toContain('.id=*2 and slot="nvme1" and serial="1234567"');
+  expect(verify).toContain("!self-encrypted-and-locked and self-encryption-enabled=yes");
+  expect(verify).not.toMatch(/password|test-secret|\/disk set/);
+  expect(execute).toHaveBeenCalledTimes(3);
+});
+
+test("Opal never retries or echoes failures on changed identity, lost reply or missing flag", async () => {
+  for (const reply of ["changed", "sent", "failure: test-secret", new Error("lost test-secret")]) {
+    execute.mockClear().mockResolvedValueOnce("1");
+    if (reply instanceof Error) execute.mockRejectedValueOnce(reply);
+    else execute.mockResolvedValueOnce(reply);
+    if (reply === "sent") execute.mockResolvedValueOnce("0");
+    const result = await opal(activate);
+    expect(result).toMatch(/^Error:/);
+    expect(result).not.toContain("test-secret");
+    expect(execute).toHaveBeenCalledTimes(reply === "sent" ? 3 : 2);
+  }
+});
 
 const raidUUID = "12345678-91234567-abcdefab-01234567";
 const raidMember = {
@@ -380,9 +444,11 @@ test("discard refuses filesystem options and a non-unique target", async () => {
 test("disk output redacts server and client credentials and encryption material", async () => {
   for (const name of ["get_disk", "list_disks"]) {
     execute.mockResolvedValueOnce(
-      'slot=usb1 encryption-key="first secret" sshfs-password=second nvme-tcp-password=third smb-server-password=fourth self-encryption-password=fifth',
+      'slot=usb1 encryption-key="first secret" sshfs-password=second nvme-tcp-password=third smb-server-password=fourth self-encryption-password=fifth\n self-encryption-password: sixth\n encryption-key: seventh',
     );
-    expect(await call(name, { slot: "usb1" })).not.toMatch(/first|second|third|fourth|fifth/);
+    expect(await call(name, { slot: "usb1" })).not.toMatch(
+      /first|second|third|fourth|fifth|sixth|seventh/,
+    );
   }
 });
 test("protected disk writes never surface raw transport or device responses", async () => {

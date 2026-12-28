@@ -174,6 +174,15 @@ function argsWithOptionalSettings(shape: z.ZodRawShape): Record<string, unknown>
   return added > 0 ? result : null;
 }
 
+const opalActivation = {
+  id: "*2",
+  slot: "nvme1",
+  serial: "TEST",
+  recovery_verified: true,
+  self_encryption_password: "fixture-password",
+  confirm_target: "enable *2 nvme1 TEST",
+};
+
 const cases = moduleCatalog.flatMap((module) => {
   const menu = menus.get(module.slug);
   if (!menu) return [];
@@ -213,6 +222,7 @@ const cases = moduleCatalog.flatMap((module) => {
     if (!tool.inputSchema) return [];
     const args = argsFor(tool.inputSchema);
     if (!args) return [];
+    if (tool.name === "enable_disk_self_encryption") Object.assign(args, opalActivation);
     if (tool.name === "add_ipv6_dhcp_binding") args.iaid = 0;
     if (tool.name === "add_ipv6_address") args.address = "2001:db8:1::1/64";
     if (tool.name === "add_ipv6_address_list_entry") args.address = "2001:db8::1";
@@ -279,6 +289,8 @@ beforeEach(() => {
         ? "1"
         : "0";
     }
+    if (text.startsWith(":put [:len [/disk find where ")) return "1";
+    if (text.includes("/disk set numbers=*2 self-encryption-password=")) return "sent";
     if (text.includes("count-only")) {
       if (
         text.includes("/ip pool used ") ||
@@ -352,6 +364,7 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
       args.confirm_drop = false; // Nonempty redirect destination.
     if (tool.name === "create_filter_rule" || tool.name === "update_filter_rule")
       delete args.hw_offload; // The default accept fixture is not a FastTrack rule.
+    if (tool.name === "enable_disk_self_encryption") Object.assign(args, opalActivation);
     if (tool.name === "set_disk") delete args.new_slot; // Slot changes are submitted separately.
     if (tool.name === "add_disk")
       Object.assign(args, {

@@ -8,6 +8,7 @@ description: "Storage management (`/disk`): list/get disks, format (filesystem/p
 - [List All Attached Disks](#list_disks)
 - [Get Disk Details](#get_disk)
 - [Format Disk (Destructive Erase)](#format_disk)
+- [Enable hardware self-encryption on one disk](#enable_disk_self_encryption)
 - [Set a RAID member failure flag](#set_raid_member_failed)
 - [Set Disk Properties](#set_disk)
 - [Configure Disk Sharing](#share_disk)
@@ -59,6 +60,22 @@ PERMANENTLY ERASE a disk or partition identified by slot. Requires confirm=true.
 | `confirm`             | Yes      | Must be true to actually ERASE the disk `{"type":"boolean"}`                                                                                                                      |
 | `reason`              | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
+## enable_disk_self_encryption
+
+**Enable hardware self-encryption on one disk** · Risk: **dangerous**
+
+Enable TCG Opal on a directly attached, inactive Opal-capable SATA or NVMe drive with rose-storage. Use list_disks with show_ids and detail to check ID, slot, serial and the lowercase o flag. Preview without a password. After power loss the drive locks and RouterOS supplies the password. Losing the password can cause permanent data loss. Requires a verified backup and a separate secure copy of the password. Does not rotate or remove passwords.
+
+| Parameter                  | Required | Definition                                                                                                                                                                                                   |
+| -------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`                       | Yes      | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                                            |
+| `slot`                     | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"}`                                                                                                                                            |
+| `serial`                   | Yes      | Exact hardware serial from the same disk. `{"type":"string","pattern":"^[^\\p{Cc}]+$"}`                                                                                                                      |
+| `self_encryption_password` | No       | New strong password supplied only on confirmation via a trusted connection. Keep a secure copy outside the router. `{"type":"string","minLength":1,"allOf":[{"pattern":"^[^\\p{Cc}]+$"},{"pattern":"\\S"}]}` |
+| `recovery_verified`        | No       | Confirm a verified backup and separate secure copy of the password. `{"type":"boolean","const":true}`                                                                                                        |
+| `confirm_target`           | No       | Repeat the exact target from preview. `{"type":"string"}`                                                                                                                                                    |
+| `reason`                   | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}`                            |
+
 ## set_raid_member_failed
 
 **Set a RAID member failure flag** · Risk: **dangerous**
@@ -80,7 +97,7 @@ Set /disk raid-member-failed on one verified member of RAID 1, 4, 5 or 6. Markin
 
 **Set Disk Properties** · Risk: **write-idempotent**
 
-Update storage settings on one disk by slot. Optional type must match the existing device. Use set_raid_member_failed to prepare a RAID replacement. Verify the device and backups before changing mounts, RAID membership, partition layout or swap. Use share_disk for network exports and format_disk for formatting.
+Update storage settings on one disk by slot. Optional type must match the existing device. Use enable_disk_self_encryption for TCG Opal and set_raid_member_failed to prepare a RAID replacement. Verify the device and backups before changing mounts, RAID membership, partition layout or swap. Use share_disk for network exports and format_disk for formatting.
 
 | Parameter                 | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

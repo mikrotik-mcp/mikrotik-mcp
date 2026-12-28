@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "enable_disk_self_encryption",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$",
+      "description": "Stable .id from a fresh listing"
+    },
+    "slot": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"
+    },
+    "serial": {
+      "type": "string",
+      "pattern": "^[^\\p{Cc}]+$",
+      "description": "Exact hardware serial from the same disk."
+    },
+    "self_encryption_password": {
+      "description": "New strong password supplied only on confirmation via a trusted connection. Keep a secure copy outside the router.",
+      "type": "string",
+      "minLength": 1,
+      "allOf": [
+        {
+          "pattern": "^[^\\p{Cc}]+$"
+        },
+        {
+          "pattern": "\\S"
+        }
+      ]
+    },
+    "recovery_verified": {
+      "description": "Confirm a verified backup and separate secure copy of the password.",
+      "type": "boolean",
+      "const": true
+    },
+    "confirm_target": {
+      "description": "Repeat the exact target from preview.",
+      "type": "string"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+    }
+  },
+  "required": ["id", "slot", "serial", "reason"]
+}

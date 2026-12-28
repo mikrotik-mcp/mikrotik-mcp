@@ -2899,6 +2899,7 @@
         "list_disks",
         "get_disk",
         "format_disk",
+        "enable_disk_self_encryption",
         "set_raid_member_failed",
         "set_disk",
         "share_disk",
@@ -16150,6 +16151,14 @@
     },
     {
       "name": "format_disk",
+      "module": "disk",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "enable_disk_self_encryption",
       "module": "disk",
       "group": "System & Ops",
       "noDevice": false,

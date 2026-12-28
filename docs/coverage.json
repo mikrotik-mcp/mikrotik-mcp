@@ -1,6 +1,6 @@
 {
   "version": "7.21.2",
-  "toolCount": 1503,
+  "toolCount": 1504,
   "moduleCount": 198,
   "dashboardCount": 77,
   "modules": [
@@ -2157,6 +2157,7 @@
         "list_disks",
         "get_disk",
         "format_disk",
+        "enable_disk_self_encryption",
         "set_raid_member_failed",
         "set_disk",
         "share_disk",

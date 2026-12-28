@@ -77,6 +77,14 @@ Use `configure_routeros_settings` with `menu` and `confirm_menu` both set to
 Keep these inputs separate from `properties` and `unset`. The router acknowledges
 the write. The tool does not read the credentials back or contact PayPal.
 
+## Hardware self-encryption
+
+Use [MikroTik's self-encrypting drive guide](https://manual.mikrotik.com/docs/storage/self-encrypting-drives/) to check drive support. With `rose-storage` installed, run `list_disks` with `show_ids=true` and `detail=true`. Look for lowercase `o` on a directly attached SATA or NVMe drive. Uppercase `O` means encryption is already active. USB bridges, RAID members, active exports and swap disks are excluded.
+
+Preview `enable_disk_self_encryption` with the exact `id`, `slot` and `serial`. Verify a backup and store a secure copy of the new password outside RouterOS. On a trusted connection repeat those inputs with the preview's `confirm_target`, `recovery_verified=true` and `self_encryption_password`. Keep credentials out of reasons and comments.
+
+After power loss the drive locks and RouterOS supplies the password. If activation is unconfirmed, preserve the password and check the drive flags before disconnecting power or retrying. This tool only handles initial activation.
+
 ## Disk type and RAID member replacement
 
 `set_disk` accepts `type` as a check on the current device type. RouterOS rejects

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.21.2",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1503,
+  "toolCount": 1504,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -74491,6 +74491,63 @@
       }
     },
     {
+      "name": "enable_disk_self_encryption",
+      "title": "Enable hardware self-encryption on one disk",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Enable TCG Opal on a directly attached, inactive Opal-capable SATA or NVMe drive with rose-storage. Use list_disks with show_ids and detail to check ID, slot, serial and the lowercase o flag. Preview without a password. After power loss the drive locks and RouterOS supplies the password. Losing the password can cause permanent data loss. Requires a verified backup and a separate secure copy of the password. Does not rotate or remove passwords.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
+          },
+          "slot": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"
+          },
+          "serial": {
+            "type": "string",
+            "pattern": "^[^\\p{Cc}]+$",
+            "description": "Exact hardware serial from the same disk."
+          },
+          "self_encryption_password": {
+            "description": "New strong password supplied only on confirmation via a trusted connection. Keep a secure copy outside the router.",
+            "type": "string",
+            "minLength": 1,
+            "allOf": [
+              {
+                "pattern": "^[^\\p{Cc}]+$"
+              },
+              {
+                "pattern": "\\S"
+              }
+            ]
+          },
+          "recovery_verified": {
+            "description": "Confirm a verified backup and separate secure copy of the password.",
+            "type": "boolean",
+            "const": true
+          },
+          "confirm_target": {
+            "description": "Repeat the exact target from preview.",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+          }
+        },
+        "required": ["id", "slot", "serial", "reason"]
+      }
+    },
+    {
       "name": "set_raid_member_failed",
       "title": "Set a RAID member failure flag",
       "risk": "dangerous",
@@ -74562,7 +74619,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Update storage settings on one disk by slot. Optional type must match the existing device. Use set_raid_member_failed to prepare a RAID replacement. Verify the device and backups before changing mounts, RAID membership, partition layout or swap. Use share_disk for network exports and format_disk for formatting.",
+      "description": "Update storage settings on one disk by slot. Optional type must match the existing device. Use enable_disk_self_encryption for TCG Opal and set_raid_member_failed to prepare a RAID replacement. Verify the device and backups before changing mounts, RAID membership, partition layout or swap. Use share_disk for network exports and format_disk for formatting.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

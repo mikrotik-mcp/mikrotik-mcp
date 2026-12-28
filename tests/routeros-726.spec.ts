@@ -1825,6 +1825,43 @@ test("tunnel writes never relay a secret from a device or transport failure", as
   expect(command).toHaveBeenCalledTimes(4);
 });
 
+test("Opal password is a sensitive field only for the dedicated activation tool", async () => {
+  const name = "enable_disk_self_encryption";
+  const field = "self-encryption-password";
+  const menu = "/disk";
+  expect(tools.get(name)?.annotations).toEqual((await import("../src/core/registry")).DANGEROUS);
+  expect(cliToolForQuery("/disk set sata1 self-encryption-password=example")).toBe(name);
+  expect(bindings("/disk/set", [])).toContainEqual(
+    expect.objectContaining({ tool: name, fields: ["numbers", field] }),
+  );
+  const result = await run("describe_routeros_fields", { menu, operation: "set", field });
+  expect(JSON.parse(z.string().parse(result))).toMatchObject({
+    edit: { tool: name, selector_key: "slot" },
+    fields: [{ input_key: "self_encryption_password", sensitive: true }],
+  });
+  for (const operation of ["add", "edit", "unset"])
+    expect(await run("describe_routeros_fields", { menu, operation, field })).toMatch(/^Error:/);
+  const schema = z.object(tools.get(name)!.inputSchema!);
+  const input = { id: "*2", slot: "nvme1", serial: "ABC", self_encryption_password: "private-lab" };
+  expect(schema.parse(input)).toMatchObject(input);
+  for (const invalid of [
+    { id: "1" },
+    { serial: "-" },
+    { serial: " " },
+    { slot: "a;b" },
+    { self_encryption_password: " " },
+    { self_encryption_password: "a\nb" },
+  ])
+    expect(schema.safeParse({ ...input, ...invalid }).success).toBe(false);
+  for (const broad of [true, false]) {
+    expect(JSON.stringify(auditArguments(name, input, broad))).not.toContain("private-lab");
+    expect(
+      JSON.stringify(auditArguments("invoke_tool", { name, arguments: input }, broad)),
+    ).not.toContain("private-lab");
+  }
+  expect(command).not.toHaveBeenCalled();
+});
+
 test("failure flags use dedicated RAID maintenance, leaving sharing and disk type separate", async () => {
   const name = "set_raid_member_failed";
   const menu = "/disk";

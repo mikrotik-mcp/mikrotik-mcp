@@ -2553,11 +2553,18 @@ export function alternateEditors(menu: string, operation: string) {
   const editor = alternateEditor(menu, operation);
   const editors = editor ? [editor] : [];
   if (menu === "/disk" && operation === "set")
-    editors.push({
-      tool: "set_raid_member_failed",
-      selector: "slot",
-      fields: ["raid-member-failed"],
-    });
+    editors.push(
+      {
+        tool: "set_raid_member_failed",
+        selector: "slot",
+        fields: ["raid-member-failed"],
+      },
+      {
+        tool: "enable_disk_self_encryption",
+        selector: "slot",
+        fields: ["self-encryption-password"],
+      },
+    );
   return editors;
 }
 

@@ -433,6 +433,80 @@ export const diskTools: ToolModule = [
   }),
 
   defineTool({
+    name: "enable_disk_self_encryption",
+    title: "Enable hardware self-encryption on one disk",
+    annotations: DANGEROUS,
+    description:
+      "Enable TCG Opal on a directly attached, inactive Opal-capable SATA or NVMe drive with rose-storage. Use list_disks with show_ids and detail to check ID, slot, serial and the lowercase o flag. Preview without a password. After power loss the drive locks and RouterOS supplies the password. Losing the password can cause permanent data loss. Requires a verified backup and a separate secure copy of the password. Does not rotate or remove passwords.",
+    inputSchema: {
+      id: rowId,
+      slot: diskSlot,
+      serial: z
+        .string()
+        .regex(/^[^\p{Cc}]+$/u)
+        .refine((v) => !!v.trim() && v.trim() !== "-")
+        .describe("Exact hardware serial from the same disk."),
+      self_encryption_password: credential
+        .regex(/^[^\p{Cc}]+$/u)
+        .regex(/\S/)
+        .optional()
+        .describe(
+          "New strong password supplied only on confirmation via a trusted connection. Keep a secure copy outside the router.",
+        ),
+      recovery_verified: z
+        .literal(true)
+        .optional()
+        .describe("Confirm a verified backup and separate secure copy of the password."),
+      confirm_target: z.string().optional().describe("Repeat the exact target from preview."),
+    },
+    async handler(a, ctx) {
+      const target = `enable ${a.id} ${a.slot} ${a.serial}`;
+      const password = a.self_encryption_password;
+      const preview =
+        a.confirm_target === undefined &&
+        password === undefined &&
+        a.recovery_verified === undefined;
+      if (!preview && (a.confirm_target !== target || !a.recovery_verified || !password))
+        return "Error: Preview without credentials, then provide the exact confirm_target, recovery_verified=true and a new password together.";
+
+      const disk = new Cmd("/disk find where")
+        .set(".id", a.id)
+        .raw(`and slot=${quoted(a.slot)} and serial=${quoted(a.serial)}`)
+        .raw("and type=hardware and block-device=yes and disabled=no")
+        // CHR reports PCIe for both VirtIO and NVMe.
+        .raw(
+          'and (interface~"^SATA" or interface~"^NVMe" or (interface~"^PCIe" and slot-default~"^nvme"))',
+        )
+        .raw("and !self-encrypted-and-locked")
+        .build();
+      const eligible = new Cmd(disk)
+        .raw("and !acquired and !formatting and raid-master=none and swap=no and !encrypted")
+        .raw("and !raid-member and nvme-tcp-export=no and iscsi-export=no")
+        .raw("and self-encryption-supported=yes and !self-encryption-enabled")
+        .build();
+      // Verify before sending a secret, then recheck on-device in the write script.
+      const probe = new Cmd(":put").raw(`[:len [${eligible}]]`);
+      if ((await executeMikrotikCommand(probe.build(), ctx).catch(() => "")).trim() !== "1")
+        return "Error: Cannot verify an eligible drive. Check ID, slot, serial, rose-storage, direct SATA or NVMe attachment, inactive Opal (o), RAID, swap and exports.";
+      if (password === undefined)
+        return `Preview only. Power loss locks the drive. Verify a backup and save the new password separately before supplying self_encryption_password, recovery_verified=true and confirm_target=${target}`;
+      const write = new Cmd(":if")
+        .raw(`([:len [${eligible}]]=1) do={ /disk set`)
+        .set("numbers", a.id)
+        .raw(`self-encryption-password=${quoted(password)}`)
+        .raw('; :put "sent" } else={ :put "changed" }');
+      const status = (await executeMikrotikCommand(write.build(), ctx).catch(() => "")).trim();
+      if (status === "changed") return "Error: Disk identity or state changed. Preview again.";
+      if (status === "sent") {
+        const check = new Cmd(":put").raw(`[:len [${disk} and self-encryption-enabled=yes]]`);
+        if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() === "1")
+          return `Hardware self-encryption is active on ${a.slot}. Keep the recovery password outside the router.`;
+      }
+      return "Error: Activation unconfirmed. Keep the password and inspect the drive before disconnecting power or retrying.";
+    },
+  }),
+
+  defineTool({
     name: "set_raid_member_failed",
     title: "Set a RAID member failure flag",
     annotations: DANGEROUS,
@@ -548,7 +622,7 @@ export const diskTools: ToolModule = [
     title: "Set Disk Properties",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Update storage settings on one disk by slot. Optional type must match the existing device. Use set_raid_member_failed to prepare a RAID replacement. Verify the device and backups before changing mounts, RAID membership, partition layout or swap. Use share_disk for network exports and format_disk for formatting.",
+      "Update storage settings on one disk by slot. Optional type must match the existing device. Use enable_disk_self_encryption for TCG Opal and set_raid_member_failed to prepare a RAID replacement. Verify the device and backups before changing mounts, RAID membership, partition layout or swap. Use share_disk for network exports and format_disk for formatting.",
     inputSchema: {
       ...storage.schema,
       slot: diskName.describe("Disk slot to modify"),
