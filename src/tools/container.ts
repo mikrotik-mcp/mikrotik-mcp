@@ -523,6 +523,7 @@ const deviceTools: ToolModule = [
       "Discover container .ids, exact names/tags and lifecycle status/flags. Pull/start/stop are asynchronous; running is not application health. Sensitive env/command/config fields are masked. Use get_routeros_container_guide before changes.",
     inputSchema: {
       terse,
+      exact_name: z.string().min(1).optional().describe("Exact container name. Omit name_filter."),
       name_filter: z
         .string()
         .optional()
@@ -540,6 +541,10 @@ const deviceTools: ToolModule = [
     },
     async handler(a, ctx) {
       const filters: string[] = [];
+      if (a.exact_name !== undefined) {
+        if (a.name_filter !== undefined) return "Error: Choose exact_name or name_filter.";
+        filters.push(`name=${quoted(a.exact_name)}`);
+      }
       if (a.name_filter !== undefined) filters.push(`name~${quoteValue(a.name_filter)}`);
       if (a.tag_filter !== undefined) filters.push(`tag~${quoteValue(a.tag_filter)}`);
       if (a.status_filter !== undefined) filters.push(`status~${quoteValue(a.status_filter)}`);

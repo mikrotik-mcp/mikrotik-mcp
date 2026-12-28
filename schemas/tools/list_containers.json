@@ -7,6 +7,11 @@
       "description": "Return redacted native terse layout for the first 100 matches, capped at 16 KiB.",
       "type": "boolean"
     },
+    "exact_name": {
+      "description": "Exact container name. Omit name_filter.",
+      "type": "string",
+      "minLength": 1
+    },
     "name_filter": {
       "description": "RouterOS name regex, escaped as a command value",
       "type": "string"

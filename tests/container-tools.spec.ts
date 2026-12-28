@@ -701,6 +701,14 @@ test.each(["1", "0"])(
   },
 );
 
+test("matches container names literally without accepting a second regex", async () => {
+  expect(await run("list_containers", { exact_name: "web", name_filter: "web" })).toContain(
+    "Error:",
+  );
+  expect(exec).not.toHaveBeenCalled();
+  await run("list_containers", { exact_name: "web.1", flag_filter: "running" });
+  expect(calls()[0]).toBe('/container print where name="web.1" and running=yes');
+});
 test("stages an addressless VETH and filters by explicit flags", async () => {
   exec.mockResolvedValueOnce("0").mockResolvedValueOnce("").mockResolvedValueOnce("name=veth1");
   await run("create_veth_interface", { name: "veth1" });

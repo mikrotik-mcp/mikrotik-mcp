@@ -144,6 +144,7 @@ Discover container .ids, exact names/tags and lifecycle status/flags. Pull/start
 | Parameter       | Required | Definition                                                                                            |
 | --------------- | -------- | ----------------------------------------------------------------------------------------------------- |
 | `terse`         | No       | Return redacted native terse layout for the first 100 matches, capped at 16 KiB. `{"type":"boolean"}` |
+| `exact_name`    | No       | Exact container name. Omit name_filter. `{"type":"string","minLength":1}`                             |
 | `name_filter`   | No       | RouterOS name regex, escaped as a command value `{"type":"string"}`                                   |
 | `tag_filter`    | No       | `{"type":"string"}`                                                                                   |
 | `flag_filter`   | No       | Exact lifecycle flag on newer RouterOS versions `{"type":"string","enum":["running","stopped"]}`      |

@@ -211,12 +211,105 @@ describe("find_tools", () => {
     const text = await run("find_tools", { query, limit: 1 });
     expect(text).toContain(`invoke_tool ${JSON.stringify({ name, arguments: args })}`);
   });
-  test("does not turn unsupported fields or filtered find into a broader call", async () => {
+  test.each([
+    [
+      "/interface/ethernet/find where name=Uplink1",
+      {
+        menu: "/interface/ethernet",
+        ids_only: true,
+        filters: [{ field: "name", value: "Uplink1" }],
+      },
+    ],
+    [
+      '/interface bridge print where !disabled and name="First Bridge"',
+      {
+        menu: "/interface/bridge",
+        filters: [
+          { field: "disabled", value: false },
+          { field: "name", value: "First Bridge" },
+        ],
+      },
+    ],
+    [
+      "/interface ethernet print stats order-by=-driver-rx-packet where running",
+      {
+        menu: "/interface/ethernet",
+        print_mode: "stats",
+        order_by: "-driver-rx-packet",
+        order_scope: "table",
+        filters: [{ field: "running", value: true }],
+      },
+    ],
+    [
+      "/ip address print proplist=address where address=192.0.2.1/24",
+      {
+        menu: "/ip/address",
+        fields: ["address"],
+        filters: [{ field: "address", value: "192.0.2.1/24" }],
+      },
+    ],
+    [
+      "/file get number=**ABcd value-name=name as-string",
+      { menu: "/file", id: "**ABcd", value_name: "name", as_string: true },
+    ],
+    [
+      "/interface wifi get *A value-name=name values=config as-string-value",
+      {
+        menu: "/interface/wifi",
+        id: "*A",
+        value_name: "name",
+        values: "config",
+        as_string_value: true,
+      },
+    ],
+    [
+      "/interface wifi find values=all where !disabled",
+      {
+        menu: "/interface/wifi",
+        ids_only: true,
+        values: "all",
+        filters: [{ field: "disabled", value: false }],
+      },
+    ],
+  ] as const)("preserves inventory selectors in %s", async (query, expected) => {
+    const text = await run("find_tools", { query, limit: 1 });
+    const call = JSON.parse(text.match(/invoke_tool (\{.*\})$/m)![1]!);
+    expect(call).toEqual({ name: "read_routeros_table", arguments: expected });
+  });
+  test.each([
+    ["/container print where name=web.1", "list_containers", { exact_name: "web.1" }],
+    ["/interface print where name=Guest", "list_interfaces", { exact_name: "Guest" }],
+    [
+      "/interface print stats where name=wan",
+      "get_interface_stats",
+      { name: "wan", detail: false },
+    ],
+    [
+      "/ip firewall mangle print stats where chain=output",
+      "get_firewall_rule_counters",
+      { family: "ipv4", table: "mangle", chain: "output" },
+    ],
+  ] as const)("retains dedicated filters in %s", async (query, name, args) => {
+    const text = await run("find_tools", { query, limit: 1 });
+    expect(JSON.parse(text.match(/invoke_tool (\{.*\})$/m)![1]!)).toEqual({
+      name,
+      arguments: args,
+    });
+  });
+  test("does not turn unsupported fields or expressions into a broader call", async () => {
     for (const query of [
       "/file get value-name=contents",
-      "/interface/ethernet/find where name=ether1",
+      "/interface/ethernet/find where name=ether1 or running",
+      "/interface bridge print where name=private and comment=hidden",
+      "/interface bridge print where !disabled and name~guest",
+      "/interface bridge print where name=ether1;:put",
+      "/file get number=*A number=*B value-name=name",
+      "/file get number=*A value-name=name values=config",
+      "/file get number=1 value-name=name",
+      "/interface/ethernet/find where disabled and !running and dynamic and name=x and mtu=5 and arp=x and type=y and mtu=6 and name=bad",
     ]) {
       const text = await run("find_tools", { query, limit: 1 });
+      expect(text).not.toContain('"filters":');
       expect(text).not.toContain('"ids_only":true');
       expect(text).not.toContain('"value_name":');
     }

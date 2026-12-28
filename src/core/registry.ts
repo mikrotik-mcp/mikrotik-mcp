@@ -157,6 +157,11 @@ export function toolAccess(server: McpServer, surface: "full" | "core"): ToolAcc
   };
 }
 
+export type InvocationExample = Record<
+  string,
+  string | string[] | boolean | { field: string; value: string | boolean }[]
+>;
+
 /**
  * Build an `invoke_tool` example that works across host tool surfaces.
  * Keep placeholders for required fields without a known catalog value.
@@ -164,7 +169,7 @@ export function toolAccess(server: McpServer, surface: "full" | "core"): ToolAcc
 export function invokeCall(
   name: string,
   schema?: Record<string, unknown>,
-  examples?: Readonly<Record<string, string | string[] | boolean>>,
+  examples?: Readonly<InvocationExample>,
 ): string {
   const required = Array.isArray(schema?.required) ? (schema.required as string[]) : [];
   const properties = (schema?.properties ?? {}) as Record<string, { type?: string }>;

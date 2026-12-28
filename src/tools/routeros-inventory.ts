@@ -199,11 +199,17 @@ const inventoryInput = {
     .optional()
     .describe("Match one stable .id before pagination. Use from to select several IDs."),
   filters: z
-    .array(z.object({ field: z.string().min(1), value: z.string().max(512) }).strict())
+    .array(
+      z
+        .object({ field: z.string().min(1), value: z.union([z.string().max(512), z.boolean()]) })
+        .strict(),
+    )
     .min(1)
     .max(8)
     .optional()
-    .describe("Exact matches on public fields, joined by AND before pagination"),
+    .describe(
+      "Public conditions joined by AND before pagination. Use a string for field=value, true for the bare field or false for !field. A missing flag can match !field but not field=no.",
+    ),
   order_by: z
     .string()
     .min(1)
@@ -437,6 +443,7 @@ export const inventoryTools: ToolModule = [
         !a.fields &&
         !a.count_only &&
         !a.order_by &&
+        !a.filters &&
         !a.config &&
         !a.print_mode &&
         !a.entry_type &&
@@ -464,14 +471,19 @@ export const inventoryTools: ToolModule = [
       const order = tableOrder(a.order_by, a.order_scope === "table" ? available : selected);
       if (
         selected.some((k) => !available.includes(k)) ||
-        a.filters?.some(({ field }) => !available.includes(field)) ||
+        a.filters?.some(
+          ({ field, value }) =>
+            !available.includes(field) || (typeof value === "boolean" && !/^[a-z]/.test(field)),
+        ) ||
         !order
       )
         return "Error: Select public fields of this menu. Sort by up to three fields, selected on the page or public for table sorting.";
       const columns = [...new Set(selected.map(column))];
       const fields = columns.join(",");
-      const conditions = (a.filters ?? []).map(
-        ({ field, value }) => `${column(field)}=${quoted(value)}`,
+      const conditions = (a.filters ?? []).map(({ field, value }) =>
+        typeof value === "boolean"
+          ? new Cmd("").switch(column(field), value).build().trim()
+          : `${column(field)}=${quoted(value)}`,
       );
       // Resolve the scope before paging so counts, IDs, sorting and rows agree.
       if (a.entry_type && a.entry_type !== "all")

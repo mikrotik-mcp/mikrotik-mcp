@@ -15,6 +15,7 @@
  * gateway (`src/tools/tool-gateway.ts`) builds the index from the live catalog
  * and calls {@link searchToolIndex}; this file knows nothing about the catalog.
  */
+import type { InvocationExample } from "./registry";
 import { catalogTerms } from "./tool-vocabulary";
 import {
   rowAddFields,
@@ -752,16 +753,41 @@ tableRoutes.set("system logging action find", "list_logging_actions");
 for (const [path, tool] of dedicatedOperations)
   tableRoutes.set(path.slice(1).replaceAll("/", " "), tool);
 
+// Recognize only exact conditions the inventory tool can represent. Never drop part of an expression.
+export function tableFilters(where: string, allowed: readonly string[]) {
+  const tests = where.trim().split(/[ \t]and[ \t]/i, 9);
+  if (tests.length > 8) return;
+  const filters: { field: string; value: string | boolean }[] = [];
+  for (const test of tests) {
+    const term = test.trim();
+    const flag = /^(!?)([a-z][a-z0-9.-]*)$/.exec(term);
+    if (flag && allowed.includes(flag[2]!)) {
+      filters.push({ field: flag[2]!, value: !flag[1] });
+      continue;
+    }
+    const pair = /^([a-z0-9.-]+)=(?:"([^"\\$\r\n;]*)"|([A-Za-z0-9_.:@,%*/+-]+))$/.exec(term);
+    if (!pair || !allowed.includes(pair[1]!)) return;
+    const value = pair[2] ?? pair[3]!;
+    if (value.length > 512) return;
+    filters.push({ field: pair[1]!, value });
+  }
+  return filters;
+}
+
 /** Only translate a complete print selection. Never discard filters to produce a broader example. */
-export function printSelection(query: string) {
-  const tokens = query.trim().split(/[ /\t]+/);
+export function printSelection(
+  query: string,
+): { tool: string; args: InvocationExample } | undefined {
+  const [head, where, extra] = query.trim().split(/[ \t]where[ \t]/i, 3);
+  if (extra !== undefined || /[;\r\n]/.test(query)) return;
+  const tokens = head!.trim().split(/[ /\t]+/);
   const pos = tokens.findIndex((t) => t.toLowerCase() === "print");
-  if (tokens[0] !== "" || pos < 2 || pos === tokens.length - 1) return;
+  if (tokens[0] !== "" || pos < 2 || (pos === tokens.length - 1 && where === undefined)) return;
   const menu = `/${tokens.slice(1, pos).join("/").toLowerCase()}`;
   const table = Object.hasOwn(tableQueryFields, menu);
   if (!table && !Object.hasOwn(settingsQueryFields, menu)) return;
   const columns: Readonly<Record<string, string>> = table ? tableQueryFields : settingsQueryFields;
-  const args: Record<string, string | string[] | boolean> = { menu };
+  const args: InvocationExample = { menu };
   const allowed = columns[menu]!.split(",");
   for (const token of tokens.slice(pos + 1)) {
     if (token === "as-value" || token === "without-paging") continue;
@@ -808,6 +834,54 @@ export function printSelection(query: string) {
         return;
       args.from = ids;
     } else return;
+  }
+  if (where !== undefined) {
+    if (!table) return;
+    const filters = tableFilters(where, allowed);
+    if (
+      !filters ||
+      filters.some(
+        ({ field }) =>
+          (args.entry_type && field === "dynamic") || (args.chain && field === "chain"),
+      )
+    )
+      return;
+    const [only] = filters;
+    if (
+      filters.length === 1 &&
+      only &&
+      typeof only.value === "string" &&
+      Object.keys(args).length === (args.print_mode ? 2 : 1)
+    ) {
+      if (only.field === "name" && (menu === "/interface" || menu === "/container")) {
+        if (!only.value) return;
+        if (!args.print_mode)
+          return {
+            tool: menu === "/container" ? "list_containers" : "list_interfaces",
+            args: { exact_name: only.value },
+          };
+        if (menu === "/interface")
+          return {
+            tool: "get_interface_stats",
+            args: { name: only.value, detail: args.print_mode === "stats-detail" },
+          };
+      }
+      if (
+        only.field === "chain" &&
+        only.value &&
+        args.print_mode === "stats" &&
+        /^\/ip(?:v6)?\/firewall\//.test(menu)
+      )
+        return {
+          tool: "get_firewall_rule_counters",
+          args: {
+            family: menu.startsWith("/ipv6/") ? "ipv6" : "ipv4",
+            table: menu.split("/")[3]!,
+            chain: only.value,
+          },
+        };
+    }
+    args.filters = filters;
   }
   if (Object.keys(args).length === 1) return;
   // Prefer existing hardware and firewall summaries unless the query selects a projection.

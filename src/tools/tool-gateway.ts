@@ -30,12 +30,13 @@ import { toJsonSchemaCompat } from "@modelcontextprotocol/sdk/server/zod-json-sc
 import { z } from "zod";
 import type { ToolContext } from "../core/context";
 import { DANGEROUS, READ, defineTool, invokeCall, withAuditReason } from "../core/registry";
-import type { RegisterableTool, ToolModule } from "../core/registry";
+import type { RegisterableTool, ToolModule, InvocationExample } from "../core/registry";
 import {
   buildToolIndex,
   cliToolForQuery,
   searchToolIndex,
   printSelection,
+  tableFilters,
 } from "../core/tool-search";
 import type { ScoredTool, ToolForIndex, ToolSearchIndex } from "../core/tool-search";
 import {
@@ -57,6 +58,8 @@ import {
   logLevels,
   tableQueryFields,
   settingsQueryFields,
+  validId,
+  valueSourceMenus,
 } from "../core/routeros-menus";
 import { evaluateAccess, getAccessPolicy } from "../core/access";
 import { callSummary, context, historyDenial } from "../observability/history";
@@ -239,10 +242,7 @@ export function resetToolGatewayCache(): void {
 }
 
 /** Never drop a selector or filter from a CLI example and suggest an unfiltered print. */
-function inventoryExamples(
-  name: string,
-  query: string,
-): Record<string, string | string[] | boolean>[] {
+function inventoryExamples(name: string, query: string): InvocationExample[] {
   if (name === "write_log_message") {
     const path = query
       .trim()
@@ -281,9 +281,9 @@ function inventoryExamples(
       : name === "read_routeros_settings"
         ? settingsFields
         : undefined;
-  if (!fields) return [];
   const selected = printSelection(query);
   if (selected?.tool === name) return [selected.args];
+  if (!fields) return [];
   const path = query
     .trim()
     .toLowerCase()
@@ -292,22 +292,53 @@ function inventoryExamples(
     return Object.keys(fields)
       .filter((menu) => menu.startsWith(`${path}/`))
       .map((menu) => ({ menu }));
-  if (path.endsWith("/find") && fields === inventoryFields) {
-    const menu = path.slice(0, -5);
-    return Object.hasOwn(tableQueryFields, menu) ? [{ menu, ids_only: true }] : [];
-  }
-  const get = path.match(/^(\/[a-z0-9/-]+)\/get(?:\/value-name=([a-z0-9.-]+))?$/);
-  if (get) {
-    const menu = get[1]!;
+  const [head, where, extra] = query.trim().split(/[ \t]where[ \t]/i, 3);
+  if (extra !== undefined || /[;\r\n]/.test(query)) return [];
+  const tokens = head!.trim().split(/[ /\t]+/);
+  const op = tokens.findIndex((t) => t === "get" || t === "find");
+  if (op > 1 && tokens[0] === "") {
+    const menu = `/${tokens.slice(1, op).join("/").toLowerCase()}`;
     const table = fields === inventoryFields;
     const queries: Readonly<Record<string, string>> = table
       ? tableQueryFields
       : settingsQueryFields;
     if (!Object.hasOwn(queries, menu)) return [];
     const allowed = queries[menu]!.split(",");
-    const value_name = get[2] ?? allowed[0]!;
-    if (!allowed.includes(value_name)) return [];
-    return table ? [{ menu, id: "<id>", value_name }] : [{ menu, value_name }];
+    const find = tokens[op] === "find";
+    if ((find && !table) || (!find && where !== undefined)) return [];
+    const args: InvocationExample = { menu };
+    let valueName: string | undefined;
+    if (find) args.ids_only = true;
+    for (const token of tokens.slice(op + 1)) {
+      if (
+        valueSourceMenus.has(menu) &&
+        !args.values &&
+        (token === "values=all" || token === "values=config")
+      )
+        args.values = token.slice(7);
+      else if (find) return [];
+      else if (token === "as-string" && !args.as_string) args.as_string = true;
+      else if (token === "as-string-value" && !args.as_string_value) args.as_string_value = true;
+      else {
+        const id = token.replace(/^number=/, "");
+        const field = token.replace(/^value-name=/, "");
+        if (table && !args.id && validId(menu, id)) args.id = id;
+        else if (!valueName && allowed.includes(field)) valueName = field;
+        else return [];
+      }
+    }
+    if (find) {
+      if (where !== undefined) {
+        const filters = tableFilters(where, allowed);
+        if (!filters) return [];
+        args.filters = filters;
+      }
+    } else {
+      if (!valueName && tokens.length > op + 1) return [];
+      if (table) args.id ??= "<id>";
+      args.value_name = valueName ?? allowed[0]!;
+    }
+    return [args];
   }
   const menu = path.replace(/\/print$/, "");
   return Object.hasOwn(fields, menu) ? [{ menu }] : [];

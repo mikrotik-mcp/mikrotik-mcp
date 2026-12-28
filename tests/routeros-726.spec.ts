@@ -5142,6 +5142,27 @@ test("grouped ID pages validate identifiers and page size", async () => {
   expect(await read()).toContain("Error:");
   expect(await read()).toContain("Error:");
 });
+test("preserves bare and negated filters without replacing them with equality checks", async () => {
+  const menu = "/interface";
+  const filters = [
+    { field: "running", value: true },
+    { field: "dynamic", value: false },
+    { field: "disabled", value: "no" },
+  ];
+  command
+    .mockResolvedValueOnce("2")
+    .mockResolvedValueOnce("1\n*A")
+    .mockResolvedValueOnce('{"total":0,"rows":[]}');
+  for (const options of [{ count_only: true }, { ids_only: true }, { fields: ["name"] }]) {
+    const value = await run("read_routeros_table", { menu, filters, ...options });
+    expect(value).not.toContain("Error:");
+    expect(command.mock.calls.at(-1)![0]).toContain('where running and !dynamic and disabled="no"');
+  }
+  expect(
+    await run("read_routeros_table", { menu, filters: [{ field: "running;:put", value: true }] }),
+  ).toContain("Error:");
+  expect(command).toHaveBeenCalledTimes(3);
+});
 test("sorting and grouping reject private columns and conflicts before SSH", async () => {
   for (const args of [
     { group_by: "name" },
