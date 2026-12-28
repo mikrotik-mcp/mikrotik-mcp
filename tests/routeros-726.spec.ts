@@ -389,6 +389,7 @@ test.each([
 test("generic add validates selectors and verifies the inserted position in each supported menu", async () => {
   const examples: Record<string, Record<string, string | number | boolean>> = {
     "/disk/btrfs/transfer": { type: "send", file: "disk1/new.send" },
+    "/interface/lte": { master: "lte1", name: "lte-2", "apn-profile": "work", disabled: true },
     "/iot/mqtt/subscriptions": { broker: "lab", topic: "telemetry" },
     "/ip/reverse-proxy": { sni: "copy.example" },
     "/certificate/scep-server": { path: "/scep/copy" },
@@ -430,7 +431,7 @@ test("generic add validates selectors and verifies the inserted position in each
     "/system/ntp/client/servers": { address: "192.0.2.156" },
   };
   for (const [field, total] of [
-    ["copy-from", 133],
+    ["copy-from", 134],
     ["place-before", 21],
   ] as const) {
     const menus = Object.entries(rowAddFields).filter(([, spec]) =>
@@ -461,6 +462,7 @@ test("generic add validates selectors and verifies the inserted position in each
       expect(command).not.toHaveBeenCalled();
       const uniqueCheck = [
         "/interface/vpls",
+        "/interface/lte",
         "/ip/reverse-proxy",
         "/certificate/scep-server",
         "/certificate/scep-server/ra",
@@ -493,7 +495,9 @@ test("generic add validates selectors and verifies the inserted position in each
         .mockResolvedValueOnce(
           menu === "/disk/btrfs/transfer"
             ? "done"
-            : menu === "/iot/lora/servers" || menu === "/certificate/scep-server/ra"
+            : menu === "/interface/lte" ||
+                menu === "/iot/lora/servers" ||
+                menu === "/certificate/scep-server/ra"
               ? "1"
               : "*F\n*A",
         );
@@ -1587,6 +1591,127 @@ test.each([
   expect(command.mock.calls[2]?.[0]).toEqual(command.mock.calls[0]?.[0]);
   command.mockResolvedValueOnce("1").mockRejectedValueOnce(new Error("private-test"));
   expect(await edit()).toContain("Credential change unconfirmed");
+});
+test("LTE APN syntax follows the target version and rejects incompatible updates", async () => {
+  const update = (patch = {}) => run("update_lte_interface", { name: "lte1", ...patch });
+  const menu = "/interface/lte";
+  const create = (properties = {}) =>
+    run("add_routeros_item", { menu, confirm_menu: menu, properties });
+  version.minor = 25;
+  expect(await create({ master: "lte1", "apn-profile": "lab" })).toContain(
+    "requires RouterOS 7.26",
+  );
+  expect(await update({ master: "lte2" })).toContain("requires RouterOS 7.26");
+  expect(await update({ apn_profile: "work", apn_profiles: "lab" })).toContain("only one");
+  expect(command).not.toHaveBeenCalled();
+  await update({ apn_profile: "lab", mtu: "auto" });
+  expect(command.mock.calls[0]?.[0]).toContain("apn-profiles=lab mtu=auto");
+  await update({ apn_profiles: "work,lab" });
+  expect(command.mock.calls[2]?.[0]).toContain("apn-profiles=work,lab");
+  command.mockClear();
+  version.minor = 26;
+  expect(await update({ apn_profiles: "work,lab" })).toContain("one APN");
+  expect(await update({ modem_init: "", unset: ["modem-init"] })).toContain("either");
+  for (const bad of [
+    {},
+    { "apn-profile": "lab" },
+    { master: "lte1" },
+    { "apn-profiles": "lab,work" },
+    { "apn-profile": "lab", "apn-profiles": "test" },
+  ])
+    expect(await create(bad)).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("*F");
+  await create({ master: "lte1", "apn-profiles": "work", operator: "00101", mtu: "auto" });
+  expect(command.mock.calls[0]?.[0]).toContain(
+    "master=lte1 operator=00101 mtu=auto apn-profile=work",
+  );
+});
+test("LTE APN copies clear inherited SIM and startup settings, then check the disabled row", async () => {
+  const menu = "/interface/lte",
+    properties = {
+      name: "lte-lab",
+      master: "lte1",
+      "apn-profile": "work",
+      disabled: true,
+      "copy-from": "*C",
+    };
+  const create = (extra = {}) =>
+    run("add_routeros_item", { menu, confirm_menu: menu, properties: { ...properties, ...extra } });
+  for (const patch of [
+    { disabled: false },
+    { operator: "123" },
+    { mtu: 67 },
+    { "network-mode": "other" },
+    { band: "3,foo" },
+    { "modem-init": "AT;other" },
+  ])
+    expect(await create(patch)).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  expect(await create()).toContain("Duplicate");
+  command
+    .mockClear()
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*F");
+  expect(await create()).toContain("verified *F");
+  expect(command.mock.calls[2]?.[0]).toContain('pin="" modem-init="" copy-from=*C');
+  expect(command.mock.calls[4]?.[0]).toContain(
+    ".id=*F and name=lte-lab and master=lte1 and apn-profile=work and disabled=yes",
+  );
+  expect(command.mock.calls[4]?.[0]).not.toMatch(/pin|modem-init/);
+});
+test("LTE settings allow documented modem forms and keep SIM errors private", async () => {
+  const update = (patch = {}) => run("update_lte_interface", { name: "lte1", ...patch });
+  for (const patch of [
+    { pin: "abcd" },
+    { pin: "123" },
+    { modem_init: 'AT%CLCMD=1,1,1,2,"24701"\nAT' },
+    { unset: ["pin"] },
+    { apn_profile: "a,b" },
+  ])
+    await expect(update(patch)).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  await update({
+    modem_init: 'AT%CLCMD=1,1,6300,384,"24701",6300,385,"24701"',
+    network_mode: "lte,5g",
+    band: "3,7",
+  });
+  expect(command.mock.calls[0]?.[0]).toContain(
+    'modem-init="AT%CLCMD=1,1,6300,384,\\"24701\\",6300,385,\\"24701\\""',
+  );
+  await update({ modem_init: 'AT^SYSCFGEX="03",3FFFFFFF,2,4,40,,' });
+  expect(command.mock.calls[2]?.[0]).toContain("AT^SYSCFGEX");
+  await update({ band: "", nr_band: "", operator: "", modem_init: "", pin: "" });
+  expect(command.mock.calls[4]?.[0]).toContain(
+    'nr-band="" operator="" band="" modem-init="" pin=""',
+  );
+  command.mockRejectedValueOnce(new Error("test 0123"));
+  expect(await update({ pin: "0123" })).not.toContain("0123");
+});
+test("LTE rename checks the source, new interface name and readback selector", async () => {
+  const args = { name: "lte1", new_name: "uplink" };
+  expect(await run("update_lte_interface", args)).toContain("duplicate");
+  command
+    .mockClear()
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("name=uplink");
+  expect(await run("update_lte_interface", args)).toContain("uplink");
+  expect(command.mock.calls[2]?.[0]).toContain("] name=uplink");
+  expect(command.mock.calls[3]?.[0]).toContain('name="uplink"');
+  const info = JSON.parse(
+    z.string().parse(
+      await run("describe_routeros_fields", {
+        menu: "/interface/lte",
+        operation: "edit",
+        field: "name",
+      }),
+    ),
+  );
+  expect(info.fields[0].input_key).toBe("new_name");
+  expect(bindings("/interface/lte/set", [])[0]?.fields).toContain("modem-init");
 });
 test("LoRa settings depend on the effective server protocol", async () => {
   const menu = "/iot/lora/servers";

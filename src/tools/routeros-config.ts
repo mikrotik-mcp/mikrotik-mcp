@@ -26,6 +26,7 @@ import { TunnelDscp } from "./_interface-options";
 import ipaddr from "ipaddr.js";
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
+import { lteFields, ltePin, legacyLte } from "./lte";
 import { graphAddress, graphCommentError } from "./tool-graphing";
 import { pairedFields, queuePairValue, queuePair, queuePriority } from "./queue";
 import {
@@ -222,6 +223,16 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
       "lacp-user-key": integer(0, 1023),
       "mlag-id": integer(0, 65535),
       esi: z.string().regex(/^(?:[0-9a-fA-F]{2}:){9}[0-9a-fA-F]{2}$/),
+    })
+    .partial(),
+  "/interface/lte": z
+    .object({
+      ...lteFields,
+      mtu: numericField(lteFields.mtu),
+      band: z.union([lteFields.band, z.int().positive()]),
+      "nr-band": z.union([lteFields["nr-band"], z.int().positive()]),
+      operator: z.union([lteFields.operator, z.int().min(10000).max(999999)]),
+      master: z.string().trim().min(1),
     })
     .partial(),
   "/interface/vlan": z.object({ "vlan-id": numericField(vlanId()) }).partial(),
@@ -714,9 +725,7 @@ const createInput = {
     .max(512)
     .optional()
     .describe("Serial PPP client password. Supply user and disabled=true."),
-  sim_pin: z
-    .string()
-    .regex(/^[0-9]{4,8}$/)
+  sim_pin: ltePin
     .optional()
     .describe(
       "SIM PIN for serial PPP or LTE. Stage disabled and verify before enabling. Repeated wrong PINs can lock the SIM.",
@@ -1555,7 +1564,7 @@ export const routerConfigTools: ToolModule = [
     title: "Create a single RouterOS configuration row",
     annotations: DANGEROUS,
     description:
-      "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Scope active HotSpot walled garden rules with a match condition. When listed in the preview, copy-from and place-before take stable .id strings in properties. Supply a new name for named copies, a distinct /scep/ path for SCEP, a new sni for reverse proxies, a free port/channel pair for consoles and an unused mac-address for VPLS. Review inherited settings and enabled state before confirming. For Btrfs subvolumes supply fs and name. Use parent for a snapshot. For a transfer supply type, fs and a relative file path or SSH destination. Send takes send-subvolumes. Transfers start immediately. Copies require a local file, the same direction and a new path. LoRa up-port, down-port, netid and joineui require UDP. Use port for LNS or CUPS and interval (600..4294967295 seconds) only for CUPS. LoRa server copies require the same protocol, a new name and address and a replacement key for LNS or CUPS. Supply the certificate again or it defaults to none. SCEP RA copies require a fresh challenge and a unique ra-path and start disabled. MQTT subscription copies require broker and topic and clear on-message. Serial PPP copies require a port, start disabled and clear omitted passwords and PINs. L2TP Ethernet copies require a distinct MAC, connect-to and a replacement IPsec secret. HotSpot profile copies omit login/logout scripts and require a replacement for any MAC password. Stage Wi-Fi copies disabled where supported. For OSPF copies use disabled=true and supply the destination interface or virtual link neighbor. Copies can inherit secrets. Use only the separate credential inputs listed in the menu preview. Order is verified after insertion.",
+      "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Scope active HotSpot walled garden rules with a match condition. When listed in the preview, copy-from and place-before take stable .id strings in properties. Supply a new name for named copies, a distinct /scep/ path for SCEP, a new sni for reverse proxies, a free port/channel pair for consoles and an unused mac-address for VPLS. Review inherited settings and enabled state before confirming. For Btrfs subvolumes supply fs and name. Use parent for a snapshot. For a transfer supply type, fs and a relative file path or SSH destination. Send takes send-subvolumes. Transfers start immediately. Copies require a local file, the same direction and a new path. LTE creation requires RouterOS 7.26+, master and one apn-profile. Stage copies, SIM PIN and modem-init disabled. Copies clear omitted PIN and modem-init. LTE modem-init supports the documented AT%CLCMD and AT^SYSCFGEX settings. LoRa up-port, down-port, netid and joineui require UDP. Use port for LNS or CUPS and interval (600..4294967295 seconds) only for CUPS. LoRa server copies require the same protocol, a new name and address and a replacement key for LNS or CUPS. Supply the certificate again or it defaults to none. SCEP RA copies require a fresh challenge and a unique ra-path and start disabled. MQTT subscription copies require broker and topic and clear on-message. Serial PPP copies require a port, start disabled and clear omitted passwords and PINs. L2TP Ethernet copies require a distinct MAC, connect-to and a replacement IPsec secret. HotSpot profile copies omit login/logout scripts and require a replacement for any MAC password. Stage Wi-Fi copies disabled where supported. For OSPF copies use disabled=true and supply the destination interface or virtual link neighbor. Copies can inherit secrets. Use only the separate credential inputs listed in the menu preview. Order is verified after insertion.",
     inputSchema: createInput,
     async handler(input, ctx) {
       const {
@@ -1600,8 +1609,20 @@ export const routerConfigTools: ToolModule = [
         requiredOnCreate[menu]!.split(" ").some(
           (k) => typeof changes[k] !== "string" || !changes[k].trim(),
         );
+      if (menu === "/interface/lte") {
+        if (changes["apn-profiles"] !== undefined) {
+          if (changes["apn-profile"] !== undefined) return "Error: Supply only one APN parameter.";
+          changes["apn-profile"] = changes["apn-profiles"];
+          delete changes["apn-profiles"];
+        }
+        if (
+          (changes["copy-from"] || changes["modem-init"] !== undefined || sim_pin) &&
+          changes.disabled !== true
+        )
+          return "Error: Stage LTE copies, PINs and modem initialization with disabled=true.";
+      }
       if (sim_pin && menu !== "/interface/ppp-client") {
-        if (menu !== "/interface/lte" || changes.disabled !== true || missingIdentity())
+        if (menu !== "/interface/lte")
           return "Error: Supply a disabled LTE interface with master and apn-profile or a disabled serial PPP client.";
         cmd.set("pin", sim_pin);
       }
@@ -1650,6 +1671,25 @@ export const routerConfigTools: ToolModule = [
       const before = changes["place-before"];
       if (source && spec.values?.split(" ").includes("name") && !String(changes.name ?? "").trim())
         return "Error: Supply a new name for the copy.";
+      if (menu === "/interface/lte") {
+        if (missingIdentity())
+          return "Error: Supply master and one apn-profile for an LTE interface.";
+        if (await legacyLte(ctx.device))
+          return "Error: Adding LTE APN interfaces requires RouterOS 7.26 or later.";
+        if (source) {
+          const check = new Cmd("/interface lte print count-only where")
+            .set("name", changes.name!)
+            .raw("or (")
+            .set("master", changes.master!)
+            .raw("and")
+            .set("apn-profile", changes["apn-profile"]!)
+            .raw(")");
+          if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "0")
+            return "Error: Duplicate or inaccessible LTE interface or APN.";
+          if (!sim_pin) cmd.set("pin", "");
+          if (changes["modem-init"] === undefined) cmd.set("modem-init", "");
+        }
+      }
       if (menu === "/iot/lora/servers" && missingIdentity())
         return "Error: Supply LoRa server name, address and protocol.";
       if (
@@ -1833,10 +1873,13 @@ export const routerConfigTools: ToolModule = [
       if (before && Object.keys(changes).length === 1)
         return "Error: Supply properties or a copy source to insert.";
       const verifyTarget =
-        source && (menu === "/iot/lora/servers" || menu === "/certificate/scep-server/ra")
+        source &&
+        (menu === "/iot/lora/servers" ||
+          menu === "/certificate/scep-server/ra" ||
+          menu === "/interface/lte")
           ? async (id: string) => {
               const check = new Cmd(`${path} print count-only where`).set(".id", id);
-              const { "copy-from": _source, ...settings } = changes;
+              const { "copy-from": _source, "modem-init": _modem, ...settings } = changes;
               if (
                 menu === "/iot/lora/servers" &&
                 changes.protocol !== "UDP" &&

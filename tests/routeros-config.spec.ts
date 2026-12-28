@@ -29,6 +29,11 @@ const run = async (name: string, input: Record<string, unknown> = {}, context = 
 beforeEach(() => command.mockReset());
 
 function sample(menu: string, spec: FieldList) {
+  if (menu === "/interface/lte")
+    return {
+      properties: { master: "lte1", "apn-profile": "lab" },
+      expected: "master=lte1 apn-profile=lab",
+    };
   if (menu === "/iot/lora/servers")
     return {
       properties: { name: "lab", address: "server.test", protocol: "UDP" },

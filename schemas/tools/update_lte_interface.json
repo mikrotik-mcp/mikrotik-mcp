@@ -3,17 +3,27 @@
   "title": "update_lte_interface",
   "type": "object",
   "properties": {
+    "new_name": {
+      "description": "Rename the selected LTE interface after checking for collisions.",
+      "type": "string",
+      "pattern": "^\\S+$"
+    },
+    "modem_init": {
+      "description": "Model-specific AT%CLCMD or AT^SYSCFGEX configuration applied on modem initialization. Empty clears it.",
+      "type": "string",
+      "maxLength": 512
+    },
     "nr_band": {
       "type": "string",
-      "minLength": 1
+      "pattern": "^(?:[1-9]\\d*(?:,[1-9]\\d*)*)?$"
     },
     "sms_read": {
       "type": "boolean"
     },
     "operator": {
       "type": "string",
-      "pattern": "^\\d{5,6}$",
-      "description": "Operator MCC and MNC, preserving leading zeros"
+      "pattern": "^(?:\\d{5,6})?$",
+      "description": "MCC and MNC, preserving leading zeros. Empty clears the lock."
     },
     "sms_protocol": {
       "type": "string",
@@ -27,31 +37,55 @@
       "minLength": 1
     },
     "apn_profile": {
+      "description": "One APN profile. Uses apn-profiles before 7.26.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^,]+$"
+    },
+    "apn_profiles": {
+      "description": "Legacy APN list. RouterOS 7.26+ accepts only one profile.",
       "type": "string",
       "minLength": 1
     },
-    "apn_profiles": {
-      "description": "APN profile name",
-      "type": "string"
-    },
     "network_mode": {
       "description": "Comma-separated modes: gsm,3g,lte,5g",
-      "type": "string"
+      "type": "string",
+      "pattern": "^(?:gsm|3g|lte|5g)(?:,(?:gsm|3g|lte|5g))*$"
     },
     "band": {
       "description": "Comma-separated LTE bands to lock, e.g. '3,7,20'",
-      "type": "string"
+      "type": "string",
+      "pattern": "^(?:[1-9]\\d*(?:,[1-9]\\d*)*)?$"
     },
     "pin": {
-      "type": "string"
+      "description": "SIM PIN or empty to clear. Incorrect attempts can lock the SIM.",
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^\\d{4,8}$"
+        },
+        {
+          "type": "string",
+          "const": ""
+        }
+      ]
     },
     "allow_roaming": {
       "type": "boolean"
     },
     "mtu": {
-      "type": "integer",
-      "minimum": 68,
-      "maximum": 65535
+      "description": "Use auto for network-advertised MTU on supported MBIM modems.",
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 68,
+          "maximum": 65535
+        },
+        {
+          "type": "string",
+          "const": "auto"
+        }
+      ]
     },
     "comment": {
       "type": "string"
@@ -60,11 +94,10 @@
       "type": "boolean"
     },
     "unset": {
-      "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
       "type": "array",
       "items": {
         "type": "string",
-        "pattern": "^[a-z][a-z0-9_-]*$"
+        "enum": ["network-mode", "network_mode", "modem-init", "modem_init"]
       }
     }
   },

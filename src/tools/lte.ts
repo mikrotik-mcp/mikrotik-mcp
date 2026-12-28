@@ -13,7 +13,42 @@ import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
-import { mtuBytes, routeDistance, unsetProperties } from "../core/schema";
+import { mtuBytes, routeDistance, interfaceName } from "../core/schema";
+import { routerOSVersion } from "../core/routeros-v6";
+
+// Only support the LTE manual's cell selection and band configuration forms.
+const modemInit = z
+  .string()
+  .max(512, { abort: true })
+  .refine(
+    (value) =>
+      value === "" ||
+      /^AT%CLCMD=1,1(?:,\d{1,6},\d{1,3},"\d{5,6}")+$/.test(value) ||
+      /^AT\^SYSCFGEX="03",3FFFFFFF,2,4,[\da-fA-F]{1,32},,$/.test(value),
+    "Expected the documented AT%CLCMD or AT^SYSCFGEX LTE configuration, or an empty string to clear it.",
+  );
+const bands = z.string().regex(/^(?:[1-9]\d*(?:,[1-9]\d*)*)?$/);
+export const lteFields = {
+  "modem-init": modemInit,
+  operator: z
+    .string()
+    .regex(/^(?:\d{5,6})?$/)
+    .describe("MCC and MNC, preserving leading zeros. Empty clears the lock."),
+  mtu: z.union([mtuBytes(), z.literal("auto")]),
+  band: bands,
+  "nr-band": bands,
+  "network-mode": z.string().regex(/^(?:gsm|3g|lte|5g)(?:,(?:gsm|3g|lte|5g))*$/),
+  "apn-profile": z
+    .string()
+    .trim()
+    .min(1)
+    .regex(/^[^,]+$/),
+};
+export const ltePin = z.string().regex(/^\d{4,8}$/);
+export async function legacyLte(device?: string) {
+  const v = await routerOSVersion(device);
+  return v && (v.major < 7 || (v.major === 7 && v.minor < 26));
+}
 
 export const lteTools: ToolModule = [
   defineTool({
@@ -69,56 +104,119 @@ export const lteTools: ToolModule = [
       "Updates an LTE/5G interface (`/interface lte set [find name=...]`) — APN profile, network-mode " +
       "(3g/lte/5g), band lock, PIN, allow-roaming, MTU, or disabled state. Supports `unset`.",
     inputSchema: {
-      nr_band: z.string().trim().min(1).optional(),
+      new_name: interfaceName()
+        .optional()
+        .describe("Rename the selected LTE interface after checking for collisions."),
+      modem_init: lteFields["modem-init"]
+        .optional()
+        .describe(
+          "Model-specific AT%CLCMD or AT^SYSCFGEX configuration applied on modem initialization. Empty clears it.",
+        ),
+      nr_band: lteFields["nr-band"].optional(),
       sms_read: z.boolean().optional(),
-      operator: z
-        .string()
-        .regex(/^\d{5,6}$/)
-        .describe("Operator MCC and MNC, preserving leading zeros")
-        .optional(),
+      operator: lteFields.operator.optional(),
       sms_protocol: z.enum(["mbim", "at", "qmi", "auto"]).optional(),
 
       name: z.string(),
       master: z.string().trim().min(1).optional(),
-      apn_profile: z.string().trim().min(1).optional(),
-      apn_profiles: z.string().optional().describe("APN profile name"),
-      network_mode: z.string().optional().describe("Comma-separated modes: gsm,3g,lte,5g"),
-      band: z.string().optional().describe("Comma-separated LTE bands to lock, e.g. '3,7,20'"),
-      pin: z.string().optional(),
+      apn_profile: lteFields["apn-profile"]
+        .optional()
+        .describe("One APN profile. Uses apn-profiles before 7.26."),
+      apn_profiles: z
+        .string()
+        .trim()
+        .min(1)
+        .optional()
+        .describe("Legacy APN list. RouterOS 7.26+ accepts only one profile."),
+      network_mode: lteFields["network-mode"]
+        .optional()
+        .describe("Comma-separated modes: gsm,3g,lte,5g"),
+      band: lteFields.band.optional().describe("Comma-separated LTE bands to lock, e.g. '3,7,20'"),
+      pin: z
+        .union([ltePin, z.literal("")])
+        .optional()
+        .describe("SIM PIN or empty to clear. Incorrect attempts can lock the SIM."),
       allow_roaming: z.boolean().optional(),
-      mtu: mtuBytes().optional(),
+      mtu: lteFields.mtu
+        .optional()
+        .describe("Use auto for network-advertised MTU on supported MBIM modems."),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
-      unset: unsetProperties,
+      unset: z
+        .array(z.enum(["network-mode", "network_mode", "modem-init", "modem_init"]))
+        .optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Updating LTE interface: name=${a.name}`);
+      if (a.apn_profile && a.apn_profiles) return "Error: Supply only one APN parameter.";
+      const unset = a.unset?.map((k: string) => k.replaceAll("_", "-")) ?? [];
+      if (
+        new Set(unset).size !== unset.length ||
+        (unset.includes("network-mode") && a.network_mode !== undefined) ||
+        (unset.includes("modem-init") && a.modem_init !== undefined)
+      )
+        return "Error: Supply each LTE property once, either as a value or in unset.";
+      const old = a.master || a.apn_profile || a.apn_profiles ? await legacyLte(ctx.device) : null;
+      if (old && a.master) return "Error: LTE master requires RouterOS 7.26 or later.";
+      if (old === false && a.apn_profiles?.includes(","))
+        return "Error: From 7.26, use one APN per LTE interface. Add extra APN interfaces with master and apn-profile.";
+      const name = a.new_name ?? a.name;
+      if (a.new_name && a.new_name !== a.name) {
+        for (const [target, count] of [
+          [a.name, "1"],
+          [a.new_name, "0"],
+        ] as const) {
+          const check = new Cmd(
+            target === a.name
+              ? "/interface lte print count-only where"
+              : "/interface print count-only where",
+          ).set("name", target);
+          if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== count)
+            return "Error: Missing LTE source or duplicate interface name.";
+        }
+      }
       const base = `/interface lte set [find name=${quoted(a.name)}]`;
       const cmd = new Cmd(base)
-        .opt("apn-profiles", a.apn_profiles)
+        .opt("name", a.new_name)
         .opt("master", a.master)
-        .opt("apn-profile", a.apn_profile)
+        .opt(
+          old || a.apn_profiles ? "apn-profiles" : "apn-profile",
+          a.apn_profile ?? a.apn_profiles,
+        )
         .opt("network-mode", a.network_mode)
-        .opt("nr-band", a.nr_band)
         .bool("sms-read", a.sms_read)
-        .opt("operator", a.operator)
         .opt("sms-protocol", a.sms_protocol)
-        .opt("band", a.band)
-        .opt("pin", a.pin)
         .bool("allow-roaming", a.allow_roaming)
         .opt("mtu", a.mtu)
-        .opt("comment", a.comment)
-        .bool("disabled", a.disabled)
-        .unset(a.unset)
-        .build();
-      if (cmd === base) return "No updates specified.";
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to update LTE interface: ${redactSecrets(result)}`;
-      const details = await executeMikrotikCommand(
-        `/interface lte print detail where name=${quoted(a.name)}`,
-        ctx,
-      );
-      return `LTE interface updated successfully:\n\n${redactSecrets(details)}`;
+        .bool("disabled", a.disabled);
+      for (const [key, value] of Object.entries({
+        "nr-band": a.nr_band,
+        operator: a.operator,
+        band: a.band,
+        "modem-init": a.modem_init,
+        pin: a.pin,
+        comment: a.comment,
+      }))
+        if (value !== undefined) cmd.set(key, value);
+      const write = cmd.unset(unset).build();
+      if (write === base) return "No updates specified.";
+      try {
+        const result = await executeMikrotikCommand(write, ctx);
+        if (looksLikeError(result))
+          return a.pin !== undefined
+            ? "Error: LTE PIN update rejected. Verify the SIM before retrying."
+            : `Failed to update LTE interface: ${redactSecrets(result)}`;
+        const details = await executeMikrotikCommand(
+          `/interface lte print detail where name=${quoted(name)}`,
+          ctx,
+        );
+        if (isEmpty(details) || looksLikeError(details))
+          return "Error: LTE edit unconfirmed. Verify state before retrying.";
+        return `LTE interface updated successfully:\n\n${redactSecrets(details)}`;
+      } catch (error) {
+        if (a.pin === undefined) throw error;
+        return "Error: LTE edit unconfirmed. Check the SIM before retrying.";
+      }
     },
   }),
 

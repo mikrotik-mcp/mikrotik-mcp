@@ -25,7 +25,7 @@
     "sim_pin": {
       "description": "SIM PIN for serial PPP or LTE. Stage disabled and verify before enabling. Repeated wrong PINs can lock the SIM.",
       "type": "string",
-      "pattern": "^[0-9]{4,8}$"
+      "pattern": "^\\d{4,8}$"
     },
     "scep_challenge_password": {
       "description": "One-time registration authority challenge. Use a disabled row. For add, supply a template, server-url, name and disabled=true.",

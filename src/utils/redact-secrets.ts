@@ -29,6 +29,7 @@ const SENSITIVE_KEYS = [
   "secret-download-key",
   "pin",
   "sim-pin",
+  "modem-init",
   "shared-secret",
   "ipsec-secret",
   "ppk-secret",

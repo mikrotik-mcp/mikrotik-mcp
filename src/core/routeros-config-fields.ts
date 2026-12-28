@@ -1761,7 +1761,7 @@ export const dedicatedUnset: Readonly<Record<string, string>> = {
     "dscp dst-address dst-address6 dst-mac-address dst-port flow-label mac-protocol new-dst-ports new-vlan-id new-vlan-priority ports protocol rate src-address src-address6 src-mac-address src-port traffic-class vlan-header vlan-id vlan-priority",
   "/interface/gre": "keepalive",
   "/interface/ipip": "keepalive",
-  "/interface/lte": "network-mode",
+  "/interface/lte": "network-mode modem-init",
   "/interface/pppoe-client": "host-uniq",
   "/interface/vlan": "forced-mac-address",
   "/interface/vxlan": "bridge group interface local-address",
@@ -1956,7 +1956,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
   "/interface/lte": {
     selector: "name",
     values:
-      "allow-roaming apn-profile apn-profiles band comment master mtu network-mode nr-band operator sms-protocol sms-read",
+      "allow-roaming apn-profile apn-profiles band comment master modem-init mtu name network-mode nr-band operator sms-protocol sms-read",
   },
   "/interface/macvlan": {
     selector: "name",
@@ -2957,7 +2957,7 @@ export const rowAddFields: FieldMap = {
   "/ip/media": copyable(rowSetFields["/ip/media"]!),
   "/interface/lte": {
     values:
-      "apn-profile apn-profiles band comment master mtu name network-mode nr-band operator sms-protocol",
+      "apn-profile apn-profiles band comment copy-from master modem-init mtu name network-mode nr-band operator sms-protocol",
     switches: "allow-roaming disabled sms-read",
   },
   "/ip/proxy/access": {

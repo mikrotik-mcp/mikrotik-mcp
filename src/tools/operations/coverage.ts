@@ -70,6 +70,8 @@ const reads = new Map(
 // Only mark arguments wired to a handler. Do not infer fields from a matching path.
 const wifiFilters = "address bssid event time time-start time-end";
 const dedicatedFields: Readonly<Record<string, string>> = {
+  "/interface/lte/set":
+    "numbers allow-roaming apn-profile apn-profiles band comment disabled master modem-init mtu name network-mode nr-band operator pin sms-protocol sms-read",
   "/ip/ssh/known-hosts/add": "host key comment",
   "/tool/netinstall/cache/add": "arch version packages as-value",
   "/tool/netinstall/devices/install": "numbers version extra-packages",
