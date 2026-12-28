@@ -2461,6 +2461,8 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
 // Some CLI setters split access changes from ordinary row edits.
 export function alternateEditor(menu: string, operation: string) {
   if (operation !== "set" && operation !== "edit") return;
+  if (operation === "set" && menu === "/mpls/ldp")
+    return { tool: "set_mpls_ldp_key", selector: "id", fields: ["tcp-md5-key"] };
   if (
     operation === "set" &&
     ["/interface/gre6", "/interface/6to4", "/interface/ipipv6", "/interface/eoipv6"].includes(menu)
@@ -3034,6 +3036,7 @@ const stationCredentials = {
   "security.eap-password": "wifi_eap_password",
 };
 const sharedCredentials = {
+  "/ip/socksify": { "socks5-password": "socks5_password" },
   "/routing/ospf/interface": { "auth-key": "ospf_auth_key" },
   "/interface/ppp-client": { password: "ppp_password", pin: "sim_pin" },
   "/interface/l2tp-ether": { "ipsec-secret": "ipsec_secret" },
@@ -3047,14 +3050,24 @@ const sharedCredentials = {
 };
 // These provisioned records support rotation while disabled. Never add their
 // secrets to the generic properties or the interactive edit allowlist.
-export const stagedCredentials = new Map(
-  (["smb", "socks", "rip", "wifi"] as const).map((kind) => {
+export const stagedCredentials = new Map<
+  string,
+  { field: string; kind?: keyof typeof provisionMenus; guard?: string }
+>([
+  ...(["smb", "socks", "rip", "wifi"] as const).map((kind) => {
     const [menu, field] = provisionMenus[kind];
-    return [String(menu), { kind, field }] as const;
+    return [
+      String(menu),
+      { kind, field, guard: kind === "smb" ? "and !default" : undefined },
+    ] as const;
   }),
-);
+  ["/user-manager/router", { field: "shared-secret" }],
+  ["/tool/romon/port", { field: "secrets", guard: "and !default and !dynamic" }],
+  ["/routing/rip/interface-template", { field: "password", guard: "and !key-chain" }],
+]);
 export const editableCredentials: Readonly<Record<string, Record<string, string>>> = {
   ...sharedCredentials,
+  "/routing/ospf/interface-template": { "auth-key": "ospf_auth_key" },
   "/interface/wifi/security": {
     passphrase: "wifi_passphrase",
     "eap-password": "wifi_eap_password",

@@ -18,6 +18,8 @@ const SENSITIVE_KEYS = [
   "yaml",
   "environment",
   "password",
+  "socks5-password",
+  "socks5-user",
   "mac-auth-password",
   "otp-secret",
   "activation-code",
@@ -101,7 +103,7 @@ export function redactSecrets(text: string): string {
   return text
     .replace(REDACT_RE, '$1="***"')
     .replace(
-      /^([ \t]*(?:secret|key|challenge-password|activation-code|confirmation-code|matching-id|network-password|network-key|plc-actual-network-key|secret-download-key|sim-pin|pin|password|authentication-password|encryption-password|connection-request-password|ipsec-secret|ppk-secret|private-key|preshared-key):)[ \t]*[^\r\n]*/gm,
+      /^([ \t]*(?:secret|key|challenge-password|activation-code|confirmation-code|matching-id|network-password|network-key|plc-actual-network-key|secret-download-key|sim-pin|pin|password|socks5-password|socks5-user|authentication-password|encryption-password|connection-request-password|ipsec-secret|ppk-secret|private-key|preshared-key):)[ \t]*[^\r\n]*/gm,
       "$1 ***",
     );
 }

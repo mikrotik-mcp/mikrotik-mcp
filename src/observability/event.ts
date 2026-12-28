@@ -93,7 +93,7 @@ export function riskOf(a: ToolAnnotations | undefined): Risk {
 
 /** Keys whose values are secrets and must never be stored verbatim. */
 const CREDENTIAL_KEY =
-  /password|passwd|passphrase|secret|(?:activation|confirmation)[-_]?code|matching[-_]?id|network[-_]?key|\bpem\b|eab[-_]?(?:key[-_]?b64|hmac[-_]?key|kid)|tcp[-_]?md5[-_]?key|will[-_]?message|private[-_]?key|auth[-_]?key|encryption[-_]?key|pre[-_]?shared|psk|token|credential|authorization|cookie|api[-_]?key|(?:^|[-_])(?:pass|pwd|pin(?:[-_]number)?)$/i;
+  /socks5[-_]?user|password|passwd|passphrase|secret|(?:activation|confirmation)[-_]?code|matching[-_]?id|network[-_]?key|\bpem\b|eab[-_]?(?:key[-_]?b64|hmac[-_]?key|kid)|tcp[-_]?md5[-_]?key|will[-_]?message|private[-_]?key|auth[-_]?key|encryption[-_]?key|pre[-_]?shared|psk|token|credential|authorization|cookie|api[-_]?key|(?:^|[-_])(?:pass|pwd|pin(?:[-_]number)?)$/i;
 /** The marker {@link redact} substitutes for any secret value. */
 export const REDACTED = "«redacted»";
 

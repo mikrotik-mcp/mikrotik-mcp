@@ -16,6 +16,11 @@
       "minLength": 1,
       "maxLength": 512
     },
+    "socks5_password": {
+      "description": "Upstream SOCKS5 password for a disabled SOCKSify service. Set socks5-user at creation. RouterOS detail output may expose credentials.",
+      "type": "string",
+      "minLength": 1
+    },
     "ppp_password": {
       "description": "Serial PPP client password. Supply user and disabled=true.",
       "type": "string",
@@ -34,7 +39,7 @@
       "maxLength": 512
     },
     "ospf_auth_key": {
-      "description": "OSPF interface authentication key. Supply auth=sha256, sha384 or sha512, auth-id and disabled=true. Use a trusted client.",
+      "description": "OSPF interface or interface-template authentication key. Supply auth=sha256, sha384 or sha512, auth-id and disabled=true. Use a trusted client.",
       "type": "string",
       "minLength": 1,
       "maxLength": 255

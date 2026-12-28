@@ -11752,7 +11752,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Edit only selected properties of one row in a supported menu. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys and Wi-Fi multi-passphrases. Change RIP chain, key-id (0 to 254) or Wi-Fi passphrase group on disabled rows only. Enable separately. For Wi-Fi rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept. For PPP dialing or credentials, L2TP Ethernet secrets and OSPF keys, select a disabled interface and supply disabled=true. For disabled remote serial rows supply port with channel, or protocol, ip-port, local-address and remote-addresses together. Use one peer (host@port for tcp-client). Only an empty log-file is supported. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason.",
+      "description": "Edit only selected properties of one row in a supported menu. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys, Wi-Fi multi-passphrases, User Manager routers, static RoMON ports or RIP templates without a key chain. RIP template passwords travel unencrypted. Use socks5_password separately on a disabled SOCKSify service with a username. Change RIP chain, key-id (0 to 254) or Wi-Fi passphrase group on disabled rows only. Enable separately. For Wi-Fi rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept. For PPP dialing or credentials, L2TP Ethernet secrets and OSPF keys, select a disabled interface and supply disabled=true. For disabled remote serial rows supply port with channel, or protocol, ip-port, local-address and remote-addresses together. Use one peer (host@port for tcp-client). Only an empty log-file is supported. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -11762,6 +11762,11 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 256
+          },
+          "socks5_password": {
+            "description": "Upstream SOCKS5 password for a disabled SOCKSify service. Set socks5-user at creation. RouterOS detail output may expose credentials.",
+            "type": "string",
+            "minLength": 1
           },
           "ppp_password": {
             "description": "Serial PPP client password. Supply user and disabled=true.",
@@ -11781,7 +11786,7 @@
             "maxLength": 512
           },
           "ospf_auth_key": {
-            "description": "OSPF interface authentication key. Supply auth=sha256, sha384 or sha512, auth-id and disabled=true. Use a trusted client.",
+            "description": "OSPF interface or interface-template authentication key. Supply auth=sha256, sha384 or sha512, auth-id and disabled=true. Use a trusted client.",
             "type": "string",
             "minLength": 1,
             "maxLength": 255
@@ -11812,7 +11817,7 @@
             "maxLength": 512
           },
           "secret": {
-            "description": "Replace a credential on a disabled, non-default SMB user, SOCKS user, RIP key or Wi-Fi multi-passphrase. Use only a trusted client and transport. Enable separately.",
+            "description": "Replace a credential on a disabled, non-default SMB user, SOCKS user, RIP key, Wi-Fi multi-passphrase, User Manager router, static RoMON port (comma-separated secrets) or RIP template without a key chain (plain text on the wire, 16 bytes max). Use only a trusted client and transport. Enable separately.",
             "type": "string",
             "minLength": 1,
             "maxLength": 512
@@ -12227,6 +12232,11 @@
             "minLength": 1,
             "maxLength": 512
           },
+          "socks5_password": {
+            "description": "Upstream SOCKS5 password for a disabled SOCKSify service. Set socks5-user at creation. RouterOS detail output may expose credentials.",
+            "type": "string",
+            "minLength": 1
+          },
           "ppp_password": {
             "description": "Serial PPP client password. Supply user and disabled=true.",
             "type": "string",
@@ -12245,7 +12255,7 @@
             "maxLength": 512
           },
           "ospf_auth_key": {
-            "description": "OSPF interface authentication key. Supply auth=sha256, sha384 or sha512, auth-id and disabled=true. Use a trusted client.",
+            "description": "OSPF interface or interface-template authentication key. Supply auth=sha256, sha384 or sha512, auth-id and disabled=true. Use a trusted client.",
             "type": "string",
             "minLength": 1,
             "maxLength": 255
@@ -40317,6 +40327,7 @@
           "password": {
             "type": "string",
             "minLength": 1,
+            "maxLength": 16,
             "description": "Plain-text RIP authentication. The password travels unencrypted."
           },
           "instance": {

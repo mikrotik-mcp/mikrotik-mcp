@@ -47,6 +47,7 @@ import {
   logCount,
   logPort,
   keyId,
+  ripTemplatePassword,
   mqttKeepAlive,
   mqttQos,
   mqttScriptLimit,
@@ -772,6 +773,17 @@ const resetInput = {
     .describe("Copy from the preview after reviewing all defaults and overrides."),
 };
 const rowCredentials = {
+  socks5_password: z
+    .string()
+    .min(1)
+    .refine(
+      (value) => !value.includes("\0") && new TextEncoder().encode(value).length <= 255,
+      "SOCKS5 passwords must fit in 255 bytes without NUL.",
+    )
+    .optional()
+    .describe(
+      "Upstream SOCKS5 password for a disabled SOCKSify service. Set socks5-user at creation. RouterOS detail output may expose credentials.",
+    ),
   ppp_password: z
     .string()
     .min(1)
@@ -797,7 +809,7 @@ const rowCredentials = {
     .max(255)
     .optional()
     .describe(
-      "OSPF interface authentication key. Supply auth=sha256, sha384 or sha512, auth-id and disabled=true. Use a trusted client.",
+      "OSPF interface or interface-template authentication key. Supply auth=sha256, sha384 or sha512, auth-id and disabled=true. Use a trusted client.",
     ),
   scep_challenge_password: z
     .string()
@@ -831,7 +843,7 @@ const editCredentialInputs = {
     .max(512)
     .optional()
     .describe(
-      "Replace a credential on a disabled, non-default SMB user, SOCKS user, RIP key or Wi-Fi multi-passphrase. Use only a trusted client and transport. Enable separately.",
+      "Replace a credential on a disabled, non-default SMB user, SOCKS user, RIP key, Wi-Fi multi-passphrase, User Manager router, static RoMON port (comma-separated secrets) or RIP template without a key chain (plain text on the wire, 16 bytes max). Use only a trusted client and transport. Enable separately.",
     ),
 };
 const rowInput = {
@@ -934,7 +946,10 @@ async function applyLinkCredentials(
   }: { menu: string } & z.infer<z.ZodObject<typeof rowCredentials>>,
 ) {
   const source = changes["copy-from"];
-  if (menu === "/routing/ospf/interface" && (source || ospf_auth_key)) {
+  if (
+    (menu === "/routing/ospf/interface" || menu === "/routing/ospf/interface-template") &&
+    (source || ospf_auth_key)
+  ) {
     if (changes.disabled !== true)
       return "Error: Stage OSPF copies and credentials with disabled=true.";
     if (
@@ -1754,7 +1769,7 @@ export const routerConfigTools: ToolModule = [
     title: "Edit one existing RouterOS configuration row",
     annotations: DANGEROUS,
     description:
-      "Edit only selected properties of one row in a supported menu. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys and Wi-Fi multi-passphrases. Change RIP chain, key-id (0 to 254) or Wi-Fi passphrase group on disabled rows only. Enable separately. For Wi-Fi rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept. For PPP dialing or credentials, L2TP Ethernet secrets and OSPF keys, select a disabled interface and supply disabled=true. For disabled remote serial rows supply port with channel, or protocol, ip-port, local-address and remote-addresses together. Use one peer (host@port for tcp-client). Only an empty log-file is supported. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason.",
+      "Edit only selected properties of one row in a supported menu. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys, Wi-Fi multi-passphrases, User Manager routers, static RoMON ports or RIP templates without a key chain. RIP template passwords travel unencrypted. Use socks5_password separately on a disabled SOCKSify service with a username. Change RIP chain, key-id (0 to 254) or Wi-Fi passphrase group on disabled rows only. Enable separately. For Wi-Fi rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept. For PPP dialing or credentials, L2TP Ethernet secrets and OSPF keys, select a disabled interface and supply disabled=true. For disabled remote serial rows supply port with channel, or protocol, ip-port, local-address and remote-addresses together. Use one peer (host@port for tcp-client). Only an empty log-file is supported. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason.",
     inputSchema: rowInput,
     async handler(input, ctx) {
       const args = z.object(rowInput).parse(input);
@@ -1854,9 +1869,21 @@ export const routerConfigTools: ToolModule = [
       if (staged && secret) {
         if (changes.disabled === false)
           return "Error: Keep the record disabled during credential rotation.";
-        const problem = credentialSizeError(staged.kind, secret);
+        if (
+          menu === "/routing/rip/interface-template" &&
+          (changes["key-chain"] !== undefined || !ripTemplatePassword.safeParse(secret).success)
+        )
+          return "Error: Plain-text RIP passwords require a template without a key chain and at most 16 bytes.";
+        if (menu === "/tool/romon/port" && secret.split(",").some((part) => !part.trim()))
+          return "Error: Supply nonempty RoMON secrets.";
+        const problem = staged.kind && credentialSizeError(staged.kind, secret);
         if (problem) return problem;
         cmd.set(staged.field, secret);
+      }
+      if (args.socks5_password) {
+        if (Object.keys(changes).length)
+          return "Error: Rotate the SOCKSify password separately from other properties.";
+        cmd.set("socks5-password", args.socks5_password);
       }
       if (scep_challenge_password) {
         if (changes.disabled === false)
@@ -1914,12 +1941,12 @@ export const routerConfigTools: ToolModule = [
               .raw(
                 lora_auth_key
                   ? "and ssl=yes and (protocol=LNS or protocol=CUPS)"
-                  : staged?.kind === "smb"
-                    ? "and disabled=yes and !default"
-                    : "and disabled=yes",
+                  : "and disabled=yes",
               )
           : undefined;
       if (rotationCheck) {
+        if (staged?.guard) rotationCheck.raw(staged.guard);
+        if (args.socks5_password) rotationCheck.raw('and !dynamic and socks5-user!=""');
         if (wifi && menu === "/caps-man/interface") rotationCheck.raw("and !dynamic");
         if (wifi && menu.endsWith("/access-list")) {
           rotationCheck
@@ -1932,11 +1959,13 @@ export const routerConfigTools: ToolModule = [
         if ((await executeMikrotikCommand(rotationCheck.build(), ctx)).trim() !== "1")
           return wifi
             ? "Error: Expected a disabled Wi-Fi record. For access rules match one existing client without a passphrase group."
-            : staged
-              ? "Error: Expected a disabled, non-default credential record."
-              : !lora_auth_key && !scep_challenge_password
-                ? "Error: Expected a disabled interface."
-                : "Error: Expected a disabled SCEP registration authority or a TLS-enabled LoRa LNS or CUPS server.";
+            : args.socks5_password
+              ? "Error: Expected a disabled static SOCKSify service with a username."
+              : staged
+                ? "Error: Expected a disabled, non-default credential record. Check the menu-specific requirements."
+                : !lora_auth_key && !scep_challenge_password
+                  ? "Error: Expected a disabled interface."
+                  : "Error: Expected a disabled SCEP registration authority or a TLS-enabled LoRa LNS or CUPS server.";
         if (ripChange) {
           // RouterOS allows duplicate pairs. Use the existing half for a partial edit.
           const duplicate = new Cmd(`${path} print count-only where`).raw(`.id!=${quoted(id)}`);
@@ -2087,6 +2116,16 @@ export const routerConfigTools: ToolModule = [
       if (wifi_passphrase || wifi_eap_password || changes["copy-from"]) {
         const error = applyWifiCredentials(cmd, menu, changes, wifi_passphrase, wifi_eap_password);
         if (error) return error;
+      }
+      if (args.socks5_password) {
+        if (
+          menu !== "/ip/socksify" ||
+          changes.disabled !== true ||
+          typeof changes["socks5-user"] !== "string" ||
+          !changes["socks5-user"].trim()
+        )
+          return "Error: Supply a disabled SOCKSify service with socks5-user.";
+        cmd.set("socks5-password", args.socks5_password);
       }
       if (mac_auth_password) {
         if (
@@ -2351,6 +2390,7 @@ export const routerConfigTools: ToolModule = [
       return wifi_passphrase ||
         wifi_eap_password ||
         ospf_auth_key ||
+        args.socks5_password ||
         mac_auth_password ||
         ppp_password ||
         sim_pin ||

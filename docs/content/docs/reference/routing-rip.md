@@ -106,7 +106,7 @@ Bind interfaces to a RIP instance (`/routing rip interface-template add`) so the
 | `source_addresses` | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
 | `use_bfd`          | No       | `{"type":"boolean"}`                                                                                                                                                 |
 | `cost`             | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                                          |
-| `password`         | No       | Plain-text RIP authentication. The password travels unencrypted. `{"type":"string","minLength":1}`                                                                   |
+| `password`         | No       | Plain-text RIP authentication. The password travels unencrypted. `{"type":"string","minLength":1,"maxLength":16}`                                                    |
 | `instance`         | Yes      | RIP instance name `{"type":"string"}`                                                                                                                                |
 | `interfaces`       | Yes      | Interface or interface-list name `{"type":"string"}`                                                                                                                 |
 | `mode`             | No       | `{"type":"string","enum":["passive","strict"]}`                                                                                                                      |

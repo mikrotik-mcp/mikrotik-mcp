@@ -9,6 +9,11 @@
       "minLength": 1,
       "maxLength": 256
     },
+    "socks5_password": {
+      "description": "Upstream SOCKS5 password for a disabled SOCKSify service. Set socks5-user at creation. RouterOS detail output may expose credentials.",
+      "type": "string",
+      "minLength": 1
+    },
     "ppp_password": {
       "description": "Serial PPP client password. Supply user and disabled=true.",
       "type": "string",
@@ -27,7 +32,7 @@
       "maxLength": 512
     },
     "ospf_auth_key": {
-      "description": "OSPF interface authentication key. Supply auth=sha256, sha384 or sha512, auth-id and disabled=true. Use a trusted client.",
+      "description": "OSPF interface or interface-template authentication key. Supply auth=sha256, sha384 or sha512, auth-id and disabled=true. Use a trusted client.",
       "type": "string",
       "minLength": 1,
       "maxLength": 255
@@ -58,7 +63,7 @@
       "maxLength": 512
     },
     "secret": {
-      "description": "Replace a credential on a disabled, non-default SMB user, SOCKS user, RIP key or Wi-Fi multi-passphrase. Use only a trusted client and transport. Enable separately.",
+      "description": "Replace a credential on a disabled, non-default SMB user, SOCKS user, RIP key, Wi-Fi multi-passphrase, User Manager router, static RoMON port (comma-separated secrets) or RIP template without a key chain (plain text on the wire, 16 bytes max). Use only a trusted client and transport. Enable separately.",
       "type": "string",
       "minLength": 1,
       "maxLength": 512

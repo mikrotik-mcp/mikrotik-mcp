@@ -1109,6 +1109,71 @@ test("RIP timers are bounded whole seconds on create and update", async () => {
   );
 });
 
+test("RIP template passwords are limited in bytes and never echoed", async () => {
+  const menu = "/routing/rip/interface-template";
+  const edit = { menu, id: "*A", confirm_target: `${menu} *A`, secret: "fixture" };
+  expect(
+    await run("edit_routeros_item", { ...edit, properties: { "key-chain": "other" } }),
+  ).toMatch(/^Error:/);
+  const add = (password: string) =>
+    run("add_rip_interface_template", {
+      password,
+      instance: "lab",
+      interfaces: "ether1",
+      disabled: true,
+    });
+  await expect(add("ب".repeat(9))).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockRejectedValueOnce(new Error("ب".repeat(8)));
+  expect(await add("ب".repeat(8))).toContain("unconfirmed");
+  expect(command.mock.calls[0]?.[0]).toContain("password=");
+});
+test("RoMON port rotation disallows empty entries", async () => {
+  const menu = "/tool/romon/port";
+  for (const secret of ["a,", "a, ,b", ",a"])
+    expect(
+      await run("edit_routeros_item", { menu, secret, id: "*2", confirm_target: `${menu} *2` }),
+    ).toContain("nonempty");
+  expect(command).not.toHaveBeenCalled();
+});
+test("SOCKSify requires a disabled record and upstream username, keeping credentials out of reads", async () => {
+  const menu = "/ip/socksify",
+    socks5_password = "sensitive-fixture";
+  const add = (properties: Record<string, unknown>, target = menu) =>
+    run("add_routeros_item", { menu: target, confirm_menu: target, properties, socks5_password });
+  const props = { name: "svc", "socks5-user": "lab", disabled: true };
+  expect(await add({ ...props, disabled: false })).toMatch(/^Error:/);
+  expect(await add({ ...props, "socks5-user": "" })).toMatch(/^Error:/);
+  expect(await add(props, "/zerotier")).toMatch(/^Error:/);
+  expect(await add({ ...props, "socks5-password": "test" })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  expect(await add(props)).toContain("Created and verified");
+  expect(command.mock.calls[0]?.[0]).toContain(`socks5-password=${socks5_password}`);
+  expect(command.mock.calls[1]?.[0]).not.toContain(socks5_password);
+  expect(
+    JSON.stringify(auditArguments("add_routeros_item", { properties: props }, false)),
+  ).not.toContain("lab");
+  expect(
+    JSON.stringify(auditArguments("add_routeros_item", { socks5_password }, false)),
+  ).not.toContain(socks5_password);
+  command.mockRejectedValueOnce(new Error(socks5_password));
+  expect(await add(props)).toContain("unconfirmed");
+});
+test("LDP instance TCP authentication uses the version-aware dedicated setter", async () => {
+  const menu = "/mpls/ldp",
+    field = "tcp-md5-key";
+  const info = JSON.parse(
+    z.string().parse(await run("describe_routeros_fields", { menu, operation: "set", field })),
+  );
+  expect(info.edit).toMatchObject({ tool: "set_mpls_ldp_key", selector_key: "id" });
+  expect(info.fields).toMatchObject([{ name: field, input_key: "tcp_md5_key", sensitive: true }]);
+  expect(cliToolForQuery("/mpls ldp set *A tcp-md5-key=fixture")).toBe("set_mpls_ldp_key");
+  expect(await run("describe_routeros_fields", { menu, operation: "edit", field })).toMatch(
+    /^Error:/,
+  );
+});
+
 test("RIP copies can explicitly clear a passive template mode", async () => {
   command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
   await run("add_rip_interface_template", {
@@ -1867,6 +1932,15 @@ test.each([
   },
 );
 test.each([
+  ["/routing/rip/interface-template", "secret", "password", "disabled=yes and !key-chain"],
+  ["/tool/romon/port", "secret", "secrets", "disabled=yes and !default and !dynamic"],
+  ["/user-manager/router", "secret", "shared-secret", "disabled=yes"],
+  [
+    "/ip/socksify",
+    "socks5_password",
+    "socks5-password",
+    'disabled=yes and !dynamic and socks5-user!=""',
+  ],
   ["/ip/smb/users", "secret", "password", "disabled=yes and !default"],
   ["/ip/socks/users", "secret", "password", "disabled=yes"],
   ["/routing/rip/keys", "secret", "key", "disabled=yes"],
@@ -1918,6 +1992,7 @@ test.each([
 test.each([
   ["/ip/socks/users", "ب".repeat(128)],
   ["/routing/rip/keys", "ب".repeat(9)],
+  ["/routing/rip/interface-template", "ب".repeat(9)],
   ["/interface/wifi/security/multi-passphrase", "short"],
   ["/interface/wifi/security/multi-passphrase", "ب".repeat(32)],
 ])(
@@ -5337,6 +5412,12 @@ test.each([
     { "use-ipsec": true, "circuit-id": "test" },
     { ipsec_secret: "fixture" },
     "allow-fast-path=no ipsec-secret=fixture",
+  ],
+  [
+    "/routing/ospf/interface-template",
+    { auth: "sha512", "auth-id": 255 },
+    { ospf_auth_key: "fixture" },
+    "auth-key=fixture",
   ],
   [
     "/routing/ospf/interface",

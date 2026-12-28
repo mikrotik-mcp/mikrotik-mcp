@@ -1,7 +1,7 @@
 /** RIP — `/routing rip` (instance, interface-template, static-neighbor, neighbor) — RouterOS v7. */
 import { resolveSingleRowId } from "./_row-operation";
 import { isRouterOS6, isRouterOS725OrLater } from "../core/routeros-v6";
-import { originateDefault, unsetProperties } from "../core/schema";
+import { ripTemplatePassword, originateDefault, unsetProperties } from "../core/schema";
 import { redactSecrets } from "../utils/redact-secrets";
 import { z } from "zod";
 import { exactRouterOSDurationSeconds } from "../core/routeros-time";
@@ -276,11 +276,7 @@ export const routingRipTools: ToolModule = [
       source_addresses: z.string().trim().min(1).optional(),
       use_bfd: z.boolean().optional(),
       cost: z.number().int().min(0).optional(),
-      password: z
-        .string()
-        .min(1)
-        .describe("Plain-text RIP authentication. The password travels unencrypted.")
-        .optional(),
+      password: ripTemplatePassword.optional(),
 
       instance: z.string().describe("RIP instance name"),
       interfaces: z.string().describe("Interface or interface-list name"),
@@ -328,9 +324,9 @@ export const routingRipTools: ToolModule = [
       if (a.poison_reverse !== undefined) cmd.bool("poison-reverse", a.poison_reverse);
       cmd.bool("disabled", a.disabled);
 
-      if (a.copy_from)
+      if (a.copy_from || a.password !== undefined)
         return addVerifiedRow(path, cmd, ctx, a).catch(
-          () => "Error: Copy unconfirmed. Check the table before retrying.",
+          () => "Error: Creation unconfirmed. Check the table before retrying.",
         );
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;

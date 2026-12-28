@@ -186,6 +186,16 @@ export const mqttKeepAlive = z.number().int().min(30).max(64800);
 export const mqttQos = z.number().int().min(0).max(2);
 export const mqttScriptLimit = z.union([z.number().int().min(3).max(1000), z.literal("off")]);
 
+export const ripTemplatePassword = z
+  .string()
+  .min(1)
+  .max(16)
+  .refine(
+    (value) => !value.includes("\0") && new TextEncoder().encode(value).length <= 16,
+    "Supply a RIP password of at most 16 bytes without NUL.",
+  )
+  .describe("Plain-text RIP authentication. The password travels unencrypted.");
+
 export const keyId = z.number().int().min(1).max(65535);
 export const ntpKeyReference = z
   .union([

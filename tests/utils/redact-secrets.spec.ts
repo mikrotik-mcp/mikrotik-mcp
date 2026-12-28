@@ -2,6 +2,13 @@ import { describe, expect, test } from "vite-plus/test";
 import { redactSecrets } from "../../src/utils/redact-secrets";
 
 describe("redactSecrets", () => {
+  test("hides SOCKSify credentials in property and detail output", () => {
+    expect(
+      redactSecrets(
+        'socks5-password="test pass" socks5-user=private\nsocks5-password: test pass\nsocks5-user: private',
+      ),
+    ).toBe('socks5-password="***" socks5-user="***"\nsocks5-password: ***\nsocks5-user: ***');
+  });
   test("hides IPsec, RIP and NTP key values but preserves key metadata", () => {
     expect(
       redactSecrets(
