@@ -6,6 +6,7 @@
  */
 import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
 import { z } from "zod";
+import { dataPath, reservedFile } from "../core/schema";
 import { exportFilters } from "./_export-options";
 import { buildExportCommand } from "../backups/create";
 import type { ToolContext } from "../core/context";
@@ -159,12 +160,6 @@ const vpnFileInput = {
     .describe("Repeat action, ID or server when exporting, and filename separated by spaces."),
   sensitive_file_approved: z.literal(true),
 };
-const dataPath = z
-  .string()
-  .min(1)
-  .max(240)
-  .regex(/^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$/);
-const reservedFile = /(?:^|[./])auto\.rsc$|\.(?:npk|fwf|dpk)$/i;
 const fileText = z
   .string()
   .max(61439)

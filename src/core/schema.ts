@@ -203,3 +203,10 @@ export const confirmScripts = z
   .boolean()
   .optional()
   .describe("Confirm that the named scripts have been reviewed for automatic execution.");
+
+export const dataPath = z
+  .string()
+  .min(1)
+  .max(240)
+  .regex(/^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$/);
+export const reservedFile = /(?:^|[./])auto\.rsc$|\.(?:npk|fwf|dpk)$/i;

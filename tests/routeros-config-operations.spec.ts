@@ -316,7 +316,12 @@ test.each([
     run("stage_routeros_service", { ...input, request: { ...request, disabled: false } }),
   ).rejects.toThrow();
   expect(command).not.toHaveBeenCalled();
-  command.mockResolvedValueOnce("0").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  command
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce(
+      request.menu === "/snmp/community" || request.menu === "/file/sync" ? "*B" : "",
+    )
+    .mockResolvedValueOnce("1");
   expect(await run("stage_routeros_service", input)).toContain("verified");
   expect(command.mock.calls[1]?.[0]).toContain("add disabled=yes");
   expect(command.mock.calls[1]?.[0]).toContain(expected);
@@ -433,4 +438,85 @@ test("serial staging refuses ambiguous ports, wildcard clients and missing chann
   expect(await stage({ ip_port: 2222, channel: 1 })).toContain("unavailable");
   expect(await stage({ ip_port: 2222 })).toContain("Duplicate");
   expect(command).toHaveBeenCalledTimes(2);
+});
+
+test("SNMPv3 staging verifies one read-only private manager, excluded OIDs and both requested protocols", async () => {
+  const request = {
+    menu: "/snmp/community",
+    name: "monitor",
+    manager: "2001:0db8::8",
+    authentication_protocol: "SHA384",
+    encryption_protocol: "AES256",
+    denied_oids: ["1.3.6.1.2.1.1.5", "1.3.6.1.2.1.1.6"],
+    authentication_password: "private-auth",
+    encryption_password: "private-encrypt",
+  };
+  const stage = (extra: Record<string, unknown> = {}) =>
+    run("stage_routeros_service", {
+      request: { ...request, ...extra },
+      confirm_menu: request.menu,
+    });
+  ros.minor = 25;
+  expect(await stage()).toContain("7.26");
+  for (const extra of [
+    { manager: "::" },
+    { denied_oids: ["x;"] },
+    { encryption_protocol: "DES" },
+    { write_access: true },
+  ])
+    await expect(stage(extra)).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  ros.minor = 26;
+  command.mockResolvedValueOnce("0").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  expect(await stage()).toContain("verified");
+  const check = command.mock.calls[2]![0];
+  expect(check).toContain(
+    "addresses=2001:db8::8/128 and security=private and authentication-protocol=SHA384 and encryption-protocol=AES256 and read-access=yes and write-access=no",
+  );
+  expect(check).toContain("denied-oids=1.3.6.1.2.1.1.5,1.3.6.1.2.1.1.6 and .id=*F");
+  expect(check).not.toContain("private-");
+  const { redactSecrets } = await import("../src/utils/redact-secrets");
+  expect(redactSecrets(command.mock.calls[1]![0])).not.toContain("private-");
+  expect(
+    redactSecrets("authentication-password: private-auth\nencryption-password: private-encrypt"),
+  ).not.toContain("private-");
+});
+test("file sync stages explicit upload to distinct peers and does not retry an uncertain create", async () => {
+  const request = {
+    menu: "/file/sync",
+    user: "lab",
+    password: "private-sync",
+    local: "disk1/data.txt",
+    remote: "archive/new/",
+    address: ["192.0.2.10", "192.0.2.11"],
+    mode: "upload",
+  };
+  const stage = (extra: Record<string, unknown> = {}) =>
+    run("stage_routeros_service", {
+      request: { ...request, ...extra },
+      confirm_menu: request.menu,
+    });
+  for (const local of [
+    "/",
+    "../unsafe",
+    "dir//bad",
+    "folder/../a",
+    "folder/auto.rsc",
+    "boot.npk",
+    "/absolute",
+  ])
+    await expect(stage({ local })).rejects.toThrow();
+  expect(await stage({ address: ["::1", "0:0:0:0:0:0:0:1"] })).toContain("distinct");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0").mockResolvedValueOnce("*F").mockResolvedValueOnce("0");
+  expect(await stage()).toContain("unconfirmed");
+  expect(command.mock.calls[1]?.[0]).toContain(
+    "add disabled=yes mode=upload remote-address=192.0.2.10,192.0.2.11 local-path=disk1/data.txt remote-path=archive/new/",
+  );
+  expect(command.mock.calls[2]?.[0]).toContain(
+    "and disabled=yes and mode=upload and remote-address=192.0.2.10,192.0.2.11 and remote-path=archive/new/ and user=lab and .id=*F",
+  );
+  command.mockResolvedValueOnce("0").mockRejectedValueOnce(new Error(request.password));
+  expect(await stage()).not.toContain(request.password);
+  expect(command).toHaveBeenCalledTimes(5);
 });

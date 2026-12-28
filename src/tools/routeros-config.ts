@@ -20,6 +20,8 @@ import { z } from "zod";
 import {
   routerDateTime,
   eventScriptName,
+  dataPath,
+  reservedFile,
   bgpInputAffinity,
   bgpOutputAffinity,
   bgpRouteLimit,
@@ -492,15 +494,29 @@ const serviceHost = z
       ),
     "Use one unicast host address.",
   );
+const syncPath = z
+  .string()
+  .min(1)
+  .max(241)
+  .refine((value) => {
+    const path = value.endsWith("/") ? value.slice(0, -1) : value;
+    return dataPath.safeParse(path).success && !reservedFile.test(path);
+  }, "Use a relative data file or directory path. Packages and automatic scripts are excluded.")
+  .describe("Relative file or folder, e.g. disk1/reports/ or disk1/stats.txt.");
 const stageServiceInput = {
   request: z.discriminatedUnion("menu", [
     z.strictObject({
       menu: z.literal("/file/sync"),
-      address: z.ipv4(),
+      address: z.union([serviceHost, z.array(serviceHost).min(1).max(32)]),
+      mode: z
+        .enum(["download", "upload"])
+        .optional()
+        .describe("Default download. Upload sends local data to the named peers if enabled later."),
       user: serviceLabel,
       password: z.string().min(1).max(256),
-      local: serviceLabel,
-      remote: serviceLabel,
+      local: syncPath,
+      remote: syncPath,
+      comment: z.string().max(512).optional(),
     }),
     z.strictObject({
       menu: z.literal("/port/remote-access"),
@@ -525,7 +541,27 @@ const stageServiceInput = {
     z.strictObject({
       menu: z.literal("/snmp/community"),
       name: serviceLabel,
-      manager: z.ipv4(),
+      manager: serviceHost,
+      authentication_protocol: z
+        .enum(["SHA256", "SHA384", "SHA512"])
+        .optional()
+        .describe("Defaults to SHA256."),
+      encryption_protocol: z
+        .enum(["AES", "AES256"])
+        .optional()
+        .describe("Defaults to AES. AES256 requires RouterOS 7.26+."),
+      denied_oids: z
+        .array(
+          z
+            .string()
+            .max(255)
+            .regex(/^\.?\d+(?:\.\d+)+$/),
+        )
+        .min(1)
+        .max(128)
+        .optional()
+        .describe("OID subtrees to exclude from reads, e.g. 1.3.6.1.2.1.1.5."),
+      comment: z.string().max(512).optional(),
       authentication_password: z.string().min(12).max(128),
       encryption_password: z.string().min(12).max(128),
     }),
@@ -1007,7 +1043,7 @@ export const routerConfigTools: ToolModule = [
     title: "Prepare a disabled service entry for review",
     annotations: DANGEROUS,
     description:
-      "Add one disabled file sync download, TCP or RFC 2217 serial service restricted to one client (ip_port or tcp_port), read-only private SNMPv3 community for one manager, or Netinstall rule bound to an exact interface and MAC. Check the target service, path, authentication and local access policies separately before enabling anything. No synchronization, listener activation, automatic reboot or installation requested.",
+      "Add one disabled file sync download or upload, TCP or RFC 2217 serial service restricted to one client (ip_port or tcp_port), read-only private SNMPv3 community for one manager, or Netinstall rule bound to an exact interface and MAC. Check the target service, path, authentication and local access policies separately before enabling anything. No synchronization, listener activation, automatic reboot or installation requested.",
     inputSchema: stageServiceInput,
     async handler(input, ctx) {
       const { request: r, confirm_menu } = z.object(stageServiceInput).parse(input);
@@ -1015,18 +1051,37 @@ export const routerConfigTools: ToolModule = [
       const menu = cli(r.menu);
       const cmd = new Cmd(`${menu} add`).bool("disabled", true);
       const check = new Cmd(`${menu} print count-only where`);
+      const verify = new Cmd("and disabled=yes");
       try {
         switch (r.menu) {
-          case "/file/sync":
+          case "/file/sync": {
+            const peers = (Array.isArray(r.address) ? r.address : [r.address]).map((addr) =>
+              ipaddr.parse(addr).toString(),
+            );
+            if (new Set(peers).size !== peers.length)
+              return "Error: Supply distinct file sync peers.";
+            const mode = r.mode ?? "download",
+              addresses = peers.join(",");
             check.set("local-path", r.local);
+            verify
+              .raw("and")
+              .set("mode", mode)
+              .raw("and")
+              .set("remote-address", addresses)
+              .raw("and")
+              .set("remote-path", r.remote)
+              .raw("and")
+              .set("user", r.user);
             cmd
-              .set("mode", "download")
-              .set("remote-address", r.address)
+              .set("mode", mode)
+              .set("remote-address", addresses)
               .set("local-path", r.local)
               .set("remote-path", r.remote)
               .set("user", r.user)
-              .set("password", r.password);
+              .set("password", r.password)
+              .opt("comment", r.comment);
             break;
+          }
           case "/port/remote-access": {
             const port = r.ip_port ?? r.tcp_port;
             if (port === undefined || (r.ip_port !== undefined && r.tcp_port !== undefined))
@@ -1091,21 +1146,42 @@ export const routerConfigTools: ToolModule = [
               ? "Disabled service entry verified. Review configuration before any activation."
               : "Error: Serial service settings unconfirmed. Verify state before retrying.";
           }
-          case "/snmp/community":
+          case "/snmp/community": {
             if (r.authentication_password === r.encryption_password)
               return "Error: Use distinct authentication and encryption credentials.";
+            const auth = r.authentication_protocol ?? "SHA256",
+              encryption = r.encryption_protocol ?? "AES";
+            if (encryption === "AES256") {
+              const v = await routerOSVersion(ctx.device);
+              if (!v || v.major < 7 || (v.major === 7 && v.minor < 26))
+                return "Error: SNMP AES256 requires a verified RouterOS 7.26 or later.";
+            }
+            const manager = ipaddr.parse(r.manager);
+            const prefix = manager.toString() + (manager.kind() === "ipv6" ? "/128" : "/32");
             check.set("name", r.name);
+            verify
+              .raw("and")
+              .set("addresses", prefix)
+              .raw("and security=private and")
+              .set("authentication-protocol", auth)
+              .raw("and")
+              .set("encryption-protocol", encryption)
+              .raw("and read-access=yes and write-access=no");
+            if (r.denied_oids) verify.raw("and").set("denied-oids", r.denied_oids.join(","));
             cmd
               .set("name", r.name)
-              .set("addresses", `${r.manager}/32`)
+              .set("addresses", prefix)
               .set("security", "private")
-              .set("authentication-protocol", "SHA256")
+              .set("authentication-protocol", auth)
               .set("authentication-password", r.authentication_password)
-              .set("encryption-protocol", "AES")
+              .set("encryption-protocol", encryption)
               .set("encryption-password", r.encryption_password)
               .bool("read-access", true)
-              .bool("write-access", false);
+              .bool("write-access", false)
+              .opt("denied-oids", r.denied_oids?.join(","))
+              .opt("comment", r.comment);
             break;
+          }
           case "/tool/netinstall":
             if ((Number.parseInt(r.mac.slice(0, 2), 16) & 1) !== 0 || r.mac === "00:00:00:00:00:00")
               return "Error: Use one unicast hardware address.";
@@ -1122,10 +1198,21 @@ export const routerConfigTools: ToolModule = [
         }
         if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "0")
           return "Error: Duplicate or inaccessible target.";
-        const raw = await executeMikrotikCommand(cmd.build(), ctx);
+        const needsId = r.menu === "/snmp/community" || r.menu === "/file/sync";
+        const raw = (
+          await executeMikrotikCommand(
+            needsId ? new Cmd(":put").raw(`[${cmd.build()}]`).build() : cmd.build(),
+            ctx,
+          )
+        ).trim();
+        if (needsId) {
+          if (!stableId.safeParse(raw).success)
+            return "Error: Creation unconfirmed. Verify state before retrying.";
+          verify.raw("and").set(".id", raw);
+        }
         if (
           !looksLikeError(raw) &&
-          (await executeMikrotikCommand(check.raw("and disabled=yes").build(), ctx)).trim() === "1"
+          (await executeMikrotikCommand(check.raw(verify.build()).build(), ctx)).trim() === "1"
         )
           return "Disabled service entry verified. Review configuration before any activation.";
       } catch {
