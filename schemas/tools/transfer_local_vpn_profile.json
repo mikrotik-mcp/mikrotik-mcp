@@ -69,6 +69,10 @@
               "type": "string",
               "pattern": "^[A-Za-z0-9_-]{1,60}\\.ovpn$"
             },
+            "skip_cert_import": {
+              "description": "Ignore embedded certificates if already installed manually. Omit key_passphrase when true.",
+              "type": "boolean"
+            },
             "username": {
               "type": "string",
               "minLength": 1,

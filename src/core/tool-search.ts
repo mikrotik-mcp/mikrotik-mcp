@@ -550,7 +550,6 @@ tableRoutes.set("interface bridge calea print", "list_calea_rules");
 tableRoutes.set("interface wireless sniffer sniff", "measure_legacy_radio_counters");
 tableRoutes.set("iot lora send", "test_lora_lab_transmitter");
 tableRoutes.set("ip hotspot active login", "redeem_hotspot_voucher");
-tableRoutes.set("iot bluetooth decode-ad", "decode_bluetooth_sensor_sample");
 tableRoutes.set("tool netwatch disable", "update_netwatch");
 tableRoutes.set("tool netwatch enable", "update_netwatch");
 // A bare menu is a discovery query. Never let a menu default consume a verb or a sub-menu.
@@ -583,11 +582,6 @@ tableRoutes.set("undo", "apply_routeros_history_step");
 tableRoutes.set("system keymat-provider qkd-get-key-with-ids", "check_qkd_provider");
 tableRoutes.set("system keymat-provider qkd-get-key", "check_qkd_provider");
 tableRoutes.set("system keymat-provider qkd-get-status", "check_qkd_provider");
-tableRoutes.set(
-  "interface ovpn-server server export-client-configuration",
-  "transfer_local_vpn_profile",
-);
-tableRoutes.set("interface ovpn-client import-ovpn-configuration", "transfer_local_vpn_profile");
 tableRoutes.set("interface wireguard peers show-client-config", "transfer_local_vpn_profile");
 tableRoutes.set("interface wireguard wg-import", "transfer_local_vpn_profile");
 tableRoutes.set("interface wireguard wg-export", "transfer_local_vpn_profile");
@@ -597,11 +591,7 @@ tableRoutes.set("ip ipsec key psk generate", "manage_ipsec_key_material");
 tableRoutes.set("ip ipsec key rsa import", "manage_ipsec_key_material");
 tableRoutes.set("ip ipsec key rsa export-pub-key", "manage_ipsec_key_material");
 tableRoutes.set("ip ipsec key rsa generate-key", "manage_ipsec_key_material");
-tableRoutes.set("interface wireless setup-repeater", "manage_radio_association");
-tableRoutes.set("interface wifi roam", "manage_radio_association");
-tableRoutes.set("interface wireless wps-client", "manage_radio_association");
 tableRoutes.set("interface wireless wps-push-button", "manage_radio_association");
-tableRoutes.set("interface wifi wps-client", "manage_radio_association");
 tableRoutes.set("interface wifi wps-push-button", "manage_radio_association");
 tableRoutes.set("interface wireless snooper flat-snoop", "sample_routeros_radio");
 tableRoutes.set("interface wifi sniffer", "sample_routeros_radio");

@@ -2024,6 +2024,17 @@ test("exact CLI routes and audit bindings resolve to registered tools", () => {
   }
   for (const path of Object.keys(snapshotCommands))
     expect(cliToolForQuery(path)).toBe("diagnose_routeros_item");
+  expect(bindings("/interface/wireless/setup-repeater", [])[0]?.fields).toEqual([
+    "address",
+    "ssid",
+    "passphrase",
+    "country",
+  ]);
+  expect(bindings("/interface/ovpn-client/import-ovpn-configuration", [])[0]?.fields).toContain(
+    "skip-cert-import",
+  );
+  expect(bindings("/tool/speed-test", [])[0]?.fields).toContain("test-duration");
+  expect(bindings("/iot/bluetooth/decode-ad", [])[0]?.fields).toEqual(["data"]);
   expect(bindings("/disk/test", [])[0]?.fields).toEqual(
     expect.arrayContaining(["disk", "block-size", "thread-count", "pattern", "entries-to-show"]),
   );

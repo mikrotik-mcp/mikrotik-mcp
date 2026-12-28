@@ -298,7 +298,11 @@ test.each([
     );
     await rejectEachCheck("transfer_local_vpn_profile", input, checks);
     for (const n of checks) command.mockResolvedValueOnce(n);
-    command.mockResolvedValueOnce("PrivateKey=secret");
+    command.mockResolvedValueOnce(
+      request.action === "ovpn-import"
+        ? "  progress: config 'ovpn-import12' was imported successfully\r\n"
+        : "PrivateKey=secret",
+    );
     if (request.action === "wg-export") command.mockResolvedValueOnce("0");
     command.mockResolvedValueOnce("1");
     const result = await run("transfer_local_vpn_profile", input);
@@ -306,6 +310,53 @@ test.each([
     expect(command.mock.calls[checks.length]?.[0]).toContain(commandText);
   },
 );
+
+test("OpenVPN import checks the final progress line and verifies exactly one client", async () => {
+  const request = {
+    action: "ovpn-import",
+    file: "vpn.ovpn",
+    username: "lab",
+    password: "secret",
+    skip_cert_import: true,
+  };
+  const submit = (options = {}) =>
+    run("transfer_local_vpn_profile", {
+      request: { ...request, ...options },
+      confirm_target: "ovpn-import vpn.ovpn",
+      sensitive_file_approved: true,
+    });
+  expect(await submit({ key_passphrase: "private" })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  const warning =
+    "  progress: config 'ovpn-import12' import completed with warnings, please see system log\r\n";
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce(`progress: reading\r\n${warning}`)
+    .mockResolvedValueOnce("1");
+  expect(await submit()).toContain("with warnings");
+  expect(command.mock.calls[1]?.[0]).toContain("skip-cert-import=yes");
+  expect(command.mock.calls[2]?.[0]).toBe(
+    "/interface ovpn-client print count-only where name=ovpn-import12",
+  );
+  for (const progress of [
+    "invalid protocol value 'secret'",
+    "configuration error - missing ca certificate",
+    "unknown secret",
+    "config 'a;secret' was imported successfully",
+  ]) {
+    command.mockClear();
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce(`${warning}  progress: ${progress}\r\n`);
+    const result = await submit({ skip_cert_import: false, key_passphrase: "private" });
+    expect(command.mock.calls[1]?.[0]).toContain("skip-cert-import=no key-passphrase=private");
+    expect(command).toHaveBeenCalledTimes(2);
+    expect(result).toMatch(/^Error/);
+    expect(result).not.toMatch(/secret|private/);
+  }
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce(warning).mockResolvedValueOnce("0");
+  expect(await submit()).toMatch(/not verified/);
+});
 
 test("Back To Home confines the generated profile to a new router file", async () => {
   const input = {

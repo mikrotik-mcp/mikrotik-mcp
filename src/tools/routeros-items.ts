@@ -511,6 +511,16 @@ const pairingInput = {
     .string()
     .regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$/)
     .optional(),
+  country: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .regex(/^[A-Za-z][A-Za-z0-9 .,'()&-]*$/)
+    .describe(
+      "Repeater only. Use the local regulatory country from get_legacy_wireless_info (country-list).",
+    )
+    .optional(),
   physical_pairing: z.boolean().optional(),
   confirm_target: z
     .string()
@@ -1514,7 +1524,7 @@ export const itemTools: ToolModule = [
     title: "Request one local wireless association",
     annotations: DANGEROUS,
     description:
-      "Coordinate push-button WPS on a trusted network, roam a WiFi station to its known AP or configure a legacy repeater. Requires physical_pairing for WPS. WPS client requires exact AP MAC, SSID and a new local profile name. Repeater setup needs the MAC, SSID and passphrase. May interrupt management or enable nearby enrollment. No PIN, retry loop or credential output.",
+      "Coordinate push-button WPS on a trusted network, roam a WiFi station to its known AP or configure a legacy repeater. Requires physical_pairing for WPS. WPS client requires exact AP MAC, SSID and a new local profile name. Repeater setup resets the master interface. Provide the MAC, SSID, passphrase and optionally the local country. May interrupt management or enable nearby enrollment. No PIN, retry loop or credential output.",
     inputSchema: pairingInput,
     async handler(input, ctx) {
       const a = z.object(pairingInput).parse(input);
@@ -1525,6 +1535,7 @@ export const itemTools: ToolModule = [
       if ((push || client) && !a.physical_pairing)
         return "Error: Confirm a supervised physical pairing window.";
       if (
+        (!repeater && a.country !== undefined) ||
         push === (a.mac !== undefined) ||
         (client || repeater) !== (a.ssid !== undefined) ||
         repeater !== (a.passphrase !== undefined) ||
@@ -1552,6 +1563,7 @@ export const itemTools: ToolModule = [
             .set("ssid", a.ssid!)
             .opt("create-profile", a.profile)
             .opt("passphrase", a.passphrase)
+            .opt("country", a.country)
             .set("proplist", "status")
             .set("duration", "15s");
         const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 20000 });

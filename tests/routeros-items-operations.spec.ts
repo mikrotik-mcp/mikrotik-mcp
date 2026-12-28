@@ -276,8 +276,24 @@ test.each([
     expect(result).toContain("submitted");
     const cmd = command.mock.calls.at(-1)?.[0];
     expect(cmd).toContain(push ? "numbers=*A" : "number=*A");
-    if (!push) expect(cmd).toContain(mac);
+    if (!push)
+      expect(cmd).toContain((client ? "mac-address=" : repeater ? "address=" : "addr=") + mac);
+    if (client) expect(cmd).toContain("create-profile=new");
     if (client || repeater) expect(cmd).toContain("proplist=status duration=15s");
+    command.mockClear();
+    const withCountry = { ...input, physical_pairing: true, country: "united states" };
+    if (!repeater) {
+      expect(await run("manage_radio_association", withCountry)).toMatch(/^Error/);
+      expect(command).not.toHaveBeenCalled();
+      return;
+    }
+    await expect(
+      run("manage_radio_association", { ...withCountry, country: "bad\nvalue" }),
+    ).rejects.toThrow();
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("");
+    expect(await run("manage_radio_association", withCountry)).toContain("submitted");
+    expect(command.mock.calls[1]?.[0]).toContain('country="united states"');
   },
 );
 

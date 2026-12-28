@@ -11265,7 +11265,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Coordinate push-button WPS on a trusted network, roam a WiFi station to its known AP or configure a legacy repeater. Requires physical_pairing for WPS. WPS client requires exact AP MAC, SSID and a new local profile name. Repeater setup needs the MAC, SSID and passphrase. May interrupt management or enable nearby enrollment. No PIN, retry loop or credential output.",
+      "description": "Coordinate push-button WPS on a trusted network, roam a WiFi station to its known AP or configure a legacy repeater. Requires physical_pairing for WPS. WPS client requires exact AP MAC, SSID and a new local profile name. Repeater setup resets the master interface. Provide the MAC, SSID, passphrase and optionally the local country. May interrupt management or enable nearby enrollment. No PIN, retry loop or credential output.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -11303,6 +11303,13 @@
           "profile": {
             "type": "string",
             "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"
+          },
+          "country": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[A-Za-z][A-Za-z0-9 .,'()&-]*$",
+            "description": "Repeater only. Use the local regulatory country from get_legacy_wireless_info (country-list)."
           },
           "physical_pairing": {
             "type": "boolean"
@@ -71182,7 +71189,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Transfer a trusted, root-level VPN profile on the router. Import can change routes. Exports may contain private keys. Restrict access to local storage, protect backups, collect the file securely and remove it when finished. Never returns profile text, QR images or key material. No overwrite or inline configuration.",
+      "description": "Transfer a trusted, root-level VPN profile on the router. Import can change routes. OpenVPN import verifies the reported client name and flags warnings. Exports may contain private keys. Restrict access to local storage, protect backups, collect the file securely and remove it when finished. Never returns profile text, QR images or key material. No overwrite or inline configuration.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -71252,6 +71259,10 @@
                   "file": {
                     "type": "string",
                     "pattern": "^[A-Za-z0-9_-]{1,60}\\.ovpn$"
+                  },
+                  "skip_cert_import": {
+                    "description": "Ignore embedded certificates if already installed manually. Omit key_passphrase when true.",
+                    "type": "boolean"
                   },
                   "username": {
                     "type": "string",

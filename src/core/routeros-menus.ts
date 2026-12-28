@@ -2053,6 +2053,13 @@ export const nestedAddFields: Readonly<
 
 // Exact action bindings are shared by CLI discovery and the offline coverage audit.
 export const dedicatedOperations = new Map<string, string>([
+  ["/iot/bluetooth/decode-ad", "decode_bluetooth_sensor_sample"],
+  ["/interface/wifi/roam", "manage_radio_association"],
+  ["/interface/wireless/setup-repeater", "manage_radio_association"],
+  ["/interface/wifi/wps-client", "manage_radio_association"],
+  ["/interface/wireless/wps-client", "manage_radio_association"],
+  ["/interface/ovpn-client/import-ovpn-configuration", "transfer_local_vpn_profile"],
+  ["/interface/ovpn-server/server/export-client-configuration", "transfer_local_vpn_profile"],
   ["/interface/lte/esim/esim-id", "inspect_lte_modem"],
   ["/interface/lte/at-chat", "inspect_lte_modem"],
   ["/interface/ppp-client/at-chat", "inspect_lte_modem"],

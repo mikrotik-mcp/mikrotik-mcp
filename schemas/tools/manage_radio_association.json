@@ -37,6 +37,13 @@
       "type": "string",
       "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"
     },
+    "country": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[A-Za-z][A-Za-z0-9 .,'()&-]*$",
+      "description": "Repeater only. Use the local regulatory country from get_legacy_wireless_info (country-list)."
+    },
     "physical_pairing": {
       "type": "boolean"
     },

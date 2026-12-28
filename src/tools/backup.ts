@@ -141,6 +141,12 @@ const vpnFileInput = {
     z.strictObject({
       action: z.literal("ovpn-import"),
       file: ovpnFile,
+      skip_cert_import: z
+        .boolean()
+        .optional()
+        .describe(
+          "Ignore embedded certificates if already installed manually. Omit key_passphrase when true.",
+        ),
       username: z.string().min(1).max(128),
       password: z.string().min(1).max(256),
       key_passphrase: z.string().min(1).max(256).optional(),
@@ -1165,10 +1171,12 @@ export const backupTools: ToolModule = [
     title: "Import or export a local WireGuard or OpenVPN profile",
     annotations: DANGEROUS,
     description:
-      "Transfer a trusted, root-level VPN profile on the router. Import can change routes. Exports may contain private keys. Restrict access to local storage, protect backups, collect the file securely and remove it when finished. Never returns profile text, QR images or key material. No overwrite or inline configuration.",
+      "Transfer a trusted, root-level VPN profile on the router. Import can change routes. OpenVPN import verifies the reported client name and flags warnings. Exports may contain private keys. Restrict access to local storage, protect backups, collect the file securely and remove it when finished. Never returns profile text, QR images or key material. No overwrite or inline configuration.",
     inputSchema: vpnFileInput,
     async handler(input, ctx) {
       const { request: r, confirm_target } = z.object(vpnFileInput).parse(input);
+      if (r.action === "ovpn-import" && r.skip_cert_import && r.key_passphrase !== undefined)
+        return "Error: Omit key_passphrase when skipping certificate import.";
       const who = "id" in r ? r.id : "server" in r ? r.server : undefined;
       if (confirm_target !== [r.action, who, r.file].filter(Boolean).join(" "))
         return "Error: Confirm the exact VPN transfer.";
@@ -1214,6 +1222,7 @@ export const backupTools: ToolModule = [
               .set("file-name", r.file)
               .set("ovpn-user", r.username)
               .set("ovpn-password", r.password)
+              .bool("skip-cert-import", r.skip_cert_import)
               .opt("key-passphrase", r.key_passphrase);
             break;
           case "ovpn-export":
@@ -1229,6 +1238,31 @@ export const backupTools: ToolModule = [
         const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 30000 });
         if (looksLikeError(result))
           return "Error: VPN transfer rejected. Check local files and router support.";
+        if (r.action === "ovpn-import") {
+          // RouterOS reports both rejection and completion as progress, even on exit code zero.
+          const last =
+            result
+              .trim()
+              .split(/[\r\n]+/)
+              .at(-1)
+              ?.trim() ?? "";
+          if (/^progress:\s+(?:configuration error|invalid protocol value)\b/i.test(last))
+            return "Error: OpenVPN import rejected. Check profile settings and local certificates.";
+          const done =
+            /^progress:\s+config '([A-Za-z0-9._-]{1,63})' (was imported successfully|import completed with warnings(?:, please see system log)?)$/i.exec(
+              last,
+            );
+          if (
+            !done ||
+            (await count(
+              new Cmd("/interface ovpn-client print count-only where").set("name", done[1]!),
+            )) !== "1"
+          )
+            return "Error: OpenVPN import not verified. Check clients and the router log before retrying.";
+          return /warnings/i.test(done[2]!)
+            ? "OpenVPN client present. Import completed with warnings. Review the router log and routes before enabling."
+            : "OpenVPN client present. Verify settings and routes before enabling.";
+        }
         if (!importing && !(await waitForFile(() => check(r.file))))
           return "Error: Export not yet verified. Check files before retrying.";
         return importing

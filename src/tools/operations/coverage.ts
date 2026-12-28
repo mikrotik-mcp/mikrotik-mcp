@@ -75,6 +75,16 @@ const legacyChannelFields =
   "interface frequency-mode country band channel-width antenna-gain dfs-mode installation";
 const wifiFilters = "address bssid event time time-start time-end";
 const dedicatedFields: Readonly<Record<string, string>> = {
+  "/iot/bluetooth/decode-ad": "data",
+  "/interface/wifi/roam": "addr",
+  "/interface/wireless/setup-repeater": "address ssid passphrase country",
+  "/interface/wifi/wps-client": "mac-address ssid create-profile",
+  "/interface/wireless/wps-client": "mac-address ssid create-profile",
+  "/interface/ovpn-client/import-ovpn-configuration":
+    "file-name skip-cert-import key-passphrase ovpn-user ovpn-password",
+  "/interface/ovpn-server/server/export-client-configuration":
+    "server server-address ca-certificate client-certificate client-cert-key",
+  "/tool/speed-test": "address test-duration connection-count user password",
   "/tool/fetch": "url http-method tls-version src-address ip-type http-version",
   "/tool/ping":
     "address interval size ttl dscp do-not-fragment src-address arp-ping count nd-ping interface vrf",
