@@ -114,7 +114,6 @@ function cli(menu: string) {
   return `/${menu.slice(1).replaceAll("/", " ")}`;
 }
 const fanTemp = z.int().min(-273).max(65);
-const fan = z.enum(["main", "auxiliary"]);
 const thermalFields = {
   "cpu-overtemp-check": z.literal(true),
   "cpu-overtemp-threshold": z.int().min(0).max(105),
@@ -162,6 +161,24 @@ async function writeThermalSettings(
 const numericField = (schema: z.ZodType) =>
   z.preprocess((v) => (typeof v === "string" && /^-?\d+$/.test(v) ? Number(v) : v), schema);
 const integer = (min: number, max: number) => numericField(z.int().min(min).max(max));
+// These completion lists are presets. CHR accepts other numbers and silently clamps oversized NAS codes.
+const cliInteger = (min: number, max: number) =>
+  z.preprocess(
+    (v) => (typeof v === "string" && /^0x[0-9a-fA-F]+$/.test(v) ? Number(v) : v),
+    integer(min, max),
+  );
+const numericChoices: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
+  "/ip/hotspot/profile": {
+    "nas-port-type": z
+      .union([z.enum(["ethernet", "cable", "wireless-802.11"]), cliInteger(0, 2147483647)])
+      .describe(
+        "Use ethernet, cable, wireless-802.11 or an integer from 0 to 2147483647. RouterOS hides this field while use-radius is off.",
+      ),
+  },
+  "/ip/tftp/settings": {
+    "max-block-size": cliInteger(512, 65536).describe("Use an integer from 512 to 65536 bytes."),
+  },
+};
 const label = z.string().trim().min(1).max(128);
 const ripKeyId = z.int().min(0).max(254);
 const percent = integer(0, 100);
@@ -539,26 +556,12 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
       "fan-target-temp": fanTemp,
       "fan-full-speed-temp": fanTemp,
       "fan-control-interval": z.string().regex(/^(?:[5-9]|[12][0-9]|30)s$/, "Use 5s through 30s."),
-      "fan-mode": z.enum(["auto", "manual"]),
-      "fan-switch": z.enum(["auto", "on"]),
-      "use-fan": fan,
-      "use-fan2": fan,
     })
     .partial(),
   "/system/routerboard/settings": z
     .object({
-      "baud-rate": z
-        .union([z.number(), z.string()])
-        .refine(
-          (v) =>
-            ["115200", "57600", "38400", "19200", "9600", "4800", "2400", "1200"].includes(
-              String(v),
-            ),
-          "Use a supported RouterBOARD serial rate.",
-        ),
       "boot-delay": z.string().regex(/^[1-9]s$/, "Use 1s through 9s."),
       "init-delay": z.string().regex(/^[0-9]s$/, "Use 0s through 9s."),
-      "enter-setup-on": z.enum(["any-key", "delete-key"]),
     })
     .partial(),
   "/iot/modbus": z
@@ -616,6 +619,9 @@ async function applyFields(
           return `Error: Supply the stable .id of an existing row for ${key}.`;
         continue; // addVerifiedRow appends the validated selectors once.
       }
+      const numeric = numericChoices[menu]?.[key];
+      if (numeric && !numeric.safeParse(value).success)
+        return `Error: ${key} — ${numeric.description}`;
       const choices = configChoices[menu]?.[key];
       // Tunnel callers used false before dont-fragment became a no/inherit enum.
       const scalar = key === "dont-fragment" && choices && value === false ? "no" : value;
@@ -3251,6 +3257,7 @@ export const routerConfigTools: ToolModule = [
       type Property = {
         type?: string;
         const?: string;
+        enum?: unknown[];
         oneOf?: { properties: Record<string, Property>; required?: string[] }[];
       };
       const inputs = schema?.properties as Record<string, Property> | undefined;
@@ -3432,6 +3439,7 @@ export const routerConfigTools: ToolModule = [
               : inputKey
                 ? inputs?.[inputKey]
                 : undefined;
+          const numeric = a.operation === "unset" ? undefined : numericChoices[a.menu]?.[name];
           const choice =
             creator || a.operation === "unset" ? undefined : configChoices[a.menu]?.[name];
           return {
@@ -3456,7 +3464,7 @@ export const routerConfigTools: ToolModule = [
                               : name === "ip-port"
                                 ? "Supply request.ip_port or its legacy alias request.tcp_port."
                                 : undefined
-                            : undefined,
+                            : numeric?.description,
             fixed_arguments: fileEdit ? fileAction(name) : undefined,
             input_schema: inputSchema,
             type:
@@ -3479,7 +3487,11 @@ export const routerConfigTools: ToolModule = [
               ? ((editor.unset ?? rowEditFields[a.menu]?.unset)?.split(" ").includes(name) ?? false)
               : unset.includes(name),
             cli_type: r?.type,
-            enum: choice ?? r?.type.match(/^enum \(([^)]+)\)/)?.[1]?.split(" | "),
+            enum: numeric
+              ? undefined
+              : (inputSchema?.enum ??
+                choice ??
+                r?.type.match(/^enum \(([^)]+)\)/)?.[1]?.split(" | ")),
             since: r?.since,
             required_if: a.operation === "add" && r?.mandatory ? "creation (manual)" : undefined,
             required_on_create_7_26:

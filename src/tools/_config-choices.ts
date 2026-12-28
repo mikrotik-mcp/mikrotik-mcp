@@ -155,11 +155,22 @@ const wifiInterworking = {
   "interworking.wan-status": wanStatus,
 };
 
+const fan = ["main", "auxiliary"];
 export const syncModes = ["download", "upload"] as const;
 export const snmpAuth = ["SHA256", "SHA384", "SHA512"] as const;
 export const snmpEncryption = ["AES", "AES256"] as const;
 export const configChoices: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> =
   {
+    "/system/health/settings": {
+      "fan-mode": ["auto", "manual"],
+      "fan-switch": ["auto", "on"],
+      "use-fan": fan,
+      "use-fan2": fan,
+    },
+    "/system/routerboard/settings": {
+      "baud-rate": ["115200", "57600", "38400", "19200", "9600", "4800", "2400", "1200"],
+      "enter-setup-on": ["any-key", "delete-key"],
+    },
     "/file/sync": { mode: syncModes },
     "/caps-man/aaa": {
       "called-format": calledFormat,
@@ -534,7 +545,9 @@ export const configChoices: Readonly<Record<string, Readonly<Record<string, read
     },
     "/ip/dhcp-server/matcher": { "matching-type": ["exact", "substring"] },
     "/ip/hotspot/ip-binding": { type: ["blocked", "bypassed", "regular"] },
-    "/ip/hotspot/profile": { "mac-auth-mode": ["mac-as-username", "mac-as-username-and-password"] },
+    "/ip/hotspot/profile": {
+      "mac-auth-mode": ["mac-as-username", "mac-as-username-and-password"],
+    },
     "/ip/hotspot/user/profile": { "open-status-page": ["always", "http-login"] },
     "/ip/hotspot/walled-garden": { action: proxyAction },
     "/ip/hotspot/walled-garden/ip": { action: ["accept", "drop", "reject"] },

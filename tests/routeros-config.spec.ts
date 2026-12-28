@@ -29,6 +29,8 @@ const run = async (name: string, input: Record<string, unknown> = {}, context = 
 beforeEach(() => command.mockReset());
 
 function sample(menu: string, spec: FieldList) {
+  if (menu === "/ip/tftp/settings")
+    return { properties: { "max-block-size": 1024 }, expected: "max-block-size=1024" };
   if (menu === "/system/health/settings")
     return { properties: { "fan-mode": "auto" }, expected: "fan-mode=auto" };
   if (menu === "/interface/lte")
@@ -403,6 +405,23 @@ test.each([
   if (name === "update_pppoe_server") expect(write).toContain("numbers=*A");
 });
 
+test("route field choices follow the tool input behind the CLI alias", async () => {
+  const route = moduleCatalog.flatMap((m) => m.tools).find((t) => t.name === "update_route")!;
+  const tools = {
+    schema: (name: string) =>
+      name === route.name ? z.toJSONSchema(z.object(route.inputSchema!)) : undefined,
+  } as ToolContext["tools"];
+  const data = await run(
+    "describe_routeros_fields",
+    { menu: "/ip/route", operation: "edit", field: "blackhole" },
+    { ...ctx, tools },
+  );
+  expect(JSON.parse(data as string).fields).toMatchObject([
+    { input_key: "type", enum: ["unicast", "blackhole"] },
+  ]);
+  expect(command).not.toHaveBeenCalled();
+});
+
 test("dedicated edit explains aliases and server requirements without widening generic write access", async () => {
   const tool = moduleCatalog
     .flatMap((m) => m.tools)
@@ -654,6 +673,81 @@ test("all creation menus discover their own fields and check the returned stable
       ...(transfer ? [":put [/disk btrfs transfer get number=*F value-name=status]"] : []),
     ]);
   }
+});
+test.each(["wireless-802.11", 0, "0x11", 2147483647])(
+  "HotSpot edits send NAS port type %s unchanged",
+  async (value) => {
+    const menu = "/ip/hotspot/profile";
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+    expect(
+      await run("edit_routeros_item", {
+        menu,
+        id: "*A",
+        confirm_target: `${menu} *A`,
+        properties: { "nas-port-type": value },
+      }),
+    ).toContain("accepted");
+    expect(command.mock.calls[1][0]).toBe(
+      `/ip hotspot profile set numbers=*A nas-port-type=${value}`,
+    );
+  },
+);
+
+test.each([
+  [
+    "/ip/hotspot/profile",
+    "nas-port-type",
+    "add",
+    "add_routeros_item",
+    "2147483647",
+    [-1, "other", 2147483648, "0xffffffff", 1.5],
+  ],
+  [
+    "/ip/hotspot/profile",
+    "nas-port-type",
+    "set",
+    "edit_routeros_item",
+    "2147483647",
+    [-1, "other", 2147483648],
+  ],
+  [
+    "/ip/tftp/settings",
+    "max-block-size",
+    "set",
+    "configure_routeros_settings",
+    "65536",
+    [511, "65537", "0x10001", "abc", 1000.5],
+  ],
+] as const)(
+  "numeric presets on %s for %s %s are not exhaustive",
+  async (menu, field, operation, tool, maximum, invalid) => {
+    const info = await run("describe_routeros_fields", { menu, field, operation });
+    const [detail] = JSON.parse(info as string).fields;
+    expect(detail.enum).toBeUndefined();
+    expect(detail.input_hint).toContain(maximum);
+    const target =
+      tool === "edit_routeros_item"
+        ? { id: "*A", confirm_target: `${menu} *A` }
+        : { confirm_menu: menu };
+    for (const value of invalid) {
+      expect(await run(tool, { menu, ...target, properties: { [field]: value } })).toContain(
+        detail.input_hint,
+      );
+    }
+    expect(command).not.toHaveBeenCalled();
+  },
+);
+test.each([512, "1024", "0x400", 65536])("accepts TFTP block size %s", async (value) => {
+  const menu = "/ip/tftp/settings";
+  command.mockResolvedValueOnce("");
+  expect(
+    await run("configure_routeros_settings", {
+      menu,
+      confirm_menu: menu,
+      properties: { "max-block-size": value },
+    }),
+  ).toContain("accepted");
+  expect(command.mock.calls[0][0]).toBe(`/ip tftp settings set max-block-size=${value}`);
 });
 test("server rate limits require an enabled hotspot queue on create or edit", async () => {
   const menu = "/ip/hotspot/profile",
