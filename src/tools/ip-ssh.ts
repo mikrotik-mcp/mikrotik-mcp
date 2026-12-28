@@ -13,7 +13,7 @@ import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { DANGEROUS, READ, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { Cmd, isEmpty, looksLikeError } from "../core/routeros";
+import { Cmd, isEmpty, looksLikeError, quoted } from "../core/routeros";
 
 export const ipSshTools: ToolModule = [
   defineTool({
@@ -185,20 +185,68 @@ export const ipSshTools: ToolModule = [
     title: "Export SSH Host Keys",
     annotations: DANGEROUS,
     description:
-      "Export SSH host keys to files on the router. This writes PRIVATE key material as well as public keys. Protect the destination, distribute only verified public keys and remove sensitive exports when finished.",
+      "Back up the router's SSH host keys locally. RouterOS requires sensitive permission and creates BOTH private and public files. Supply passphrase for an encrypted PKCS#8 private file. Never distribute the private file. Use a new root prefix and protect the files until removal.",
     inputSchema: {
       key_file_prefix: z
         .string()
-        .describe("Filename prefix for the exported key file(s), e.g. 'myrouter'."),
+        .min(1)
+        .max(220)
+        .regex(/^[A-Za-z0-9_-](?:[A-Za-z0-9._ -]*[A-Za-z0-9_-])?$/)
+        .describe("New root filename prefix, for example myrouter."),
+      passphrase: z
+        .string()
+        .min(1)
+        .max(512)
+        .optional()
+        .describe(
+          "Encrypt the private host key. Omitting this can leave a plaintext private key on the router.",
+        ),
     },
     async handler(a, ctx) {
-      ctx.info(`Exporting /ip ssh host key with prefix=${a.key_file_prefix}`);
-      const cmd = new Cmd("/ip ssh export-host-key")
-        .opt("key-file-prefix", a.key_file_prefix)
+      const prefix = a.key_file_prefix;
+      const inspect = new Cmd(":local prefix")
+        .raw(quoted(prefix))
+        .raw(
+          '; :foreach kind in={"rsa";"ed25519";"ecdsa"} do={ :local stem ($prefix . "_" . $kind);',
+        )
+        .raw(':foreach suffix in={".pem";"_pub.pem";"";".pub";"_pub"} do={')
+        .raw(
+          ":if ([:len [/file find where name=($stem . $suffix)]] > 0) do={ :put ($kind . $suffix) } } }",
+        )
         .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to export SSH host key: ${result}`;
-      return `SSH host key exported with prefix '${a.key_file_prefix}'. Files include private key material. Protect and remove the exports when finished.`;
+      const uncertain =
+        "Error: SSH host key export unconfirmed. Check and protect any private key files before retrying.";
+      try {
+        if ((await executeMikrotikCommand(inspect, ctx)).trim())
+          return "Error: Could not verify an unused SSH host key prefix.";
+        const cmd = new Cmd("/ip ssh export-host-key")
+          .set("key-file-prefix", prefix)
+          .opt("passphrase", a.passphrase);
+        const result = await executeMikrotikCommand(cmd.build(), ctx);
+        if (looksLikeError(result))
+          return "Error: SSH host key export rejected. Check for partial files.";
+        const files = (await executeMikrotikCommand(inspect, ctx)).trim().split(/\s+/);
+        if (files.length !== 2) return uncertain;
+        for (const kind of ["rsa", "ed25519", "ecdsa"]) {
+          const pem = files.includes(`${kind}.pem`) && files.includes(`${kind}_pub.pem`);
+          const legacy =
+            files.includes(kind) &&
+            (files.includes(`${kind}.pub`) || files.includes(`${kind}_pub`));
+          if (!pem && !legacy) continue;
+          if (a.passphrase !== undefined) {
+            const file = quoted(`${prefix}_${kind}.pem`);
+            const probe = new Cmd(":put ([:pick [/file get")
+              .raw(file)
+              .raw('contents] 0 37] = "-----BEGIN ENCRYPTED PRIVATE KEY-----")');
+            if (!pem || (await executeMikrotikCommand(probe.build(), ctx)).trim() !== "true")
+              return uncertain;
+          }
+          return `SSH host key pair exported. Files include ${a.passphrase ? "encrypted " : ""}private key material. Protect and remove the exports when finished.`;
+        }
+        return uncertain;
+      } catch {
+        return uncertain;
+      }
     },
   }),
 

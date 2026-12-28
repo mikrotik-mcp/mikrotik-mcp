@@ -51096,14 +51096,23 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Export SSH host keys to files on the router. This writes PRIVATE key material as well as public keys. Protect the destination, distribute only verified public keys and remove sensitive exports when finished.",
+      "description": "Back up the router's SSH host keys locally. RouterOS requires sensitive permission and creates BOTH private and public files. Supply passphrase for an encrypted PKCS#8 private file. Never distribute the private file. Use a new root prefix and protect the files until removal.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "key_file_prefix": {
             "type": "string",
-            "description": "Filename prefix for the exported key file(s), e.g. 'myrouter'."
+            "minLength": 1,
+            "maxLength": 220,
+            "pattern": "^[A-Za-z0-9_-](?:[A-Za-z0-9._ -]*[A-Za-z0-9_-])?$",
+            "description": "New root filename prefix, for example myrouter."
+          },
+          "passphrase": {
+            "description": "Encrypt the private host key. Omitting this can leave a plaintext private key on the router.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
           },
           "reason": {
             "type": "string",
@@ -71883,7 +71892,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Import a public key file already on the router with /user ssh-keys import. Use add_user_ssh_key for a single OpenSSH line. Adding a key can disable password login for this user. Verify alternate management access first.",
+      "description": "Import a public key file already on the router with /user ssh-keys import. RouterOS may delete the source file. Use add_user_ssh_key for a single OpenSSH line. Adding a key can disable password login for this user. Verify alternate management access first.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -72014,14 +72023,14 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Expire a password for one local account or import a trusted encrypted SSH private key from one local root file for the named user. Requires both fresh .id and username. Private key import gives the router outbound identity. Check ownership and maintain independent administrative access. Never reads the key back.",
+      "description": "Expire one local password, or import a trusted private SSH key for outbound connections. Confirm the account ID and name. Use import-private-key with an encrypted PKCS#8 file and passphrase, or explicitly import-unencrypted-key for a local PKCS#1 RSA or PKCS#8 file. RouterOS may delete the source file. Verify ownership and independent admin access first.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "action": {
             "type": "string",
-            "enum": ["expire-password", "import-private-key"]
+            "enum": ["expire-password", "import-private-key", "import-unencrypted-key"]
           },
           "id": {
             "type": "string",
@@ -72031,9 +72040,19 @@
             "type": "string",
             "pattern": "^[A-Za-z0-9_.@-]{1,64}$"
           },
-          "file": {
+          "private_key_file": {
             "type": "string",
-            "pattern": "^[A-Za-z0-9_-]{1,60}\\.(?:pem|key)$"
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[A-Za-z0-9_-](?:[A-Za-z0-9._ -]*[A-Za-z0-9_-])?$",
+            "description": "Root filename, for example id_rsa or client.pem. RouterOS can delete it on import."
+          },
+          "file": {
+            "description": "Legacy alias for private_key_file. Specify only one.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[A-Za-z0-9_-](?:[A-Za-z0-9._ -]*[A-Za-z0-9_-])?$"
           },
           "info": {
             "description": "Label for an imported key.",

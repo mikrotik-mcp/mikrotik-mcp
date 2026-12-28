@@ -60,30 +60,74 @@ test("key regeneration reports failure or returned device output", async () => {
   expect(command.mock.calls[0][0]).toBe("/ip ssh regenerate-host-key");
 });
 
-test("host key export and import build file arguments and report errors", async () => {
+test("host key export verifies a new pair and confirms encryption on the router", async () => {
+  const args = { key_file_prefix: "edge host", passphrase: "test;phrase" };
   command
-    .mockResolvedValueOnce("failure: disk full")
     .mockResolvedValueOnce("")
-    .mockResolvedValueOnce("failure: invalid key")
-    .mockResolvedValueOnce("imported");
-  expect(await call("export_ssh_host_key", { key_file_prefix: "edge host" })).toContain(
-    "disk full",
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("ed25519.pem\r\ned25519_pub.pem")
+    .mockResolvedValueOnce("true");
+  const out = await call("export_ssh_host_key", args);
+  expect(out).toContain("encrypted private key material");
+  expect(out).not.toContain(args.passphrase);
+  expect(command.mock.calls[1][0]).toBe(
+    '/ip ssh export-host-key key-file-prefix="edge host" passphrase="test;phrase"',
   );
-  expect(command.mock.calls[0][0]).toBe('/ip ssh export-host-key key-file-prefix="edge host"');
+  expect(command.mock.calls[3][0]).toContain(
+    'get "edge host_ed25519.pem" contents] 0 37] = "-----BEGIN ENCRYPTED PRIVATE KEY-----"',
+  );
+  const { auditArguments } = await import("../src/observability/event");
+  expect(JSON.stringify(auditArguments("export_ssh_host_key", args, false))).not.toContain(
+    args.passphrase,
+  );
+});
+
+test("host key export rejects collisions and incomplete or unverified files without exposing secrets", async () => {
+  const name = "export_ssh_host_key",
+    args = { key_file_prefix: "edge", passphrase: "hidden" };
+  command.mockResolvedValueOnce("rsa.pem");
+  expect(await call(name, args)).toMatch(/^Error/);
+  expect(command).toHaveBeenCalledTimes(1);
+  for (const pair of ["rsa.pem", "rsa.pem\ned25519_pub.pem", "rsa.pem\nrsa_pub.pem"]) {
+    command
+      .mockReset()
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(pair)
+      .mockResolvedValueOnce("false");
+    expect(await call(name, args)).toContain("unconfirmed");
+  }
+  for (const response of ["failure: hidden", new Error("hidden")]) {
+    command.mockReset().mockResolvedValueOnce("");
+    if (typeof response === "string") command.mockResolvedValueOnce(response);
+    else command.mockRejectedValueOnce(response);
+    const out = await call(name, args);
+    expect(out).toMatch(/^Error/);
+    expect(out).not.toContain("hidden");
+  }
+});
+
+test("legacy SSH host key pair and import commands retain their file arguments", async () => {
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("").mockResolvedValueOnce("rsa\nrsa.pub");
   expect(await call("export_ssh_host_key", { key_file_prefix: "edge" })).toContain(
     "private key material",
   );
+  expect(command.mock.calls[1][0]).toBe("/ip ssh export-host-key key-file-prefix=edge");
+  command
+    .mockReset()
+    .mockResolvedValueOnce("failure: invalid key")
+    .mockResolvedValueOnce("imported");
   expect(
     await call("import_ssh_host_key", {
       private_key_file: "host.key",
       public_key_file: "host.pub",
     }),
   ).toContain("only private_key_file");
-  expect(command).toHaveBeenCalledTimes(2);
+  expect(command).not.toHaveBeenCalled();
   expect(
     await call("import_ssh_host_key", { private_key_file: "host.key", passphrase: "test;phrase" }),
   ).toContain("rejected");
-  expect(command.mock.calls[2][0]).toBe(
+  expect(command.mock.calls[0][0]).toBe(
     '/ip ssh import-host-key private-key-file=host.key passphrase="test;phrase"',
   );
   expect(await call("import_ssh_host_key", { private_key_file: "host.key" })).toContain("imported");

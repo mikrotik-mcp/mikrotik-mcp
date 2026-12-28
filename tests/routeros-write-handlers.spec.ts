@@ -301,6 +301,10 @@ beforeEach(() => {
       return "1";
     }
     if (text.endsWith(" mount-filesystem]")) return "true";
+    if (text.includes("/user ssh-keys print as-value where user=fixture"))
+      return command.mock.calls.some(([cmd]) => cmd.startsWith("/user ssh-keys import "))
+        ? "2:*A,7:fixture,0:,"
+        : "";
     if (text.startsWith(":foreach")) return "*A\n*B";
     if (
       text.startsWith(":put [/ip address find where ") ||

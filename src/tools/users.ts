@@ -141,6 +141,59 @@ function userKeys(username: string, ctx: ToolContext) {
   );
 }
 
+const privateKeyFile = z
+  .string()
+  .min(1)
+  .max(255)
+  .regex(/^[A-Za-z0-9_-](?:[A-Za-z0-9._ -]*[A-Za-z0-9_-])?$/)
+  .describe("Root filename, for example id_rsa or client.pem. RouterOS can delete it on import.");
+
+async function importUserKey(
+  cmd: Cmd,
+  user: string,
+  privateKey: boolean,
+  ctx: ToolContext,
+  info?: string,
+) {
+  const menu = privateKey ? "/user ssh-keys private" : "/user ssh-keys";
+  const list = () =>
+    projectedRecords(
+      new Cmd(`${menu} print as-value where`).set("user", user),
+      [".id", "user", "info"],
+      ctx,
+    );
+  const uncertain =
+    "Error: Failed to import SSH key or verify the new row. Inspect the account and source file before retrying.";
+  const before = await list();
+  if (!before || before.some((row) => row.user !== user || !rowId.safeParse(row[".id"]).success))
+    return "Error: Failed to import SSH key. Could not verify existing keys.";
+  try {
+    const raw = (await executeMikrotikCommand(cmd.build(), ctx)).trim();
+    if (
+      looksLikeError(raw) ||
+      (raw && !/^(?:public |private |ssh )*key imported(?: successfully)?[.!]?$/i.test(raw))
+    )
+      return uncertain;
+    const after = await list();
+    if (!after || after.length !== before.length + 1) return uncertain;
+    const existing = new Set(before.map((row) => row[".id"]));
+    const [added, extra] = after.filter((row) => !existing.has(row[".id"]));
+    if (
+      !added ||
+      extra ||
+      added.user !== user ||
+      !rowId.safeParse(added[".id"]).success ||
+      (privateKey && info && added.info !== info)
+    )
+      return uncertain;
+    return privateKey
+      ? `Request accepted. Verified private SSH key ${added[".id"]} for the selected user.`
+      : `SSH key imported successfully for user '${user}'. Verified public key ${added[".id"]}.`;
+  } catch {
+    return uncertain;
+  }
+}
+
 export const userTools: ToolModule = [
   defineTool({
     name: "add_user",
@@ -663,7 +716,7 @@ export const userTools: ToolModule = [
     name: "set_user_ssh_keys",
     title: "Import SSH Public Key for User",
     annotations: DANGEROUS,
-    description: `Import a public key file already on the router with /user ssh-keys import. Use add_user_ssh_key for a single OpenSSH line. ${
+    description: `Import a public key file already on the router with /user ssh-keys import. RouterOS may delete the source file. Use add_user_ssh_key for a single OpenSSH line. ${
       sshWarning
     }`,
     inputSchema: {
@@ -676,13 +729,7 @@ export const userTools: ToolModule = [
         .set("user", a.username)
         .set("public-key-file", a.key_file)
         .opt("info", a.info);
-      const result = (await executeMikrotikCommand(cmd.build(), ctx)).trim();
-      if (
-        looksLikeError(result) ||
-        (result && !/^(?:public |ssh )*key imported(?: successfully)?[.!]?$/i.test(result))
-      )
-        return "Failed to import SSH key or confirm the result. Inspect list_user_ssh_keys before retrying.";
-      return `SSH key imported successfully for user '${a.username}'. Verify with list_user_ssh_keys.`;
+      return importUserKey(cmd, a.username, false, ctx);
     },
   }),
   defineTool({
@@ -784,15 +831,15 @@ export const userTools: ToolModule = [
     title: "Expire a local password or import a user-owned SSH key",
     annotations: DANGEROUS,
     description:
-      "Expire a password for one local account or import a trusted encrypted SSH private key from one local root file for the named user. Requires both fresh .id and username. Private key import gives the router outbound identity. Check ownership and maintain independent administrative access. Never reads the key back.",
+      "Expire one local password, or import a trusted private SSH key for outbound connections. Confirm the account ID and name. Use import-private-key with an encrypted PKCS#8 file and passphrase, or explicitly import-unencrypted-key for a local PKCS#1 RSA or PKCS#8 file. RouterOS may delete the source file. Verify ownership and independent admin access first.",
     inputSchema: {
-      action: z.enum(["expire-password", "import-private-key"]),
+      action: z.enum(["expire-password", "import-private-key", "import-unencrypted-key"]),
       id: z.string().regex(/^\*[0-9a-fA-F]+$/),
       user: z.string().regex(/^[A-Za-z0-9_.@-]{1,64}$/),
-      file: z
-        .string()
-        .regex(/^[A-Za-z0-9_-]{1,60}\.(?:pem|key)$/)
-        .optional(),
+      private_key_file: privateKeyFile.optional(),
+      file: privateKeyFile
+        .optional()
+        .describe("Legacy alias for private_key_file. Specify only one."),
       info: z.string().optional().describe("Label for an imported key."),
       passphrase: z.string().min(1).max(512).optional(),
       confirm_target: z
@@ -800,37 +847,55 @@ export const userTools: ToolModule = [
         .describe("Repeat action, ID, username and applicable filename separated by spaces."),
     },
     async handler(a, ctx) {
-      const importing = a.action === "import-private-key";
+      const file = a.private_key_file ?? a.file;
+      const importing = a.action !== "expire-password";
+      const encrypted = a.action === "import-private-key";
       if (
+        (a.file !== undefined && a.private_key_file !== undefined) ||
         (!importing && a.info !== undefined) ||
-        importing !== (a.file !== undefined) ||
-        importing !== (a.passphrase !== undefined)
+        importing !== (file !== undefined) ||
+        encrypted !== (a.passphrase !== undefined)
       )
-        return "Error: Only key import requires an encrypted file and passphrase.";
-      if (a.confirm_target !== [a.action, a.id, a.user, a.file].filter(Boolean).join(" "))
+        return "Error: Use one file for import and a passphrase only for import-private-key.";
+      if (a.confirm_target !== [a.action, a.id, a.user, file].filter(Boolean).join(" "))
         return "Error: Confirm the exact account operation.";
       const check = new Cmd("/user print count-only where")
         .set(".id", a.id)
         .raw("and")
         .set("name", a.user);
-      if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
-        return "Error: Account name and ID do not match.";
-      if (importing) {
-        const file = new Cmd("/file print count-only where").set("name", a.file);
-        if ((await executeMikrotikCommand(file.build(), ctx)).trim() !== "1")
-          return "Error: File missing or inaccessible.";
-      }
       try {
-        const cmd = importing
-          ? new Cmd("/user ssh-keys private import")
-              .set("user", a.user)
-              .set("private-key-file", a.file)
-              .set("passphrase", a.passphrase)
-              .opt("info", a.info)
-          : new Cmd("/user expire-password").set("numbers", a.id);
+        if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+          return "Error: Account name and ID do not match.";
+        if (file !== undefined) {
+          const present = new Cmd("/file print count-only where")
+            .set("name", file)
+            .raw("and size>0");
+          if ((await executeMikrotikCommand(present.build(), ctx)).trim() !== "1")
+            return "Error: File missing or inaccessible.";
+          // Only a boolean leaves the device, even for an incorrectly named file.
+          const header = encrypted
+            ? "^-----BEGIN ENCRYPTED PRIVATE KEY-----"
+            : "^-----BEGIN (RSA )?PRIVATE KEY-----";
+          const probe = new Cmd(":put ([:pick [/file get")
+            .raw(quoted(file))
+            .raw(`contents] 0 40]~${quoted(header)})`);
+          if ((await executeMikrotikCommand(probe.build(), ctx)).trim() !== "true")
+            return "Error: Key format does not match the confirmed import. OpenSSH private files are unsupported.";
+          const cmd = new Cmd("/user ssh-keys private import")
+            .set("user", a.user)
+            .set("private-key-file", file)
+            .set("passphrase", a.passphrase ?? "")
+            .opt("info", a.info);
+          return importUserKey(cmd, a.user, true, ctx, a.info);
+        }
+        const cmd = new Cmd("/user expire-password").set("numbers", a.id);
         const raw = await executeMikrotikCommand(cmd.build(), ctx);
         if (looksLikeError(raw)) return "Error: Account operation rejected.";
-        return "Request accepted. Verify the selected account or key metadata.";
+        if (
+          (await executeMikrotikCommand(check.raw("and expired=yes").build(), ctx)).trim() !== "1"
+        )
+          return "Error: Password expiration unconfirmed. Verify state before retrying.";
+        return "Request accepted. Verified the expired flag on the selected account.";
       } catch {
         return "Error: Account operation unconfirmed. Verify state before retrying.";
       }

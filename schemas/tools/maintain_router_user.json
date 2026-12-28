@@ -5,7 +5,7 @@
   "properties": {
     "action": {
       "type": "string",
-      "enum": ["expire-password", "import-private-key"]
+      "enum": ["expire-password", "import-private-key", "import-unencrypted-key"]
     },
     "id": {
       "type": "string",
@@ -15,9 +15,19 @@
       "type": "string",
       "pattern": "^[A-Za-z0-9_.@-]{1,64}$"
     },
-    "file": {
+    "private_key_file": {
       "type": "string",
-      "pattern": "^[A-Za-z0-9_-]{1,60}\\.(?:pem|key)$"
+      "minLength": 1,
+      "maxLength": 255,
+      "pattern": "^[A-Za-z0-9_-](?:[A-Za-z0-9._ -]*[A-Za-z0-9_-])?$",
+      "description": "Root filename, for example id_rsa or client.pem. RouterOS can delete it on import."
+    },
+    "file": {
+      "description": "Legacy alias for private_key_file. Specify only one.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "pattern": "^[A-Za-z0-9_-](?:[A-Za-z0-9._ -]*[A-Za-z0-9_-])?$"
     },
     "info": {
       "description": "Label for an imported key.",

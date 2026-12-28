@@ -59,11 +59,12 @@ Regenerate the router's SSH host key (`/ip ssh regenerate-host-key`), using the 
 
 **Export SSH Host Keys** · Risk: **dangerous**
 
-Export SSH host keys to files on the router. This writes PRIVATE key material as well as public keys. Protect the destination, distribute only verified public keys and remove sensitive exports when finished.
+Back up the router's SSH host keys locally. RouterOS requires sensitive permission and creates BOTH private and public files. Supply passphrase for an encrypted PKCS#8 private file. Never distribute the private file. Use a new root prefix and protect the files until removal.
 
 | Parameter         | Required | Definition                                                                                                                                                                        |
 | ----------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `key_file_prefix` | Yes      | Filename prefix for the exported key file(s), e.g. 'myrouter'. `{"type":"string"}`                                                                                                |
+| `key_file_prefix` | Yes      | New root filename prefix, for example myrouter. `{"type":"string","minLength":1,"maxLength":220,"pattern":"^[A-Za-z0-9_-](?:[A-Za-z0-9._ -]*[A-Za-z0-9_-])?$"}`                   |
+| `passphrase`      | No       | Encrypt the private host key. Omitting this can leave a plaintext private key on the router. `{"type":"string","minLength":1,"maxLength":512}`                                    |
 | `reason`          | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## import_ssh_host_key

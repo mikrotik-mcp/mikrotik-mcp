@@ -587,8 +587,6 @@ tableRoutes.set("system keymat-provider qkd-get-status", "check_qkd_provider");
 tableRoutes.set("interface wireguard peers show-client-config", "transfer_local_vpn_profile");
 tableRoutes.set("interface wireguard wg-import", "transfer_local_vpn_profile");
 tableRoutes.set("interface wireguard wg-export", "transfer_local_vpn_profile");
-tableRoutes.set("user ssh-keys private import", "maintain_router_user");
-tableRoutes.set("user expire-password", "maintain_router_user");
 tableRoutes.set("interface wireless wps-push-button", "manage_radio_association");
 tableRoutes.set("interface wifi wps-push-button", "manage_radio_association");
 tableRoutes.set("interface wireless snooper flat-snoop", "sample_routeros_radio");

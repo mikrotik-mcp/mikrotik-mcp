@@ -5,7 +5,16 @@
   "properties": {
     "key_file_prefix": {
       "type": "string",
-      "description": "Filename prefix for the exported key file(s), e.g. 'myrouter'."
+      "minLength": 1,
+      "maxLength": 220,
+      "pattern": "^[A-Za-z0-9_-](?:[A-Za-z0-9._ -]*[A-Za-z0-9_-])?$",
+      "description": "New root filename prefix, for example myrouter."
+    },
+    "passphrase": {
+      "description": "Encrypt the private host key. Omitting this can leave a plaintext private key on the router.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
     },
     "reason": {
       "type": "string",

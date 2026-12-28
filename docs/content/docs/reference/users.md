@@ -225,7 +225,7 @@ Use /user ssh-keys add for one OpenSSH public line. Omit confirm_target to previ
 
 **Import SSH Public Key for User** · Risk: **dangerous**
 
-Import a public key file already on the router with /user ssh-keys import. Use add_user_ssh_key for a single OpenSSH line. Adding a key can disable password login for this user. Verify alternate management access first.
+Import a public key file already on the router with /user ssh-keys import. RouterOS may delete the source file. Use add_user_ssh_key for a single OpenSSH line. Adding a key can disable password login for this user. Verify alternate management access first.
 
 | Parameter  | Required | Definition                                                                                                                                                                        |
 | ---------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -280,18 +280,19 @@ Updates router administrator AAA/RADIUS settings (`/user aaa set`) — toggle RA
 
 **Expire a local password or import a user-owned SSH key** · Risk: **dangerous**
 
-Expire a password for one local account or import a trusted encrypted SSH private key from one local root file for the named user. Requires both fresh .id and username. Private key import gives the router outbound identity. Check ownership and maintain independent administrative access. Never reads the key back.
+Expire one local password, or import a trusted private SSH key for outbound connections. Confirm the account ID and name. Use import-private-key with an encrypted PKCS#8 file and passphrase, or explicitly import-unencrypted-key for a local PKCS#1 RSA or PKCS#8 file. RouterOS may delete the source file. Verify ownership and independent admin access first.
 
-| Parameter        | Required | Definition                                                                                                                                                                        |
-| ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `action`         | Yes      | `{"type":"string","enum":["expire-password","import-private-key"]}`                                                                                                               |
-| `id`             | Yes      | `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                                                 |
-| `user`           | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9_.@-]{1,64}$"}`                                                                                                                           |
-| `file`           | No       | `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.(?:pem\|key)$"}`                                                                                                              |
-| `info`           | No       | Label for an imported key. `{"type":"string"}`                                                                                                                                    |
-| `passphrase`     | No       | `{"type":"string","minLength":1,"maxLength":512}`                                                                                                                                 |
-| `confirm_target` | Yes      | Repeat action, ID, username and applicable filename separated by spaces. `{"type":"string"}`                                                                                      |
-| `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
+| Parameter          | Required | Definition                                                                                                                                                                                         |
+| ------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `action`           | Yes      | `{"type":"string","enum":["expire-password","import-private-key","import-unencrypted-key"]}`                                                                                                       |
+| `id`               | Yes      | `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                                                                  |
+| `user`             | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9_.@-]{1,64}$"}`                                                                                                                                            |
+| `private_key_file` | No       | Root filename, for example id_rsa or client.pem. RouterOS can delete it on import. `{"type":"string","minLength":1,"maxLength":255,"pattern":"^[A-Za-z0-9_-](?:[A-Za-z0-9._ -]*[A-Za-z0-9_-])?$"}` |
+| `file`             | No       | Legacy alias for private_key_file. Specify only one. `{"type":"string","minLength":1,"maxLength":255,"pattern":"^[A-Za-z0-9_-](?:[A-Za-z0-9._ -]*[A-Za-z0-9_-])?$"}`                               |
+| `info`             | No       | Label for an imported key. `{"type":"string"}`                                                                                                                                                     |
+| `passphrase`       | No       | `{"type":"string","minLength":1,"maxLength":512}`                                                                                                                                                  |
+| `confirm_target`   | Yes      | Repeat action, ID, username and applicable filename separated by spaces. `{"type":"string"}`                                                                                                       |
+| `reason`           | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}`                  |
 
 ## pin_router_ssh_host
 

@@ -2416,6 +2416,7 @@ export const dedicatedOperations = new Map<string, string>([
   ["/ip/neighbor/discovery-settings/set", "set_neighbor_discovery_settings"],
   ["/ip/proxy/monitor", "monitor_web_proxy"],
   ["/ip/route/check", "check_ip_route"],
+  ["/ip/ssh/export-host-key", "export_ssh_host_key"],
   ["/ip/ssh/import-host-key", "import_ssh_host_key"],
   ["/ip/ssh/regenerate-host-key", "regenerate_ssh_host_key"],
   ["/ipv6/dhcp-client/release", "release_ipv6_dhcp_client"],
@@ -2471,6 +2472,8 @@ export const dedicatedOperations = new Map<string, string>([
   ["/tr069-client/set", "update_tr069_client"],
   ["/user-manager/router/monitor", "monitor_user_manager_router"],
   ["/user/ssh-keys/add", "add_user_ssh_key"],
+  ["/user/expire-password", "maintain_router_user"],
+  ["/user/ssh-keys/private/import", "maintain_router_user"],
   ["/user/ssh-keys/import", "set_user_ssh_keys"],
   // Standard menu actions handled by dedicated tools.
   ["/certificate/add", "create_certificate"],

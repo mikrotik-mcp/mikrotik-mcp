@@ -79,10 +79,15 @@ test("SSH assignment does not trust a stale row, an unrelated fingerprint or a f
 
 test("SSH import carries the info label and does not mistake a negative acknowledgement for success", async () => {
   const input = { username, key_file: "public key.pub", info: "my laptop" };
-  command.mockResolvedValueOnce("failure: key not imported").mockResolvedValueOnce("");
+  command
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("failure: key not imported")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("2:*B,5:guest,9:my laptop,");
   expect(await run("set_user_ssh_keys", input)).toContain("Failed to import");
   expect(await run("set_user_ssh_keys", input)).toContain("imported successfully");
-  expect(command.mock.calls[0]?.[0]).toBe(
+  expect(command.mock.calls[1]?.[0]).toBe(
     '/user ssh-keys import user=guest public-key-file="public key.pub" info="my laptop"',
   );
 });

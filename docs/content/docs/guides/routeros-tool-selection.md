@@ -107,6 +107,15 @@ Use only values assigned to this unit by the operator. Supply `equipment-id`, `v
 
 The [Netinstall package](https://manual.mikrotik.com/docs/getting-started/installation-and-upgrade/netinstall/netinstall-package/) populates `/tool/netinstall/devices` from client BOOTP requests. Use `read_routeros_table` to check observed clients. On CHR 7.26rc4, console inspection listed `devices add copy-from`, but adding an empty record or copying a nonexistent ID failed. A standard iPXE boot did not populate this list. No copy of a real RouterBOOT client has been verified. For an offline server specify a package version and check the rule's `invalid` flag. An unavailable update channel can invalidate the rule.
 
+## SSH identities and local accounts
+
+Keep independent administrative access when changing login settings. RouterOS can delete a local source file after importing a key.
+
+- For incoming connections, `set_user_ssh_keys` imports a public key file for `username`. The default SSH policy can stop accepting password login for that user. Check the resulting fingerprint with `list_user_ssh_keys`.
+- For outgoing connections, use `maintain_router_user` with the current account `id`, `user` and one root filename in `private_key_file`. The legacy `file` field is an alias. Choose `import-private-key` for encrypted PKCS#8 and provide `passphrase`. Confirm with a string such as `import-private-key *A guest client.pem`. For an existing plain PKCS#8 or PKCS#1 RSA file, explicitly select and confirm `import-unencrypted-key`. RouterOS rejects the OpenSSH private file format. An optional `info` label helps identify the new entry.
+- For a server identity backup, `export_ssh_host_key` requires the RouterOS `sensitive` policy. Choose an unused root filename prefix and supply `passphrase` to encrypt the private file. The tool checks the encryption header locally on the router. Omitting the passphrase can leave a plaintext private key. Restrict access to the files and remove them when finished.
+- To require a new password at the next interactive login, select `expire-password` in `maintain_router_user`. For example, confirm `expire-password *A guest` after checking the ID and username. The tool verifies the expired flag for that account.
+
 ## IPsec keys
 
 Use `manage_ipsec_key_material` with a trusted local file or an existing peer. Confirm the exact action and target. The tool returns no key material.
