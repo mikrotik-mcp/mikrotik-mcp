@@ -32,13 +32,15 @@ No tool-specific parameters.
 
 Enables MPLS on an interface (`/mpls interface add`) with a specified MPLS MTU.
 
-| Parameter   | Required | Definition                                                                                         |
-| ----------- | -------- | -------------------------------------------------------------------------------------------------- |
-| `input`     | No       | `{"type":"boolean"}`                                                                               |
-| `interface` | Yes      | Interface name or 'all' `{"type":"string"}`                                                        |
-| `mpls_mtu`  | No       | MPLS MTU in bytes (default: 1508) `{"default":1508,"type":"integer","minimum":68,"maximum":65535}` |
-| `comment`   | No       | `{"type":"string"}`                                                                                |
-| `disabled`  | No       | `{"default":false,"type":"boolean"}`                                                               |
+| Parameter      | Required | Definition                                                                                                                                                           |
+| -------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`    | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `place_before` | No       | Insert before this stable .id and check the resulting order. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                       |
+| `input`        | No       | `{"type":"boolean"}`                                                                                                                                                 |
+| `interface`    | Yes      | Interface name or 'all' `{"type":"string"}`                                                                                                                          |
+| `mpls_mtu`     | No       | MPLS MTU in bytes. Defaults to 1508 or inherits the copied row. `{"type":"integer","minimum":68,"maximum":65535}`                                                    |
+| `comment`      | No       | `{"type":"string"}`                                                                                                                                                  |
+| `disabled`     | No       | `{"type":"boolean"}`                                                                                                                                                 |
 
 ## remove_mpls_interface
 

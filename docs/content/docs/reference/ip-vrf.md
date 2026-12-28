@@ -16,12 +16,14 @@ description: "Virtual Routing and Forwarding instances (`/ip vrf`)."
 
 Creates a Virtual Routing and Forwarding instance (`/ip vrf add`) to isolate interfaces into an independent routing table on RouterOS v7.
 
-| Parameter    | Required | Definition                                                                                |
-| ------------ | -------- | ----------------------------------------------------------------------------------------- |
-| `name`       | Yes      | VRF name (also becomes the routing-table name) `{"type":"string"}`                        |
-| `interfaces` | Yes      | Comma-separated interfaces assigned to this VRF, e.g. 'ether2,vlan10' `{"type":"string"}` |
-| `comment`    | No       | `{"type":"string"}`                                                                       |
-| `disabled`   | No       | `{"default":false,"type":"boolean"}`                                                      |
+| Parameter      | Required | Definition                                                                                                                                                           |
+| -------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`    | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `place_before` | No       | Insert before this stable .id and check the resulting order. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                       |
+| `name`         | Yes      | VRF name (also becomes the routing-table name) `{"type":"string"}`                                                                                                   |
+| `interfaces`   | Yes      | Comma-separated interfaces assigned to this VRF, e.g. 'ether2,vlan10' `{"type":"string"}`                                                                            |
+| `comment`      | No       | `{"type":"string"}`                                                                                                                                                  |
+| `disabled`     | No       | `{"type":"boolean"}`                                                                                                                                                 |
 
 ## list_ip_vrfs
 

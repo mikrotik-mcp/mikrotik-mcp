@@ -3,6 +3,7 @@ import { rowOperation } from "./_row-operation";
 import { isRouterOS6, routerOSVersion } from "../core/routeros-v6";
 import { redactSecrets } from "../utils/redact-secrets";
 import { z } from "zod";
+import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -55,23 +56,26 @@ export const mplsTools: ToolModule = [
     annotations: WRITE,
     description: "Enables MPLS on an interface (`/mpls interface add`) with a specified MPLS MTU.",
     inputSchema: {
+      ...addSelectors,
       input: z.boolean().optional(),
 
       interface: z.string().describe("Interface name or 'all'"),
-      mpls_mtu: mtuBytes().default(1508).describe("MPLS MTU in bytes (default: 1508)"),
+      mpls_mtu: mtuBytes()
+        .optional()
+        .describe("MPLS MTU in bytes. Defaults to 1508 or inherits the copied row."),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Adding MPLS interface: interface=${a.interface}`);
       const cmd = new Cmd("/mpls interface add")
         .set("interface", a.interface)
-        .set("mpls-mtu", a.mpls_mtu)
+        .opt("mpls-mtu", a.mpls_mtu ?? (a.copy_from ? undefined : 1508))
         .bool("input", a.input)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
+        .bool("disabled", a.copy_from ? a.disabled : a.disabled || undefined);
+      if (a.place_before || a.copy_from) return addVerifiedRow("/mpls interface", cmd, ctx, a);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to add MPLS interface: ${result}`;
       const details = await executeMikrotikCommand("/mpls interface print detail", ctx);
       return `MPLS interface added successfully:\n\n${details}`;

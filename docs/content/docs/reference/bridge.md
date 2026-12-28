@@ -193,6 +193,8 @@ Enslaves an interface as a member port of a bridge (`/interface bridge port add`
 
 | Parameter                 | Required | Definition                                                                                                                                                                  |
 | ------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`               | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`        |
+| `place_before`            | No       | Insert before this stable .id and check the resulting order. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                              |
 | `trusted_dhcpv6`          | No       | `{"type":"boolean"}`                                                                                                                                                        |
 | `trusted_ipsg`            | No       | `{"type":"boolean"}`                                                                                                                                                        |
 | `trusted_ra`              | No       | `{"type":"boolean"}`                                                                                                                                                        |

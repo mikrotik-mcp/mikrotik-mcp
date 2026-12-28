@@ -1,9 +1,58 @@
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolContext } from "../core/context";
-import { Cmd, extractCreatedId, readBackUnavailable } from "../core/routeros";
+import { rowId } from "./_row-operation";
+import { routerOSVersion } from "../core/routeros-v6";
+import { Cmd, extractCreatedId, readBackUnavailable, looksLikeError } from "../core/routeros";
 import { parseRecords } from "../core/routeros-parse";
 import { listItemIds, ruleResolver } from "./_resolve-rule-id";
+
+export const addSelectors = {
+  copy_from: rowId
+    .optional()
+    .describe(
+      "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+    ),
+  place_before: rowId
+    .optional()
+    .describe("Insert before this stable .id and check the resulting order."),
+};
+
+export async function addVerifiedRow(
+  path: string,
+  cmd: Cmd,
+  ctx: ToolContext,
+  { copy_from: source, place_before: before }: { copy_from?: string; place_before?: string },
+) {
+  const filterList = /^\/routing filter (?:community(?:-ext|-large)?|num)-list$/.test(path);
+  const bridgeZero = path === "/interface bridge port" && /^\*0+$/.test(before ?? "");
+  if (before && (filterList || bridgeZero)) {
+    const v = await routerOSVersion(ctx.device);
+    if (v?.major === 7 && v.minor === 25 && v.patch === 3) {
+      // Filter lists append, and bridge ports treat *0 as the first position.
+      if (filterList)
+        return "Error: RouterOS 7.25.3 ignores place-before for this list. No row added.";
+      if ((await listItemIds(path, ctx))[0] !== "*0")
+        return "Error: RouterOS 7.25.3 cannot insert before bridge port *0 outside the first position. No row added.";
+    }
+  }
+  const resolve = ruleResolver(path);
+  for (const id of new Set([source, before])) {
+    if (id !== undefined && (!rowId.safeParse(id).success || !(await resolve(id, ctx))))
+      return "Error: Source or insertion point missing. Refresh the table.";
+  }
+  cmd.opt("copy-from", source).opt("place-before", before);
+  const reply = (await executeMikrotikCommand(`:put [${cmd.build()}]`, ctx)).trim();
+  if (looksLikeError(reply))
+    return "Error: RouterOS rejected creation. Check the table before retrying.";
+  const id = rowId.safeParse(reply);
+  if (!id.success || !(await resolve(id.data, ctx)))
+    return "Error: Creation unconfirmed. Check the table before retrying to avoid duplicates.";
+  const created = `Created and verified ${id.data} in ${path.replaceAll(" ", "/")}.`;
+  if (!before) return created;
+  const position = await placement(path, id.data, ctx, before);
+  return `${created} ${position?.text ?? "WARNING: Order unconfirmed. Inspect the table before retrying."}`;
+}
 
 export const rulePreview = z
   .boolean()
@@ -39,7 +88,7 @@ export async function executeRuleCreate(
  * number it would have at the END of the list (rule 6 of 7 for a rule that is
  * in fact row 0). A caller that trusts that number "repairs" a correct order.
  */
-export async function placement(
+async function placement(
   scope: string,
   id: string,
   ctx: ToolContext,

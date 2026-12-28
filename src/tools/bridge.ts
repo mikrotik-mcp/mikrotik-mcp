@@ -9,6 +9,7 @@
 import { cliOptions } from "./_cli-options";
 import { writeInterface } from "./_checked-write";
 import { z } from "zod";
+import { addSelectors, addVerifiedRow } from "./_create-rule";
 import {
   bridgePortPriority,
   interfaceName,
@@ -501,6 +502,7 @@ export const bridgeTools: ToolModule = [
       "for standalone VLAN sub-interfaces use `create_vlan_interface`. " +
       "Returns the new port entry's detail.",
     inputSchema: {
+      ...addSelectors,
       trusted_dhcpv6: z.boolean().optional(),
       trusted_ipsg: z.boolean().optional(),
       trusted_ra: z.boolean().optional(),
@@ -601,10 +603,11 @@ export const bridgeTools: ToolModule = [
         .bool("fast-leave", a.fast_leave)
         .bool("unknown-unicast-flood", a.unknown_unicast_flood)
         .bool("unknown-multicast-flood", a.unknown_multicast_flood)
-        .bool("broadcast-flood", a.broadcast_flood)
-        .build();
+        .bool("broadcast-flood", a.broadcast_flood);
+      if (a.place_before || a.copy_from)
+        return addVerifiedRow("/interface bridge port", cmd, ctx, a);
 
-      const result = await executeMikrotikCommand(cmd, ctx);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to add bridge port: ${result}`;
 
       const details = await executeMikrotikCommand(

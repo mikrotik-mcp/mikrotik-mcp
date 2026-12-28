@@ -3,6 +3,19 @@
   "title": "add_routing_filter_num_list",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
+    "place_before": {
+      "description": "Insert before this stable .id and check the resulting order.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
+    "disabled": {
+      "type": "boolean"
+    },
     "list": {
       "type": "string",
       "description": "Num-list name to add to"

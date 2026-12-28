@@ -31,6 +31,60 @@ beforeEach(() => {
   command.mockReset().mockResolvedValue("1");
 });
 
+test.each([
+  ["add_bridge_port", "/interface bridge port", { bridge: "bridge1", interface: "ether2" }],
+  ["add_bfd_configuration", "/routing bfd configuration", { interfaces: "bridge1" }],
+  ["add_mpls_interface", "/mpls interface", { interface: "ether2" }],
+  ["create_ip_vrf", "/ip vrf", { name: "mgmt", interfaces: "ether2" }],
+  [
+    "add_pimsm_interface_template",
+    "/routing pimsm interface-template",
+    { instance: "lab", interfaces: "ether2" },
+  ],
+  ["add_routing_filter_num_list", "/routing filter num-list", { list: "lab", range: "10-20" }],
+] as const)("%s resolves both selectors and checks the new row order", async (name, path, args) => {
+  const input = { ...args, copy_from: "*A", place_before: "*B", disabled: false };
+  await expect(run(name, { ...input, copy_from: "0" })).rejects.toThrow();
+  await expect(run(name, { ...input, place_before: "*B;quit" })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
+  expect(await run(name, input)).toContain("missing");
+  expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([
+    `${path} print count-only where .id=*A`,
+    `${path} print count-only where .id=*B`,
+  ]);
+  command
+    .mockReset()
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*A\n*F\n*B");
+  expect(await run(name, input)).toContain("was applied");
+  const write = command.mock.calls[2]?.[0];
+  expect(write).toContain(`:put [${path} add `);
+  expect(write).toContain("disabled=no");
+  expect(write).toContain("copy-from=*A place-before=*B]");
+  expect(write).not.toContain("mpls-mtu=1508");
+});
+
+test("7.25.3 does not treat a moved bridge port *0 as row zero or append an ordered number range", async () => {
+  Object.assign(version, { minor: 25, patch: 3 });
+  try {
+    command.mockResolvedValueOnce("*2\n*0");
+    expect(
+      await run("add_bridge_port", { bridge: "b", interface: "ether3", place_before: "*0" }),
+    ).toContain("No row added");
+    expect(
+      await run("add_routing_filter_num_list", { list: "lab", range: "14", place_before: "*A" }),
+    ).toContain("ignores place-before");
+    expect(command).toHaveBeenCalledOnce();
+    expect(command.mock.calls[0]?.[0]).toContain("find");
+  } finally {
+    Reflect.deleteProperty(version, "patch");
+  }
+});
+
 test("generic add validates selectors and verifies the inserted position in each supported menu", async () => {
   for (const [field, total] of [
     ["copy-from", 26],

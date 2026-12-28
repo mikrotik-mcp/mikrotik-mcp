@@ -72,20 +72,22 @@ No tool-specific parameters.
 
 Activate PIM-SM on one or more interfaces by creating an interface template (`/routing pimsm interface-template`). Binds a physical or logical interface (or interface-list) to an existing PIM-SM instance and sets DR election priority and hello interval (e.g. hello_period="30s"). Requires the parent instance to exist first — use add_pimsm_instance. To configure static RPs for that instance use add_pimsm_rp instead. Returns the new template's `.id` (e.g. '*1') if RouterOS echoes it back from the add command, or a plain success message; use list_pimsm_interface_templates to look it up afterwards.
 
-| Parameter               | Required | Definition                                                                          |
-| ----------------------- | -------- | ----------------------------------------------------------------------------------- |
-| `instance`              | Yes      | PIM-SM instance name `{"type":"string"}`                                            |
-| `interfaces`            | Yes      | Interface or interface-list name `{"type":"string"}`                                |
-| `priority`              | No       | DR election priority `{"type":"integer","minimum":0,"maximum":4294967295}`          |
-| `hello_period`          | No       | Hello interval, e.g. "30s" `{"type":"string"}`                                      |
-| `hello_delay`           | No       | Max random delay before the first Hello, e.g. "5s" `{"type":"string"}`              |
-| `join_prune_period`     | No       | Interval between periodic Join/Prune messages, e.g. "1m" `{"type":"string"}`        |
-| `join_tracking_support` | No       | Enable explicit Join/Prune tracking support `{"type":"boolean"}`                    |
-| `override_interval`     | No       | Randomized Join override interval, e.g. "2s500ms" `{"type":"string"}`               |
-| `propagation_delay`     | No       | Expected link propagation delay, e.g. "500ms" `{"type":"string"}`                   |
-| `source_addresses`      | No       | Source IP address(es) used for PIM messages on these interfaces `{"type":"string"}` |
-| `comment`               | No       | `{"type":"string"}`                                                                 |
-| `disabled`              | No       | `{"default":false,"type":"boolean"}`                                                |
+| Parameter               | Required | Definition                                                                                                                                                           |
+| ----------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`             | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `place_before`          | No       | Insert before this stable .id and check the resulting order. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                       |
+| `instance`              | Yes      | PIM-SM instance name `{"type":"string"}`                                                                                                                             |
+| `interfaces`            | Yes      | Interface or interface-list name `{"type":"string"}`                                                                                                                 |
+| `priority`              | No       | DR election priority `{"type":"integer","minimum":0,"maximum":4294967295}`                                                                                           |
+| `hello_period`          | No       | Hello interval, e.g. "30s" `{"type":"string"}`                                                                                                                       |
+| `hello_delay`           | No       | Max random delay before the first Hello, e.g. "5s" `{"type":"string"}`                                                                                               |
+| `join_prune_period`     | No       | Interval between periodic Join/Prune messages, e.g. "1m" `{"type":"string"}`                                                                                         |
+| `join_tracking_support` | No       | Enable explicit Join/Prune tracking support `{"type":"boolean"}`                                                                                                     |
+| `override_interval`     | No       | Randomized Join override interval, e.g. "2s500ms" `{"type":"string"}`                                                                                                |
+| `propagation_delay`     | No       | Expected link propagation delay, e.g. "500ms" `{"type":"string"}`                                                                                                    |
+| `source_addresses`      | No       | Source IP address(es) used for PIM messages on these interfaces `{"type":"string"}`                                                                                  |
+| `comment`               | No       | `{"type":"string"}`                                                                                                                                                  |
+| `disabled`              | No       | `{"type":"boolean"}`                                                                                                                                                 |
 
 ## remove_pimsm_interface_template
 

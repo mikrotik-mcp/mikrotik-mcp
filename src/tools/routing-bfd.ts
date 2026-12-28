@@ -2,6 +2,7 @@
 import { isRouterOS6 } from "../core/routeros-v6";
 import { unsetProperties } from "../core/schema";
 import { z } from "zod";
+import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -52,6 +53,7 @@ export const routingBfdTools: ToolModule = [
       "(detection time ≈ interval × multiplier). To view existing configurations use `list_bfd_configurations`; " +
       "to see live session state use `list_bfd_sessions`. Returns the new entry's `.id`.",
     inputSchema: {
+      ...addSelectors,
       address_list: z.string().trim().min(1).optional(),
       addresses: z.string().trim().min(1).optional(),
       keyring: z
@@ -79,14 +81,14 @@ export const routingBfdTools: ToolModule = [
         .describe("Detection multiplier, e.g. 5"),
       forbid_bfd: z.boolean().optional().describe("Forbid BFD on the matched interfaces"),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       const legacy = await isRouterOS6(ctx);
       if (legacy && (a.addresses || a.address_list || a.keyring))
         return "Error: BFD address selectors and keyrings require RouterOS 7.";
       const menu = legacy ? "/routing bfd interface" : "/routing bfd configuration";
-      if (!a.interfaces && !a.addresses && !a.address_list)
+      if (!a.copy_from && !a.interfaces && !a.addresses && !a.address_list)
         return "Error: Specify interfaces, addresses or address_list for BFD.";
       ctx.info("Adding BFD configuration");
       const cmd = new Cmd(`${menu} add`)
@@ -100,10 +102,10 @@ export const routingBfdTools: ToolModule = [
         .opt("multiplier", a.multiplier)
         .bool("forbid-bfd", a.forbid_bfd)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
+        .bool("disabled", a.copy_from ? a.disabled : a.disabled || undefined);
+      if (a.place_before || a.copy_from) return addVerifiedRow(menu, cmd, ctx, a);
 
-      const result = await executeMikrotikCommand(cmd, ctx);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
       if (looksLikeError(result)) return `Failed to add BFD configuration: ${result}`;
       const t = result.trim();

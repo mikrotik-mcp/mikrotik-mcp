@@ -1,6 +1,7 @@
 import { isRouterOS6 } from "../core/routeros-v6";
 /** IP VRF (Virtual Routing and Forwarding) — `/ip vrf`. */
 import { z } from "zod";
+import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -16,12 +17,13 @@ export const ipVrfTools: ToolModule = [
       "Creates a Virtual Routing and Forwarding instance (`/ip vrf add`) to isolate interfaces " +
       "into an independent routing table on RouterOS v7.",
     inputSchema: {
+      ...addSelectors,
       name: z.string().describe("VRF name (also becomes the routing-table name)"),
       interfaces: z
         .string()
         .describe("Comma-separated interfaces assigned to this VRF, e.g. 'ether2,vlan10'"),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       const [menu, key] = await vrfMenu(ctx);
@@ -30,9 +32,9 @@ export const ipVrfTools: ToolModule = [
         .set(key, a.name)
         .set("interfaces", a.interfaces)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
+        .bool("disabled", a.copy_from ? a.disabled : a.disabled || undefined);
+      if (a.place_before || a.copy_from) return addVerifiedRow(menu, cmd, ctx, a);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to create IP VRF: ${result}`;
       const details = await executeMikrotikCommand(
         `${menu} print detail where ${key}=${quoted(a.name)}`,

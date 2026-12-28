@@ -2,6 +2,7 @@
 import { rowOperation } from "./_row-operation";
 import { isRouterOS6, isRouterOS725OrLater } from "../core/routeros-v6";
 import { z } from "zod";
+import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -193,6 +194,7 @@ export const routingPimsmTools: ToolModule = [
       "Returns the new template's `.id` (e.g. '*1') if RouterOS echoes it back from the add command, " +
       "or a plain success message; use list_pimsm_interface_templates to look it up afterwards.",
     inputSchema: {
+      ...addSelectors,
       instance: z.string().describe("PIM-SM instance name"),
       interfaces: z.string().describe("Interface or interface-list name"),
       priority: z.number().int().min(0).max(4294967295).optional().describe("DR election priority"),
@@ -222,16 +224,15 @@ export const routingPimsmTools: ToolModule = [
         .optional()
         .describe("Source IP address(es) used for PIM messages on these interfaces"),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Adding PIM-SM interface template for instance ${a.instance}`);
       const legacy = await isRouterOS6(ctx);
       if (legacy && a.instance !== "default")
         return "Error: RouterOS 6 has only the default instance.";
-      const cmd = new Cmd(
-        legacy ? "/routing pim interface add" : "/routing pimsm interface-template add",
-      )
+      const menu = legacy ? "/routing pim interface" : "/routing pimsm interface-template";
+      const cmd = new Cmd(`${menu} add`)
         .opt("instance", legacy ? undefined : a.instance)
         .set(legacy ? "interface" : "interfaces", a.interfaces)
         .opt("priority", a.priority)
@@ -243,10 +244,10 @@ export const routingPimsmTools: ToolModule = [
         .opt("propagation-delay", a.propagation_delay)
         .opt("source-addresses", a.source_addresses)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
+        .bool("disabled", a.copy_from ? a.disabled : a.disabled || undefined);
+      if (a.place_before || a.copy_from) return addVerifiedRow(menu, cmd, ctx, a);
 
-      const result = await executeMikrotikCommand(cmd, ctx);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
       if (looksLikeError(result)) return `Failed to add PIM-SM interface template: ${result}`;
       const t = result.trim();

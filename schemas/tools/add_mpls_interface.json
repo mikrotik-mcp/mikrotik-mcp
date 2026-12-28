@@ -3,6 +3,16 @@
   "title": "add_mpls_interface",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
+    "place_before": {
+      "description": "Insert before this stable .id and check the resulting order.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "input": {
       "type": "boolean"
     },
@@ -11,8 +21,7 @@
       "description": "Interface name or 'all'"
     },
     "mpls_mtu": {
-      "default": 1508,
-      "description": "MPLS MTU in bytes (default: 1508)",
+      "description": "MPLS MTU in bytes. Defaults to 1508 or inherits the copied row.",
       "type": "integer",
       "minimum": 68,
       "maximum": 65535
@@ -21,7 +30,6 @@
       "type": "string"
     },
     "disabled": {
-      "default": false,
       "type": "boolean"
     }
   },

@@ -44,7 +44,7 @@ import {
 import { routerOSVersion, tlsVersionError, loggingVersionError } from "../core/routeros-v6";
 import { wifiVersionError } from "./_wifi-options";
 import { configChoices } from "./_config-choices";
-import { placement } from "./_create-rule";
+import { addVerifiedRow } from "./_create-rule";
 import { Cmd, quoted, looksLikeError } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { READ, DANGEROUS, defineTool } from "../core/registry";
@@ -358,8 +358,11 @@ async function applyFields(
       if (typeof value !== "boolean") return `Error: Expected a boolean for ${key}.`;
       cmd.bool(key, value);
     } else if (values.includes(key)) {
-      if ((key === "copy-from" || key === "place-before") && !stableId.safeParse(value).success)
-        return `Error: Supply the stable .id of an existing row for ${key}.`;
+      if (key === "copy-from" || key === "place-before") {
+        if (!stableId.safeParse(value).success)
+          return `Error: Supply the stable .id of an existing row for ${key}.`;
+        continue; // addVerifiedRow appends the validated selectors once.
+      }
       const choices = configChoices[menu]?.[key];
       // Tunnel callers used false before dont-fragment became a no/inherit enum.
       const scalar = key === "dont-fragment" && choices && value === false ? "no" : value;
@@ -1043,28 +1046,10 @@ export const routerConfigTools: ToolModule = [
         return "Error: Supply a new name for the copy.";
       if (before && Object.keys(changes).length === 1)
         return "Error: Supply properties or a copy source to insert.";
-      if (before && /^\/routing\/filter\/community(?:-ext|-large)?-list$/.test(menu)) {
-        // CHR 7.25.3 silently appends even when the anchor does not exist.
-        const v = await routerOSVersion(ctx.device);
-        if (v?.major === 7 && v.minor === 25 && v.patch === 3)
-          return "Error: RouterOS 7.25.3 ignores place-before for community lists. No row added.";
-      }
-      for (const id of new Set([source, before])) {
-        if (typeof id === "string" && !(await exists(path, id, ctx)))
-          return "Error: Source or insertion point missing. Refresh the table.";
-      }
-      const reply = (
-        await executeMikrotikCommand(new Cmd(":put").raw(`[${cmd.build()}]`).build(), ctx)
-      ).trim();
-      if (looksLikeError(reply))
-        return "Error: RouterOS rejected creation. Check the table before retrying.";
-      const id = stableId.safeParse(reply);
-      if (!id.success || !(await exists(path, id.data, ctx)))
-        return "Error: Creation unconfirmed. Check the table before retrying to avoid duplicates.";
-      const created = `Created and verified ${id.data} in ${menu}.`;
-      if (typeof before !== "string") return created;
-      const position = await placement(path, id.data, ctx, before);
-      return `${created} ${position?.text ?? "WARNING: Order unconfirmed. Inspect the table before retrying."}`;
+      return addVerifiedRow(path, cmd, ctx, {
+        copy_from: typeof source === "string" ? source : undefined,
+        place_before: typeof before === "string" ? before : undefined,
+      });
     },
   }),
   defineTool({

@@ -11,6 +11,7 @@ import {
 } from "../core/registry";
 import { unsetProperties } from "../core/schema";
 import { z } from "zod";
+import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
 import {
@@ -261,6 +262,8 @@ export const routingFilterTools: ToolModule = [
       "Returns the new entry's `.id`. " +
       "To view existing entries use list_routing_filter_num_lists; to remove an entry use remove_routing_filter_num_list.",
     inputSchema: {
+      ...addSelectors,
+      disabled: z.boolean().optional(),
       list: z.string().describe("Num-list name to add to"),
       range: z.string().describe('Numeric range or single value, e.g. "65000-65010" or "100"'),
       comment: z.string().optional(),
@@ -271,9 +274,11 @@ export const routingFilterTools: ToolModule = [
         .set("list", a.list)
         .set("range", a.range)
         .opt("comment", a.comment)
-        .build();
+        .bool("disabled", a.disabled);
+      if (a.place_before || a.copy_from)
+        return addVerifiedRow("/routing filter num-list", cmd, ctx, a);
 
-      const result = await executeMikrotikCommand(cmd, ctx);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
       if (looksLikeError(result)) return `Failed to add num-list entry: ${result}`;
       const t = result.trim();

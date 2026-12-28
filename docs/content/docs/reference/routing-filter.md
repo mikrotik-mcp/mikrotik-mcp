@@ -100,11 +100,14 @@ Lists routing filter num-lists (`/routing filter num-list`) — named sets of nu
 
 Adds a numeric range entry to a named num-list (`/routing filter num-list add`) on RouterOS v7. Num-lists hold AS numbers, BGP communities, or prefix lengths that routing filter rules match by list name. `list` is the target num-list name (created implicitly if new); `range` is a single value or hyphen-separated range (e.g. `"65000-65010"` or `"100"`). Returns the new entry's `.id`. To view existing entries use list_routing_filter_num_lists; to remove an entry use remove_routing_filter_num_list.
 
-| Parameter | Required | Definition                                                                     |
-| --------- | -------- | ------------------------------------------------------------------------------ |
-| `list`    | Yes      | Num-list name to add to `{"type":"string"}`                                    |
-| `range`   | Yes      | Numeric range or single value, e.g. "65000-65010" or "100" `{"type":"string"}` |
-| `comment` | No       | `{"type":"string"}`                                                            |
+| Parameter      | Required | Definition                                                                                                                                                           |
+| -------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`    | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `place_before` | No       | Insert before this stable .id and check the resulting order. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                       |
+| `disabled`     | No       | `{"type":"boolean"}`                                                                                                                                                 |
+| `list`         | Yes      | Num-list name to add to `{"type":"string"}`                                                                                                                          |
+| `range`        | Yes      | Numeric range or single value, e.g. "65000-65010" or "100" `{"type":"string"}`                                                                                       |
+| `comment`      | No       | `{"type":"string"}`                                                                                                                                                  |
 
 ## remove_routing_filter_num_list
 

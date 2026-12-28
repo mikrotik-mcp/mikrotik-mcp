@@ -16570,6 +16570,16 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
+          "place_before": {
+            "description": "Insert before this stable .id and check the resulting order.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "trusted_dhcpv6": {
             "type": "boolean"
           },
@@ -25714,6 +25724,16 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
+          "place_before": {
+            "description": "Insert before this stable .id and check the resulting order.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "name": {
             "type": "string",
             "description": "VRF name (also becomes the routing-table name)"
@@ -25726,7 +25746,6 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
         },
@@ -26407,6 +26426,16 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
+          "place_before": {
+            "description": "Insert before this stable .id and check the resulting order.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "input": {
             "type": "boolean"
           },
@@ -26415,8 +26444,7 @@
             "description": "Interface name or 'all'"
           },
           "mpls_mtu": {
-            "default": 1508,
-            "description": "MPLS MTU in bytes (default: 1508)",
+            "description": "MPLS MTU in bytes. Defaults to 1508 or inherits the copied row.",
             "type": "integer",
             "minimum": 68,
             "maximum": 65535
@@ -26425,7 +26453,6 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
         },
@@ -36570,6 +36597,19 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
+          "place_before": {
+            "description": "Insert before this stable .id and check the resulting order.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
           "list": {
             "type": "string",
             "description": "Num-list name to add to"
@@ -37332,6 +37372,16 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
+          "place_before": {
+            "description": "Insert before this stable .id and check the resulting order.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "address_list": {
             "type": "string",
             "minLength": 1
@@ -37376,7 +37426,6 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
         }
@@ -39717,6 +39766,16 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
+          "place_before": {
+            "description": "Insert before this stable .id and check the resulting order.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "instance": {
             "type": "string",
             "description": "PIM-SM instance name"
@@ -39763,7 +39822,6 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
         },
