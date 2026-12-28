@@ -85,6 +85,7 @@ test.each([
   ["/system/resource", "write-sect-since-reboot"],
   ["/ip/ssh", "password-authentication"],
   ["/interface/l2tp-server/server", "l2tpv3-cookie-length"],
+  ["/disk/settings", "auto-smb-user"],
   ["/user/settings", "minimum-password-length"],
   ["/mpls/settings", "mpls-fast-path-packets"],
   ["/ipv6/settings", "ipv6-fasttrack-bytes"],

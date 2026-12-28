@@ -1722,6 +1722,7 @@ export const tableQueryFields = {
 
 export const settingsQueryFields = {
   ...settingsFields,
+  "/disk/settings": `${settingsFields["/disk/settings"]},auto-smb-user`,
   "/cmr/client": `${settingsFields["/cmr/client"]},controller-address,saved-addresses`,
   "/interface/wifi/cap": `${settingsFields["/interface/wifi/cap"]},caps-man-certificate-common-names,certificate,current-caps-man-address,lock-to-caps-man,locked-caps-man-common-name,mld-datapath,mld-static,requested-certificate,slaves-datapath,slaves-static`,
   "/interface/wifi/easymesh": `${settingsFields["/interface/wifi/easymesh"]},bhaul-authentication-types,bhaul-encryption,decrypt-failure-counter,decrypt-failure-counter-threshold`,

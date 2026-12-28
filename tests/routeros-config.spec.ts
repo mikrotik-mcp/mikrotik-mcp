@@ -1,6 +1,7 @@
 import {
   resetFields,
   resetSettingsFields,
+  verifiedResetSettings,
   rowAddFields,
   rowSetFields,
   rowEditFields,
@@ -1187,6 +1188,108 @@ test("reset discovery lists only reviewed menus and never allows unset", async (
   expect(cliToolForQuery("/system reset-configuration")).not.toBe(resetTool);
   expect(cliToolForQuery("/interface reset-counters")).not.toBe(resetTool);
   expect(command).not.toHaveBeenCalled();
+});
+test("singleton resets verify every supported override and detect silent rejection", async () => {
+  const values: Record<string, string> = {
+    vrf: "main",
+    "max-block-size": "0x400",
+    "auto-media-interface": "none",
+    "auto-smb-user": "guest",
+    "default-mount-point-template": "[slot]",
+    "cache-directory": "flash/cache",
+    "minimum-categories": "3",
+    "minimum-password-length": "12",
+  };
+  for (const [menu, spec] of Object.entries(verifiedResetSettings)) {
+    const switches = spec.switches?.split(" ") ?? [];
+    const keys = [...switches, ...(spec.values?.split(" ") ?? [])];
+    const properties = Object.fromEntries(
+      keys.map((k) => [k, switches.includes(k) ? false : values[k]]),
+    );
+    const inspect = ["self reset cmd", ...keys.map((k) => `child ${k} arg`)].join("\n");
+    const expected = keys.map((k) => [
+      k,
+      switches.includes(k) ? "no" : k === "max-block-size" ? "1024" : values[k],
+    ]);
+    const state = expected.map(([k, v]) => `${k}: ${v}`).join("\r\n");
+    const request = { menu, properties };
+    command.mockResolvedValueOnce(inspect).mockResolvedValueOnce(state);
+    const plan = JSON.parse((await run(resetTool, request)) as string);
+    for (const k of keys)
+      expect(plan.command).toContain(
+        ` ${k}=${switches.includes(k) ? "no" : k === "default-mount-point-template" ? '"[slot]"' : values[k]}`,
+      );
+    for (const [response, outcome] of [
+      [state, "verified"],
+      [state.replace(/: [^\r\n]+/, ": changed"), "unconfirmed"],
+    ] as const) {
+      command
+        .mockClear()
+        .mockResolvedValueOnce(inspect)
+        .mockResolvedValueOnce(state)
+        .mockResolvedValueOnce("")
+        .mockResolvedValueOnce(response);
+      expect(await run(resetTool, { ...request, confirm_target: plan.confirm_target })).toContain(
+        outcome,
+      );
+      expect(command.mock.calls[2][0]).toBe(plan.command);
+    }
+  }
+});
+test.each([
+  ["/ip/service/webserver", { "rest-plain": "no" }, {}, "Specify rest-plain"],
+  ["/ip/service/webserver", { "rest-plain": "unavailable" }, {}, "Cannot verify"],
+  ["/ip/traffic-flow/ipfix", { bytes: "no" }, {}, "Specify bytes"],
+  ["/ip/tftp/settings", { vrf: "isolated" }, {}, "TFTP vrf"],
+  ["/disk/settings", { "auto-smb-sharing": "no" }, { "auto-smb-sharing": true }, "auto-smb-user"],
+  [
+    "/disk/settings",
+    { "auto-media-sharing": "no" },
+    { "auto-media-sharing": true },
+    "auto-media-interface",
+  ],
+  [
+    "/user/settings",
+    { "minimum-categories": "3", "minimum-password-length": "12" },
+    { "minimum-password-length": 12 },
+    "thresholds",
+  ],
+  [
+    "/user/settings",
+    { "minimum-categories": "3", "minimum-password-length": "12" },
+    { "minimum-password-length": 8, "minimum-categories": 3 },
+    "thresholds",
+  ],
+] as const)(
+  "refuses implicit or unsafe changes for %s",
+  async (menu, current, properties, message) => {
+    const inspect = ["self reset cmd", ...Object.keys(current).map((k) => `child ${k} arg`)].join(
+      "\n",
+    );
+    command.mockResolvedValueOnce(inspect).mockResolvedValueOnce(
+      Object.entries(current)
+        .map(([k, v]) => `${k}: ${v}`)
+        .join("\n"),
+    );
+    expect(await run(resetTool, { menu, properties })).toContain(message);
+    expect(command).toHaveBeenCalledTimes(2);
+  },
+);
+test("rejects incomplete inspection results and unexpected service activation", async () => {
+  const request = { menu: "/file/rsync-daemon", properties: {} };
+  const inspect = "self reset cmd\nchild enabled arg";
+  command.mockResolvedValueOnce(inspect).mockResolvedValueOnce("enabled: no\nunknown: no");
+  expect(await run(resetTool, request)).toContain("do not cover");
+  command.mockResolvedValueOnce(inspect).mockResolvedValueOnce("enabled: no");
+  const plan = JSON.parse((await run(resetTool, request)) as string);
+  command
+    .mockResolvedValueOnce(inspect)
+    .mockResolvedValueOnce("enabled: no")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("enabled: yes");
+  expect(await run(resetTool, { ...request, confirm_target: plan.confirm_target })).toContain(
+    "unconfirmed",
+  );
 });
 test("reset refuses arbitrary selectors, unsafe menus and invalid overrides", async () => {
   for (const a of [

@@ -6,6 +6,15 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/ip/tftp/settings",
+        "/ip/traffic-flow/ipfix",
+        "/ip/nat-pmp",
+        "/ip/upnp",
+        "/disk/settings",
+        "/file/rsync-daemon",
+        "/tool/netinstall/settings",
+        "/user/settings",
+        "/ip/service/webserver",
         "/system/package/update",
         "/ip/cloud/back-to-home-file/settings",
         "/interface/detect-internet",

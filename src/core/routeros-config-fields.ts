@@ -1350,7 +1350,20 @@ export const rowSetFields: FieldMap = {
 };
 
 // Reset also changes omitted properties. Only include reviewed menus with no secret or executable fields.
+export const verifiedResetSettings: FieldMap = {
+  "/ip/tftp/settings": globalSetFields["/ip/tftp/settings"]!,
+  "/ip/traffic-flow/ipfix": globalSetFields["/ip/traffic-flow/ipfix"]!,
+  "/ip/nat-pmp": globalSetFields["/ip/nat-pmp"]!,
+  "/ip/upnp": globalSetFields["/ip/upnp"]!,
+  "/disk/settings": globalSetFields["/disk/settings"]!,
+  "/file/rsync-daemon": globalSetFields["/file/rsync-daemon"]!,
+  "/tool/netinstall/settings": globalSetFields["/tool/netinstall/settings"]!,
+  "/user/settings": globalSetFields["/user/settings"]!,
+  "/ip/service/webserver": globalSetFields["/ip/service/webserver"]!,
+};
+
 export const resetSettingsFields: FieldMap = {
+  ...verifiedResetSettings,
   "/system/package/update": globalSetFields["/system/package/update"]!,
   "/ip/cloud/back-to-home-file/settings": globalSetFields["/ip/cloud/back-to-home-file/settings"]!,
   "/interface/detect-internet": {

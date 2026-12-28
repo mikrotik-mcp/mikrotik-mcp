@@ -19,6 +19,7 @@ import {
   editorInputName,
   resetFields,
   resetSettingsFields,
+  verifiedResetSettings,
   globalSetFields,
 } from "../core/routeros-config-fields";
 import { addressInterval, numeric } from "../core/address-interval";
@@ -67,7 +68,7 @@ import { configChoices, syncModes, snmpAuth, snmpEncryption } from "./_config-ch
 import { listEntryError, listResetCheck } from "./_address-list";
 import { addSelectors, addVerifiedRow, executeRuleCreate, placement } from "./_create-rule";
 import { parseKeyValues } from "../core/routeros-parse";
-import { Cmd, quoted, looksLikeError } from "../core/routeros";
+import { Cmd, quoted, looksLikeError, yesno } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { READ, DANGEROUS, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -780,6 +781,50 @@ const resetInterfaces = new Set([
   "/interface/pptp-server",
   "/interface/sstp-server",
 ]);
+function resetSettingsError(
+  menu: string,
+  current: Record<string, string>,
+  changes: NonNullable<z.infer<typeof properties>>,
+  args: ReadonlySet<string>,
+) {
+  const { switches, values } = fieldsOf(verifiedResetSettings[menu]!);
+  if (Object.keys(current).some((key) => !args.has(key)))
+    return "Error: Reset arguments do not cover the current settings.";
+  for (const key of args) {
+    if (switches.includes(key)) {
+      if (!["yes", "no"].includes(current[key]!))
+        return `Error: Cannot verify ${key} before reset.`;
+      // These switches default to yes. Omission could publish a service or export more data.
+      if (
+        (menu === "/ip/service/webserver" ||
+          (menu === "/ip/traffic-flow/ipfix" && key !== "nat-events")) &&
+        current[key] === "no" &&
+        changes[key] === undefined
+      )
+        return `Error: Specify ${key} explicitly. Reset can enable it.`;
+    } else if (!values.includes(key) || current[key] === undefined) {
+      return `Error: Cannot verify ${menu} reset fields on this router.`;
+    }
+  }
+  if (menu === "/user/settings") {
+    for (const key of values)
+      if (
+        !/^\d+$/.test(current[key] ?? "") ||
+        changes[key] === undefined ||
+        Number(changes[key]) < Number(current[key])
+      )
+        return "Error: Supply both password policy thresholds without lowering either.";
+  }
+  if (menu === "/ip/tftp/settings" && current.vrf !== "main" && changes.vrf === undefined)
+    return "Error: Specify the TFTP vrf explicitly to avoid moving the service to main.";
+  if (menu === "/disk/settings") {
+    if (changes["auto-smb-sharing"] && !String(changes["auto-smb-user"] ?? "").trim())
+      return "Error: Specify auto-smb-user explicitly to avoid sharing as guest.";
+    if (changes["auto-media-sharing"] && !String(changes["auto-media-interface"] ?? "").trim())
+      return "Error: Specify auto-media-interface when enabling media sharing.";
+  }
+}
+
 const resetInput = {
   menu: menuOf(resetFields),
   id: stableId.optional().describe("Stable .id for a row. Omit for a settings menu."),
@@ -1637,7 +1682,7 @@ export const routerConfigTools: ToolModule = [
     title: "Reset one RouterOS row or settings menu to defaults",
     annotations: DANGEROUS,
     description:
-      "RouterOS reset can restore omitted properties to defaults, including names and enabled state. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
+      "RouterOS reset can restore omitted properties to defaults, including names and enabled state. Firewall address-list resets require a static row, list, address and explicit disabled state. Timed entries become dynamic. IPv6 pools require a name and may retain their prefix source. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Preserve or strengthen both password policy thresholds. Specify disabled Web and IPFIX options that reset would enable. Specify a non-default TFTP VRF and explicit user or interface for automatic disk sharing. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
     inputSchema: resetInput,
     async handler(input, ctx) {
       const { menu, id, properties, confirm_target } = z.object(resetInput).parse(input);
@@ -1762,6 +1807,11 @@ export const routerConfigTools: ToolModule = [
         return currentName === undefined
           ? "Error: Cannot verify one readable, static reset target."
           : "Error: Check the static interface ID and current name. Rename the interface separately.";
+      const verified = verifiedResetSettings[menu];
+      if (verified) {
+        const problem = resetSettingsError(menu, parseKeyValues(before), properties, args);
+        if (problem) return problem;
+      }
       const command = cmd.build();
       // Natural clock ticks must not invalidate an otherwise unchanged preview.
       const state = menu === "/system/clock" ? before.replace(/^[ \t]*time:.*$/gm, "") : before;
@@ -1805,6 +1855,33 @@ export const routerConfigTools: ToolModule = [
           )
         )
           return "Error: Clock reset did not match the requested local settings. Check get_system_clock before retrying.";
+        if (after && verified) {
+          const settings = parseKeyValues(after);
+          const matches = keys.every((key) => {
+            const value = properties[key];
+            if (typeof value === "boolean") return settings[key] === yesno(value);
+            if (menu === "/user/settings" || key === "max-block-size")
+              return settings[key] === String(Number(value));
+            return settings[key] === String(value);
+          });
+          if (
+            !matches ||
+            [...args].some(
+              (key) =>
+                settings[key] === undefined ||
+                (properties[key] === undefined &&
+                  [
+                    "enabled",
+                    "auto-smb-sharing",
+                    "auto-media-sharing",
+                    "allow-disable-external-interface",
+                  ].includes(key) &&
+                  settings[key] !== "no"),
+            )
+          )
+            return "Error: Settings reset unconfirmed. Verify the effective values before retrying.";
+          return "Reset accepted. Requested settings verified. Review effective defaults for omitted fields.";
+        }
         if (after && updates) {
           const settings = parseKeyValues(after);
           if (keys.some((key) => settings[key] !== String(properties[key])))
