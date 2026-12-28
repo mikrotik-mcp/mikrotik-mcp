@@ -101,6 +101,16 @@ type ValueInput = z.infer<z.ZodObject<typeof valueInput>> & {
   id?: string;
 };
 
+// CHR casts values such as 64512:148 to time before JSON serialization.
+function bgpTextField(menu: string, field: string) {
+  if (menu === "/routing/bgp/vpls")
+    return ["rd", "export-route-targets", "import-route-targets"].includes(field);
+  return (
+    (menu === "/routing/bgp/evpn" || menu === "/routing/bgp/vpn") &&
+    ["rd", "export.route-targets", "import.route-targets"].includes(field)
+  );
+}
+
 async function readValue(a: ValueInput, available: string[], ctx: ToolContext) {
   if (!a.value_name || !available.includes(a.value_name) || a.fields || a.config)
     return "Error: Select one public value_name without fields for get.";
@@ -114,11 +124,12 @@ async function readValue(a: ValueInput, available: string[], ctx: ToolContext) {
       return `Error: ${a.value_name} in ${a.menu} requires RouterOS 7.26 or later.`;
   }
   const path = `/${a.menu.slice(1).replaceAll("/", " ")}`;
+  const asString = a.as_string ?? (!a.as_string_value && bgpTextField(a.menu, a.value_name));
   const get = new Cmd(`${path} get`)
     .opt("number", a.id)
     .set("value-name", a.value_name)
     .opt("values", a.values)
-    .raw(a.as_string ? "as-string" : undefined)
+    .raw(asString ? "as-string" : undefined)
     .raw(a.as_string_value ? "as-string-value" : undefined);
   // CHR returns an empty value for both missing rows and unset properties.
   const read = `:put ("value=" . [:tostr [${get.build()}]])`;
@@ -318,7 +329,7 @@ export const inventoryTools: ToolModule = [
     title: "Read a RouterOS Inventory Table",
     annotations: READ,
     description:
-      "Read public fields and .id values from a supported RouterOS table. For find use ids_only with optional exact filters. For get select one stable id and value_name. Use fields for print proplist, from for selected stable IDs, and print_mode=stats for traffic counters. Menus with dedicated summaries require explicit selectors. Includes User Manager payments, routing tables, DNS cache metadata, Dude inventory, bridge MST, VXLAN VTEPs, DNS adlists and forwarders, HotSpot, DHCP options, routing, Wi-Fi, container layers, switch host/VLAN tables, switch QoS ports and profiles, powerline, PTP, BFD key metadata, EVPN and optional packages. Use the exact slash-separated menu enum. Results are projections, not full configurations. Missing package or device support returns an error.",
+      "Read public fields and .id values from a supported RouterOS table. For find use ids_only with optional exact filters. For get select one stable id and value_name. BGP rd and route targets use text by default to avoid time conversion. Use fields for print proplist, from for selected stable IDs, and print_mode=stats for traffic counters. Menus with dedicated summaries require explicit selectors. Includes User Manager payments, routing tables, DNS cache metadata, Dude inventory, bridge MST, VXLAN VTEPs, DNS adlists and forwarders, HotSpot, DHCP options, routing, Wi-Fi, container layers, switch host/VLAN tables, switch QoS ports and profiles, powerline, PTP, BFD key metadata, EVPN and optional packages. Use the exact slash-separated menu enum. Results are projections, not full configurations. Missing package or device support returns an error.",
     inputSchema: inventoryInput,
     async handler(input, ctx) {
       const a = z.object(inventoryInput).parse(input);
@@ -529,7 +540,21 @@ export const inventoryTools: ToolModule = [
       const keys = [".id", ...selected];
       // RouterOS can include comments even with proplist and !comments. Strip
       // unrequested keys on-device before serializing the page over SSH.
-      const project = `:foreach idx,item in=$rows do={ ${projectFields(keys, "item")}; :set ($rows->$idx) $selected }`;
+      // Re-read only projected BGP fields for the current page. Preserve absent columns and list types.
+      const bgpFields = selected
+        .filter((key) => bgpTextField(a.menu, key))
+        .map((key) => {
+          const get = new Cmd(`${base} get`)
+            .raw('number=($item->".id")')
+            .set("value-name", key)
+            .raw("as-string")
+            .build();
+          const value = key === "rd" ? `[${get}]` : `[:toarray [${get}]]`;
+          const cell = `($selected->${quoted(key)})`;
+          return `:if ([:typeof ${cell}]!="nil" && [:typeof ${cell}]!="nothing") do={ :set ${cell} ${value} }; `;
+        })
+        .join("");
+      const project = `:foreach idx,item in=$rows do={ ${projectFields(keys, "item")}; ${bgpFields}:set ($rows->$idx) $selected }`;
       const command = new Cmd(
         `:do { ${pageSelection}; :local rows [:toarray ""]; ${fallback ? ":local reduced false; " : ""}:if ([:len $page]>0) do={ ${fetch}; ${project} }; :put [:serialize to=json options=json.no-string-conversion value={"rows"=$rows;"total"=[:len $ids]${fallback ? ';"reduced"=$reduced' : ""}}] }`,
       ).build();

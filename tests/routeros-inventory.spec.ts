@@ -10,6 +10,45 @@ const schema = z.object(tool.inputSchema!);
 const ctx: ToolContext = { device: "inventory", info: vi.fn(), error: vi.fn() };
 const run = async (input: unknown) => tool.handler(schema.parse(input) as never, ctx);
 beforeEach(() => command.mockReset());
+test.each([
+  ["/routing/bgp/evpn", "rd", "export.route-targets", "import.route-targets"],
+  ["/routing/bgp/vpls", "rd", "export-route-targets", "import-route-targets"],
+  ["/routing/bgp/vpn", "route-distinguisher", "export.route-targets", "import.route-targets"],
+])(
+  "%s preserves BGP identifiers and lists without converting them to time",
+  async (menu, rd, outbound, inbound) => {
+    const path = menu.replaceAll("/", " ").trim().replace(/^/, "/");
+    for (const field of [rd, outbound, inbound]) {
+      command.mockResolvedValueOnce("value=64512:148");
+      expect(await run({ menu, id: "*A", value_name: field })).toContain("64512:148");
+      const cmd = command.mock.calls.at(-1)?.[0];
+      expect(cmd).toContain(`[${path} find where .id=*A]`);
+      expect(cmd).toContain(
+        `value-name=${field}${field === "rd" || field !== rd ? " as-string" : ""}]`,
+      );
+    }
+    command.mockResolvedValueOnce("value=64512:148");
+    await run({ menu, id: "*A", value_name: outbound, as_string_value: true });
+    expect(command.mock.calls.at(-1)?.[0]).toContain(`value-name=${outbound} as-string-value]`);
+    const row = { ".id": "*A", [rd]: "64512:148", [outbound]: ["64512:148", "65000:1"] };
+    command.mockResolvedValueOnce(JSON.stringify({ total: 1, rows: [row] }));
+    const result = JSON.parse(z.string().parse(await run({ menu, fields: [rd, outbound] })));
+    expect(result.rows).toEqual([row]);
+    const cmd = command.mock.calls.at(-1)?.[0];
+    expect(cmd).toContain(
+      `[:toarray [${path} get number=($item->".id") value-name=${outbound} as-string]]`,
+    );
+    if (rd === "rd")
+      expect(cmd).toContain(
+        `:set ($selected->"rd") [${path} get number=($item->".id") value-name=rd as-string]`,
+      );
+    expect(cmd).not.toContain(inbound);
+    command.mockResolvedValueOnce('{"total":0,"rows":[]}');
+    await run({ menu, fields: ["name"] });
+    expect(command.mock.calls.at(-1)?.[0]).not.toContain(" get number=");
+  },
+);
+
 test("explicit Wi-Fi client stats and detail take priority over generic table reads", () => {
   expect(cliToolForQuery("/interface/wifi/registration-table/print")).toBe("read_routeros_table");
   for (const driver of ["wifi", "wifiwave2", "wireless", "wlan"]) {
