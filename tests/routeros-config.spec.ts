@@ -1,4 +1,5 @@
 import {
+  resetFields,
   rowAddFields,
   rowSetFields,
   rowEditFields,
@@ -8,6 +9,7 @@ import {
   globalSetFields,
   requiredOnCreate,
 } from "../src/core/routeros-config-fields";
+import { bindings } from "../src/tools/operations/coverage";
 import { configChoices } from "../src/tools/_config-choices";
 import type { FieldList } from "../src/core/routeros-config-fields";
 import { cliToolForQuery } from "../src/core/tool-search";
@@ -19,9 +21,9 @@ import { moduleCatalog } from "../src/tools";
 const command = vi.hoisted(() => vi.fn<(text: string, ctx: ToolContext) => Promise<string>>());
 vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: command }));
 const ctx: ToolContext = { device: "test", info: vi.fn(), error: vi.fn() };
-const run = async (name: string, input: Record<string, unknown> = {}) => {
+const run = async (name: string, input: Record<string, unknown> = {}, context = ctx) => {
   const tool = moduleCatalog.flatMap((m) => m.tools).find((t) => t.name === name)!;
-  return tool.handler(z.object(tool.inputSchema ?? {}).parse(input) as never, ctx);
+  return tool.handler(z.object(tool.inputSchema ?? {}).parse(input) as never, context);
 };
 beforeEach(() => command.mockReset());
 
@@ -949,4 +951,115 @@ test("numeric versions work as strings or numbers and dotted names use the right
   command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
   expect(await add("/interface/wifi/configuration")).toContain("verified *F");
   expect(command.mock.calls.at(-2)?.[0]).toContain("channel.band=6ghz-be");
+});
+const resetTool = "reset_routeros_properties";
+const poolReset = { menu: "/ip/pool", id: "*A", properties: { ranges: "192.0.2.5-192.0.2.10" } };
+const inspectReset = "self reset cmd\nchild numbers arg\nchild ranges arg\nchild comment arg";
+function readPool(state = "*A name=old") {
+  return command
+    .mockResolvedValueOnce(inspectReset)
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce(state);
+}
+test("reset discovery lists only reviewed menus and never allows unset", async () => {
+  for (const [menu, spec] of Object.entries(resetFields)) {
+    const path = `${menu}/reset`;
+    expect(cliToolForQuery(path)).toBe(resetTool);
+    const info = JSON.parse((await run(resetTool, { menu })) as string);
+    const fields = JSON.parse(
+      (await run("describe_routeros_fields", { menu, operation: "reset" })) as string,
+    );
+    expect(fields.reset).toMatchObject({ tool: resetTool, id_required: info.id_required });
+    expect(fields.fields.every((f: { can_unset: boolean }) => !f.can_unset)).toBe(true);
+    expect(info.unset).toEqual([]);
+    const names = [spec.values, spec.switches, spec.bare].filter(Boolean).join(" ").split(" ");
+    expect([...info.values, ...info.switches]).toEqual(names);
+    expect(bindings(path, [])).toContainEqual(
+      expect.objectContaining({
+        tool: resetTool,
+        fields: info.id_required ? ["numbers", ...names] : names,
+      }),
+    );
+  }
+  expect(cliToolForQuery("/system reset-configuration")).not.toBe(resetTool);
+  expect(cliToolForQuery("/interface reset-counters")).not.toBe(resetTool);
+  expect(command).not.toHaveBeenCalled();
+});
+test("reset refuses arbitrary selectors, unsafe menus and invalid overrides", async () => {
+  for (const a of [
+    { menu: "/system" },
+    { menu: "/ip/firewall/filter" },
+    { id: "*A,*B" },
+    { id: "1" },
+  ])
+    await expect(run(resetTool, { ...poolReset, ...a })).rejects.toThrow();
+  for (const a of [
+    { id: undefined },
+    { menu: "/system/note" },
+    { properties: {} },
+    { properties: { numbers: "*B" } },
+    { menu: "/ipv6/pool", properties: { "prefix-length": 129 } },
+    { menu: "/system/note", id: undefined, properties: { "show-at-login": "yes" } },
+  ])
+    expect(await run(resetTool, { ...poolReset, ...a })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+});
+test("reset needs an exact live command, matching arguments and a unique readable row", async () => {
+  for (const listing of [
+    "",
+    inspectReset.replace("self reset", "self reset-configuration"),
+    inspectReset.replace("numbers", "number"),
+    inspectReset.replace("ranges", "unknown"),
+  ]) {
+    command.mockResolvedValueOnce(listing);
+    expect(await run(resetTool, poolReset)).toMatch(/^Error:/);
+  }
+  command.mockResolvedValueOnce(inspectReset).mockResolvedValueOnce("0");
+  expect(await run(resetTool, poolReset)).toMatch(/^Error:/);
+  readPool("failure: no such item");
+  expect(await run(resetTool, poolReset)).toMatch(/^Error:/);
+  expect(command.mock.calls.some(([s]) => s.startsWith("/ip pool reset"))).toBe(false);
+});
+test("reset binds reviewed state, command and device before one write and readback", async () => {
+  readPool();
+  const plan = JSON.parse((await run(resetTool, poolReset)) as string);
+  const args = { ...poolReset, confirm_target: plan.confirm_target };
+  expect(plan.command).toBe("/ip pool reset numbers=*A ranges=192.0.2.5-192.0.2.10");
+  readPool("*A name=changed");
+  expect(await run(resetTool, args)).toMatch(/^Error:/);
+  readPool();
+  expect(
+    await run(resetTool, { ...args, properties: { ...args.properties, comment: "changed" } }),
+  ).toMatch(/^Error:/);
+  readPool();
+  expect(await run(resetTool, args, { ...ctx, device: "other" })).toMatch(/^Error:/);
+  readPool()
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*A name=pool0");
+  expect(await run(resetTool, args)).toContain("Reset accepted");
+  expect(
+    command.mock.calls.filter(([s]) => s.startsWith("/ip pool reset")).map(([s]) => s),
+  ).toEqual([plan.command]);
+});
+test("reset can restore singleton defaults, quotes overrides and never retries uncertain writes", async () => {
+  const menu = "/system/note",
+    state = "note: hello";
+  const read = () =>
+    command.mockResolvedValueOnce("self reset cmd\nchild note arg").mockResolvedValueOnce(state);
+  read();
+  const input = { menu, properties: {} };
+  const plan = JSON.parse((await run(resetTool, input)) as string);
+  expect(plan.command).toBe("/system note reset");
+  read();
+  const escaped = JSON.parse(
+    (await run(resetTool, { menu, properties: { note: "line\n/system reboot" } })) as string,
+  );
+  expect(escaped.command).not.toContain("\n");
+  expect(escaped.command).toContain('note="');
+  read().mockResolvedValueOnce("").mockResolvedValueOnce("");
+  expect(await run(resetTool, { ...input, confirm_target: plan.confirm_target })).toContain(
+    "unconfirmed",
+  );
+  expect(command.mock.calls.filter(([s]) => s === plan.command)).toHaveLength(1);
 });

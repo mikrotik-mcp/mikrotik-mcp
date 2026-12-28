@@ -373,6 +373,7 @@
       "description": "Menu-specific fields and confirmed RouterOS configuration changes. Inspect the permitted fields before choosing values.",
       "alwaysOn": false,
       "tools": [
+        "reset_routeros_properties",
         "configure_routeros_settings",
         "edit_routeros_item",
         "add_routeros_item",
@@ -4702,6 +4703,14 @@
     {
       "name": "check_local_link_health",
       "module": "routeros-items",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "reset_routeros_properties",
+      "module": "routeros-config",
       "group": "System & Ops",
       "noDevice": false,
       "requires": null,

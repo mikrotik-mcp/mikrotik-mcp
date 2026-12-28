@@ -3,13 +3,14 @@ import type { ToolContext } from "../core/context";
 import { Cmd, looksLikeError, yesno, quoted } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 
-export async function inspectArguments(path: string, ctx: ToolContext) {
+export async function inspectArguments(path: string, ctx: ToolContext, exact = false) {
   const cmd = new Cmd("/console inspect")
     .set("request", "child")
     .set("path", path.slice(1).replaceAll("/", ","))
     .raw("without-paging");
   const reply = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 10000 });
   if (looksLikeError(reply)) return;
+  if (exact && reply.match(/^\s*self\s+(\S+)\s+cmd\b/m)?.[1] !== path.split("/").at(-1)) return;
   return new Set(Array.from(reply.matchAll(/^\s*child\s+(\S+)\s+arg\b/gm), (m) => m[1]!));
 }
 

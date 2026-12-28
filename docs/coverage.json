@@ -1,6 +1,6 @@
 {
   "version": "7.21.2",
-  "toolCount": 1485,
+  "toolCount": 1486,
   "moduleCount": 197,
   "dashboardCount": 61,
   "modules": [
@@ -283,6 +283,7 @@
     {
       "slug": "routeros-config",
       "tools": [
+        "reset_routeros_properties",
         "configure_routeros_settings",
         "edit_routeros_item",
         "add_routeros_item",

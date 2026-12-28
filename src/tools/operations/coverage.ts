@@ -23,6 +23,8 @@ import {
 import {
   rowAddFields,
   rowSetFields,
+  resetFields,
+  resetSettingsFields,
   globalSetFields,
   supportsRowEdit,
   editorFields,
@@ -289,6 +291,17 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
   }
   if ((op === "comment" || op === "unset") && supportsRowEdit(menu, op))
     add("edit_routeros_item", ["numbers", op === "comment" ? "comment" : "value-name"]);
+  if (op === "reset" && resetFields[menu]) {
+    const { values, switches, bare } = resetFields[menu]!;
+    add(
+      "reset_routeros_properties",
+      [Object.hasOwn(resetSettingsFields, menu) ? "" : "numbers", values, switches, bare]
+        .filter(Boolean)
+        .join(" ")
+        .split(" ")
+        .filter(Boolean),
+    );
+  }
   const spec =
     op === "add"
       ? rowAddFields[menu]

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   requiredOnCreate,
   rowAddFields,
@@ -8,6 +9,8 @@ import {
   editorFields,
   dedicatedEditFields,
   editorInputName,
+  resetFields,
+  resetSettingsFields,
   globalSetFields,
 } from "../core/routeros-config-fields";
 import { dedicatedOperations } from "../core/routeros-menus";
@@ -107,6 +110,26 @@ const milliseconds = (min: number) =>
   );
 const tunnelFields = z.object({ dscp: TunnelDscp.optional() });
 const fieldChecks: Readonly<Record<string, z.ZodType>> = {
+  "/system/note": z.object({ note: z.string().optional() }),
+  "/system/identity": z.object({ name: z.string().optional() }),
+  "/ip/pool": z
+    .object({
+      ranges: z.string().trim().min(1),
+      name: z.string(),
+      "next-pool": z.string(),
+      comment: z.string(),
+    })
+    .partial(),
+  "/ipv6/pool": z
+    .object({
+      prefix: z.cidrv6(),
+      "prefix-length": integer(1, 128),
+      "from-pool": z.string().trim().min(1),
+      name: z.string(),
+      "address-lists": z.string(),
+      comment: z.string(),
+    })
+    .partial(),
   "/interface/gre6": tunnelFields,
   "/interface/eoipv6": tunnelFields,
   "/interface/ipipv6": tunnelFields,
@@ -309,6 +332,16 @@ const settingsInput = {
 };
 
 const stableId = z.string().regex(/^\*[0-9A-Fa-f]+$/);
+const resetInput = {
+  menu: menuOf(resetFields),
+  id: stableId.optional().describe("Stable .id for a row. Omit for a settings menu."),
+  properties,
+  confirm_target: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .optional()
+    .describe("Copy from the preview after reviewing all defaults and overrides."),
+};
 const rowInput = {
   menu: menuOf(rowEditFields),
   unset: unsetFields,
@@ -576,6 +609,65 @@ const stageServiceInput = {
   confirm_menu: z.string(),
 };
 export const routerConfigTools: ToolModule = [
+  defineTool({
+    name: "reset_routeros_properties",
+    title: "Reset one RouterOS row or settings menu to defaults",
+    annotations: DANGEROUS,
+    description:
+      "RouterOS reset restores ALL omitted properties to defaults, including names and enabled state. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a row. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
+    inputSchema: resetInput,
+    async handler(input, ctx) {
+      const { menu, id, properties, confirm_target } = z.object(resetInput).parse(input);
+      const spec = resetFields[menu]!;
+      const row = !Object.hasOwn(resetSettingsFields, menu);
+      const warning =
+        "All omitted properties revert to device defaults. This can rename or enable the target.";
+      if (properties === undefined)
+        return JSON.stringify({ menu, ...fieldsOf(spec, true), id_required: row, warning });
+      if (row !== (id !== undefined))
+        return row
+          ? "Error: Supply one stable row ID."
+          : "Error: This settings menu takes no row ID.";
+      const path = cli(menu);
+      const cmd = new Cmd(`${path} reset`).opt("numbers", id);
+      const keys = Object.keys(properties);
+      if (keys.length) {
+        const problem = await applyFields(ctx, menu, cmd, spec, properties);
+        if (problem) return problem;
+      }
+      if (menu === "/ip/pool" && !String(properties.ranges ?? "").trim())
+        return "Error: Specify replacement ranges for the pool.";
+      const args = await inspectArguments(`${menu}/reset`, ctx, true);
+      if (!args?.size || args.has("numbers") !== row || keys.some((k) => !args.has(k)))
+        return "Error: Cannot verify reset and its arguments on this router.";
+      const read = id
+        ? new Cmd(`${path} print detail show-ids where`).set(".id", id).build()
+        : new Cmd(`${path} print`).build();
+      const snapshot = async () => {
+        if (id && !(await exists(path, id, ctx))) return;
+        const raw = await executeMikrotikCommand(read, ctx);
+        if (raw.trim() && !looksLikeError(raw)) return raw;
+      };
+      const before = await snapshot();
+      if (!before) return "Error: Cannot read the exact reset target.";
+      const command = cmd.build();
+      const approval = createHash("sha256")
+        .update(JSON.stringify([ctx.device, command, before]))
+        .digest("hex");
+      if (confirm_target === undefined)
+        return JSON.stringify({ menu, id, command, warning, confirm_target: approval });
+      if (confirm_target !== approval)
+        return "Error: Device, command or target state changed. Preview again.";
+      try {
+        const reply = await executeMikrotikCommand(command, ctx);
+        if (!reply.trim() && (await snapshot()))
+          return "Reset accepted. Read the target again to verify effective defaults and overrides.";
+      } catch {
+        // A reset may disconnect the session before the readback.
+      }
+      return "Error: Reset unconfirmed. Inspect the target before retrying.";
+    },
+  }),
   defineTool({
     name: "configure_routeros_settings",
 
@@ -1229,12 +1321,13 @@ export const routerConfigTools: ToolModule = [
       "Read allowed properties and whether each supports unset for a menu and operation without write privileges. Choose edit or unset to list allowed value-name entries. For edit, the response identifies the tool that can replace one property without opening the interactive editor. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
     inputSchema: {
       menu: menuOf({
+        ...resetFields,
         ...globalSetFields,
         ...rowAddFields,
         ...rowEditFields,
         ...dedicatedEditFields,
       }),
-      operation: z.enum(["add", "set", "comment", "unset", "edit"]),
+      operation: z.enum(["add", "set", "comment", "unset", "edit", "reset"]),
       field: z.string().optional(),
       live: z.boolean().default(false),
       reference: z.boolean().default(false),
@@ -1251,6 +1344,7 @@ export const routerConfigTools: ToolModule = [
       const editor = setter ? dedicatedEditFields[a.menu] : undefined;
       let spec: FieldList | undefined;
       if (a.operation === "add") spec = rowAddFields[a.menu];
+      else if (a.operation === "reset") spec = resetFields[a.menu];
       else if (a.operation === "comment") {
         if (setter || supportsRowEdit(a.menu, "comment")) spec = { values: "comment" };
       } else if (a.operation === "unset") spec = editor ?? rowEditFields[a.menu];
@@ -1258,7 +1352,10 @@ export const routerConfigTools: ToolModule = [
         spec = dedicatedEditFields[a.menu] ?? rowEditFields[a.menu] ?? globalSetFields[a.menu];
       else if (a.operation === "set") spec = rowSetFields[a.menu] ?? globalSetFields[a.menu];
       if (!spec) return "Error: Unsupported menu and operation.";
-      const { values, switches, unset } = fieldsOf(spec, a.operation === "add");
+      const { values, switches, unset } = fieldsOf(
+        spec,
+        a.operation === "add" || a.operation === "reset",
+      );
       const schema = setter ? ctx.tools?.schema(setter) : undefined;
       const inputs = schema?.properties as Record<string, { type?: string }> | undefined;
       const names = (a.operation === "unset" ? unset : [...values, ...switches]).filter(
@@ -1328,6 +1425,14 @@ export const routerConfigTools: ToolModule = [
       }
       return JSON.stringify({
         path,
+        reset:
+          a.operation === "reset"
+            ? {
+                tool: "reset_routeros_properties",
+                id_required: !Object.hasOwn(resetSettingsFields, a.menu),
+                warning: "All omitted properties revert to device defaults.",
+              }
+            : undefined,
         edit: setter
           ? {
               tool: setter,

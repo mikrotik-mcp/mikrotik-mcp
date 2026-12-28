@@ -323,6 +323,14 @@ export function howToRun(name: string, ctx: Pick<ToolContext, "tools">, query = 
   if (query) {
     const q = query.trim().toLowerCase();
     const parts = q.split(/[ /\t]+/);
+    if (
+      name === "reset_routeros_properties" &&
+      parts.includes("reset") &&
+      cliToolForQuery(q) === name
+    )
+      return invokeCall(name, ctx.tools?.schema(name), {
+        menu: parts.slice(0, parts.indexOf("reset")).join("/"),
+      });
     const edit = parts.indexOf("edit");
     const describe = "describe_routeros_fields";
     if (edit > 1 && cliToolForQuery(q) === name) {

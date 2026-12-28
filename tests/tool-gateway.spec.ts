@@ -180,6 +180,11 @@ describe("find_tools", () => {
       "describe_routeros_fields",
       { menu: "/interface/wifi", operation: "edit", field: "configuration.ssid" },
     ],
+    [
+      "/ip pool reset numbers=*1 ranges=192.0.2.1",
+      "reset_routeros_properties",
+      { menu: "/ip/pool" },
+    ],
     ["/ip/socks/edit value-name=enabled", "configure_routeros_settings", { menu: "/ip/socks" }],
     ["/log/warning", "write_log_message", { level: "warning", message: "<message>" }],
     [

@@ -1342,6 +1342,52 @@ export const rowSetFields: FieldMap = {
   },
 };
 
+// Reset also changes omitted properties. Only include reviewed menus with no secret or executable fields.
+export const resetSettingsFields: FieldMap = {
+  "/system/note": { values: "note", switches: "show-at-login show-at-cli-login" },
+  "/system/identity": { values: "name" },
+  "/system/clock/manual": globalSetFields["/system/clock/manual"]!,
+  "/system/console/screen": globalSetFields["/system/console/screen"]!,
+  "/system/dashboard/settings": globalSetFields["/system/dashboard/settings"]!,
+  "/interface/wifi/dashboard/settings": globalSetFields["/interface/wifi/dashboard/settings"]!,
+  "/tool/graphing": globalSetFields["/tool/graphing"]!,
+  "/ipv6/nd/prefix/default": globalSetFields["/ipv6/nd/prefix/default"]!,
+  "/ipv6/nd/settings": globalSetFields["/ipv6/nd/settings"]!,
+};
+export const resetFields: FieldMap = {
+  ...resetSettingsFields,
+  "/ip/pool": { values: "comment name next-pool ranges" },
+  "/ipv6/pool": { values: "address-lists comment from-pool name prefix prefix-length" },
+  "/system/leds": rowSetFields["/system/leds"]!,
+  "/system/resource/irq": rowSetFields["/system/resource/irq"]!,
+  "/interface/list": rowSetFields["/interface/list"]!,
+  "/interface/list/member": rowSetFields["/interface/list/member"]!,
+  "/interface/bridge/msti": rowSetFields["/interface/bridge/msti"]!,
+  "/interface/bridge/port/mst-override": rowSetFields["/interface/bridge/port/mst-override"]!,
+  "/interface/bridge/mdb": rowSetFields["/interface/bridge/mdb"]!,
+  "/interface/wifi/channel": rowSetFields["/interface/wifi/channel"]!,
+  "/interface/wifi/steering": rowSetFields["/interface/wifi/steering"]!,
+  "/interface/wifi/steering/neighbor-group":
+    rowSetFields["/interface/wifi/steering/neighbor-group"]!,
+  "/caps-man/channel": rowSetFields["/caps-man/channel"]!,
+  "/caps-man/rates": rowSetFields["/caps-man/rates"]!,
+  "/interface/wireless/channels": rowSetFields["/interface/wireless/channels"]!,
+  "/cmr/layout": rowSetFields["/cmr/layout"]!,
+  "/cmr/layout/node": rowSetFields["/cmr/layout/node"]!,
+  "/cmr/layout/link": rowSetFields["/cmr/layout/link"]!,
+  "/ip/dhcp-client/option": rowSetFields["/ip/dhcp-client/option"]!,
+  "/ip/dhcp-server/option": rowSetFields["/ip/dhcp-server/option"]!,
+  "/ip/dhcp-server/option/sets": rowSetFields["/ip/dhcp-server/option/sets"]!,
+  "/ipv6/dhcp-client/option": rowSetFields["/ipv6/dhcp-client/option"]!,
+  "/ipv6/dhcp-server/option": rowSetFields["/ipv6/dhcp-server/option"]!,
+  "/ipv6/dhcp-server/option/sets": rowSetFields["/ipv6/dhcp-server/option/sets"]!,
+  "/ipv6/dhcp-relay/option": rowSetFields["/ipv6/dhcp-relay/option"]!,
+  "/routing/filter/community-ext-list": rowSetFields["/routing/filter/community-ext-list"]!,
+  "/routing/filter/community-large-list": rowSetFields["/routing/filter/community-large-list"]!,
+  "/routing/filter/community-list": rowSetFields["/routing/filter/community-list"]!,
+  "/routing/filter/num-list": rowSetFields["/routing/filter/num-list"]!,
+};
+
 // These tables have dedicated setters or no set verb. Keep their general setters separate.
 const nativeCommentMenus = [
   "/container",

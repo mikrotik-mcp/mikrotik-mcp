@@ -20,6 +20,7 @@ import {
   rowAddFields,
   rowSetFields,
   rowEditFields,
+  resetFields,
   globalSetFields,
   supportsRowEdit,
   editorFields,
@@ -754,6 +755,7 @@ registerMenus(globalCounterMenus, "reset-counters", "reset_routeros_counters");
 
 registerMenus(removableMenus, "remove", "remove_routeros_item");
 
+registerMenus(Object.keys(resetFields), "reset", "reset_routeros_properties");
 registerMenus(Object.keys(globalSetFields), "set", "configure_routeros_settings");
 
 registerMenus(Object.keys(rowSetFields), "set", "edit_routeros_item");
@@ -925,6 +927,7 @@ export function cliToolForQuery(query: string): string | undefined {
       "set",
       "add",
       "remove",
+      "reset",
       "reset-counters",
       "reset-counters-all",
       "fetch",
