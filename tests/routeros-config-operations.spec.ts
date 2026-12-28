@@ -429,6 +429,7 @@ test("Netinstall placement preserves disabled staging and verifies the returned 
       version: "7.25.3",
       mac: "02:11:22:33:44:55",
       comment: "lab",
+      extra_packages: ["container", "ups"],
       place_before: "*A",
     },
   };
@@ -445,10 +446,10 @@ test("Netinstall placement preserves disabled staging and verifies the returned 
   expect(await run("stage_routeros_service", input)).toContain("was applied");
   expect(command.mock.calls[2][0]).toContain(":put [/tool netinstall add disabled=yes ");
   expect(command.mock.calls[2][0]).toContain(
-    "comment=lab auto-reboot=none install-once=yes keep-old-configuration=yes place-before=*A]",
+    "extra-packages=container,ups comment=lab auto-reboot=none install-once=yes keep-old-configuration=yes place-before=*A]",
   );
   expect(command.mock.calls[3][0]).toContain(
-    "mac-address=02:11:22:33:44:55 and disabled=yes and .id=*F",
+    "mac-address=02:11:22:33:44:55 and disabled=yes and extra-packages=container,ups and .id=*F",
   );
 });
 

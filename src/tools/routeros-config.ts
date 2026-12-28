@@ -40,6 +40,7 @@ import {
   mqttQos,
   mqttScriptLimit,
   ntpKeyReference,
+  netinstallExtras,
   portNumber,
 } from "../core/schema";
 import { routerOSVersion, tlsVersionError, loggingVersionError } from "../core/routeros-v6";
@@ -726,6 +727,7 @@ const stageServiceInput = {
     }),
     z.strictObject({
       menu: z.literal("/tool/netinstall"),
+      extra_packages: netinstallExtras,
       place_before: addSelectors.place_before,
       comment: z.string().max(512).optional(),
       interface: serviceLabel,
@@ -1492,11 +1494,14 @@ export const routerConfigTools: ToolModule = [
             if ((Number.parseInt(r.mac.slice(0, 2), 16) & 1) !== 0 || r.mac === "00:00:00:00:00:00")
               return "Error: Use one unicast hardware address.";
             check.set("mac-address", r.mac);
+            if (r.extra_packages)
+              verify.raw("and").set("extra-packages", r.extra_packages.join(","));
             cmd
               .set("interface", r.interface)
               .set("mac-address", r.mac)
               .set("ip-range", r.ip)
               .set("version", r.version)
+              .opt("extra-packages", r.extra_packages?.join(","))
               .opt("comment", r.comment)
               .set("auto-reboot", "none")
               .bool("install-once", true)

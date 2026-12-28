@@ -200,6 +200,72 @@ test("downgrade refuses unreviewed packages or mixed versions", async () => {
   expect(await run("request_routeros_installation", input)).toContain("sent");
   expect(command.mock.calls[2]?.[0]).toBe("/system package downgrade");
 });
+test("cache accepts channel defaults only with an exact package selection", async () => {
+  const tool = "request_routeros_installation";
+  const request = { action: "cache", arch: "arm64", packages: ["container", "ups"] };
+  const input = { request, confirm_target: "cache latest arm64 container,ups" };
+  for (const packages of [[], ["ups", "ups"], ["ups;quit"], ["unknown"]]) {
+    await expect(run(tool, { ...input, request: { ...request, packages } })).rejects.toThrow();
+  }
+  expect(await run(tool, { ...input, confirm_target: "cache latest arm64" })).toContain("Confirm");
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce(JSON.stringify([{ ".id": "*1", status: "queued", url: "hidden" }]))
+    .mockResolvedValueOnce("[]")
+    .mockRejectedValueOnce(new Error("timeout"));
+  expect(await run(tool, input)).toContain("Cache request sent");
+  expect(command.mock.calls[0]?.[0]).toBe(
+    "/tool netinstall cache add arch=arm64 packages=container,ups",
+  );
+  const structured = {
+    request: { ...request, as_value: true },
+    confirm_target: input.confirm_target,
+  };
+  expect(JSON.parse(z.string().parse(await run(tool, structured)))).toEqual({
+    cache: [{ ".id": "*1", status: "queued" }],
+  });
+  expect(command.mock.calls[1]?.[0]).toContain("packages=container,ups as-value]]");
+  expect(await run(tool, structured)).toContain("unconfirmed");
+  expect(await run(tool, structured)).toContain("unconfirmed");
+  expect(command).toHaveBeenCalledTimes(4);
+});
+test("install requires the explicit version, exact packages and recovery consent", async () => {
+  const tool = "request_routeros_installation";
+  const request = {
+    action: "install",
+    id: "*A",
+    mac: "02:11:22:33:44:55",
+    extra_packages: ["container", "ups"],
+    backup_verified: true,
+    physical_recovery: true,
+    confirm_erase: true,
+  };
+  const input = {
+    request,
+    version: "7.25.3",
+    confirm_target: "install 7.25.3 *A 02:11:22:33:44:55 container,ups",
+  };
+  expect(await run(tool, { ...input, version: undefined })).toContain("explicit version");
+  expect(await run(tool, { ...input, request: { ...request, extra_packages: ["ups"] } })).toContain(
+    "Confirm",
+  );
+  for (const patch of [
+    { extra_packages: ["routeros"] },
+    { confirm_erase: false },
+    { backup_verified: false },
+    { physical_recovery: false },
+  ]) {
+    await expect(run(tool, { ...input, request: { ...request, ...patch } })).rejects.toThrow();
+  }
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("");
+  expect(await run(tool, input)).toContain("Request sent");
+  expect(command.mock.calls[1]?.[0]).toBe(
+    "/tool netinstall devices install numbers=*A version=7.25.3 extra-packages=container,ups auto-reboot=none",
+  );
+});
+
 test("Netinstall cache does not install and installation never enables auto-reboot", async () => {
   const input = {
     version: "7.25.3",

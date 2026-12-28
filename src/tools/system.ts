@@ -11,6 +11,7 @@ import { backupDir } from "../backups/vault";
 import { checkUpdates, ignoreMissingDescription } from "./_update-check";
 import { terse, tersePrint } from "./_terse";
 import { z } from "zod";
+import { netinstallExtras, netinstallCachePackages } from "../core/schema";
 import { redactSecrets } from "../utils";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE, READ, defineTool, DANGEROUS } from "../core/registry";
@@ -774,16 +775,28 @@ export const systemTools: ToolModule = [
     title: "Review a downgrade, Netinstall cache or selected installation",
     annotations: DANGEROUS,
     description:
-      "Prepare Netinstall cache for an architecture, request installation on one verified Netinstall client without automatic reboot, or request a local downgrade and reboot using verified uploaded packages. Installation can erase the target. Require explicit physical recovery and backups for installation or downgrade. Confirm the selected device and target version. A timeout or reboot prompt does not prove success.",
+      "Download selected Netinstall packages to cache for an architecture (omit version to use the update channel), request installation on one verified Netinstall client without automatic reboot, or request a local downgrade and reboot using verified uploaded packages. Installation can erase the target. Require explicit physical recovery and backups for installation or downgrade. Confirm the selected device and target version. A timeout or reboot prompt does not prove success.",
     inputSchema: {
-      version: z.string().regex(/^7\.\d{1,3}(?:\.\d{1,3})?$/),
+      version: z
+        .string()
+        .regex(/^7\.\d{1,3}(?:\.\d{1,3})?$/)
+        .optional()
+        .describe("Required for installation and downgrade. Only cache may omit version."),
       request: z.discriminatedUnion("action", [
         z.strictObject({
           action: z.literal("cache"),
+          packages: netinstallCachePackages,
+          as_value: z
+            .boolean()
+            .optional()
+            .describe(
+              "Request structured cache results. Only public IDs, paths and status are returned.",
+            ),
           arch: z.enum(["arm", "arm64", "mipsbe", "mmips", "ppc", "smips", "tile", "x86"]),
         }),
         z.strictObject({
           action: z.literal("install"),
+          extra_packages: netinstallExtras,
           id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
           mac: z.string().regex(/^(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$/),
           backup_verified: z.literal(true),
@@ -804,20 +817,30 @@ export const systemTools: ToolModule = [
       confirm_target: z
         .string()
         .describe(
-          "Repeat action and version, then architecture for cache, ID and MAC for install, or reboot for downgrade. Separate with spaces.",
+          "Repeat action and version (latest for cache without version), then architecture for cache, ID and MAC for install, or reboot for downgrade. For cache and install append any selected package names joined by commas in input order. Separate parts with spaces.",
         ),
     },
     async handler(a, ctx) {
       const r = a.request;
+      if (r.action !== "cache" && !a.version)
+        return "Error: An explicit version is required for installation or downgrade.";
+      const packages = (
+        r.action === "cache" ? r.packages : r.action === "install" ? r.extra_packages : undefined
+      )?.join(",");
       const target = [
         r.action,
-        a.version,
+        a.version ?? "latest",
         r.action === "cache" ? r.arch : r.action === "install" ? `${r.id} ${r.mac}` : "reboot",
+        ...(packages ? [packages] : []),
       ].join(" ");
       if (a.confirm_target !== target) return "Error: Confirm the exact installation target.";
       let cmd: Cmd;
       if (r.action === "cache") {
-        cmd = new Cmd("/tool netinstall cache add").set("arch", r.arch).set("version", a.version);
+        cmd = new Cmd("/tool netinstall cache add")
+          .set("arch", r.arch)
+          .opt("version", a.version)
+          .opt("packages", packages)
+          .raw(r.as_value ? "as-value" : undefined);
       } else if (r.action === "install") {
         if (!r.backup_verified || !r.physical_recovery || !r.confirm_erase)
           return "Error: Verify recovery and erase consent.";
@@ -829,7 +852,8 @@ export const systemTools: ToolModule = [
           return "Error: Device ID and MAC do not match.";
         cmd = new Cmd("/tool netinstall devices install")
           .set("numbers", r.id)
-          .set("version", a.version)
+          .set("version", a.version!)
+          .opt("extra-packages", packages)
           .set("auto-reboot", "none");
       } else {
         if (!r.backup_verified || !r.physical_recovery || !r.confirm_reboot)
@@ -860,9 +884,38 @@ export const systemTools: ToolModule = [
         }
         cmd = new Cmd("/system package downgrade");
       }
-      const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 30000 });
-      if (looksLikeError(raw))
-        return "Error: Installation request rejected. Inspect state before retrying.";
+      const structured = r.action === "cache" && r.as_value;
+      const raw = await executeMikrotikCommand(
+        structured ? cmd.jsonResult(true) : cmd.build(),
+        ctx,
+        { maxMs: 30000 },
+      ).catch(() => undefined);
+      if (raw === undefined) return "Error: Request unconfirmed. Inspect state before retrying.";
+      if (looksLikeError(raw)) return "Error: Request rejected. Inspect state before retrying.";
+      if (r.action === "cache") {
+        if (!structured)
+          return "Cache request sent. Check /tool/netinstall/cache for download status.";
+        const entry = z.object({
+          ".id": z
+            .string()
+            .regex(/^\*[0-9a-f]+$/i)
+            .optional(),
+          path: z.string().max(512).optional(),
+          status: z.string().max(256).optional(),
+        });
+        try {
+          const result = JSON.parse(raw);
+          const rows = z
+            .array(entry)
+            .min(1)
+            .max(64)
+            .parse(Array.isArray(result) ? result : [result]);
+          if (rows.every((row) => Object.keys(row).length)) return JSON.stringify({ cache: rows });
+        } catch {
+          /* The request may have been accepted even without a result. */
+        }
+        return "Error: Cache response unconfirmed. Check /tool/netinstall/cache before retrying.";
+      }
       return "Request sent. Verify console prompts, boot state and installed version independently. Do not retry automatically.";
     },
   }),

@@ -33,6 +33,45 @@ export const packetPriority = z.union([
   z.enum(["from-dscp", "from-ingress", "from-dscp-high-3-bits"]),
 ]);
 
+const netinstallExtra = z.enum([
+  "container",
+  "dude",
+  "extra-nic",
+  "gps",
+  "iot",
+  "iot-bt-extra",
+  "lora",
+  "lte",
+  "netinstall",
+  "openflow",
+  "rose-storage",
+  "switch-marvell",
+  "tr069-client",
+  "ups",
+  "user-manager",
+  "wifi-halow-mm",
+  "wifi-mediatek",
+  "wifi-qcom",
+  "wifi-qcom-ac",
+  "wifi-qcom-be",
+  "wireless",
+  "zerotier",
+]);
+const uniquePackages = (names: string[]) => new Set(names).size === names.length;
+export const netinstallExtras = z
+  .array(netinstallExtra)
+  .min(1)
+  .max(netinstallExtra.options.length)
+  .refine(uniquePackages, "Duplicate extra package.")
+  .optional()
+  .describe("Additional packages supported by the target architecture. RouterOS is implicit.");
+export const netinstallCachePackages = z
+  .array(netinstallExtra.or(z.literal("routeros")))
+  .min(1)
+  .max(netinstallExtra.options.length + 1)
+  .refine(uniquePackages, "Duplicate cache package.")
+  .optional();
+
 export const packageUpdateChannel = z.enum(["stable", "long-term", "testing", "development"]);
 
 export const checkGateway = z.enum(["none", "arp", "ping", "bfd"]);

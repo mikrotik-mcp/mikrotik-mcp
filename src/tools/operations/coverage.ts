@@ -68,7 +68,10 @@ const reads = new Map(
 const wifiFilters = "address bssid event time time-start time-end";
 const dedicatedFields: Readonly<Record<string, string>> = {
   "/ip/ssh/known-hosts/add": "host key comment",
-  "/tool/netinstall/add": "interface mac-address ip-range version comment place-before",
+  "/tool/netinstall/add":
+    "interface mac-address ip-range version extra-packages comment place-before",
+  "/tool/netinstall/cache/add": "arch version packages as-value",
+  "/tool/netinstall/devices/install": "numbers version extra-packages",
   "/user-manager/user/add-batch-users":
     "username-prefix number-of-users username-length username-characters password-length password-characters profile group caller-id shared-users comment disabled",
   "/user-manager/user/generate-voucher": "numbers voucher-template",

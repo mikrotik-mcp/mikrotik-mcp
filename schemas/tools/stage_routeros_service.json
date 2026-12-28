@@ -223,6 +223,39 @@
               "type": "string",
               "const": "/tool/netinstall"
             },
+            "extra_packages": {
+              "description": "Additional packages supported by the target architecture. RouterOS is implicit.",
+              "minItems": 1,
+              "maxItems": 22,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "container",
+                  "dude",
+                  "extra-nic",
+                  "gps",
+                  "iot",
+                  "iot-bt-extra",
+                  "lora",
+                  "lte",
+                  "netinstall",
+                  "openflow",
+                  "rose-storage",
+                  "switch-marvell",
+                  "tr069-client",
+                  "ups",
+                  "user-manager",
+                  "wifi-halow-mm",
+                  "wifi-mediatek",
+                  "wifi-qcom",
+                  "wifi-qcom-ac",
+                  "wifi-qcom-be",
+                  "wireless",
+                  "zerotier"
+                ]
+              }
+            },
             "place_before": {
               "description": "Insert before this stable .id and check the resulting order.",
               "type": "string",
