@@ -666,43 +666,107 @@ export const routerConfigTools: ToolModule = [
     title: "Configure a DNS adlist or certificate revocation list source",
     annotations: DANGEROUS,
     description:
-      "Add an HTTPS DNS adlist (SSL verification enabled) or CRL, or replace a CRL URL by ID. Use a trusted public, unsigned URL without credentials or parameters. URLs appear in the router configuration. Confirm the host and operation explicitly. DNS adlists start disabled.",
+      "Configure a DNS adlist from a file already on the router or an HTTPS URL, or add or edit a CRL URL. Supply exactly one source. Use trusted URLs without credentials, query strings or fragments. Adlists start disabled. Replace a source only on a disabled row of the same kind. Review before enabling. No file contents or downloads are returned.",
     inputSchema: {
-      action: z.enum(["/ip/dns/adlist/add", "/certificate/crl/add", "/certificate/crl/set"]),
-      url: z.string().url().max(1024),
+      action: z.enum([
+        "/ip/dns/adlist/add",
+        "/ip/dns/adlist/set",
+        "/certificate/crl/add",
+        "/certificate/crl/set",
+      ]),
+      url: z.string().url().max(1024).optional(),
+      file: z
+        .string()
+        .min(1)
+        .max(255)
+        .refine(
+          (value: string) =>
+            !/[\\:\p{Cc}]/u.test(value) &&
+            value.split("/").every((p: string) => !!p && p.trim() === p && p !== "." && p !== ".."),
+          "Use a relative path from /file print.",
+        )
+        .optional()
+        .describe("Existing RouterOS DNS blocklist file. Use the exact name from /file print."),
+      comment: z
+        .string()
+        .max(512)
+        .optional()
+        .describe("Adlist comment. An empty string clears it."),
       id: z
         .string()
         .regex(/^\*[0-9A-Fa-f]+$/)
         .optional(),
       confirm_target: z
         .string()
-        .describe("Repeat the action path, hostname, and ID if editing, separated by spaces."),
+        .describe(
+          "Repeat the action path, hostname or exact file path, and stable ID if editing, separated by spaces.",
+        ),
     },
     async handler(a, ctx) {
-      const url = new URL(a.url);
-      if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash)
+      const editing = a.action.endsWith("/set");
+      const adlist = a.action.startsWith("/ip/dns/adlist/");
+      if (!adlist && (a.file !== undefined || a.comment !== undefined))
+        return "Error: CRL sources accept only HTTPS URLs.";
+      if ((a.file === undefined) === (a.url === undefined))
+        return "Error: Supply exactly one URL or router file.";
+      const url = a.url === undefined ? undefined : new URL(a.url);
+      if (
+        url &&
+        (url.protocol !== "https:" || url.username || url.password || url.search || url.hash)
+      )
         return "Error: Use an HTTPS URL without credentials, query or fragment.";
-      const editing = a.action === "/certificate/crl/set";
-      const adlist = a.action === "/ip/dns/adlist/add";
       if (
         editing !== (a.id !== undefined) ||
-        a.confirm_target !== [a.action, url.hostname, a.id].filter(Boolean).join(" ")
+        a.confirm_target !== [a.action, url?.hostname ?? a.file, a.id].filter(Boolean).join(" ")
       )
-        return "Error: Confirm action, hostname and CRL ID when editing.";
+        return "Error: Confirm the exact action, hostname or file, and ID when editing.";
       const menu = adlist ? "/ip dns adlist" : "/certificate crl";
-      if (editing && !(await exists(menu, a.id, ctx))) return "Error: CRL ID unavailable.";
+      if (a.file !== undefined) {
+        const staged = new Cmd("/file print count-only where")
+          .set("name", a.file)
+          .raw("and type!=directory and type!=disk");
+        if ((await executeMikrotikCommand(staged.build(), ctx)).trim() !== "1")
+          return "Error: Expected one existing adlist file.";
+      }
+      if (editing && !adlist && !(await exists(menu, a.id, ctx)))
+        return "Error: CRL ID unavailable.";
+      const field = url ? "url" : "file";
+      const source = url?.href ?? a.file;
+      const check = new Cmd(`${menu} print count-only where`).set(field, source);
+      const duplicate =
+        editing && adlist
+          ? new Cmd(check.build()).raw(`and .id!=${quoted(a.id)}`).build()
+          : check.build();
+      if ((!editing || adlist) && (await executeMikrotikCommand(duplicate, ctx)).trim() !== "0")
+        return "Error: Duplicate or inaccessible list source.";
       const cmd = new Cmd(menu + (editing ? " set" : " add"))
         .opt("numbers", a.id)
-        .set("url", url.href);
-      if (adlist) cmd.bool("ssl-verify", true).bool("disabled", true);
-      const check = new Cmd(`${menu} print count-only where`).set("url", url.href);
-      if (!editing && (await executeMikrotikCommand(check.build(), ctx)).trim() !== "0")
-        return "Error: Duplicate or inaccessible URL.";
-      const raw = await executeMikrotikCommand(cmd.build(), ctx);
+        .set(field, source);
+      if (adlist) {
+        if (url) cmd.bool("ssl-verify", true);
+        cmd.bool("disabled", true).opt("comment", a.comment);
+        check.raw("and disabled=yes");
+      }
+      let raw: string;
+      if (editing && adlist) {
+        // RouterOS can retain a previous file alongside a new URL. Guard the row in the same request.
+        const match = new Cmd(`${menu} find where`)
+          .set(".id", a.id)
+          .raw("and disabled=yes")
+          .raw(url ? "and !file" : 'and (!url or url="")');
+        const update = new Cmd(`:if ([:len [${match.build()}]]=1) do={`)
+          .raw(cmd.build())
+          .raw('; :put "changed" } else={ :put "skipped" }');
+        raw = (await executeMikrotikCommand(update.build(), ctx)).trim();
+        if (raw === "skipped") return "Error: Expected a disabled adlist of the same source type.";
+        if (raw !== "changed") return "Error: Adlist update unconfirmed. Recheck before retrying.";
+      } else raw = await executeMikrotikCommand(cmd.build(), ctx);
       if (editing) check.raw("and").set(".id", a.id);
       if (looksLikeError(raw) || (await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
         return "Error: List source unconfirmed. Recheck before retrying.";
-      return "List URL verified. Check download and validation status separately.";
+      return adlist
+        ? "Disabled adlist source verified. Check list import status separately."
+        : "List URL verified. Check download and validation status separately.";
     },
   }),
   defineTool({

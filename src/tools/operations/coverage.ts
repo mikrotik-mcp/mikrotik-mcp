@@ -207,6 +207,13 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
   const add = (tool: string, fields: string[] = []) =>
     result.push({ path, tool, fields, source: "generic" });
   const dedicated = dedicatedOperations.get(path);
+  if (path === "/ip/dns/adlist/add" || path === "/ip/dns/adlist/set")
+    result.push({
+      path,
+      source: "dedicated",
+      tool: "configure_routeros_list_source",
+      fields: [...(op === "set" ? ["numbers"] : []), "file", "url", "comment"],
+    });
   if (path === "/ip/cloud/set") add("set_back_to_home_vpn", ["back-to-home-vpn"]);
   if (dedicated)
     result.push({

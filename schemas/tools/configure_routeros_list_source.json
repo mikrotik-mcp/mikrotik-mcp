@@ -5,12 +5,28 @@
   "properties": {
     "action": {
       "type": "string",
-      "enum": ["/ip/dns/adlist/add", "/certificate/crl/add", "/certificate/crl/set"]
+      "enum": [
+        "/ip/dns/adlist/add",
+        "/ip/dns/adlist/set",
+        "/certificate/crl/add",
+        "/certificate/crl/set"
+      ]
     },
     "url": {
       "type": "string",
       "maxLength": 1024,
       "format": "uri"
+    },
+    "file": {
+      "description": "Existing RouterOS DNS blocklist file. Use the exact name from /file print.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "comment": {
+      "description": "Adlist comment. An empty string clears it.",
+      "type": "string",
+      "maxLength": 512
     },
     "id": {
       "type": "string",
@@ -18,12 +34,12 @@
     },
     "confirm_target": {
       "type": "string",
-      "description": "Repeat the action path, hostname, and ID if editing, separated by spaces."
+      "description": "Repeat the action path, hostname or exact file path, and stable ID if editing, separated by spaces."
     },
     "reason": {
       "type": "string",
       "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["action", "url", "confirm_target", "reason"]
+  "required": ["action", "confirm_target", "reason"]
 }

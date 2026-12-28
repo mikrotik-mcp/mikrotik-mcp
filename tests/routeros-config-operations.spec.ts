@@ -128,6 +128,62 @@ test.each(["/ip/dns/adlist/add", "/certificate/crl/add", "/certificate/crl/set"]
   },
 );
 
+test("file adlists verify source, duplicates and disabled state without fetching a URL", async () => {
+  const action = "/ip/dns/adlist/add",
+    file = "flash/my list.txt",
+    input = { action, file, comment: "guest", confirm_target: `${action} ${file}` };
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1");
+  expect(await run("configure_routeros_list_source", input)).toContain("verified");
+  expect(command.mock.calls.map(([c]) => c)).toEqual([
+    '/file print count-only where name="flash/my list.txt" and type!=directory and type!=disk',
+    '/ip dns adlist print count-only where file="flash/my list.txt"',
+    '/ip dns adlist add file="flash/my list.txt" disabled=yes comment=guest',
+    '/ip dns adlist print count-only where file="flash/my list.txt" and disabled=yes',
+  ]);
+});
+test("adlist edits require a unique source and a disabled same-kind target", async () => {
+  const action = "/ip/dns/adlist/set",
+    url = "https://example.org/lists/ad",
+    id = "*A",
+    input = { action, id, url, confirm_target: `${action} example.org ${id}` };
+  const change = () => run("configure_routeros_list_source", input);
+  command.mockResolvedValueOnce("1");
+  expect(await change()).toContain("Duplicate");
+  expect(command).toHaveBeenCalledTimes(1);
+  expect(command.mock.calls[0]?.[0]).toContain('and .id!="*A"');
+  command.mockResolvedValueOnce("0").mockResolvedValueOnce("skipped");
+  expect(await change()).toContain("same source type");
+  command.mockResolvedValueOnce("0").mockResolvedValueOnce("changed").mockResolvedValueOnce("1");
+  expect(await change()).toContain("verified");
+  expect(command.mock.calls[4]?.[0]).toContain("find where .id=*A and disabled=yes and !file");
+  expect(command.mock.calls[4]?.[0]).toContain("ssl-verify=yes disabled=yes");
+  expect(command.mock.calls[5]?.[0]).toContain("disabled=yes and .id=*A");
+});
+test("adlist source errors do not reach writes", async () => {
+  const action = "/ip/dns/adlist/add",
+    file = "list.txt",
+    confirm_target = `${action} ${file}`;
+  const submit = (data: Record<string, unknown>) =>
+    run("configure_routeros_list_source", { action, confirm_target, ...data });
+  for (const data of [
+    {},
+    { file, url: "https://example.org/" },
+    { file, action: "/certificate/crl/add" },
+    { file, id: "*A" },
+    { file, confirm_target: "other" },
+  ])
+    expect(await submit(data)).toMatch(/^Error:/);
+  for (const bad of ["../list", "dir//file", "/etc/list", "ftp://server/list", "x\ny", "a\\b"])
+    await expect(submit({ file: bad })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await submit({ file })).toContain("existing adlist file");
+  expect(command).toHaveBeenCalledTimes(1);
+});
 test("app setup bypasses interactive prompts and reads back the three settings", async () => {
   const input = {
     request: { action: "setup", disk: "usb1", bridge: "lan", router_ip: "192.0.2.1" },

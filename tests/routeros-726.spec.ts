@@ -40,6 +40,21 @@ test.each([
 ])("routes %s to the dedicated operation", (query, name) => {
   expect(cliToolForQuery(query)).toBe(name);
 });
+test("source edits use the confirmed adlist handler and keep normal field edits separate", () => {
+  expect(cliToolForQuery("/ip/dns/adlist/set numbers=*A file=lists/test.txt")).toBe(
+    "configure_routeros_list_source",
+  );
+  expect(cliToolForQuery("/ip dns adlist set numbers=*A url=https://example.org/list")).toBe(
+    "configure_routeros_list_source",
+  );
+  expect(cliToolForQuery("/ip/dns/adlist/set comment=abc")).toBe("edit_routeros_item");
+  expect(bindings("/ip/dns/adlist/set", [])).toContainEqual(
+    expect.objectContaining({
+      tool: "configure_routeros_list_source",
+      fields: ["numbers", "file", "url", "comment"],
+    }),
+  );
+});
 test("exact CLI routes and audit bindings resolve to registered tools", () => {
   for (const [path, tool] of dedicatedOperations) {
     expect(tools.has(tool), path).toBe(true);
@@ -1962,6 +1977,7 @@ test.each([
   ["/queue/type/edit", "update_queue_type", "number"],
   ["/file/edit", "manage_router_file", "number"],
   ["/interface/ethernet/switch/port-isolation/edit", "update_switch_port_isolation", "value-name"],
+  ["/ip/dns/adlist/add", "configure_routeros_list_source", "file"],
   ["/ip/dns/edit", "set_dns_servers", "value-name"],
   ["/system/note/edit", "set_note", "value-name"],
   ["/interface/gre6/edit", "edit_routeros_item", "number"],

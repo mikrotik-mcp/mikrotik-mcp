@@ -12295,19 +12295,35 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Add an HTTPS DNS adlist (SSL verification enabled) or CRL, or replace a CRL URL by ID. Use a trusted public, unsigned URL without credentials or parameters. URLs appear in the router configuration. Confirm the host and operation explicitly. DNS adlists start disabled.",
+      "description": "Configure a DNS adlist from a file already on the router or an HTTPS URL, or add or edit a CRL URL. Supply exactly one source. Use trusted URLs without credentials, query strings or fragments. Adlists start disabled. Replace a source only on a disabled row of the same kind. Review before enabling. No file contents or downloads are returned.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "action": {
             "type": "string",
-            "enum": ["/ip/dns/adlist/add", "/certificate/crl/add", "/certificate/crl/set"]
+            "enum": [
+              "/ip/dns/adlist/add",
+              "/ip/dns/adlist/set",
+              "/certificate/crl/add",
+              "/certificate/crl/set"
+            ]
           },
           "url": {
             "type": "string",
             "maxLength": 1024,
             "format": "uri"
+          },
+          "file": {
+            "description": "Existing RouterOS DNS blocklist file. Use the exact name from /file print.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "comment": {
+            "description": "Adlist comment. An empty string clears it.",
+            "type": "string",
+            "maxLength": 512
           },
           "id": {
             "type": "string",
@@ -12315,14 +12331,14 @@
           },
           "confirm_target": {
             "type": "string",
-            "description": "Repeat the action path, hostname, and ID if editing, separated by spaces."
+            "description": "Repeat the action path, hostname or exact file path, and stable ID if editing, separated by spaces."
           },
           "reason": {
             "type": "string",
             "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
           }
         },
-        "required": ["action", "url", "confirm_target", "reason"]
+        "required": ["action", "confirm_target", "reason"]
       }
     },
     {

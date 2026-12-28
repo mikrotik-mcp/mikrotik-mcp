@@ -73,14 +73,16 @@ Add one explicit credential on a trusted router. Use confirm_menu /ip/ipsec/key/
 
 **Configure a DNS adlist or certificate revocation list source** · Risk: **dangerous**
 
-Add an HTTPS DNS adlist (SSL verification enabled) or CRL, or replace a CRL URL by ID. Use a trusted public, unsigned URL without credentials or parameters. URLs appear in the router configuration. Confirm the host and operation explicitly. DNS adlists start disabled.
+Configure a DNS adlist from a file already on the router or an HTTPS URL, or add or edit a CRL URL. Supply exactly one source. Use trusted URLs without credentials, query strings or fragments. Adlists start disabled. Replace a source only on a disabled row of the same kind. Review before enabling. No file contents or downloads are returned.
 
 | Parameter        | Required | Definition                                                                                                                                                                        |
 | ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `action`         | Yes      | `{"type":"string","enum":["/ip/dns/adlist/add","/certificate/crl/add","/certificate/crl/set"]}`                                                                                   |
-| `url`            | Yes      | `{"type":"string","maxLength":1024,"format":"uri"}`                                                                                                                               |
+| `action`         | Yes      | `{"type":"string","enum":["/ip/dns/adlist/add","/ip/dns/adlist/set","/certificate/crl/add","/certificate/crl/set"]}`                                                              |
+| `url`            | No       | `{"type":"string","maxLength":1024,"format":"uri"}`                                                                                                                               |
+| `file`           | No       | Existing RouterOS DNS blocklist file. Use the exact name from /file print. `{"type":"string","minLength":1,"maxLength":255}`                                                      |
+| `comment`        | No       | Adlist comment. An empty string clears it. `{"type":"string","maxLength":512}`                                                                                                    |
 | `id`             | No       | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                                 |
-| `confirm_target` | Yes      | Repeat the action path, hostname, and ID if editing, separated by spaces. `{"type":"string"}`                                                                                     |
+| `confirm_target` | Yes      | Repeat the action path, hostname or exact file path, and stable ID if editing, separated by spaces. `{"type":"string"}`                                                           |
 | `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## prepare_routeros_app
