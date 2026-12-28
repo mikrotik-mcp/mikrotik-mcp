@@ -567,7 +567,7 @@ describe("buildFtCommands + resolveMobilityDomain", () => {
     expect(cmds[0]).toContain('/interface wifi security set [find name="corp"]');
     expect(cmds[0]).toContain("ft=yes");
     expect(cmds[0]).toContain("ft-over-ds=yes");
-    expect(cmds[0]).toContain("ft-mobility-domain=0001");
+    expect(cmds[0]).toContain("ft-mobility-domain=1");
   });
 
   test("converges mismatched mobility domains onto one (the first existing value)", () => {
@@ -578,17 +578,17 @@ describe("buildFtCommands + resolveMobilityDomain", () => {
         { name: "b", ft: true, ftMobilityDomain: "bb22" },
       ],
     });
-    expect(resolveMobilityDomain(s)).toBe("aa11");
+    expect(resolveMobilityDomain(s)).toBe("43537");
     const cmds = buildFtCommands(s);
     // config "a" already at aa11 → skipped; config "b" re-pointed to aa11.
     expect(cmds).toHaveLength(1);
     expect(cmds[0]).toContain('name="b"');
-    expect(cmds[0]).toContain("ft-mobility-domain=aa11");
+    expect(cmds[0]).toContain("ft-mobility-domain=43537");
   });
 
   test("honours an explicit mobility_domain override", () => {
     const s = state({ path: "/interface wifi", securityConfigs: [{ name: "corp", ft: false }] });
-    expect(buildFtCommands(s, { mobilityDomain: "dead" })[0]).toContain("ft-mobility-domain=dead");
+    expect(buildFtCommands(s, { mobilityDomain: "dead" })[0]).toContain("ft-mobility-domain=57005");
   });
 
   test("is a no-op when every config already has ft + the target domain (idempotent)", () => {
@@ -612,10 +612,45 @@ describe("buildFtCommands + resolveMobilityDomain", () => {
     expect(cmds[0]).toContain('name="corp"');
   });
 
-  test("uses the legacy /caps-man security menu on a caps-man device", () => {
-    const s = state({ path: "/caps-man", securityConfigs: [{ name: "corp", ft: false }] });
-    expect(buildFtCommands(s)[0]).toContain("/caps-man security set");
+  test.each(["/caps-man", "/interface wireless"] as const)(
+    "skips FT audits and writes for %s",
+    (path) => {
+      const s = state({ path, securityConfigs: [{ name: "corp", ft: false }] });
+      expect(buildFtCommands(s)).toEqual([]);
+      expect(runCapsmanAudit(s, { categories: ["ft"] }).findings).toEqual([]);
+    },
+  );
+
+  test("compares numeric IDs across readback formats without re-keying clients", () => {
+    const s = state({
+      securityConfigs: [
+        { name: "a", ft: true, ftMobilityDomain: "43537" },
+        { name: "b", ft: true, ftMobilityDomain: "0xAA11" },
+      ],
+    });
+    expect(buildFtCommands(s, { mobilityDomain: "aa11" })).toEqual([]);
+    expect(
+      runCapsmanAudit(s, { categories: ["ft"] }).findings.some(
+        (f) => f.finding_id === "ft-domain-mismatch",
+      ),
+    ).toBe(false);
+    expect(buildFtCommands(s, { mobilityDomain: 0 })[0]).toContain("ft-mobility-domain=0");
+    expect(resolveMobilityDomain(s, "1234")).toBe("1234");
+    expect(resolveMobilityDomain(s, "0001")).toBe("1");
+    expect(resolveMobilityDomain(s, "0xffff")).toBe("65535");
   });
+
+  test.each(["", "1234 other", "1;", "1\n", -1, 65536, "65536", "0x10000", 1.5])(
+    "rejects invalid FT domain %j before building commands",
+    (mobilityDomain) => {
+      const s = state({ securityConfigs: [{ name: "a", ft: false }] });
+      expect(() => buildFtCommands(s, { mobilityDomain })).toThrow();
+      if (typeof mobilityDomain === "string" && mobilityDomain) {
+        s.securityConfigs[0]!.ftMobilityDomain = mobilityDomain;
+        expect(() => buildFtCommands(s)).toThrow();
+      }
+    },
+  );
 });
 
 // ── Phase 5: HA setup + fix-dispatch orchestrator ────────────────────────────

@@ -18,6 +18,8 @@ import {
   buildSteerCommands,
   haGuidance,
   loadBalancePlan,
+  mobilityDomain,
+  supportsFt,
   proposeChannelPlan,
   reportWeakClients,
   resolveMobilityDomain,
@@ -71,6 +73,7 @@ async function auditOne(
 ): Promise<string> {
   const device = resolveDeviceName(ctx.device);
   const state = await fetchCapsmanState(ctx);
+  if (category === "ft" && !supportsFt(state.path)) return "802.11r FT requires WiFi or wifiwave2.";
   const report = runCapsmanAudit(state, { categories: [category], weakDbm: opts.weakDbm });
   return renderCapsmanReport(report, device);
 }
@@ -330,7 +333,7 @@ export const capsmanTools: ToolModule = [
       "Enables 802.11r fast-transition on the CAPsMAN security configs, converging every one on a " +
       "SINGLE shared `ft-mobility-domain` (so roaming between floors is seamless and consistent) — " +
       "fixing the ft-off and ft-domain-mismatch findings. Scope with `config_names`; set the domain " +
-      "with `mobility_domain` (default: the existing domain, else 0001). Note: enabling FT changes the " +
+      "with `mobility_domain` (existing domain or 1). Requires WiFi or wifiwave2. Note: enabling FT changes the " +
       "SSID's roaming behaviour and briefly re-keys clients. DRY RUN unless confirm=true. Snapshots " +
       "first, applies inside Safe Mode; idempotent. 802.11k/v steering is configured separately.",
     inputSchema: {
@@ -338,11 +341,10 @@ export const capsmanTools: ToolModule = [
         .array(z.string())
         .optional()
         .describe("Only enable FT on these security configs. Omit for all."),
-      mobility_domain: z
-        .string()
+      mobility_domain: mobilityDomain
         .optional()
         .describe(
-          "Shared ft-mobility-domain to converge on. Omit to adopt the existing one (or 0001).",
+          "WiFi mobility domain 0..65535. Decimal digits or 0x-prefixed hex. Four-digit hex containing A-F also works. Omit for the existing domain or 1.",
         ),
       confirm: z
         .literal(true)
@@ -352,6 +354,7 @@ export const capsmanTools: ToolModule = [
     async handler(a, ctx) {
       const device = resolveDeviceName(ctx.device);
       const state = await fetchCapsmanState(ctx);
+      if (!supportsFt(state.path)) return "Error: 802.11r FT requires WiFi or wifiwave2.";
       if (state.securityConfigs.length === 0) {
         return "No CAPsMAN security configs found — nothing to enable FT on.";
       }

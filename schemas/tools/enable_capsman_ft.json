@@ -11,8 +11,18 @@
       }
     },
     "mobility_domain": {
-      "description": "Shared ft-mobility-domain to converge on. Omit to adopt the existing one (or 0001).",
-      "type": "string"
+      "description": "WiFi mobility domain 0..65535. Decimal digits or 0x-prefixed hex. Four-digit hex containing A-F also works. Omit for the existing domain or 1.",
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        {
+          "type": "string",
+          "pattern": "^(?:[0-9]{1,5}|0[xX][0-9a-fA-F]{1,4}|[0-9a-fA-F]{4})$"
+        }
+      ]
     },
     "confirm": {
       "description": "Must be true to write; omit for a dry-run preview.",

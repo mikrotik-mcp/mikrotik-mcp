@@ -149,6 +149,7 @@ import { listPrompts } from "../prompts";
 import {
   buildChannelPlanCommands,
   buildFtCommands,
+  supportsFt,
   buildHaCommands,
   buildLoadBalanceCommands,
   buildSteerCommands,
@@ -1155,6 +1156,8 @@ async function capsmanRoutes(req: Request, url: URL): Promise<Response | null> {
       return json(await applyCapsmanWrites(ctx, commands, "pre-channel-plan"));
     }
     if (p === "/api/capsman/apply/ft") {
+      if (!supportsFt(state.path))
+        return json({ ok: false, error: "802.11r FT requires WiFi or wifiwave2." }, 400);
       const commands = buildFtCommands(state);
       if (!body.confirm) return json({ ok: true, preview: commands });
       return json(await applyCapsmanWrites(ctx, commands, "pre-ft"));

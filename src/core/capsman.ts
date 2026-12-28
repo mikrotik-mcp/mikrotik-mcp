@@ -17,7 +17,8 @@
  * ADVISORY (RouterOS has no force-move primitive — plan §1), so anything that
  * depends on client behaviour is `needs_live_verification`, never `proven`.
  */
-import { quoted } from "./routeros";
+import { z } from "zod";
+import { Cmd, quoted } from "./routeros";
 
 // ── Result types ────────────────────────────────────────────────────────────
 
@@ -451,7 +452,7 @@ function auditLoad(state: CapsmanState): CapsmanFinding[] {
 
 function auditFt(state: CapsmanState): CapsmanFinding[] {
   const findings: CapsmanFinding[] = [];
-  if (state.securityConfigs.length === 0) return findings;
+  if (!supportsFt(state.path) || state.securityConfigs.length === 0) return findings;
 
   for (const c of state.securityConfigs) {
     if (!c.ft) {
@@ -485,7 +486,9 @@ function auditFt(state: CapsmanState): CapsmanFinding[] {
 
   // Mobility-domain consistency: every FT-enabled config should share ONE domain.
   const domains = new Set(
-    state.securityConfigs.filter((c) => c.ft && c.ftMobilityDomain).map((c) => c.ftMobilityDomain),
+    state.securityConfigs
+      .filter((c) => c.ft && c.ftMobilityDomain)
+      .map((c) => domainNumber(c.ftMobilityDomain!)),
   );
   if (domains.size > 1) {
     findings.push({
@@ -688,21 +691,28 @@ export function buildLoadBalanceCommands(
 
 // ── Phase 4: enable 802.11r FT with a shared mobility domain ─────────────────
 
-/** The security menu for a device's wifi family (FT lives here). */
-export function securityMenu(path: WifiPathLike): string {
-  return path === "/caps-man" ? "/caps-man security" : `${path} security`;
+export function supportsFt(path: WifiPathLike): boolean {
+  return path === "/interface wifi" || path === "/interface wifiwave2";
 }
 
-/**
- * Choose the mobility domain to converge on: an explicit override, else the first
- * existing non-empty `ft-mobility-domain` across configs (so we adopt the admin's
- * value), else a stable default. All FT-enabled configs must share ONE domain for
- * seamless roaming.
- */
-export function resolveMobilityDomain(state: CapsmanState, override?: string): string {
-  if (override) return override;
+// RouterOS reads back decimal. Older callers also supply four bare hex digits.
+function domainNumber(value: string | number): number {
+  return typeof value === "string" && /^[0-9a-fA-F]{4}$/.test(value) && /[a-fA-F]/.test(value)
+    ? Number.parseInt(value, 16)
+    : Number(value);
+}
+
+export const mobilityDomain = z.union([
+  z.int().min(0).max(65535),
+  z
+    .string()
+    .regex(/^(?:[0-9]{1,5}|0[xX][0-9a-fA-F]{1,4}|[0-9a-fA-F]{4})$/)
+    .refine((v) => domainNumber(v) <= 65535, "Use a mobility domain from 0 to 65535."),
+]);
+
+export function resolveMobilityDomain(state: CapsmanState, override?: string | number): string {
   const existing = state.securityConfigs.find((c) => c.ftMobilityDomain)?.ftMobilityDomain;
-  return existing ?? "0001";
+  return String(domainNumber(mobilityDomain.parse(override ?? existing ?? 1)));
 }
 
 /**
@@ -713,17 +723,22 @@ export function resolveMobilityDomain(state: CapsmanState, override?: string): s
  */
 export function buildFtCommands(
   state: CapsmanState,
-  opts: { configNames?: string[]; mobilityDomain?: string } = {},
+  opts: { configNames?: string[]; mobilityDomain?: string | number } = {},
 ): string[] {
-  const menu = securityMenu(state.path);
+  if (!supportsFt(state.path)) return [];
   const domain = resolveMobilityDomain(state, opts.mobilityDomain);
   const want = opts.configNames ? new Set(opts.configNames) : null;
   const cmds: string[] = [];
   for (const c of state.securityConfigs) {
     if (want && !want.has(c.name)) continue;
-    if (c.ft && c.ftMobilityDomain === domain) continue; // already correct → no-op
+    if (c.ft && c.ftMobilityDomain && domainNumber(c.ftMobilityDomain) === Number(domain)) continue; // already correct → no-op
     cmds.push(
-      `${menu} set [find name=${quoted(c.name)}] ft=yes ft-over-ds=yes ft-mobility-domain=${domain}`,
+      new Cmd(`${state.path} security set`)
+        .raw(`[find name=${quoted(c.name)}]`)
+        .bool("ft", true)
+        .bool("ft-over-ds", true)
+        .set("ft-mobility-domain", domain)
+        .build(),
     );
   }
   return cmds;

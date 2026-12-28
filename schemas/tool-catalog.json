@@ -21394,7 +21394,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Enables 802.11r fast-transition on the CAPsMAN security configs, converging every one on a SINGLE shared `ft-mobility-domain` (so roaming between floors is seamless and consistent) — fixing the ft-off and ft-domain-mismatch findings. Scope with `config_names`; set the domain with `mobility_domain` (default: the existing domain, else 0001). Note: enabling FT changes the SSID's roaming behaviour and briefly re-keys clients. DRY RUN unless confirm=true. Snapshots first, applies inside Safe Mode; idempotent. 802.11k/v steering is configured separately.",
+      "description": "Enables 802.11r fast-transition on the CAPsMAN security configs, converging every one on a SINGLE shared `ft-mobility-domain` (so roaming between floors is seamless and consistent) — fixing the ft-off and ft-domain-mismatch findings. Scope with `config_names`; set the domain with `mobility_domain` (existing domain or 1). Requires WiFi or wifiwave2. Note: enabling FT changes the SSID's roaming behaviour and briefly re-keys clients. DRY RUN unless confirm=true. Snapshots first, applies inside Safe Mode; idempotent. 802.11k/v steering is configured separately.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -21407,8 +21407,18 @@
             }
           },
           "mobility_domain": {
-            "description": "Shared ft-mobility-domain to converge on. Omit to adopt the existing one (or 0001).",
-            "type": "string"
+            "description": "WiFi mobility domain 0..65535. Decimal digits or 0x-prefixed hex. Four-digit hex containing A-F also works. Omit for the existing domain or 1.",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:[0-9]{1,5}|0[xX][0-9a-fA-F]{1,4}|[0-9a-fA-F]{4})$"
+              }
+            ]
           },
           "confirm": {
             "description": "Must be true to write; omit for a dry-run preview.",

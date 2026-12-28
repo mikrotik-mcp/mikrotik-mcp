@@ -26,7 +26,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../src/utils/wifi-query", () => ({ fetchCapsmanState: mocks.fetch }));
 vi.mock("../src/snapshots/capture", () => ({ captureSnapshot: mocks.snapshot }));
 vi.mock("../src/utils/safe-mode-apply", () => ({ applyWritesSafely: mocks.apply }));
-vi.mock("../src/core/capsman", () => ({
+vi.mock("../src/core/capsman", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/core/capsman")>()),
   DEFAULT_WEAK_DBM: -70,
   runCapsmanAudit: mocks.audit,
   renderCapsmanReport: mocks.render,
@@ -183,6 +184,14 @@ test("channel changes reject legacy CAPsMAN and skip already converged radios", 
   expect(await call("apply_capsman_channel_plan", { confirm: true })).toContain(
     "snapshot=snapshot-1",
   );
+});
+
+test("legacy CAPsMAN has no fast transition controls", async () => {
+  mocks.fetch.mockResolvedValue({ ...state, path: "/caps-man" });
+  for (const name of ["audit_capsman_ft", "enable_capsman_ft"])
+    expect(await call(name, { confirm: true })).toContain("requires WiFi");
+  expect(mocks.ft).not.toHaveBeenCalled();
+  expect(mocks.apply).not.toHaveBeenCalled();
 });
 
 test("FT enablement requires a security config and preserves an existing domain", async () => {

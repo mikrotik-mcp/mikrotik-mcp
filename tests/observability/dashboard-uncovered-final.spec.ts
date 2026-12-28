@@ -377,6 +377,7 @@ test("CAPsMAN manager and apply routes validate requests without device writes",
     (await request("/api/capsman/apply/steer", "POST", { mac: "02:00:00:00:00:01" })).status,
   ).toBe(400);
   expect((await request("/api/capsman/apply/channel-plan", "POST", {})).status).toBe(400);
+  expect((await request("/api/capsman/apply/ft", "POST", { confirm: true })).status).toBe(400);
   expect((await request("/api/capsman/trends")).status).toBe(503);
 });
 
