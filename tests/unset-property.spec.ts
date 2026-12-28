@@ -31,6 +31,12 @@ beforeEach(() => {
 });
 
 describe("unsetFragments / Cmd.unset", () => {
+  test("clear comments with an empty string even when combined with other unset keys", () => {
+    expect(unsetFragments(["comment", "src_address"])).toEqual(['comment=""', "!src-address"]);
+    expect(
+      new Cmd("/ip address set *A").unset(["label"], new Map([["label", "comment"]])).build(),
+    ).toBe('/ip address set *A comment=""');
+  });
   test("builds `!prop` and accepts snake_case", () => {
     expect(unsetFragments(["dst-address", "src_address_list"])).toEqual([
       "!dst-address",

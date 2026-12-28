@@ -39,7 +39,7 @@ test("update_hotspot_user stops on missing targets and RouterOS rejection", asyn
     .mockResolvedValueOnce("failure: no permissions");
   expect(await run("update_hotspot_user", input)).toMatch(/^Error/);
   expect(await run("update_hotspot_user", input)).toContain("rejected");
-  expect(command.mock.calls[2]?.[0]).toBe("/ip hotspot user set numbers=*B !comment");
+  expect(command.mock.calls[2]?.[0]).toBe('/ip hotspot user set numbers=*B comment=""');
 });
 
 test("voucher redemption requires a unique waiting guest and a local voucher, then verifies one session", async () => {

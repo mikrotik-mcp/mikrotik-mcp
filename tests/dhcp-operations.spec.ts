@@ -76,5 +76,5 @@ test("update_dhcp_alert stops on missing targets and RouterOS rejection", async 
     .mockResolvedValueOnce("failure: no permissions");
   expect(await run("update_dhcp_alert", input)).toMatch(/^Error/);
   expect(await run("update_dhcp_alert", input)).toContain("rejected");
-  expect(command.mock.calls[2]?.[0]).toBe("/ip dhcp-server alert set numbers=*B !comment");
+  expect(command.mock.calls[2]?.[0]).toBe('/ip dhcp-server alert set numbers=*B comment=""');
 });

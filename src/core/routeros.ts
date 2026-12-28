@@ -184,7 +184,8 @@ export function unsetFragments(keys: string[] | undefined | null): string[] {
     if (!/^[a-z][a-z0-9-]*$/.test(name)) {
       throw new Error(`Invalid property name to unset: ${JSON.stringify(key)}`);
     }
-    return `!${name}`;
+    // RouterOS accepts !comment during :parse but rejects it when executing set.
+    return name === "comment" ? 'comment=""' : `!${name}`;
   });
 }
 
@@ -255,11 +256,12 @@ export class Cmd {
     return this;
   }
 
-  /** Append `!key` for each property to unset (RouterOS "no value"). */
+  /** Clear comments with an empty string and other properties with !key. */
   unset(keys: string[] | undefined | null, aliases?: ReadonlyMap<string, string>): this {
     for (const key of keys ?? []) {
       const field = aliases?.get(key.replaceAll("-", "_"));
-      if (field) this.switch(field, false);
+      if (field === "comment") this.set("comment", "");
+      else if (field) this.switch(field, false);
       else this.parts.push(...unsetFragments([key]));
     }
     return this;

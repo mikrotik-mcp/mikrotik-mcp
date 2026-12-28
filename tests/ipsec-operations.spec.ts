@@ -39,7 +39,7 @@ test("update_ipsec_policy stops on missing targets and RouterOS rejection", asyn
     .mockResolvedValueOnce("failure: no permissions");
   expect(await run("update_ipsec_policy", input)).toMatch(/^Error/);
   expect(await run("update_ipsec_policy", input)).toContain("rejected");
-  expect(command.mock.calls[2]?.[0]).toBe("/ip ipsec policy set numbers=*B !comment");
+  expect(command.mock.calls[2]?.[0]).toBe('/ip ipsec policy set numbers=*B comment=""');
 });
 
 test("IPsec disconnection requires full-scope confirmation and the reviewed peer count", async () => {
@@ -85,7 +85,7 @@ test("update_ipsec_identity stops on missing targets and RouterOS rejection", as
     .mockResolvedValueOnce("failure: no permissions");
   expect(await run("update_ipsec_identity", input)).toMatch(/^Error/);
   expect(await run("update_ipsec_identity", input)).toContain("rejected");
-  expect(command.mock.calls[2]?.[0]).toBe("/ip ipsec identity set numbers=*B !comment");
+  expect(command.mock.calls[2]?.[0]).toBe('/ip ipsec identity set numbers=*B comment=""');
 });
 
 test.each([

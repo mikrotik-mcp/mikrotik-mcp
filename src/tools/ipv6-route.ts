@@ -1,6 +1,6 @@
 /** IPv6 routing table — `/ipv6 route`. */
 import { checkGateway } from "../core/schema";
-import { isRouterOS725OrLater } from "../core/routeros-v6";
+import { isRouterOS6, isRouterOS725OrLater } from "../core/routeros-v6";
 import {
   DANGEROUS,
   WRITE_IDEMPOTENT,
@@ -307,11 +307,16 @@ export const ipv6RouteTools: ToolModule = [
     title: "Edit an IPv6 static route",
     annotations: DANGEROUS,
     description:
-      "Update the destination, next hop, routing table, distance and flags on one IPv6 route. Verify management reachability before editing. Confirm a fresh stable .id. Only supplied properties change. Clear the comment with unset.",
+      "Update the destination, next hop, routing table, distance and flags on one IPv6 route. Verify management reachability before editing. Confirm a fresh stable .id. Only supplied properties change. Type blackhole drops matching traffic. Use unicast to restore next-hop routing. Clear the comment with unset.",
     inputSchema: {
       id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
       confirm: z.boolean(),
       unset: z.array(z.literal("comment")).max(1).optional(),
+      type: RouteType.optional(),
+      suppress_hw_offload: z
+        .boolean()
+        .optional()
+        .describe("Exclude this static route from hardware offloading on supported switches."),
       dst_address: z.cidrv6().optional(),
       gateway: z.string().min(1).optional(),
       routing_table: z.string().min(1).optional(),
@@ -331,6 +336,10 @@ export const ipv6RouteTools: ToolModule = [
 
       const cmd = new Cmd("/ipv6 route set").set("numbers", a.id);
       const before = cmd.build();
+      const legacy = a.type !== undefined && (await isRouterOS6(ctx));
+      if (legacy) cmd.set("type", a.type!);
+      else cmd.raw(routeTypeArg(a.type, true));
+      cmd.bool("suppress-hw-offload", a.suppress_hw_offload);
       if (a.dst_address !== undefined) cmd.set("dst-address", a.dst_address);
       if (a.gateway !== undefined) cmd.set("gateway", a.gateway);
       if (a.routing_table !== undefined) cmd.set("routing-table", a.routing_table);
@@ -344,12 +353,22 @@ export const ipv6RouteTools: ToolModule = [
       if (a.disabled !== undefined) cmd.bool("disabled", a.disabled);
       cmd.unset(a.unset);
       if (cmd.build() === before) return "Error: No changes requested.";
-      const check = new Cmd("/ipv6 route print count-only where").set(".id", a.id).build();
-      if ((await executeMikrotikCommand(check, ctx)).trim() !== "1")
+      const check = new Cmd("/ipv6 route print count-only where")
+        .set(".id", a.id)
+        .raw("and static=yes");
+      if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
         return "Error: Row missing or inaccessible.";
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return "Error: RouterOS rejected the edit.";
-      if ((await executeMikrotikCommand(check, ctx)).trim() !== "1")
+      if (a.type !== undefined) {
+        check.raw("and");
+        if (legacy) check.set("type", a.type);
+        else check.switch("blackhole", a.type === "blackhole");
+      }
+      if (a.suppress_hw_offload !== undefined)
+        check.raw("and").switch("suppress-hw-offload", a.suppress_hw_offload);
+      if (a.unset?.length || a.comment === "") check.raw('and (!comment or comment="")');
+      if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
         return "Error: Edit unconfirmed. Refresh the table before retrying.";
       return "Edit accepted. Read the row again to confirm effective values.";
     },

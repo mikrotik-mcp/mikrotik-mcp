@@ -34465,7 +34465,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Update the destination, next hop, routing table, distance and flags on one IPv6 route. Verify management reachability before editing. Confirm a fresh stable .id. Only supplied properties change. Clear the comment with unset.",
+      "description": "Update the destination, next hop, routing table, distance and flags on one IPv6 route. Verify management reachability before editing. Confirm a fresh stable .id. Only supplied properties change. Type blackhole drops matching traffic. Use unicast to restore next-hop routing. Clear the comment with unset.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -34484,6 +34484,14 @@
               "type": "string",
               "const": "comment"
             }
+          },
+          "type": {
+            "type": "string",
+            "enum": ["unicast", "blackhole"]
+          },
+          "suppress_hw_offload": {
+            "description": "Exclude this static route from hardware offloading on supported switches.",
+            "type": "boolean"
           },
           "dst_address": {
             "type": "string",

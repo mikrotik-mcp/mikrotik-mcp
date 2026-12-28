@@ -39,7 +39,7 @@ test("update_logging_rule stops on missing targets and RouterOS rejection", asyn
     .mockResolvedValueOnce("failure: no permissions");
   expect(await run("update_logging_rule", input)).toMatch(/^Error/);
   expect(await run("update_logging_rule", input)).toContain("rejected");
-  expect(command.mock.calls[2]?.[0]).toBe("/system logging set numbers=*B !comment");
+  expect(command.mock.calls[2]?.[0]).toBe('/system logging set numbers=*B comment=""');
 });
 
 test("fixture cleanup refuses other buffers, attached rules and mixed messages", async () => {

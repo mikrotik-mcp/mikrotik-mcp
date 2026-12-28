@@ -18,6 +18,14 @@
         "const": "comment"
       }
     },
+    "type": {
+      "type": "string",
+      "enum": ["unicast", "blackhole"]
+    },
+    "suppress_hw_offload": {
+      "description": "Exclude this static route from hardware offloading on supported switches.",
+      "type": "boolean"
+    },
     "dst_address": {
       "type": "string",
       "format": "cidrv6",

@@ -431,7 +431,7 @@ describe("Corner-cases: specialized logic, quoting, unset, renames, and short-ci
       ctx,
     );
     expect(ok).toContain("vrf-new");
-    expect(command.mock.calls[0]?.[0]).toContain("!comment");
+    expect(command.mock.calls[0]?.[0]).toContain('comment=""');
     expect(command.mock.calls[1]?.[0]).toBe('/ip vrf print detail where name="vrf-new"');
 
     command.mockReset();
