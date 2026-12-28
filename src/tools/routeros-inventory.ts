@@ -15,6 +15,7 @@ import {
   valueSourceMenus,
   tableQueryFields,
   tableSummaryFields,
+  defaultScripts,
   menuPrintModes,
   printSelectors,
   printModes,
@@ -282,8 +283,18 @@ const settingsInput = {
     ],
   ),
 };
+const defaultConfigInput = {
+  view: z.enum(["default", ...defaultScripts]),
+  value_name: z
+    .enum(defaultScripts)
+    .optional()
+    .describe("Select a script with get. A subview accepts only its own field."),
+  as_string: valueInput.as_string,
+  as_string_value: valueInput.as_string_value,
+};
+
 const metadataFields = {
-  "/user/ssh-keys/private/print": "user,key-type,bits",
+  "/user/ssh-keys/private/print": tableSummaryFields["/user/ssh-keys/private"],
   "/container/log/print": "container,time",
   "/iot/mqtt/subscriptions/monitor-data": "broker,time",
   "/system/ntp/monitor-peers": "address,delay,offset,jitter,stratum",
@@ -647,22 +658,35 @@ export const inventoryTools: ToolModule = [
     title: "Inspect default configuration script metadata",
     annotations: READ,
     description:
-      "Summarize default, custom, CAPs mode or platform scripts on the router. Returns combined text length and indicators for a few literal menu names, never the source or any embedded secrets. Comments can match. No script is executed.",
-    inputSchema: { view: z.enum(["default", "caps-mode-script", "custom-script", "script"]) },
+      "Summarize default, custom, CAPs mode or platform scripts on the router. Set value_name for get or omit it for print. Returns combined text length and indicators for a few literal menu names, never the source or any embedded secrets. Comments can match. No script is executed.",
+    inputSchema: defaultConfigInput,
     async handler(a, ctx) {
-      const view = z.enum(["default", "caps-mode-script", "custom-script", "script"]).parse(a.view);
+      const { view, value_name, as_string, as_string_value } = z
+        .object(defaultConfigInput)
+        .parse(a);
+      if (value_name && view !== "default" && view !== value_name)
+        return "Error: Select the matching value_name for this default configuration view.";
+      if (!value_name && (as_string || as_string_value))
+        return "Error: Set value_name for get formatting.";
       const path =
         view === "default"
           ? "/system default-configuration"
           : `/system default-configuration ${view}`;
-      const read = new Cmd(`${path} print as-value`).build();
+      const read = value_name
+        ? new Cmd(`${path} get`)
+            .set("value-name", value_name)
+            .raw(as_string ? "as-string" : undefined)
+            .raw(as_string_value ? "as-string-value" : undefined)
+            .build()
+        : new Cmd(`${path} print as-value`).build();
       const legacy = await isRouterOS6(ctx);
       const summary = legacy
         ? ':put ([:len $body] . "," . ($body~"/interface bridge") . "," . ($body~"/ip firewall") . "," . ($body~"/interface wifi") . "," . ($body~"/ip dhcp-server"))'
         : ':put [:serialize to=json value={"length"=[:len $body];"bridge"=($body~"/interface bridge");"firewall"=($body~"/ip firewall");"wifi"=($body~"/interface wifi");"dhcp"=($body~"/ip dhcp-server")}]';
-      const cmd = new Cmd(
-        `:do { :local cfg [${read}]; :local body ""; :foreach k,v in=$cfg do={ :if ([:typeof $v]="str") do={ :set body ($body . $v) } }; ${summary} }`,
-      );
+      const collect = value_name
+        ? `:local body [${read}]`
+        : `:local cfg [${read}]; :local body ""; :foreach k,v in=$cfg do={ :if ([:typeof $v]="str") do={ :set body ($body . $v) } }`;
+      const cmd = new Cmd(`:do { ${collect}; ${summary} }`);
       const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 10000 });
       if (!looksLikeError(result)) {
         try {
@@ -683,7 +707,7 @@ export const inventoryTools: ToolModule = [
               dhcp: z.boolean(),
             })
             .parse(decoded);
-          return JSON.stringify({ view, ...metadata });
+          return JSON.stringify({ view, value_name, ...metadata });
         } catch {
           /* Never expose a malformed response. */
         }
@@ -730,7 +754,7 @@ export const inventoryTools: ToolModule = [
         : "";
       // :pick on an empty RouterOS array serializes as null, not [].
       const sample = new Cmd(
-        `:local rows [${cmd.build()}]; :if ([:len $rows]=0) do={ :put "[]" } else={ ${normalizePeer}:put [:serialize to=json options=json.no-string-conversion value=[:pick $rows 0 ${limit}]] }`,
+        `:local rows [${cmd.build()}]; :if ([:len $rows]=0) do={ :put "[]" } else={ ${normalizePeer}:set rows [:pick $rows 0 ${limit}]; :foreach idx,item in=$rows do={ ${projectFields(fields.split(","), "item")}; :set ($rows->$idx) $selected }; :put [:serialize to=json options=json.no-string-conversion value=$rows] }`,
       );
       const raw = await executeMikrotikCommand(sample.build(), ctx, { maxMs: 10000 });
       try {

@@ -40,7 +40,7 @@ test("rejects arbitrary paths, command fragments and excessive pages without I/O
     "/system/script",
     "/ip/dns/adlist; /system reboot",
     "__proto__",
-    "/user/ssh-keys/private",
+    "/user/ssh-keys/private/export",
   ])
     await expect(run({ menu })).rejects.toThrow();
   for (const limit of [0, 101])
@@ -48,6 +48,9 @@ test("rejects arbitrary paths, command fragments and excessive pages without I/O
   expect(command).not.toHaveBeenCalled();
 });
 test.each([
+  ["/user/ssh-keys/private", "key"],
+  ["/user/ssh-keys/private", "info"],
+  ["/user/ssh-keys/private", "comment"],
   ["/ip/ipsec/installed-sa", "enc-key"],
   ["/ip/ipsec/installed-sa", "auth-key"],
   ["/snmp/community", "name"],

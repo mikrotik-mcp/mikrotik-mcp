@@ -37,6 +37,7 @@ import {
   monitorMenus,
   inventoryFields,
   tableQueryFields,
+  defaultScripts,
   menuPrintModes,
   printSelectors,
   filterById,
@@ -686,16 +687,11 @@ tableRoutes.set("file tail", "preview_router_file");
 tableRoutes.set("file head", "preview_router_file");
 tableRoutes.set("file set", "manage_router_file");
 tableRoutes.set("file copy", "manage_router_file");
-tableRoutes.set("system default-configuration script print", "inspect_default_configuration");
-tableRoutes.set(
-  "system default-configuration custom-script print",
-  "inspect_default_configuration",
-);
-tableRoutes.set(
-  "system default-configuration caps-mode-script print",
-  "inspect_default_configuration",
-);
-tableRoutes.set("system default-configuration print", "inspect_default_configuration");
+for (const view of ["", ...defaultScripts]) {
+  const path = view ? `system default-configuration ${view}` : "system default-configuration";
+  for (const op of ["get", "print"])
+    tableRoutes.set(`${path} ${op}`, "inspect_default_configuration");
+}
 tableRoutes.set(
   "system package local-update update-package-source add",
   "provision_routeros_credential",

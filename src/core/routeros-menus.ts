@@ -931,6 +931,8 @@ export const removableMenus = [
   "/user/ssh-keys/private",
 ] as const;
 
+export const defaultScripts = ["caps-mode-script", "custom-script", "script"] as const;
+
 export const settingsFields = {
   "/caps-man/manager":
     "ca-certificate,certificate,enabled,generated-ca-certificate,generated-certificate,package-path,require-peer-certificate,upgrade-policy",
@@ -1364,6 +1366,7 @@ export const tableSummaryFields = {
   "/user/active": "name,address,group",
   "/user/group": "name",
   "/user/ssh-keys": "fingerprint",
+  "/user/ssh-keys/private": "user,key-type,bits",
   "/zerotier": "name,disabled,state,interfaces,port,route-distance",
   "/zerotier/controller/member": "name,disabled,network,last-seen,bridge",
   "/zerotier/interface":

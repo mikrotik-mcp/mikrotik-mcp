@@ -605,6 +605,7 @@
         "/user/active",
         "/user/group",
         "/user/ssh-keys",
+        "/user/ssh-keys/private",
         "/zerotier",
         "/zerotier/controller/member",
         "/zerotier/interface",

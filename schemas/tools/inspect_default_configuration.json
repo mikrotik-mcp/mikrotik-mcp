@@ -6,6 +6,19 @@
     "view": {
       "type": "string",
       "enum": ["default", "caps-mode-script", "custom-script", "script"]
+    },
+    "value_name": {
+      "description": "Select a script with get. A subview accepts only its own field.",
+      "type": "string",
+      "enum": ["caps-mode-script", "custom-script", "script"]
+    },
+    "as_string": {
+      "description": "Request RouterOS as-string formatting for get.",
+      "type": "boolean"
+    },
+    "as_string_value": {
+      "description": "Request RouterOS as-string-value formatting for get.",
+      "type": "boolean"
     }
   },
   "required": ["view"]

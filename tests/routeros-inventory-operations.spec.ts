@@ -31,6 +31,39 @@ test.each(["default", "caps-mode-script", "custom-script", "script"])(
   },
 );
 
+test.each(["caps-mode-script", "custom-script", "script"])(
+  "gets %s metadata on the root and matching subview without returning a script",
+  async (value_name) => {
+    const meta = { length: 50, bridge: false, firewall: true, wifi: false, dhcp: true };
+    for (const view of ["default", value_name]) {
+      command.mockResolvedValueOnce(JSON.stringify({ ...meta, source: "hidden" }));
+      const reply = await run("inspect_default_configuration", {
+        view,
+        value_name,
+        as_string: true,
+        as_string_value: true,
+      });
+      expect(JSON.parse(reply as string)).toEqual({ view, value_name, ...meta });
+      const query = command.mock.calls.at(-1)?.[0];
+      expect(query).toContain(
+        `:local body [/system default-configuration${view === "default" ? "" : ` ${view}`} get value-name=${value_name} as-string as-string-value]`,
+      );
+      expect(query).not.toMatch(/:put \$body|:execute|:parse/);
+    }
+  },
+);
+test("rejects mismatched configuration fields and unsupported get flags without I/O", async () => {
+  for (const args of [
+    { view: "script", value_name: "custom-script" },
+    { view: "default", as_string: true },
+  ])
+    expect(await run("inspect_default_configuration", args)).toMatch(/^Error:/);
+  await expect(
+    run("inspect_default_configuration", { view: "default", value_name: "bad; /quit" }),
+  ).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
+
 test.each([
   ["/container/log/print", "time"],
   ["/user/ssh-keys/private/print", "user"],
@@ -48,7 +81,10 @@ test.each([
   expect(JSON.parse((await run("inspect_routeros_metadata", input)) as string)).toEqual([
     { [field]: "ok" },
   ]);
-  expect(command.mock.calls[0]?.[0]).toContain("[:pick $rows 0 2]");
+  const sample = command.mock.calls[0]?.[0] ?? "";
+  expect(sample).toContain("[:pick $rows 0 2]");
+  expect(sample).toContain(":set ($rows->$idx) $selected");
+  expect(sample.indexOf(":local selected")).toBeLessThan(sample.indexOf(":serialize"));
   expect(command.mock.calls[0]?.[0]).not.toMatch(
     /[,=](?:message|data|topic|private-key|info)[, \]]/,
   );

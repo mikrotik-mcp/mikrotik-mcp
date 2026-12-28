@@ -141,6 +141,31 @@ describe("find_tools", () => {
 
   test.each([
     [
+      "/user/ssh-keys/private/find",
+      "read_routeros_table",
+      { menu: "/user/ssh-keys/private", ids_only: true },
+    ],
+    [
+      "/user ssh-keys private get value-name=bits",
+      "read_routeros_table",
+      { menu: "/user/ssh-keys/private", id: "<id>", value_name: "bits" },
+    ],
+    [
+      "/system/default-configuration/script/get",
+      "inspect_default_configuration",
+      { view: "script", value_name: "script" },
+    ],
+    [
+      "/system default-configuration get value-name=custom-script as-string",
+      "inspect_default_configuration",
+      { view: "default", value_name: "custom-script", as_string: true },
+    ],
+    [
+      "/system default-configuration caps-mode-script print",
+      "inspect_default_configuration",
+      { view: "caps-mode-script" },
+    ],
+    [
       "/interface/ethernet/find",
       "read_routeros_table",
       { menu: "/interface/ethernet", ids_only: true },

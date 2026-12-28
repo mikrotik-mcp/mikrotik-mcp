@@ -2040,6 +2040,26 @@ test("public queries preserve dedicated prints and expose only approved fields",
   }
 });
 
+test("private SSH inventory keeps its dedicated print and permits only three metadata fields", async () => {
+  const menu = "/user/ssh-keys/private";
+  expect(tableQueryFields[menu]).toBe("user,key-type,bits");
+  expect(cliToolForQuery(`${menu}/print`)).toBe("inspect_routeros_metadata");
+  expect(await run("read_routeros_table", { menu })).toMatch(/^Error:/);
+  for (const key of ["info", "key", "private-key", "comment", "passphrase"]) {
+    expect(await run("read_routeros_table", { menu, id: "*2", value_name: key })).toMatch(
+      /^Error:/,
+    );
+    expect(
+      await run("read_routeros_table", {
+        menu,
+        ids_only: true,
+        filters: [{ field: key, value: "x" }],
+      }),
+    ).toMatch(/^Error:/);
+  }
+  expect(command).not.toHaveBeenCalled();
+});
+
 test("get and find never accept private keys, free text bodies or credential fields", async () => {
   for (const [menu, field] of [
     ["/interface/wireguard", "private-key"],

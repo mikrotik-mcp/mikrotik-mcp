@@ -8893,6 +8893,7 @@
               "/user/active",
               "/user/group",
               "/user/ssh-keys",
+              "/user/ssh-keys/private",
               "/zerotier",
               "/zerotier/controller/member",
               "/zerotier/interface",
@@ -9096,7 +9097,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Summarize default, custom, CAPs mode or platform scripts on the router. Returns combined text length and indicators for a few literal menu names, never the source or any embedded secrets. Comments can match. No script is executed.",
+      "description": "Summarize default, custom, CAPs mode or platform scripts on the router. Set value_name for get or omit it for print. Returns combined text length and indicators for a few literal menu names, never the source or any embedded secrets. Comments can match. No script is executed.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -9104,6 +9105,19 @@
           "view": {
             "type": "string",
             "enum": ["default", "caps-mode-script", "custom-script", "script"]
+          },
+          "value_name": {
+            "description": "Select a script with get. A subview accepts only its own field.",
+            "type": "string",
+            "enum": ["caps-mode-script", "custom-script", "script"]
+          },
+          "as_string": {
+            "description": "Request RouterOS as-string formatting for get.",
+            "type": "boolean"
+          },
+          "as_string_value": {
+            "description": "Request RouterOS as-string-value formatting for get.",
+            "type": "boolean"
           }
         },
         "required": ["view"]

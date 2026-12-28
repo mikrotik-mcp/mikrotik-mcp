@@ -53,6 +53,7 @@ import {
   runtimeCopyNote,
   inventoryFields,
   settingsFields,
+  defaultScripts,
   tableQueryFields,
   settingsQueryFields,
 } from "../core/routeros-menus";
@@ -241,6 +242,30 @@ function inventoryExamples(
   name: string,
   query: string,
 ): Record<string, string | string[] | boolean>[] {
+  if (name === "inspect_default_configuration") {
+    const [, root, section, ...tokens] = query
+      .trim()
+      .toLowerCase()
+      .split(/[ /\t]+/);
+    if (root !== "system" || section !== "default-configuration") return [];
+    const view = defaultScripts.find((key) => key === tokens[0]) ?? "default";
+    if (view !== "default") tokens.shift();
+    const op = tokens.shift();
+    if (op === "print" && !tokens.length) return [{ view }];
+    if (op !== "get") return [];
+    const args: Record<string, string | boolean> = { view };
+    for (const token of tokens) {
+      if (token === "as-string") args.as_string = true;
+      else if (token === "as-string-value") args.as_string_value = true;
+      else {
+        const key = defaultScripts.find((k) => token === `value-name=${k}`);
+        if (!key || args.value_name || (view !== "default" && key !== view)) return [];
+        args.value_name = key;
+      }
+    }
+    args.value_name ??= view === "default" ? "script" : view;
+    return [args];
+  }
   const fields =
     name === "read_routeros_table"
       ? inventoryFields
