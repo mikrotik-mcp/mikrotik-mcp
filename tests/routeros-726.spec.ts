@@ -395,6 +395,11 @@ test("generic add validates selectors and verifies the inserted position in each
     "/ip/hotspot": { interface: "br", name: "new-entry", disabled: true },
     "/cmr/layout/link": { comment: "new link" },
     "/cmr/device": { ids: "lab172" },
+    "/cmr/wifi": { ssid: "lab", disabled: true },
+    "/interface/wifi/network": { ssid: "lab", disabled: true },
+    "/interface/wifi/configuration": { name: "new-entry", disabled: true },
+    "/caps-man/interface": { name: "new-entry", "radio-mac": "02:00:00:00:00:01", disabled: true },
+    "/caps-man/access-list": { "mac-address": "02:00:00:00:00:01", disabled: true },
     "/dude/ros/address": { device: "lab" },
     "/dude/ros/arp": { device: "lab" },
     "/dude/ros/lease": { device: "lab" },
@@ -403,7 +408,7 @@ test("generic add validates selectors and verifies the inserted position in each
     "/system/ntp/client/servers": { address: "192.0.2.156" },
   };
   for (const [field, total] of [
-    ["copy-from", 116],
+    ["copy-from", 123],
     ["place-before", 21],
   ] as const) {
     const menus = Object.entries(rowAddFields).filter(([, spec]) =>

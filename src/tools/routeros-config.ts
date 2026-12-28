@@ -52,7 +52,7 @@ import {
   loggingVersionError,
   isRouterOS7253,
 } from "../core/routeros-v6";
-import { wifiVersionError } from "./_wifi-options";
+import { mac, wifiVersionError } from "./_wifi-options";
 import { configChoices } from "./_config-choices";
 import { listLifetimeError } from "./_address-list";
 import { addSelectors, addVerifiedRow, executeRuleCreate, placement } from "./_create-rule";
@@ -89,10 +89,31 @@ function fieldsOf(spec: FieldList, creating = false) {
     switches: [spec.switches, spec.bare].filter(Boolean).join(" ").split(" ").filter(Boolean),
   };
 }
+const modernWifiMenus = new Set([
+  "/cmr/wifi",
+  "/interface/wifi/configuration",
+  "/interface/wifi/network",
+]);
+const wifiPskFields: Record<string, string> = {
+  "/caps-man/security": "passphrase",
+  "/caps-man/access-list": "private-passphrase",
+  "/caps-man/configuration": "security.passphrase",
+  "/caps-man/interface": "security.passphrase",
+  "/cmr/wifi": "security.passphrase",
+  "/interface/wifi/configuration": "security.passphrase",
+  "/interface/wifi/network": "security.passphrase",
+};
+
 function preview(menu: string, spec: FieldList, creating = false) {
   return JSON.stringify({
     menu,
     ...fieldsOf(spec, creating),
+    credential_inputs:
+      creating && wifiPskFields[menu]
+        ? modernWifiMenus.has(menu)
+          ? ["wifi_passphrase", "wifi_eap_password"]
+          : ["wifi_passphrase"]
+        : undefined,
     required_on_create_7_26: creating ? requiredOnCreate[menu]?.split(" ") : undefined,
     note: "Field names only. Check the target RouterOS version for required combinations and valid values. No command executed.",
   });
@@ -651,10 +672,103 @@ async function commentRow(path: string, id: string, value: string, ctx: ToolCont
 }
 
 const createInput = {
+  wifi_passphrase: z
+    .string()
+    .min(1)
+    .max(63)
+    .regex(/^[ -~]+$/)
+    .optional()
+    .describe(
+      "Wi-Fi or CAPsMAN PSK. Set WPA2/WPA3 PSK authentication explicitly. Minimum 8 characters except for WPA3-only. Use a trusted client.",
+    ),
+  wifi_eap_password: z
+    .string()
+    .min(1)
+    .max(512)
+    .optional()
+    .describe(
+      "Wi-Fi station password. Set security.authentication-types, security.eap-username, PEAP or TTLS and certificate verification. Use a trusted client.",
+    ),
   menu: menuOf(rowAddFields),
   properties,
   confirm_menu: z.string().optional().describe("Repeat the selected menu to confirm creation."),
 };
+
+function applyWifiCreation(
+  cmd: Cmd,
+  menu: string,
+  changes: NonNullable<z.infer<typeof properties>>,
+  psk?: string,
+  password?: string,
+) {
+  const field = wifiPskFields[menu];
+  if (!field) return "Error: Wi-Fi credentials are unavailable for this menu.";
+  const modern = modernWifiMenus.has(menu);
+  if (
+    (modern || menu === "/caps-man/interface" || menu === "/caps-man/access-list") &&
+    changes.disabled !== true
+  )
+    return "Error: Stage Wi-Fi copies and credentials with disabled=true.";
+  if (changes["copy-from"]) {
+    if (
+      (menu === "/interface/wifi/network" || menu === "/cmr/wifi") &&
+      !String(changes.ssid ?? "").trim()
+    )
+      return "Error: Supply the destination SSID for the copy.";
+    if (menu === "/caps-man/interface" && !changes["radio-mac"] && !changes["master-interface"])
+      return "Error: Supply a radio-mac or master-interface for the copy.";
+  }
+  if (menu === "/caps-man/access-list") {
+    const address = changes["mac-address"];
+    const mask = "FF:FF:FF:FF:FF:FF";
+    if (
+      typeof address !== "string" ||
+      !mac.safeParse(address).success ||
+      address === "00:00:00:00:00:00" ||
+      Number.parseInt(address.slice(0, 2), 16) & 1 ||
+      String(changes["mac-address-mask"] ?? mask).toUpperCase() !== mask
+    )
+      return "Error: Match one unicast MAC address.";
+    if (changes["mac-address-mask"] === undefined) cmd.set("mac-address-mask", mask);
+    if (psk && changes.action !== "accept")
+      return "Error: Only an accept rule can have a client passphrase.";
+  }
+  const auth = String(
+    changes[
+      menu === "/caps-man/security" ? "authentication-types" : "security.authentication-types"
+    ] ?? "",
+  ).split(",");
+  if (password) {
+    if (
+      !modern ||
+      psk ||
+      !auth.every((type) => ["wpa2-eap", "wpa3-eap"].includes(type)) ||
+      !String(changes["security.eap-username"] ?? "").trim() ||
+      !String(changes["security.eap-methods"])
+        .split(",")
+        .some((method) => method === "peap" || method === "ttls") ||
+      !["verify-certificate", "verify-certificate-with-crl"].includes(
+        String(changes["security.eap-certificate-mode"]),
+      )
+    )
+      return "Error: Use only Wi-Fi EAP authentication with a username, PEAP or TTLS and server certificate verification.";
+    cmd.set("security.eap-password", password);
+  }
+  if (psk) {
+    if (
+      menu !== "/caps-man/access-list" &&
+      !auth.every(
+        (type) =>
+          type === "wpa2-psk" ||
+          (modern && ["wpa2-psk-sha2", "wpa3-psk", "wpa3-psk-gd"].includes(type)),
+      )
+    )
+      return "Error: Select WPA2 or WPA3 PSK authentication for this menu.";
+    if (psk.length < 8 && (!modern || auth.some((type) => type.startsWith("wpa2"))))
+      return "Error: This passphrase must have at least 8 characters.";
+    cmd.set(field, psk);
+  }
+}
 
 const label = z.string().trim().min(1).max(128);
 async function ntpSourceError(
@@ -730,6 +844,9 @@ const provisionInput = {
     }),
     z.strictObject({
       kind: z.literal("wifi"),
+      copy_from: stableId
+        .optional()
+        .describe("Copy settings from this .id and supply a new secret. The copy starts disabled."),
       group: label,
       vlan_id: z
         .union([z.literal("none"), z.number().int().min(0).max(4095)])
@@ -1274,10 +1391,16 @@ export const routerConfigTools: ToolModule = [
     title: "Create a single RouterOS configuration row",
     annotations: DANGEROUS,
     description:
-      "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Scope active HotSpot walled garden rules with a match condition. When listed in the preview, copy-from and place-before take stable .id strings in properties. Supply a new name for named copies, a distinct /scep/ path for SCEP, a new sni for reverse proxies, a free port/channel pair for consoles and an unused mac-address for VPLS. Review inherited settings and enabled state before confirming. For Btrfs supply fs and name. To snapshot content, use parent. A copy duplicates settings. Order is verified after insertion.",
+      "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Scope active HotSpot walled garden rules with a match condition. When listed in the preview, copy-from and place-before take stable .id strings in properties. Supply a new name for named copies, a distinct /scep/ path for SCEP, a new sni for reverse proxies, a free port/channel pair for consoles and an unused mac-address for VPLS. Review inherited settings and enabled state before confirming. For Btrfs supply fs and name. To snapshot content, use parent. A copy duplicates settings. Stage Wi-Fi copies disabled where supported. Copies can inherit secrets. Use only the separate credential inputs listed in the menu preview. Order is verified after insertion.",
     inputSchema: createInput,
     async handler(input, ctx) {
-      const { menu, properties: changes, confirm_menu } = z.object(createInput).parse(input);
+      const {
+        menu,
+        properties: changes,
+        confirm_menu,
+        wifi_passphrase,
+        wifi_eap_password,
+      } = z.object(createInput).parse(input);
       const spec = rowAddFields[menu]!;
       if (changes === undefined) return preview(menu, spec, true);
       if (confirm_menu !== menu) return "Error: Confirm the exact menu before adding a row.";
@@ -1287,6 +1410,10 @@ export const routerConfigTools: ToolModule = [
       }
       const path = cli(menu);
       const cmd = new Cmd(`${path} add`);
+      if (wifi_passphrase || wifi_eap_password || (changes["copy-from"] && wifiPskFields[menu])) {
+        const error = applyWifiCreation(cmd, menu, changes, wifi_passphrase, wifi_eap_password);
+        if (error) return error;
+      }
       const problem = await applyFields(ctx, menu, cmd, spec, changes);
       if (problem) return problem;
       if (
@@ -1378,10 +1505,13 @@ export const routerConfigTools: ToolModule = [
       }
       if (before && Object.keys(changes).length === 1)
         return "Error: Supply properties or a copy source to insert.";
-      return addVerifiedRow(path, cmd, ctx, {
+      const result = addVerifiedRow(path, cmd, ctx, {
         copy_from: typeof source === "string" ? source : undefined,
         place_before: typeof before === "string" ? before : undefined,
       });
+      return wifi_passphrase || wifi_eap_password
+        ? result.catch(() => "Error: Wi-Fi creation unconfirmed. Verify state before retrying.")
+        : result;
     },
   }),
   defineTool({
@@ -1425,6 +1555,9 @@ export const routerConfigTools: ToolModule = [
           cmd.set("address", target.address);
           break;
         case "wifi":
+          if (target.copy_from && !(await exists(path, target.copy_from, ctx)))
+            return "Error: Wi-Fi source missing. Refresh the table.";
+          cmd.opt("copy-from", target.copy_from);
           if (target.vlan_id === 0) {
             const version = await routerOSVersion(ctx.device);
             if (version && (version.major < 7 || (version.major === 7 && version.minor < 26)))

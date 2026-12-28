@@ -12134,11 +12134,24 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Scope active HotSpot walled garden rules with a match condition. When listed in the preview, copy-from and place-before take stable .id strings in properties. Supply a new name for named copies, a distinct /scep/ path for SCEP, a new sni for reverse proxies, a free port/channel pair for consoles and an unused mac-address for VPLS. Review inherited settings and enabled state before confirming. For Btrfs supply fs and name. To snapshot content, use parent. A copy duplicates settings. Order is verified after insertion.",
+      "description": "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields and known creation requirements from RouterOS 7.26. Check required fields and avoid duplicates before confirming. Scope active HotSpot walled garden rules with a match condition. When listed in the preview, copy-from and place-before take stable .id strings in properties. Supply a new name for named copies, a distinct /scep/ path for SCEP, a new sni for reverse proxies, a free port/channel pair for consoles and an unused mac-address for VPLS. Review inherited settings and enabled state before confirming. For Btrfs supply fs and name. To snapshot content, use parent. A copy duplicates settings. Stage Wi-Fi copies disabled where supported. Copies can inherit secrets. Use only the separate credential inputs listed in the menu preview. Order is verified after insertion.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "wifi_passphrase": {
+            "description": "Wi-Fi or CAPsMAN PSK. Set WPA2/WPA3 PSK authentication explicitly. Minimum 8 characters except for WPA3-only. Use a trusted client.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 63,
+            "pattern": "^[ -~]+$"
+          },
+          "wifi_eap_password": {
+            "description": "Wi-Fi station password. Set security.authentication-types, security.eap-username, PEAP or TTLS and certificate verification. Use a trusted client.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
           "menu": {
             "type": "string",
             "enum": [
@@ -12454,6 +12467,11 @@
                   "kind": {
                     "type": "string",
                     "const": "wifi"
+                  },
+                  "copy_from": {
+                    "description": "Copy settings from this .id and supply a new secret. The copy starts disabled.",
+                    "type": "string",
+                    "pattern": "^\\*[0-9A-Fa-f]+$"
                   },
                   "group": {
                     "type": "string",

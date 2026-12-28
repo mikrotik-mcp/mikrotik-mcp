@@ -1311,3 +1311,130 @@ test("clock reset validates the calendar date and installed build before the com
   ).toContain("precedes");
   expect(command).toHaveBeenCalledOnce();
 });
+
+const stationSettings = {
+  disabled: true,
+  "security.authentication-types": "wpa2-eap",
+  "security.eap-username": "fixture",
+  "security.eap-methods": "peap",
+  "security.eap-certificate-mode": "verify-certificate",
+};
+
+test.each([
+  [
+    "/caps-man/access-list",
+    { disabled: true, "mac-address": "02:00:00:00:00:01", action: "accept" },
+    "private-passphrase",
+  ],
+  ["/caps-man/security", { name: "lab", "authentication-types": "wpa2-psk" }, "passphrase"],
+  [
+    "/caps-man/configuration",
+    { name: "lab", "security.authentication-types": "wpa2-psk" },
+    "security.passphrase",
+  ],
+  [
+    "/caps-man/interface",
+    {
+      name: "lab",
+      disabled: true,
+      "radio-mac": "02:00:00:00:00:01",
+      "security.authentication-types": "wpa2-psk",
+    },
+    "security.passphrase",
+  ],
+  [
+    "/interface/wifi/network",
+    { disabled: true, ssid: "lab", "security.authentication-types": "wpa3-psk" },
+    "security.passphrase",
+  ],
+  ["/cmr/wifi", { ...stationSettings, ssid: "lab" }, "security.eap-password"],
+  ["/interface/wifi/configuration", { ...stationSettings, name: "lab" }, "security.eap-password"],
+] as const)("copy %s with an explicit Wi-Fi credential", async (menu, properties, field) => {
+  const input = field === "security.eap-password" ? "wifi_eap_password" : "wifi_passphrase";
+  const preview = JSON.parse(z.string().parse(await run("add_routeros_item", { menu })));
+  expect(preview.credential_inputs).toContain(input);
+  expect(preview.values).not.toContain(field);
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  const reply = await run("add_routeros_item", {
+    menu,
+    confirm_menu: menu,
+    properties: { ...properties, "copy-from": "*A" },
+    [input]: "test$phrase",
+  });
+  expect(reply).toContain("verified *F");
+  expect(reply).not.toContain("phrase");
+  const cmd = command.mock.calls[1]?.[0];
+  expect(cmd).toContain(` ${field}="test\\$phrase"`);
+  expect(cmd).toContain("copy-from=*A");
+  if (menu === "/caps-man/access-list") expect(cmd).toContain("mac-address-mask=FF:FF:FF:FF:FF:FF");
+});
+
+test.each([
+  [
+    "/caps-man/access-list",
+    { disabled: true, "mac-address": "02:00:00:00:00:01", action: "reject" },
+  ],
+  [
+    "/caps-man/access-list",
+    {
+      disabled: true,
+      "mac-address": "02:00:00:00:00:01",
+      "mac-address-mask": "00:00:00:00:00:00",
+      action: "accept",
+    },
+  ],
+  ["/caps-man/security", { name: "lab", "authentication-types": "wpa-psk" }],
+  [
+    "/interface/wifi/network",
+    { disabled: false, ssid: "lab", "security.authentication-types": "wpa3-psk" },
+  ],
+  ["/interface/wifi/configuration", { ...stationSettings, name: "lab" }],
+  ["/disk/btrfs/subvolume", { fs: "x", name: "lab" }],
+] as const)("refuse unsafe or unrelated PSK on %s", async (menu, properties) => {
+  expect(
+    await run("add_routeros_item", {
+      menu,
+      confirm_menu: menu,
+      properties,
+      wifi_passphrase: "testphrase",
+    }),
+  ).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+});
+
+test("reject unverified EAP and suppress transport errors containing secrets", async () => {
+  const menu = "/interface/wifi/network";
+  const input = { menu, confirm_menu: menu, wifi_eap_password: "testphrase" };
+  expect(
+    await run("add_routeros_item", {
+      ...input,
+      properties: {
+        ...stationSettings,
+        "security.eap-certificate-mode": "dont-verify-certificate",
+      },
+    }),
+  ).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockRejectedValueOnce(new Error("testphrase"));
+  const error = await run("add_routeros_item", {
+    ...input,
+    properties: { ...stationSettings, ssid: "lab" },
+  });
+  expect(error).toMatch(/^Error:/);
+  expect(error).not.toContain("testphrase");
+});
+
+test("Wi-Fi multi-passphrase copies require an existing source and a replacement secret", async () => {
+  const input = {
+    confirm_menu: "/interface/wifi/security/multi-passphrase",
+    target: { kind: "wifi", group: "lab", copy_from: "*A" },
+    secret: "testphrase",
+  };
+  command.mockResolvedValueOnce("0");
+  expect(await run("provision_routeros_credential", input)).toContain("source missing");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  expect(await run("provision_routeros_credential", input)).toContain("record *F");
+  const cmd = command.mock.calls[2]?.[0];
+  for (const part of ["copy-from=*A", "disabled=yes", "passphrase=testphrase", "group=lab"])
+    expect(cmd).toContain(part);
+});
