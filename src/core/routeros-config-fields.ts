@@ -1868,7 +1868,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
   "/interface/ovpn-client": {
     selector: "name",
     values:
-      "add-default-route auth certificate cipher comment connect-to disconnect-notify mac-address max-mtu mode port profile protocol route-nopull tls-version use-peer-dns user verify-server-certificate",
+      "name add-default-route auth certificate cipher comment connect-to disconnect-notify mac-address max-mtu mode port profile protocol route-nopull tls-version use-peer-dns user verify-server-certificate",
   },
   "/ip/cloud/back-to-home-file": {
     selector: "id",
@@ -1902,7 +1902,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
   },
   "/zerotier": {
     selector: "name",
-    values: "backup-priorities comment interfaces port route-distance",
+    values: "name backup-priorities comment interfaces port route-distance",
   },
   "/disk": {
     selector: "slot",
@@ -1966,7 +1966,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
   "/interface/ovpn-server/server": {
     selector: "name",
     values:
-      "auth certificate cipher comment default-profile enable-tun-ipv6 ipv6-prefix-len keepalive-timeout mac-address max-mtu mode netmask port protocol push-routes push-routes-ipv6 redirect-gateway reneg-sec require-client-certificate tls-version tun-server-ipv6 user-auth-method vrf",
+      "name auth certificate cipher comment default-profile enable-tun-ipv6 ipv6-prefix-len keepalive-timeout mac-address max-mtu mode netmask port protocol push-routes push-routes-ipv6 redirect-gateway reneg-sec require-client-certificate tls-version tun-server-ipv6 user-auth-method vrf",
   },
   "/interface/pppoe-client": {
     selector: "name",
@@ -2114,11 +2114,11 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
   "/routing/bgp/connection": {
     selector: "name",
     values:
-      "afi as cisco-vpls-nlri-len-fmt comment connect hold-time input.accept-communities input.accept-ext-communities input.accept-large-communities input.accept-nlri input.add-path input.affinity input.allow-as input.attr-error-handling input.filter input.filter-communities input.filter-ext-communities input.filter-large-communities input.filter-nlri input.filter-unknown input.limit-process-routes-ipv4 input.limit-process-routes-ipv6 instance keepalive-time listen local.address local.port local.role local.ttl multihop nexthop-choice output.add-path output.affinity output.as-override output.default-originate output.default-prepend output.filter-chain output.filter-select output.keep-sent-attributes output.network output.network-blackhole output.no-client-to-client-reflection output.no-early-cut output.redistribute output.remove-private-as remote.address remote.allowed-as remote.as remote.port remote.ttl routing-table templates use-bfd vrf",
+      "name afi as cisco-vpls-nlri-len-fmt comment connect hold-time input.accept-communities input.accept-ext-communities input.accept-large-communities input.accept-nlri input.add-path input.affinity input.allow-as input.attr-error-handling input.filter input.filter-communities input.filter-ext-communities input.filter-large-communities input.filter-nlri input.filter-unknown input.limit-process-routes-ipv4 input.limit-process-routes-ipv6 instance keepalive-time listen local.address local.port local.role local.ttl multihop nexthop-choice output.add-path output.affinity output.as-override output.default-originate output.default-prepend output.filter-chain output.filter-select output.keep-sent-attributes output.network output.network-blackhole output.no-client-to-client-reflection output.no-early-cut output.redistribute output.remove-private-as remote.address remote.allowed-as remote.as remote.port remote.ttl routing-table templates use-bfd vrf",
     aliases: { afi: "address_families", "output.filter-chain": "output_filter" },
   },
   "/routing/filter/rule": { selector: "rule_id", values: "chain comment rule" },
-  "/routing/id": { selector: "name", values: `${dedicatedUnset["/routing/id"]} comment` },
+  "/routing/id": { selector: "name", values: `name ${dedicatedUnset["/routing/id"]} comment` },
   "/routing/igmp-proxy/interface": {
     selector: "interface",
     values:
@@ -2131,7 +2131,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
   },
   "/routing/ospf/instance": {
     selector: "name",
-    values: `${dedicatedUnset["/routing/ospf/instance"]} comment router-id version vrf`,
+    values: `name ${dedicatedUnset["/routing/ospf/instance"]} comment router-id version vrf`,
   },
   "/routing/rpki": {
     selector: "session_id",
@@ -2141,10 +2141,10 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
     selector: "rule_id",
     values: `${dedicatedUnset["/routing/rule"]} action comment table`,
   },
-  "/routing/table": { selector: "name", values: "comment fib" },
+  "/routing/table": { selector: "name", values: "name comment fib" },
   "/tool/traffic-monitor": {
     selector: "name",
-    values: "comment interface threshold traffic trigger",
+    values: "name comment interface threshold traffic trigger",
   },
   "/user": {
     selector: "name",

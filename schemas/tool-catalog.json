@@ -23874,6 +23874,12 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "new_name": {
+            "description": "Optional replacement name. Verify references before renaming. The existing name selects one row and the result is checked by its stable ID.",
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^\\P{Cc}+$"
+          },
           "name": {
             "default": "zt1",
             "description": "ZeroTier instance name (default: 'zt1')",
@@ -36265,6 +36271,12 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "new_name": {
+            "description": "Optional replacement name. Verify references before renaming. The existing name selects one row and the result is checked by its stable ID.",
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^\\P{Cc}+$"
+          },
           "select_from_vrf": {
             "type": "string",
             "minLength": 1
@@ -36673,6 +36685,12 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "new_name": {
+            "description": "Optional replacement name. Verify references before renaming. The existing name selects one row and the result is checked by its stable ID.",
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^\\P{Cc}+$"
+          },
           "unset": {
             "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
             "type": "array",
@@ -38617,6 +38635,12 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "new_name": {
+            "description": "Optional replacement name. Verify references before renaming. The existing name selects one row and the result is checked by its stable ID.",
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^\\P{Cc}+$"
+          },
           "local_ttl": {
             "type": "integer",
             "minimum": 1,
@@ -39417,6 +39441,12 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "new_name": {
+            "description": "Optional replacement name. Verify references before renaming. The existing name selects one row and the result is checked by its stable ID.",
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^\\P{Cc}+$"
+          },
           "out_filter_select": {
             "type": "string",
             "minLength": 1
@@ -54529,6 +54559,12 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "new_name": {
+            "description": "Optional replacement name. Verify references before renaming. The existing name selects one row and the result is checked by its stable ID.",
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^\\P{Cc}+$"
+          },
           "unset": {
             "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
             "type": "array",
@@ -54971,11 +55007,19 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Update one OpenVPN client by exact name. Supports credentials, certificate, TLS version, cipher, endpoint, port, protocol, MTU, PPP profile, route flags, DNS, certificate verification and comment. Only supplied settings change. Only comment can be unset. Changes may interrupt connectivity. Confirm explicitly.",
+      "description": "Update one OpenVPN client by exact name. Supports credentials, certificate, TLS version, cipher, endpoint, port, protocol, MTU, PPP profile, route flags, DNS, certificate verification, disabled state, rename and comment. Only supplied settings change. Only comment can be unset. Changes may interrupt connectivity. Confirm explicitly.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "new_name": {
+            "type": "string",
+            "pattern": "^\\S+$",
+            "description": "Replacement interface name. Verify references before renaming."
+          },
+          "disabled": {
+            "type": "boolean"
+          },
           "name": {
             "type": "string",
             "pattern": "^\\S+$",
@@ -66507,6 +66551,12 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "new_name": {
+            "description": "Optional replacement name. Verify references before renaming. The existing name selects one row and the result is checked by its stable ID.",
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^\\P{Cc}+$"
+          },
           "unset": {
             "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
             "type": "array",

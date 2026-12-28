@@ -1,4 +1,5 @@
 /** Routing Router-ID — `/routing id` (RouterOS v7). */
+import { prepareRename, replacementName } from "./_checked-write";
 import { unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { addVerifiedRow, addSelectors } from "./_create-rule";
@@ -135,6 +136,7 @@ export const routingIdTools: ToolModule = [
       "For updating IPv4 routes use `update_route`; for policy routing rules use `update_routing_rule`. " +
       "Returns the updated instance's full detail.",
     inputSchema: {
+      new_name: replacementName,
       select_from_vrf: z.string().trim().min(1).optional(),
       unset: unsetProperties,
       name: z.string().describe("Existing Router-ID instance name"),
@@ -145,8 +147,10 @@ export const routingIdTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Updating routing ID: ${a.name}`);
-      const base = `/routing id set [find name=${quoted(a.name)}]`;
-      const cmd = new Cmd(base).opt("select-from-vrf", a.select_from_vrf);
+      const rename = await prepareRename("/routing id", a, ctx);
+      if (typeof rename === "string") return rename;
+      const base = rename?.base ?? `/routing id set [find name=${quoted(a.name)}]`;
+      const cmd = new Cmd(base).opt("name", a.new_name).opt("select-from-vrf", a.select_from_vrf);
       if (a.id !== undefined) cmd.raw(a.id === "" ? "!id" : `id=${quoteValue(a.id)}`);
       if (a.select_dynamic_id !== undefined) {
         cmd.raw(
@@ -160,6 +164,7 @@ export const routingIdTools: ToolModule = [
 
       const built = cmd.unset(a.unset).build();
       if (built === base) return "No updates specified.";
+      if (rename) return rename.write(built);
 
       const result = await executeMikrotikCommand(built, ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;

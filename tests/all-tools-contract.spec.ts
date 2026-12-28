@@ -351,6 +351,19 @@ function fixture(name: string) {
   if (name === "update_ipv6_tunnel") input.type = "eoipv6";
   if (name === "import_certificate") input.file_name = "lab.crt";
   if (name === "inspect_lte_modem") input.metric = "signal";
+  if (
+    [
+      "update_routing_id",
+      "update_routing_table",
+      "update_bgp_connection",
+      "update_ospf_instance",
+      "update_traffic_monitor",
+      "update_ovpn_client",
+      "update_ovpn_server",
+      "update_zerotier_instance",
+    ].includes(name)
+  )
+    delete input.new_name;
   if (name === "update_lte_interface") {
     // Exercise a single set rather than mixing APN aliases and a rename.
     delete input.apn_profiles;

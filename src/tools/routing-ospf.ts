@@ -1,4 +1,5 @@
 /** OSPF — `/routing ospf` (instance, area, area-range, interface-template, neighbor, lsa) — RouterOS v7. */
+import { prepareRename, replacementName } from "./_checked-write";
 import { isRouterOS6, isRouterOS725OrLater } from "../core/routeros-v6";
 import { originateDefault, unsetProperties } from "../core/schema";
 import { z } from "zod";
@@ -126,6 +127,7 @@ export const routingOspfTools: ToolModule = [
       "`name` identifies the target instance (use list_ospf_instances to find names). " +
       "Returns the updated instance detail. To remove an instance entirely use remove_ospf_instance.",
     inputSchema: {
+      new_name: replacementName,
       out_filter_select: z.string().trim().min(1).optional(),
       routing_table: z.string().trim().min(1).optional(),
       vrf: z.string().trim().min(1).optional(),
@@ -153,8 +155,11 @@ export const routingOspfTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Updating OSPF instance: ${a.name}`);
-      const base = `/routing ospf instance set [find name=${quoted(a.name)}]`;
+      const rename = await prepareRename("/routing ospf instance", a, ctx);
+      if (typeof rename === "string") return rename;
+      const base = rename?.base ?? `/routing ospf instance set [find name=${quoted(a.name)}]`;
       const cmd = new Cmd(base)
+        .opt("name", a.new_name)
         .opt("out-filter-select", a.out_filter_select)
         .opt("routing-table", a.routing_table)
         .opt("vrf", a.vrf)
@@ -174,6 +179,7 @@ export const routingOspfTools: ToolModule = [
 
       const built = cmd.unset(a.unset).build();
       if (built === base) return "No updates specified.";
+      if (rename) return rename.write(built);
 
       const result = await executeMikrotikCommand(built, ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;

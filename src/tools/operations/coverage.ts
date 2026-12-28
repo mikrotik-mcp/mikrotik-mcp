@@ -70,8 +70,15 @@ const reads = new Map(
 // Only mark arguments wired to a handler. Do not infer fields from a matching path.
 const wifiFilters = "address bssid event time time-start time-end";
 const dedicatedFields: Readonly<Record<string, string>> = {
-  "/interface/lte/set":
-    "numbers allow-roaming apn-profile apn-profiles band comment disabled master modem-init mtu name network-mode nr-band operator pin sms-protocol sms-read",
+  "/interface/lte/set": "disabled pin",
+  "/interface/ovpn-client/set": "disabled password",
+  "/interface/ovpn-server/server/set": "disabled",
+  "/routing/id/set": "disabled",
+  "/routing/table/set": "disabled",
+  "/routing/ospf/instance/set": "disabled",
+  "/routing/bgp/connection/set": "disabled tcp-md5-key",
+  "/tool/traffic-monitor/set": "disabled on-event",
+  "/zerotier/set": "disabled",
   "/ip/ssh/known-hosts/add": "host key comment",
   "/tool/netinstall/devices/install": "numbers version extra-packages",
   "/user-manager/user/add-batch-users":
@@ -218,6 +225,14 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
   const add = (tool: string, fields: string[] = []) =>
     result.push({ path, tool, fields, source: "generic" });
   const dedicated = dedicatedOperations.get(path);
+  const edit = op === "set" ? dedicatedEditFields[menu] : undefined;
+  const create =
+    op === "add" ? (dedicatedAddFields[menu]?.values ?? nestedAddFields[menu]?.values) : undefined;
+  const fields = (create ?? dedicatedFields[path])?.split(" ") ?? [];
+  if (edit?.values) {
+    for (const key of [...(edit.selector ? ["numbers"] : []), ...edit.values.split(" ")])
+      if (!fields.includes(key)) fields.push(key);
+  }
   if (path === "/ip/dns/adlist/set")
     result.push({
       path,
@@ -238,11 +253,7 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
             ? ["numbers", "value-name"]
             : dedicated === "write_log_message"
               ? ["message"]
-              : ((
-                  (op === "add"
-                    ? (dedicatedAddFields[menu]?.values ?? nestedAddFields[menu]?.values)
-                    : undefined) ?? dedicatedFields[path]
-                )?.split(" ") ?? []),
+              : fields,
     });
   if (itemActions.some((a) => a === path)) add("run_routeros_item_action", [itemSelector(path)]);
   if (serviceActions.some((a) => a === path)) add("run_routeros_service_action");

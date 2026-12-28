@@ -1,4 +1,5 @@
 /** Traffic monitor — `/tool traffic-monitor` (threshold-triggered scripts). */
+import { prepareRename, replacementName } from "./_checked-write";
 import { unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
@@ -138,6 +139,7 @@ export const trafficMonitorTools: ToolModule = [
       "Returns the updated entry's full detail. " +
       "To create a new entry use `add_traffic_monitor`.",
     inputSchema: {
+      new_name: replacementName,
       unset: unsetProperties,
       name: z.string(),
       interface: z.string().optional(),
@@ -150,8 +152,11 @@ export const trafficMonitorTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Updating traffic-monitor: name=${a.name}`);
-      const base = `/tool traffic-monitor set [find name=${quoted(a.name)}]`;
+      const rename = await prepareRename("/tool traffic-monitor", a, ctx);
+      if (typeof rename === "string") return rename;
+      const base = rename?.base ?? `/tool traffic-monitor set [find name=${quoted(a.name)}]`;
       const cmd = new Cmd(base)
+        .opt("name", a.new_name)
         .opt("interface", a.interface)
         .opt("traffic", a.traffic)
         .opt("trigger", a.trigger)
@@ -162,6 +167,7 @@ export const trafficMonitorTools: ToolModule = [
 
       const built = cmd.unset(a.unset).build();
       if (built === base) return "No updates specified.";
+      if (rename) return rename.write(built);
 
       const result = await executeMikrotikCommand(built, ctx);
       if (looksLikeError(result)) return `Failed to update traffic-monitor: ${result}`;

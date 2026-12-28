@@ -1694,18 +1694,85 @@ test("LTE settings allow documented modem forms and keep SIM errors private", as
   command.mockRejectedValueOnce(new Error("test 0123"));
   expect(await update({ pin: "0123" })).not.toContain("0123");
 });
+test.each([
+  "/routing/id",
+  "/routing/table",
+  "/routing/bgp/connection",
+  "/routing/ospf/instance",
+  "/tool/traffic-monitor",
+  "/interface/ovpn-client",
+  "/interface/ovpn-server/server",
+  "/zerotier",
+])("rename %s atomically with other fields and verify the original ID", async (menu) => {
+  const tool = dedicatedOperations.get(`${menu}/set`)!;
+  const rename = () =>
+    run(tool, {
+      name: "before",
+      new_name: "after",
+      comment: "reviewed",
+      confirm: true,
+      ...(menu === "/interface/ovpn-client" ? { disabled: true } : {}),
+    });
+  expect(bindings(`${menu}/set`, [])[0]?.fields).toEqual(
+    expect.arrayContaining(["numbers", "disabled", "name"]),
+  );
+  const fields = JSON.parse(
+    z
+      .string()
+      .parse(await run("describe_routeros_fields", { menu, operation: "edit", field: "name" })),
+  );
+  expect(fields.fields[0].input_key).toBe("new_name");
+  command.mockResolvedValueOnce("*A;*B");
+  expect(await rename()).toContain("exactly one");
+  expect(command).toHaveBeenCalledTimes(1);
+  command.mockClear().mockResolvedValueOnce("*A").mockResolvedValueOnce("1");
+  expect(await rename()).toContain("Duplicate");
+  expect(command).toHaveBeenCalledTimes(2);
+  for (const count of ["0", "1"]) {
+    command
+      .mockClear()
+      .mockResolvedValueOnce("*A")
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(count);
+    expect(await rename()).toContain(count === "1" ? "verified on *A" : "unconfirmed");
+    const calls = command.mock.calls.map(([text]) => text);
+    expect(calls[0]).toContain("find where name=before");
+    expect(calls[1]).toContain("print count-only where name=after");
+    expect(calls[2]).toContain("set numbers=*A name=after");
+    if (menu === "/interface/ovpn-client") {
+      expect(calls[1]).toContain("/interface print");
+      expect(calls[2]).toContain("disabled=yes");
+    }
+    expect(calls[2]).toContain("comment=reviewed");
+    expect(calls[3]).toContain("where .id=*A and name=after");
+  }
+});
+test("routing table renames protect main and reject name conflicts before I/O", async () => {
+  for (const patch of [
+    { name: "main" },
+    { new_name: "main" },
+    { unset: ["name"] },
+    { unset: ["numbers"] },
+  ])
+    expect(
+      await run("update_routing_table", { name: "before", new_name: "after", ...patch }),
+    ).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+});
 test("LTE rename checks the source, new interface name and readback selector", async () => {
   const args = { name: "lte1", new_name: "uplink" };
-  expect(await run("update_lte_interface", args)).toContain("duplicate");
+  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  expect(await run("update_lte_interface", args)).toContain("Duplicate");
   command
     .mockClear()
-    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*F")
     .mockResolvedValueOnce("0")
     .mockResolvedValueOnce("")
-    .mockResolvedValueOnce("name=uplink");
-  expect(await run("update_lte_interface", args)).toContain("uplink");
-  expect(command.mock.calls[2]?.[0]).toContain("] name=uplink");
-  expect(command.mock.calls[3]?.[0]).toContain('name="uplink"');
+    .mockResolvedValueOnce("1");
+  expect(await run("update_lte_interface", args)).toContain("verified on *F");
+  expect(command.mock.calls[2]?.[0]).toContain("numbers=*F name=uplink");
+  expect(command.mock.calls[3]?.[0]).toContain(".id=*F and name=uplink");
   const info = JSON.parse(
     z.string().parse(
       await run("describe_routeros_fields", {

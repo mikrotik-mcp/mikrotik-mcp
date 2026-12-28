@@ -3,6 +3,14 @@
   "title": "update_ovpn_client",
   "type": "object",
   "properties": {
+    "new_name": {
+      "type": "string",
+      "pattern": "^\\S+$",
+      "description": "Replacement interface name. Verify references before renaming."
+    },
+    "disabled": {
+      "type": "boolean"
+    },
     "name": {
       "type": "string",
       "pattern": "^\\S+$",

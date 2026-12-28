@@ -3,6 +3,12 @@
   "title": "update_ovpn_server",
   "type": "object",
   "properties": {
+    "new_name": {
+      "description": "Optional replacement name. Verify references before renaming. The existing name selects one row and the result is checked by its stable ID.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^\\P{Cc}+$"
+    },
     "unset": {
       "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
       "type": "array",

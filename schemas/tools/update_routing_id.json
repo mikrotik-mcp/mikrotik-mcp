@@ -3,6 +3,12 @@
   "title": "update_routing_id",
   "type": "object",
   "properties": {
+    "new_name": {
+      "description": "Optional replacement name. Verify references before renaming. The existing name selects one row and the result is checked by its stable ID.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^\\P{Cc}+$"
+    },
     "select_from_vrf": {
       "type": "string",
       "minLength": 1

@@ -256,6 +256,7 @@ beforeEach(() => {
     if (text.startsWith("/console inspect ") && text.includes("ipv6,pool,"))
       return "child address-lists arg";
     if (text.startsWith(":put [/system script find where")) return "*C";
+    if (text.startsWith(":put [/") && text.endsWith(" find where name=fixture]")) return "*A";
     if (text.includes("value-name=on-alert")) return "true";
     if (text.startsWith(":put [/interface ethernet switch find where")) return "*A";
     if (text.startsWith(":put [/interface ethernet switch get number=")) return "false";

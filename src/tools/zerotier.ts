@@ -1,4 +1,5 @@
 /** ZeroTier SD-WAN — `/zerotier` & `/zerotier interface` & `/zerotier controller`. */
+import { prepareRename, replacementName } from "./_checked-write";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { rowOperation } from "./_row-operation";
 import { projectedRows } from "./_projected-rows";
@@ -92,6 +93,7 @@ export const zerotierTools: ToolModule = [
       "Enables/disables or tunes a ZeroTier instance (`/zerotier set [find name=...]`) — e.g. " +
       "enable `zt1`, set `port`, `route_distance`, or `interfaces`. Supports `unset`.",
     inputSchema: {
+      new_name: replacementName,
       name: z.string().default("zt1").describe("ZeroTier instance name (default: 'zt1')"),
       port: portNumber().optional().describe("UDP port (default 9993)"),
       interfaces: z.string().optional().describe("Interface list or 'all'"),
@@ -108,8 +110,11 @@ export const zerotierTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Updating ZeroTier instance: name=${a.name}`);
-      const base = `/zerotier set [find name=${quoted(a.name)}]`;
+      const rename = await prepareRename("/zerotier", a, ctx);
+      if (typeof rename === "string") return rename;
+      const base = rename?.base ?? `/zerotier set [find name=${quoted(a.name)}]`;
       const cmd = new Cmd(base)
+        .opt("name", a.new_name)
         .opt("port", a.port)
         .opt("interfaces", a.interfaces)
         .opt("backup-priorities", a.backup_priorities)
@@ -119,6 +124,7 @@ export const zerotierTools: ToolModule = [
         .unset(a.unset)
         .build();
       if (cmd === base) return "No updates specified.";
+      if (rename) return rename.write(cmd);
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return "Error: RouterOS rejected the ZeroTier instance update.";
       const details = await publicInstances(ctx, a.name);

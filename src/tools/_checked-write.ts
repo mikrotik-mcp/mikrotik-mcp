@@ -1,8 +1,66 @@
+import { z } from "zod";
 import { addVerifiedRow } from "./_create-rule";
 import { routingChangeError } from "./_switch-update";
 import type { ToolContext } from "../core/context";
 import { Cmd, looksLikeError, yesno, quoted } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
+
+export const replacementName = z
+  .string()
+  .trim()
+  .min(1)
+  .regex(/^\P{Cc}+$/u)
+  .optional()
+  .describe(
+    "Optional replacement name. Verify references before renaming. The existing name selects one row and the result is checked by its stable ID.",
+  );
+
+// A name lookup after a rename can select a different row. Resolve once and verify by ID.
+export async function prepareRename(
+  path: string,
+  input: { name: string; new_name?: string; unset?: string[] },
+  ctx: ToolContext,
+) {
+  const target = input.new_name;
+  if (target === undefined) return;
+  if (
+    !input.name.trim() ||
+    input.unset?.some((k) => ["name", "numbers"].includes(k.trim().replace(/^!/, "")))
+  )
+    return "Error: Supply the current name and omit name and numbers from unset.";
+  if (path === "/routing table" && (input.name === "main" || target === "main"))
+    return "Error: The main routing table name is reserved.";
+  const find = new Cmd(`${path} find where`).set("name", input.name);
+  const id = (
+    await executeMikrotikCommand(new Cmd(":put").raw(`[${find.build()}]`).build(), ctx)
+  ).trim();
+  if (!/^\*[a-f0-9]+$/i.test(id)) return "Error: Expected exactly one existing named row.";
+  if (target !== input.name) {
+    const scope =
+      path === "/interface ovpn-client" || path === "/interface lte" ? "/interface" : path;
+    const check = new Cmd(`${scope} print count-only where`).set("name", target);
+    if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "0")
+      return "Error: Duplicate or inaccessible destination name.";
+  }
+  return {
+    base: new Cmd(`${path} set`).set("numbers", id).build(),
+    async write(command: string) {
+      try {
+        const raw = await executeMikrotikCommand(command, ctx);
+        if (looksLikeError(raw)) return "Error: RouterOS rejected the named row update.";
+        const saved = new Cmd(`${path} print count-only where`)
+          .set(".id", id)
+          .raw("and")
+          .set("name", target);
+        if ((await executeMikrotikCommand(saved.build(), ctx)).trim() === "1")
+          return `Name verified on ${id}. Review any other settings separately.`;
+      } catch {
+        // A failed readback does not mean the rename failed.
+      }
+      return "Error: Name change unconfirmed. Refresh the table before retrying.";
+    },
+  };
+}
 
 export async function inspectArguments(path: string, ctx: ToolContext, exact = false) {
   const cmd = new Cmd("/console inspect")

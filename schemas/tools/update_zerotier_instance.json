@@ -3,6 +3,12 @@
   "title": "update_zerotier_instance",
   "type": "object",
   "properties": {
+    "new_name": {
+      "description": "Optional replacement name. Verify references before renaming. The existing name selects one row and the result is checked by its stable ID.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^\\P{Cc}+$"
+    },
     "name": {
       "default": "zt1",
       "description": "ZeroTier instance name (default: 'zt1')",

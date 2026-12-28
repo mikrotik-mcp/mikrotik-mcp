@@ -14,6 +14,7 @@ import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
 import { mtuBytes, routeDistance, interfaceName } from "../core/schema";
+import { prepareRename } from "./_checked-write";
 import { routerOSVersion } from "../core/routeros-v6";
 
 // Only support the LTE manual's cell selection and band configuration forms.
@@ -160,22 +161,9 @@ export const lteTools: ToolModule = [
       if (old && a.master) return "Error: LTE master requires RouterOS 7.26 or later.";
       if (old === false && a.apn_profiles?.includes(","))
         return "Error: From 7.26, use one APN per LTE interface. Add extra APN interfaces with master and apn-profile.";
-      const name = a.new_name ?? a.name;
-      if (a.new_name && a.new_name !== a.name) {
-        for (const [target, count] of [
-          [a.name, "1"],
-          [a.new_name, "0"],
-        ] as const) {
-          const check = new Cmd(
-            target === a.name
-              ? "/interface lte print count-only where"
-              : "/interface print count-only where",
-          ).set("name", target);
-          if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== count)
-            return "Error: Missing LTE source or duplicate interface name.";
-        }
-      }
-      const base = `/interface lte set [find name=${quoted(a.name)}]`;
+      const rename = await prepareRename("/interface lte", a, ctx);
+      if (typeof rename === "string") return rename;
+      const base = rename?.base ?? `/interface lte set [find name=${quoted(a.name)}]`;
       const cmd = new Cmd(base)
         .opt("name", a.new_name)
         .opt("master", a.master)
@@ -200,6 +188,7 @@ export const lteTools: ToolModule = [
         if (value !== undefined) cmd.set(key, value);
       const write = cmd.unset(unset).build();
       if (write === base) return "No updates specified.";
+      if (rename) return rename.write(write);
       try {
         const result = await executeMikrotikCommand(write, ctx);
         if (looksLikeError(result))
@@ -207,7 +196,7 @@ export const lteTools: ToolModule = [
             ? "Error: LTE PIN update rejected. Verify the SIM before retrying."
             : `Failed to update LTE interface: ${redactSecrets(result)}`;
         const details = await executeMikrotikCommand(
-          `/interface lte print detail where name=${quoted(name)}`,
+          `/interface lte print detail where name=${quoted(a.name)}`,
           ctx,
         );
         if (isEmpty(details) || looksLikeError(details))

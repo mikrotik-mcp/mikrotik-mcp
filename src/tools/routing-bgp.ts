@@ -1,4 +1,5 @@
 /** BGP — `/routing bgp` (connections, templates, sessions, advertisements) — RouterOS v7. */
+import { prepareRename, replacementName } from "./_checked-write";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { getCapabilities } from "../core/capability-cache";
 import { isRouterOS6 } from "../core/routeros-v6";
@@ -448,6 +449,7 @@ export const routingBgpTools: ToolModule = [
       "without touching other settings use `set_bgp_connection_enabled`. To delete a connection use " +
       "`remove_bgp_connection`. Returns the full updated connection detail on success.",
     inputSchema: {
+      new_name: replacementName,
       ...connectionOptions.schema,
       templates: z.string().optional(),
       vrf: z.string().optional(),
@@ -521,8 +523,17 @@ export const routingBgpTools: ToolModule = [
           a.input_ignore_as_path_len !== undefined)
       )
         return "Error: Configure router ID, cluster ID and AS path selection on the BGP instance.";
-      const base = `${legacy ? "/routing bgp peer" : "/routing bgp connection"} set [find name=${quoted(a.name)}]`;
+      const rename = await prepareRename(
+        legacy ? "/routing bgp peer" : "/routing bgp connection",
+        a,
+        ctx,
+      );
+      if (typeof rename === "string") return rename;
+      const base =
+        rename?.base ??
+        `${legacy ? "/routing bgp peer" : "/routing bgp connection"} set [find name=${quoted(a.name)}]`;
       const cmd = new Cmd(base)
+        .opt("name", a.new_name)
         .opt(legacy ? "remote-address" : "remote.address", a.remote_address)
         .opt(legacy ? "remote-as" : "remote.as", a.remote_as)
         .opt(legacy ? "remote-port" : "remote.port", a.remote_port)
@@ -571,6 +582,7 @@ export const routingBgpTools: ToolModule = [
         .unset(a.unset, legacy ? undefined : connectionNames)
         .build();
       if (built === base) return "No updates specified.";
+      if (rename) return rename.write(built);
 
       const result = await executeMikrotikCommand(built, ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;

@@ -1,4 +1,5 @@
 /** OpenVPN (OVPN) — `/interface ovpn-server` + `/interface ovpn-client`. RouterOS 7 supports UDP + TCP. */
+import { prepareRename, replacementName } from "./_checked-write";
 import { tlsVersionError, routerOSVersion, isRouterOS6, legacyPrint } from "../core/routeros-v6";
 import { tunnelMacError } from "./ipv6-tunnels";
 import { peerDnsOptions } from "./_interface-options";
@@ -428,6 +429,7 @@ export const openvpnTools: ToolModule = [
       " To create a server use add_ovpn_server; to remove one use remove_ovpn_server. For the legacy" +
       " single-server menu use set_ovpn_server. Returns the updated server's detail.",
     inputSchema: {
+      new_name: replacementName,
       unset: unsetProperties,
       name: z.string().describe("Existing OpenVPN server instance name"),
       ...serverRoutingFields,
@@ -450,8 +452,12 @@ export const openvpnTools: ToolModule = [
       const tlsError = await tlsVersionError(ctx, a.tls_version, "vpn");
       if (tlsError) return tlsError;
       ctx.info(`Updating OpenVPN server: name=${a.name}`);
-      const base = `/interface ovpn-server server set [find name=${quoted(a.name)}]`;
+      const rename = await prepareRename("/interface ovpn-server server", a, ctx);
+      if (typeof rename === "string") return rename;
+      const base =
+        rename?.base ?? `/interface ovpn-server server set [find name=${quoted(a.name)}]`;
       const builder = new Cmd(base)
+        .opt("name", a.new_name)
         .opt("port", a.port)
         .opt("protocol", a.protocol)
         .opt("mode", a.mode)
@@ -472,6 +478,7 @@ export const openvpnTools: ToolModule = [
       const cmd = serverOptions.append(builder, a).build();
 
       if (cmd === base) return "No updates specified.";
+      if (rename) return rename.write(cmd);
 
       const count = await executeMikrotikCommand(
         `/interface ovpn-server server print count-only where name=${quoted(a.name)}`,
@@ -813,8 +820,12 @@ export const openvpnTools: ToolModule = [
     title: "Edit an existing OpenVPN client",
     annotations: DESTRUCTIVE,
     description:
-      "Update one OpenVPN client by exact name. Supports credentials, certificate, TLS version, cipher, endpoint, port, protocol, MTU, PPP profile, route flags, DNS, certificate verification and comment. Only supplied settings change. Only comment can be unset. Changes may interrupt connectivity. Confirm explicitly.",
+      "Update one OpenVPN client by exact name. Supports credentials, certificate, TLS version, cipher, endpoint, port, protocol, MTU, PPP profile, route flags, DNS, certificate verification, disabled state, rename and comment. Only supplied settings change. Only comment can be unset. Changes may interrupt connectivity. Confirm explicitly.",
     inputSchema: {
+      new_name: interfaceName(
+        "Replacement interface name. Verify references before renaming.",
+      ).optional(),
+      disabled: z.boolean().optional(),
       name: interfaceName("Existing OpenVPN client name"),
       confirm: z.boolean(),
       unset: unsetProperties,
@@ -837,9 +848,14 @@ export const openvpnTools: ToolModule = [
         return "Error: Only comment can be cleared, without also setting it.";
       const tlsError = await tlsVersionError(ctx, a.tls_version, "vpn");
       if (tlsError) return tlsError;
+      const rename = await prepareRename("/interface ovpn-client", a, ctx);
+      if (typeof rename === "string") return rename;
       const find = new Cmd("find").set("name", a.name).build();
-      const cmd = new Cmd("/interface ovpn-client set").raw(`[${find}]`);
+      const cmd = rename
+        ? new Cmd(rename.base)
+        : new Cmd("/interface ovpn-client set").raw(`[${find}]`);
       const before = cmd.build();
+      cmd.opt("name", a.new_name).bool("disabled", a.disabled);
       if (a.comment !== undefined) cmd.set("comment", a.comment);
       if (a.connect_to !== undefined) cmd.set("connect-to", a.connect_to);
       if (a.port !== undefined) cmd.set("port", a.port);
@@ -855,6 +871,7 @@ export const openvpnTools: ToolModule = [
         cmd.bool("verify-server-certificate", a.verify_server_certificate);
       cmd.unset(a.unset);
       if (cmd.build() === before) return "Error: No changes requested.";
+      if (rename) return rename.write(cmd.build());
       const count = new Cmd("/interface ovpn-client print count-only where")
         .set("name", a.name)
         .build();

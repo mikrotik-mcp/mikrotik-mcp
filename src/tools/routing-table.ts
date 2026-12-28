@@ -1,4 +1,5 @@
 /** Routing tables (FIB) — `/routing table` (RouterOS v7). */
+import { prepareRename, replacementName } from "./_checked-write";
 import { unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { addVerifiedRow, addSelectors } from "./_create-rule";
@@ -145,6 +146,7 @@ export const routingTableTools: ToolModule = [
       "No-ops safely if no optional arguments are provided. " +
       "Returns the updated table's full detail record on success.",
     inputSchema: {
+      new_name: replacementName,
       unset: unsetProperties,
       name: z.string().describe("Existing routing table name"),
       fib: z.boolean().optional().describe("Install routes into the FIB"),
@@ -153,14 +155,17 @@ export const routingTableTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Updating routing table: ${a.name}`);
-      const base = `/routing table set [find name=${quoted(a.name)}]`;
-      const cmd = new Cmd(base);
+      const rename = await prepareRename("/routing table", a, ctx);
+      if (typeof rename === "string") return rename;
+      const base = rename?.base ?? `/routing table set [find name=${quoted(a.name)}]`;
+      const cmd = new Cmd(base).opt("name", a.new_name);
       cmd.raw(fibToken(a.fib, true)); // value-less flag: `fib` / `!fib`, never `fib=yes`
       if (a.comment !== undefined) cmd.set("comment", a.comment);
       if (a.disabled !== undefined) cmd.bool("disabled", a.disabled);
 
       const built = cmd.unset(a.unset).build();
       if (built === base) return "No updates specified.";
+      if (rename) return rename.write(built);
 
       const result = await executeMikrotikCommand(built, ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
