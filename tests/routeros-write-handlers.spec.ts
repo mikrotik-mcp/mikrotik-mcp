@@ -264,6 +264,11 @@ beforeEach(() => {
     }
     if (text.endsWith(" mount-filesystem]")) return "true";
     if (text.startsWith(":foreach")) return "*A\n*B";
+    if (
+      text.startsWith(":put [/queue type find where name=") ||
+      text.startsWith(":put [/routing rip instance find where name=")
+    )
+      return "*A";
     if (text.startsWith(":put [") && text.includes(" add ")) return "*A";
     if (text.includes(" print")) return "0 name=fixture disabled=no";
     return "";

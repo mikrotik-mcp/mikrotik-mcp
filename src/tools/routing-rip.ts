@@ -1,4 +1,5 @@
 /** RIP — `/routing rip` (instance, interface-template, static-neighbor, neighbor) — RouterOS v7. */
+import { resolveSingleRowId } from "./_row-operation";
 import { isRouterOS6, isRouterOS725OrLater } from "../core/routeros-v6";
 import { originateDefault, unsetProperties } from "../core/schema";
 import { redactSecrets } from "../utils/redact-secrets";
@@ -111,7 +112,7 @@ export const routingRipTools: ToolModule = [
     title: "Update RIP Instance",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Modify an existing RIP process instance (`/routing rip instance set`) identified by its name. Use to " +
+      "Modify an existing RIP process instance (`/routing rip instance set`) identified by its current name. Supply new_name to rename it. Use to " +
       "change redistribution policy, filter chains, address family, or enabled/disabled state without recreating the " +
       "instance. Obtain the name from list_rip_instances. For creating a new instance use add_rip_instance; for " +
       "removing one use remove_rip_instance. Returns the updated instance's detail. Requires RouterOS v7 with " +
@@ -120,7 +121,8 @@ export const routingRipTools: ToolModule = [
       vrf: z.string().trim().min(1).optional(),
 
       unset: unsetProperties,
-      name: z.string().describe("Existing RIP instance name"),
+      name: z.string().min(1).describe("Existing RIP instance name"),
+      new_name: z.string().trim().min(1).optional(),
       afi: z.enum(["ip", "ipv6"]).optional(),
       route_timeout: z.string().trim().min(1).optional(),
       route_gc_timeout: z.string().trim().min(1).optional(),
@@ -142,8 +144,9 @@ export const routingRipTools: ToolModule = [
       )
         return "Error: RIP instances do not accept router-id or comment on this version.";
       ctx.info(`Updating RIP instance: ${a.name}`);
-      const base = `/routing rip instance set [find name=${quoted(a.name)}]`;
+      const base = "/routing rip instance set";
       const cmd = new Cmd(base)
+        .opt("name", a.new_name)
         .opt("afi", a.afi)
         .opt("route-timeout", a.route_timeout)
         .opt("route-gc-timeout", a.route_gc_timeout)
@@ -159,17 +162,26 @@ export const routingRipTools: ToolModule = [
       if (a.comment !== undefined) cmd.set("comment", a.comment);
       if (a.disabled !== undefined) cmd.bool("disabled", a.disabled);
 
-      const built = cmd.unset(a.unset).build();
-      if (built === base) return "No updates specified.";
+      if (cmd.unset(a.unset).build() === base) return "No updates specified.";
 
-      const result = await executeMikrotikCommand(built, ctx);
+      const id = await resolveSingleRowId("/routing rip instance", "name", a.name, undefined, ctx);
+      if (!id)
+        return "Error: Expected one RIP instance. Check the name. RIP may be unsupported on this router.";
+      const result = await executeMikrotikCommand(cmd.set("numbers", id).build(), ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
       if (looksLikeError(result)) return `Failed to update RIP instance: ${result}`;
+      const lookupName = a.new_name ?? a.name;
       const details = await executeMikrotikCommand(
-        `/routing rip instance print detail where name=${quoted(a.name)}`,
+        new Cmd("/routing rip instance print detail where")
+          .set(".id", id)
+          .raw("and")
+          .set("name", lookupName)
+          .build(),
         ctx,
       );
-      return `RIP instance '${a.name}' updated successfully:\n\n${details}`;
+      if (isEmpty(details) || looksLikeError(details))
+        return "Error: RIP instance update unconfirmed. Inspect the instance before retrying.";
+      return `RIP instance '${lookupName}' updated successfully:\n\n${details}`;
     },
   }),
 

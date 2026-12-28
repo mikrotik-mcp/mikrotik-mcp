@@ -3,6 +3,159 @@
   "title": "create_queue_type",
   "type": "object",
   "properties": {
+    "pfifo_limit": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4294967295
+        },
+        {
+          "type": "string",
+          "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
+        }
+      ]
+    },
+    "bfifo_limit": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 4294967295
+        },
+        {
+          "type": "string",
+          "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
+        }
+      ]
+    },
+    "sfq_perturb": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        {
+          "type": "string",
+          "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
+        }
+      ]
+    },
+    "sfq_allot": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 32767
+        },
+        {
+          "type": "string",
+          "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
+        }
+      ]
+    },
+    "red_limit": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        {
+          "type": "string",
+          "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
+        }
+      ]
+    },
+    "red_min_threshold": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        {
+          "type": "string",
+          "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
+        }
+      ]
+    },
+    "red_max_threshold": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        {
+          "type": "string",
+          "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
+        }
+      ]
+    },
+    "red_burst": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        {
+          "type": "string",
+          "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
+        }
+      ]
+    },
+    "red_avg_packet": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        {
+          "type": "string",
+          "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
+        }
+      ]
+    },
+    "mq_pfifo_limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4294967295
+    },
+    "codel_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    "fq_codel_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    "fq_codel_quantum": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    "fq_codel_flows": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    "pcq_limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4294967295
+    },
+    "pcq_total_limit": {
+      "description": "Total PCQ queue size in KiB",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4294967295
+    },
     "cake_rtt_scheme": {
       "type": "string",
       "enum": [
@@ -28,11 +181,6 @@
       "type": "string",
       "minLength": 1
     },
-    "codel_limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 4294967295
-    },
     "codel_target": {
       "type": "string",
       "minLength": 1
@@ -44,22 +192,13 @@
     "fq_codel_ecn": {
       "type": "boolean"
     },
-    "fq_codel_flows": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 65535
-    },
     "fq_codel_memlimit": {
       "type": "string",
       "minLength": 1
     },
-    "mq_pfifo_limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 4294967295
-    },
     "name": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "kind": {
       "default": "cake",
@@ -145,20 +284,9 @@
       "description": "Bandwidth per flow e.g. \"1M\", \"512k\"",
       "type": "string"
     },
-    "pcq_limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 9007199254740991
-    },
     "pcq_classifier": {
       "description": "Comma-separated classifiers e.g. \"src-address,dst-address\"",
       "type": "string"
-    },
-    "pcq_total_limit": {
-      "description": "Total packet limit across all PCQ sub-queues",
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 9007199254740991
     },
     "pcq_burst_rate": {
       "description": "PCQ burst rate e.g. \"1M\"",
@@ -196,36 +324,6 @@
       "minimum": 0,
       "maximum": 128
     },
-    "pfifo_limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 9007199254740991
-    },
-    "bfifo_limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 9007199254740991
-    },
-    "sfq_perturb": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 9007199254740991
-    },
-    "sfq_allot": {
-      "type": "integer",
-      "minimum": 64,
-      "maximum": 9007199254740991
-    },
-    "fq_codel_limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 9007199254740991
-    },
-    "fq_codel_quantum": {
-      "type": "integer",
-      "minimum": 64,
-      "maximum": 9007199254740991
-    },
     "fq_codel_target": {
       "description": "Time e.g. \"5ms\", \"100ms\"",
       "type": "string"
@@ -233,31 +331,6 @@
     "fq_codel_interval": {
       "description": "Time e.g. \"5ms\", \"100ms\"",
       "type": "string"
-    },
-    "red_limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 9007199254740991
-    },
-    "red_min_threshold": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 9007199254740991
-    },
-    "red_max_threshold": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 9007199254740991
-    },
-    "red_burst": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 9007199254740991
-    },
-    "red_avg_packet": {
-      "type": "integer",
-      "minimum": 64,
-      "maximum": 9007199254740991
     }
   },
   "required": ["name"]

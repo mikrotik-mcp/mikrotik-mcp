@@ -564,11 +564,83 @@ test("create_queue_type builds the requested command", async () => {
 });
 
 test("update_queue_type builds the requested command", async () => {
+  command.mockResolvedValueOnce("*F");
   await run("update_queue_type", { name: "q", fq_codel_flows: 128, fq_codel_ecn: false });
   expect(issued()).toContain("fq-codel-flows=128");
   expect(issued()).toContain("fq-codel-ecn=no");
 });
 
+test.each(["create_queue_type", "update_queue_type"])(
+  "%s checks queue size ranges and compatible text forms",
+  (name) => {
+    const input = {
+      name: "q",
+      kind: "sfq",
+      sfq_perturb: 0,
+      sfq_allot: 0,
+      red_avg_packet: 1,
+      bfifo_limit: 1000,
+      red_burst: 0,
+      fq_codel_flows: 65536,
+      codel_limit: 0,
+    };
+    expect(parse(name, input)).toMatchObject(input);
+    for (const count of ["0x20", "1K", "1.5k", "32767", 1596])
+      expect(parse(name, { ...input, sfq_allot: count })).toMatchObject({ sfq_allot: count });
+    for (const bad of [
+      { sfq_allot: 32768 },
+      { sfq_allot: "33k" },
+      { sfq_allot: "1KiB" },
+      { sfq_perturb: -1 },
+      { red_avg_packet: 65536 },
+      { red_min_threshold: -1 },
+      { pfifo_limit: "0" },
+      { bfifo_limit: 999 },
+      { pcq_limit: 0 },
+      { fq_codel_flows: 4294967296 },
+    ])
+      expect(() => parse(name, { ...input, ...bad })).toThrow();
+  },
+);
+test("changes the queue kind in place and verifies the algorithm by stable ID", async () => {
+  const input = { name: "old", new_name: "new", kind: "sfq", sfq_allot: 1596 };
+  command
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("name=new")
+    .mockResolvedValueOnce("1");
+  expect(await run("update_queue_type", input)).toContain("updated successfully");
+  expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([
+    ":put [/queue type find where name=old]",
+    "/queue type set kind=sfq name=new sfq-allot=1596 numbers=*F",
+    "/queue type print detail where .id=*F and name=new",
+    "/queue type print count-only where .id=*F and kind=sfq",
+  ]);
+  command
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("name=new")
+    .mockResolvedValueOnce("0");
+  expect(await run("update_queue_type", input)).toContain("unconfirmed");
+});
+test.each(["update_queue_type", "update_rip_instance"])(
+  "%s never renames missing or ambiguous rows",
+  async (name) => {
+    for (const reply of ["", "*1;*2"]) {
+      command.mockResolvedValueOnce(reply);
+      expect(await run(name, { name: "old", new_name: "new" })).toMatch(/^Error:/);
+    }
+    expect(command).toHaveBeenCalledTimes(2);
+  },
+);
+test("renaming a RIP instance verifies the new name and original ID", async () => {
+  command.mockResolvedValueOnce("*B").mockResolvedValueOnce("").mockResolvedValueOnce("name=new");
+  expect(await run("update_rip_instance", { name: "old", new_name: "new" })).toContain(
+    "'new' updated",
+  );
+  expect(issued()).toContain("/routing rip instance set name=new numbers=*B");
+  expect(issued()).toContain("/routing rip instance print detail where .id=*B and name=new");
+});
 test("queue insertion verifies adjacency using actual IDs", async () => {
   command.mockResolvedValueOnce("*F").mockResolvedValueOnce("*A\n*F");
   expect(

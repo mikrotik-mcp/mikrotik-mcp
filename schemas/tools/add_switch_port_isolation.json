@@ -5,15 +5,21 @@
   "properties": {
     "port": {
       "type": "string",
-      "description": "Source port to isolate, e.g. 'ether1'"
+      "minLength": 1,
+      "description": "Source port name or stable .id from list_switch_port_isolation."
+    },
+    "forwarding_override": {
+      "type": "string",
+      "description": "Comma-separated switch ports or interface lists. An empty string blocks all forwarding on Marvell Prestera. Use unset to remove isolation."
     },
     "forwarding_override_ports": {
-      "type": "string",
-      "description": "Comma-separated allowed destination ports"
+      "description": "Compatibility alias for forwarding_override.",
+      "type": "string"
     },
     "comment": {
+      "description": "Unsupported on fixed port rows. Omit this legacy argument.",
       "type": "string"
     }
   },
-  "required": ["port", "forwarding_override_ports"]
+  "required": ["port"]
 }

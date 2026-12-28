@@ -17,7 +17,12 @@
     },
     "name": {
       "type": "string",
+      "minLength": 1,
       "description": "Existing RIP instance name"
+    },
+    "new_name": {
+      "type": "string",
+      "minLength": 1
     },
     "afi": {
       "type": "string",

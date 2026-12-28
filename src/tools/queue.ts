@@ -5,6 +5,7 @@
  * rate-limit queues, each with the full create/list/get/update/remove lifecycle
  * (trees and simple queues additionally expose enable/disable).
  */
+import { resolveSingleRowId } from "./_row-operation";
 import { parseItemId, listItemIds } from "./_resolve-rule-id";
 import { unsetProperties } from "../core/schema";
 import { z } from "zod";
@@ -49,6 +50,42 @@ async function verifyCreate(
   if (details.trim()) return `${label} created successfully:\n\n${details}`;
   return `${label} creation completed but unable to verify.`;
 }
+
+// These limits also accepted scaled and hexadecimal text in update_queue_type.
+function queueCount(min: number, max = 4294967295) {
+  const count = z.int().min(min).max(max);
+  const text = z
+    .string()
+    .trim()
+    .regex(/^(?:0x[0-9a-fA-F]+|[0-9]+(?:\.[0-9]+)?[kKMG]?)$/)
+    .refine((raw) => {
+      const unit = raw.slice(-1);
+      const scale =
+        unit === "G" ? 1e9 : unit === "M" ? 1e6 : unit === "K" || unit === "k" ? 1e3 : 1;
+      const value = Number(scale === 1 ? raw : raw.slice(0, -1)) * scale;
+      return value >= min && value <= max;
+    }, `Expected ${min}..${max}`);
+  return z.union([count, text]).optional();
+}
+
+const queueLimits = {
+  pfifo_limit: queueCount(1),
+  bfifo_limit: queueCount(1000),
+  sfq_perturb: queueCount(0),
+  sfq_allot: queueCount(0, 32767),
+  red_limit: queueCount(0),
+  red_min_threshold: queueCount(0),
+  red_max_threshold: queueCount(0),
+  red_burst: queueCount(0),
+  red_avg_packet: queueCount(1, 65535),
+  mq_pfifo_limit: z.uint32().min(1).optional(),
+  codel_limit: z.int().min(0).max(4294967295).optional(),
+  fq_codel_limit: z.int().min(0).max(4294967295).optional(),
+  fq_codel_quantum: z.int().min(0).max(4294967295).optional(),
+  fq_codel_flows: z.int().min(0).max(4294967295).optional(),
+  pcq_limit: z.uint32().min(1).optional(),
+  pcq_total_limit: z.uint32().min(1).optional().describe("Total PCQ queue size in KiB"),
+};
 
 const QueueKind = z.enum([
   "codel",
@@ -110,19 +147,17 @@ export const queueTools: ToolModule = [
     description:
       "Creates a named queue discipline (`/queue type`) — the algorithm (cake, codel, fq-codel, sfq, red, pcq, pfifo, bfifo, mq-pfifo, none) that controls how packets within a queue are scheduled and dropped. Queue types are referenced by name in `create_queue_tree` and `create_simple_queue` via their `queue` parameter. `kind` selects the discipline; remaining params are per-discipline options (e.g. cake_flowmode, cake_nat, pcq_rate, pcq_classifier, fq_codel_target). For hierarchical bandwidth shaping use `create_queue_tree`; for flat per-target rate limiting use `create_simple_queue`. Returns details of the created queue type.",
     inputSchema: {
+      ...queueLimits,
       cake_rtt_scheme: CakeRttScheme.optional(),
       codel_ce_threshold: z.string().trim().min(1).optional(),
       codel_ecn: z.boolean().optional(),
       codel_interval: z.string().trim().min(1).optional(),
-      codel_limit: z.number().int().min(1).max(4294967295).optional(),
       codel_target: z.string().trim().min(1).optional(),
       fq_codel_ce_threshold: z.string().trim().min(1).optional(),
       fq_codel_ecn: z.boolean().optional(),
-      fq_codel_flows: z.number().int().min(1).max(65535).optional(),
       fq_codel_memlimit: z.string().trim().min(1).optional(),
-      mq_pfifo_limit: z.number().int().min(1).max(4294967295).optional(),
 
-      name: z.string(),
+      name: z.string().trim().min(1),
       kind: QueueKind.default("cake"),
       cake_flowmode: CakeFlowmode.optional(),
       cake_nat: z.boolean().optional(),
@@ -141,17 +176,10 @@ export const queueTools: ToolModule = [
       cake_autorate_ingress: z.boolean().optional().describe("Automatic ingress rate estimation"),
       cake_memlimit: z.string().optional().describe("Override CAKE buffer memory limit"),
       pcq_rate: z.string().optional().describe('Bandwidth per flow e.g. "1M", "512k"'),
-      pcq_limit: z.number().int().min(1).optional(),
       pcq_classifier: z
         .string()
         .optional()
         .describe('Comma-separated classifiers e.g. "src-address,dst-address"'),
-      pcq_total_limit: z
-        .number()
-        .int()
-        .min(1)
-        .optional()
-        .describe("Total packet limit across all PCQ sub-queues"),
       pcq_burst_rate: z.string().optional().describe('PCQ burst rate e.g. "1M"'),
       pcq_burst_threshold: z.string().optional().describe('PCQ burst threshold e.g. "512k"'),
       pcq_burst_time: z.string().optional().describe('PCQ burst time e.g. "10s"'),
@@ -183,19 +211,8 @@ export const queueTools: ToolModule = [
         .max(128)
         .optional()
         .describe("IPv6 dst classifier mask bits (0-128)"),
-      pfifo_limit: z.number().int().min(1).optional(),
-      bfifo_limit: z.number().int().min(1).optional(),
-      sfq_perturb: z.number().int().min(1).optional(),
-      sfq_allot: z.number().int().min(64).optional(),
-      fq_codel_limit: z.number().int().min(1).optional(),
-      fq_codel_quantum: z.number().int().min(64).optional(),
       fq_codel_target: z.string().optional().describe('Time e.g. "5ms", "100ms"'),
       fq_codel_interval: z.string().optional().describe('Time e.g. "5ms", "100ms"'),
-      red_limit: z.number().int().min(1).optional(),
-      red_min_threshold: z.number().int().min(0).optional(),
-      red_max_threshold: z.number().int().min(0).optional(),
-      red_burst: z.number().int().min(1).optional(),
-      red_avg_packet: z.number().int().min(64).optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Creating queue type: name=${a.name}, kind=${a.kind}`);
@@ -313,36 +330,24 @@ export const queueTools: ToolModule = [
     title: "Update Queue Type Settings",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Modifies an existing queue discipline (`/queue type set [find name=...]`). Supports renaming (`new_name`) and changing CoDel, FQ-CoDel, SFQ, FIFO, RED, CAKE or PCQ parameters (cake_flowmode, cake_nat, cake_overhead, pcq_rate, pcq_classifier, etc.). Does not change the queue `kind` — to switch algorithm, remove and recreate the type with `remove_queue_type` then `create_queue_type`. Returns updated detail; if no parameters are provided returns 'No updates specified.' Use `get_queue_type` to confirm current values first.",
+      "Modifies one queue discipline by stable ID after resolving its current name. Supports renaming (`new_name`) and changing CoDel, FQ-CoDel, SFQ, FIFO, RED, CAKE or PCQ parameters (cake_flowmode, cake_nat, cake_overhead, pcq_rate, pcq_classifier, etc.). Use kind to switch the algorithm in place. This affects all queues using this type and can reset algorithm-specific parameters. Returns updated detail; if no parameters are provided returns 'No updates specified.' Use `get_queue_type` to confirm current values first.",
     inputSchema: {
+      ...queueLimits,
+      kind: QueueKind.optional(),
       cake_rtt_scheme: CakeRttScheme.optional(),
       codel_ce_threshold: z.string().trim().min(1).optional(),
       codel_ecn: z.boolean().optional(),
       codel_interval: z.string().trim().min(1).optional(),
-      codel_limit: z.number().int().min(1).max(4294967295).optional(),
       codel_target: z.string().trim().min(1).optional(),
       fq_codel_ce_threshold: z.string().trim().min(1).optional(),
       fq_codel_ecn: z.boolean().optional(),
-      fq_codel_flows: z.number().int().min(1).max(65535).optional(),
       fq_codel_memlimit: z.string().trim().min(1).optional(),
-      mq_pfifo_limit: z.number().int().min(1).max(4294967295).optional(),
-      fq_codel_limit: z.number().int().min(1).max(4294967295).optional(),
-      fq_codel_quantum: z.number().int().min(64).max(65535).optional(),
       fq_codel_target: z.string().trim().min(1).optional(),
       fq_codel_interval: z.string().trim().min(1).optional(),
-      sfq_perturb: z.string().trim().min(1).optional(),
-      sfq_allot: z.string().trim().min(1).optional(),
-      pfifo_limit: z.string().trim().min(1).optional(),
-      bfifo_limit: z.string().trim().min(1).optional(),
-      red_limit: z.string().trim().min(1).optional(),
-      red_min_threshold: z.string().trim().min(1).optional(),
-      red_max_threshold: z.string().trim().min(1).optional(),
-      red_burst: z.string().trim().min(1).optional(),
-      red_avg_packet: z.string().trim().min(1).optional(),
 
       unset: unsetProperties,
-      name: z.string(),
-      new_name: z.string().optional(),
+      name: z.string().trim().min(1),
+      new_name: z.string().trim().min(1).optional(),
       cake_flowmode: CakeFlowmode.optional(),
       cake_nat: z.boolean().optional(),
       cake_overhead: z.number().int().min(-64).max(256).optional(),
@@ -357,9 +362,7 @@ export const queueTools: ToolModule = [
       cake_autorate_ingress: z.boolean().optional(),
       cake_memlimit: z.string().optional(),
       pcq_rate: z.string().optional(),
-      pcq_limit: z.number().int().min(1).optional(),
       pcq_classifier: z.string().optional(),
-      pcq_total_limit: z.number().int().min(1).optional(),
       pcq_burst_rate: z.string().optional(),
       pcq_burst_threshold: z.string().optional(),
       pcq_burst_time: z.string().optional(),
@@ -370,7 +373,9 @@ export const queueTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Updating queue type: name=${a.name}`);
-      const cmd = new Cmd(`/queue type set [find name=${quoted(a.name)}]`)
+      const base = "/queue type set";
+      const cmd = new Cmd(base)
+        .opt("kind", a.kind)
         .opt("name", a.new_name)
         .opt("cake-flowmode", canonicalFlow(a.cake_flowmode))
         .bool("cake-nat", a.cake_nat)
@@ -420,19 +425,35 @@ export const queueTools: ToolModule = [
         .opt("pcq-dst-address-mask", a.pcq_dst_address_mask)
         .opt("pcq-src-address6-mask", a.pcq_src_address6_mask)
         .opt("pcq-dst-address6-mask", a.pcq_dst_address6_mask)
-        .unset(a.unset)
-        .build();
+        .unset(a.unset);
 
-      if (!/[=!]/.test(cmd.slice(cmd.indexOf("]")))) return "No updates specified.";
+      if (cmd.build() === base) return "No updates specified.";
 
-      const result = await executeMikrotikCommand(cmd, ctx);
+      const id = await resolveSingleRowId("/queue type", "name", a.name, undefined, ctx);
+      if (!id) return "Error: Expected one queue type with this name.";
+      const result = await executeMikrotikCommand(cmd.set("numbers", id).build(), ctx);
       if (looksLikeError(result)) return `Failed to update queue type: ${result}`;
 
       const lookupName = a.new_name ?? a.name;
       const details = await executeMikrotikCommand(
-        `/queue type print detail where name=${quoted(lookupName)}`,
+        new Cmd("/queue type print detail where")
+          .set(".id", id)
+          .raw("and")
+          .set("name", lookupName)
+          .build(),
         ctx,
       );
+      if (isEmpty(details) || looksLikeError(details))
+        return "Error: Queue type update unconfirmed. Inspect the type before retrying.";
+      if (a.kind !== undefined) {
+        const check = new Cmd("/queue type print count-only where")
+          .set(".id", id)
+          .raw("and")
+          .set("kind", a.kind);
+        const match = await executeMikrotikCommand(check.build(), ctx).catch(() => "");
+        if (match.trim() !== "1")
+          return "Error: Queue algorithm change unconfirmed. Inspect the type before retrying.";
+      }
       return `Queue type updated successfully:\n\n${details}`;
     },
   }),

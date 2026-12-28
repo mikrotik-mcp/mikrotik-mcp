@@ -15,6 +15,8 @@ export async function resolveSingleRowId(
   menu:
     | "/ip cloud back-to-home-user"
     | "/port"
+    | "/queue type"
+    | "/routing rip instance"
     | "/ppp active"
     | "/ip dhcp-server lease"
     | "/interface wifi"

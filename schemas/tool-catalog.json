@@ -23459,30 +23459,36 @@
     },
     {
       "name": "add_switch_port_isolation",
-      "title": "Add Switch Port Isolation Entry",
+      "title": "Set an Initial Switch Port Override",
       "risk": "write",
       "annotations": {
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Add a port-isolation entry (`/interface ethernet switch port-isolation add`) — restricts which switch-chip ports a given source port may forward traffic to, implementing hardware-level private-VLAN-style isolation without IP rules.\n\nUse this when you need to prevent a switch port from communicating with all other ports except a specific allowed set (e.g. uplink only). This is a switch-chip hardware rule; for Layer-3 traffic filtering use the firewall tools (create_filter_rule, create_nat_rule). For VLAN segmentation use create_vlan_interface.\n\nReturns the created entry's details including its `.id` (use list_switch_port_isolation to obtain `.id` values of existing entries).\n\nArgs:\n    port: source port to isolate, e.g. 'ether1'.\n    forwarding_override_ports: comma-separated list of the ONLY ports this port         may forward to — all others are blocked in hardware.",
+      "description": "Configure forwarding_override on one existing switch port without replacing a configured override. RouterOS uses set on fixed port rows. Empty overrides can block all forwarding. Use update_switch_port_isolation to change an existing value.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "port": {
             "type": "string",
-            "description": "Source port to isolate, e.g. 'ether1'"
+            "minLength": 1,
+            "description": "Source port name or stable .id from list_switch_port_isolation."
+          },
+          "forwarding_override": {
+            "type": "string",
+            "description": "Comma-separated switch ports or interface lists. An empty string blocks all forwarding on Marvell Prestera. Use unset to remove isolation."
           },
           "forwarding_override_ports": {
-            "type": "string",
-            "description": "Comma-separated allowed destination ports"
+            "description": "Compatibility alias for forwarding_override.",
+            "type": "string"
           },
           "comment": {
+            "description": "Unsupported on fixed port rows. Omit this legacy argument.",
             "type": "string"
           }
         },
-        "required": ["port", "forwarding_override_ports"]
+        "required": ["port"]
       }
     },
     {
@@ -23494,13 +23500,13 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "List all switch port-isolation entries (`/interface ethernet switch port-isolation print`) — shows every source port that has a forwarding-override configured on the switch chip, including its allowed destination ports and `.id`.\n\nUse this to audit current port isolation policy or to retrieve `.id` values needed by get_switch_port_isolation, update_switch_port_isolation, or remove_switch_port_isolation. For a single entry's full detail use get_switch_port_isolation.\n\nReturns a table of all matching entries; optionally filter by partial port name via port_filter.",
+      "description": "List switch port rows with stable IDs. Compare forwarding-override with current-forwarding-override to see the resolved destinations. Filter source port names with port_filter.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "port_filter": {
-            "description": "Partial source-port match",
+            "description": "Source port name pattern",
             "type": "string"
           }
         }
@@ -23515,14 +23521,15 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Retrieve detail for a single switch port-isolation entry (`/interface ethernet switch port-isolation print detail`) by source port name or RouterOS `.id`.\n\nUse this to inspect the forwarding-override-ports of one specific port in full detail. For all entries use list_switch_port_isolation. The `.id` argument (e.g. '*1') comes from list_switch_port_isolation; a plain port name (e.g. 'ether1') is also accepted.\n\nReturns the full detail block for the matched entry, or a not-found message.",
+      "description": "Inspect one source port by name or stable .id, including configured and resolved forwarding overrides.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "isolation_id": {
             "type": "string",
-            "description": "Source port name (e.g. 'ether1') or RouterOS '.id'"
+            "minLength": 1,
+            "description": "Source port name or stable .id from list_switch_port_isolation."
           }
         },
         "required": ["isolation_id"]
@@ -23537,29 +23544,42 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Modify an existing switch port-isolation entry (`/interface ethernet switch port-isolation set`) — change the allowed forwarding-override-ports or comment without removing and recreating the entry.\n\nisolation_id accepts either the source port name (e.g. 'ether1') or the RouterOS `.id` (e.g. '*1') from list_switch_port_isolation. Only supplied fields are changed; pass comment=\"\" to clear the comment. To change which port is being isolated (the port field itself), use remove_switch_port_isolation then add_switch_port_isolation.\n\nReturns the entry's updated detail block.",
+      "description": "Replace the complete forwarding_override list of a switch port. On Marvell Prestera an empty string blocks all ingress forwarding from that port. Use unset=['forwarding-override'] to restore unrestricted default forwarding.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
-          "unset": {
-            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
-            "type": "array",
-            "items": {
-              "type": "string",
-              "pattern": "^[a-z][a-z0-9_-]*$"
-            }
-          },
           "isolation_id": {
             "type": "string",
-            "description": "Source port name or RouterOS '.id'"
+            "minLength": 1,
+            "description": "Source port name or stable .id from list_switch_port_isolation."
+          },
+          "forwarding_override": {
+            "type": "string",
+            "description": "Comma-separated switch ports or interface lists. An empty string blocks all forwarding on Marvell Prestera. Use unset to remove isolation."
           },
           "forwarding_override_ports": {
-            "description": "Comma-separated allowed destination ports",
+            "description": "Compatibility alias for forwarding_override.",
             "type": "string"
           },
           "comment": {
+            "description": "Unsupported on fixed port rows. Omit this legacy argument.",
             "type": "string"
+          },
+          "unset": {
+            "description": "Use ['forwarding-override'] to restore default forwarding. This can open access to other ports.",
+            "minItems": 1,
+            "maxItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "forwarding-override",
+                "forwarding_override",
+                "forwarding-override-ports",
+                "forwarding_override_ports"
+              ]
+            }
           }
         },
         "required": ["isolation_id"]
@@ -23567,21 +23587,22 @@
     },
     {
       "name": "remove_switch_port_isolation",
-      "title": "Remove Switch Port Isolation Entry",
+      "title": "Clear a Switch Port Forwarding Override",
       "risk": "destructive",
       "annotations": {
         "destructiveHint": true,
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Permanently delete a switch port-isolation entry (`/interface ethernet switch port-isolation remove`) — restores the port's default forwarding behaviour (no forwarding restriction on the switch chip).\n\nisolation_id accepts either the source port name (e.g. 'ether1') or the RouterOS `.id` (e.g. '*1') from list_switch_port_isolation. Performs a count-only existence check before removal and returns a not-found message if the entry does not exist. To add a new isolation rule afterwards use add_switch_port_isolation; to only modify allowed ports use update_switch_port_isolation.",
+      "description": "Restore default forwarding with unset forwarding-override. The hardware port remains. This can permit traffic to previously isolated ports.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "isolation_id": {
             "type": "string",
-            "description": "Source port name or RouterOS '.id'"
+            "minLength": 1,
+            "description": "Source port name or stable .id from list_switch_port_isolation."
           }
         },
         "required": ["isolation_id"]
@@ -38311,7 +38332,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Modify an existing RIP process instance (`/routing rip instance set`) identified by its name. Use to change redistribution policy, filter chains, address family, or enabled/disabled state without recreating the instance. Obtain the name from list_rip_instances. For creating a new instance use add_rip_instance; for removing one use remove_rip_instance. Returns the updated instance's detail. Requires RouterOS v7 with the routing package.",
+      "description": "Modify an existing RIP process instance (`/routing rip instance set`) identified by its current name. Supply new_name to rename it. Use to change redistribution policy, filter chains, address family, or enabled/disabled state without recreating the instance. Obtain the name from list_rip_instances. For creating a new instance use add_rip_instance; for removing one use remove_rip_instance. Returns the updated instance's detail. Requires RouterOS v7 with the routing package.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -38330,7 +38351,12 @@
           },
           "name": {
             "type": "string",
+            "minLength": 1,
             "description": "Existing RIP instance name"
+          },
+          "new_name": {
+            "type": "string",
+            "minLength": 1
           },
           "afi": {
             "type": "string",
@@ -56114,6 +56140,159 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "pfifo_limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
+              }
+            ]
+          },
+          "bfifo_limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
+              }
+            ]
+          },
+          "sfq_perturb": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
+              }
+            ]
+          },
+          "sfq_allot": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 32767
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
+              }
+            ]
+          },
+          "red_limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
+              }
+            ]
+          },
+          "red_min_threshold": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
+              }
+            ]
+          },
+          "red_max_threshold": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
+              }
+            ]
+          },
+          "red_burst": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
+              }
+            ]
+          },
+          "red_avg_packet": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
+              }
+            ]
+          },
+          "mq_pfifo_limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4294967295
+          },
+          "codel_limit": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "fq_codel_limit": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "fq_codel_quantum": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "fq_codel_flows": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "pcq_limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4294967295
+          },
+          "pcq_total_limit": {
+            "description": "Total PCQ queue size in KiB",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4294967295
+          },
           "cake_rtt_scheme": {
             "type": "string",
             "enum": [
@@ -56139,11 +56318,6 @@
             "type": "string",
             "minLength": 1
           },
-          "codel_limit": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 4294967295
-          },
           "codel_target": {
             "type": "string",
             "minLength": 1
@@ -56155,22 +56329,13 @@
           "fq_codel_ecn": {
             "type": "boolean"
           },
-          "fq_codel_flows": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 65535
-          },
           "fq_codel_memlimit": {
             "type": "string",
             "minLength": 1
           },
-          "mq_pfifo_limit": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 4294967295
-          },
           "name": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "kind": {
             "default": "cake",
@@ -56256,20 +56421,9 @@
             "description": "Bandwidth per flow e.g. \"1M\", \"512k\"",
             "type": "string"
           },
-          "pcq_limit": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
           "pcq_classifier": {
             "description": "Comma-separated classifiers e.g. \"src-address,dst-address\"",
             "type": "string"
-          },
-          "pcq_total_limit": {
-            "description": "Total packet limit across all PCQ sub-queues",
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 9007199254740991
           },
           "pcq_burst_rate": {
             "description": "PCQ burst rate e.g. \"1M\"",
@@ -56307,36 +56461,6 @@
             "minimum": 0,
             "maximum": 128
           },
-          "pfifo_limit": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "bfifo_limit": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "sfq_perturb": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "sfq_allot": {
-            "type": "integer",
-            "minimum": 64,
-            "maximum": 9007199254740991
-          },
-          "fq_codel_limit": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "fq_codel_quantum": {
-            "type": "integer",
-            "minimum": 64,
-            "maximum": 9007199254740991
-          },
           "fq_codel_target": {
             "description": "Time e.g. \"5ms\", \"100ms\"",
             "type": "string"
@@ -56344,31 +56468,6 @@
           "fq_codel_interval": {
             "description": "Time e.g. \"5ms\", \"100ms\"",
             "type": "string"
-          },
-          "red_limit": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "red_min_threshold": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
-          },
-          "red_max_threshold": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
-          },
-          "red_burst": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "red_avg_packet": {
-            "type": "integer",
-            "minimum": 64,
-            "maximum": 9007199254740991
           }
         },
         "required": ["name"]
@@ -56427,11 +56526,179 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Modifies an existing queue discipline (`/queue type set [find name=...]`). Supports renaming (`new_name`) and changing CoDel, FQ-CoDel, SFQ, FIFO, RED, CAKE or PCQ parameters (cake_flowmode, cake_nat, cake_overhead, pcq_rate, pcq_classifier, etc.). Does not change the queue `kind` — to switch algorithm, remove and recreate the type with `remove_queue_type` then `create_queue_type`. Returns updated detail; if no parameters are provided returns 'No updates specified.' Use `get_queue_type` to confirm current values first.",
+      "description": "Modifies one queue discipline by stable ID after resolving its current name. Supports renaming (`new_name`) and changing CoDel, FQ-CoDel, SFQ, FIFO, RED, CAKE or PCQ parameters (cake_flowmode, cake_nat, cake_overhead, pcq_rate, pcq_classifier, etc.). Use kind to switch the algorithm in place. This affects all queues using this type and can reset algorithm-specific parameters. Returns updated detail; if no parameters are provided returns 'No updates specified.' Use `get_queue_type` to confirm current values first.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "pfifo_limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
+              }
+            ]
+          },
+          "bfifo_limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
+              }
+            ]
+          },
+          "sfq_perturb": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
+              }
+            ]
+          },
+          "sfq_allot": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 32767
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
+              }
+            ]
+          },
+          "red_limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
+              }
+            ]
+          },
+          "red_min_threshold": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
+              }
+            ]
+          },
+          "red_max_threshold": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
+              }
+            ]
+          },
+          "red_burst": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
+              }
+            ]
+          },
+          "red_avg_packet": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+)?[kKMG]?)$"
+              }
+            ]
+          },
+          "mq_pfifo_limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4294967295
+          },
+          "codel_limit": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "fq_codel_limit": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "fq_codel_quantum": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "fq_codel_flows": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "pcq_limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4294967295
+          },
+          "pcq_total_limit": {
+            "description": "Total PCQ queue size in KiB",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4294967295
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "codel",
+              "cake",
+              "fq-codel",
+              "sfq",
+              "red",
+              "pcq",
+              "pfifo",
+              "bfifo",
+              "mq-pfifo",
+              "none"
+            ]
+          },
           "cake_rtt_scheme": {
             "type": "string",
             "enum": [
@@ -56457,11 +56724,6 @@
             "type": "string",
             "minLength": 1
           },
-          "codel_limit": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 4294967295
-          },
           "codel_target": {
             "type": "string",
             "minLength": 1
@@ -56473,71 +56735,15 @@
           "fq_codel_ecn": {
             "type": "boolean"
           },
-          "fq_codel_flows": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 65535
-          },
           "fq_codel_memlimit": {
             "type": "string",
             "minLength": 1
-          },
-          "mq_pfifo_limit": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 4294967295
-          },
-          "fq_codel_limit": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 4294967295
-          },
-          "fq_codel_quantum": {
-            "type": "integer",
-            "minimum": 64,
-            "maximum": 65535
           },
           "fq_codel_target": {
             "type": "string",
             "minLength": 1
           },
           "fq_codel_interval": {
-            "type": "string",
-            "minLength": 1
-          },
-          "sfq_perturb": {
-            "type": "string",
-            "minLength": 1
-          },
-          "sfq_allot": {
-            "type": "string",
-            "minLength": 1
-          },
-          "pfifo_limit": {
-            "type": "string",
-            "minLength": 1
-          },
-          "bfifo_limit": {
-            "type": "string",
-            "minLength": 1
-          },
-          "red_limit": {
-            "type": "string",
-            "minLength": 1
-          },
-          "red_min_threshold": {
-            "type": "string",
-            "minLength": 1
-          },
-          "red_max_threshold": {
-            "type": "string",
-            "minLength": 1
-          },
-          "red_burst": {
-            "type": "string",
-            "minLength": 1
-          },
-          "red_avg_packet": {
             "type": "string",
             "minLength": 1
           },
@@ -56550,10 +56756,12 @@
             }
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "new_name": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "cake_flowmode": {
             "type": "string",
@@ -56617,18 +56825,8 @@
           "pcq_rate": {
             "type": "string"
           },
-          "pcq_limit": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
           "pcq_classifier": {
             "type": "string"
-          },
-          "pcq_total_limit": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 9007199254740991
           },
           "pcq_burst_rate": {
             "type": "string"

@@ -343,6 +343,11 @@ function fixture(name: string) {
       }
     }
   }
+  if (name === "update_switch_port_isolation") {
+    delete input.forwarding_override_ports;
+    delete input.comment;
+    input.forwarding_override = "ether2";
+  }
   if (name === "update_ipv6_tunnel") input.type = "eoipv6";
   if (name === "import_certificate") input.file_name = "lab.crt";
   if (name === "inspect_lte_modem") input.metric = "signal";

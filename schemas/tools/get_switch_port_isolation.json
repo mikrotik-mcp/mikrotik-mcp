@@ -5,7 +5,8 @@
   "properties": {
     "isolation_id": {
       "type": "string",
-      "description": "Source port name (e.g. 'ether1') or RouterOS '.id'"
+      "minLength": 1,
+      "description": "Source port name or stable .id from list_switch_port_isolation."
     }
   },
   "required": ["isolation_id"]

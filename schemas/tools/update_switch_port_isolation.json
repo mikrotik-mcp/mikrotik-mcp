@@ -3,24 +3,37 @@
   "title": "update_switch_port_isolation",
   "type": "object",
   "properties": {
-    "unset": {
-      "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
-      "type": "array",
-      "items": {
-        "type": "string",
-        "pattern": "^[a-z][a-z0-9_-]*$"
-      }
-    },
     "isolation_id": {
       "type": "string",
-      "description": "Source port name or RouterOS '.id'"
+      "minLength": 1,
+      "description": "Source port name or stable .id from list_switch_port_isolation."
+    },
+    "forwarding_override": {
+      "type": "string",
+      "description": "Comma-separated switch ports or interface lists. An empty string blocks all forwarding on Marvell Prestera. Use unset to remove isolation."
     },
     "forwarding_override_ports": {
-      "description": "Comma-separated allowed destination ports",
+      "description": "Compatibility alias for forwarding_override.",
       "type": "string"
     },
     "comment": {
+      "description": "Unsupported on fixed port rows. Omit this legacy argument.",
       "type": "string"
+    },
+    "unset": {
+      "description": "Use ['forwarding-override'] to restore default forwarding. This can open access to other ports.",
+      "minItems": 1,
+      "maxItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "forwarding-override",
+          "forwarding_override",
+          "forwarding-override-ports",
+          "forwarding_override_ports"
+        ]
+      }
     }
   },
   "required": ["isolation_id"]

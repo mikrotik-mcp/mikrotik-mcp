@@ -1,186 +1,159 @@
-/** Switch port isolation — `/interface ethernet switch port-isolation`. */
-import { unsetProperties } from "../core/schema";
+/** Switch port isolation — fixed per-port rows, not a rule list. */
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
+import type { ToolContext } from "../core/context";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { whereClause, quoteValue, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
+import { looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
 
-/** Build the RouterOS `[find ...]` selector for a port (by name) or `.id`. */
-function selectorFor(id: string): string {
-  return id.startsWith("*") ? `.id=${quoted(id)}` : `port=${quoted(id)}`;
+const path = "/interface ethernet switch port-isolation";
+const source = z
+  .string()
+  .min(1)
+  .refine((v) => !!v.trim() && (!v.startsWith("*") || /^\*[0-9a-fA-F]+$/.test(v)))
+  .describe("Source port name or stable .id from list_switch_port_isolation.");
+const destinations = z
+  .string()
+  .refine((v) => v === "" || v.split(",").every((s) => s.trim().length > 0))
+  .describe(
+    "Comma-separated switch ports or interface lists. An empty string blocks all forwarding on Marvell Prestera. Use unset to remove isolation.",
+  );
+const override = {
+  forwarding_override: destinations.optional(),
+  forwarding_override_ports: destinations
+    .optional()
+    .describe("Compatibility alias for forwarding_override."),
+  comment: z
+    .string()
+    .optional()
+    .describe("Unsupported on fixed port rows. Omit this legacy argument."),
+};
+const clear = z
+  .array(
+    z.enum([
+      "forwarding-override",
+      "forwarding_override",
+      "forwarding-override-ports",
+      "forwarding_override_ports",
+    ]),
+  )
+  .length(1)
+  .optional()
+  .describe(
+    "Use ['forwarding-override'] to restore default forwarding. This can open access to other ports.",
+  );
+
+function selector(id: string) {
+  return `${id.startsWith("*") ? ".id" : "name"}=${quoted(id)}`;
+}
+
+async function changeIsolation(
+  ctx: ToolContext,
+  id: string,
+  mode: "add" | "update" | "remove",
+  a: {
+    forwarding_override?: string;
+    forwarding_override_ports?: string;
+    comment?: string;
+    unset?: string[];
+  },
+) {
+  if (a.comment !== undefined)
+    return "Error: Switch port isolation has no comment field. Omit comment.";
+  if (a.forwarding_override !== undefined && a.forwarding_override_ports !== undefined)
+    return "Error: Supply forwarding_override or its legacy alias, not both.";
+  const value = a.forwarding_override ?? a.forwarding_override_ports;
+  const unset = mode === "remove" || a.unset !== undefined;
+  if (unset && value !== undefined)
+    return "Error: Cannot set and unset forwarding-override together.";
+  if (!unset && value === undefined)
+    return mode === "add" ? "Error: Supply forwarding_override." : "No updates specified.";
+  const find = new Cmd(`${path} find where`).raw(selector(id)).build();
+  const write = unset
+    ? new Cmd(`${path} unset`).raw("numbers=$ports").set("value-name", "forwarding-override")
+    : new Cmd(`${path} set`).raw("numbers=$ports").set("forwarding-override", value!);
+  // An explicitly empty override is different from an absent property.
+  const absent = `[:typeof [${path} get number=[:pick $ports 0] value-name=forwarding-override]]="nil"`;
+  const apply = `${write.build()}; :if ((${absent})=${unset}) do={ :put "accepted" }`;
+  const body =
+    mode === "add" ? `:if (${absent}) do={ ${apply} } else={ :put "configured" }` : apply;
+  const cmd = new Cmd(
+    `:do { :local ports [${find}]; :if ([:len $ports]=1) do={ ${body} } else={ :put "missing" } }`,
+  );
+  const result = await executeMikrotikCommand(cmd.build(), ctx)
+    .then((r) => r.trim())
+    .catch(() => "");
+  if (result === "missing") return "Error: Expected one switch port. Refresh the port list.";
+  if (result === "configured")
+    return "Error: Port already has an override. Review it before using update_switch_port_isolation.";
+  if (result !== "accepted")
+    return "Error: Switch port isolation change unconfirmed. Read the port before retrying.";
+  return unset
+    ? "Forwarding override cleared. Default forwarding applies."
+    : "Forwarding override set. Check current-forwarding-override for the resolved ports.";
 }
 
 export const switchPortIsolationTools: ToolModule = [
   defineTool({
     name: "add_switch_port_isolation",
-    title: "Add Switch Port Isolation Entry",
+    title: "Set an Initial Switch Port Override",
     annotations: WRITE,
     description:
-      "Add a port-isolation entry (`/interface ethernet switch port-isolation add`) — " +
-      "restricts which switch-chip ports a given source port may forward traffic to, " +
-      "implementing hardware-level private-VLAN-style isolation without IP rules.\n\n" +
-      "Use this when you need to prevent a switch port from communicating with all " +
-      "other ports except a specific allowed set (e.g. uplink only). This is a " +
-      "switch-chip hardware rule; for Layer-3 traffic filtering use the firewall tools " +
-      "(create_filter_rule, create_nat_rule). For VLAN segmentation use create_vlan_interface.\n\n" +
-      "Returns the created entry's details including its `.id` (use list_switch_port_isolation " +
-      "to obtain `.id` values of existing entries).\n\n" +
-      "Args:\n" +
-      "    port: source port to isolate, e.g. 'ether1'.\n" +
-      "    forwarding_override_ports: comma-separated list of the ONLY ports this port " +
-      "        may forward to — all others are blocked in hardware.",
-    inputSchema: {
-      port: z.string().describe("Source port to isolate, e.g. 'ether1'"),
-      forwarding_override_ports: z.string().describe("Comma-separated allowed destination ports"),
-      comment: z.string().optional(),
-    },
-    async handler(a, ctx) {
-      ctx.info(`Adding switch port-isolation: port=${a.port}`);
-      const cmd = new Cmd("/interface ethernet switch port-isolation add")
-        .set("port", a.port)
-        .set("forwarding-override-ports", a.forwarding_override_ports)
-        .opt("comment", a.comment)
-        .build();
-
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to add switch port-isolation: ${result}`;
-      const details = await executeMikrotikCommand(
-        `/interface ethernet switch port-isolation print detail where port=${quoted(a.port)}`,
-        ctx,
-      );
-      return details.trim()
-        ? `Switch port-isolation added successfully:\n\n${details}`
-        : "Switch port-isolation addition completed but unable to verify.";
-    },
+      "Configure forwarding_override on one existing switch port without replacing a configured override. RouterOS uses set on fixed port rows. Empty overrides can block all forwarding. Use update_switch_port_isolation to change an existing value.",
+    inputSchema: { port: source, ...override },
+    handler: (a, ctx) => changeIsolation(ctx, a.port, "add", a),
   }),
-
   defineTool({
     name: "list_switch_port_isolation",
     title: "List Switch Port Isolation Entries",
     annotations: READ,
     description:
-      "List all switch port-isolation entries (`/interface ethernet switch port-isolation print`) — " +
-      "shows every source port that has a forwarding-override configured on the switch chip, " +
-      "including its allowed destination ports and `.id`.\n\n" +
-      "Use this to audit current port isolation policy or to retrieve `.id` values " +
-      "needed by get_switch_port_isolation, update_switch_port_isolation, or " +
-      "remove_switch_port_isolation. For a single entry's full detail use get_switch_port_isolation.\n\n" +
-      "Returns a table of all matching entries; optionally filter by partial port name via port_filter.",
-    inputSchema: {
-      port_filter: z.string().optional().describe("Partial source-port match"),
-    },
+      "List switch port rows with stable IDs. Compare forwarding-override with current-forwarding-override to see the resolved destinations. Filter source port names with port_filter.",
+    inputSchema: { port_filter: z.string().optional().describe("Source port name pattern") },
     async handler(a, ctx) {
-      ctx.info("Listing switch port-isolation entries");
-      const filters: string[] = [];
-      if (a.port_filter) filters.push(`port~${quoted(a.port_filter)}`);
-
-      const result = await executeMikrotikCommand(
-        `/interface ethernet switch port-isolation print${whereClause(filters)}`,
-        ctx,
-      );
+      const cmd = new Cmd(`${path} print detail show-ids without-paging`);
+      if (a.port_filter) cmd.raw(`where name~${quoted(a.port_filter)}`);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      if (looksLikeError(result)) return "Error: Could not list switch port isolation.";
       return isEmpty(result)
         ? "No switch port-isolation entries found matching the criteria."
         : `SWITCH PORT-ISOLATION:\n\n${result}`;
     },
   }),
-
   defineTool({
     name: "get_switch_port_isolation",
     title: "Get Switch Port Isolation Entry",
     annotations: READ,
     description:
-      "Retrieve detail for a single switch port-isolation entry " +
-      "(`/interface ethernet switch port-isolation print detail`) by source port name or RouterOS `.id`.\n\n" +
-      "Use this to inspect the forwarding-override-ports of one specific port in full detail. " +
-      "For all entries use list_switch_port_isolation. The `.id` argument (e.g. '*1') " +
-      "comes from list_switch_port_isolation; a plain port name (e.g. 'ether1') is also accepted.\n\n" +
-      "Returns the full detail block for the matched entry, or a not-found message.",
-    inputSchema: {
-      isolation_id: z.string().describe("Source port name (e.g. 'ether1') or RouterOS '.id'"),
-    },
+      "Inspect one source port by name or stable .id, including configured and resolved forwarding overrides.",
+    inputSchema: { isolation_id: source },
     async handler(a, ctx) {
-      ctx.info(`Getting switch port-isolation: isolation_id=${a.isolation_id}`);
-      const result = await executeMikrotikCommand(
-        `/interface ethernet switch port-isolation print detail where ${selectorFor(a.isolation_id)}`,
-        ctx,
+      const cmd = new Cmd(`${path} print detail show-ids without-paging where`).raw(
+        selector(a.isolation_id),
       );
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      if (looksLikeError(result)) return "Error: Could not inspect switch port isolation.";
       return isEmpty(result)
-        ? `Switch port-isolation '${a.isolation_id}' not found.`
+        ? "Switch port-isolation entry not found."
         : `SWITCH PORT-ISOLATION DETAILS:\n\n${result}`;
     },
   }),
-
   defineTool({
     name: "update_switch_port_isolation",
     title: "Update Switch Port Isolation Entry",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Modify an existing switch port-isolation entry (`/interface ethernet switch port-isolation set`) " +
-      "— change the allowed forwarding-override-ports or comment without removing and recreating the entry.\n\n" +
-      "isolation_id accepts either the source port name (e.g. 'ether1') or the RouterOS `.id` " +
-      "(e.g. '*1') from list_switch_port_isolation. Only supplied fields are changed; " +
-      'pass comment="" to clear the comment. To change which port is being isolated ' +
-      "(the port field itself), use remove_switch_port_isolation then add_switch_port_isolation.\n\n" +
-      "Returns the entry's updated detail block.",
-    inputSchema: {
-      unset: unsetProperties,
-      isolation_id: z.string().describe("Source port name or RouterOS '.id'"),
-      forwarding_override_ports: z
-        .string()
-        .optional()
-        .describe("Comma-separated allowed destination ports"),
-      comment: z.string().optional(),
-    },
-    async handler(a, ctx) {
-      ctx.info(`Updating switch port-isolation: isolation_id=${a.isolation_id}`);
-      const selector = selectorFor(a.isolation_id);
-      const base = `/interface ethernet switch port-isolation set [find ${selector}]`;
-      const cmd = new Cmd(base).opt("forwarding-override-ports", a.forwarding_override_ports);
-      if (a.comment !== undefined) cmd.raw(`comment=${quoteValue(a.comment)}`);
-
-      const built = cmd.unset(a.unset).build();
-      if (built === base) return "No updates specified.";
-
-      const result = await executeMikrotikCommand(built, ctx);
-      if (looksLikeError(result)) return `Failed to update switch port-isolation: ${result}`;
-      const details = await executeMikrotikCommand(
-        `/interface ethernet switch port-isolation print detail where ${selector}`,
-        ctx,
-      );
-      return `Switch port-isolation updated successfully:\n\n${details}`;
-    },
+      "Replace the complete forwarding_override list of a switch port. On Marvell Prestera an empty string blocks all ingress forwarding from that port. Use unset=['forwarding-override'] to restore unrestricted default forwarding.",
+    inputSchema: { isolation_id: source, ...override, unset: clear },
+    handler: (a, ctx) => changeIsolation(ctx, a.isolation_id, "update", a),
   }),
-
   defineTool({
     name: "remove_switch_port_isolation",
-    title: "Remove Switch Port Isolation Entry",
+    title: "Clear a Switch Port Forwarding Override",
     annotations: DESTRUCTIVE,
     description:
-      "Permanently delete a switch port-isolation entry (`/interface ethernet switch port-isolation remove`) " +
-      "— restores the port's default forwarding behaviour (no forwarding restriction on the switch chip).\n\n" +
-      "isolation_id accepts either the source port name (e.g. 'ether1') or the RouterOS `.id` " +
-      "(e.g. '*1') from list_switch_port_isolation. Performs a count-only existence check before " +
-      "removal and returns a not-found message if the entry does not exist. To add a new isolation rule " +
-      "afterwards use add_switch_port_isolation; to only modify allowed ports use update_switch_port_isolation.",
-    inputSchema: {
-      isolation_id: z.string().describe("Source port name or RouterOS '.id'"),
-    },
-    async handler(a, ctx) {
-      ctx.info(`Removing switch port-isolation: isolation_id=${a.isolation_id}`);
-      const selector = selectorFor(a.isolation_id);
-      const count = await executeMikrotikCommand(
-        `/interface ethernet switch port-isolation print count-only where ${selector}`,
-        ctx,
-      );
-      if (count.trim() === "0") return `Switch port-isolation '${a.isolation_id}' not found.`;
-
-      const result = await executeMikrotikCommand(
-        `/interface ethernet switch port-isolation remove [find ${selector}]`,
-        ctx,
-      );
-      if (looksLikeError(result)) return `Failed to remove switch port-isolation: ${result}`;
-      return `Switch port-isolation '${a.isolation_id}' removed successfully.`;
-    },
+      "Restore default forwarding with unset forwarding-override. The hardware port remains. This can permit traffic to previously isolated ports.",
+    inputSchema: { isolation_id: source },
+    handler: (a, ctx) => changeIsolation(ctx, a.isolation_id, "remove", {}),
   }),
 ];
