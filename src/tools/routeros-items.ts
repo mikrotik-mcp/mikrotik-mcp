@@ -111,7 +111,6 @@ const counterInput = {
 
 const removalFilters: Partial<Record<(typeof removableMenus)[number], string>> = {
   "/port": 'inactive and used-by=""',
-  "/task": "terminated and !current",
   "/interface/lte": 'master~"."',
 };
 
@@ -123,7 +122,7 @@ const removalInput = {
     .min(1)
     .max(240)
     .describe(
-      "Repeat the exact slash-separated menu and stable ID separated by one space, only after confirming the router and row with the operator.",
+      "Repeat the slash-separated menu and ID separated by one space after confirming the router and row. For /task also append task-id from the same fresh row, for example /task *0 task-id=12.",
     ),
 };
 
@@ -138,7 +137,7 @@ const itemActionInput = {
     .string()
     .optional()
     .describe(
-      "Repeat the exact preview target. Routing cleanup binds the device and PID. Wi-Fi conversion binds the device, network, SSID and interface. Omit for a target preview.",
+      "Repeat the exact preview target. Task termination binds the device and task-id. Routing cleanup binds the device and PID. Wi-Fi conversion binds the device, network, SSID and interface. Omit for a target preview.",
     ),
 };
 async function liberateWifiNetwork(id: string, confirmation: string | undefined, ctx: ToolContext) {
@@ -285,6 +284,7 @@ async function deviceSelector(action: string, ctx: ToolContext) {
       return;
     const selectors = args.filter(
       (name) =>
+        (name === "id" && action === "/task/terminate") ||
         name === "number" ||
         name === "numbers" ||
         (name === "interface" && action.startsWith("/interface/")),
@@ -293,6 +293,60 @@ async function deviceSelector(action: string, ctx: ToolContext) {
   } catch {
     return undefined;
   }
+}
+
+// CHR recycles .id after task expiry. Bind its current task-id before opening
+// a terminal, then check both IDs and the state again inside the same command.
+async function changeTask(
+  action: "remove" | "terminate",
+  id: string,
+  confirmation: string | undefined,
+  ctx: ToolContext,
+) {
+  const removing = action === "remove";
+  const find = new Cmd("/task find where")
+    .set(".id", id)
+    .raw(removing ? "and terminated and !current" : "and !terminated and !current");
+  const read = new Cmd(
+    `:local ts [${find.build()}]; :if ([:len $ts] = 1) do={ :put [/task get $ts task-id] }`,
+  );
+  const serial = (await executeMikrotikCommand(read.build(), ctx)).trim();
+  if (!/^\d{1,10}$/.test(serial))
+    return "Error: Expected one eligible non-current task. Refresh /task.";
+  const target = removing
+    ? `/task ${id} task-id=${serial}`
+    : `${ctx.device ?? "default"} /task/terminate ${id} task-id=${serial}`;
+  if (confirmation === undefined)
+    return `No action performed. Check the task and confirm ${target}`;
+  if (confirmation !== target)
+    return "Error: Task confirmation changed. Refresh /task and include the latest task-id.";
+  const selector = removing ? "numbers" : await deviceSelector("/task/terminate", ctx);
+  if (!selector || (!removing && selector === "numbers"))
+    return "Error: Cannot verify the task termination selector on this device.";
+  // 7.25.3 requires the decimal form of the internal ID, not task-id.
+  const decimal = Number.parseInt(id.slice(1), 16);
+  if (!Number.isSafeInteger(decimal) || decimal > 2147483647) return "Error: Invalid task ID.";
+  const mutation = new Cmd(removing ? "/task remove" : "/task terminate").set(
+    selector,
+    selector === "id" ? decimal : id,
+  );
+  find.raw("and").set("task-id", serial);
+  const guarded = new Cmd(`:if ([:len [${find.build()}]]=1) do={`)
+    .raw(mutation.build())
+    .raw('; :put "mcp-task-updated" }');
+  const reply = await executeMikrotikCommand(guarded.build(), ctx, {
+    taskPty: "update",
+    maxMs: 25000,
+  });
+  if (/(?:^|[\r\n])mcp-task-updated[\r\n]/.test(reply)) {
+    // Removal can immediately renumber every following .id on 7.25.
+    const check = new Cmd("/task print count-only where").set("task-id", serial);
+    if (!removing) check.raw("and terminated");
+    const count = (await executeMikrotikCommand(check.build(), ctx)).trim();
+    if (count === (removing ? "0" : "1"))
+      return removing ? "Removal verified." : "Task termination verified.";
+  }
+  return "Error: Task change unconfirmed. Refresh /task before any retry.";
 }
 
 const hardwareCommands = {
@@ -765,7 +819,7 @@ export const itemTools: ToolModule = [
         .raw(cmd)
         .raw('} else={ :put "task-conflict" }')
         .build();
-      const output = await executeMikrotikCommand(guarded, ctx, { taskPty: true, maxMs: 25000 });
+      const output = await executeMikrotikCommand(guarded, ctx, { taskPty: "add", maxMs: 25000 });
       if (!output.includes(`Executing "${a.source}" in the background.`))
         return "Error: Could not confirm task launch. Inspect /task and the output file before retrying.";
       const match = new Cmd(":put [/task find where")
@@ -1035,6 +1089,7 @@ export const itemTools: ToolModule = [
     inputSchema: removalInput,
     async handler(input, ctx) {
       const { menu, id, confirm_target } = z.object(removalInput).parse(input);
+      if (menu === "/task") return changeTask("remove", id, confirm_target, ctx);
       if (confirm_target !== `${menu} ${id}`)
         return "Error: Confirm the exact menu and ID before removal.";
       const path = cliMenu(menu);
@@ -1059,6 +1114,7 @@ export const itemTools: ToolModule = [
     inputSchema: itemActionInput,
     async handler(input, ctx) {
       const { action, id, confirm_target } = z.object(itemActionInput).parse(input);
+      if (action === "/task/terminate") return changeTask("terminate", id, confirm_target, ctx);
       if (action === "/interface/wifi/liberate")
         return liberateWifiNetwork(id, confirm_target, ctx);
       if (action === "/routing/stats/process/kill")

@@ -103,8 +103,8 @@ export function decodeOutput(data: Buffer): string {
 
 /** Options for one command. `onData` and `signal` serve a live terminal. */
 export interface RunOptions {
-  /** /task add needs a dedicated PTY and redraws its prompt instead of exiting. */
-  taskPty?: boolean;
+  /** /task needs a dedicated PTY and redraws its prompt instead of exiting. */
+  taskPty?: "add" | "update";
   /** A continuous read must supply both a consumer and a cancellation signal. */
   follow?: boolean;
   /** Stop the command after this long and return what it printed. */
@@ -594,7 +594,11 @@ export class MikroTikSSHClient {
             if (!following) stdout.push(d);
             if (opts.taskPty) {
               taskTail = (taskTail + d.toString("utf8")).slice(-1024);
-              if (taskTail.includes(" in the background.")) {
+              if (
+                opts.taskPty === "add"
+                  ? taskTail.includes(" in the background.")
+                  : /(?:^|[\r\n])mcp-task-updated[\r\n]/.test(taskTail)
+              ) {
                 finish();
                 channel.close();
                 return;

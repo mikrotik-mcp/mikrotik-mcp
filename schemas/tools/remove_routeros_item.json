@@ -206,7 +206,7 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 240,
-      "description": "Repeat the exact slash-separated menu and stable ID separated by one space, only after confirming the router and row with the operator."
+      "description": "Repeat the slash-separated menu and ID separated by one space after confirming the router and row. For /task also append task-id from the same fresh row, for example /task *0 task-id=12."
     },
     "reason": {
       "type": "string",

@@ -200,7 +200,7 @@ test("task PTY closes after a split background acknowledgement without interrupt
       cb(undefined, channel),
   );
   Object.assign(state.made[0]!, { exec });
-  const response = client.run("/task add source=test", { taskPty: true, maxMs: 25000 });
+  const response = client.run("/task add source=test", { taskPty: "add", maxMs: 25000 });
   channel.emit("data", Buffer.from("Executing test in the back"));
   expect(channel.close).not.toHaveBeenCalled();
   channel.emit("data", Buffer.from("ground."));

@@ -10448,7 +10448,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 240,
-            "description": "Repeat the exact slash-separated menu and stable ID separated by one space, only after confirming the router and row with the operator."
+            "description": "Repeat the slash-separated menu and ID separated by one space after confirming the router and row. For /task also append task-id from the same fresh row, for example /task *0 task-id=12."
           },
           "reason": {
             "type": "string",
@@ -10532,7 +10532,7 @@
             "description": "Stable .id from a fresh device listing, never a row number"
           },
           "confirm_target": {
-            "description": "Repeat the exact preview target. Routing cleanup binds the device and PID. Wi-Fi conversion binds the device, network, SSID and interface. Omit for a target preview.",
+            "description": "Repeat the exact preview target. Task termination binds the device and task-id. Routing cleanup binds the device and PID. Wi-Fi conversion binds the device, network, SSID and interface. Omit for a target preview.",
             "type": "string"
           },
           "reason": {

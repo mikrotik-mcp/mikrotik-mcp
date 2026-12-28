@@ -117,7 +117,6 @@ test("counter reset never widens the target when parameters disagree", async () 
 
 const guardedRemovals: Record<string, string> = {
   "/port": ' and inactive and used-by=""',
-  "/task": " and terminated and !current",
   "/interface/lte": ' and master~"."',
 };
 test.each(Object.keys(guardedRemovals))(
@@ -135,6 +134,7 @@ test.each(Object.keys(guardedRemovals))(
 
 test("every supported removal uses a single ID and verifies absence on the same menu", async () => {
   for (const menu of removableMenus) {
+    if (menu === "/task") continue; // Interactive task verification below.
     command.mockClear();
     const path = `/${menu.slice(1).replaceAll("/", " ")}`;
     expect(cliToolForQuery(`${path} remove`)).toBe("remove_routeros_item");
@@ -218,7 +218,12 @@ test("every ordered menu is discoverable and rejects cross-row ambiguity", async
 
 test("item actions validate each exact path and restrict the command to the selected ID", async () => {
   for (const action of itemActions) {
-    if (action === "/routing/stats/process/kill" || action === "/interface/wifi/liberate") continue; // Target binding checked separately.
+    if (
+      action === "/task/terminate" ||
+      action === "/routing/stats/process/kill" ||
+      action === "/interface/wifi/liberate"
+    )
+      continue; // Target binding checked separately.
     const input = { action, id: "*2" };
     const path = `/${action.slice(1).replaceAll("/", " ")}`;
     expect(cliToolForQuery(action)).toBe("run_routeros_item_action");
@@ -232,9 +237,7 @@ test("item actions validate each exact path and restrict the command to the sele
     expect(command.mock.calls[0]?.[0]).toBe(
       `${path.slice(0, path.lastIndexOf(" "))} print count-only where .id=*2`,
     );
-    expect(command.mock.calls[2]?.[0]).toBe(
-      `${path} ${action === "/task/terminate" ? "number" : "numbers"}=*2`,
-    );
+    expect(command.mock.calls[2]?.[0]).toBe(`${path} numbers=*2`);
   }
 });
 test("routing cleanup requires a unique abandoned non-main process and rechecks the OS PID on-device", async () => {
@@ -494,7 +497,7 @@ test("task launch binds the preview, checks file and task conflicts and verifies
     3,
     `:if (([:len [/file find where name=mcp-task-lab.txt ]]=0) && ([:len [/task find where file-name=mcp-task-lab ]]=0)) do={ ${cmd} } else={ :put "task-conflict" }`,
     ctx,
-    { taskPty: true, maxMs: 25000 },
+    { taskPty: "add", maxMs: 25000 },
   );
   expect(command.mock.calls[3]?.[0]).toContain(
     'file-name=mcp-task-lab and source="/system resource print"',
@@ -538,4 +541,66 @@ test("task options reject scripts, paths and unsupported buffer or autosave limi
     await expect(addTask(bad)).rejects.toThrow();
   }
   expect(command).not.toHaveBeenCalled();
+});
+
+const taskArgs = (...selectors: string[]) =>
+  JSON.stringify([
+    { type: "self", "node-type": "cmd", name: "terminate" },
+    ...selectors.map((name) => ({ type: "child", "node-type": "arg", name })),
+  ]);
+test.each([
+  ["id", "id=10"],
+  ["number", "number=*A"],
+])(
+  "task termination discovers %s, binds task-id and checks the final state",
+  async (selector, argument) => {
+    const action = "/task/terminate",
+      input = { action, id: "*A" },
+      confirm_target = "test /task/terminate *A task-id=71";
+    expect(cliToolForQuery(action)).toBe("run_routeros_item_action");
+    command
+      .mockResolvedValueOnce("71")
+      .mockResolvedValueOnce("71")
+      .mockResolvedValueOnce(taskArgs(selector))
+      .mockResolvedValueOnce("\r\nmcp-task-updated\r\n")
+      .mockResolvedValueOnce("1");
+    expect(await run("run_routeros_item_action", input)).toContain(confirm_target);
+    expect(await run("run_routeros_item_action", { ...input, confirm_target })).toContain(
+      "termination verified",
+    );
+    const check = command.mock.calls[3]![0];
+    expect(check).toContain(".id=*A and !terminated and !current and task-id=71");
+    expect(check).toContain(`/task terminate ${argument} ;`);
+    expect(command.mock.calls[4]?.[0]).toContain("task-id=71 and terminated");
+  },
+);
+test("task termination refuses changed tasks and ambiguous selectors before opening a PTY", async () => {
+  const input = {
+    action: "/task/terminate",
+    id: "*A",
+    confirm_target: "test /task/terminate *A task-id=71",
+  };
+  command
+    .mockResolvedValueOnce("72")
+    .mockResolvedValueOnce("71")
+    .mockResolvedValueOnce(taskArgs("number", "id"));
+  for (let i = 0; i < 2; i++)
+    expect(await run("run_routeros_item_action", input)).toMatch(/^Error/);
+  expect(command).toHaveBeenCalledTimes(3);
+  expect(command.mock.calls.every(([cmd]) => !cmd.includes("/task terminate"))).toBe(true);
+});
+test("task removal rechecks the same terminated, non-current task from the PTY and verifies absence", async () => {
+  const target = { menu: "/task", id: "*A", confirm_target: "/task *A task-id=32" };
+  expect(cliToolForQuery("/task/remove")).toBe("remove_routeros_item");
+  command
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("32")
+    .mockResolvedValueOnce("mcp-task-updated\r\n")
+    .mockResolvedValueOnce("0");
+  expect(await run("remove_routeros_item", target)).toMatch(/^Error/);
+  expect(await run("remove_routeros_item", target)).toContain("Removal verified");
+  expect(command.mock.calls[0]?.[0]).toContain(".id=*A and terminated and !current");
+  expect(command.mock.calls[2]?.[0]).toContain(".id=*A and terminated and !current and task-id=32");
+  expect(command.mock.calls[2]?.[0]).toContain("/task remove numbers=*A ;");
+  expect(command.mock.calls[3]?.[0]).toBe("/task print count-only where task-id=32");
 });

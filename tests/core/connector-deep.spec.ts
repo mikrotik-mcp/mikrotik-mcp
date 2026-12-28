@@ -168,7 +168,7 @@ describe("connector transport lifecycle", () => {
 test("task creation requires SSH and cannot replace a Safe Mode shell", async () => {
   const submit = (device = "default") =>
     executeMikrotikCommand("/task add source=test", createContext(undefined, device), {
-      taskPty: true,
+      taskPty: "add",
     });
   await expect(submit("layer2")).rejects.toThrow("SSH");
   mocks.safe.isActive = true;

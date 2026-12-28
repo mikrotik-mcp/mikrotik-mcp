@@ -181,10 +181,10 @@ export async function executeMikrotikCommand(
 
   if (opts?.taskPty) {
     if (isMacTelnetDevice(getDevice(deviceName)))
-      throw new Error("Background tasks require /task add over SSH.");
+      throw new Error("Background task operations require SSH.");
     if (safe.isActive || safe.requiresRecovery)
       throw new Error(
-        "Task files cannot be rolled back. Resolve Safe Mode before starting a task.",
+        "Task operations cannot be rolled back. Resolve Safe Mode before changing a task.",
       );
   }
 
