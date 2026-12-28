@@ -61,6 +61,123 @@ test("fetch refuses conflicting address families and invalid protocol choices be
     ).rejects.toThrow();
   expect(command).not.toHaveBeenCalled();
 });
+test("fetch accepts separate endpoint fields and still bounds transfers without an idle timer", async () => {
+  command.mockResolvedValueOnce("status: finished\ndata: private");
+  const reply = await run("fetch_from_router", {
+    mode: "http",
+    address: "::1@main",
+    host: "example.org",
+    port: 8080,
+    src_path: "/ready",
+    http_percent_encoding: false,
+    idle_timeout: "none",
+    duration_seconds: 4,
+  });
+  expect(reply).toBe("status: finished");
+  const cmd = command.mock.calls[0]![0];
+  expect(cmd).not.toContain("url=");
+  for (const field of [
+    "mode=http",
+    "address=::1@main",
+    "port=8080",
+    "host=example.org",
+    "src-path=/ready",
+    "http-percent-encoding=no",
+    "http-max-redirect-count=0 duration=4s idle-timeout=none output=none",
+  ])
+    expect(cmd).toContain(field);
+});
+test("fetch uses the URL hostname with a pinned address and verifies separate HTTPS transfers", async () => {
+  for (const [input, field] of [
+    [
+      { url: "https://example.org/", address: "192.0.2.1@main", port: 8443 },
+      "address=192.0.2.1@main",
+    ],
+    [{ url: "https://[::1]:443/", address: "0:0:0:0:0:0:0:1@main", port: 443 }, "port=443"],
+    [{ url: "https://example.org", address: "@blue" }, "address=@blue"],
+    [{ mode: "https", address: "example.org", src_path: "/status" }, "host=example.org"],
+    [{ mode: "https", address: "127.0.0.1@main", host: "example.org" }, "host=example.org"],
+  ] as const) {
+    command.mockResolvedValueOnce("status: finished");
+    expect(
+      await run("fetch_from_router", { ...input, idle_timeout: 1, http_percent_encoding: true }),
+    ).toContain("finished");
+    const cmd = command.mock.calls.at(-1)![0];
+    for (const value of [
+      field,
+      "idle-timeout=1s",
+      "http-percent-encoding=yes",
+      "check-certificate=yes",
+    ])
+      expect(cmd).toContain(value);
+  }
+});
+test("fetch moves a DNS name into the URL when a VRF is specified", async () => {
+  command.mockResolvedValueOnce("status: finished");
+  expect(
+    await run("fetch_from_router", {
+      mode: "https",
+      address: "fetch.local.test@blue",
+      port: 8443,
+      src_path: "/ready",
+    }),
+  ).toContain("finished");
+  const cmd = command.mock.calls[0]![0];
+  expect(cmd).toContain("https://fetch.local.test/ready");
+  expect(cmd).toContain("address=@blue port=8443");
+  expect(cmd).toContain("check-certificate=yes");
+  expect(cmd).not.toMatch(/src-path=|host=|test@blue/);
+});
+test("fetch rejects conflicting or incomplete endpoint choices before I/O", async () => {
+  const url = "https://example.org:443/";
+  for (const options of [
+    {},
+    { mode: "https" },
+    { address: "localhost" },
+    { mode: "http", address: "@blue" },
+    { mode: "http", address: "999.0.0.1" },
+    { mode: "http", address: "a@b@c" },
+    { mode: "https", address: "example.org@main", host: "other" },
+    { url, port: 8080 },
+    { url, src_path: "/other" },
+    { url, mode: "http" },
+    { url, host: "other" },
+    { url, address: "evil.org" },
+    { url, address: "@bad;cmd" },
+    { url, address: "::1@main", ip_type: "ipv4" },
+    { url: "http://[::1]/", address: "::2" },
+    { url: "http://127.0.0.1/", address: "127.0.0.2" },
+    { url: "https://@example.org/" },
+    { url: "https://example.org/#" },
+    { url: "https://example.org:0/" },
+  ])
+    expect(await run("fetch_from_router", options)).toMatch(/^Error/);
+  for (const options of [
+    { port: 0 },
+    { port: 65536 },
+    { duration_seconds: 11 },
+    { idle_timeout: 0 },
+    { idle_timeout: 604801 },
+    { idle_timeout: 1.5 },
+    { src_path: "/a?secret" },
+    { src_path: "/a\nb" },
+    { address: "::1%bad" },
+    { mode: "ftp" },
+  ])
+    await expect(run("fetch_from_router", { url, ...options })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
+test("fetch omits a remote path echoed by a failed transport", async () => {
+  command.mockRejectedValueOnce(new Error("failure: /private-token"));
+  const result = await run("fetch_from_router", {
+    mode: "https",
+    address: "example.org",
+    src_path: "/private-token",
+  });
+  expect(result).toMatch(/^Error/);
+  expect(result).not.toContain("private-token");
+});
+
 test("fetch requires the last transfer status to be finished", async () => {
   command.mockResolvedValueOnce("status: finished\nstatus: connecting");
   expect(await run("fetch_from_router", { url: "http://example.org", ip_type: "any" })).toMatch(

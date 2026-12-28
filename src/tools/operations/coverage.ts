@@ -85,7 +85,8 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/interface/ovpn-server/server/export-client-configuration":
     "server server-address ca-certificate client-certificate client-cert-key",
   "/tool/speed-test": "address test-duration connection-count user password",
-  "/tool/fetch": "url http-method tls-version src-address ip-type http-version",
+  "/tool/fetch":
+    "url http-method tls-version src-address ip-type http-version address port mode host src-path idle-timeout http-percent-encoding duration",
   "/tool/ping":
     "address interval size ttl dscp do-not-fragment src-address arp-ping count nd-ping interface vrf",
   "/tool/traceroute":

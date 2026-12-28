@@ -187,8 +187,12 @@ function auditInputFor(tool: string, args: unknown): unknown {
   if (tool === "upload_file" && args && typeof args === "object" && "content_base64" in args)
     return { ...args, content_base64: REDACTED };
   if (tool === "test_doh_endpoint") return { url: REDACTED, name: REDACTED };
-  if (tool === "fetch_from_router" && args && typeof args === "object" && "url" in args)
-    return { ...args, url: REDACTED };
+  if (tool === "fetch_from_router" && args && typeof args === "object") {
+    const input = { ...args } as Record<string, unknown>;
+    for (const key of ["url", "address", "host", "src_path"])
+      if (Object.hasOwn(input, key)) input[key] = REDACTED;
+    return input;
+  }
   return redactContainerInput(tool, args);
 }
 

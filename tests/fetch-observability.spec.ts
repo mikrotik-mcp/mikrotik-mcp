@@ -15,5 +15,18 @@ test.each([true, false])(
     expect(auditOutput("invoke_tool", wrapper, input.url, true)).not.toContain("signed-path");
     expect(auditOutput(wrapper.name, input, "status: finished", false)).toBe("status: finished");
     expect(input.url).toContain("signed-path");
+    const split = {
+      address: "192.0.2.1@main",
+      host: "example.org",
+      src_path: "/secret",
+      port: 443,
+    };
+    const safe = { address: REDACTED, host: REDACTED, src_path: REDACTED, port: 443 };
+    expect(auditArguments(wrapper.name, split, broad)).toEqual(safe);
+    expect(auditArguments("invoke_tool", { ...wrapper, arguments: split }, broad)).toEqual({
+      ...wrapper,
+      arguments: safe,
+    });
+    expect(split.src_path).toBe("/secret");
   },
 );

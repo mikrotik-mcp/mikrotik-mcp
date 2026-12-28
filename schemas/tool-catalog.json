@@ -64189,16 +64189,73 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Run one bounded RouterOS /tool fetch GET or HEAD from the router. Reports transfer status and byte counts only. No file, body output, credential, query string or redirect support. HTTPS verifies the certificate. Use an authorized endpoint.",
+      "description": "Run one bounded RouterOS /tool fetch GET or HEAD from the router. Provide a URL or separate mode, address and optional src_path. Reports transfer status and byte counts only. No file, body output, credential, query string or redirect support. HTTPS verifies the certificate. Use an authorized endpoint.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "url": {
+            "description": "HTTP or HTTPS endpoint without embedded credentials, query or fragment",
             "type": "string",
             "maxLength": 2048,
-            "format": "uri",
-            "description": "HTTP or HTTPS endpoint without embedded credentials, query or fragment"
+            "format": "uri"
+          },
+          "mode": {
+            "description": "Required with a separate address instead of a URL.",
+            "type": "string",
+            "enum": ["http", "https"]
+          },
+          "address": {
+            "description": "Destination IP or hostname with optional @VRF. With url, use @VRF or an approved IP optionally followed by @VRF. Use bare IPv6 here.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 318,
+            "pattern": "^[^%\\s]+$"
+          },
+          "port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535,
+            "description": "Destination port. Must match any explicit URL port."
+          },
+          "host": {
+            "description": "Virtual host and HTTPS certificate name for a separate address. With a custom hostname in a VRF, use an IP@VRF destination.",
+            "type": "string",
+            "maxLength": 253,
+            "format": "hostname",
+            "pattern": "^(?=.{1,253}\\.?$)[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[-0-9a-zA-Z]{0,61}[0-9a-zA-Z])?)*\\.?$"
+          },
+          "src_path": {
+            "description": "Absolute remote path without query or fragment. Only with separate mode and address.",
+            "type": "string",
+            "maxLength": 2048,
+            "pattern": "^\\/[^?#\\\\\\s]*$"
+          },
+          "http_percent_encoding": {
+            "description": "Ask RouterOS to percent-encode the request path.",
+            "type": "boolean"
+          },
+          "duration_seconds": {
+            "default": 10,
+            "description": "Total transfer limit in seconds.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "idle_timeout": {
+            "default": 5,
+            "description": "Idle timeout in seconds or none. The total transfer limit still applies.",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 604800
+              },
+              {
+                "type": "string",
+                "const": "none"
+              }
+            ]
           },
           "tls_version": {
             "type": "string",
@@ -64234,8 +64291,7 @@
             "type": "string",
             "enum": ["http1_1", "http2", "http2-forced"]
           }
-        },
-        "required": ["url"]
+        }
       }
     },
     {
