@@ -50219,9 +50219,10 @@
             "type": "string"
           },
           "persistent_keepalive": {
-            "description": "RouterOS interval from 0 to 65535 seconds, e.g. 25s.",
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "Whole seconds from 0 to 65535, e.g. 25, 25s or 00:00:25. Zero disables keepalive."
           },
           "name": {
             "description": "optional peer name label",
@@ -50248,8 +50249,10 @@
             "type": "string"
           },
           "client_keepalive": {
-            "description": "client persistent-keepalive for the generated config e.g. \"25s\"",
-            "type": "string"
+            "description": "Client keepalive for the generated config. Whole seconds from 0 to 65535, e.g. 25s.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
           },
           "client_listen_port": {
             "description": "listen-port written into the generated client config",
@@ -50377,9 +50380,10 @@
             "type": "string"
           },
           "persistent_keepalive": {
-            "description": "RouterOS interval from 0 to 65535 seconds, e.g. 25s.",
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "Whole seconds from 0 to 65535, e.g. 25, 25s or 00:00:25. Zero disables keepalive."
           },
           "name": {
             "description": "optional peer name label",
@@ -50406,8 +50410,10 @@
             "type": "string"
           },
           "client_keepalive": {
-            "description": "client persistent-keepalive for the generated config e.g. \"25s\"",
-            "type": "string"
+            "description": "Client keepalive for the generated config. Whole seconds from 0 to 65535, e.g. 25s.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
           },
           "client_listen_port": {
             "description": "Client listen port; empty string unsets it on RouterOS 7.25+",
@@ -50623,7 +50629,10 @@
           },
           "persistent_keepalive": {
             "default": "25s",
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "Whole seconds from 0 to 65535, e.g. 25, 25s or 00:00:25. Zero disables keepalive."
           },
           "apply": {
             "default": false,

@@ -59,7 +59,10 @@
     },
     "persistent_keepalive": {
       "default": "25s",
-      "type": "string"
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Whole seconds from 0 to 65535, e.g. 25, 25s or 00:00:25. Zero disables keepalive."
     },
     "apply": {
       "default": false,

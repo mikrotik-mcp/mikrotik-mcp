@@ -6,6 +6,7 @@
  * touches the device.
  */
 import { z } from "zod";
+import { exactRouterOSDurationSeconds } from "../core/routeros-time";
 import { addSelectors, addVerifiedRow, copyVpnRow } from "./_create-rule";
 import { isRouterOS725OrLater } from "../core/routeros-v6";
 import { redactSecrets } from "../utils/redact-secrets";
@@ -30,16 +31,48 @@ const peerNotFound = (id: string): string =>
   notFoundMessage("WireGuard peer", id, "list_wireguard_peers");
 
 const clientListenPort = z.number().int().min(0).max(65535);
-const keepalive = z
+// CHR truncates fractional keepalives, so a subsecond value would silently disable them.
+function validKeepalive(value: string) {
+  const seconds = exactRouterOSDurationSeconds(value);
+  if (seconds !== null && !value.includes(".")) return seconds <= 65535;
+  // RouterOS also accepts H:M, mixed units, bare seconds and subsecond units.
+  const input = value.replace(
+    /(\d+):(\d+(?:\.\d+)?)(?::(\d+(?:\.\d+)?))?$/,
+    (_, h, m, s) => `${h}h${m}m${s ? `${s}s` : ""}`,
+  );
+  const nanos: Record<string, number> = {
+    w: 604800e9,
+    d: 86400e9,
+    h: 3600e9,
+    m: 60e9,
+    s: 1e9,
+    ms: 1e6,
+    us: 1e3,
+    ns: 1,
+  };
+  const token = /(\d+(?:\.\d+)?|\.\d+) *(ms|us|ns|[wdhms]|$) */y;
+  let total = 0;
+  while (token.lastIndex < input.length) {
+    const part = token.exec(input);
+    if (!part) return false;
+    const [whole, fraction = ""] = part[1].split(".");
+    const scale = nanos[part[2] || "s"];
+    const digits = fraction.replace(/0+$/, "");
+    if (digits.length > 9) return false;
+    const fractional = (Number(digits) * scale) / 10 ** digits.length;
+    if (!Number.isSafeInteger(fractional)) return false;
+    total += Number(whole) * scale + fractional;
+    if (total > 65535e9) return false;
+  }
+  return total % 1e9 === 0;
+}
+export const wireguardKeepalive = z
   .string()
   .trim()
   .min(1)
-  .refine(
-    (value) => !/^\d+s?$/.test(value) || Number(value.replace(/s$/, "")) <= 65535,
-    "Maximum keepalive is 65535 seconds.",
-  )
-  .optional()
-  .describe("RouterOS interval from 0 to 65535 seconds, e.g. 25s.");
+  .max(128, { abort: true })
+  .refine(validKeepalive, "Keepalive must be a whole number of seconds from 0 to 65535.")
+  .describe("Whole seconds from 0 to 65535, e.g. 25, 25s or 00:00:25. Zero disables keepalive.");
 
 async function writeWireGuard(cmd: string, ctx: ToolContext) {
   if (!/(?:private-key|preshared-key)=/.test(cmd)) return executeMikrotikCommand(cmd, ctx);
@@ -414,7 +447,7 @@ export const wireguardTools: ToolModule = [
         .describe('remote host IP or hostname e.g. "203.0.113.1"'),
       endpoint_port: portNumber().optional(),
       preshared_key: z.string().optional(),
-      persistent_keepalive: keepalive,
+      persistent_keepalive: wireguardKeepalive.optional(),
       name: z.string().optional().describe("optional peer name label"),
       private_key: z
         .string()
@@ -436,10 +469,11 @@ export const wireguardTools: ToolModule = [
         .string()
         .optional()
         .describe("server endpoint host[:port] written into the generated client config"),
-      client_keepalive: z
-        .string()
+      client_keepalive: wireguardKeepalive
         .optional()
-        .describe('client persistent-keepalive for the generated config e.g. "25s"'),
+        .describe(
+          "Client keepalive for the generated config. Whole seconds from 0 to 65535, e.g. 25s.",
+        ),
       client_listen_port: clientListenPort
         .optional()
         .describe("listen-port written into the generated client config"),
@@ -633,7 +667,7 @@ export const wireguardTools: ToolModule = [
       endpoint_address: z.string().optional(),
       endpoint_port: portNumber().optional(),
       preshared_key: z.string().optional(),
-      persistent_keepalive: keepalive,
+      persistent_keepalive: wireguardKeepalive.optional(),
       name: z.string().optional().describe("optional peer name label"),
       private_key: z
         .string()
@@ -652,10 +686,11 @@ export const wireguardTools: ToolModule = [
         .string()
         .optional()
         .describe("server endpoint host[:port] written into the generated client config"),
-      client_keepalive: z
-        .string()
+      client_keepalive: wireguardKeepalive
         .optional()
-        .describe('client persistent-keepalive for the generated config e.g. "25s"'),
+        .describe(
+          "Client keepalive for the generated config. Whole seconds from 0 to 65535, e.g. 25s.",
+        ),
       client_listen_port: z
         .union([clientListenPort, z.literal("")])
         .optional()

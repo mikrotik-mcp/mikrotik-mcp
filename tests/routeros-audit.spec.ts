@@ -2563,6 +2563,64 @@ test("WireGuard keeps key material out of failed writes and detail reads", async
   expect(details).toContain("public-key=test");
   expect(details).not.toContain("-value");
 });
+test("WireGuard peer and mesh keepalives must survive whole-second storage", () => {
+  const peer = { interface: "wg0", public_key: "key", allowed_address: "192.0.2.1/32" };
+  for (const value of [
+    "0",
+    "18:12:15",
+    "65535",
+    "1000ms",
+    "25 s",
+    "2h3m4s",
+    "0:05",
+    "1:2:3",
+    "1.5m",
+    "0.1s900ms",
+    "00:00:60",
+    "1000000us",
+    "1m 10s",
+  ]) {
+    expect(
+      () =>
+        parse("add_wireguard_peer", {
+          ...peer,
+          persistent_keepalive: value,
+          client_keepalive: value,
+        }),
+      value,
+    ).not.toThrow();
+  }
+  for (const value of [
+    "0.5s",
+    "00:00:25.5",
+    "1s500ms",
+    "18:12:16",
+    "19:00",
+    "65536000ms",
+    "1d",
+    "-1",
+    "1ms",
+    "2 5",
+    "none",
+    "",
+  ]) {
+    expect(
+      () => parse("add_wireguard_peer", { ...peer, client_keepalive: value }),
+      value,
+    ).toThrow();
+    expect(
+      () => parse("update_wireguard_peer", { peer_id: "*A", persistent_keepalive: value }),
+      value,
+    ).toThrow();
+    expect(
+      () => parse("build_wireguard_mesh", { devices: ["a", "b"], persistent_keepalive: value }),
+      value,
+    ).toThrow();
+  }
+  expect(() =>
+    parse("build_wireguard_mesh", { devices: ["a", "b"], persistent_keepalive: "1:00" }),
+  ).not.toThrow();
+});
 test("WireGuard client port and keepalive reject overflow and quote non-bare values", async () => {
   const tool = "update_wireguard_peer";
   for (const fields of [

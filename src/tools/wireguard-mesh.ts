@@ -14,6 +14,7 @@
  * `executeMikrotikCommand` choke point.
  */
 import { z } from "zod";
+import { wireguardKeepalive } from "./wireguard";
 import { interfaceName, portNumber } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { createContext } from "../core/context";
@@ -74,7 +75,7 @@ export const wireguardMeshTools: ToolModule = [
         .describe(
           'Per-device LAN subnet to route through the tunnel, e.g. {"site-a":"192.168.10.0/24"}',
         ),
-      persistent_keepalive: z.string().default("25s"),
+      persistent_keepalive: wireguardKeepalive.default("25s"),
       apply: z
         .boolean()
         .default(false)
