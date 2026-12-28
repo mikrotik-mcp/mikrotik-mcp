@@ -1,6 +1,7 @@
 import { DANGEROUS, READ, defineTool, withRequires } from "../core/registry";
 /** Power over Ethernet — `/interface ethernet poe`. */
 import { z } from "zod";
+import { exactRouterOSDurationSeconds } from "../core/routeros-time";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
 import {
@@ -28,6 +29,25 @@ const NO_POE =
   "Note: PoE-OUT (this router powering other devices) is different from PoE-IN (this router being " +
   "powered over Ethernet). If your device is PoE-powered, read its PoE-IN voltage/state with " +
   "get_system_health (`/system health`), not the PoE tools.";
+
+const poeTime = (max?: number) =>
+  z
+    .string()
+    .max(32)
+    .refine(
+      (value) => {
+        const seconds = /^\d+ms$/.test(value)
+          ? Number(value.slice(0, -2)) / 1000
+          : exactRouterOSDurationSeconds(value);
+        return (
+          seconds !== null &&
+          (max === undefined ? seconds > 0 && seconds <= Number.MAX_SAFE_INTEGER : seconds <= max)
+        );
+      },
+      max === undefined
+        ? "Use a positive RouterOS interval."
+        : `Use a RouterOS time from 0s through ${max}s.`,
+    );
 
 const poeToolsDefs: ToolModule = [
   defineTool({
@@ -105,18 +125,73 @@ const poeToolsDefs: ToolModule = [
     title: "Configure or power-cycle a single PoE output",
     annotations: DANGEROUS,
     description:
-      "Set a single PoE-out mode (auto-on or off) and/or priority, or power-cycle one connected device for 1 to 60 seconds. Never forces passive power. Check get_poe_settings and the physical port first. Loss of power may disconnect downstream devices. Repeat the exact port name in confirm_port to proceed.",
+      "Configure one PoE output or run a single power cycle for 0s through 1m. Never forces passive power. Check get_poe_settings and the connected device first. Voltage changes can damage incompatible hardware. Ping failures and periodic cycles interrupt downstream power. Repeat the exact port name in confirm_port.",
     inputSchema: {
-      port: z.string().regex(/^[A-Za-z][A-Za-z0-9._:-]{0,62}$/),
+      port: z
+        .string()
+        .min(1)
+        .max(63)
+        .refine((v) => v.trim().length > 0 && !/[\p{Cc},]/u.test(v), "Use one exact port name."),
       mode: z.enum(["auto-on", "off"]).optional(),
       priority: z.number().int().min(0).max(99).optional(),
-      cycle_seconds: z.number().int().min(1).max(60).optional(),
+      voltage: z
+        .enum(["auto", "low", "high"])
+        .optional()
+        .describe(
+          "poe-voltage on a switchable output. Check the power source and the attached device.",
+        ),
+      confirm_voltage: z
+        .enum(["auto", "low", "high"])
+        .optional()
+        .describe("Repeat voltage after verifying the connected hardware supports that setting."),
+      power_cycle_ping_enabled: z
+        .boolean()
+        .optional()
+        .describe("Cycle power on loss of the monitored host. Supply its address when enabling."),
+      power_cycle_ping_address: z
+        .union([z.ipv4(), z.ipv6(), z.mac()])
+        .optional()
+        .describe("IPv4, IPv6 or MAC address of the powered device."),
+      power_cycle_ping_timeout: poeTime(3600)
+        .optional()
+        .describe("Time without a reply before cycling the port, 0s through 1h."),
+      power_cycle_interval: z
+        .union([z.literal("none"), poeTime()])
+        .optional()
+        .describe(
+          "Periodic power cycle interval such as 1d. Use none to turn off periodic cycling.",
+        ),
+      cycle_seconds: z
+        .int()
+        .min(0)
+        .max(60)
+        .optional()
+        .describe("One power cycle in seconds. Omit duration when using this form."),
+      duration: poeTime(60)
+        .optional()
+        .describe("One power cycle, 0s through 1m. Use separately from settings."),
       confirm_port: z.string(),
     },
     async handler(a, ctx) {
       if (a.confirm_port !== a.port) return "Error: Confirm the exact PoE port.";
-      const cycle = a.cycle_seconds !== undefined;
-      if (cycle === (a.mode !== undefined || a.priority !== undefined))
+      if (a.voltage !== a.confirm_voltage)
+        return "Error: Verify the power source and attached device, then repeat voltage in confirm_voltage.";
+      if (a.power_cycle_ping_enabled && a.power_cycle_ping_address === undefined)
+        return "Error: Specify the powered device address when enabling the ping watchdog.";
+      if (a.cycle_seconds !== undefined && a.duration !== undefined)
+        return "Error: Supply either duration or cycle_seconds.";
+      const duration = a.cycle_seconds === undefined ? a.duration : `${String(a.cycle_seconds)}s`;
+      const cycle = duration !== undefined;
+      const settings = [
+        a.mode,
+        a.priority,
+        a.voltage,
+        a.power_cycle_ping_enabled,
+        a.power_cycle_ping_address,
+        a.power_cycle_ping_timeout,
+        a.power_cycle_interval,
+      ];
+      if (cycle === settings.some((v) => v !== undefined))
         return "Error: Choose either settings or a power cycle.";
       const check = new Cmd("/interface ethernet poe print count-only where").set("name", a.port);
       const result = await executeMikrotikCommand(check.build(), ctx);
@@ -125,8 +200,16 @@ const poeToolsDefs: ToolModule = [
       const cmd = new Cmd(
         cycle ? "/interface ethernet poe power-cycle" : "/interface ethernet poe set",
       ).raw(`[find ${new Cmd("where").set("name", a.port).build()}]`);
-      if (cycle) cmd.set("duration", `${a.cycle_seconds}s`);
-      else cmd.opt("poe-out", a.mode).opt("poe-priority", a.priority);
+      if (cycle) cmd.set("duration", duration);
+      else
+        cmd
+          .opt("poe-out", a.mode)
+          .opt("poe-priority", a.priority)
+          .opt("poe-voltage", a.voltage)
+          .opt("power-cycle-ping-address", a.power_cycle_ping_address)
+          .opt("power-cycle-ping-timeout", a.power_cycle_ping_timeout)
+          .bool("power-cycle-ping-enabled", a.power_cycle_ping_enabled)
+          .opt("power-cycle-interval", a.power_cycle_interval);
       const response = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(response))
         return "Error: Port operation rejected. Verify hardware support.";
