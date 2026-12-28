@@ -438,7 +438,7 @@ export const iotTelemetryTools: ToolModule = [
     title: "Manage a configured Bluetooth peripheral",
     annotations: DANGEROUS,
     description:
-      "Use only an authorized, preconfigured peripheral by exact name. Connect, disconnect, read one characteristic, subscribe or unsubscribe to notifications or indications, or write up to 20 bytes to a reviewed characteristic. Check the device specification first. No discovery, pairing or automated retries. Reads return a bounded value to the client only. Write without response cannot verify delivery.",
+      "Use only an authorized, preconfigured peripheral by exact name. Connect, disconnect, read one characteristic, subscribe or unsubscribe to notifications or indications, or write up to 20 bytes to a reviewed characteristic. Supply exactly one of data_hex, data_str or data_bytes for writes. Check the device specification first. No discovery, pairing or automated retries. Reads return a bounded value to the client only. Write without response cannot verify delivery.",
     inputSchema: {
       peripheral: z.string().regex(/^[A-Za-z0-9_.-]{1,64}$/),
       action: z.enum([
@@ -461,6 +461,22 @@ export const iotTelemetryTools: ToolModule = [
         .string()
         .regex(/^(?:[a-fA-F0-9]{2}){1,20}$/)
         .optional(),
+      data_str: z
+        .string()
+        .min(1)
+        .max(20)
+        .refine(
+          (value) => Buffer.byteLength(value) <= 20 && Buffer.from(value).toString() === value,
+          "Use up to 20 bytes of valid UTF-8.",
+        )
+        .optional()
+        .describe("Text encoded as UTF-8, up to 20 bytes."),
+      data_bytes: z
+        .array(z.number().int().min(0).max(255))
+        .min(1)
+        .max(20)
+        .optional()
+        .describe("One to twenty unsigned bytes, in transmission order."),
       confirm_write: z.boolean().optional(),
       confirm_target: z
         .string()
@@ -482,7 +498,8 @@ export const iotTelemetryTools: ToolModule = [
       if (
         !action.endsWith("connect") !== (a.uuid !== undefined) ||
         action.endsWith("subscribe") !== (a.type !== undefined) ||
-        write !== (a.data_hex !== undefined)
+        [a.data_hex, a.data_str, a.data_bytes].filter((v) => v !== undefined).length !==
+          (write ? 1 : 0)
       )
         return "Error: Check the fields required by this operation.";
       if (
@@ -500,7 +517,9 @@ export const iotTelemetryTools: ToolModule = [
         .set("pdev", a.peripheral)
         .opt("uuid", a.uuid)
         .opt("type", a.type)
-        .opt("data-hex", a.data_hex);
+        .opt("data-hex", a.data_hex)
+        .opt("data-str", a.data_str)
+        .opt("data-bytes", a.data_bytes?.join(","));
       try {
         const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 10000 });
         if (looksLikeError(result)) return "Error: Peripheral request rejected.";

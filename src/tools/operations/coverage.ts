@@ -71,8 +71,32 @@ const reads = new Map(
   }),
 );
 // Only mark arguments wired to a handler. Do not infer fields from a matching path.
+const legacyChannelFields =
+  "interface frequency-mode country band channel-width antenna-gain dfs-mode installation";
 const wifiFilters = "address bssid event time time-start time-end";
 const dedicatedFields: Readonly<Record<string, string>> = {
+  "/import": "file-name from-line verbose dry-run",
+  "/system/reset-configuration":
+    "keep-users keep-apps no-defaults caps-mode wps-sync-mode skip-backup force-v6-to-v7-configuration-upgrade shutdown run-after-reset",
+  "/interface/lte/esim/esim-id": "interface",
+  "/interface/lte/at-chat": "number input wait",
+  "/interface/ppp-client/at-chat": "number input",
+  "/caps-man/remote-cap/set-identity": "numbers identity",
+  "/interface/wifi/capsman/remote-cap/set-identity": "numbers name",
+  "/interface/wifi/radio/reg-info": "number country",
+  "/interface/wireless/align/test-audio": "test-value",
+  "/interface/wireless/info/allowed-channels": legacyChannelFields,
+  "/interface/wireless/info/country-info": "country",
+  "/interface/wireless/info/default-scan-list": legacyChannelFields,
+  "/interface/wireless/info/hw-info": "interface",
+  "/interface/wireless/info/scan-list": legacyChannelFields,
+  "/iot/bluetooth/connections/connect": "pdev",
+  "/iot/bluetooth/connections/disconnect": "pdev",
+  "/iot/bluetooth/connections/read": "uuid pdev",
+  "/iot/bluetooth/connections/subscribe": "uuid type pdev",
+  "/iot/bluetooth/connections/unsubscribe": "uuid type pdev",
+  "/iot/bluetooth/connections/write": "uuid data-hex data-str data-bytes pdev",
+  "/iot/bluetooth/connections/write-no-resp": "uuid data-hex data-str data-bytes pdev",
   "/certificate/card-reinstall": "pin",
   "/certificate/card-verify": "pin",
   "/certificate/scep-server/otp/generate": "minutes-valid",
@@ -297,11 +321,18 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
               : fields,
     });
   if (itemActions.some((a) => a === path)) add("run_routeros_item_action", [itemSelector(path)]);
-  if (serviceActions.some((a) => a === path)) add("run_routeros_service_action");
+  if (serviceActions.some((a) => a === path))
+    add(
+      "run_routeros_service_action",
+      path === "/system/package/local-update/download-all"
+        ? ["download-beta", "reboot-after-download"]
+        : [],
+    );
   if (Object.hasOwn(snapshotCommands, path))
     add("diagnose_routeros_item", [
       snapshotCommands[path as keyof typeof snapshotCommands][0],
       ...(path === "/interface/lte/cell-monitor" ? ["max-age"] : []),
+      ...(path === "/interface/bonding/monitor-slaves" ? ["once"] : []),
       ...(path === "/cmr/device/dashboard" || path === "/cmr/device/apptraffic" ? ["labels"] : []),
     ]);
   if (op === "reset-counters" && counterMenus.some((m) => m === menu))

@@ -251,6 +251,10 @@ const snapshotInput = {
   ),
   id: stableId.optional(),
   labels: cmrLabels.optional(),
+  once: z
+    .boolean()
+    .optional()
+    .describe("Bonding monitor-slaves only. Use one snapshot or sample for up to one second."),
   max_age_seconds: z
     .int()
     .min(0)
@@ -1183,7 +1187,9 @@ export const itemTools: ToolModule = [
       "Read one bounded CMR device dashboard or traffic sample, Wi-Fi meshpoint paths, disk traffic or SMART, file sync status, bonding slave status, CAPsMAN hardware or available channels, LTE capabilities or signal levels, wireless alignment quality or PPP modem model. Use a fresh .id from the corresponding menu. For CMR dashboard or apptraffic, labels may replace the ID to select a reviewed group. No modem commands or scans. May require specific drivers.",
     inputSchema: snapshotInput,
     async handler(input, ctx) {
-      const { action, id, labels, max_age_seconds } = z.object(snapshotInput).parse(input);
+      const { action, id, labels, max_age_seconds, once } = z.object(snapshotInput).parse(input);
+      if (once !== undefined && action !== "/interface/bonding/monitor-slaves")
+        return "Error: Only bonding monitor-slaves accepts once.";
       if (max_age_seconds !== undefined && action !== "/interface/lte/cell-monitor")
         return "Error: Only LTE cell-monitor accepts max_age_seconds.";
       const [selector, flags] = snapshotCommands[action];
@@ -1206,6 +1212,7 @@ export const itemTools: ToolModule = [
           return "Error: Expected one diagnostic target. Refresh the table.";
         cmd.set(selector, id);
       }
+      cmd.bool("once", once);
       if (max_age_seconds !== undefined) cmd.set("max-age", `${max_age_seconds}s`);
       if (flags) cmd.raw(flags);
       const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 12000 });

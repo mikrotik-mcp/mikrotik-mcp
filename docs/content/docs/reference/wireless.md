@@ -785,17 +785,17 @@ Read the radio frequency ranges for a country on a specific modern Wi-Fi radio. 
 
 Read /interface wireless info on legacy drivers. List countries, obtain country limits, hardware capabilities or permitted channel/scan lists. These are configuration lookups and never initiate a live wireless scan. For modern radios use get_wifi_radio_reg_info.
 
-| Parameter        | Required | Definition                                                                                                              |
-| ---------------- | -------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `topic`          | Yes      | `{"type":"string","enum":["allowed-channels","country-info","hw-info","country-list","scan-list","default-scan-list"]}` |
-| `interface`      | No       | Legacy wireless interface `{"type":"string","pattern":"^\\S+$"}`                                                        |
-| `country`        | No       | `{"type":"string","minLength":1}`                                                                                       |
-| `band`           | No       | `{"type":"string","minLength":1}`                                                                                       |
-| `channel_width`  | No       | `{"type":"string","minLength":1}`                                                                                       |
-| `antenna_gain`   | No       | `{"type":"integer","minimum":-128,"maximum":127}`                                                                       |
-| `dfs_mode`       | No       | `{"type":"string","minLength":1}`                                                                                       |
-| `frequency_mode` | No       | `{"type":"string","minLength":1}`                                                                                       |
-| `installation`   | No       | `{"type":"string","minLength":1}`                                                                                       |
+| Parameter        | Required | Definition                                                                                                                                                                  |
+| ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `topic`          | Yes      | `{"type":"string","enum":["allowed-channels","country-info","hw-info","country-list","scan-list","default-scan-list"]}`                                                     |
+| `interface`      | No       | Legacy wireless interface `{"type":"string","pattern":"^\\S+$"}`                                                                                                            |
+| `country`        | No       | `{"type":"string","minLength":1}`                                                                                                                                           |
+| `band`           | No       | `{"type":"string","enum":["2ghz-b","2ghz-b/g","2ghz-b/g/n","2ghz-g/n","2ghz-onlyg","2ghz-onlyn","5ghz-a","5ghz-a/n","5ghz-a/n/ac","5ghz-n/ac","5ghz-onlyac","5ghz-onlyn"]}` |
+| `channel_width`  | No       | `{"type":"string","enum":["10mhz","20/40/80mhz-Ceee","20/40/80mhz-eCee","20/40/80mhz-eeCe","20/40/80mhz-eeeC","20/40mhz-Ce","20/40mhz-eC","20mhz","40mhz-turbo","5mhz"]}`   |
+| `antenna_gain`   | No       | `{"type":"integer","minimum":-128,"maximum":127}`                                                                                                                           |
+| `dfs_mode`       | No       | `{"type":"string","enum":["no-radar-detect","none","radar-detect"]}`                                                                                                        |
+| `frequency_mode` | No       | `{"type":"string","enum":["manual-txpower","regulatory-domain","superchannel"]}`                                                                                            |
+| `installation`   | No       | `{"type":"string","enum":["any","indoor","outdoor"]}`                                                                                                                       |
 
 ## test_wireless_alignment_audio
 

@@ -22,6 +22,7 @@ import {
 import { z } from "zod";
 import { runWifiSurvey } from "../core/wifi-survey";
 import {
+  legacyBand,
   wifiVersionError,
   wirelessSettings,
   applyWirelessSettings,
@@ -1214,12 +1215,25 @@ For legacy systems:
       ]),
       interface: interfaceName("Legacy wireless interface").optional(),
       country: z.string().trim().min(1).optional(),
-      band: z.string().min(1).optional(),
-      channel_width: z.string().min(1).optional(),
+      band: legacyBand.optional(),
+      channel_width: z
+        .enum([
+          "10mhz",
+          "20/40/80mhz-Ceee",
+          "20/40/80mhz-eCee",
+          "20/40/80mhz-eeCe",
+          "20/40/80mhz-eeeC",
+          "20/40mhz-Ce",
+          "20/40mhz-eC",
+          "20mhz",
+          "40mhz-turbo",
+          "5mhz",
+        ])
+        .optional(),
       antenna_gain: z.number().int().min(-128).max(127).optional(),
-      dfs_mode: z.string().min(1).optional(),
-      frequency_mode: z.string().min(1).optional(),
-      installation: z.string().min(1).optional(),
+      dfs_mode: z.enum(["no-radar-detect", "none", "radar-detect"]).optional(),
+      frequency_mode: z.enum(["manual-txpower", "regulatory-domain", "superchannel"]).optional(),
+      installation: z.enum(["any", "indoor", "outdoor"]).optional(),
     },
     async handler(a, ctx) {
       const channel = ["allowed-channels", "scan-list", "default-scan-list"].includes(a.topic);

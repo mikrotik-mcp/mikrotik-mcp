@@ -31,6 +31,23 @@
       "type": "string",
       "pattern": "^(?:[a-fA-F0-9]{2}){1,20}$"
     },
+    "data_str": {
+      "description": "Text encoded as UTF-8, up to 20 bytes.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20
+    },
+    "data_bytes": {
+      "description": "One to twenty unsigned bytes, in transmission order.",
+      "minItems": 1,
+      "maxItems": 20,
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 255
+      }
+    },
     "confirm_write": {
       "type": "boolean"
     },

@@ -32,7 +32,7 @@ test("legacy wireless information is a bounded info lookup, including zero anten
   for (const input of [
     { topic: "country-info" },
     { topic: "hw-info" },
-    { topic: "country-list", band: "bad" },
+    { topic: "country-list", band: "5ghz-a" },
   ])
     expect(await run(name, input)).toMatch(/^Error/);
   expect(command).not.toHaveBeenCalled();
@@ -48,6 +48,35 @@ test("legacy wireless information is a bounded info lookup, including zero anten
     expect(await run(name, { topic, ...options })).toBe("supported");
     expect(command.mock.calls.at(-1)?.[0]).toBe(`/interface wireless info ${topic}${tail}`);
   }
+});
+
+test("legacy information lookups use the channel choices specific to the info menu", async () => {
+  const name = "get_legacy_wireless_info",
+    topic = "allowed-channels";
+  for (const bad of [
+    { band: "5ghz-ax" },
+    { channel_width: "20/40mhz-XX" },
+    { dfs_mode: "auto" },
+    { frequency_mode: "other" },
+    { installation: "outside" },
+  ])
+    await expect(run(name, { topic, ...bad })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("supported");
+  await run(name, {
+    topic,
+    interface: "wlan1",
+    country: "Canada",
+    band: "5ghz-a/n/ac",
+    channel_width: "20/40mhz-Ce",
+    antenna_gain: 0,
+    dfs_mode: "radar-detect",
+    frequency_mode: "regulatory-domain",
+    installation: "indoor",
+  });
+  expect(command.mock.calls[0]?.[0]).toBe(
+    "/interface wireless info allowed-channels interface=wlan1 country=Canada band=5ghz-a/n/ac channel-width=20/40mhz-Ce antenna-gain=0 dfs-mode=radar-detect frequency-mode=regulatory-domain installation=indoor",
+  );
 });
 
 test("alignment audio sends only the bounded test value", async () => {

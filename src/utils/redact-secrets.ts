@@ -15,6 +15,9 @@
  */
 const SENSITIVE_KEYS = [
   "write",
+  "data-hex",
+  "data-str",
+  "data-bytes",
   "yaml",
   "environment",
   "password",

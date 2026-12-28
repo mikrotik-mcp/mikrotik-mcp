@@ -172,7 +172,7 @@ Connect or disconnect one configured broker, or subscribe or unsubscribe a singl
 
 **Manage a configured Bluetooth peripheral** · Risk: **dangerous**
 
-Use only an authorized, preconfigured peripheral by exact name. Connect, disconnect, read one characteristic, subscribe or unsubscribe to notifications or indications, or write up to 20 bytes to a reviewed characteristic. Check the device specification first. No discovery, pairing or automated retries. Reads return a bounded value to the client only. Write without response cannot verify delivery.
+Use only an authorized, preconfigured peripheral by exact name. Connect, disconnect, read one characteristic, subscribe or unsubscribe to notifications or indications, or write up to 20 bytes to a reviewed characteristic. Supply exactly one of data_hex, data_str or data_bytes for writes. Check the device specification first. No discovery, pairing or automated retries. Reads return a bounded value to the client only. Write without response cannot verify delivery.
 
 | Parameter        | Required | Definition                                                                                                                                                                        |
 | ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -181,6 +181,8 @@ Use only an authorized, preconfigured peripheral by exact name. Connect, disconn
 | `uuid`           | No       | `{"type":"string","pattern":"^(?:[A-Fa-f0-9]{4}\|[A-Fa-f0-9]{8}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{12})$"}`                                                 |
 | `type`           | No       | `{"type":"string","enum":["indication","notification"]}`                                                                                                                          |
 | `data_hex`       | No       | `{"type":"string","pattern":"^(?:[a-fA-F0-9]{2}){1,20}$"}`                                                                                                                        |
+| `data_str`       | No       | Text encoded as UTF-8, up to 20 bytes. `{"type":"string","minLength":1,"maxLength":20}`                                                                                           |
+| `data_bytes`     | No       | One to twenty unsigned bytes, in transmission order. `{"minItems":1,"maxItems":20,"type":"array","items":{"type":"integer","minimum":0,"maximum":255}}`                           |
 | `confirm_write`  | No       | `{"type":"boolean"}`                                                                                                                                                              |
 | `confirm_target` | Yes      | Repeat action, peripheral and applicable UUID separated by spaces. `{"type":"string"}`                                                                                            |
 | `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |

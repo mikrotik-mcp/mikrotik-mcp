@@ -71,6 +71,64 @@ test.each(["connect", "disconnect", "read", "write", "write-no-resp", "subscribe
   },
 );
 
+test.each(["write", "write-no-resp"])(
+  "Bluetooth %s accepts exactly one bounded payload and redacts it",
+  async (action) => {
+    const name = "manage_bluetooth_peripheral";
+    const input = {
+      action,
+      peripheral: "sensor",
+      uuid: "FF01",
+      confirm_target: `${action} sensor FF01`,
+      confirm_write: true,
+    };
+    for (const bad of [{}, { data_bytes: [0], data_str: "x" }, { data_hex: "00", data_bytes: [0] }])
+      expect(await run(name, { ...input, ...bad })).toMatch(/^Error/);
+    for (const bad of [
+      { data_bytes: [] },
+      { data_bytes: [-1] },
+      { data_bytes: [256] },
+      { data_bytes: [1.5] },
+      { data_bytes: Array.from({ length: 21 }, () => 0) },
+      { data_str: "" },
+      { data_str: "آ".repeat(11) },
+      { data_str: "\uD800" },
+    ])
+      await expect(run(name, { ...input, ...bad })).rejects.toThrow();
+    expect(
+      await run(name, {
+        ...input,
+        action: "read",
+        confirm_target: "read sensor FF01",
+        data_str: "x",
+      }),
+    ).toMatch(/^Error/);
+    expect(await run(name, { ...input, data_str: "x", confirm_write: false })).toMatch(/^Error/);
+    expect(command).not.toHaveBeenCalled();
+    const { auditArguments, REDACTED } = await import("../src/observability/event");
+    const { redactSecrets } = await import("../src/utils/redact-secrets");
+    for (const [key, value, wire] of [
+      ["data_hex", "00F1", "00F1"],
+      ["data_bytes", [0, 128, 255], "0,128,255"],
+      ["data_str", "آ".repeat(10), `"${"آ".repeat(10)}"`],
+      ["data_str", 'a "$b"', '"a \\"\\$b\\""'],
+    ] as const) {
+      const args = { ...input, [key]: value };
+      command.mockResolvedValueOnce("1").mockResolvedValueOnce("");
+      expect(await run(name, args)).toContain("accepted");
+      const cmd = command.mock.calls.at(-1)![0];
+      const prefix = `/iot bluetooth connections ${action} pdev=sensor uuid=FF01 ${key.replace("_", "-")}=`;
+      expect(cmd).toBe(prefix + wire);
+      expect(redactSecrets(cmd)).toBe(`${prefix}"***"`);
+      expect(auditArguments(name, args, false)).toEqual({ ...args, [key]: REDACTED });
+      expect(auditArguments("invoke_tool", { name, arguments: args }, true)).toEqual({
+        name,
+        arguments: { ...args, [key]: REDACTED },
+      });
+    }
+  },
+);
+
 test.each(["tcp", "rtu"])(
   "Modbus %s restricts reads to known holding registers",
   async (transport) => {

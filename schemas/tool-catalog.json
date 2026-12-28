@@ -10973,6 +10973,10 @@
             "maxLength": 512,
             "description": "Comma-separated CMR labels. Plain entries use OR, +label requires a match and -label excludes it. Check automatic labels before use."
           },
+          "once": {
+            "description": "Bonding monitor-slaves only. Use one snapshot or sample for up to one second.",
+            "type": "boolean"
+          },
           "max_age_seconds": {
             "description": "LTE cell-monitor only. Maximum sample age in seconds.",
             "type": "integer",
@@ -22511,11 +22515,35 @@
           },
           "band": {
             "type": "string",
-            "minLength": 1
+            "enum": [
+              "2ghz-b",
+              "2ghz-b/g",
+              "2ghz-b/g/n",
+              "2ghz-g/n",
+              "2ghz-onlyg",
+              "2ghz-onlyn",
+              "5ghz-a",
+              "5ghz-a/n",
+              "5ghz-a/n/ac",
+              "5ghz-n/ac",
+              "5ghz-onlyac",
+              "5ghz-onlyn"
+            ]
           },
           "channel_width": {
             "type": "string",
-            "minLength": 1
+            "enum": [
+              "10mhz",
+              "20/40/80mhz-Ceee",
+              "20/40/80mhz-eCee",
+              "20/40/80mhz-eeCe",
+              "20/40/80mhz-eeeC",
+              "20/40mhz-Ce",
+              "20/40mhz-eC",
+              "20mhz",
+              "40mhz-turbo",
+              "5mhz"
+            ]
           },
           "antenna_gain": {
             "type": "integer",
@@ -22524,15 +22552,15 @@
           },
           "dfs_mode": {
             "type": "string",
-            "minLength": 1
+            "enum": ["no-radar-detect", "none", "radar-detect"]
           },
           "frequency_mode": {
             "type": "string",
-            "minLength": 1
+            "enum": ["manual-txpower", "regulatory-domain", "superchannel"]
           },
           "installation": {
             "type": "string",
-            "minLength": 1
+            "enum": ["any", "indoor", "outdoor"]
           }
         },
         "required": ["topic"]
@@ -62401,7 +62429,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Use only an authorized, preconfigured peripheral by exact name. Connect, disconnect, read one characteristic, subscribe or unsubscribe to notifications or indications, or write up to 20 bytes to a reviewed characteristic. Check the device specification first. No discovery, pairing or automated retries. Reads return a bounded value to the client only. Write without response cannot verify delivery.",
+      "description": "Use only an authorized, preconfigured peripheral by exact name. Connect, disconnect, read one characteristic, subscribe or unsubscribe to notifications or indications, or write up to 20 bytes to a reviewed characteristic. Supply exactly one of data_hex, data_str or data_bytes for writes. Check the device specification first. No discovery, pairing or automated retries. Reads return a bounded value to the client only. Write without response cannot verify delivery.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -62433,6 +62461,23 @@
           "data_hex": {
             "type": "string",
             "pattern": "^(?:[a-fA-F0-9]{2}){1,20}$"
+          },
+          "data_str": {
+            "description": "Text encoded as UTF-8, up to 20 bytes.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20
+          },
+          "data_bytes": {
+            "description": "One to twenty unsigned bytes, in transmission order.",
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            }
           },
           "confirm_write": {
             "type": "boolean"

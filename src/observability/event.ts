@@ -170,10 +170,13 @@ function auditInputFor(tool: string, args: unknown): unknown {
   if (
     (tool === "manage_bluetooth_peripheral" || tool === "decode_bluetooth_sensor_sample") &&
     args &&
-    typeof args === "object" &&
-    "data_hex" in args
-  )
-    return { ...args, data_hex: REDACTED };
+    typeof args === "object"
+  ) {
+    const input = { ...args } as Record<string, unknown>;
+    for (const key of ["data_hex", "data_str", "data_bytes"])
+      if (Object.hasOwn(input, key)) input[key] = REDACTED;
+    return input;
+  }
   if (
     (tool === "create_router_file" || tool === "manage_router_file") &&
     args &&

@@ -38,6 +38,23 @@ test("diagnostics bind the selector and sampling options to the action", async (
     );
   }
 });
+test.each([true, false])(
+  "bonding monitor-slaves sends once=%s as a bounded boolean",
+  async (once) => {
+    const name = "diagnose_routeros_item",
+      id = "*A";
+    expect(await run(name, { id, action: "/disk/smart-info", once })).toMatch(/^Error/);
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("port=ether2");
+    expect(await run(name, { id, action: "/interface/bonding/monitor-slaves", once })).toBe(
+      "port=ether2",
+    );
+    expect(command.mock.calls[1]?.[0]).toBe(
+      `/interface bonding monitor-slaves bond=*A once=${once ? "yes" : "no"} duration=1s`,
+    );
+  },
+);
+
 test("diagnostics refuse missing rows and malformed or mutating actions", async () => {
   const action = "/disk/smart-info";
   await expect(
