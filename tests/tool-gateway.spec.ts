@@ -210,6 +210,23 @@ describe("find_tools", () => {
     });
   });
 
+  test("keeps the rule scope and exact chain case in a filtered print", async () => {
+    const result = await run("find_tools", {
+      query: "/ip firewall filter print static stats chain=Guest_LAN proplist=bytes,packets",
+      limit: 1,
+    });
+    expect(JSON.parse(result.match(/invoke_tool (\{.*\})$/m)![1]!)).toEqual({
+      name: "read_routeros_table",
+      arguments: {
+        menu: "/ip/firewall/filter",
+        entry_type: "static",
+        chain: "Guest_LAN",
+        print_mode: "stats",
+        fields: ["bytes", "packets"],
+      },
+    });
+  });
+
   test("keeps server-required fields and does not infer a read from extra text", async () => {
     const ctx = createContext();
     const find = (query: string) =>

@@ -2221,3 +2221,52 @@ test("unsupported or conflicting statistics views fail before I/O", async () => 
   }
   expect(command).not.toHaveBeenCalled();
 });
+
+test("static and dynamic filters apply before counts, order and pagination", async () => {
+  const menu = "/ip/firewall/filter",
+    name = "read_routeros_table";
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce('{"total":0,"rows":[]}')
+    .mockResolvedValueOnce("0");
+  expect(await run(name, { menu, entry_type: "static", chain: "forward", count_only: true })).toBe(
+    "1",
+  );
+  expect(command.mock.calls[0]![0]).toBe(
+    '/ip firewall filter print count-only where dynamic=no and chain="forward"',
+  );
+  await run(name, {
+    menu,
+    entry_type: "dynamic",
+    order_by: "-bytes",
+    order_scope: "table",
+    print_mode: "stats",
+    chain: 'e";$x',
+  });
+  const cmd = command.mock.calls[1]![0];
+  expect(cmd).toContain(
+    String.raw`print as-value stats proplist=bytes order-by=-bytes where dynamic=yes and chain="e\";\$x"`,
+  );
+  await run(name, { menu: "/ipv6/firewall/nat", entry_type: "dynamic", count_only: true });
+  expect(command.mock.calls[2]![0]).toContain("print count-only where dynamic=yes");
+  expect(
+    bindings("/ipv6/firewall/filter/print", []).find((b) => b.tool === name)?.fields,
+  ).not.toContain("dynamic");
+});
+test("rejects unsupported print selectors and conflicting selection methods", async () => {
+  for (const args of [
+    { menu: "/ipv6/firewall/filter", entry_type: "static" },
+    { menu: "/ipv6/firewall/nat", entry_type: "all" },
+    { menu: "/ipv6/firewall/nat", chain: "dstnat" },
+    { menu: "/ip/kid-control/device", chain: "forward" },
+    { menu: "/file", entry_type: "all" },
+    { entry_type: "static", filters: [{ field: "dynamic", value: "no" }] },
+    { chain: "x", filters: [{ field: "chain", value: "x" }] },
+    { chain: "x", id: "*A", value_name: "action" },
+    { entry_type: "all", ids_only: true },
+  ])
+    expect(await run("read_routeros_table", { menu: "/ip/firewall/filter", ...args })).toContain(
+      "Error:",
+    );
+  expect(command).not.toHaveBeenCalled();
+});

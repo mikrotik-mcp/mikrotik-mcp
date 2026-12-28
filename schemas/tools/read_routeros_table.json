@@ -39,6 +39,17 @@
         "minLength": 1
       }
     },
+    "entry_type": {
+      "description": "Select configured or dynamic rules before pagination. IPv6 supports static and dynamic only in NAT. Omit for the default listing.",
+      "type": "string",
+      "enum": ["static", "dynamic", "all"]
+    },
+    "chain": {
+      "description": "Exact chain on bridge filter/NAT, IPv4 firewall tables or IPv6 filter. Omit a separate chain filter.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
     "print_mode": {
       "description": "Select a supported RouterOS print view. Use stats for interface and firewall counters, stats-detail for expanded device counters, or bytes, packets, rate or status where available. Print rows only.",
       "type": "string",

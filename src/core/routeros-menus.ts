@@ -1035,6 +1035,20 @@ export function validId(menu: string, id: string) {
   return rowId.test(id) || (menu === "/file" && fileId.test(id));
 }
 
+// IPv6 NAT has static/dynamic but no all or chain. The IPv6 filter supports chain only.
+const ruleSelectors = ["static", "dynamic", "all", "chain"];
+export const printSelectors: Readonly<Record<string, readonly string[]>> = {
+  "/interface/bridge/filter": ruleSelectors,
+  "/interface/bridge/nat": ruleSelectors,
+  "/ip/firewall/filter": ruleSelectors,
+  "/ip/firewall/mangle": ruleSelectors,
+  "/ip/firewall/nat": ruleSelectors,
+  "/ip/firewall/raw": ruleSelectors,
+  "/ip/kid-control/device": ["static", "dynamic", "all"],
+  "/ipv6/firewall/filter": ["chain"],
+  "/ipv6/firewall/nat": ["static", "dynamic"],
+};
+
 export const printModes = ["stats", "stats-detail", "bytes", "packets", "rate", "status"] as const;
 export const menuPrintModes: Readonly<Record<string, readonly (typeof printModes)[number][]>> = {
   "/caps-man/registration-table": ["stats"],

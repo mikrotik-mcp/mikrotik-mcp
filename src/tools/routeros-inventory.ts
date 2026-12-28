@@ -15,6 +15,7 @@ import {
   valueSourceMenus,
   tableQueryFields,
   menuPrintModes,
+  printSelectors,
   printModes,
   filterById,
   rowId,
@@ -118,6 +119,20 @@ const inventoryInput = {
       "Use find to return one page of stable row IDs and total count without reading row contents.",
     ),
   fields: selection,
+  entry_type: z
+    .enum(["static", "dynamic", "all"])
+    .optional()
+    .describe(
+      "Select configured or dynamic rules before pagination. IPv6 supports static and dynamic only in NAT. Omit for the default listing.",
+    ),
+  chain: z
+    .string()
+    .min(1)
+    .max(255)
+    .optional()
+    .describe(
+      "Exact chain on bridge filter/NAT, IPv4 firewall tables or IPv6 filter. Omit a separate chain filter.",
+    ),
   print_mode: z
     .enum(printModes)
     .optional()
@@ -292,6 +307,15 @@ export const inventoryTools: ToolModule = [
           a.group_by)
       )
         return "Error: Choose a print mode supported by this menu and omit get, config, count and ID-only options.";
+      const selectors = printSelectors[a.menu];
+      if (
+        (a.entry_type &&
+          (!selectors?.includes(a.entry_type) || a.filters?.some((f) => f.field === "dynamic"))) ||
+        (a.chain &&
+          (!selectors?.includes("chain") || a.filters?.some((f) => f.field === "chain"))) ||
+        ((a.entry_type || a.chain) && (a.value_name || (a.ids_only && !a.group_by)))
+      )
+        return "Error: Use supported entry_type and chain selectors only with print. Omit duplicate filters.";
       const previous = legacyFields[a.menu];
       const version = previous ? await routerOSVersion(ctx.device) : null;
       const older = version && (version.major < 7 || (version.major === 7 && version.minor < 26));
@@ -327,6 +351,8 @@ export const inventoryTools: ToolModule = [
         !a.order_by &&
         !a.config &&
         !a.print_mode &&
+        !a.entry_type &&
+        !a.chain &&
         !from &&
         !Object.hasOwn(inventoryFields, a.menu)
       )
@@ -346,6 +372,10 @@ export const inventoryTools: ToolModule = [
         return "Error: Select only public fields of this menu and sort by a selected field.";
       const fields = selected.join(",");
       const conditions = (a.filters ?? []).map(({ field, value }) => `${field}=${quoted(value)}`);
+      // Resolve the scope before paging so counts, IDs, sorting and rows agree.
+      if (a.entry_type && a.entry_type !== "all")
+        conditions.push(a.entry_type === "dynamic" ? "dynamic=yes" : "dynamic=no");
+      if (a.chain) conditions.push(`chain=${quoted(a.chain)}`);
       if (a.id) conditions.push(`.id=${a.id}`);
       const requested = from ? `{${from.map((id) => quoted(id)).join(";")}}` : undefined;
       if (requested) conditions.push(`.id in ${requested}`);

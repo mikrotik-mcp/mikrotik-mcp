@@ -38,6 +38,7 @@ import {
   inventoryFields,
   tableQueryFields,
   menuPrintModes,
+  printSelectors,
   filterById,
   valueSourceMenus,
   validId,
@@ -805,6 +806,20 @@ export function printSelection(query: string) {
     else if (table && token === "count-only") args.count_only = true;
     else if (table && !args.print_mode && menuPrintModes[menu]?.some((mode) => mode === token))
       args.print_mode = token;
+    else if (
+      table &&
+      !args.entry_type &&
+      ["static", "dynamic", "all"].includes(token) &&
+      printSelectors[menu]?.includes(token)
+    )
+      args.entry_type = token;
+    else if (
+      table &&
+      !args.chain &&
+      printSelectors[menu]?.includes("chain") &&
+      /^chain=[A-Za-z0-9._-]{1,255}$/.test(token)
+    )
+      args.chain = token.slice(6);
     else if (table && token === "show-ids") args.ids_only = true;
     else if (table && token.startsWith("group-by=") && !args.group_by) {
       const group = token.slice(9);
@@ -834,7 +849,7 @@ export function printSelection(query: string) {
   if (Object.keys(args).length === 1) return;
   // Prefer existing hardware and firewall summaries unless the query selects a projection.
   if (
-    args.print_mode &&
+    typeof args.print_mode === "string" &&
     Object.keys(args).length === 2 &&
     (tableRoutes.has(`${menu.slice(1).replaceAll("/", " ")} print ${args.print_mode}`) ||
       menu === "/interface" ||
