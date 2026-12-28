@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "configure_builtin_trust_store",
+  "type": "object",
+  "properties": {
+    "builtin_trust_store": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": ["default", "untrusted"]
+        },
+        {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "all"
+            },
+            {
+              "type": "string",
+              "enum": [
+                "ipsec",
+                "wpa-eap",
+                "capsman",
+                "fetch",
+                "sstp",
+                "ovpn",
+                "mqtt",
+                "email",
+                "netwatch",
+                "radius",
+                "container",
+                "userman",
+                "lora",
+                "wiliot",
+                "openflow",
+                "tr069",
+                "dot1x",
+                "dns",
+                "www",
+                "api",
+                "reverse-proxy",
+                "logging"
+              ]
+            },
+            {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "ipsec",
+                  "wpa-eap",
+                  "capsman",
+                  "fetch",
+                  "sstp",
+                  "ovpn",
+                  "mqtt",
+                  "email",
+                  "netwatch",
+                  "radius",
+                  "container",
+                  "userman",
+                  "lora",
+                  "wiliot",
+                  "openflow",
+                  "tr069",
+                  "dot1x",
+                  "dns",
+                  "www",
+                  "api",
+                  "reverse-proxy",
+                  "logging"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "One service or a nonempty array of unique services. Use default for RouterOS defaults, all for every service, or untrusted to require separately imported authorities."
+    },
+    "confirm_target": {
+      "description": "Repeat the exact confirmation from the preview after reviewing the trust change.",
+      "type": "string"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+    }
+  },
+  "required": ["builtin_trust_store", "reason"]
+}

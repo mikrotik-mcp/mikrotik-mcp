@@ -1736,6 +1736,7 @@
       "tools": [
         "list_certificates",
         "get_certificate_settings",
+        "configure_builtin_trust_store",
         "list_builtin_certificates",
         "get_certificate",
         "create_certificate",
@@ -10628,6 +10629,14 @@
         "visibility": ["model", "app"],
         "automatic": true
       }
+    },
+    {
+      "name": "configure_builtin_trust_store",
+      "module": "certificate",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
     },
     {
       "name": "list_builtin_certificates",

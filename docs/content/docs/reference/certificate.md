@@ -7,6 +7,7 @@ description: "X.509 certificate management (`/certificate`)."
 
 - [List Certificates](#list_certificates)
 - [Get Certificate Trust Settings](#get_certificate_settings)
+- [Configure Built-in Certificate Authorities](#configure_builtin_trust_store)
 - [List Built-in CA Certificates](#list_builtin_certificates)
 - [Get Certificate Details](#get_certificate)
 - [Create Certificate Template](#create_certificate)
@@ -34,6 +35,18 @@ Lists certificates from the device certificate store (`/certificate`). Use to br
 Read global built-in trust store defaults and CRL settings (/certificate settings print).
 
 No tool-specific parameters.
+
+## configure_builtin_trust_store
+
+**Configure Built-in Certificate Authorities** · Risk: **dangerous**
+
+Select which RouterOS services trust the built-in authorities (/certificate settings set builtin-trust-store). This replaces the whole list and can interrupt TLS connections. Review the current scope, current-defaults (shown in default mode) and proposed scope before repeating with confirm_target. Use get_certificate_settings for read-only defaults. Use configure_routeros_settings for CRL settings.
+
+| Parameter             | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| --------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `builtin_trust_store` | Yes      | One service or a nonempty array of unique services. Use default for RouterOS defaults, all for every service, or untrusted to require separately imported authorities. `{"anyOf":[{"type":"string","enum":["default","untrusted"]},{"anyOf":[{"type":"string","const":"all"},{"type":"string","enum":["ipsec","wpa-eap","capsman","fetch","sstp","ovpn","mqtt","email","netwatch","radius","container","userman","lora","wiliot","openflow","tr069","dot1x","dns","www","api","reverse-proxy","logging"]},{"minItems":1,"type":"array","items":{"type":"string","enum":["ipsec","wpa-eap","capsman","fetch","sstp","ovpn","mqtt","email","netwatch","radius","container","userman","lora","wiliot","openflow","tr069","dot1x","dns","www","api","reverse-proxy","logging"]}}]}]}` |
+| `confirm_target`      | No       | Repeat the exact confirmation from the preview after reviewing the trust change. `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `reason`              | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 ## list_builtin_certificates
 

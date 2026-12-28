@@ -49,6 +49,16 @@ const trustStore = z
 function storeList(value: z.infer<typeof trustStore>) {
   return Array.isArray(value) ? value.join(",") : value;
 }
+const builtinTrust = z.union([z.enum(["default", "untrusted"]), trustStore.unwrap()]);
+const readSettings = (ctx: ToolContext) =>
+  executeMikrotikCommand(new Cmd("/certificate settings print as-value").jsonResult(true), ctx);
+function trustScope(value: unknown) {
+  const parsed = builtinTrust.safeParse(
+    typeof value === "string" && value.includes(",") ? value.split(",") : value,
+  );
+  if (!parsed.success) return;
+  return Array.isArray(parsed.data) ? parsed.data.sort().join(",") : parsed.data;
+}
 const acmeDomain = z
   .string()
   .max(253)
@@ -295,12 +305,7 @@ export const certificateTools: ToolModule = [
       const unavailable =
         "Error: Certificate settings are unsupported or unavailable on this device.";
       try {
-        const settings = JSON.parse(
-          await executeMikrotikCommand(
-            new Cmd("/certificate settings print as-value").jsonResult(true),
-            ctx,
-          ),
-        );
+        const settings = JSON.parse(await readSettings(ctx));
         const result = JSON.stringify(settings, [
           "builtin-trust-store",
           "current-defaults",
@@ -316,6 +321,60 @@ export const certificateTools: ToolModule = [
           : unavailable;
       } catch {
         return unavailable;
+      }
+    },
+  }),
+  defineTool({
+    name: "configure_builtin_trust_store",
+    title: "Configure Built-in Certificate Authorities",
+    annotations: DANGEROUS,
+    description:
+      "Select which RouterOS services trust the built-in authorities (/certificate settings set builtin-trust-store). This replaces the whole list and can interrupt TLS connections. Review the current scope, current-defaults (shown in default mode) and proposed scope before repeating with confirm_target. Use get_certificate_settings for read-only defaults. Use configure_routeros_settings for CRL settings.",
+    inputSchema: {
+      builtin_trust_store: builtinTrust.describe(
+        "One service or a nonempty array of unique services. Use default for RouterOS defaults, all for every service, or untrusted to require separately imported authorities.",
+      ),
+      confirm_target: z
+        .string()
+        .optional()
+        .describe(
+          "Repeat the exact confirmation from the preview after reviewing the trust change.",
+        ),
+    },
+    async handler(a, ctx) {
+      const proposed = trustScope(a.builtin_trust_store);
+      if (!proposed) return "Error: Invalid service selection.";
+      const settings = await readSettings(ctx)
+        .then((raw) => JSON.parse(raw))
+        .catch(() => undefined);
+      const current = trustScope(settings?.["builtin-trust-store"]);
+      const defaults = trustScope(settings?.["current-defaults"]);
+      // RouterOS omits current-defaults for explicit scopes on 7.25.3.
+      if (
+        !current ||
+        (!defaults && (current === "default" || settings["current-defaults"] !== undefined))
+      )
+        return "Error: Cannot verify built-in trust settings on this router.";
+      const confirm_target = JSON.stringify([ctx.device ?? "default", current, defaults, proposed]);
+      if (a.confirm_target === undefined)
+        return JSON.stringify({ current, defaults, proposed, confirm_target });
+      if (a.confirm_target !== confirm_target)
+        return "Error: Device or trust settings changed. Preview again.";
+      if (current === proposed) return "Built-in trust scope already matches.";
+      const unknown =
+        "Error: Trust change unconfirmed. Read get_certificate_settings before retrying.";
+      try {
+        const cmd = new Cmd("/certificate settings set").set("builtin-trust-store", proposed);
+        if ((await executeMikrotikCommand(cmd.build(), ctx)).trim()) return unknown;
+        const after = JSON.parse(await readSettings(ctx));
+        if (trustScope(after["builtin-trust-store"]) !== proposed) return unknown;
+        if (proposed === "default") {
+          const active = trustScope(after["current-defaults"]);
+          if (!active || (defaults && active !== defaults)) return unknown;
+        }
+        return `Built-in trust scope verified: ${proposed}`;
+      } catch {
+        return unknown;
       }
     },
   }),

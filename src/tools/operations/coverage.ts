@@ -224,7 +224,12 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
       path,
       source: "dedicated",
       tool: alternate.tool,
-      fields: op === "set" ? ["numbers", ...alternate.fields] : ["number", "value-name"],
+      fields:
+        op === "set"
+          ? Object.hasOwn(globalSetFields, menu)
+            ? alternate.fields
+            : ["numbers", ...alternate.fields]
+          : ["number", "value-name"],
     });
   if (path === "/ip/dns/adlist/set")
     result.push({

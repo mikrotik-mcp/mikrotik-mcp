@@ -1598,6 +1598,32 @@ test.each(["cmd", "devices", "entrypoint", "env", "healthcheck-cmd", "shell"])(
   },
 );
 
+test("certificate trust uses a separate singleton tool and current-defaults stays read-only", async () => {
+  const menu = "/certificate/settings",
+    tool = "configure_builtin_trust_store";
+  const describe = (field?: string) =>
+    run("describe_routeros_fields", { menu, operation: "set", field });
+  expect(cliToolForQuery("/certificate settings set builtin-trust-store=dns")).toBe(tool);
+  expect(cliToolForQuery("/certificate settings set crl-store=ram")).toBe(
+    "configure_routeros_settings",
+  );
+  expect(bindings(`${menu}/set`, []).find((b) => b.tool === tool)?.fields).toEqual([
+    "builtin-trust-store",
+  ]);
+  expect(JSON.parse(z.string().parse(await describe())).alternative.tool).toBe(tool);
+  const detail = JSON.parse(z.string().parse(await describe("builtin-trust-store")));
+  expect(detail.edit.tool).toBe(tool);
+  expect(detail.fields[0].input_key).toBe("builtin_trust_store");
+  expect(await describe("current-defaults")).toMatch(/^Error:/);
+  expect(
+    await run("configure_routeros_settings", {
+      menu,
+      confirm_menu: menu,
+      properties: { "builtin-trust-store": "all" },
+    }),
+  ).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+});
 test("dedicated set discovery agrees with audited selectors and tool schemas", async () => {
   for (const [menu, spec] of Object.entries(dedicatedEditFields)) {
     const path = `${menu}/set`;

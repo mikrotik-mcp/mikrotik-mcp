@@ -1802,7 +1802,7 @@ export const routerConfigTools: ToolModule = [
     title: "Configure a RouterOS singleton",
     annotations: DANGEROUS,
     description:
-      "Change supported global settings, e.g. /user/settings, DHCP server defaults, SNMP, IPv6 ND, Wi-Fi CAP or bridge settings. For CLI edit, put the value-name and replacement in properties. Use unset to clear listed overrides. First supply only menu to see the allowed properties without device I/O. Confirm the exact menu after operator review. For /app/settings, review trust and per-app update overrides. With auto-update off, use comma-separated HTTPS app-store-urls and registry-mirrors in source:destination form. A wildcard source applies to every registry. An empty string clears the list. Use seconds with s for fan and boot delays. Fan switch supports auto or on. On supported boards cpu-overtemp-check accepts true only, cpu-overtemp-threshold accepts 0..105 and cpu-overtemp-startup-delay accepts 30s..5m. Check fan-on-threshold against the board specifications. Review Modbus access rules first and set disable-security-rules=false when enabling it. Modbus timeout is in milliseconds. Boot, cooling and service changes can interrupt access. Never put credentials in properties. Use secret alone for a fixed DHCP RADIUS password or a disabled local update mirror. Verify the trusted server before changing its password.",
+      "Change supported global settings, e.g. /user/settings, DHCP server defaults, SNMP, IPv6 ND, Wi-Fi CAP or bridge settings. For CLI edit, put the value-name and replacement in properties. Use unset to clear listed overrides. First supply only menu to see the allowed properties without device I/O. Confirm the exact menu after operator review. For /app/settings, review trust and per-app update overrides. With auto-update off, use comma-separated HTTPS app-store-urls and registry-mirrors in source:destination form. A wildcard source applies to every registry. An empty string clears the list. Use seconds with s for fan and boot delays. Fan switch supports auto or on. On supported boards cpu-overtemp-check accepts true only, cpu-overtemp-threshold accepts 0..105 and cpu-overtemp-startup-delay accepts 30s..5m. Check fan-on-threshold against the board specifications. Review Modbus access rules first and set disable-security-rules=false when enabling it. Modbus timeout is in milliseconds. Boot, cooling and service changes can interrupt access. For built-in certificate authorities use configure_builtin_trust_store. Never put credentials in properties. Use secret alone for a fixed DHCP RADIUS password or a disabled local update mirror. Verify the trusted server before changing its password.",
     inputSchema: settingsInput,
     async handler(input, ctx) {
       const { menu, properties, unset, confirm_menu, secret } = z
@@ -3313,6 +3313,7 @@ export const routerConfigTools: ToolModule = [
       }
       return JSON.stringify({
         path,
+        alternative: !setter ? alternate : undefined,
         reset:
           a.operation === "reset"
             ? {

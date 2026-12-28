@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.21.2",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1493,
+  "toolCount": 1494,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -11639,7 +11639,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Change supported global settings, e.g. /user/settings, DHCP server defaults, SNMP, IPv6 ND, Wi-Fi CAP or bridge settings. For CLI edit, put the value-name and replacement in properties. Use unset to clear listed overrides. First supply only menu to see the allowed properties without device I/O. Confirm the exact menu after operator review. For /app/settings, review trust and per-app update overrides. With auto-update off, use comma-separated HTTPS app-store-urls and registry-mirrors in source:destination form. A wildcard source applies to every registry. An empty string clears the list. Use seconds with s for fan and boot delays. Fan switch supports auto or on. On supported boards cpu-overtemp-check accepts true only, cpu-overtemp-threshold accepts 0..105 and cpu-overtemp-startup-delay accepts 30s..5m. Check fan-on-threshold against the board specifications. Review Modbus access rules first and set disable-security-rules=false when enabling it. Modbus timeout is in milliseconds. Boot, cooling and service changes can interrupt access. Never put credentials in properties. Use secret alone for a fixed DHCP RADIUS password or a disabled local update mirror. Verify the trusted server before changing its password.",
+      "description": "Change supported global settings, e.g. /user/settings, DHCP server defaults, SNMP, IPv6 ND, Wi-Fi CAP or bridge settings. For CLI edit, put the value-name and replacement in properties. Use unset to clear listed overrides. First supply only menu to see the allowed properties without device I/O. Confirm the exact menu after operator review. For /app/settings, review trust and per-app update overrides. With auto-update off, use comma-separated HTTPS app-store-urls and registry-mirrors in source:destination form. A wildcard source applies to every registry. An empty string clears the list. Use seconds with s for fan and boot delays. Fan switch supports auto or on. On supported boards cpu-overtemp-check accepts true only, cpu-overtemp-threshold accepts 0..105 and cpu-overtemp-startup-delay accepts 30s..5m. Check fan-on-threshold against the board specifications. Review Modbus access rules first and set disable-security-rules=false when enabling it. Modbus timeout is in milliseconds. Boot, cooling and service changes can interrupt access. For built-in certificate authorities use configure_builtin_trust_store. Never put credentials in properties. Use secret alone for a fixed DHCP RADIUS password or a disabled local update mirror. Verify the trusted server before changing its password.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -47834,6 +47834,106 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {}
+      }
+    },
+    {
+      "name": "configure_builtin_trust_store",
+      "title": "Configure Built-in Certificate Authorities",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Select which RouterOS services trust the built-in authorities (/certificate settings set builtin-trust-store). This replaces the whole list and can interrupt TLS connections. Review the current scope, current-defaults (shown in default mode) and proposed scope before repeating with confirm_target. Use get_certificate_settings for read-only defaults. Use configure_routeros_settings for CRL settings.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "builtin_trust_store": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["default", "untrusted"]
+              },
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "all"
+                  },
+                  {
+                    "type": "string",
+                    "enum": [
+                      "ipsec",
+                      "wpa-eap",
+                      "capsman",
+                      "fetch",
+                      "sstp",
+                      "ovpn",
+                      "mqtt",
+                      "email",
+                      "netwatch",
+                      "radius",
+                      "container",
+                      "userman",
+                      "lora",
+                      "wiliot",
+                      "openflow",
+                      "tr069",
+                      "dot1x",
+                      "dns",
+                      "www",
+                      "api",
+                      "reverse-proxy",
+                      "logging"
+                    ]
+                  },
+                  {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ipsec",
+                        "wpa-eap",
+                        "capsman",
+                        "fetch",
+                        "sstp",
+                        "ovpn",
+                        "mqtt",
+                        "email",
+                        "netwatch",
+                        "radius",
+                        "container",
+                        "userman",
+                        "lora",
+                        "wiliot",
+                        "openflow",
+                        "tr069",
+                        "dot1x",
+                        "dns",
+                        "www",
+                        "api",
+                        "reverse-proxy",
+                        "logging"
+                      ]
+                    }
+                  }
+                ]
+              }
+            ],
+            "description": "One service or a nonempty array of unique services. Use default for RouterOS defaults, all for every service, or untrusted to require separately imported authorities."
+          },
+          "confirm_target": {
+            "description": "Repeat the exact confirmation from the preview after reviewing the trust change.",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+          }
+        },
+        "required": ["builtin_trust_store", "reason"]
       }
     },
     {

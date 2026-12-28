@@ -1,6 +1,6 @@
 {
   "version": "7.21.2",
-  "toolCount": 1493,
+  "toolCount": 1494,
   "moduleCount": 197,
   "dashboardCount": 61,
   "modules": [
@@ -1290,6 +1290,7 @@
       "tools": [
         "list_certificates",
         "get_certificate_settings",
+        "configure_builtin_trust_store",
         "list_builtin_certificates",
         "get_certificate",
         "create_certificate",

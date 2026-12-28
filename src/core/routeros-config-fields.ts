@@ -2471,6 +2471,12 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
 // Some CLI setters split access changes from ordinary row edits.
 export function alternateEditor(menu: string, operation: string) {
   if (operation !== "set" && operation !== "edit") return;
+  if (operation === "set" && menu === "/certificate/settings")
+    return {
+      tool: "configure_builtin_trust_store",
+      selector: undefined,
+      fields: ["builtin-trust-store"],
+    };
   if (operation === "set" && menu === "/mpls/ldp")
     return { tool: "set_mpls_ldp_key", selector: "id", fields: ["tcp-md5-key"] };
   if (

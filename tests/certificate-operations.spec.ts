@@ -17,6 +17,76 @@ function publicRows(value: unknown) {
   return JSON.parse(value);
 }
 
+const trustTool = "configure_builtin_trust_store";
+const settings = (current: string, defaults = ["fetch", "dns"]) =>
+  JSON.stringify({ "builtin-trust-store": current, "current-defaults": defaults });
+test("explicit scopes omit defaults until returning to default mode on CHR", async () => {
+  const explicit = JSON.stringify({ "builtin-trust-store": "dns,www" });
+  const input = { builtin_trust_store: "default" };
+  command.mockResolvedValueOnce(explicit);
+  const { confirm_target } = publicRows(await run(trustTool, input));
+  for (const ok of [false, true]) {
+    command
+      .mockResolvedValueOnce(explicit)
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(
+        ok ? settings("default") : JSON.stringify({ "builtin-trust-store": "default" }),
+      );
+    expect(await run(trustTool, { ...input, confirm_target })).toContain(
+      ok ? "verified" : "unconfirmed",
+    );
+  }
+});
+
+test("built-in trust changes bind the device, current defaults and complete service list", async () => {
+  const input = { builtin_trust_store: ["www", "dns"] };
+  for (const value of [[], ["dns", "dns"], ["all", "dns"], "other", "dns;other"])
+    await expect(run(trustTool, { builtin_trust_store: value })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce(settings("default"));
+  const preview = publicRows(await run(trustTool, input));
+  expect(preview).toMatchObject({ current: "default", defaults: "dns,fetch", proposed: "dns,www" });
+  const submit = (extra = {}) =>
+    run(trustTool, { ...input, confirm_target: preview.confirm_target, ...extra });
+  command
+    .mockResolvedValueOnce(settings("fetch"))
+    .mockResolvedValueOnce(settings("default", ["fetch"]))
+    .mockResolvedValueOnce(settings("default"));
+  expect(await submit()).toContain("Preview again");
+  expect(await submit()).toContain("Preview again");
+  expect(await submit({ builtin_trust_store: "all" })).toContain("Preview again");
+  expect(command.mock.calls.every(([c]) => c.includes("settings print"))).toBe(true);
+  command
+    .mockClear()
+    .mockResolvedValueOnce(settings("default", ["dns", "fetch"]))
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce(settings("www,dns"));
+  expect(await submit()).toContain("verified");
+  expect(command.mock.calls[1]?.[0]).toBe("/certificate settings set builtin-trust-store=dns,www");
+  expect(command).toHaveBeenCalledTimes(3);
+});
+test.each(["default", "all", "untrusted", "fetch"])(
+  "built-in scope %s fails closed on unsupported or unconfirmed writes",
+  async (value) => {
+    const input = { builtin_trust_store: value };
+    command.mockResolvedValueOnce("{}");
+    expect(await run(trustTool, input)).toContain("Cannot verify");
+    command.mockResolvedValueOnce(settings("dns"));
+    const { confirm_target } = publicRows(await run(trustTool, input));
+    for (const failure of ["timeout", "mismatch", "ok"]) {
+      command.mockClear().mockResolvedValueOnce(settings("dns"));
+      if (failure === "timeout") command.mockRejectedValueOnce(new Error("timeout"));
+      else
+        command
+          .mockResolvedValueOnce("")
+          .mockResolvedValueOnce(settings(failure === "ok" ? value : "www"));
+      expect(await run(trustTool, { ...input, confirm_target })).toContain(
+        failure === "ok" ? "verified" : "unconfirmed",
+      );
+      expect(command.mock.calls.filter(([c]) => c.includes("settings set"))).toHaveLength(1);
+    }
+  },
+);
 test("exports a public PEM only and checks the destination", async () => {
   for (const value of ["1", "0", "certificates-exported: 1", "1"])
     command.mockResolvedValueOnce(value);
