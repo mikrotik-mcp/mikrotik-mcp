@@ -197,6 +197,12 @@ test("menu-only discovery remains valid but changes require the matching target 
   const base = { device: "lab", tool: "edit_routeros_item" };
   const input = { menu, reason: "Change a lab forwarder" };
   expect((await review({ ...base, args: input })).confirmation).toBeTruthy();
+  const clear = { ...input, menu: "/ip/firewall/filter", id: "*2", unset: ["dscp"] };
+  expect((await review({ ...base, args: clear })).status).toBe(400);
+  expect(
+    (await review({ ...base, args: { ...clear, confirm_target: `${clear.menu} *2` } }))
+      .confirmation,
+  ).toBeTruthy();
   const edit = { ...input, id: "*2", properties: { name: "lab" } };
   for (const confirm_target of [undefined, menu, `${menu} *1`])
     expect((await review({ ...base, args: { ...edit, confirm_target } })).status).toBe(400);

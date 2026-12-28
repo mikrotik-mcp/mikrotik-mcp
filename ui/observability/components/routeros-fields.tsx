@@ -18,7 +18,7 @@ export interface Parameter {
 export interface FormSchema {
   properties: Record<string, Parameter>;
   required?: string[];
-  menuFields?: Record<string, { values?: string; switches?: string }>;
+  menuFields?: Record<string, { values?: string; switches?: string; unset?: string }>;
 }
 export type Values = Record<string, unknown>;
 
@@ -219,6 +219,7 @@ export function RouterosFields({
           if (value === undefined) delete next[name];
           if (name === "menu") {
             delete next.properties;
+            delete next.unset;
             delete next.id;
             delete next.confirm_target;
             delete next.confirm_menu;
@@ -226,7 +227,24 @@ export function RouterosFields({
           onChange(next);
         };
         const spec = typeof values.menu === "string" ? schema.menuFields?.[values.menu] : undefined;
+        if (name === "unset" && schema.menuFields) {
+          return spec?.unset ? (
+            <Field key={name} label="Clear fields" help={field.description}>
+              <MultiSelect
+                label="Clear fields"
+                placeholder="Choose fields to reset"
+                value={(values.unset ?? []) as string[]}
+                options={spec.unset
+                  .split(" ")
+                  .sort()
+                  .map((value) => ({ value, label: value }))}
+                onChange={(next) => update(next.length ? next : undefined)}
+              />
+            </Field>
+          ) : null;
+        }
         if (name === "properties" && schema.menuFields) {
+          if (!spec?.values && !spec?.switches) return null;
           return spec ? (
             <Field key={name} label="Properties" help={field.description}>
               <Properties

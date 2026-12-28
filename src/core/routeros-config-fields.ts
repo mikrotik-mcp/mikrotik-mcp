@@ -1342,8 +1342,8 @@ export const rowSetFields: FieldMap = {
   },
 };
 
-// These tables have dedicated setters or no set verb. Allow only the native comment operation.
-const commentOnlyMenus = [
+// These tables have dedicated setters or no set verb. Keep their general setters separate.
+const nativeCommentMenus = [
   "/container",
   "/container/envs",
   "/container/mounts",
@@ -1432,10 +1432,88 @@ const commentOnlyMenus = [
   "/zerotier/interface",
 ] as const;
 
-export const rowEditFields: FieldMap = {
-  ...Object.fromEntries(commentOnlyMenus.map((menu) => [menu, { values: "comment" }])),
-  ...rowSetFields,
+// Require a writable set field and an unset value-name. Exclude runtime flags, secrets and scripts.
+const firewallUnset =
+  "content dscp dst-address dst-address-list dst-address-type dst-limit dst-port icmp-options in-bridge-port in-bridge-port-list in-interface in-interface-list ingress-priority ipsec-policy limit nth out-bridge-port out-bridge-port-list out-interface out-interface-list packet-mark packet-size per-connection-classifier port priority protocol random src-address src-address-list src-address-type src-mac-address src-port tcp-mss time tos";
+const firewallStateUnset =
+  "connection-bytes connection-limit connection-mark connection-rate connection-type routing-mark";
+const firewallIpUnset = "fragment hotspot ipv4-options psd ttl";
+const bridgeUnset =
+  "802.3-sap 802.3-type arp-dst-address arp-dst-mac-address arp-gratuitous arp-hardware-type arp-opcode arp-packet-type arp-src-address arp-src-mac-address dst-address dst-address6 dst-mac-address dst-port in-bridge in-bridge-list in-interface in-interface-list ingress-priority ip-protocol limit mac-protocol out-bridge out-bridge-list out-interface out-interface-list packet-mark packet-type src-address src-address6 src-mac-address src-port stp-flags stp-forward-delay stp-hello-time stp-max-age stp-msg-age stp-port stp-root-address stp-root-cost stp-root-priority stp-sender-address stp-sender-priority stp-type tls-host vlan-encap vlan-id vlan-priority";
+const routeUnset =
+  "blackhole check-gateway distance gateway pref-src scope target-scope vrf-interface";
+
+export const dedicatedUnset: Readonly<Record<string, string>> = {
+  "/container":
+    "dns healthcheck-interval healthcheck-retries healthcheck-start-interval healthcheck-start-period healthcheck-timeout layer-dir stop-signal workdir",
+  "/disk": "mount-point-template",
+  "/interface/bonding": "esi forced-mac-address lacp-system-id",
+  "/interface/bridge":
+    "dhcp-agent-circuit-id dhcp-agent-remote-id dhcpv6-agent-circuit-id dhcpv6-agent-remote-id",
+  "/interface/bridge/filter": bridgeUnset,
+  "/interface/bridge/nat": bridgeUnset,
+  "/interface/dot1x/server":
+    "guest-vlan-id reauth-period reauth-timeout reject-vlan-id server-fail-vlan-id",
+  "/interface/eoip": "keepalive",
+  "/interface/ethernet/switch": "cpu-flow-control",
+  "/interface/ethernet/switch/port": "egress-rate ingress-rate",
+  "/interface/ethernet/switch/port-isolation": "forwarding-override",
+  "/interface/ethernet/switch/rule":
+    "dscp dst-address dst-address6 dst-mac-address dst-port flow-label mac-protocol new-dst-ports new-vlan-id new-vlan-priority ports protocol rate src-address src-address6 src-mac-address src-port traffic-class vlan-header vlan-id vlan-priority",
+  "/interface/gre": "keepalive",
+  "/interface/ipip": "keepalive",
+  "/interface/lte": "network-mode",
+  "/interface/pppoe-client": "host-uniq",
+  "/interface/vlan": "forced-mac-address",
+  "/interface/vxlan": "bridge group interface local-address",
+  "/interface/wifi":
+    "aaa aaa.called-format aaa.calling-format aaa.interim-update aaa.mac-caching aaa.nas-identifier aaa.username-format arp channel channel.afc channel.band channel.deprioritize-unii-3-4 channel.frequency channel.preamble-puncturing channel.reselect-interval channel.reselect-time channel.secondary-frequency channel.skip-dfs-channels channel.width configuration configuration.antenna-gain configuration.beacon-interval configuration.chains configuration.country configuration.distance configuration.dtim-period configuration.hide-ssid configuration.hw-protection-mode configuration.installation configuration.max-clients configuration.mode configuration.multicast-enhance configuration.qos-classifier configuration.ssid configuration.station-roaming configuration.tx-chains configuration.tx-power datapath datapath.batman-adv datapath.bridge datapath.bridge-cost datapath.bridge-horizon datapath.client-isolation datapath.interface-list datapath.openflow-switch datapath.traffic-processing datapath.vlan-id disable-running-check interworking interworking.3gpp-info interworking.3gpp-info-raw interworking.authentication-types interworking.connection-capabilities interworking.domain-names interworking.esr interworking.hessid interworking.hotspot20 interworking.hotspot20-dgaf interworking.internet interworking.ipv4-availability interworking.ipv6-availability interworking.network-type interworking.operational-classes interworking.operator-names interworking.realms interworking.realms-raw interworking.roaming-ois interworking.uesa interworking.venue interworking.venue-names interworking.wan-at-capacity interworking.wan-downlink interworking.wan-downlink-load interworking.wan-measurement-duration interworking.wan-status interworking.wan-symmetric interworking.wan-uplink interworking.wan-uplink-load l2mtu master-interface mld-interface mld-name mtu radio-mac security security.authentication-types security.beacon-protection security.connect-group security.connect-priority security.dh-groups security.disable-pmkid security.eap-accounting security.eap-anonymous-identity security.eap-certificate-mode security.eap-methods security.eap-tls-certificate security.eap-username security.encryption security.ft security.ft-mobility-domain security.ft-nas-identifier security.ft-over-ds security.ft-preserve-vlanid security.ft-r0-key-lifetime security.ft-reassociation-deadline security.group-encryption security.group-key-update security.management-encryption security.management-protection security.owe-transition-interface security.sae-anti-clogging-threshold security.sae-max-failure-rate security.sae-pwe security.wps steering steering.2g-probe-delay steering.neighbor-group steering.rrm steering.transition-request-count steering.transition-request-period steering.transition-threshold steering.transition-threshold-time steering.transition-time steering.wnm",
+  "/interface/wireguard/peers":
+    "client-address client-allowed-address client-dns client-listen-port",
+  "/ip/dhcp-client": "dhcp-options",
+  "/ip/dhcp-relay": "relay-info-remote-id",
+  "/ip/dhcp-server/lease": "allow-dual-stack-queue insert-queue-before parent-queue queue-type",
+  "/ip/firewall/filter": `${firewallUnset} ${firewallStateUnset} ${firewallIpUnset} connection-nat-state connection-state layer7-protocol p2p realm tcp-flags tls-host`,
+  "/ip/firewall/mangle": `${firewallUnset} ${firewallStateUnset} ${firewallIpUnset} connection-nat-state connection-state layer7-protocol p2p realm tcp-flags tls-host`,
+  "/ip/firewall/nat": `${firewallUnset} ${firewallStateUnset} ${firewallIpUnset} layer7-protocol realm to-addresses to-ports`,
+  "/ip/firewall/raw": `${firewallUnset} ${firewallIpUnset} tcp-flags tls-host`,
+  "/ip/route": routeUnset,
+  "/ipv6/firewall/filter": `${firewallUnset} ${firewallStateUnset} connection-nat-state connection-state headers hop-limit tcp-flags tls-host`,
+  "/ipv6/firewall/mangle": `${firewallUnset} ${firewallStateUnset} connection-nat-state connection-state headers hop-limit tcp-flags tls-host`,
+  "/ipv6/firewall/nat": `${firewallUnset} ${firewallStateUnset} connection-state headers hop-limit tcp-flags to-address to-ports`,
+  "/ipv6/firewall/raw": `${firewallUnset} headers hop-limit tcp-flags tls-host`,
+  "/ipv6/nd": "dns pref64",
+  "/ipv6/route": routeUnset,
+  "/port": "latency-timer",
+  "/port/remote-access": "local-address",
+  "/ppp/profile":
+    "bridge bridge-horizon bridge-path-cost bridge-port-priority bridge-port-trusted bridge-port-vid dhcpv6-lease-time dhcpv6-use-radius dns-server idle-timeout incoming-filter insert-queue-before interface-list local-address outgoing-filter parent-queue queue-type rate-limit remote-address remote-ipv6-prefix-reuse session-timeout wins-server",
+  "/ppp/secret": "local-address remote-address remote-ipv6-prefix",
+  "/queue/simple": "dst target time",
+  "/routing/bfd/configuration":
+    "address-list addresses forbid-bfd interfaces min-rx min-tx multiplier vrf",
+  "/routing/bgp/connection":
+    "afi as cisco-vpls-nlri-len-fmt hold-time input.accept-communities input.accept-ext-communities input.accept-large-communities input.accept-nlri input.add-path input.affinity input.allow-as input.filter input.filter-communities input.filter-ext-communities input.filter-large-communities input.filter-nlri input.filter-unknown input.limit-process-routes-ipv4 input.limit-process-routes-ipv6 keepalive-time local.address local.port multihop nexthop-choice output.add-path output.affinity output.as-override output.default-originate output.default-prepend output.filter-chain output.filter-select output.keep-sent-attributes output.network output.network-blackhole output.no-client-to-client-reflection output.no-early-cut output.redistribute output.remove-private-as remote.address remote.allowed-as remote.as remote.port routing-table save-to templates use-bfd vrf",
+  "/routing/id": "id select-dynamic-id select-from-vrf",
+  "/routing/isis/instance":
+    "in-filter-chain l1.lsp-max-age l1.lsp-max-size l1.lsp-refresh-interval l1.lsp-update-interval l1.originate-default l1.out-filter-chain l1.out-filter-select l1.redistribute l2.lsp-max-age l2.lsp-max-size l2.lsp-refresh-interval l2.lsp-update-interval l2.originate-default l2.out-filter-chain l2.out-filter-select l2.redistribute metric-type",
+  "/routing/ospf/instance":
+    "domain-id domain-tag in-filter-chain mpls-te-address mpls-te-area originate-default out-filter-chain out-filter-select redistribute routing-table use-dn",
+  "/routing/rip/instance":
+    "in-filter-chain originate-default out-filter-chain out-filter-select redistribute routing-table",
+  "/routing/rpki": "expire-interval preference refresh-interval retry-interval vrf",
+  "/routing/rule": "chain dst-address interface min-prefix realm routing-mark src-address vrf",
+  "/routing/table": "fib",
+  "/system/scheduler": "days",
+  "/tool/netwatch":
+    "accept-icmp-time-exceeded certificate check-certificate dns-server early-failure-detection early-success-detection http-codes http-host http-path ignore-initial-down ignore-initial-up interval packet-count packet-interval packet-size port record-type sni src-address start-delay startup-delay thr-avg thr-fail-count thr-http-time thr-jitter thr-loss-count thr-loss-percent thr-max thr-resolve-time thr-stdev thr-tcp-conn-time timeout ttl",
 };
+
+const editable: Record<string, FieldList> = { ...rowSetFields };
+for (const menu of nativeCommentMenus) editable[menu] = { values: "comment" };
+for (const [menu, unset] of Object.entries(dedicatedUnset))
+  editable[menu] = { ...editable[menu], unset };
+export const rowEditFields: FieldMap = editable;
 
 export function supportsRowEdit(menu: string, operation: "comment" | "unset"): boolean {
   const spec = rowEditFields[menu];

@@ -280,20 +280,23 @@ export function OperationForm({
   }
   // Menus opened from a snapshot are edits. Standalone tools may still
   // request a menu-only field preview without providing a confirmation.
+  const clearing = Array.isArray(values.unset) && values.unset.length > 0;
   const editing =
-    schema?.menuFields && (fixed.menu !== undefined || values.properties !== undefined);
+    schema?.menuFields && (fixed.menu !== undefined || values.properties !== undefined || clearing);
   const required = [...(schema?.required ?? [])];
   if (editing) {
-    required.push("properties");
+    if (!clearing) required.push("properties");
     if (op.name === "edit_routeros_item") required.push("id", "confirm_target");
     else required.push("confirm_menu");
   }
   const properties = values.properties as Values | undefined;
   const incomplete =
     editing &&
-    (!properties ||
-      !Object.keys(properties).length ||
-      Object.values(properties).some((v) => v === undefined));
+    (properties
+      ? !Object.keys(properties).length ||
+        Object.values(properties).some((v) => v === undefined) ||
+        (Array.isArray(values.unset) && values.unset.some((key) => Object.hasOwn(properties, key)))
+      : !clearing);
   const missing =
     incomplete ||
     required.some(

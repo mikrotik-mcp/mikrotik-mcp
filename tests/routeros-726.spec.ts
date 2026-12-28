@@ -2040,6 +2040,20 @@ test("public queries preserve dedicated prints and expose only approved fields",
   }
 });
 
+test("dedicated unset fields honor the target version before mutation", async () => {
+  version.minor = 25;
+  const menu = "/interface/wifi";
+  const input = { menu, id: "*A", confirm_target: `${menu} *A`, unset: ["datapath.batman-adv"] };
+  expect(await run("edit_routeros_item", input)).toContain("7.26");
+  expect(command).not.toHaveBeenCalled();
+  version.minor = 26;
+  command.mockResolvedValueOnce("accepted");
+  expect(await run("edit_routeros_item", input)).toContain("accepted");
+  expect(bindings(`${menu}/unset`, [])).toContainEqual(
+    expect.objectContaining({ tool: "edit_routeros_item", fields: ["numbers", "value-name"] }),
+  );
+});
+
 test("private SSH inventory keeps its dedicated print and permits only three metadata fields", async () => {
   const menu = "/user/ssh-keys/private";
   expect(tableQueryFields[menu]).toBe("user,key-type,bits");

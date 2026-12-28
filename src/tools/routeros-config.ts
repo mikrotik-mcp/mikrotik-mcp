@@ -3,6 +3,7 @@ import {
   rowAddFields,
   rowSetFields,
   rowEditFields,
+  dedicatedUnset,
   supportsRowEdit,
   globalSetFields,
 } from "../core/routeros-config-fields";
@@ -305,6 +306,39 @@ async function exists(path: string, id: string, ctx: ToolContext) {
   return (await executeMikrotikCommand(count.build(), ctx)).trim() === "1";
 }
 
+const unsetSince726: Partial<Record<string, string[]>> = {
+  "/interface/bonding": ["esi"],
+  "/interface/ethernet/switch/port": ["egress-rate", "ingress-rate"],
+  "/interface/wifi": ["datapath.batman-adv"],
+  "/interface/wireguard/peers": ["client-address", "client-allowed-address", "client-dns"],
+  "/tool/netwatch": ["http-host", "http-path", "sni", "thr-fail-count", "thr-resolve-time"],
+};
+
+async function unsetRow(menu: string, id: string, keys: string[], ctx: ToolContext) {
+  const allowed = dedicatedUnset[menu]!.split(" ");
+  if (new Set(keys).size !== keys.length || keys.some((key) => !allowed.includes(key)))
+    return "Error: Select distinct unset fields from the menu preview.";
+  if (keys.some((key) => unsetSince726[menu]?.includes(key))) {
+    const version = await routerOSVersion(ctx.device);
+    if (version && (version.major < 7 || (version.major === 7 && version.minor < 26)))
+      return "Error: Selected unset field requires RouterOS 7.26 or later.";
+  }
+  const path = cli(menu);
+  const match = new Cmd(`${path} find where`).set(".id", id).build();
+  // Native unset takes one value-name. Clear multiple overrides in one set to avoid partial loops.
+  const write = new Cmd(`${path} ${keys.length === 1 ? "unset" : "set"}`).set("numbers", id);
+  if (keys.length === 1) write.set("value-name", keys[0]!);
+  else for (const key of keys) write.switch(key, false);
+  const check = `[:len [${match}]]=1`;
+  const cmd = new Cmd(
+    `:do { :if (${check}) do={ ${write.build()}; :if (${check}) do={ :put "accepted" } } }`,
+  );
+  const raw = await executeMikrotikCommand(cmd.build(), ctx).catch(() => "");
+  return raw.trim() === "accepted"
+    ? "Unset accepted. Read the row to check inherited or default values."
+    : "Error: Unset not confirmed. Check the row before retrying.";
+}
+
 async function commentRow(path: string, id: string, value: string, ctx: ToolContext) {
   const match = new Cmd(`${path} find where`).set(".id", id).build();
   const write = new Cmd(`${path} comment`).set("numbers", id).raw("comment=$newLabel").build();
@@ -447,7 +481,7 @@ export const routerConfigTools: ToolModule = [
     title: "Edit one existing RouterOS configuration row",
     annotations: DANGEROUS,
     description:
-      "Edit only selected properties of one row in a supported menu. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Excludes free-form scripts and credentials.",
+      "Edit only selected properties of one row in a supported menu. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Excludes free-form scripts and credentials.",
     inputSchema: rowInput,
     async handler(input, ctx) {
       const { menu, id, properties, unset, confirm_target } = z.object(rowInput).parse(input);
@@ -456,9 +490,19 @@ export const routerConfigTools: ToolModule = [
       const changes = properties ?? {};
       if (!id || confirm_target !== `${menu} ${id}`)
         return "Error: Confirm the exact menu and row ID.";
+      if (unset && Object.hasOwn(dedicatedUnset, menu)) {
+        if (Object.keys(changes).length)
+          return "Error: Submit unset separately from properties on this menu.";
+        return unsetRow(menu, id, unset, ctx);
+      }
       if (!Object.hasOwn(rowSetFields, menu)) {
-        if (unset || Object.keys(changes).length !== 1 || typeof changes.comment !== "string")
-          return "Error: This menu only accepts a text comment.";
+        if (
+          !supportsRowEdit(menu, "comment") ||
+          unset ||
+          Object.keys(changes).length !== 1 ||
+          typeof changes.comment !== "string"
+        )
+          return "Error: Select only an operation from the menu preview.";
         return commentRow(cli(menu), id, changes.comment, ctx);
       }
       if (menu === "/system/ntp/client/servers") {
@@ -812,30 +856,53 @@ export const routerConfigTools: ToolModule = [
     title: "Discover permitted RouterOS fields",
     annotations: READ,
     description:
-      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. Choose unset to list the allowed value-name entries for one table. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
     inputSchema: {
       menu: menuOf({ ...globalSetFields, ...rowAddFields, ...rowEditFields }),
-      operation: z.enum(["add", "set", "comment"]),
+      operation: z.enum(["add", "set", "comment", "unset"]),
       field: z.string().optional(),
       live: z.boolean().default(false),
       reference: z.boolean().default(false),
     },
     async handler(a, ctx) {
-      const spec =
-        a.operation === "add"
-          ? rowAddFields[a.menu]
-          : a.operation === "comment"
-            ? supportsRowEdit(a.menu, "comment")
-              ? { values: "comment" }
-              : undefined
-            : (rowSetFields[a.menu] ?? globalSetFields[a.menu]);
+      let spec: FieldList | undefined;
+      if (a.operation === "add") spec = rowAddFields[a.menu];
+      else if (a.operation === "comment") {
+        if (supportsRowEdit(a.menu, "comment")) spec = { values: "comment" };
+      } else if (a.operation === "unset") spec = rowEditFields[a.menu];
+      else spec = rowSetFields[a.menu] ?? globalSetFields[a.menu];
       if (!spec) return "Error: Unsupported menu and operation.";
       const { values, switches, unset } = fieldsOf(spec, a.operation === "add");
       const path = `${a.menu}/${a.operation}`;
-      const names = [...values, ...switches].filter((k) => a.field === undefined || a.field === k);
+      const names = (a.operation === "unset" ? unset : [...values, ...switches]).filter(
+        (k) => a.field === undefined || a.field === k,
+      );
       if (!names.length) return "Error: Field is outside this operation's allowlist.";
       let available: Set<string> | undefined;
-      if (a.live) {
+      if (a.live && a.operation === "unset") {
+        // The children are numbers and value-name. Only completion lists the fields themselves.
+        const cmd = new Cmd("/console inspect")
+          .set("request", "completion")
+          .set("input", `${cli(a.menu)} unset value-name=`)
+          .raw("as-value")
+          .jsonResult(true);
+        try {
+          const raw: unknown = JSON.parse(await executeMikrotikCommand(cmd, ctx, { maxMs: 10000 }));
+          const rows = z
+            .array(z.object({ type: z.string(), completion: z.string().optional() }))
+            .parse(Array.isArray(raw) ? raw : [raw]);
+          available = new Set(
+            rows.flatMap((r) =>
+              r.type === "completion" && r.completion && /^[a-z0-9][a-z0-9.-]*$/.test(r.completion)
+                ? [r.completion]
+                : [],
+            ),
+          );
+          if (!available.size) return "Error: No unset fields recognized on this target.";
+        } catch {
+          return "Error: Could not inspect target unset fields.";
+        }
+      } else if (a.live) {
         const cmd = new Cmd("/console inspect")
           .set("request", "child")
           .set("path", path.slice(1).replaceAll("/", ","))
@@ -879,11 +946,11 @@ export const routerConfigTools: ToolModule = [
         reference: a.reference ? "7.25 (since is earliest observed stable release)" : undefined,
         fields: names.map((name) => {
           const r = details.get(name);
-          const choice = configChoices[a.menu]?.[name];
+          const choice = a.operation === "unset" ? undefined : configChoices[a.menu]?.[name];
           return {
             name,
             type:
-              a.operation === "comment"
+              a.operation === "comment" || a.operation === "unset"
                 ? "string"
                 : switches.includes(name)
                   ? "boolean"

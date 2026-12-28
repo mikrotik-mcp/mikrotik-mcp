@@ -280,8 +280,11 @@ export async function routerosRoutes(req: Request, url: URL): Promise<Response> 
     }
     // The configuration tools also support menu-only field discovery. Their
     // confirmations become mandatory once a request includes changed fields.
-    if (configMaps.has(tool) && args.properties !== undefined) {
-      if (!Object.keys(args.properties as Record<string, unknown>).length)
+    if (configMaps.has(tool) && (args.properties !== undefined || args.unset !== undefined)) {
+      if (
+        args.properties !== undefined &&
+        !Object.keys(args.properties as Record<string, unknown>).length
+      )
         return reply({ error: "Choose at least one property and enter its value." }, 400);
       if (tool === "edit_routeros_item") {
         if (typeof args.id !== "string" || args.confirm_target !== [args.menu, args.id].join(" "))

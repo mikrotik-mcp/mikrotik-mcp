@@ -2,6 +2,7 @@ import {
   rowAddFields,
   rowSetFields,
   rowEditFields,
+  dedicatedUnset,
   globalSetFields,
   requiredOnCreate,
 } from "../src/core/routeros-config-fields";
@@ -109,15 +110,15 @@ test("every supported table edit binds exactly one present row and one selected 
     ]);
   }
 });
-test("comment-only menus preserve dedicated setters and expose no other edit", async () => {
+test("native comment menus preserve dedicated setters and reject arbitrary edits", async () => {
   for (const menu of Object.keys(rowEditFields).filter(
-    (key) => !Object.hasOwn(rowSetFields, key),
+    (key) => !Object.hasOwn(rowSetFields, key) && rowEditFields[key]?.values === "comment",
   )) {
     expect(cliToolForQuery(`${menu}/comment`), menu).toBe("edit_routeros_item");
     expect(cliToolForQuery(`${menu}/set`), menu).not.toBe("edit_routeros_item");
     expect(JSON.parse((await run("edit_routeros_item", { menu })) as string)).toMatchObject({
       values: ["comment"],
-      unset: [],
+      unset: rowEditFields[menu]?.unset?.split(" ") ?? [],
       switches: [],
     });
     const details = await run("describe_routeros_fields", { menu, operation: "comment" });
@@ -135,6 +136,103 @@ test("comment-only menus preserve dedicated setters and expose no other edit", a
     ).toMatch(/^Error:/);
   }
   expect(command).not.toHaveBeenCalled();
+});
+
+test("dedicated tables expose only the approved unset keys and keep the original set operation", async () => {
+  for (const [menu, list] of Object.entries(dedicatedUnset)) {
+    command.mockClear();
+    const unset = list.split(" ");
+    expect(unset.length).toBe(new Set(unset).size);
+    expect(cliToolForQuery(`${menu}/unset`), menu).toBe("edit_routeros_item");
+    if (!Object.hasOwn(rowSetFields, menu))
+      expect(cliToolForQuery(`${menu}/set`), menu).not.toBe("edit_routeros_item");
+    expect(JSON.parse((await run("edit_routeros_item", { menu })) as string).unset).toEqual(unset);
+    const desc = JSON.parse(
+      (await run("describe_routeros_fields", { menu, operation: "unset" })) as string,
+    );
+    expect(desc.path).toBe(`${menu}/unset`);
+    expect(desc.fields.map((f: { name: string }) => f.name)).toEqual(unset);
+    expect(desc.fields.every((f: { can_unset: boolean }) => f.can_unset)).toBe(true);
+    expect(command).not.toHaveBeenCalled();
+    const args = { menu, id: "*A", confirm_target: `${menu} *A` };
+    command.mockResolvedValueOnce("accepted\r\n");
+    expect(await run("edit_routeros_item", { ...args, unset: [unset[0]] })).toContain(
+      "Unset accepted",
+    );
+    expect(command.mock.calls[0]?.[0]).toContain(`unset numbers=*A value-name=${unset[0]}`);
+    if (unset.length > 1) {
+      command.mockResolvedValueOnce("accepted");
+      expect(await run("edit_routeros_item", { ...args, unset })).toContain("Unset accepted");
+      expect(command.mock.calls[1]?.[0]).toContain(`set numbers=*A !${unset.join(" !")}`);
+    }
+  }
+});
+
+test("rejects unapproved, conflicting, stale and incomplete unset requests", async () => {
+  const menu = "/ip/firewall/filter";
+  const args = { menu, id: "*A", confirm_target: `${menu} *A`, unset: ["dscp"] };
+  for (const patch of [
+    { confirm_target: `${menu} *B` },
+    { properties: { comment: "mixed" } },
+    { unset: ["dscp", "dscp"] },
+    { unset: ["dscp", "disabled"] },
+    { unset: ["all"] },
+    { unset: ["dynamic"] },
+  ]) {
+    expect(await run("edit_routeros_item", { ...args, ...patch })).toMatch(/^Error:/);
+  }
+  for (const [path, key] of [
+    ["/container", "cmd"],
+    ["/interface/wifi", "security.passphrase"],
+    ["/tool/netwatch", "down-script"],
+    ["/port", "comment"],
+  ]) {
+    expect(
+      await run("edit_routeros_item", {
+        ...args,
+        menu: path,
+        confirm_target: `${path} *A`,
+        unset: [key],
+      }),
+    ).toMatch(/^Error:/);
+  }
+  expect(
+    await run("edit_routeros_item", {
+      ...args,
+      menu: "/port",
+      confirm_target: "/port *A",
+      unset: undefined,
+      properties: { comment: "abc" },
+    }),
+  ).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("failure: no such item")
+    .mockRejectedValueOnce(new Error("lost reply"));
+  for (let i = 0; i < 3; i++) expect(await run("edit_routeros_item", args)).toMatch(/^Error:/);
+  expect(command).toHaveBeenCalledTimes(3);
+  expect(command.mock.calls[0]?.[0].match(/find where \.id=\*A/g)).toHaveLength(2);
+});
+
+test("live unset discovery uses field completions, not the argument names", async () => {
+  const input = { menu: "/ip/firewall/filter", operation: "unset", live: true };
+  command
+    .mockResolvedValueOnce(
+      JSON.stringify([
+        { type: "completion", completion: "dscp" },
+        { type: "completion", completion: "all" },
+      ]),
+    )
+    .mockResolvedValueOnce("bad reply");
+  const info = JSON.parse((await run("describe_routeros_fields", input)) as string);
+  expect(info.fields).toContainEqual(expect.objectContaining({ name: "dscp", advertised: true }));
+  expect(info.fields).toContainEqual(
+    expect.objectContaining({ name: "src-address", advertised: false }),
+  );
+  expect(info.fields).not.toContainEqual(expect.objectContaining({ name: "all" }));
+  expect(command.mock.calls[0]?.[0]).toContain('input="/ip firewall filter unset value-name="');
+  expect(await run("describe_routeros_fields", input)).toMatch(/^Error:/);
 });
 
 test("comments require one exact target, escape text, and verify on the same row", async () => {
