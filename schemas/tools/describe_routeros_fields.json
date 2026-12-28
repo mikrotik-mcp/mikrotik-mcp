@@ -6,6 +6,8 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/system/package/update",
+        "/ip/cloud/back-to-home-file/settings",
         "/interface/detect-internet",
         "/interface/lte/settings",
         "/ip/cloud/advanced",
@@ -181,8 +183,6 @@
         "/cmr",
         "/cmr/client",
         "/interface/wifi/easymesh",
-        "/ip/cloud/back-to-home-file/settings",
-        "/system/package/update",
         "/interface/wireless/sniffer",
         "/interface/wireless/snooper",
         "/tool/netinstall/settings",

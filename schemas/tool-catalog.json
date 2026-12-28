@@ -11405,7 +11405,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "RouterOS reset can restore omitted properties to defaults, including names and enabled state. IPv6 pools require a name and may retain their prefix source. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
+      "description": "RouterOS reset can restore omitted properties to defaults, including names and enabled state. IPv6 pools require a name and may retain their prefix source. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -11413,6 +11413,8 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/system/package/update",
+              "/ip/cloud/back-to-home-file/settings",
               "/interface/detect-internet",
               "/interface/lte/settings",
               "/ip/cloud/advanced",
@@ -13367,6 +13369,8 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/system/package/update",
+              "/ip/cloud/back-to-home-file/settings",
               "/interface/detect-internet",
               "/interface/lte/settings",
               "/ip/cloud/advanced",
@@ -13542,8 +13546,6 @@
               "/cmr",
               "/cmr/client",
               "/interface/wifi/easymesh",
-              "/ip/cloud/back-to-home-file/settings",
-              "/system/package/update",
               "/interface/wireless/sniffer",
               "/interface/wireless/snooper",
               "/tool/netinstall/settings",

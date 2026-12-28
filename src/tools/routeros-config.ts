@@ -66,6 +66,7 @@ import { mac, wifiVersionError, wifiCredentials, appendWifiCredentials } from ".
 import { configChoices, syncModes, snmpAuth, snmpEncryption } from "./_config-choices";
 import { listLifetimeError } from "./_address-list";
 import { addSelectors, addVerifiedRow, executeRuleCreate, placement } from "./_create-rule";
+import { parseKeyValues } from "../core/routeros-parse";
 import { Cmd, quoted, looksLikeError } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { READ, DANGEROUS, defineTool } from "../core/registry";
@@ -1628,7 +1629,7 @@ export const routerConfigTools: ToolModule = [
     title: "Reset one RouterOS row or settings menu to defaults",
     annotations: DANGEROUS,
     description:
-      "RouterOS reset can restore omitted properties to defaults, including names and enabled state. IPv6 pools require a name and may retain their prefix source. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
+      "RouterOS reset can restore omitted properties to defaults, including names and enabled state. IPv6 pools require a name and may retain their prefix source. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Package update settings always use HTTPS and certificate checks. Resetting the Back To Home file relay preference without a code restores automatic selection. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
     inputSchema: resetInput,
     async handler(input, ctx) {
       const { menu, id, properties, confirm_target } = z.object(resetInput).parse(input);
@@ -1649,6 +1650,12 @@ export const routerConfigTools: ToolModule = [
           : "Error: This settings menu takes no row ID.";
       const path = cli(menu);
       const cmd = new Cmd(`${path} reset`).opt("numbers", id);
+      const updates = menu === "/system/package/update";
+      const relay = menu === "/ip/cloud/back-to-home-file/settings";
+      if (updates) {
+        properties.mode ??= "https";
+        properties["check-certificate"] ??= "yes";
+      }
       const keys = Object.keys(properties);
       if (keys.length) {
         const problem = await applyFields(ctx, menu, cmd, spec, properties);
@@ -1705,6 +1712,14 @@ export const routerConfigTools: ToolModule = [
         if (id && !(await exists(path, id, ctx, guard, currentName))) return;
         const raw = await executeMikrotikCommand(read, ctx);
         if (looksLikeError(raw)) return;
+        if (relay) {
+          // Relay round-trip times change independently of the configured preference.
+          if (parseKeyValues(raw)["prefer-relay-code"] === undefined) return;
+          return raw
+            .split(/\r?\n/)
+            .filter((line) => /^\s*(prefer-relay-code|enabled|dns-name):/.test(line))
+            .join("\n");
+        }
         // Ignore only runtime counters. Configuration values still invalidate the preview.
         if (menu === "/ip/dns" || menu === "/mpls/settings") {
           const counter =
@@ -1759,6 +1774,20 @@ export const routerConfigTools: ToolModule = [
           )
         )
           return "Error: Clock reset did not match the requested local settings. Check get_system_clock before retrying.";
+        if (after && updates) {
+          const settings = parseKeyValues(after);
+          if (keys.some((key) => settings[key] !== String(properties[key])))
+            return "Error: Package settings reset unconfirmed. Verify the update source and TLS settings before downloading.";
+          return "Reset accepted. Package update overrides verified. Check the effective channel and routing settings.";
+        }
+        if (after && relay) {
+          if (
+            parseKeyValues(after)["prefer-relay-code"] !==
+            String(properties["prefer-relay-code"] ?? "")
+          )
+            return "Error: File relay preference unconfirmed. Read the settings before retrying.";
+          return "Reset accepted. File relay preference verified.";
+        }
         if (after)
           return "Reset accepted. Read the target again to verify effective defaults and overrides.";
       } catch {

@@ -6,6 +6,8 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/system/package/update",
+        "/ip/cloud/back-to-home-file/settings",
         "/interface/detect-internet",
         "/interface/lte/settings",
         "/ip/cloud/advanced",

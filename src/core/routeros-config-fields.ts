@@ -1351,6 +1351,8 @@ export const rowSetFields: FieldMap = {
 
 // Reset also changes omitted properties. Only include reviewed menus with no secret or executable fields.
 export const resetSettingsFields: FieldMap = {
+  "/system/package/update": globalSetFields["/system/package/update"]!,
+  "/ip/cloud/back-to-home-file/settings": globalSetFields["/ip/cloud/back-to-home-file/settings"]!,
   "/interface/detect-internet": {
     values:
       "detect-interface-list internet-interface-list lan-interface-list request-interval wan-interface-list",

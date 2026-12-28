@@ -678,6 +678,62 @@ test("insert warns on ignored order and never repeats a write after unverifiable
   }
   Reflect.deleteProperty(version, "patch");
 });
+test.each([
+  ["/system/package/update", "channel", "stable"],
+  ["/system/package/update", "mode", "https"],
+  ["/system/package/update", "check-certificate", "yes"],
+  ["/system/package/update", "ip-version", "ipv6"],
+  ["/system/package/update", "vrf", "mgmt"],
+  ["/ip/cloud/back-to-home-file/settings", "prefer-relay-code", "EUR1"],
+])("previews and verifies %s reset %s", async (menu, field, value) => {
+  const tool = "reset_routeros_properties";
+  const request = { menu, properties: { [field]: value } };
+  const relay = field === "prefer-relay-code";
+  const fields = relay ? [field] : ["channel", "mode", "check-certificate", "ip-version", "vrf"];
+  const inspect = ["self reset cmd", ...fields.map((k) => `child ${k} arg`)].join("\n");
+  const before = relay
+    ? "prefer-relay-code: EUR2\r\nrelay-rtts: 50ms"
+    : "mode: https\r\ncheck-certificate: yes\r\nchannel: long-term";
+  command.mockResolvedValueOnce(inspect).mockResolvedValueOnce(before);
+  const preview = JSON.parse(z.string().parse(await run(tool, request)));
+  expect(preview.command).toContain(`${field}=${value}`);
+  if (!relay) {
+    expect(preview.command).toContain("mode=https");
+    expect(preview.command).toContain("check-certificate=yes");
+  }
+  const confirm = () => run(tool, { ...request, confirm_target: preview.confirm_target });
+  for (const ok of [false, true]) {
+    const after = relay
+      ? "prefer-relay-code: EUR1"
+      : "mode: https \r\ncheck-certificate: yes\r\nchannel: stable\r\nip-version: ipv6\r\nvrf: mgmt";
+    command
+      .mockClear()
+      .mockResolvedValueOnce(inspect)
+      .mockResolvedValueOnce(before.replace("50ms", "15ms"))
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(ok ? after : "status: unknown");
+    expect(await confirm()).toContain(ok ? "verified" : "unconfirmed");
+    expect(command.mock.calls[2]?.[0]).toBe(preview.command);
+  }
+});
+test("package resets pin HTTPS and certificate checks even when the caller omits them", async () => {
+  const menu = "/system/package/update";
+  const reset = (properties = {}) => run("reset_routeros_properties", { menu, properties });
+  version.minor = 25;
+  for (const invalid of [{ mode: "http" }, { "check-certificate": "no" }, { vrf: "other" }])
+    expect(await reset(invalid)).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  const inspect = "self reset cmd\nchild mode arg";
+  command.mockResolvedValueOnce(inspect);
+  expect(await reset()).toContain("Cannot verify");
+  command
+    .mockResolvedValueOnce(`${inspect}\nchild check-certificate arg`)
+    .mockResolvedValueOnce("mode: https");
+  expect(JSON.parse(z.string().parse(await reset())).command).toBe(
+    "/system package update reset mode=https check-certificate=yes",
+  );
+});
+
 test("package update VRF is gated before any channel changes", async () => {
   const menu = "/system/package/update";
   const set = () =>
