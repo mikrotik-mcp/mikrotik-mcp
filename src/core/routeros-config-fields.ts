@@ -2521,6 +2521,34 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & Pick<Editor
       values: "allow-address allow-target comment copy-from disabled simple-queue store-on-disk",
     },
     "/tool/graphing/resource": { values: "allow-address comment copy-from disabled store-on-disk" },
+    "/interface/6to4": {
+      values:
+        "clamp-tcp-mss comment copy-from disabled dont-fragment dscp ipsec-secret keepalive local-address mtu name remote-address",
+    },
+    "/interface/eoip": {
+      values:
+        "allow-fast-path arp arp-accept arp-timeout clamp-tcp-mss comment copy-from disabled dont-fragment dscp ipsec-secret keepalive local-address loop-protect loop-protect-disable-time loop-protect-send-interval mac-address mtu name remote-address tunnel-id",
+    },
+    "/interface/eoipv6": {
+      values:
+        "arp arp-accept arp-timeout clamp-tcp-mss comment copy-from disabled dont-fragment dscp ipsec-secret keepalive local-address loop-protect loop-protect-disable-time loop-protect-send-interval mac-address mtu name remote-address tunnel-id",
+    },
+    "/interface/gre": {
+      values:
+        "allow-fast-path clamp-tcp-mss comment copy-from disabled dont-fragment dscp ipsec-secret keepalive local-address mtu name remote-address",
+    },
+    "/interface/gre6": {
+      values:
+        "clamp-tcp-mss comment copy-from disabled dont-fragment dscp ipsec-secret keepalive local-address mtu name remote-address",
+    },
+    "/interface/ipip": {
+      values:
+        "allow-fast-path clamp-tcp-mss comment copy-from disabled dont-fragment dscp ipsec-secret keepalive local-address mtu name remote-address",
+    },
+    "/interface/ipipv6": {
+      values:
+        "clamp-tcp-mss comment copy-from disabled dont-fragment dscp ipsec-secret keepalive local-address mtu name remote-address",
+    },
     "/ip/pool": { values: "comment copy-from name next-pool ranges" },
     "/ipv6/pool": { values: "address-lists comment copy-from from-pool name prefix prefix-length" },
     "/ipv6/nd/prefix": {

@@ -36,6 +36,7 @@ export async function addVerifiedRow(
   cmd: Cmd,
   ctx: ToolContext,
   { copy_from: source, place_before: before }: { copy_from?: string; place_before?: string },
+  afterCreate?: (id: string) => Promise<string | undefined>,
 ) {
   const filterList = /^\/routing filter (?:community(?:-ext|-large)?|num)-list$/.test(path);
   const bridgeZero = path === "/interface bridge port" && /^\*0+$/.test(before ?? "");
@@ -61,6 +62,8 @@ export async function addVerifiedRow(
   const id = rowId.safeParse(reply);
   if (!id.success || !(await resolve(id.data, ctx)))
     return "Error: Creation unconfirmed. Check the table before retrying to avoid duplicates.";
+  const error = await afterCreate?.(id.data);
+  if (error) return error;
   const created = `Created and verified ${id.data} in ${path.replaceAll(" ", "/")}.`;
   if (!before) return created;
   const position = await placement(path, id.data, ctx, before);

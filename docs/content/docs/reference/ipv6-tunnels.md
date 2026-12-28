@@ -14,10 +14,11 @@ description: "GRE6, IPIPv6, EoIPv6, and 6to4 IPv6 encapsulation tunnels (`/inter
 
 **Create IPv6 Tunnel Interface (GRE6 / IPIPv6 / EoIPv6 / 6to4)** · Risk: **write**
 
-Creates an IPv6 encapsulation tunnel interface: `/interface gre6 add`, `/interface ipipv6 add`, `/interface eoipv6 add`, or `/interface 6to4 add`. For IPv4 tunnels use create_gre_tunnel / create_ipip_tunnel / create_eoip_tunnel.
+Creates an IPv6 encapsulation tunnel interface: `/interface gre6 add`, `/interface ipipv6 add`, `/interface eoipv6 add`, or `/interface 6to4 add`. For IPv4 tunnels use create_gre_tunnel / create_ipip_tunnel / create_eoip_tunnel. Supply a unique mac_address to copy EoIPv6. A 6to4 copy with a specified remote_address is created disabled until its destination is verified.
 
 | Parameter                    | Required | Definition                                                                                                                                                                                                                       |
 | ---------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`                  | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                             |
 | `type`                       | Yes      | Tunnel type: gre6, ipipv6, eoipv6, or 6to4 `{"type":"string","enum":["gre6","ipipv6","eoipv6","6to4"]}`                                                                                                                          |
 | `name`                       | Yes      | Tunnel interface name, e.g. 'gre6-branch' `{"type":"string","pattern":"^\\S+$"}`                                                                                                                                                 |
 | `remote_address`             | No       | Remote IPv6 (or IPv4 for 6to4) endpoint address `{"type":"string"}`                                                                                                                                                              |
@@ -37,7 +38,7 @@ Creates an IPv6 encapsulation tunnel interface: `/interface gre6 add`, `/interfa
 | `ipsec_secret`               | No       | `{"type":"string"}`                                                                                                                                                                                                              |
 | `mtu`                        | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                                                                                                                                |
 | `comment`                    | No       | `{"type":"string"}`                                                                                                                                                                                                              |
-| `disabled`                   | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                                                             |
+| `disabled`                   | No       | `{"type":"boolean"}`                                                                                                                                                                                                             |
 
 ## list_ipv6_tunnels
 

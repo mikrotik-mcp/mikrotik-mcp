@@ -171,6 +171,81 @@ test("IPv6 tunnel checks type-specific inputs before writing and masks secrets",
   expect(() => parse("create_ipv6_tunnel", { ...base, dscp: 64 })).toThrow();
 });
 
+test.each(["gre", "ipip", "eoip", "gre6", "ipipv6", "eoipv6", "6to4"])(
+  "copy %s by ID preserves disabled and verifies DSCP",
+  async (type) => {
+    const v6 = ["gre6", "ipipv6", "eoipv6", "6to4"].includes(type);
+    const tool = v6 ? "create_ipv6_tunnel" : `create_${type}_tunnel`;
+    const input = {
+      name: "t1",
+      type,
+      remote_address: v6 && type !== "6to4" ? "2001:db8::1" : "192.0.2.1",
+      copy_from: "*B",
+      dscp: "inherit",
+      ...(type.startsWith("eoip") ? { tunnel_id: 9, mac_address: "02:00:00:00:00:01" } : {}),
+      ...(type === "6to4" ? { remote_address: undefined } : {}),
+    };
+    if (type.startsWith("eoip")) command.mockResolvedValueOnce("0");
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("*F")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce(type === "gre6" ? "" : "256");
+    const result = await run(tool, input);
+    expect(result).toContain(type === "gre6" ? "DSCP was not confirmed" : "verified *F");
+    expect(issued()).toContain(`/interface ${type} add name=t1`);
+    expect(issued()).toContain("copy-from=*B]");
+    expect(issued()).not.toContain("disabled=");
+    expect(command.mock.calls.filter(([s]) => s.includes(" add "))).toHaveLength(1);
+  },
+);
+test("EoIP copy requires a distinct MAC address", async () => {
+  const args = { name: "eo", remote_address: "192.0.2.1", tunnel_id: 9, copy_from: "*B" };
+  expect(await run("create_eoip_tunnel", args)).toContain("mac_address");
+  command.mockResolvedValueOnce("1");
+  expect(await run("create_eoip_tunnel", { ...args, mac_address: "02:00:00:00:00:02" })).toContain(
+    "in use",
+  );
+  expect(command).toHaveBeenCalledTimes(1);
+});
+test.each(["disabled", "enabled", "unconfirmed"])(
+  "6to4 copied destination is checked before activation (%s)",
+  async (state) => {
+    command
+      .mockResolvedValueOnce(state === "disabled" ? "true" : "false")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("*F")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(state === "unconfirmed" ? "0" : "1")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("1");
+    const result = await run("create_ipv6_tunnel", {
+      type: "6to4",
+      name: "six",
+      copy_from: "*A",
+      remote_address: "192.0.2.3",
+    });
+    expect(issued()).toContain("add name=six disabled=yes copy-from=*A]");
+    expect(issued()).toContain("/interface 6to4 set numbers=*F remote-address=192.0.2.3");
+    expect(issued()).toContain("where .id=*F and remote-address=192.0.2.3 and disabled=yes");
+    expect(issued().includes("/interface 6to4 enable numbers=*F")).toBe(state === "enabled");
+    expect(result).toContain(state === "unconfirmed" ? "Destination unconfirmed" : "verified *F");
+  },
+);
+test("copy failure does not echo the tunnel secret", async () => {
+  command.mockResolvedValueOnce("1").mockRejectedValueOnce(new Error("ipsec-secret=private-value"));
+  const result = await run("create_gre_tunnel", {
+    name: "t1",
+    remote_address: "192.0.2.1",
+    copy_from: "*B",
+    ipsec_secret: "private-value",
+    disabled: false,
+  });
+  expect(result).toContain("unconfirmed");
+  expect(result).not.toContain("private-value");
+  expect(issued()).toContain("disabled=no copy-from=*B");
+});
 test("GRE6 empty DSCP readback after creation never reports success or retries", async () => {
   command.mockResolvedValueOnce("").mockResolvedValueOnce("name=t1").mockResolvedValueOnce("\r\n");
   const result = await run("create_ipv6_tunnel", {

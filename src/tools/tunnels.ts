@@ -8,6 +8,7 @@
 import { cliOptions } from "./_cli-options";
 import { redactSecrets } from "../utils/redact-secrets";
 import { z } from "zod";
+import { copyTunnel } from "./ipv6-tunnels";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { interfaceName, mtuBytes, portNumber, unsetProperties, vlanId } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
@@ -47,6 +48,7 @@ export const tunnelTools: ToolModule = [
       " Keepalive format: '<interval>,<retries>', e.g. '10s,3'." +
       " Returns the created interface detail including name, remote-address, and run-time status.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       name: interfaceName("Name for the new GRE tunnel interface, e.g. 'gre-to-hq'"),
       remote_address: z.string().describe("Remote endpoint IP address"),
       local_address: z.string().optional().describe("Local endpoint IP address"),
@@ -61,7 +63,7 @@ export const tunnelTools: ToolModule = [
       dscp: TunnelDscp.optional().describe("DSCP for encapsulated packets: 'inherit' or 0-63"),
       mtu: mtuBytes().optional(),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Creating GRE tunnel: name=${a.name}, remote_address=${a.remote_address}`);
@@ -77,10 +79,9 @@ export const tunnelTools: ToolModule = [
         .opt("dscp", a.dscp)
         .opt("mtu", a.mtu)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
-
-      const result = await executeMikrotikCommand(cmd, ctx);
+        .bool("disabled", a.disabled);
+      if (a.copy_from) return copyTunnel("/interface gre", cmd, ctx, a);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to create GRE tunnel: ${redactSecrets(result)}`;
 
       const details = await executeMikrotikCommand(
@@ -251,6 +252,7 @@ export const tunnelTools: ToolModule = [
       " Keepalive format: '<interval>,<retries>', e.g. '10s,3'." +
       " Returns the created interface detail including name, remote-address, and run-time status.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       name: interfaceName("Name for the new IPIP tunnel interface, e.g. 'ipip-to-hq'"),
       remote_address: z.string().describe("Remote endpoint IP address"),
       local_address: z.string().optional().describe("Local endpoint IP address"),
@@ -265,7 +267,7 @@ export const tunnelTools: ToolModule = [
       dscp: TunnelDscp.optional().describe("DSCP for encapsulated packets: 'inherit' or 0-63"),
       mtu: mtuBytes().optional(),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Creating IPIP tunnel: name=${a.name}, remote_address=${a.remote_address}`);
@@ -281,10 +283,9 @@ export const tunnelTools: ToolModule = [
         .opt("dscp", a.dscp)
         .opt("mtu", a.mtu)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
-
-      const result = await executeMikrotikCommand(cmd, ctx);
+        .bool("disabled", a.disabled);
+      if (a.copy_from) return copyTunnel("/interface ipip", cmd, ctx, a);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to create IPIP tunnel: ${redactSecrets(result)}`;
 
       const details = await executeMikrotikCommand(
@@ -450,6 +451,7 @@ export const tunnelTools: ToolModule = [
       " Keepalive format: '<interval>,<retries>', e.g. '10s,3'." +
       " Returns the created interface detail including name, remote-address, tunnel-id, and run-time status.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       ...eoipOptions.schema,
       name: interfaceName("Name for the new EoIP tunnel interface, e.g. 'eoip-to-hq'"),
       remote_address: z.string().describe("Remote endpoint IP address"),
@@ -469,12 +471,15 @@ export const tunnelTools: ToolModule = [
         .optional()
         .describe("Pre-shared key to auto-create an IPsec policy securing the tunnel"),
       dscp: TunnelDscp.optional().describe("DSCP for encapsulated packets: 'inherit' or 0-63"),
-      mac_address: z.string().optional().describe("MAC address of the EoIP interface"),
+      mac_address: z
+        .string()
+        .optional()
+        .describe("MAC address of the EoIP interface. Supply a unique address when copying."),
       arp: Arp.optional().describe("Address Resolution Protocol mode for the interface"),
       arp_timeout: z.string().optional().describe("ARP entry timeout, e.g. '30s' or 'auto'"),
       mtu: mtuBytes().optional(),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       ctx.info(
@@ -496,10 +501,10 @@ export const tunnelTools: ToolModule = [
         .opt("arp-timeout", a.arp_timeout)
         .opt("mtu", a.mtu)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled);
-      const cmd = eoipOptions.append(builder, a).build();
-
-      const result = await executeMikrotikCommand(cmd, ctx);
+        .bool("disabled", a.disabled);
+      const cmd = eoipOptions.append(builder, a);
+      if (a.copy_from) return copyTunnel("/interface eoip", cmd, ctx, a);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to create EoIP tunnel: ${redactSecrets(result)}`;
 
       const details = await executeMikrotikCommand(

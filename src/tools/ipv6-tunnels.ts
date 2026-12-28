@@ -8,6 +8,7 @@ import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
 import { interfaceName, mtuBytes, unsetProperties } from "../core/schema";
 
+import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { cliOptions } from "./_cli-options";
 import { Arp, DontFragment, TunnelDscp, bridgePortFields } from "./_interface-options";
 
@@ -42,6 +43,74 @@ export async function verifyTunnelDscp(
   return "Error: Tunnel DSCP was not confirmed. Changes may have applied. Inspect the interface before retrying.";
 }
 
+export async function copyTunnel(
+  path: string,
+  cmd: Cmd,
+  ctx: ToolContext,
+  input: {
+    copy_from?: string;
+    dscp?: string | number;
+    mac_address?: string;
+    remote_address?: string;
+    disabled?: boolean;
+  },
+) {
+  if (path === "/interface eoip" || path === "/interface eoipv6") {
+    if (!input.mac_address || !z.mac().safeParse(input.mac_address).success)
+      return "Error: Supply a distinct mac_address when copying EoIP. RouterOS otherwise duplicates the source MAC.";
+    const count = new Cmd("/interface print count-only where").set(
+      "mac-address",
+      input.mac_address,
+    );
+    if ((await executeMikrotikCommand(count.build(), ctx)).trim() !== "0")
+      return "Error: EoIP MAC address in use or uniqueness unconfirmed.";
+  }
+  // 7.25.3 silently retains the source remote-address on 6to4 add, in either argument order.
+  const remote = path === "/interface 6to4" ? input.remote_address : undefined;
+  let disabled = input.disabled;
+  if (remote !== undefined) {
+    if (remote !== "unspecified" && !z.ipv4().safeParse(remote).success)
+      return "Error: Specify an IPv4 remote_address or unspecified for 6to4.";
+    if (disabled === undefined) {
+      const read = new Cmd("/interface 6to4 get")
+        .opt("number", input.copy_from)
+        .set("value-name", "disabled");
+      const state = (await executeMikrotikCommand(`:put [${read.build()}]`, ctx)).trim();
+      if (state !== "true" && state !== "false")
+        return "Error: Could not confirm the source tunnel state.";
+      disabled = state === "true";
+    }
+  }
+  return addVerifiedRow(path, cmd, ctx, input, async (id) => {
+    if (input.dscp !== undefined) {
+      const issue = await verifyTunnelDscp(ctx, path, { id }, input.dscp);
+      if (issue) return issue;
+    }
+    if (remote === undefined) return;
+    const set = new Cmd("/interface 6to4 set").set("numbers", id).set("remote-address", remote);
+    const check = (state: boolean) =>
+      new Cmd("/interface 6to4 print count-only where")
+        .set(".id", id)
+        .raw("and")
+        .set("remote-address", remote)
+        .raw("and")
+        .bool("disabled", state)
+        .build();
+    if (
+      looksLikeError(await executeMikrotikCommand(set.build(), ctx)) ||
+      (await executeMikrotikCommand(check(true), ctx)).trim() !== "1"
+    )
+      return `Error: 6to4 copy ${id} created. Destination unconfirmed. Inspect before enabling.`;
+    if (disabled) return;
+    const enable = new Cmd("/interface 6to4 enable").set("numbers", id);
+    if (
+      looksLikeError(await executeMikrotikCommand(enable.build(), ctx)) ||
+      (await executeMikrotikCommand(check(false), ctx)).trim() !== "1"
+    )
+      return `Error: 6to4 copy ${id} created. Activation unconfirmed. Inspect before retrying.`;
+  }).catch(() => "Error: Tunnel copy unconfirmed. Inspect the interface before retrying.");
+}
+
 export const ipv6TunnelTools: ToolModule = [
   defineTool({
     name: "create_ipv6_tunnel",
@@ -50,8 +119,9 @@ export const ipv6TunnelTools: ToolModule = [
     description:
       "Creates an IPv6 encapsulation tunnel interface: `/interface gre6 add`, `/interface ipipv6 add`, " +
       "`/interface eoipv6 add`, or `/interface 6to4 add`. For IPv4 tunnels use create_gre_tunnel / " +
-      "create_ipip_tunnel / create_eoip_tunnel.",
+      "create_ipip_tunnel / create_eoip_tunnel. Supply a unique mac_address to copy EoIPv6. A 6to4 copy with a specified remote_address is created disabled until its destination is verified.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       type: TunnelType.describe("Tunnel type: gre6, ipipv6, eoipv6, or 6to4"),
       name: interfaceName("Tunnel interface name, e.g. 'gre6-branch'"),
       remote_address: z
@@ -69,7 +139,7 @@ export const ipv6TunnelTools: ToolModule = [
       ipsec_secret: z.string().optional(),
       mtu: mtuBytes().optional(),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       if (a.type !== "eoipv6" && eoipv6Options.supplied(a))
@@ -78,9 +148,10 @@ export const ipv6TunnelTools: ToolModule = [
         return "Specify remote_address for this tunnel type.";
       if (a.type === "eoipv6" && a.tunnel_id === undefined) return "Specify tunnel_id for eoipv6.";
       ctx.info(`Creating ${a.type} tunnel: name=${a.name}`);
+      const stage = a.copy_from && a.type === "6to4" && a.remote_address !== undefined;
       const builder = new Cmd(`/interface ${a.type} add`)
         .set("name", a.name)
-        .opt("remote-address", a.remote_address)
+        .opt("remote-address", stage ? undefined : a.remote_address)
         .opt("local-address", a.local_address)
         .opt("dont-fragment", a.dont_fragment)
         .opt("dscp", a.dscp)
@@ -89,9 +160,10 @@ export const ipv6TunnelTools: ToolModule = [
         .opt("ipsec-secret", a.ipsec_secret)
         .opt("mtu", a.mtu)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled);
-      const cmd = eoipv6Options.append(builder, a).build();
-      const result = await executeMikrotikCommand(cmd, ctx);
+        .bool("disabled", stage ? true : a.disabled);
+      const cmd = eoipv6Options.append(builder, a);
+      if (a.copy_from) return copyTunnel(`/interface ${a.type}`, cmd, ctx, a);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result))
         return `Failed to create ${a.type} tunnel: ${redactSecrets(result)}`;
       const details = await executeMikrotikCommand(

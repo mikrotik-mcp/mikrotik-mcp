@@ -34,6 +34,7 @@ Creates an IPv4 GRE (Generic Routing Encapsulation) L3 tunnel interface (`/inter
 
 | Parameter         | Required | Definition                                                                                                                                                                      |
 | ----------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`       | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`            |
 | `name`            | Yes      | Name for the new GRE tunnel interface, e.g. 'gre-to-hq' `{"type":"string","pattern":"^\\S+$"}`                                                                                  |
 | `remote_address`  | Yes      | Remote endpoint IP address `{"type":"string"}`                                                                                                                                  |
 | `local_address`   | No       | Local endpoint IP address `{"type":"string"}`                                                                                                                                   |
@@ -45,7 +46,7 @@ Creates an IPv4 GRE (Generic Routing Encapsulation) L3 tunnel interface (`/inter
 | `dscp`            | No       | DSCP for encapsulated packets: 'inherit' or 0-63 `{"anyOf":[{"type":"integer","minimum":0,"maximum":63},{"type":"string","pattern":"^(inherit\|[0-9]\|[1-5][0-9]\|6[0-3])$"}]}` |
 | `mtu`             | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                                                                               |
 | `comment`         | No       | `{"type":"string"}`                                                                                                                                                             |
-| `disabled`        | No       | `{"default":false,"type":"boolean"}`                                                                                                                                            |
+| `disabled`        | No       | `{"type":"boolean"}`                                                                                                                                                            |
 
 ## list_gre_tunnels
 
@@ -108,6 +109,7 @@ Creates an IPv4 IPIP (IP-in-IP) L3 tunnel interface (`/interface ipip`). Use for
 
 | Parameter         | Required | Definition                                                                                                                                                                      |
 | ----------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`       | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`            |
 | `name`            | Yes      | Name for the new IPIP tunnel interface, e.g. 'ipip-to-hq' `{"type":"string","pattern":"^\\S+$"}`                                                                                |
 | `remote_address`  | Yes      | Remote endpoint IP address `{"type":"string"}`                                                                                                                                  |
 | `local_address`   | No       | Local endpoint IP address `{"type":"string"}`                                                                                                                                   |
@@ -119,7 +121,7 @@ Creates an IPv4 IPIP (IP-in-IP) L3 tunnel interface (`/interface ipip`). Use for
 | `dscp`            | No       | DSCP for encapsulated packets: 'inherit' or 0-63 `{"anyOf":[{"type":"integer","minimum":0,"maximum":63},{"type":"string","pattern":"^(inherit\|[0-9]\|[1-5][0-9]\|6[0-3])$"}]}` |
 | `mtu`             | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                                                                               |
 | `comment`         | No       | `{"type":"string"}`                                                                                                                                                             |
-| `disabled`        | No       | `{"default":false,"type":"boolean"}`                                                                                                                                            |
+| `disabled`        | No       | `{"type":"boolean"}`                                                                                                                                                            |
 
 ## list_ipip_tunnels
 
@@ -182,6 +184,7 @@ Creates an EoIP (Ethernet over IP) L2 tunnel interface (`/interface eoip`). Use 
 
 | Parameter                    | Required | Definition                                                                                                                                                                      |
 | ---------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`                  | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`            |
 | `arp_accept`                 | No       | `{"type":"boolean"}`                                                                                                                                                            |
 | `loop_protect`               | No       | `{"type":"string","enum":["default","off","on"]}`                                                                                                                               |
 | `loop_protect_send_interval` | No       | `{"type":"string","minLength":1}`                                                                                                                                               |
@@ -196,12 +199,12 @@ Creates an EoIP (Ethernet over IP) L2 tunnel interface (`/interface eoip`). Use 
 | `allow_fast_path`            | No       | Allow FastPath processing for this tunnel `{"type":"boolean"}`                                                                                                                  |
 | `ipsec_secret`               | No       | Pre-shared key to auto-create an IPsec policy securing the tunnel `{"type":"string"}`                                                                                           |
 | `dscp`                       | No       | DSCP for encapsulated packets: 'inherit' or 0-63 `{"anyOf":[{"type":"integer","minimum":0,"maximum":63},{"type":"string","pattern":"^(inherit\|[0-9]\|[1-5][0-9]\|6[0-3])$"}]}` |
-| `mac_address`                | No       | MAC address of the EoIP interface `{"type":"string"}`                                                                                                                           |
+| `mac_address`                | No       | MAC address of the EoIP interface. Supply a unique address when copying. `{"type":"string"}`                                                                                    |
 | `arp`                        | No       | Address Resolution Protocol mode for the interface `{"type":"string","enum":["disabled","enabled","local-proxy-arp","proxy-arp","reply-only"]}`                                 |
 | `arp_timeout`                | No       | ARP entry timeout, e.g. '30s' or 'auto' `{"type":"string"}`                                                                                                                     |
 | `mtu`                        | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                                                                               |
 | `comment`                    | No       | `{"type":"string"}`                                                                                                                                                             |
-| `disabled`                   | No       | `{"default":false,"type":"boolean"}`                                                                                                                                            |
+| `disabled`                   | No       | `{"type":"boolean"}`                                                                                                                                                            |
 
 ## list_eoip_tunnels
 

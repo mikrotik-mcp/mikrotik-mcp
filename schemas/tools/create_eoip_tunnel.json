@@ -3,6 +3,11 @@
   "title": "create_eoip_tunnel",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "arp_accept": {
       "type": "boolean"
     },
@@ -73,7 +78,7 @@
       ]
     },
     "mac_address": {
-      "description": "MAC address of the EoIP interface",
+      "description": "MAC address of the EoIP interface. Supply a unique address when copying.",
       "type": "string"
     },
     "arp": {
@@ -94,7 +99,6 @@
       "type": "string"
     },
     "disabled": {
-      "default": false,
       "type": "boolean"
     }
   },
