@@ -15,6 +15,10 @@
     "count_only": {
       "description": "Return just the number of matches.",
       "type": "boolean"
+    },
+    "show_ids": {
+      "description": "List stable script IDs and metadata for copy_from without script source.",
+      "type": "boolean"
     }
   }
 }

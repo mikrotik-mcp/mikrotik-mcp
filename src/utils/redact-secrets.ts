@@ -120,6 +120,11 @@ const REDACT_RE = new RegExp(
 );
 
 export function redactSecrets(text: string): string {
+  if (
+    text.includes("/system script ") &&
+    (text.includes(" source=") || text.includes("value-name=source]]="))
+  )
+    return "/system script [source omitted]";
   // eventScriptsMatch compares against a literal after get, without a field=value assignment.
   if (
     text.includes("[:tostr [") &&

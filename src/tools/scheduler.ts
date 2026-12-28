@@ -10,8 +10,63 @@ import type { ToolContext } from "../core/context";
 import type { ToolModule } from "../core/registry";
 import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
 import { routerOSDurationNanos } from "../core/routeros-time";
-import { copyEventRow, eventCopySource } from "./_checked-write";
+import { copyEventRow, eventCopySource, eventScriptsMatch } from "./_checked-write";
+import { addVerifiedRow } from "./_create-rule";
 import { confirmScripts, unsetProperties } from "../core/schema";
+
+const scriptOwner = z
+  .string()
+  .regex(/^\P{Cc}*$/u)
+  .optional()
+  .describe(
+    "Stored owner label. It does not authenticate a user or grant permissions. Empty clears the label.",
+  );
+const scriptColumns = "name,owner,policy,dont-require-permissions,run-count,last-started,invalid";
+
+async function scriptMatches(
+  ctx: ToolContext,
+  id: string,
+  input: {
+    name: string;
+    owner?: string;
+    policy?: string;
+    comment?: string;
+    source?: string;
+    dont_require_permissions?: boolean;
+    copy_from?: string;
+  },
+) {
+  const match = new Cmd("/system script print count-only where")
+    .set(".id", id)
+    .raw("and")
+    .set("name", input.name);
+  if (input.owner !== undefined) match.raw("and").set("owner", input.owner);
+  if (input.comment === "") match.raw("and !comment");
+  else if (input.comment !== undefined) match.raw("and").set("comment", input.comment);
+  if (input.policy !== undefined) match.raw("and").set("policy", input.policy);
+  if (input.dont_require_permissions !== undefined)
+    match.raw("and").bool("dont-require-permissions", input.dont_require_permissions);
+  if ((await executeMikrotikCommand(match.build(), ctx)).trim() !== "1") return false;
+  if (
+    input.source !== undefined &&
+    !(await eventScriptsMatch(ctx, "/system script", id, { source: input.source }))
+  )
+    return false;
+  if (!input.copy_from) return true;
+  const inherited = [];
+  if (input.source === undefined) inherited.push("source");
+  if (input.owner === undefined) inherited.push("owner");
+  if (!inherited.length) return true;
+  const checks = inherited.map(
+    (key) => `([/system script get $src ${key}]=[/system script get $dst ${key}])`,
+  );
+  const source = new Cmd("/system script find where").set(".id", input.copy_from);
+  const target = new Cmd("/system script find where").set(".id", id);
+  const cmd = new Cmd(`:local src [${source.build()}]; :local dst [${target.build()}];`).raw(
+    `:if ([:len $src]=1 && [:len $dst]=1) do={ :put (${checks.join(" && ")}) }`,
+  );
+  return (await executeMikrotikCommand(cmd.build(), ctx)).trim() === "true";
+}
 
 const second = 1_000_000_000n;
 const day = 86400n * second;
@@ -464,13 +519,21 @@ export const schedulerTools: ToolModule = [
       "To execute a stored script immediately use run_script. " +
       "To schedule a script to run periodically use create_scheduler (set on_event to the script name). " +
       "dont_require_permissions skips policy-permission checks of the caller. " +
-      "Returns the added script's detail including its name and source.",
+      "For copy_from review the source with get_script first, then supply confirm_scripts=true and a new name. Copies keep caller checks enabled, default to policy=read and inherit the original source and owner unless replaced. Copies and explicit owner writes verify settings without returning code.",
     inputSchema: {
-      name: z.string().describe("Name for the script"),
+      name: z.string().min(1).describe("Name for the script"),
+      owner: scriptOwner,
+      copy_from: rowId
+        .optional()
+        .describe(
+          "Stable source ID from list_scripts with show_ids=true. A stored script can be called immediately by existing hooks.",
+        ),
+      confirm_scripts: confirmScripts,
       source: z
         .string()
+        .optional()
         .describe(
-          "Script source code, VERBATIM (may contain spaces/semicolons/quotes — they are quoted " +
+          "Required unless copying. Empty source can mark the script invalid. Script source code, VERBATIM (may contain spaces/semicolons/quotes — they are quoted " +
             "and escaped for the console automatically). Never HTML-escape it: pass `<`, `>`, `&` " +
             "as themselves, since `&lt;`/`&gt;`/`&amp;` are stored literally and break comparisons.",
         ),
@@ -486,15 +549,32 @@ export const schedulerTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Adding script: name=${a.name}`);
-      const cmd = new Cmd("/system script add")
-        .set("name", a.name)
-        .set("source", a.source)
-        .opt("policy", a.policy)
-        .opt("comment", a.comment)
-        .flag("dont-require-permissions", a.dont_require_permissions)
-        .build();
-
-      const result = await executeMikrotikCommand(cmd, ctx);
+      if (!a.copy_from && a.source === undefined)
+        return "Error: Supply source or a reviewed copy_from script.";
+      if (a.copy_from && (!a.confirm_scripts || a.dont_require_permissions))
+        return "Error: Review the source, set confirm_scripts=true and keep caller permission checks enabled when copying.";
+      const policy = a.copy_from ? (a.policy ?? "read") : a.policy;
+      const cmd = new Cmd("/system script add").set("name", a.name);
+      if (a.source !== undefined) cmd.raw(`source=${quoted(a.source)}`);
+      if (policy !== undefined) cmd.set("policy", policy);
+      if (a.owner !== undefined) cmd.set("owner", a.owner);
+      cmd.opt("comment", a.comment);
+      if (a.copy_from || a.owner !== undefined) {
+        cmd.bool("dont-require-permissions", a.dont_require_permissions ?? false);
+        const findCreated = new Cmd("/system script find where").set("name", a.name);
+        return addVerifiedRow(
+          "/system script",
+          cmd,
+          ctx,
+          { copy_from: a.copy_from, findCreated },
+          async (id) => {
+            if (!(await scriptMatches(ctx, id, { ...a, policy })))
+              return "Error: Script creation unconfirmed. Verify the stored settings before use.";
+          },
+        ).catch(() => "Error: Script creation unconfirmed. Check the repository before retrying.");
+      }
+      cmd.flag("dont-require-permissions", a.dont_require_permissions);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to add script: ${result}`;
 
       const details = await executeMikrotikCommand(
@@ -519,6 +599,10 @@ export const schedulerTools: ToolModule = [
     inputSchema: {
       name_filter: z.string().optional().describe("Partial name match"),
       ...scriptSelection,
+      show_ids: z
+        .boolean()
+        .optional()
+        .describe("List stable script IDs and metadata for copy_from without script source."),
     },
     async handler(a, ctx) {
       ctx.info("Listing scripts");
@@ -527,13 +611,13 @@ export const schedulerTools: ToolModule = [
       const where = scriptWhere(a);
       if (a.count_only) return scriptCount("/system script", where, ctx);
       const legacy = await isRouterOS6(ctx);
-      const fields = "name,owner,policy,last-started,run-count";
+      const fields = a.show_ids ? scriptColumns : "name,owner,policy,last-started,run-count";
       const cmd = new Cmd("/system script print");
       if (legacy) cmd.raw("as-value");
-      else cmd.set("proplist", fields);
+      else cmd.raw(a.show_ids ? "show-ids" : undefined).set("proplist", fields);
       cmd.raw(where.trim());
       const result = await executeMikrotikCommand(
-        legacy ? legacyPrint(cmd.build(), fields) : cmd.build(),
+        legacy ? legacyPrint(cmd.build(), a.show_ids ? `.id,${fields}` : fields) : cmd.build(),
         ctx,
       );
       if (looksLikeError(result)) return "Error: Script list unavailable.";
@@ -625,18 +709,21 @@ export const schedulerTools: ToolModule = [
     title: "Update Script in Repository",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Modifies an existing stored script in the system script repository (`/system script set [find name=...]`) in place without deleting and recreating it. " +
-      'Targets the script by its current `name`; supply `new_name` to rename it. Any combination of `source`, `policy`, `comment`, or `dont_require_permissions` can be updated, with automatic RouterOS console quoting and `$` / `"` / `\\` / newline escaping. ' +
+      "Modifies an existing stored script in the system script repository (`/system script set numbers=<id>`) in place without deleting and recreating it. " +
+      'Targets the script by its current `name`; supply `new_name` to rename it. Any combination of `source`, `owner`, `policy`, `comment`, or `dont_require_permissions` can be updated, with automatic RouterOS console quoting and `$` / `"` / `\\` / newline escaping. ' +
       "To inspect a script before editing use get_script; to run it on demand use run_script.",
     inputSchema: {
-      unset: unsetProperties,
-      name: z.string().describe("Current name of the script to update"),
-      new_name: z.string().optional().describe("New name if renaming the script"),
+      unset: unsetProperties.describe(
+        "Clear comment or policy. Clearing policy removes all script grants. Do not combine with replacement values for the same fields.",
+      ),
+      name: z.string().min(1).describe("Current name of the script to update"),
+      owner: scriptOwner,
+      new_name: z.string().min(1).optional().describe("New name if renaming the script"),
       source: z
         .string()
         .optional()
         .describe(
-          "Updated script source code, VERBATIM (may contain spaces/semicolons/quotes/newlines — they are quoted " +
+          "Empty source clears the code and can mark the script invalid. Updated script source code, VERBATIM (may contain spaces/semicolons/quotes/newlines — they are quoted " +
             "and escaped for the console automatically). Never HTML-escape it: pass `<`, `>`, `&` " +
             "as themselves, since `&lt;`/`&gt;`/`&amp;` are stored literally and break comparisons.",
         ),
@@ -652,27 +739,34 @@ export const schedulerTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Updating script: name=${a.name}`);
-      const count = await executeMikrotikCommand(
-        `/system script print count-only where name=${quoted(a.name)}`,
-        ctx,
-      );
-      if (count.trim() === "0") return `Script '${a.name}' not found.`;
-
-      const cmd = new Cmd(`/system script set [find name=${quoted(a.name)}]`)
-        .opt("name", a.new_name)
-        .opt("source", a.source)
-        .opt("policy", a.policy)
-        .opt("comment", a.comment)
-        .bool("dont-require-permissions", a.dont_require_permissions)
-        .unset(a.unset)
-        .build();
-
-      if (!/[=!]/.test(cmd.slice(cmd.indexOf("]")))) return "No updates specified.";
-
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to update script: ${result}`;
-
+      const find = new Cmd("/system script find where").set("name", a.name);
+      const id = (await executeMikrotikCommand(`:put [${find.build()}]`, ctx)).trim();
+      if (!id) return `Script '${a.name}' not found.`;
+      if (!rowId.safeParse(id).success) return "Error: Expected one matching script ID.";
+      const clearPolicy = a.unset?.includes("policy");
+      if (
+        a.unset?.some((key: string) => key !== "policy" && key !== "comment") ||
+        (clearPolicy && a.policy !== undefined) ||
+        (a.unset?.includes("comment") && a.comment !== undefined)
+      )
+        return "Error: Only policy and comment can be cleared with unset. Omit their replacement values.";
+      const cmd = new Cmd("/system script set").set("numbers", id).opt("name", a.new_name);
+      if (a.source !== undefined) cmd.raw(`source=${quoted(a.source)}`);
+      if (a.owner !== undefined) cmd.set("owner", a.owner);
+      const policy = clearPolicy ? "" : a.policy;
+      if (policy !== undefined) cmd.set("policy", policy);
+      const comment = a.unset?.includes("comment") ? "" : a.comment;
+      cmd.opt("comment", comment).bool("dont-require-permissions", a.dont_require_permissions);
+      const write = cmd.build();
+      if (write === `/system script set numbers=${id}`) return "No updates specified.";
+      const result = await executeMikrotikCommand(write, ctx);
+      if (looksLikeError(result)) return "Error: Failed to update script.";
       const target = a.new_name ?? a.name;
+      if (
+        !(await scriptMatches(ctx, id, { ...a, name: target, policy, comment }).catch(() => false))
+      )
+        return "Error: Script update unconfirmed. Check the repository before retrying.";
+      if (a.owner !== undefined) return `Script updated and verified on ${id}.`;
       const details = await executeMikrotikCommand(
         `/system script print detail where name=${quoted(target)}`,
         ctx,

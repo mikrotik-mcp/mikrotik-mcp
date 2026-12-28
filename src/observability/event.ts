@@ -167,6 +167,13 @@ function nestedTool(tool: string, args: unknown) {
 // can contain a signed URL, so keep the method and source, never the URL.
 function auditInputFor(tool: string, args: unknown): unknown {
   if (tool === "memory_record_outcome") return { assessment: REDACTED };
+  if (
+    (tool === "add_script" || tool === "update_script") &&
+    args &&
+    typeof args === "object" &&
+    "source" in args
+  )
+    return { ...args, source: REDACTED };
   if ((tool === "add_netwatch" || tool === "update_netwatch") && args && typeof args === "object") {
     const input = { ...args } as Record<string, unknown>;
     for (const key of ["up_script", "down_script", "test_script"])
@@ -246,7 +253,10 @@ export function auditOutput(tool: string, args: unknown, output: string, isError
   if (name === "list_script_environment")
     return "Script environment omitted from activity history.";
   if (name === "preview_router_file") return "File preview omitted from activity history.";
-  if ((name === "get_script" || name === "get_ppp_profile") && !isError)
+  if (
+    ["add_script", "update_script", "list_scripts", "get_script"].includes(name) ||
+    (name === "get_ppp_profile" && !isError)
+  )
     return "Script contents omitted from activity history.";
   if (name === "download_file" || name === "upload_file")
     return isError

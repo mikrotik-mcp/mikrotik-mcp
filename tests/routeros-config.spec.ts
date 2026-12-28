@@ -190,6 +190,14 @@ test("dedicated tables expose only the approved unset keys and keep the original
     expect(desc.fields.every((f: { can_unset: boolean }) => f.can_unset)).toBe(true);
     expect(command).not.toHaveBeenCalled();
     const args = { menu, id: "*A", confirm_target: `${menu} *A` };
+    if (menu === "/system/script") {
+      command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
+      expect(await run("edit_routeros_item", { ...args, unset })).toContain("verified empty");
+      expect(command.mock.calls[0]?.[0]).toContain('set numbers=*A policy=""');
+      expect(command.mock.calls[0]?.[0]).toContain('find where .id=*A and policy=""');
+      expect(await run("edit_routeros_item", { ...args, unset })).toContain("unconfirmed");
+      continue;
+    }
     command.mockResolvedValueOnce("accepted\r\n");
     expect(await run("edit_routeros_item", { ...args, unset: [unset[0]] })).toContain(
       "Unset accepted",

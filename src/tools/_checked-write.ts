@@ -412,6 +412,7 @@ export async function eventScriptsMatch(
   path:
     | "/tool netwatch"
     | "/system scheduler"
+    | "/system script"
     | "/tool traffic-monitor"
     | "/iot mqtt subscriptions"
     | "/ip hotspot user profile"
@@ -426,6 +427,7 @@ export async function eventScriptsMatch(
       | "down-script"
       | "test-script"
       | "on-event"
+      | "source"
       | "on-master"
       | "on-backup"
       | "on-fail"

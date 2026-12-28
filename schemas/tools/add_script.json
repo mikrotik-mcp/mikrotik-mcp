@@ -5,11 +5,26 @@
   "properties": {
     "name": {
       "type": "string",
+      "minLength": 1,
       "description": "Name for the script"
     },
-    "source": {
+    "owner": {
+      "description": "Stored owner label. It does not authenticate a user or grant permissions. Empty clears the label.",
       "type": "string",
-      "description": "Script source code, VERBATIM (may contain spaces/semicolons/quotes — they are quoted and escaped for the console automatically). Never HTML-escape it: pass `<`, `>`, `&` as themselves, since `&lt;`/`&gt;`/`&amp;` are stored literally and break comparisons."
+      "pattern": "^\\P{Cc}*$"
+    },
+    "copy_from": {
+      "description": "Stable source ID from list_scripts with show_ids=true. A stored script can be called immediately by existing hooks.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
+    "confirm_scripts": {
+      "description": "Confirm that the named scripts have been reviewed for automatic execution.",
+      "type": "boolean"
+    },
+    "source": {
+      "description": "Required unless copying. Empty source can mark the script invalid. Script source code, VERBATIM (may contain spaces/semicolons/quotes — they are quoted and escaped for the console automatically). Never HTML-escape it: pass `<`, `>`, `&` as themselves, since `&lt;`/`&gt;`/`&amp;` are stored literally and break comparisons.",
+      "type": "string"
     },
     "policy": {
       "description": "Permission policy list, e.g. 'read,write,test,policy'",
@@ -24,5 +39,5 @@
       "type": "boolean"
     }
   },
-  "required": ["name", "source"]
+  "required": ["name"]
 }

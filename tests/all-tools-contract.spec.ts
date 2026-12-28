@@ -403,6 +403,7 @@ function fixture(name: string) {
     delete input.pin;
     delete input.hide_pin_number;
   }
+  if (name === "add_script") return tool.handler({ name: "lab", source: ":nothing" } as never, ctx);
   if (name === "add_bridge_vlan") input.vlan_ids = "10,20-30";
   if (name === "update_netwatch")
     return tool.handler({ host: "example.org", type: "icmp", packet_count: 5 } as never, ctx);
@@ -560,7 +561,12 @@ update_script update_wireguard_peer
     .split(/\s+/),
 )("%s stops after the existence check when the target is missing", async (name) => {
   command.mockResolvedValue(
-    ["remove_netwatch", "remove_special_login", "remove_script_environment"].includes(name)
+    [
+      "remove_netwatch",
+      "remove_special_login",
+      "remove_script_environment",
+      "update_script",
+    ].includes(name)
       ? ""
       : "0",
   );
@@ -577,9 +583,11 @@ update_script update_wireguard_peer
             ? "netwatch find where host="
             : name === "remove_special_login"
               ? "special-login find where user="
-              : name === "remove_script_environment"
-                ? "script environment find where name="
-                : "count-only",
+              : name === "update_script"
+                ? "script find where name="
+                : name === "remove_script_environment"
+                  ? "script environment find where name="
+                  : "count-only",
   );
 });
 

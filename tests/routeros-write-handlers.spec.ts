@@ -119,6 +119,8 @@ function argsFor(shape: z.ZodRawShape): Record<string, unknown> | null {
       inspectPublicKey(sshKey)!.fingerprint,
     ]);
   }
+  if ("source" in shape && "dont_require_permissions" in shape && !("new_name" in shape))
+    input.source = ":nothing";
   if ("common_name" in shape && "pem" in shape) input.common_name = "fixture.test";
   if ("comment" in shape) input.comment = "coverage-contract";
   if ("connect_to" in shape && "password" in shape && "user" in shape)
@@ -341,6 +343,7 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
   if (args && (tool.name === "add_dot1x_server" || tool.name === "update_dot1x_server"))
     delete args.reauth_timeout; // RouterOS accepts either legacy timeout or the 7.25 period, not both.
   if (args) {
+    if (tool.name === "add_script") delete args.owner; // Use the ordinary create path without a preflight lookup.
     if (tool.name === "create_bridge" || tool.name === "update_bridge")
       delete args.last_member_interval;
     if (tool.name === "create_vrrp_interface" || tool.name === "update_vrrp_interface")

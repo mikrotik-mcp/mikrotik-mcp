@@ -1571,6 +1571,78 @@ test("special-login list aliases retain IDs on RouterOS 6", async () => {
     version.major = 7;
   }
 });
+test("script copies require review, preserve caller checks and compare the stored code on-device", async () => {
+  const input = { name: "lab", copy_from: "*B", confirm_scripts: true };
+  for (const args of [
+    { name: "lab" },
+    { ...input, confirm_scripts: false },
+    { ...input, dont_require_permissions: true },
+  ])
+    expect(await run("add_script", args)).toContain("Error:");
+  await expect(run("add_script", { ...input, copy_from: "*1;:put" })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  for (const ok of [true, false]) {
+    command.mockClear();
+    for (const reply of ["1", "0", "*C", "*C", "1", "1", String(ok)])
+      command.mockResolvedValueOnce(reply);
+    expect(await run("add_script", input)).toContain(ok ? "Created and verified" : "unconfirmed");
+    expect(command.mock.calls[2]![0]).toBe(
+      ":put [/system script add name=lab policy=read dont-require-permissions=no copy-from=*B]",
+    );
+    expect(command.mock.calls[5]![0]).toContain(
+      "where .id=*C and name=lab and policy=read and dont-require-permissions=no",
+    );
+    expect(command.mock.calls[6]![0]).toContain(
+      "get $src source]=[/system script get $dst source]) && ([/system script get $src owner]=[/system script get $dst owner]",
+    );
+    expect(command.mock.calls.some(([line]) => /script run|print detail/.test(line))).toBe(false);
+  }
+});
+test("script edits bind the original ID, accept explicit empties and omit source from activity history", async () => {
+  const { auditOutput } = await import("../src/observability/event");
+  const input = {
+    name: "lab",
+    new_name: "next",
+    owner: "ops team",
+    source: ':put "private-lab"',
+    unset: ["policy", "comment"],
+  };
+  command
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("true");
+  expect(await run("update_script", input)).toContain("verified on *F");
+  expect(command.mock.calls[1]![0]).toContain(
+    '/system script set numbers=*F name=next source=":put \\"private-lab\\"" owner="ops team" policy=""',
+  );
+  expect(command.mock.calls[2]![0]).toContain(
+    'where .id=*F and name=next and owner="ops team" and !comment and policy=""',
+  );
+  for (const [text] of command.mock.calls)
+    expect(redactAuditText(text)).not.toContain("private-lab");
+  for (const name of ["add_script", "update_script"]) {
+    expect(JSON.stringify(auditArguments(name, input, false))).not.toContain("private-lab");
+    expect(auditOutput(name, input, input.source, false)).not.toContain("private-lab");
+  }
+  command.mockResolvedValueOnce("*A;*B");
+  expect(await run("update_script", input)).toContain("one matching");
+  command.mockResolvedValueOnce("*A").mockResolvedValueOnce("").mockResolvedValueOnce("0");
+  expect(await run("update_script", { name: "lab", owner: "", source: "" })).toContain(
+    "unconfirmed",
+  );
+  expect(command.mock.calls.at(-2)![0]).toContain('source="" owner=""');
+});
+test("script IDs can be listed without reading source", async () => {
+  command.mockResolvedValueOnce('*1 name="lab" owner="ops"');
+  expect(await run("list_scripts", { show_ids: true, name_filter: "lab" })).toContain("*1");
+  const read = command.mock.calls[0]![0];
+  expect(read).toContain("show-ids proplist=name,owner,policy");
+  expect(read).not.toContain("source");
+  command.mockResolvedValueOnce("*F name=lab");
+  expect(await run("list_scripts", { show_ids: true, exact_name: "lab" })).toContain("*F");
+  expect(command.mock.lastCall?.[0]).toContain('where name="lab"');
+});
 test("dedicated script creation records explicit fields without executing the script", async () => {
   await run("add_script", {
     name: "audit",
@@ -1580,7 +1652,7 @@ test("dedicated script creation records explicit fields without executing the sc
     dont_require_permissions: true,
   });
   expect(command.mock.calls[0]![0]).toBe(
-    "/system script add name=audit source=:nothing policy=read comment=lab dont-require-permissions=yes",
+    '/system script add name=audit source=":nothing" policy=read comment=lab dont-require-permissions=yes',
   );
   expect(command.mock.calls.some(([line]) => line.includes("script run"))).toBe(false);
 });
@@ -1637,7 +1709,7 @@ test.each([
   [
     "/system/script/set",
     "update_script",
-    "numbers comment dont-require-permissions name policy source",
+    "numbers comment name owner policy dont-require-permissions source",
   ],
   [
     "/system/scheduler/set",

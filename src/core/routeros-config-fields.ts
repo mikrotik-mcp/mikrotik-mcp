@@ -1829,6 +1829,7 @@ export const dedicatedUnset: Readonly<Record<string, string>> = {
   "/routing/rule": "chain dst-address interface min-prefix realm routing-mark src-address vrf",
   "/routing/table": "fib",
   "/system/scheduler": "days",
+  "/system/script": "policy",
   "/tool/netwatch":
     "accept-icmp-time-exceeded certificate check-certificate dns-server early-failure-detection early-success-detection http-codes http-host http-path ignore-initial-down ignore-initial-up interval packet-count packet-interval packet-size port record-type sni src-address start-delay startup-delay thr-avg thr-fail-count thr-http-time thr-jitter thr-loss-count thr-loss-percent thr-max thr-resolve-time thr-stdev thr-tcp-conn-time timeout ttl",
 };
@@ -1879,6 +1880,11 @@ type EditorSpec = FieldList & {
 };
 const netwatchUnset = `${dedicatedUnset["/tool/netwatch"]} up-script down-script test-script`;
 export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
+  "/system/script": {
+    selector: "name",
+    values: "comment name owner policy",
+    setOnly: "dont-require-permissions source",
+  },
   "/routing/fantasy": {
     selector: "id",
     fixed: { action: "set" },
@@ -2646,7 +2652,9 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & DedicatedCr
     "/system/scheduler": {
       values: "comment copy-from days disabled interval name on-event policy start-date start-time",
     },
-    "/system/script": { values: "comment dont-require-permissions name policy source" },
+    "/system/script": {
+      values: "comment copy-from dont-require-permissions name owner policy source",
+    },
     "/tool/netwatch": {
       values: `${dedicatedEditFields["/tool/netwatch"]!.values} disabled copy-from`,
     },
