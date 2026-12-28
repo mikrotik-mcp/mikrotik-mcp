@@ -3,6 +3,11 @@
   "title": "add_ipv6_dhcp_relay",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "dhcp_options": {
       "type": "string",
       "minLength": 1
@@ -16,7 +21,8 @@
       "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
     },
     "name": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "interface": {
       "type": "string",
@@ -39,7 +45,6 @@
       "type": "string"
     },
     "disabled": {
-      "default": false,
       "type": "boolean"
     }
   },

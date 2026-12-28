@@ -1,5 +1,6 @@
 /** DHCPv6 relay — `/ipv6 dhcp-relay`. */
 import { z } from "zod";
+import { addVerifiedRow, addSelectors } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -20,17 +21,18 @@ export const ipv6DhcpRelayTools: ToolModule = [
       "    dhcp_server: comma-separated IPv6 address(es) of upstream DHCPv6 servers.\n" +
       "    interface: the interface facing the DHCPv6 clients.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       dhcp_options: z.string().trim().min(1).optional(),
       store_relayed_bindings: z.boolean().optional(),
       link_address: z.ipv6().optional(),
 
-      name: z.string(),
+      name: z.string().trim().min(1),
       interface: z.string().describe("Interface facing the DHCPv6 clients"),
       dhcp_server: z.string().describe("Comma-separated upstream DHCPv6 server IPv6 address(es)"),
       delay_threshold: z.string().trim().min(1).optional(),
       delay_time: z.string().trim().min(1).optional().describe("Alias for delay_threshold"),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       if (a.delay_threshold && a.delay_time) return "Error: Supply only one delay threshold.";
@@ -44,10 +46,10 @@ export const ipv6DhcpRelayTools: ToolModule = [
         .opt("link-address", a.link_address)
         .opt("delay-threshold", a.delay_threshold ?? a.delay_time)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
+        .bool("disabled", a.disabled);
+      if (a.copy_from) return addVerifiedRow("/ipv6 dhcp-relay", cmd, ctx, a);
 
-      const result = await executeMikrotikCommand(cmd, ctx);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to add DHCPv6 relay: ${result}`;
       const details = await executeMikrotikCommand(
         `/ipv6 dhcp-relay print detail where name=${quoted(a.name)}`,

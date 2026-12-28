@@ -397,6 +397,72 @@ test.each([
   },
 );
 
+test("DHCPv6 bindings require a 32-bit IAID or an existing source and distinguish addresses from delegated prefixes", async () => {
+  const duid = "0x00030001020000000001";
+  const add = (args: Record<string, unknown>) => run("add_ipv6_dhcp_binding", { duid, ...args });
+  expect(await add({})).toContain("IAID");
+  for (const iaid of [-1, 0x100000000, "4294967296", "0x100000000", "1.2", ""])
+    await expect(add({ iaid })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  for (const iaid of [0, 4294967295, "0x1", "4294967295"]) {
+    command
+      .mockClear()
+      .mockResolvedValueOnce("*F")
+      .mockResolvedValueOnce("*F X address=2001:db8::1/128");
+    expect(await add({ iaid, address: "2001:db8::1" })).toContain("*F X");
+    expect(command.mock.calls[0]?.[0]).toContain(`ia-type=na duid=${duid} iaid=${iaid}`);
+    expect(command.mock.calls[1]?.[0]).toBe(
+      "/ipv6 dhcp-server binding print detail show-ids where .id=*F",
+    );
+  }
+  command
+    .mockClear()
+    .mockResolvedValueOnce("*B")
+    .mockResolvedValueOnce("*D")
+    .mockResolvedValueOnce("*D X address=2001:db8::/64");
+  await add({ copy_from: "*B", prefix: "2001:db8::/64", disabled: false });
+  expect(command.mock.calls[1]?.[0]).toContain(`ia-type=pd duid=${duid} disabled=no copy-from=*B`);
+});
+
+test("DHCPv6 binding removal resolves one row and never repeats a DUID lookup inside the write", async () => {
+  const remove = (binding_id: string) => run("remove_ipv6_dhcp_binding", { binding_id });
+  const duid = "0x00030001020000000001";
+  command.mockResolvedValueOnce("*B;*C").mockResolvedValueOnce("*C").mockResolvedValueOnce("");
+  expect(await remove(duid)).toContain("exactly one");
+  expect(command).toHaveBeenCalledTimes(1);
+  expect(await remove("*C")).toContain("removed successfully");
+  expect(command.mock.calls[2]?.[0]).toBe("/ipv6 dhcp-server binding remove numbers=*C");
+  await run("list_ipv6_dhcp_bindings", {});
+  expect(command.mock.calls[3]?.[0]).toContain("print detail show-ids");
+});
+
+test.each([
+  [
+    "add_ip_dhcp_relay",
+    { dhcp_server: "192.0.2.1", interface: "lan" },
+    "/ip dhcp-relay add interface=lan",
+  ],
+  [
+    "add_ipv6_dhcp_relay",
+    { name: "relay", dhcp_server: "2001:db8::1", interface: "lan" },
+    "/ipv6 dhcp-relay add name=relay",
+  ],
+  [
+    "add_ipv6_dhcp_option",
+    { name: "test", code: 65535 },
+    "/ipv6 dhcp-server option add name=test code=65535",
+  ],
+] as const)(
+  "%s can copy with a stable ID and omitted optional values",
+  async (tool, args, expected) => {
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+    expect(await run(tool, { ...args, copy_from: "*A" })).toContain("verified *F");
+    expect(command.mock.calls[1]?.[0]).toContain(expected);
+    expect(command.mock.calls[1]?.[0]).toContain(" copy-from=*A]");
+    expect(command.mock.calls[1]?.[0]).not.toMatch(/disabled=|value=/);
+  },
+);
+
 test("dedicated add descriptions and audit bindings use the registered creation inputs", async () => {
   for (const menu of Object.keys(dedicatedAddFields)) {
     const path = `${menu}/add`;
@@ -803,7 +869,7 @@ test.each([
   ],
   [
     "add_ipv6_dhcp_binding",
-    { duid: "0x11", prefix: "2001:db8:1::/64" },
+    { duid: "0x11", iaid: 0, prefix: "2001:db8:1::/64" },
     "address=2001:db8:1::/64 ia-type=pd",
   ],
   [

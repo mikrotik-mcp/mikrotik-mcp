@@ -208,6 +208,7 @@ const cases = moduleCatalog.flatMap((module) => {
     if (!tool.inputSchema) return [];
     const args = argsFor(tool.inputSchema);
     if (!args) return [];
+    if (tool.name === "add_ipv6_dhcp_binding") args.iaid = 0;
     if (tool.name === "add_ipv6_route")
       Object.assign(args, { dst_address: "2001:db8:2::/64", gateway: "2001:db8:1::1" });
     if (tool.name === "update_igmp_proxy_mfc") args.disabled = true;
@@ -281,6 +282,7 @@ beforeEach(() => {
     if (text.endsWith(" mount-filesystem]")) return "true";
     if (text.startsWith(":foreach")) return "*A\n*B";
     if (
+      text.startsWith(":put [/ipv6 dhcp-server binding find where ") ||
       text.startsWith(":put [/ipv6 pool find where ") ||
       text.startsWith(":put [/ipv6 dhcp-client find where ") ||
       text.startsWith(":put [/queue type find where name=") ||
@@ -354,7 +356,10 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
       delete args.copy_from; // This fixture has no source row.
       Object.assign(args, { dynamic: true, disabled: false });
     }
-    if (tool.name === "add_ipv6_dhcp_binding") delete args.prefix;
+    if (tool.name === "add_ipv6_dhcp_binding") {
+      delete args.prefix;
+      args.iaid = 0;
+    }
     if (tool.name === "add_ipv6_dhcp_relay") delete args.delay_time;
     if (tool.name.endsWith("_bgp_connection")) delete args.instance; // 7.17 has no explicit instance
     if (tool.name.endsWith("_ipv6_raw_rule")) {

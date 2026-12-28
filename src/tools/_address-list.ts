@@ -1,8 +1,8 @@
 import { z } from "zod";
 import type { ToolContext } from "../core/context";
 import { executeMikrotikCommand } from "../core/connector";
-import { Cmd, extractCreatedId, looksLikeError, readBackUnavailable } from "../core/routeros";
-import { addSelectors } from "./_create-rule";
+import { Cmd } from "../core/routeros";
+import { addSelectors, addWithDetails } from "./_create-rule";
 
 export const listEntryFields = {
   list: z.string().min(1).describe("Address-list name"),
@@ -65,15 +65,6 @@ export async function addListEntry(
     .bool("dynamic", dynamic)
     .bool("disabled", a.disabled)
     .opt("copy-from", a.copy_from);
-  const result = await executeMikrotikCommand(`:put [${cmd.build()}]`, ctx);
   const label = path.startsWith("/ipv6") ? "IPv6 address-list entry" : "Address-list entry";
-  if (looksLikeError(result)) return `Failed to add ${label}: ${result}`;
-  const id = extractCreatedId(result);
-  if (id) {
-    const read = new Cmd(`${path} print detail show-ids where`).set(".id", id);
-    const details = await executeMikrotikCommand(read.build(), ctx).catch(() => "");
-    if (!readBackUnavailable(details) && details.match(/^[ \t]*(\*[\dA-F]+)\s/im)?.[1] === id)
-      return `${label} added successfully:\n\n${details}`;
-  }
-  return `Error: ${label} creation unconfirmed. Inspect the list before retrying.`;
+  return addWithDetails(path, cmd, label, ctx);
 }

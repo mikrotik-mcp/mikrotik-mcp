@@ -25923,6 +25923,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "dhcp_server_vrf": {
             "type": "string",
             "minLength": 1
@@ -25931,8 +25936,9 @@
             "type": "boolean"
           },
           "name": {
+            "description": "Relay name. Omit for an automatically assigned name.",
             "type": "string",
-            "description": "Relay instance name"
+            "minLength": 1
           },
           "interface": {
             "type": "string",
@@ -25962,7 +25968,7 @@
             "type": "boolean"
           }
         },
-        "required": ["name", "interface", "dhcp_server"]
+        "required": ["interface", "dhcp_server"]
       }
     },
     {
@@ -31027,6 +31033,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "dhcp_options": {
             "type": "string",
             "minLength": 1
@@ -31040,7 +31051,8 @@
             "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "interface": {
             "type": "string",
@@ -31063,7 +31075,6 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
         },
@@ -31373,11 +31384,16 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates a static IPv6 DHCPv6 server binding (`/ipv6 dhcp-server binding add`) that pins a delegated prefix or specific IPv6 address to a client identified by its DUID. Use to ensure a known client always receives the same prefix/address assignment. The binding references a server created by create_ipv6_dhcp_server; for viewing all bindings use list_ipv6_dhcp_bindings. Returns the created binding's detail or a completion notice.\n\nArgument notes:\n    duid: client DHCP Unique Identifier (required) — the binding matches on this.\n    prefix: delegated prefix e.g. '2001:db8:1::/64'.\n    address: specific IPv6 address to assign (alternative to prefix).\n    iaid: Identity Association ID.\n    server: target DHCPv6 server name, or 'all' to match any server.\n    life_time: RouterOS duration string e.g. '1d', '12h'.",
+      "description": "Creates a static IPv6 DHCPv6 server binding (`/ipv6 dhcp-server binding add`) that pins a delegated prefix or specific IPv6 address to a client identified by its DUID and IAID. Use to ensure a known client always receives the same prefix/address assignment. The binding references a server created by create_ipv6_dhcp_server; for viewing all bindings use list_ipv6_dhcp_bindings. Returns the created binding's detail or a completion notice.\n\nArgument notes:\n    duid: client DHCP Unique Identifier (required) — the binding matches on this.\n    prefix: delegated prefix e.g. '2001:db8:1::/64'.\n    address: specific IPv6 address to assign (alternative to prefix).\n    iaid: Required unless inherited from copy_from. Accepts decimal or 0x-prefixed values.\n    server: target DHCPv6 server name, or 'all' to match any server.\n    life_time: RouterOS duration string e.g. '1d', '12h'.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "address_lists": {
             "type": "string",
             "minLength": 1
@@ -31423,11 +31439,22 @@
           },
           "duid": {
             "type": "string",
+            "minLength": 1,
             "description": "Client DUID the binding matches"
           },
           "iaid": {
-            "description": "Identity Association ID",
-            "type": "string"
+            "description": "Identity association ID. Required unless copying.",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:[0-9]+|0x[0-9a-fA-F]+)$"
+              }
+            ]
           },
           "server": {
             "description": "DHCPv6 server name, or 'all'",
@@ -31440,7 +31467,6 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
         },
@@ -31483,7 +31509,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Permanently deletes an IPv6 DHCPv6 server binding (`/ipv6 dhcp-server binding remove`) identified by its RouterOS `.id` or by its client DUID. Use to revoke a static prefix assignment or clear a stale dynamic lease. The `.id` comes from list_ipv6_dhcp_bindings; supply either `.id` (e.g. '*1') or a DUID string — the tool tries `.id` first then falls back to DUID. To remove the server itself use remove_ipv6_dhcp_server. Returns a success or not-found message.",
+      "description": "Permanently deletes an IPv6 DHCPv6 server binding (`/ipv6 dhcp-server binding remove`) identified by its RouterOS `.id` or by its client DUID. Use to revoke a static prefix assignment or clear a stale dynamic lease. The `.id` comes from list_ipv6_dhcp_bindings; supply either `.id` (e.g. '*1') or a DUID string — use an ID if the client has multiple bindings. To remove the server itself use remove_ipv6_dhcp_server. Returns a success or not-found message.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -31509,8 +31535,14 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "name": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "code": {
             "type": "integer",
@@ -31519,14 +31551,14 @@
             "description": "Numeric DHCPv6 option code"
           },
           "value": {
-            "type": "string",
-            "description": "Option value (use '0x...' for raw hex)"
+            "description": "Option value (use '0x...' for raw hex)",
+            "type": "string"
           },
           "comment": {
             "type": "string"
           }
         },
-        "required": ["name", "code", "value"]
+        "required": ["name", "code"]
       }
     },
     {

@@ -18,6 +18,19 @@ export const addSelectors = {
     .describe("Insert before this stable .id and check the resulting order."),
 };
 
+export async function addWithDetails(path: string, cmd: Cmd, label: string, ctx: ToolContext) {
+  const result = await executeMikrotikCommand(`:put [${cmd.build()}]`, ctx);
+  if (looksLikeError(result)) return `Failed to add ${label}: ${result}`;
+  const id = extractCreatedId(result);
+  if (id) {
+    const read = new Cmd(`${path} print detail show-ids where`).set(".id", id);
+    const details = await executeMikrotikCommand(read.build(), ctx).catch(() => "");
+    if (!readBackUnavailable(details) && details.match(/^[ \t]*(\*[\dA-F]+)\s/im)?.[1] === id)
+      return `${label} added successfully:\n\n${details}`;
+  }
+  return `Error: ${label} creation unconfirmed. Inspect the list before retrying.`;
+}
+
 export async function addVerifiedRow(
   path: string,
   cmd: Cmd,

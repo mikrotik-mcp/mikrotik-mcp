@@ -16,18 +16,19 @@ description: "IPv4 DHCP relay agents with Option 82 support (`/ip dhcp-relay`)."
 
 Creates an IPv4 DHCP relay agent (`/ip dhcp-relay add`) that forwards DHCP requests from a local interface to one or more upstream DHCP servers. For IPv6 use add_ipv6_dhcp_relay.
 
-| Parameter                 | Required | Definition                                                                                                |
-| ------------------------- | -------- | --------------------------------------------------------------------------------------------------------- |
-| `dhcp_server_vrf`         | No       | `{"type":"string","minLength":1}`                                                                         |
-| `local_address_as_src_ip` | No       | `{"type":"boolean"}`                                                                                      |
-| `name`                    | Yes      | Relay instance name `{"type":"string"}`                                                                   |
-| `interface`               | Yes      | Interface facing DHCP clients `{"type":"string"}`                                                         |
-| `dhcp_server`             | Yes      | Comma-separated upstream DHCP server IPv4 address(es) `{"type":"string"}`                                 |
-| `local_address`           | No       | Local source IPv4 address for relayed packets `{"type":"string"}`                                         |
-| `delay_threshold`         | No       | Only relay packets older than this duration, e.g. '2s' `{"type":"string"}`                                |
-| `add_relay_info`          | No       | Insert DHCP Option 82 relay agent info `{"type":"boolean"}`                                               |
-| `relay_info_remote_id`    | No       | `{"type":"string"}`                                                                                       |
-| `disabled`                | No       | Pass false to enable explicitly. Omit for the RouterOS default (disabled on 7.25.3). `{"type":"boolean"}` |
+| Parameter                 | Required | Definition                                                                                                                                                           |
+| ------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`               | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `dhcp_server_vrf`         | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
+| `local_address_as_src_ip` | No       | `{"type":"boolean"}`                                                                                                                                                 |
+| `name`                    | No       | Relay name. Omit for an automatically assigned name. `{"type":"string","minLength":1}`                                                                               |
+| `interface`               | Yes      | Interface facing DHCP clients `{"type":"string"}`                                                                                                                    |
+| `dhcp_server`             | Yes      | Comma-separated upstream DHCP server IPv4 address(es) `{"type":"string"}`                                                                                            |
+| `local_address`           | No       | Local source IPv4 address for relayed packets `{"type":"string"}`                                                                                                    |
+| `delay_threshold`         | No       | Only relay packets older than this duration, e.g. '2s' `{"type":"string"}`                                                                                           |
+| `add_relay_info`          | No       | Insert DHCP Option 82 relay agent info `{"type":"boolean"}`                                                                                                          |
+| `relay_info_remote_id`    | No       | `{"type":"string"}`                                                                                                                                                  |
+| `disabled`                | No       | Pass false to enable explicitly. Omit for the RouterOS default (disabled on 7.25.3). `{"type":"boolean"}`                                                            |
 
 ## list_ip_dhcp_relays
 

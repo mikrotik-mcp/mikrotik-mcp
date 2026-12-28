@@ -1,5 +1,6 @@
 /** IPv4 DHCP Relay — `/ip dhcp-relay`. */
 import { z } from "zod";
+import { addVerifiedRow, addSelectors } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -15,10 +16,16 @@ export const ipDhcpRelayTools: ToolModule = [
       "Creates an IPv4 DHCP relay agent (`/ip dhcp-relay add`) that forwards DHCP requests " +
       "from a local interface to one or more upstream DHCP servers. For IPv6 use add_ipv6_dhcp_relay.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       dhcp_server_vrf: z.string().trim().min(1).optional(),
       local_address_as_src_ip: z.boolean().optional(),
 
-      name: z.string().describe("Relay instance name"),
+      name: z
+        .string()
+        .trim()
+        .min(1)
+        .optional()
+        .describe("Relay name. Omit for an automatically assigned name."),
       interface: z.string().describe("Interface facing DHCP clients"),
       dhcp_server: z.string().describe("Comma-separated upstream DHCP server IPv4 address(es)"),
       local_address: z
@@ -39,9 +46,9 @@ export const ipDhcpRelayTools: ToolModule = [
         ),
     },
     async handler(a, ctx) {
-      ctx.info(`Adding IPv4 DHCP relay: name=${a.name}`);
+      ctx.info(`Adding IPv4 DHCP relay: name=${a.name ?? "auto"}`);
       const cmd = new Cmd("/ip dhcp-relay add")
-        .set("name", a.name)
+        .opt("name", a.name)
         .set("interface", a.interface)
         .set("dhcp-server", a.dhcp_server)
         .opt("local-address", a.local_address)
@@ -50,9 +57,9 @@ export const ipDhcpRelayTools: ToolModule = [
         .opt("delay-threshold", a.delay_threshold)
         .bool("add-relay-info", a.add_relay_info)
         .opt("relay-info-remote-id", a.relay_info_remote_id)
-        .bool("disabled", a.disabled)
-        .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
+        .bool("disabled", a.disabled);
+      if (a.copy_from || !a.name) return addVerifiedRow("/ip dhcp-relay", cmd, ctx, a);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to add IPv4 DHCP relay: ${result}`;
       const details = await executeMikrotikCommand(
         `/ip dhcp-relay print detail where name=${quoted(a.name)}`,

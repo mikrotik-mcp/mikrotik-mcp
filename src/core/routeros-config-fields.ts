@@ -2402,6 +2402,19 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & Pick<Editor
     "/ipv6/firewall/address-list": {
       values: "address comment copy-from disabled dynamic list timeout",
     },
+    "/ip/dhcp-relay": {
+      values:
+        "add-relay-info copy-from delay-threshold dhcp-server dhcp-server-vrf disabled interface local-address local-address-as-src-ip name relay-info-remote-id",
+    },
+    "/ipv6/dhcp-relay": {
+      values:
+        "comment copy-from delay-threshold dhcp-options dhcp-server disabled interface link-address name store-relayed-bindings",
+    },
+    "/ipv6/dhcp-server/option": { values: "code comment copy-from name value" },
+    "/ipv6/dhcp-server/binding": {
+      values:
+        "address address-lists allow-dual-stack-queue comment copy-from dhcp-option disabled duid ia-type iaid insert-queue-before life-time parent-queue prefix-pool queue-type rate-limit server",
+    },
     "/ip/pool": { values: "comment copy-from name next-pool ranges" },
     "/ipv6/pool": { values: "address-lists comment copy-from from-pool name prefix prefix-length" },
     "/ipv6/nd/prefix": {

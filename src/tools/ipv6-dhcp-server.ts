@@ -1,5 +1,7 @@
 /** DHCPv6 server, bindings and options — `/ipv6 dhcp-server`. */
 import { z } from "zod";
+import { addVerifiedRow, addSelectors, addWithDetails } from "./_create-rule";
+import { resolveSingleRowId, rowId } from "./_row-operation";
 import { routeDistance } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -190,7 +192,7 @@ export const ipv6DhcpServerTools: ToolModule = [
     annotations: WRITE,
     description:
       "Creates a static IPv6 DHCPv6 server binding (`/ipv6 dhcp-server binding add`) that pins a delegated prefix " +
-      "or specific IPv6 address to a client identified by its DUID. " +
+      "or specific IPv6 address to a client identified by its DUID and IAID. " +
       "Use to ensure a known client always receives the same prefix/address assignment. " +
       "The binding references a server created by create_ipv6_dhcp_server; for viewing all bindings use list_ipv6_dhcp_bindings. " +
       "Returns the created binding's detail or a completion notice.\n\n" +
@@ -198,10 +200,11 @@ export const ipv6DhcpServerTools: ToolModule = [
       "    duid: client DHCP Unique Identifier (required) — the binding matches on this.\n" +
       "    prefix: delegated prefix e.g. '2001:db8:1::/64'.\n" +
       "    address: specific IPv6 address to assign (alternative to prefix).\n" +
-      "    iaid: Identity Association ID.\n" +
+      "    iaid: Required unless inherited from copy_from. Accepts decimal or 0x-prefixed values.\n" +
       "    server: target DHCPv6 server name, or 'all' to match any server.\n" +
       "    life_time: RouterOS duration string e.g. '1d', '12h'.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       address_lists: z.string().trim().min(1).optional(),
       dhcp_option: z.string().trim().min(1).optional(),
       insert_queue_before: z.string().trim().min(1).optional(),
@@ -214,20 +217,38 @@ export const ipv6DhcpServerTools: ToolModule = [
       ia_type: z.enum(["na", "pd"]).optional(),
       prefix_pool: z.string().trim().min(1).optional(),
       prefix: z.string().optional().describe("Delegated prefix, e.g. '2001:db8:1::/64'"),
-      duid: z.string().describe("Client DUID the binding matches"),
-      iaid: z.string().optional().describe("Identity Association ID"),
+      duid: z.string().trim().min(1).describe("Client DUID the binding matches"),
+      iaid: z
+        .union([
+          z.uint32(),
+          z
+            .string()
+            .trim()
+            .regex(/^(?:[0-9]+|0x[0-9a-fA-F]+)$/)
+            .refine((v) => Number(v) <= 4294967295, "Expected a 32-bit IAID"),
+        ])
+        .optional()
+        .describe("Identity association ID. Required unless copying."),
       server: z.string().optional().describe("DHCPv6 server name, or 'all'"),
       life_time: z.string().optional(),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       if (a.prefix !== undefined && (a.address !== undefined || a.ia_type === "na"))
         return "Error: Use prefix for prefix delegation or address for an address binding.";
+      if (a.iaid === undefined && !a.copy_from)
+        return "Error: Supply the client IAID together with its DUID.";
+      const host = a.address?.split("/")[0];
+      const single =
+        host &&
+        z.ipv6().safeParse(host).success &&
+        (a.address === host || a.address === `${host}/128`);
+      const iaType = a.prefix !== undefined ? "pd" : (a.ia_type ?? (single ? "na" : undefined));
       ctx.info(`Adding DHCPv6 binding: duid=${a.duid}`);
       const cmd = new Cmd("/ipv6 dhcp-server binding add")
         .opt("address", a.prefix ?? a.address)
-        .opt("ia-type", a.prefix !== undefined ? "pd" : a.ia_type)
+        .opt("ia-type", iaType)
         .opt("prefix-pool", a.prefix_pool)
         .set("duid", a.duid)
         .opt("iaid", a.iaid)
@@ -241,18 +262,20 @@ export const ipv6DhcpServerTools: ToolModule = [
         .bool("allow-dual-stack-queue", a.allow_dual_stack_queue)
         .opt("life-time", a.life_time)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
-
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to add DHCPv6 binding: ${result}`;
-      const details = await executeMikrotikCommand(
-        `/ipv6 dhcp-server binding print detail where duid=${quoted(a.duid)}`,
-        ctx,
-      );
-      return details.trim()
-        ? `DHCPv6 binding added successfully:\n\n${details}`
-        : "DHCPv6 binding addition completed but unable to verify.";
+        .bool("disabled", a.disabled)
+        .opt("copy-from", a.copy_from);
+      if (
+        a.copy_from &&
+        !(await resolveSingleRowId(
+          "/ipv6 dhcp-server binding",
+          "duid",
+          undefined,
+          a.copy_from,
+          ctx,
+        ))
+      )
+        return "Error: Binding source unavailable.";
+      return addWithDetails("/ipv6 dhcp-server binding", cmd, "DHCPv6 binding", ctx);
     },
   }),
 
@@ -279,7 +302,7 @@ export const ipv6DhcpServerTools: ToolModule = [
       if (a.dynamic_only) filters.push("dynamic=yes");
 
       const result = await executeMikrotikCommand(
-        `/ipv6 dhcp-server binding print${whereClause(filters)}`,
+        `/ipv6 dhcp-server binding print detail show-ids${whereClause(filters)}`,
         ctx,
       );
       return isEmpty(result)
@@ -295,7 +318,7 @@ export const ipv6DhcpServerTools: ToolModule = [
     description:
       "Permanently deletes an IPv6 DHCPv6 server binding (`/ipv6 dhcp-server binding remove`) identified by its RouterOS `.id` or by its client DUID. " +
       "Use to revoke a static prefix assignment or clear a stale dynamic lease. " +
-      "The `.id` comes from list_ipv6_dhcp_bindings; supply either `.id` (e.g. '*1') or a DUID string — the tool tries `.id` first then falls back to DUID. " +
+      "The `.id` comes from list_ipv6_dhcp_bindings; supply either `.id` (e.g. '*1') or a DUID string — use an ID if the client has multiple bindings. " +
       "To remove the server itself use remove_ipv6_dhcp_server. " +
       "Returns a success or not-found message.",
     inputSchema: {
@@ -303,22 +326,19 @@ export const ipv6DhcpServerTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Removing DHCPv6 binding: binding_id=${a.binding_id}`);
-      let byId = true;
-      let count = await executeMikrotikCommand(
-        `/ipv6 dhcp-server binding print count-only where .id=${quoted(a.binding_id)}`,
+      const menu = "/ipv6 dhcp-server binding";
+      const byId = rowId.safeParse(a.binding_id).success;
+      const id = await resolveSingleRowId(
+        menu,
+        "duid",
+        byId ? undefined : a.binding_id,
+        byId ? a.binding_id : undefined,
         ctx,
       );
-      if (count.trim() === "0") {
-        byId = false;
-        count = await executeMikrotikCommand(
-          `/ipv6 dhcp-server binding print count-only where duid=${quoted(a.binding_id)}`,
-          ctx,
-        );
-        if (count.trim() === "0") return `DHCPv6 binding '${a.binding_id}' not found.`;
-      }
-      const selector = byId ? `.id=${quoted(a.binding_id)}` : `duid=${quoted(a.binding_id)}`;
+      if (!id)
+        return "Error: Expected exactly one DHCPv6 binding. List bindings and use a stable .id.";
       const result = await executeMikrotikCommand(
-        `/ipv6 dhcp-server binding remove [find ${selector}]`,
+        new Cmd(`${menu} remove`).set("numbers", id).build(),
         ctx,
       );
       if (looksLikeError(result)) return `Failed to remove DHCPv6 binding: ${result}`;
@@ -340,9 +360,10 @@ export const ipv6DhcpServerTools: ToolModule = [
       "    code: numeric DHCPv6 option code (e.g. 23 for DNS recursive name server).\n" +
       "    value: option value; use '0x...' prefix for raw hex encoding.",
     inputSchema: {
-      name: z.string(),
+      copy_from: addSelectors.copy_from,
+      name: z.string().trim().min(1),
       code: z.number().int().min(1).max(65535).describe("Numeric DHCPv6 option code"),
-      value: z.string().describe("Option value (use '0x...' for raw hex)"),
+      value: z.string().optional().describe("Option value (use '0x...' for raw hex)"),
       comment: z.string().optional(),
     },
     async handler(a, ctx) {
@@ -350,11 +371,11 @@ export const ipv6DhcpServerTools: ToolModule = [
       const cmd = new Cmd("/ipv6 dhcp-server option add")
         .set("name", a.name)
         .set("code", a.code)
-        .set("value", a.value)
-        .opt("comment", a.comment)
-        .build();
+        .opt("value", a.value)
+        .opt("comment", a.comment);
+      if (a.copy_from) return addVerifiedRow("/ipv6 dhcp-server option", cmd, ctx, a);
 
-      const result = await executeMikrotikCommand(cmd, ctx);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to add DHCPv6 option: ${result}`;
       const details = await executeMikrotikCommand(
         `/ipv6 dhcp-server option print detail where name=${quoted(a.name)}`,

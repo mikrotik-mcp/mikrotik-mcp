@@ -3,8 +3,14 @@
   "title": "add_ipv6_dhcp_option",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "name": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "code": {
       "type": "integer",
@@ -13,12 +19,12 @@
       "description": "Numeric DHCPv6 option code"
     },
     "value": {
-      "type": "string",
-      "description": "Option value (use '0x...' for raw hex)"
+      "description": "Option value (use '0x...' for raw hex)",
+      "type": "string"
     },
     "comment": {
       "type": "string"
     }
   },
-  "required": ["name", "code", "value"]
+  "required": ["name", "code"]
 }

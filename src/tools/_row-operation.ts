@@ -23,12 +23,13 @@ export async function resolveSingleRowId(
     | "/interface pppoe-server server"
     | "/ip dhcp-server lease"
     | "/ipv6 dhcp-client"
+    | "/ipv6 dhcp-server binding"
     | "/ipv6 pool"
     | "/interface wifi"
     | "/interface wifiwave2"
     | "/interface wireless"
     | "/interface wlan",
-  field: "name" | "mac-address" | "service-name" | "interface",
+  field: "name" | "mac-address" | "service-name" | "interface" | "duid",
   value: string | undefined,
   numbers: string | undefined,
   ctx: ToolContext,

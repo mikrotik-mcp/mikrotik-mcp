@@ -3,6 +3,11 @@
   "title": "add_ipv6_dhcp_binding",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "address_lists": {
       "type": "string",
       "minLength": 1
@@ -48,11 +53,22 @@
     },
     "duid": {
       "type": "string",
+      "minLength": 1,
       "description": "Client DUID the binding matches"
     },
     "iaid": {
-      "description": "Identity Association ID",
-      "type": "string"
+      "description": "Identity association ID. Required unless copying.",
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        {
+          "type": "string",
+          "pattern": "^(?:[0-9]+|0x[0-9a-fA-F]+)$"
+        }
+      ]
     },
     "server": {
       "description": "DHCPv6 server name, or 'all'",
@@ -65,7 +81,6 @@
       "type": "string"
     },
     "disabled": {
-      "default": false,
       "type": "boolean"
     }
   },

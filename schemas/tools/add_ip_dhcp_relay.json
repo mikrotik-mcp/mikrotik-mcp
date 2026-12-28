@@ -3,6 +3,11 @@
   "title": "add_ip_dhcp_relay",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "dhcp_server_vrf": {
       "type": "string",
       "minLength": 1
@@ -11,8 +16,9 @@
       "type": "boolean"
     },
     "name": {
+      "description": "Relay name. Omit for an automatically assigned name.",
       "type": "string",
-      "description": "Relay instance name"
+      "minLength": 1
     },
     "interface": {
       "type": "string",
@@ -42,5 +48,5 @@
       "type": "boolean"
     }
   },
-  "required": ["name", "interface", "dhcp_server"]
+  "required": ["interface", "dhcp_server"]
 }

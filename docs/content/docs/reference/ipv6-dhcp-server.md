@@ -91,35 +91,36 @@ Permanently deletes a named IPv6 DHCPv6 server instance (`/ipv6 dhcp-server remo
 
 **Add IPv6 DHCP Server Binding** · Risk: **write**
 
-Creates a static IPv6 DHCPv6 server binding (`/ipv6 dhcp-server binding add`) that pins a delegated prefix or specific IPv6 address to a client identified by its DUID. Use to ensure a known client always receives the same prefix/address assignment. The binding references a server created by create_ipv6_dhcp_server; for viewing all bindings use list_ipv6_dhcp_bindings. Returns the created binding's detail or a completion notice.
+Creates a static IPv6 DHCPv6 server binding (`/ipv6 dhcp-server binding add`) that pins a delegated prefix or specific IPv6 address to a client identified by its DUID and IAID. Use to ensure a known client always receives the same prefix/address assignment. The binding references a server created by create_ipv6_dhcp_server; for viewing all bindings use list_ipv6_dhcp_bindings. Returns the created binding's detail or a completion notice.
 
 Argument notes:
 duid: client DHCP Unique Identifier (required) — the binding matches on this.
 prefix: delegated prefix e.g. '2001:db8:1::/64'.
 address: specific IPv6 address to assign (alternative to prefix).
-iaid: Identity Association ID.
+iaid: Required unless inherited from copy_from. Accepts decimal or 0x-prefixed values.
 server: target DHCPv6 server name, or 'all' to match any server.
 life_time: RouterOS duration string e.g. '1d', '12h'.
 
-| Parameter                | Required | Definition                                                   |
-| ------------------------ | -------- | ------------------------------------------------------------ |
-| `address_lists`          | No       | `{"type":"string","minLength":1}`                            |
-| `dhcp_option`            | No       | `{"type":"string","minLength":1}`                            |
-| `insert_queue_before`    | No       | `{"type":"string","minLength":1}`                            |
-| `parent_queue`           | No       | `{"type":"string","minLength":1}`                            |
-| `queue_type`             | No       | `{"type":"string","minLength":1}`                            |
-| `rate_limit`             | No       | `{"type":"string","minLength":1}`                            |
-| `allow_dual_stack_queue` | No       | `{"type":"boolean"}`                                         |
-| `address`                | No       | Assigned IPv6 address, if any `{"type":"string"}`            |
-| `ia_type`                | No       | `{"type":"string","enum":["na","pd"]}`                       |
-| `prefix_pool`            | No       | `{"type":"string","minLength":1}`                            |
-| `prefix`                 | No       | Delegated prefix, e.g. '2001:db8:1::/64' `{"type":"string"}` |
-| `duid`                   | Yes      | Client DUID the binding matches `{"type":"string"}`          |
-| `iaid`                   | No       | Identity Association ID `{"type":"string"}`                  |
-| `server`                 | No       | DHCPv6 server name, or 'all' `{"type":"string"}`             |
-| `life_time`              | No       | `{"type":"string"}`                                          |
-| `comment`                | No       | `{"type":"string"}`                                          |
-| `disabled`               | No       | `{"default":false,"type":"boolean"}`                         |
+| Parameter                | Required | Definition                                                                                                                                                                     |
+| ------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `copy_from`              | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`           |
+| `address_lists`          | No       | `{"type":"string","minLength":1}`                                                                                                                                              |
+| `dhcp_option`            | No       | `{"type":"string","minLength":1}`                                                                                                                                              |
+| `insert_queue_before`    | No       | `{"type":"string","minLength":1}`                                                                                                                                              |
+| `parent_queue`           | No       | `{"type":"string","minLength":1}`                                                                                                                                              |
+| `queue_type`             | No       | `{"type":"string","minLength":1}`                                                                                                                                              |
+| `rate_limit`             | No       | `{"type":"string","minLength":1}`                                                                                                                                              |
+| `allow_dual_stack_queue` | No       | `{"type":"boolean"}`                                                                                                                                                           |
+| `address`                | No       | Assigned IPv6 address, if any `{"type":"string"}`                                                                                                                              |
+| `ia_type`                | No       | `{"type":"string","enum":["na","pd"]}`                                                                                                                                         |
+| `prefix_pool`            | No       | `{"type":"string","minLength":1}`                                                                                                                                              |
+| `prefix`                 | No       | Delegated prefix, e.g. '2001:db8:1::/64' `{"type":"string"}`                                                                                                                   |
+| `duid`                   | Yes      | Client DUID the binding matches `{"type":"string","minLength":1}`                                                                                                              |
+| `iaid`                   | No       | Identity association ID. Required unless copying. `{"anyOf":[{"type":"integer","minimum":0,"maximum":4294967295},{"type":"string","pattern":"^(?:[0-9]+\|0x[0-9a-fA-F]+)$"}]}` |
+| `server`                 | No       | DHCPv6 server name, or 'all' `{"type":"string"}`                                                                                                                               |
+| `life_time`              | No       | `{"type":"string"}`                                                                                                                                                            |
+| `comment`                | No       | `{"type":"string"}`                                                                                                                                                            |
+| `disabled`               | No       | `{"type":"boolean"}`                                                                                                                                                           |
 
 ## list_ipv6_dhcp_bindings
 
@@ -137,7 +138,7 @@ Lists IPv6 DHCPv6 server bindings (`/ipv6 dhcp-server binding`) — both static 
 
 **Remove IPv6 DHCP Server Binding** · Risk: **destructive**
 
-Permanently deletes an IPv6 DHCPv6 server binding (`/ipv6 dhcp-server binding remove`) identified by its RouterOS `.id` or by its client DUID. Use to revoke a static prefix assignment or clear a stale dynamic lease. The `.id` comes from list_ipv6_dhcp_bindings; supply either `.id` (e.g. '*1') or a DUID string — the tool tries `.id` first then falls back to DUID. To remove the server itself use remove_ipv6_dhcp_server. Returns a success or not-found message.
+Permanently deletes an IPv6 DHCPv6 server binding (`/ipv6 dhcp-server binding remove`) identified by its RouterOS `.id` or by its client DUID. Use to revoke a static prefix assignment or clear a stale dynamic lease. The `.id` comes from list_ipv6_dhcp_bindings; supply either `.id` (e.g. '*1') or a DUID string — use an ID if the client has multiple bindings. To remove the server itself use remove_ipv6_dhcp_server. Returns a success or not-found message.
 
 | Parameter    | Required | Definition                                               |
 | ------------ | -------- | -------------------------------------------------------- |
@@ -153,12 +154,13 @@ Argument notes:
 code: numeric DHCPv6 option code (e.g. 23 for DNS recursive name server).
 value: option value; use '0x...' prefix for raw hex encoding.
 
-| Parameter | Required | Definition                                                                  |
-| --------- | -------- | --------------------------------------------------------------------------- |
-| `name`    | Yes      | `{"type":"string"}`                                                         |
-| `code`    | Yes      | Numeric DHCPv6 option code `{"type":"integer","minimum":1,"maximum":65535}` |
-| `value`   | Yes      | Option value (use '0x...' for raw hex) `{"type":"string"}`                  |
-| `comment` | No       | `{"type":"string"}`                                                         |
+| Parameter   | Required | Definition                                                                                                                                                           |
+| ----------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from` | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `name`      | Yes      | `{"type":"string","minLength":1}`                                                                                                                                    |
+| `code`      | Yes      | Numeric DHCPv6 option code `{"type":"integer","minimum":1,"maximum":65535}`                                                                                          |
+| `value`     | No       | Option value (use '0x...' for raw hex) `{"type":"string"}`                                                                                                           |
+| `comment`   | No       | `{"type":"string"}`                                                                                                                                                  |
 
 ## list_ipv6_dhcp_options
 
