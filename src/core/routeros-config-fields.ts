@@ -1905,10 +1905,11 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
       "action comment dst-address dst-port group ipsec-protocols level peer proposal protocol sa-dst-address sa-src-address src-address src-port template tunnel",
   },
   "/ipv6/route": {
+    aliases: { blackhole: "type" },
     setOnly: "disabled",
     selector: "id",
     values:
-      "check-gateway comment distance dst-address gateway pref-src routing-table scope target-scope vrf-interface",
+      "blackhole check-gateway comment distance dst-address gateway pref-src routing-table scope target-scope vrf-interface",
   },
   "/zerotier": {
     setOnly: "disabled",
@@ -1929,7 +1930,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
   "/interface/bridge": {
     setOnly: "disabled",
     selector: "name",
-    values: `${dedicatedUnset["/interface/bridge"]} admin-mac ageing-time arp arp-inspection arp-timeout auto-mac comment dhcp-snooping dhcp-snooping-option82-policy dhcp-snooping-vlan-ids dhcpv6-snooping ether-type fast-forward forward-delay forward-reserved-addresses frame-types igmp-snooping igmp-version ingress-filtering ip-source-guard last-member-query-count last-member-query-interval max-hops max-learned-entries max-message-age membership-interval mlag-heartbeat mlag-init-delay mlag-lacp-fallback mlag-peer-port mlag-priority mld-version mtu multicast-querier multicast-router mvrp name port-cost-mode priority protocol-mode pvid querier-interval querier-uses-bridge-address query-interval query-response-interval ra-guard region-name region-revision startup-query-count startup-query-interval transmit-hold-count vlan-filtering`,
+    values: `last-member-interval ${dedicatedUnset["/interface/bridge"]} admin-mac ageing-time arp arp-inspection arp-timeout auto-mac comment dhcp-snooping dhcp-snooping-option82-policy dhcp-snooping-vlan-ids dhcpv6-snooping ether-type fast-forward forward-delay forward-reserved-addresses frame-types igmp-snooping igmp-version ingress-filtering ip-source-guard last-member-query-count last-member-query-interval max-hops max-learned-entries max-message-age membership-interval mlag-heartbeat mlag-init-delay mlag-lacp-fallback mlag-peer-port mlag-priority mld-version mtu multicast-querier multicast-router mvrp name port-cost-mode priority protocol-mode pvid querier-interval querier-uses-bridge-address query-interval query-response-interval ra-guard region-name region-revision startup-query-count startup-query-interval transmit-hold-count vlan-filtering`,
   },
   "/interface/bridge/filter": {
     setOnly: "disabled",
@@ -2016,7 +2017,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
     setOnly: "disabled",
     selector: "name",
     values:
-      "arp arp-timeout authentication comment connection-tracking-mode connection-tracking-port group-authority interface interval name preemption-mode priority remote-address sync-connection-tracking v3-checksum-as-v2 v3-protocol version vrid",
+      "group-master arp arp-timeout authentication comment connection-tracking-mode connection-tracking-port group-authority interface interval name preemption-mode priority remote-address sync-connection-tracking v3-checksum-as-v2 v3-protocol version vrid",
   },
   "/interface/vxlan": {
     setOnly: "disabled",
@@ -2053,15 +2054,17 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
     values: "address broadcast comment interface netmask network",
   },
   "/ip/dhcp-client": {
+    aliases: { interface: "new_interface" },
     setOnly: "disabled",
     selector: "interface",
     values:
-      "add-default-route allow-reconfigure check-gateway comment default-route-distance default-route-tables dhcp-options dscp name use-broadcast use-peer-dns use-peer-ntp vlan-priority",
+      "interface add-default-route allow-reconfigure check-gateway comment default-route-distance default-route-tables dhcp-options dscp name use-broadcast use-peer-dns use-peer-ntp vlan-priority",
   },
   "/ip/dhcp-server/lease": {
+    aliases: { server: "new_server" },
     setOnly: "disabled",
     selector: "id",
-    values: `${dedicatedUnset["/ip/dhcp-server/lease"]} address address-lists agent-circuit-id agent-remote-id always-broadcast block-access client-id comment dhcp-option dhcp-option-set lease-time mac-address rate-limit routes use-src-mac`,
+    values: `server ${dedicatedUnset["/ip/dhcp-server/lease"]} address address-lists agent-circuit-id agent-remote-id always-broadcast block-access client-id comment dhcp-option dhcp-option-set lease-time mac-address rate-limit routes use-src-mac`,
   },
   "/ip/dns/static": {
     setOnly: "disabled",
@@ -2102,10 +2105,11 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
   },
   "/ip/pool": { selector: "name", values: "comment name next-pool ranges" },
   "/ip/route": {
+    aliases: { blackhole: "type" },
     setOnly: "disabled",
     selector: "route_id",
     values:
-      "check-gateway comment distance dst-address gateway pref-src routing-table scope target-scope vrf-interface",
+      "blackhole check-gateway comment distance dst-address gateway pref-src routing-table scope target-scope vrf-interface",
   },
   "/ip/vrf": { setOnly: "disabled", selector: "name", values: "comment interfaces name" },
   "/ipv6/firewall/filter": {
@@ -2187,10 +2191,11 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
     values: `name ${dedicatedUnset["/routing/id"]} comment`,
   },
   "/routing/igmp-proxy/interface": {
+    aliases: { interface: "new_interface" },
     setOnly: "disabled",
     selector: "interface",
     values:
-      "alternative-subnets comment last-member-query-interval query-interval query-response-interval robustness threshold upstream",
+      "interface alternative-subnets comment last-member-query-interval query-interval query-response-interval robustness threshold upstream",
   },
   "/routing/isis/instance": {
     setOnly: "disabled",
@@ -2311,6 +2316,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
     fixed: { action: "set", direction: "remote" },
   },
   "/port": {
+    setOnly: "dtr rts",
     values: "baud-rate data-bits flow-control latency-timer name parity stop-bits",
     selector: "numbers",
   },

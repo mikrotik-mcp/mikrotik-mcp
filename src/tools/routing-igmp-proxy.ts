@@ -1,3 +1,4 @@
+import { prepareSelectorChange, replacementInterface } from "./_checked-write";
 import { rowOperation } from "./_row-operation";
 /** IGMP Proxy — `/routing igmp-proxy` (settings, interface, mfc) — RouterOS v7. */
 import { unsetProperties } from "../core/schema";
@@ -163,8 +164,9 @@ export const routingIgmpProxyTools: ToolModule = [
       "[find interface=...]`). Modifies the upstream/downstream role, alternative subnets, TTL threshold, " +
       "comment, or disabled state of the named interface. For adding a new interface use " +
       "`add_igmp_proxy_interface`; to toggle only the enabled state use `set_igmp_proxy_interface_enabled`. " +
-      "Returns updated interface detail on success.",
+      "Use new_interface to move a static entry and verify its stable ID.",
     inputSchema: {
+      new_interface: replacementInterface,
       last_member_query_interval: z.string().trim().min(1).optional(),
       query_interval: z.string().trim().min(1).optional(),
       query_response_interval: z.string().trim().min(1).optional(),
@@ -180,8 +182,19 @@ export const routingIgmpProxyTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Updating IGMP proxy interface ${a.interface}`);
-      const base = `/routing igmp-proxy interface set [find interface=${quoted(a.interface)}]`;
+      const move = await prepareSelectorChange(
+        "/routing igmp-proxy interface",
+        "interface",
+        a.interface,
+        a.new_interface,
+        ctx,
+        a.unset,
+      );
+      if (typeof move === "string") return move;
+      const base =
+        move?.base ?? `/routing igmp-proxy interface set [find interface=${quoted(a.interface)}]`;
       const cmd = new Cmd(base)
+        .opt("interface", a.new_interface)
         .opt("alternative-subnets", a.alternative_subnets)
         .opt("last-member-query-interval", a.last_member_query_interval)
         .opt("query-interval", a.query_interval)
@@ -195,6 +208,7 @@ export const routingIgmpProxyTools: ToolModule = [
       const built = cmd.unset(a.unset).build();
       if (built === base) return "No updates specified.";
 
+      if (move) return move.write(built);
       const result = await executeMikrotikCommand(built, ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
       if (looksLikeError(result)) return `Failed to update IGMP proxy interface: ${result}`;

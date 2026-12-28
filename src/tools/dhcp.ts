@@ -3,7 +3,7 @@ import { exactRouterOSDurationSeconds } from "../core/routeros-time";
 import { confirmScripts, eventScriptName } from "../core/schema";
 import { copyDhcpRow, eventScriptError, eventScriptsMatch } from "./_checked-write";
 import { setupDhcpServer } from "./_dhcp-setup";
-import { rowOperation } from "./_row-operation";
+import { rowOperation, matchLeaseServer } from "./_row-operation";
 import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
 import { DANGEROUS, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import { z } from "zod";
@@ -492,7 +492,7 @@ export const dhcpTools: ToolModule = [
     title: "List DHCP leases",
     annotations: READ,
     description:
-      "Read leases by server, status, static/dynamic state, MAC or address. Returns stable IDs, lease status and addressing without client scripts.",
+      "Read leases by server, status, static/dynamic state, MAC or address. Omit server for every server. Use all for leases shared by all servers. Returns stable IDs, lease status and addressing without client scripts.",
     inputSchema: {
       server: z.string().trim().min(1).optional(),
       address: z.ipv4().optional(),
@@ -517,8 +517,7 @@ export const dhcpTools: ToolModule = [
       const fields =
         "address,mac-address,server,host-name,status,dynamic,disabled,expires-after,rate-limit,comment";
       if (!legacy) cmd.set("proplist", fields);
-      const where = new Cmd("where")
-        .opt("server", a.server)
+      const where = matchLeaseServer(new Cmd("where"), a.server)
         .opt("address", a.address)
         .opt("mac-address", a.mac_address)
         .opt("status", a.status)
@@ -543,7 +542,7 @@ export const dhcpTools: ToolModule = [
     path: "/ip dhcp-server lease",
     operation: "set",
     description:
-      "Change one static lease. Supply its current server and stable ID. Pin a dynamic lease first. Server is a selector only",
+      "Change one static lease. Supply its current server and stable ID. Pin a dynamic lease first. Use new_server to move the lease to an existing DHCP server or all. Check address availability and overlapping pools first.",
     fields: {
       agent_circuit_id: z.string().trim().min(1).optional(),
       agent_remote_id: z.string().trim().min(1).optional(),
@@ -553,6 +552,12 @@ export const dhcpTools: ToolModule = [
       allow_dual_stack_queue: z.boolean().optional(),
 
       server: z.string().trim().min(1),
+      new_server: z
+        .string()
+        .trim()
+        .min(1)
+        .regex(/^\P{Cc}+$/u)
+        .optional(),
       address: z.ipv4().optional(),
       mac_address: z.mac().optional(),
       lease_time: z.string().trim().min(1).optional(),

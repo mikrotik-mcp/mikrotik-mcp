@@ -2767,13 +2767,17 @@ export const routerConfigTools: ToolModule = [
             name,
             input_key: inputKey,
             input_hint:
-              a.menu === "/port/remote-access" && nested
-                ? name === "remote-addresses"
-                  ? "Supply request.remote_port only for tcp-client, where it is required."
-                  : name === "ip-port"
-                    ? "Supply request.ip_port or its legacy alias request.tcp_port."
-                    : undefined
-                : undefined,
+              inputKey === "type" && name === "blackhole"
+                ? "Use type=blackhole to discard traffic or type=unicast for next-hop routing."
+                : a.menu === "/ip/dhcp-server/lease" && inputKey === "new_server"
+                  ? "Supply the current server and id. Set new_server to the replacement server or all."
+                  : a.menu === "/port/remote-access" && nested
+                    ? name === "remote-addresses"
+                      ? "Supply request.remote_port only for tcp-client, where it is required."
+                      : name === "ip-port"
+                        ? "Supply request.ip_port or its legacy alias request.tcp_port."
+                        : undefined
+                    : undefined,
             fixed_arguments: fileEdit ? fileAction(name) : undefined,
             input_schema: inputSchema,
             type:

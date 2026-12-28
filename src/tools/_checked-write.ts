@@ -2,7 +2,7 @@ import { z } from "zod";
 import { addVerifiedRow } from "./_create-rule";
 import { routingChangeError } from "./_switch-update";
 import type { ToolContext } from "../core/context";
-import { Cmd, looksLikeError, yesno, quoted } from "../core/routeros";
+import { Cmd, commandUnsupported, looksLikeError, yesno, quoted } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 
 export const replacementName = z
@@ -15,49 +15,70 @@ export const replacementName = z
     "Optional replacement name. Verify references before renaming. The existing name selects one row and the result is checked by its stable ID.",
   );
 
-// A name lookup after a rename can select a different row. Resolve once and verify by ID.
-export async function prepareRename(
+export const replacementInterface = replacementName.describe(
+  "Move this static row to an unused interface. Check connectivity before moving an active entry. The current interface selects the row.",
+);
+
+export function prepareRename(
   path: string,
   input: { name: string; new_name?: string; unset?: string[] },
   ctx: ToolContext,
 ) {
-  const target = input.new_name;
+  return prepareSelectorChange(path, "name", input.name, input.new_name, ctx, input.unset);
+}
+
+// A lookup by the new selector could verify a different row. Resolve once and check by ID.
+export async function prepareSelectorChange(
+  path: string,
+  field: "name" | "interface",
+  current: string,
+  target: string | undefined,
+  ctx: ToolContext,
+  unset?: string[],
+) {
   if (target === undefined) return;
   if (
-    !input.name.trim() ||
-    input.unset?.some((k) => ["name", "numbers"].includes(k.trim().replace(/^!/, "")))
+    !current.trim() ||
+    unset?.some((k) => [field, "numbers"].includes(k.trim().replace(/^!/, "")))
   )
-    return "Error: Supply the current name and omit name and numbers from unset.";
-  if (path === "/routing table" && (input.name === "main" || target === "main"))
+    return "Error: Supply the current selector and omit it and numbers from unset.";
+  if (path === "/routing table" && (current === "main" || target === "main"))
     return "Error: The main routing table name is reserved.";
-  const find = new Cmd(`${path} find where`).set("name", input.name);
+  const find = new Cmd(`${path} find where`).set(field, current);
+  if (field === "interface") find.raw("and !dynamic");
   const id = (
     await executeMikrotikCommand(new Cmd(":put").raw(`[${find.build()}]`).build(), ctx)
   ).trim();
-  if (!/^\*[a-f0-9]+$/i.test(id)) return "Error: Expected exactly one existing named row.";
-  if (target !== input.name) {
+  if (commandUnsupported(id)) return "Error: This menu is not available on the target.";
+  if (!/^\*[a-f0-9]+$/i.test(id)) return "Error: Expected exactly one matching editable row.";
+  if (target !== current) {
+    if (field === "interface" && !(path === "/routing igmp-proxy interface" && target === "all")) {
+      const exists = new Cmd("/interface print count-only where").set("name", target);
+      if ((await executeMikrotikCommand(exists.build(), ctx)).trim() !== "1")
+        return "Error: Expected one existing destination interface.";
+    }
     const scope =
       path === "/interface ovpn-client" || path === "/interface lte" ? "/interface" : path;
-    const check = new Cmd(`${scope} print count-only where`).set("name", target);
+    const check = new Cmd(`${scope} print count-only where`).set(field, target);
     if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "0")
-      return "Error: Duplicate or inaccessible destination name.";
+      return "Error: Duplicate or inaccessible destination selector.";
   }
   return {
     base: new Cmd(`${path} set`).set("numbers", id).build(),
     async write(command: string) {
       try {
         const raw = await executeMikrotikCommand(command, ctx);
-        if (looksLikeError(raw)) return "Error: RouterOS rejected the named row update.";
+        if (looksLikeError(raw)) return "Error: RouterOS rejected the row update.";
         const saved = new Cmd(`${path} print count-only where`)
           .set(".id", id)
           .raw("and")
-          .set("name", target);
+          .set(field, target);
         if ((await executeMikrotikCommand(saved.build(), ctx)).trim() === "1")
-          return `Name verified on ${id}. Review any other settings separately.`;
+          return `${field === "name" ? "Name" : "Interface"} verified on ${id}. Review any other settings separately.`;
       } catch {
-        // A failed readback does not mean the rename failed.
+        // A failed readback does not mean the update failed.
       }
-      return "Error: Name change unconfirmed. Refresh the table before retrying.";
+      return "Error: Change unconfirmed. Refresh the table before retrying.";
     },
   };
 }

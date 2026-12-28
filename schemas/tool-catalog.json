@@ -29210,7 +29210,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read leases by server, status, static/dynamic state, MAC or address. Returns stable IDs, lease status and addressing without client scripts.",
+      "description": "Read leases by server, status, static/dynamic state, MAC or address. Omit server for every server. Use all for leases shared by all servers. Returns stable IDs, lease status and addressing without client scripts.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -29256,7 +29256,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Change one static lease. Supply its current server and stable ID. Pin a dynamic lease first. Server is a selector only (/ip dhcp-server lease set). Confirm the target. Refresh before retrying an unverified write.",
+      "description": "Change one static lease. Supply its current server and stable ID. Pin a dynamic lease first. Use new_server to move the lease to an existing DHCP server or all. Check address availability and overlapping pools first. (/ip dhcp-server lease set). Confirm the target. Refresh before retrying an unverified write.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -29286,6 +29286,11 @@
           "server": {
             "type": "string",
             "minLength": 1
+          },
+          "new_server": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^\\P{Cc}+$"
           },
           "address": {
             "type": "string",
@@ -29519,11 +29524,17 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Updates the DHCP client on an interface (`/ip dhcp-client set [find interface=...]`) — toggle `add_default_route`, `use_peer_dns`, `use_peer_ntp`, or `disabled`. No-ops if nothing is supplied. Returns the updated detail.",
+      "description": "Updates the DHCP client on an interface (`/ip dhcp-client set [find interface=...]`) — toggle `add_default_route`, `use_peer_dns`, `use_peer_ntp`, or `disabled`. No-ops if nothing is supplied. Use new_interface to move a static client and verify its stable ID.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "new_interface": {
+            "description": "Move this static row to an unused interface. Check connectivity before moving an active entry. The current interface selects the row.",
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^\\P{Cc}+$"
+          },
           "name": {
             "type": "string",
             "minLength": 1
@@ -40920,11 +40931,17 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Update an existing IGMP proxy interface entry by name (`/routing igmp-proxy interface set [find interface=...]`). Modifies the upstream/downstream role, alternative subnets, TTL threshold, comment, or disabled state of the named interface. For adding a new interface use `add_igmp_proxy_interface`; to toggle only the enabled state use `set_igmp_proxy_interface_enabled`. Returns updated interface detail on success.",
+      "description": "Update an existing IGMP proxy interface entry by name (`/routing igmp-proxy interface set [find interface=...]`). Modifies the upstream/downstream role, alternative subnets, TTL threshold, comment, or disabled state of the named interface. For adding a new interface use `add_igmp_proxy_interface`; to toggle only the enabled state use `set_igmp_proxy_interface_enabled`. Use new_interface to move a static entry and verify its stable ID.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "new_interface": {
+            "description": "Move this static row to an unused interface. Check connectivity before moving an active entry. The current interface selects the row.",
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^\\P{Cc}+$"
+          },
           "last_member_query_interval": {
             "type": "string",
             "minLength": 1

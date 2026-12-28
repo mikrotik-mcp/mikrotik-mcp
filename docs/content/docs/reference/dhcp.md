@@ -212,7 +212,7 @@ Change the interface, timeout, trusted server MACs or on_alert script. Confirm a
 
 **List DHCP leases** · Risk: **read**
 
-Read leases by server, status, static/dynamic state, MAC or address. Returns stable IDs, lease status and addressing without client scripts.
+Read leases by server, status, static/dynamic state, MAC or address. Omit server for every server. Use all for leases shared by all servers. Returns stable IDs, lease status and addressing without client scripts.
 
 | Parameter     | Required | Definition                                                                                                                                                                   |
 | ------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -226,7 +226,7 @@ Read leases by server, status, static/dynamic state, MAC or address. Returns sta
 
 **Update dhcp lease** · Risk: **dangerous**
 
-Change one static lease. Supply its current server and stable ID. Pin a dynamic lease first. Server is a selector only (/ip dhcp-server lease set). Confirm the target. Refresh before retrying an unverified write.
+Change one static lease. Supply its current server and stable ID. Pin a dynamic lease first. Use new_server to move the lease to an existing DHCP server or all. Check address availability and overlapping pools first. (/ip dhcp-server lease set). Confirm the target. Refresh before retrying an unverified write.
 
 | Parameter                | Required | Definition                                                                                                                                                                                                                                                   |
 | ------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -237,6 +237,7 @@ Change one static lease. Supply its current server and stable ID. Pin a dynamic 
 | `use_src_mac`            | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 | `allow_dual_stack_queue` | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 | `server`                 | Yes      | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `new_server`             | No       | `{"type":"string","minLength":1,"pattern":"^\\P{Cc}+$"}`                                                                                                                                                                                                     |
 | `address`                | No       | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}`                                                                                 |
 | `mac_address`            | No       | `{"type":"string","format":"mac","pattern":"^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$\|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"}`                                                                                                                                            |
 | `lease_time`             | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |

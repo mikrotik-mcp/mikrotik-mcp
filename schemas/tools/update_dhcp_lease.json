@@ -29,6 +29,11 @@
       "type": "string",
       "minLength": 1
     },
+    "new_server": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^\\P{Cc}+$"
+    },
     "address": {
       "type": "string",
       "format": "ipv4",

@@ -330,6 +330,8 @@ export const routeTools: ToolModule = [
       ),
     },
     async handler(a, ctx) {
+      if (a.type !== undefined && (a.unset?.includes("type") || a.unset?.includes("blackhole")))
+        return "Error: Cannot set and clear the route type together.";
       ctx.info(`Updating route: route_id=${a.route_id}`);
       const id = await resolveRouteId(a.route_id, ctx);
       if (!id) return routeNotFound(a.route_id);

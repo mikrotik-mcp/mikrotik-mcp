@@ -3,6 +3,12 @@
   "title": "set_dhcp_client",
   "type": "object",
   "properties": {
+    "new_interface": {
+      "description": "Move this static row to an unused interface. Check connectivity before moving an active entry. The current interface selects the row.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^\\P{Cc}+$"
+    },
     "name": {
       "type": "string",
       "minLength": 1

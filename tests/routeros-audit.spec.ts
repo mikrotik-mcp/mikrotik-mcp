@@ -313,6 +313,7 @@ test("lease updates unset editable properties without clearing selectors", async
   const target = { confirm: true, id: "*A", server: "lan" };
   for (const extra of [
     { unset: ["server"] },
+    { unset: ["new-server"] },
     { unset: ["unknown"] },
     { rate_limit: "5M/5M", unset: ["rate-limit"] },
   ]) {

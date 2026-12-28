@@ -10,6 +10,11 @@ export const rowId = z
   .regex(/^\*[0-9a-fA-F]+$/)
   .describe("Stable .id from a fresh listing");
 
+// Shared leases can omit the server property entirely on RouterOS 7.25.3.
+export function matchLeaseServer(cmd: Cmd, server?: string) {
+  return server === "all" ? cmd.raw("(!server or server=all)") : cmd.opt("server", server);
+}
+
 /** Never replay a name or MAC search inside a write. New matches could join between calls. */
 export async function resolveSingleRowId(
   menu:
@@ -141,14 +146,16 @@ export function rowOperation({
         return "Error: Removal does not accept field changes.";
       const invalid = await validate?.(a, operation, ctx);
       if (invalid) return `Error: ${invalid}`;
-      const count = async (target: string) => {
+      const newServer =
+        serverSelector && typeof a.new_server === "string" ? a.new_server : undefined;
+      const count = async (target: string, server = a.server) => {
         const check = new Cmd(`${path} print count-only where`).set(".id", target);
         if (staticOnly) {
           // LDP omits the dynamic property on static rows.
           if (path.startsWith("/mpls ldp ")) check.raw("and !dynamic");
           else check.raw("and").bool("dynamic", false);
         }
-        if (serverSelector) check.raw("and").set("server", String(a.server));
+        if (serverSelector) matchLeaseServer(check.raw("and"), String(server));
         return (await executeMikrotikCommand(check.build(), ctx)).trim();
       };
       if (typeof a.copy_from === "string" && (await count(a.copy_from)) !== "1")
@@ -160,7 +167,7 @@ export function rowOperation({
         if (serverSelector && key === "server") continue;
         const v = a[key];
         if (v === undefined) continue;
-        const field = key.replaceAll("_", "-");
+        const field = serverSelector && key === "new_server" ? "server" : key.replaceAll("_", "-");
         if (typeof v === "boolean" && bareSwitches.includes(field)) cmd.switch(field, v);
         else if (typeof v === "boolean") cmd.bool(field, v);
         else if (typeof v === "string" || typeof v === "number") cmd.set(field, v);
@@ -173,7 +180,10 @@ export function rowOperation({
         if (managedUnset && new Set(unset).size !== unset.length)
           return "Error: Duplicate unset option.";
         for (const key of unset) {
-          if (!Object.hasOwn(fields, key) || (serverSelector && key === "server"))
+          if (
+            !Object.hasOwn(fields, key) ||
+            (serverSelector && (key === "server" || key === "new_server"))
+          )
             return "Error: Only editable properties may be unset.";
           if (a[key] !== undefined) return "Error: Cannot set and unset the same property.";
         }
@@ -182,6 +192,11 @@ export function rowOperation({
       }
       if (!changes && operation !== "remove") return "Error: Supply at least one change.";
       if (id && (await count(id)) !== "1") return "Error: Expected one matching editable row.";
+      if (newServer && newServer !== "all" && newServer !== a.server) {
+        const exists = new Cmd("/ip dhcp-server print count-only where").set("name", newServer);
+        if ((await executeMikrotikCommand(exists.build(), ctx)).trim() !== "1")
+          return "Error: Expected one existing destination DHCP server.";
+      }
       const output = (
         await executeMikrotikCommand(
           operation === "add" ? new Cmd(":put").raw(`[${cmd.build()}]`).build() : cmd.build(),
@@ -198,9 +213,11 @@ export function rowOperation({
       const target = id ?? output;
       if (
         !rowId.safeParse(target).success ||
-        (await count(target)) !== (operation === "remove" ? "0" : "1")
+        (await count(target, newServer)) !== (operation === "remove" ? "0" : "1")
       )
         return "Error: Change unverified. Refresh before retrying.";
+      if (newServer)
+        return `DHCP lease server verified on ${target}. Review any other settings separately.`;
       return `${title} accepted for ${target}. Row ${operation === "remove" ? "absence" : "presence"} verified.`;
     },
   });

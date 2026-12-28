@@ -3,6 +3,12 @@
   "title": "update_igmp_proxy_interface",
   "type": "object",
   "properties": {
+    "new_interface": {
+      "description": "Move this static row to an unused interface. Check connectivity before moving an active entry. The current interface selects the row.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^\\P{Cc}+$"
+    },
     "last_member_query_interval": {
       "type": "string",
       "minLength": 1

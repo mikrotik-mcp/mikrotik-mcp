@@ -1840,6 +1840,89 @@ test.each([
     expect(calls[3]).toContain("where .id=*A and name=after");
   }
 });
+test.each([
+  ["set_dhcp_client", "/ip dhcp-client"],
+  ["update_igmp_proxy_interface", "/routing igmp-proxy interface"],
+])("%s moves only one static row and verifies its original ID", async (tool, path) => {
+  const move = () => run(tool, { interface: "ether2", new_interface: "ether3", disabled: true });
+  command.mockResolvedValueOnce("*A;*B");
+  expect(await move()).toContain("exactly one");
+  command.mockResolvedValueOnce("*A").mockResolvedValueOnce("0");
+  expect(await move()).toContain("destination interface");
+  command.mockResolvedValueOnce("*A").mockResolvedValueOnce("1").mockResolvedValueOnce("1");
+  expect(await move()).toContain("Duplicate");
+  expect(command.mock.calls.some(([text]) => text.includes(" set "))).toBe(false);
+  for (const count of ["0", "1"]) {
+    command
+      .mockClear()
+      .mockResolvedValueOnce("*A")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(count);
+    expect(await move()).toContain(count === "1" ? "verified on *A" : "unconfirmed");
+    expect(command.mock.calls.map(([text]) => text)).toEqual([
+      `:put [${path} find where interface=ether2 and !dynamic]`,
+      "/interface print count-only where name=ether3",
+      `${path} print count-only where interface=ether3`,
+      `${path} set numbers=*A interface=ether3 disabled=yes`,
+      `${path} print count-only where .id=*A and interface=ether3`,
+    ]);
+  }
+});
+test("moving an IGMP entry to all cannot unset the same selector", async () => {
+  const args = { interface: "ether2", new_interface: "all" };
+  expect(await run("update_igmp_proxy_interface", { ...args, unset: ["interface"] })).toMatch(
+    /^Error:/,
+  );
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("*A")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1");
+  expect(await run("update_igmp_proxy_interface", args)).toContain("verified on *A");
+  expect(command.mock.calls[2]?.[0]).toContain("set numbers=*A interface=all");
+});
+test("static lease moves verify both servers and accept omitted server on shared leases", async () => {
+  const move = (server: string, new_server: string) =>
+    run("update_dhcp_lease", { id: "*A", server, new_server, confirm: true });
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
+  expect(await move("all", "lab")).toContain("destination DHCP server");
+  expect(command).toHaveBeenCalledTimes(2);
+  command
+    .mockClear()
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("0");
+  expect(await move("all", "lab")).toContain("unverified");
+  const shared = "(!server or server=all)";
+  const check = "/ip dhcp-server lease print count-only where .id=*A and dynamic=no and ";
+  expect(command.mock.calls.map(([text]) => text)).toEqual([
+    check + shared,
+    "/ip dhcp-server print count-only where name=lab",
+    "/ip dhcp-server lease set numbers=*A server=lab",
+    `${check}server=lab`,
+  ]);
+  command
+    .mockClear()
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1");
+  expect(await move("lab", "all")).toContain("verified on *A");
+  expect(command.mock.calls[2]?.[0]).toBe(check + shared);
+  await run("list_dhcp_leases", { server: "all", dynamic: false });
+  expect(command.mock.calls[3]?.[0]).toContain(`where ${shared} dynamic=no`);
+});
+test("IPv4 route type cannot be set and unset in the same write", async () => {
+  for (const key of ["type", "blackhole"])
+    expect(await run("update_route", { route_id: "*A", type: "blackhole", unset: [key] })).toMatch(
+      /^Error:/,
+    );
+  expect(command).not.toHaveBeenCalled();
+});
+
 test("routing table renames protect main and reject name conflicts before I/O", async () => {
   for (const patch of [
     { name: "main" },

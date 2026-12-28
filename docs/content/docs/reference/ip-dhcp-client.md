@@ -64,28 +64,29 @@ Adds an IPv4 DHCP client on an interface (`/ip dhcp-client add`) so it obtains a
 
 **Update DHCP Client** · Risk: **write-idempotent**
 
-Updates the DHCP client on an interface (`/ip dhcp-client set [find interface=...]`) — toggle `add_default_route`, `use_peer_dns`, `use_peer_ntp`, or `disabled`. No-ops if nothing is supplied. Returns the updated detail.
+Updates the DHCP client on an interface (`/ip dhcp-client set [find interface=...]`) — toggle `add_default_route`, `use_peer_dns`, `use_peer_ntp`, or `disabled`. No-ops if nothing is supplied. Use new_interface to move a static client and verify its stable ID.
 
-| Parameter                | Required | Definition                                                                                            |
-| ------------------------ | -------- | ----------------------------------------------------------------------------------------------------- |
-| `name`                   | No       | `{"type":"string","minLength":1}`                                                                     |
-| `default_route_tables`   | No       | `{"type":"string","minLength":1}`                                                                     |
-| `check_gateway`          | No       | `{"type":"string","enum":["none","arp","ping","bfd"]}`                                                |
-| `use_broadcast`          | No       | `{"type":"string","enum":["always","never","both"]}`                                                  |
-| `vlan_priority`          | No       | `{"type":"integer","minimum":0,"maximum":7}`                                                          |
-| `dscp`                   | No       | `{"type":"integer","minimum":0,"maximum":63}`                                                         |
-| `allow_reconfigure`      | No       | `{"type":"boolean"}`                                                                                  |
-| `interface`              | Yes      | `{"type":"string"}`                                                                                   |
-| `add_default_route`      | No       | `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","no","special-classless"]}]}`            |
-| `default_route_distance` | No       | Administrative distance of the installed default route `{"type":"integer","minimum":1,"maximum":255}` |
-| `use_peer_dns`           | No       | `{"type":"boolean"}`                                                                                  |
-| `use_peer_ntp`           | No       | `{"type":"boolean"}`                                                                                  |
-| `dhcp_options`           | No       | Comma-separated DHCP options to send, e.g. 'hostname,clientid' `{"type":"string"}`                    |
-| `client_id`              | No       | Override the DHCP client identifier sent to the server `{"type":"string"}`                            |
-| `host_name`              | No       | Host name sent to the DHCP server `{"type":"string"}`                                                 |
-| `script`                 | No       | Script run on lease bound/released `{"type":"string"}`                                                |
-| `comment`                | No       | `{"type":"string"}`                                                                                   |
-| `disabled`               | No       | `{"type":"boolean"}`                                                                                  |
+| Parameter                | Required | Definition                                                                                                                                                                                     |
+| ------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `new_interface`          | No       | Move this static row to an unused interface. Check connectivity before moving an active entry. The current interface selects the row. `{"type":"string","minLength":1,"pattern":"^\\P{Cc}+$"}` |
+| `name`                   | No       | `{"type":"string","minLength":1}`                                                                                                                                                              |
+| `default_route_tables`   | No       | `{"type":"string","minLength":1}`                                                                                                                                                              |
+| `check_gateway`          | No       | `{"type":"string","enum":["none","arp","ping","bfd"]}`                                                                                                                                         |
+| `use_broadcast`          | No       | `{"type":"string","enum":["always","never","both"]}`                                                                                                                                           |
+| `vlan_priority`          | No       | `{"type":"integer","minimum":0,"maximum":7}`                                                                                                                                                   |
+| `dscp`                   | No       | `{"type":"integer","minimum":0,"maximum":63}`                                                                                                                                                  |
+| `allow_reconfigure`      | No       | `{"type":"boolean"}`                                                                                                                                                                           |
+| `interface`              | Yes      | `{"type":"string"}`                                                                                                                                                                            |
+| `add_default_route`      | No       | `{"anyOf":[{"type":"boolean"},{"type":"string","enum":["yes","no","special-classless"]}]}`                                                                                                     |
+| `default_route_distance` | No       | Administrative distance of the installed default route `{"type":"integer","minimum":1,"maximum":255}`                                                                                          |
+| `use_peer_dns`           | No       | `{"type":"boolean"}`                                                                                                                                                                           |
+| `use_peer_ntp`           | No       | `{"type":"boolean"}`                                                                                                                                                                           |
+| `dhcp_options`           | No       | Comma-separated DHCP options to send, e.g. 'hostname,clientid' `{"type":"string"}`                                                                                                             |
+| `client_id`              | No       | Override the DHCP client identifier sent to the server `{"type":"string"}`                                                                                                                     |
+| `host_name`              | No       | Host name sent to the DHCP server `{"type":"string"}`                                                                                                                                          |
+| `script`                 | No       | Script run on lease bound/released `{"type":"string"}`                                                                                                                                         |
+| `comment`                | No       | `{"type":"string"}`                                                                                                                                                                            |
+| `disabled`               | No       | `{"type":"boolean"}`                                                                                                                                                                           |
 
 ## renew_dhcp_client
 
