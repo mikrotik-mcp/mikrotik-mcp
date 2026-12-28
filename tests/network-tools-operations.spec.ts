@@ -109,3 +109,92 @@ test("Netwatch detail uses the returned ID and excludes script bodies at the rou
     expect(line).not.toContain("-script");
   }
 });
+
+test("Netwatch binds a saved script once, checks policy, and verifies all references on the device", async () => {
+  const args = {
+    host: "127.0.0.1",
+    id: "*B",
+    test_script: "notify",
+    up_script: "notify",
+    down_script: "notify",
+  };
+  expect(await run("update_netwatch", args)).toContain("confirm_scripts");
+  await expect(
+    run("add_netwatch", {
+      host: "127.0.0.1",
+      test_script: ":log info test",
+      confirm_scripts: true,
+    }),
+  ).rejects.toThrow();
+  expect(
+    await run("update_netwatch", { ...args, unset: ["up-script"], confirm_scripts: true }),
+  ).toContain("conflicting");
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("read;test")
+    .mockResolvedValueOnce("*B")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("true");
+  expect(await run("update_netwatch", { ...args, confirm_scripts: true })).toContain("accepted");
+  const calls = command.mock.calls.map(([cmd]) => cmd);
+  expect(calls[0]).toBe(
+    ":put [/system script find where name=notify and dont-require-permissions=no]",
+  );
+  expect(calls[1]).toBe(":put [/system script get number=*F value-name=policy]");
+  expect(calls[3]).toContain("test-script=notify up-script=notify down-script=notify numbers=*B");
+  expect(calls[5]).toContain("get number=*B value-name=test-script");
+  expect(calls.join(" ")).not.toContain("source");
+});
+test("Netwatch rejects missing or overprivileged hooks without creating a probe", async () => {
+  const args = { host: "127.0.0.1", test_script: "notify", confirm_scripts: true };
+  command
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("*2")
+    .mockResolvedValueOnce("read;write;policy");
+  expect(await run("add_netwatch", args)).toContain("single saved");
+  expect(await run("add_netwatch", args)).toContain("limited");
+  expect(command.mock.calls.every(([cmd]) => cmd.startsWith(":put [/system script "))).toBe(true);
+});
+test("Netwatch rejects unverified script writes and clears", async () => {
+  command
+    .mockResolvedValueOnce("*3")
+    .mockResolvedValueOnce("read")
+    .mockResolvedValueOnce("*B")
+    .mockResolvedValueOnce("*B status=unknown")
+    .mockResolvedValueOnce("false");
+  expect(
+    await run("add_netwatch", { host: "127.0.0.1", test_script: "notify", confirm_scripts: true }),
+  ).toContain("unconfirmed");
+  expect(command.mock.calls[2]?.[0]).toContain("test-script=notify");
+  command
+    .mockResolvedValueOnce("*B")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("false");
+  expect(
+    await run("update_netwatch", {
+      host: "127.0.0.1",
+      unset: ["test_script", "up-script", "down_script"],
+    }),
+  ).toContain("unconfirmed");
+  expect(command.mock.calls.at(-3)?.[0]).toContain("!test-script !up-script !down-script");
+});
+test("Netwatch inline script bodies stay out of traces, audit inputs and errors", async () => {
+  const { auditArguments } = await import("../src/observability/event");
+  const { redactSecrets } = await import("../src/utils/redact-secrets");
+  const name = "add_netwatch",
+    args = {
+      host: "127.0.0.1",
+      up_script: ':log info "private-value"',
+      down_script: ":log info private-value",
+    };
+  command.mockRejectedValueOnce(new Error(args.up_script));
+  expect(await run(name, args)).not.toContain("private-value");
+  expect(redactSecrets(command.mock.calls[0]![0])).not.toContain("private-value");
+  expect(JSON.stringify(auditArguments(name, args, false))).not.toContain("private-value");
+  expect(
+    JSON.stringify(auditArguments("invoke_tool", { name, arguments: args }, false)),
+  ).not.toContain("private-value");
+});

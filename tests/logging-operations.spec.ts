@@ -127,3 +127,49 @@ test("removal fails closed when the rule cannot be verified", async () => {
   expect(command).toHaveBeenCalledOnce();
   expect(command.mock.calls[0][0]).toContain("where .id=*A and action=memory");
 });
+
+test("logging actions only bind an explicitly selected existing script and verify the binding", async () => {
+  const name = "add_logging_action",
+    input = { name: "notify-log", target: "script", script: "reviewed" };
+  expect(await run(name, input)).toContain("confirm_scripts");
+  expect(await run(name, { ...input, target: "memory", confirm_scripts: true })).toContain(
+    "Error:",
+  );
+  expect(await run(name, { name: "lab", target: "script" })).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("*9")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("name=notify-log");
+  expect(await run(name, { ...input, confirm_scripts: true })).toContain("success");
+  expect(command.mock.calls[1]?.[0]).toContain("target=script script=reviewed");
+  expect(command.mock.calls[2]?.[0]).toContain(
+    "where name=notify-log and target=script and script=reviewed",
+  );
+});
+test("logging action edits require a paired script name and target and fail closed on mismatched readback", async () => {
+  const name = "edit_routeros_item",
+    menu = "/system/logging/action",
+    input = { menu, id: "*B", confirm_target: `${menu} *B` };
+  for (const properties of [
+    { script: "hook" },
+    { target: "script" },
+    { target: "script", script: ":log info wrong" },
+  ]) {
+    expect(await run(name, { ...input, properties })).toContain("Error:");
+  }
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("*2")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0");
+  expect(await run(name, { ...input, properties: { target: "script", script: "hook" } })).toContain(
+    "unconfirmed",
+  );
+  expect(command.mock.calls.at(-1)?.[0]).toContain(
+    "where .id=*B and target=script and script=hook",
+  );
+});

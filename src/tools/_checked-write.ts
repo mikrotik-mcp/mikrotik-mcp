@@ -1,6 +1,6 @@
 import { routingChangeError } from "./_switch-update";
 import type { ToolContext } from "../core/context";
-import { Cmd, looksLikeError, yesno } from "../core/routeros";
+import { Cmd, looksLikeError, yesno, quoted } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 
 export async function inspectArguments(path: string, ctx: ToolContext) {
@@ -50,4 +50,58 @@ export async function writeInterface(
   if ((await executeMikrotikCommand(count.build(), ctx).catch(() => "")).trim() !== "1")
     return `Error: ${key} readback unconfirmed. Inspect the interface before retrying.`;
   return result;
+}
+
+export async function eventScriptError(
+  ctx: ToolContext,
+  names: (string | undefined)[],
+  confirmed: boolean | undefined,
+  netwatch = false,
+) {
+  for (const name of new Set(names)) {
+    if (name === undefined) continue;
+    if (!confirmed) return "Error: Review the saved scripts and set confirm_scripts=true.";
+    const find = new Cmd("/system script find where")
+      .set("name", name)
+      .raw("and")
+      .bool("dont-require-permissions", false);
+    const id = (
+      await executeMikrotikCommand(new Cmd(":put").raw(`[${find.build()}]`).build(), ctx)
+    ).trim();
+    if (!/^\*[0-9a-fA-F]+$/.test(id))
+      return "Error: Expected a single saved script with permission checks enabled.";
+    if (netwatch) {
+      const read = new Cmd("/system script get").set("number", id).set("value-name", "policy");
+      const policies = (
+        await executeMikrotikCommand(new Cmd(":put").raw(`[${read.build()}]`).build(), ctx)
+      ).trim();
+      if (
+        !policies
+          .split(/[;,]/)
+          .every((key) => ["read", "write", "test", "reboot"].includes(key.trim()))
+      )
+        return "Error: Netwatch scripts are limited to read, write, test and reboot.";
+    }
+  }
+}
+
+// Check references on-device. A previous binding may contain an inline script.
+export async function eventScriptsMatch(
+  ctx: ToolContext,
+  path: "/tool netwatch" | "/ip dhcp-server alert",
+  id: string,
+  expected: Partial<
+    Record<"on-alert" | "up-script" | "down-script" | "test-script", string | undefined>
+  >,
+) {
+  const match = new Cmd(`${path} find where`).set(".id", id);
+  const checks = [`[:len [${match.build()}]]=1`];
+  for (const [field, name] of Object.entries(expected)) {
+    if (name === undefined) continue;
+    const get = new Cmd(`${path} get`).set("number", id).set("value-name", field);
+    checks.push(`[:tostr [${get.build()}]]=${quoted(name)}`);
+  }
+  if (checks.length === 1) return true;
+  const cmd = new Cmd(":put").raw(`((${checks.join(") and (")}))`);
+  return (await executeMikrotikCommand(cmd.build(), ctx).catch(() => "")).trim() === "true";
 }

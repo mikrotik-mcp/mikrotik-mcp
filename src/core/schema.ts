@@ -190,3 +190,15 @@ export const unsetProperties = z
     "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] " +
       "removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
   );
+
+export const eventScriptName = z
+  .string()
+  .regex(
+    /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$/,
+    "Use a saved script name without spaces or command text.",
+  )
+  .describe("Reviewed /system script name with permission checks enabled.");
+export const confirmScripts = z
+  .boolean()
+  .optional()
+  .describe("Confirm that the named scripts have been reviewed for automatic execution.");

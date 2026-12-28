@@ -171,33 +171,37 @@ Read IPv4 DHCP subnet options, gateways, DNS and stable IDs from /ip dhcp-server
 
 **Create a DHCP server alert** · Risk: **write**
 
-Create a DHCP server alert on one interface. Set an optional list of trusted server MAC addresses and alert timeout. Does not install a script. Verify the interface before deploying as the router may send DHCP discovery requests.
+Create a DHCP server alert on one interface. Set an optional list of trusted server MAC addresses and alert timeout. Set on_alert to a reviewed saved script name with confirm_scripts=true to run it when an unknown server is detected. Verify the interface before deploying as the router may send DHCP discovery requests.
 
-| Parameter       | Required | Definition                                                                                                                  |
-| --------------- | -------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `interface`     | Yes      | `{"type":"string","minLength":1}`                                                                                           |
-| `valid_servers` | No       | `{"minItems":1,"maxItems":128,"type":"array","items":{"type":"string","pattern":"^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"}}` |
-| `alert_timeout` | No       | `{"type":"string","minLength":1}`                                                                                           |
-| `disabled`      | No       | `{"default":false,"type":"boolean"}`                                                                                        |
-| `comment`       | No       | `{"type":"string"}`                                                                                                         |
+| Parameter         | Required | Definition                                                                                                                                             |
+| ----------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `interface`       | Yes      | `{"type":"string","minLength":1}`                                                                                                                      |
+| `valid_servers`   | No       | `{"minItems":1,"maxItems":128,"type":"array","items":{"type":"string","pattern":"^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"}}`                            |
+| `alert_timeout`   | No       | How long to remember an unknown server. Use 1h30m, 00:15:00, whole seconds, or none. Zero means none. `{"type":"string","minLength":1,"maxLength":64}` |
+| `on_alert`        | No       | Reviewed /system script name with permission checks enabled. `{"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"}`                       |
+| `confirm_scripts` | No       | Confirm that the named scripts have been reviewed for automatic execution. `{"type":"boolean"}`                                                        |
+| `disabled`        | No       | `{"default":false,"type":"boolean"}`                                                                                                                   |
+| `comment`         | No       | `{"type":"string"}`                                                                                                                                    |
 
 ## update_dhcp_alert
 
 **Edit a DHCP alert** · Risk: **dangerous**
 
-Change the monitored interface, timeout or trusted server MACs without modifying the on-alert script. Confirm a fresh stable .id. Only supplied properties change. Clear the comment with unset.
+Change the interface, timeout, trusted server MACs or on_alert script. Confirm a fresh stable .id. Use a reviewed saved script name and confirm_scripts=true to bind an alert. Use unset to clear on_alert or comment.
 
-| Parameter       | Required | Definition                                                                                                                                                                        |
-| --------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`            | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                                 |
-| `confirm`       | Yes      | `{"type":"boolean"}`                                                                                                                                                              |
-| `unset`         | No       | `{"maxItems":1,"type":"array","items":{"type":"string","const":"comment"}}`                                                                                                       |
-| `interface`     | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                 |
-| `alert_timeout` | No       | `{"type":"string","pattern":"^(?:none\|[1-9][0-9]{0,5}[smhd])$"}`                                                                                                                 |
-| `valid_server`  | No       | `{"type":"string","pattern":"^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}(?:,(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}){0,127}$"}`                                                            |
-| `disabled`      | No       | `{"type":"boolean"}`                                                                                                                                                              |
-| `comment`       | No       | `{"type":"string","maxLength":512}`                                                                                                                                               |
-| `reason`        | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
+| Parameter         | Required | Definition                                                                                                                                                                        |
+| ----------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`              | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                                 |
+| `confirm`         | Yes      | `{"type":"boolean"}`                                                                                                                                                              |
+| `unset`           | No       | `{"maxItems":2,"type":"array","items":{"type":"string","enum":["comment","on-alert","on_alert"]}}`                                                                                |
+| `interface`       | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                 |
+| `alert_timeout`   | No       | How long to remember an unknown server. Use 1h30m, 00:15:00, whole seconds, or none. Zero means none. `{"type":"string","minLength":1,"maxLength":64}`                            |
+| `on_alert`        | No       | Reviewed /system script name with permission checks enabled. `{"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"}`                                                  |
+| `confirm_scripts` | No       | Confirm that the named scripts have been reviewed for automatic execution. `{"type":"boolean"}`                                                                                   |
+| `valid_server`    | No       | `{"type":"string","pattern":"^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}(?:,(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}){0,127}$"}`                                                            |
+| `disabled`        | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `comment`         | No       | `{"type":"string","maxLength":512}`                                                                                                                                               |
+| `reason`          | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## list_dhcp_leases
 

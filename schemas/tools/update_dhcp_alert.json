@@ -11,11 +11,11 @@
       "type": "boolean"
     },
     "unset": {
-      "maxItems": 1,
+      "maxItems": 2,
       "type": "array",
       "items": {
         "type": "string",
-        "const": "comment"
+        "enum": ["comment", "on-alert", "on_alert"]
       }
     },
     "interface": {
@@ -25,7 +25,18 @@
     },
     "alert_timeout": {
       "type": "string",
-      "pattern": "^(?:none|[1-9][0-9]{0,5}[smhd])$"
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "How long to remember an unknown server. Use 1h30m, 00:15:00, whole seconds, or none. Zero means none."
+    },
+    "on_alert": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$",
+      "description": "Reviewed /system script name with permission checks enabled."
+    },
+    "confirm_scripts": {
+      "description": "Confirm that the named scripts have been reviewed for automatic execution.",
+      "type": "boolean"
     },
     "valid_server": {
       "type": "string",

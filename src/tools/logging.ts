@@ -1,8 +1,8 @@
 /** System logging rules and actions — `/system logging`. */
-import { isRouterOS725OrLater } from "../core/routeros-v6";
-import { DANGEROUS, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
-import { z } from "zod";
+import { eventScriptError } from "./_checked-write";
 import {
+  confirmScripts,
+  eventScriptName,
   logCount,
   logPort,
   logProtocol,
@@ -11,6 +11,9 @@ import {
   syslogFacility,
   syslogSeverity,
 } from "../core/schema";
+import { isRouterOS725OrLater } from "../core/routeros-v6";
+import { DANGEROUS, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
+import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
 import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
@@ -23,7 +26,7 @@ export const systemLoggingTools: ToolModule = [
     description:
       "Creates a system logging rule (`/system logging add`) that routes log messages matching specified topics to a named logging action — defines WHICH topics go WHERE." +
       ' The `topics` field accepts comma-separated RouterOS topic strings (e.g. `"info"`, `"firewall,!debug"`).' +
-      " The referenced action must already exist; to define a physical log destination (memory, disk, remote syslog, email, echo) use `add_logging_action`." +
+      " The referenced action must already exist; to define a physical log destination (memory, disk, remote syslog, email, echo or script) use `add_logging_action`." +
       " To inspect existing rules use `list_logging_rules`." +
       " Returns the created rule's detail.",
     inputSchema: {
@@ -131,7 +134,7 @@ export const systemLoggingTools: ToolModule = [
     annotations: WRITE,
     description:
       "Creates a system logging action (`/system logging action add`) defining a physical log destination — the named target referenced by logging rules." +
-      " `target` selects the destination type: `memory` (in-RAM buffer), `disk` (file), `echo` (terminal), `remote` (remote log server), `cmr`, or `email`." +
+      " `target` selects the destination type: `memory` (in-RAM buffer), `disk` (file), `echo` (terminal), `remote` (remote log server), cmr, email or script. For script, supply a reviewed saved script name and confirm_scripts=true. It runs on matching messages when a rule references this action." +
       " Target-specific parameters: `remote`/`remote_port`/`bsd_syslog`/`syslog_facility`/`syslog_severity` for remote syslog;" +
       " `disk_file_name`/`disk_lines_per_file` for disk; `memory_lines` for memory; `email_to` for email." +
       " Once created, reference this action by name in `add_logging_rule`." +
@@ -151,8 +154,10 @@ export const systemLoggingTools: ToolModule = [
 
       name: z.string().describe("Name for the new logging action"),
       target: z
-        .enum(["memory", "disk", "echo", "remote", "email", "cmr"])
+        .enum(["memory", "disk", "echo", "remote", "email", "cmr", "script"])
         .describe("Where log messages are written"),
+      script: eventScriptName.optional(),
+      confirm_scripts: confirmScripts,
       remote: z.string().optional().describe("Remote syslog server address (target=remote)"),
       remote_port: logPort
         .optional()
@@ -190,6 +195,10 @@ export const systemLoggingTools: ToolModule = [
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
+      if ((a.target === "script") !== (a.script !== undefined))
+        return "Error: Supply script exactly when target=script.";
+      const error = await eventScriptError(ctx, [a.script], a.confirm_scripts);
+      if (error) return error;
       if (a.bsd_syslog !== undefined && a.remote_log_format !== undefined)
         return "Error: Choose one syslog format input.";
       const modern =
@@ -199,6 +208,7 @@ export const systemLoggingTools: ToolModule = [
       const cmd = new Cmd("/system logging action add")
         .set("name", a.name)
         .set("target", a.target)
+        .opt("script", a.script)
         .opt("remote-protocol", a.remote_protocol)
         .opt(
           "remote-log-format",
@@ -234,6 +244,14 @@ export const systemLoggingTools: ToolModule = [
 
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to add logging action: ${result}`;
+      if (a.script) {
+        const check = new Cmd("/system logging action print count-only where")
+          .set("name", a.name)
+          .raw("and target=script and")
+          .set("script", a.script);
+        if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+          return "Error: Script action unconfirmed. Verify the saved action before retrying.";
+      }
 
       const details = await executeMikrotikCommand(
         `/system logging action print detail where name=${quoted(a.name)}`,

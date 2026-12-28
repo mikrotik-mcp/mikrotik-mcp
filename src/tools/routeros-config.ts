@@ -12,12 +12,13 @@ import {
 } from "../core/routeros-config-fields";
 import { dedicatedOperations } from "../core/routeros-menus";
 import { verifyTunnelDscp } from "./ipv6-tunnels";
-import { inspectArguments } from "./_checked-write";
+import { eventScriptError, inspectArguments } from "./_checked-write";
 import { TunnelDscp } from "./_interface-options";
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
 import {
   routerDateTime,
+  eventScriptName,
   bgpInputAffinity,
   bgpOutputAffinity,
   bgpRouteLimit,
@@ -178,6 +179,7 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
     .partial(),
   "/system/logging/action": z
     .object({
+      script: eventScriptName,
       "memory-lines": numericField(logCount),
       "disk-file-count": numericField(logCount),
       "disk-lines-per-file": numericField(logCount),
@@ -582,6 +584,14 @@ export const routerConfigTools: ToolModule = [
       const cmd = new Cmd(`${path} set`).set("numbers", id);
       const problem = await applyFields(ctx, menu, cmd, spec, changes, unset);
       if (problem) return problem;
+      if (menu === "/system/logging/action") {
+        if ((changes.target === "script") !== (changes.script !== undefined))
+          return "Error: Supply script together with target=script.";
+        if (typeof changes.script === "string") {
+          const error = await eventScriptError(ctx, [changes.script], true);
+          if (error) return error;
+        }
+      }
       if (!(await exists(path, id, ctx))) return "Error: Expected a single accessible row.";
       if (
         menu === "/ip/hotspot/profile" &&
@@ -607,6 +617,14 @@ export const routerConfigTools: ToolModule = [
       if (looksLikeError(raw)) return "Error: RouterOS rejected the edit.";
       if (!(await exists(path, id, ctx)))
         return "Error: Row unavailable after edit. Refresh before retrying.";
+      if (menu === "/system/logging/action" && typeof changes.script === "string") {
+        const check = new Cmd("/system logging action print count-only where")
+          .set(".id", id)
+          .raw("and target=script and")
+          .set("script", changes.script);
+        if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+          return "Error: Script action unconfirmed. Verify the saved action before retrying.";
+      }
       if (fieldChecks[menu] === tunnelFields && changes.dscp !== undefined) {
         const error = await verifyTunnelDscp(ctx, path, { id }, TunnelDscp.parse(changes.dscp));
         if (error) return error;

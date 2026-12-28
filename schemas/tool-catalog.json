@@ -28138,7 +28138,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Create a DHCP server alert on one interface. Set an optional list of trusted server MAC addresses and alert timeout. Does not install a script. Verify the interface before deploying as the router may send DHCP discovery requests.",
+      "description": "Create a DHCP server alert on one interface. Set an optional list of trusted server MAC addresses and alert timeout. Set on_alert to a reviewed saved script name with confirm_scripts=true to run it when an unknown server is detected. Verify the interface before deploying as the router may send DHCP discovery requests.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -28158,7 +28158,18 @@
           },
           "alert_timeout": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "How long to remember an unknown server. Use 1h30m, 00:15:00, whole seconds, or none. Zero means none."
+          },
+          "on_alert": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$",
+            "description": "Reviewed /system script name with permission checks enabled."
+          },
+          "confirm_scripts": {
+            "description": "Confirm that the named scripts have been reviewed for automatic execution.",
+            "type": "boolean"
           },
           "disabled": {
             "default": false,
@@ -28179,7 +28190,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Change the monitored interface, timeout or trusted server MACs without modifying the on-alert script. Confirm a fresh stable .id. Only supplied properties change. Clear the comment with unset.",
+      "description": "Change the interface, timeout, trusted server MACs or on_alert script. Confirm a fresh stable .id. Use a reviewed saved script name and confirm_scripts=true to bind an alert. Use unset to clear on_alert or comment.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -28192,11 +28203,11 @@
             "type": "boolean"
           },
           "unset": {
-            "maxItems": 1,
+            "maxItems": 2,
             "type": "array",
             "items": {
               "type": "string",
-              "const": "comment"
+              "enum": ["comment", "on-alert", "on_alert"]
             }
           },
           "interface": {
@@ -28206,7 +28217,18 @@
           },
           "alert_timeout": {
             "type": "string",
-            "pattern": "^(?:none|[1-9][0-9]{0,5}[smhd])$"
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "How long to remember an unknown server. Use 1h30m, 00:15:00, whole seconds, or none. Zero means none."
+          },
+          "on_alert": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$",
+            "description": "Reviewed /system script name with permission checks enabled."
+          },
+          "confirm_scripts": {
+            "description": "Confirm that the named scripts have been reviewed for automatic execution.",
+            "type": "boolean"
           },
           "valid_server": {
             "type": "string",
@@ -61567,7 +61589,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates a host-monitoring entry (`/tool netwatch add`) that probes a host at a set interval and runs RouterOS scripts on up/down state transitions — use to trigger automated responses (e.g. failover scripts) when a host becomes reachable or unreachable. `interval` and `timeout` accept RouterOS time strings (e.g. `'00:00:10'`). `up_script` and `down_script` are inline RouterOS script strings executed on state change. Returns public details by the created ID, confirmed by a follow-up `/tool netwatch print detail` lookup. To view existing entries use `list_netwatch`; to inspect one entry's detail use `get_netwatch`; to delete use `remove_netwatch`.",
+      "description": "Creates a host-monitoring entry (`/tool netwatch add`) that probes a host at a set interval and runs RouterOS scripts on up/down state transitions — use to trigger automated responses (e.g. failover scripts) when a host becomes reachable or unreachable. `interval` and `timeout` accept RouterOS time strings (e.g. `'00:00:10'`). `up_script` and `down_script` are inline RouterOS script strings executed on state change. test_script names a reviewed saved script to run after every test. Confirm this binding with confirm_scripts. Returns public details by the created ID, confirmed by a follow-up `/tool netwatch print detail` lookup. To view existing entries use `list_netwatch`; to inspect one entry's detail use `get_netwatch`; to delete use `remove_netwatch`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -61576,6 +61598,15 @@
             "type": "string",
             "minLength": 1,
             "description": "Host to monitor"
+          },
+          "test_script": {
+            "description": "Existing script to run after each probe. Requires confirm_scripts.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"
+          },
+          "confirm_scripts": {
+            "description": "Confirm that the named scripts have been reviewed for automatic execution.",
+            "type": "boolean"
           },
           "type": {
             "type": "string",
@@ -61871,11 +61902,20 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Edit a single existing /tool netwatch probe by exact host and optional stable id for duplicate hosts. Specify type for type-specific parameters. Set timing, source, port, comment or disabled. Enabling a probe may trigger its existing scripts. Refuses ambiguous hosts.",
+      "description": "Edit a single existing /tool netwatch probe by exact host and optional stable id for duplicate hosts. Specify type for type-specific parameters. Set timing, source, port, comment or disabled. Set up_script, down_script or test_script to a reviewed saved script name with confirm_scripts=true, or clear them with unset. Enabling a probe may trigger its scripts. Refuses ambiguous hosts.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "test_script": {
+            "description": "Existing script to run after each probe. Requires confirm_scripts.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"
+          },
+          "confirm_scripts": {
+            "description": "Confirm that the named scripts have been reviewed for automatic execution.",
+            "type": "boolean"
+          },
           "type": {
             "type": "string",
             "enum": ["simple", "icmp", "tcp-conn", "http-get", "https-get", "dns"]
@@ -62019,6 +62059,16 @@
             "description": "Stable .id from list_netwatch. Required for duplicate hosts.",
             "type": "string",
             "pattern": "^\\*[0-9a-fA-F]+$"
+          },
+          "up_script": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$",
+            "description": "Reviewed /system script name with permission checks enabled."
+          },
+          "down_script": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$",
+            "description": "Reviewed /system script name with permission checks enabled."
           },
           "new_host": {
             "description": "Replacement host. The host input identifies the existing probe.",
@@ -67433,7 +67483,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates a system logging rule (`/system logging add`) that routes log messages matching specified topics to a named logging action — defines WHICH topics go WHERE. The `topics` field accepts comma-separated RouterOS topic strings (e.g. `\"info\"`, `\"firewall,!debug\"`). The referenced action must already exist; to define a physical log destination (memory, disk, remote syslog, email, echo) use `add_logging_action`. To inspect existing rules use `list_logging_rules`. Returns the created rule's detail.",
+      "description": "Creates a system logging rule (`/system logging add`) that routes log messages matching specified topics to a named logging action — defines WHICH topics go WHERE. The `topics` field accepts comma-separated RouterOS topic strings (e.g. `\"info\"`, `\"firewall,!debug\"`). The referenced action must already exist; to define a physical log destination (memory, disk, remote syslog, email, echo or script) use `add_logging_action`. To inspect existing rules use `list_logging_rules`. Returns the created rule's detail.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -67525,7 +67575,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates a system logging action (`/system logging action add`) defining a physical log destination — the named target referenced by logging rules. `target` selects the destination type: `memory` (in-RAM buffer), `disk` (file), `echo` (terminal), `remote` (remote log server), `cmr`, or `email`. Target-specific parameters: `remote`/`remote_port`/`bsd_syslog`/`syslog_facility`/`syslog_severity` for remote syslog; `disk_file_name`/`disk_lines_per_file` for disk; `memory_lines` for memory; `email_to` for email. Once created, reference this action by name in `add_logging_rule`. To list existing actions use `list_logging_actions`. Returns the created action's detail.",
+      "description": "Creates a system logging action (`/system logging action add`) defining a physical log destination — the named target referenced by logging rules. `target` selects the destination type: `memory` (in-RAM buffer), `disk` (file), `echo` (terminal), `remote` (remote log server), cmr, email or script. For script, supply a reviewed saved script name and confirm_scripts=true. It runs on matching messages when a rule references this action. Target-specific parameters: `remote`/`remote_port`/`bsd_syslog`/`syslog_facility`/`syslog_severity` for remote syslog; `disk_file_name`/`disk_lines_per_file` for disk; `memory_lines` for memory; `email_to` for email. Once created, reference this action by name in `add_logging_rule`. To list existing actions use `list_logging_actions`. Returns the created action's detail.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -67568,8 +67618,17 @@
           },
           "target": {
             "type": "string",
-            "enum": ["memory", "disk", "echo", "remote", "email", "cmr"],
+            "enum": ["memory", "disk", "echo", "remote", "email", "cmr", "script"],
             "description": "Where log messages are written"
+          },
+          "script": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$",
+            "description": "Reviewed /system script name with permission checks enabled."
+          },
+          "confirm_scripts": {
+            "description": "Confirm that the named scripts have been reviewed for automatic execution.",
+            "type": "boolean"
           },
           "remote": {
             "description": "Remote syslog server address (target=remote)",

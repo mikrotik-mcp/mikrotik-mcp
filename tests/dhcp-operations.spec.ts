@@ -78,3 +78,48 @@ test("update_dhcp_alert stops on missing targets and RouterOS rejection", async 
   expect(await run("update_dhcp_alert", input)).toContain("rejected");
   expect(command.mock.calls[2]?.[0]).toBe('/ip dhcp-server alert set numbers=*B comment=""');
 });
+
+test("DHCP alerts use the same whole-second time forms on create and update", async () => {
+  for (const name of ["add_dhcp_alert", "update_dhcp_alert"]) {
+    const base = name === "add_dhcp_alert" ? { interface: "lan" } : { id: "*A", confirm: true };
+    for (const alert_timeout of ["500ms", "1.5s", "-1", "1:65:00", "4294967296", "7102w"]) {
+      await expect(run(name, { ...base, alert_timeout })).rejects.toThrow();
+    }
+    for (const alert_timeout of ["none", "00:06:57", "00:01", "1m30s", "4294967295"]) {
+      command
+        .mockReset()
+        .mockResolvedValueOnce(name === "add_dhcp_alert" ? "*F" : "1")
+        .mockResolvedValue("1");
+      await run(name, { ...base, alert_timeout });
+      expect(
+        command.mock.calls.some(([cmd]) => cmd.includes(`alert-timeout=${alert_timeout}`)),
+      ).toBe(true);
+    }
+  }
+});
+test("alert script creation and explicit empty clears check the saved value", async () => {
+  const args = { interface: "lan", on_alert: "notify", disabled: true };
+  expect(await run("add_dhcp_alert", args)).toContain("confirm_scripts");
+  const clear = { confirm: true, id: "*2", unset: ["on_alert", "comment"] };
+  expect(await run("update_dhcp_alert", { ...clear, on_alert: "notify" })).toContain("Cannot set");
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("*A")
+    .mockResolvedValueOnce("*2")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("true");
+  expect(await run("add_dhcp_alert", { ...args, confirm_scripts: true })).toContain("verified");
+  expect(command.mock.calls[1]?.[0]).toContain("on-alert=notify");
+  for (const reply of ["true", "false"]) {
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce(reply);
+    expect(await run("update_dhcp_alert", clear)).toContain(
+      reply === "true" ? "accepted" : "unconfirmed",
+    );
+    expect(command.mock.calls.at(-3)?.[0]).toContain('on-alert="" comment=""');
+    expect(command.mock.calls.at(-1)?.[0]).toContain('get number=*2 value-name=on-alert]]=""');
+  }
+});

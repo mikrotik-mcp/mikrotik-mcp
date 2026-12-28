@@ -161,6 +161,12 @@ function nestedTool(tool: string, args: unknown) {
 // can contain a signed URL, so keep the method and source, never the URL.
 function auditInputFor(tool: string, args: unknown): unknown {
   if (tool === "memory_record_outcome") return { assessment: REDACTED };
+  if ((tool === "add_netwatch" || tool === "update_netwatch") && args && typeof args === "object") {
+    const input = { ...args } as Record<string, unknown>;
+    for (const key of ["up_script", "down_script", "test_script"])
+      if (Object.hasOwn(input, key)) input[key] = REDACTED;
+    return input;
+  }
   if (
     (tool === "manage_bluetooth_peripheral" || tool === "decode_bluetooth_sensor_sample") &&
     args &&

@@ -41,8 +41,17 @@
     },
     "target": {
       "type": "string",
-      "enum": ["memory", "disk", "echo", "remote", "email", "cmr"],
+      "enum": ["memory", "disk", "echo", "remote", "email", "cmr", "script"],
       "description": "Where log messages are written"
+    },
+    "script": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$",
+      "description": "Reviewed /system script name with permission checks enabled."
+    },
+    "confirm_scripts": {
+      "description": "Confirm that the named scripts have been reviewed for automatic execution.",
+      "type": "boolean"
     },
     "remote": {
       "description": "Remote syslog server address (target=remote)",

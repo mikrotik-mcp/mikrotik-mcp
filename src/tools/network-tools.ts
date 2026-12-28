@@ -1,3 +1,11 @@
+import { eventScriptError, eventScriptsMatch } from "./_checked-write";
+import {
+  confirmScripts,
+  eventScriptName,
+  portNumber,
+  tlsVersion,
+  unsetProperties,
+} from "../core/schema";
 import { rowId } from "./_row-operation";
 import type { ToolContext } from "../core/context";
 import { tableQueryFields } from "../core/routeros-menus";
@@ -10,7 +18,6 @@ import { legacyPrint, routerOSVersion, tlsVersionError } from "../core/routeros-
  * `count`/`duration` so they terminate instead of streaming indefinitely.
  */
 import { z } from "zod";
-import { portNumber, tlsVersion, unsetProperties } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { dnsResolveCommand } from "../core/dns-resolve";
 import { WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -31,6 +38,10 @@ import {
 const PING_BUDGET_MS = 40_000;
 
 const probeOptions = {
+  test_script: eventScriptName
+    .optional()
+    .describe("Existing script to run after each probe. Requires confirm_scripts."),
+  confirm_scripts: confirmScripts,
   type: z.enum(["simple", "icmp", "tcp-conn", "http-get", "https-get", "dns"]).optional(),
   name: z.string().trim().min(1).optional(),
   dns_server: z.union([z.ipv4(), z.ipv6()]).optional(),
@@ -110,6 +121,7 @@ function applyProbe(cmd: Cmd, a: ProbeOptions) {
   return cmd
     .opt("type", a.type)
     .opt("name", a.name)
+    .opt("test-script", a.test_script)
     .opt("dns-server", a.dns_server)
     .opt("record-type", a.record_type)
     .opt("http-codes", a.http_codes)
@@ -464,7 +476,7 @@ export const networkToolTools: ToolModule = [
     description:
       "Creates a host-monitoring entry (`/tool netwatch add`) that probes a host at a set interval and runs RouterOS scripts on up/down state transitions — use to trigger automated responses (e.g. failover scripts) when a host becomes reachable or unreachable. " +
       "`interval` and `timeout` accept RouterOS time strings (e.g. `'00:00:10'`). " +
-      "`up_script` and `down_script` are inline RouterOS script strings executed on state change. " +
+      "`up_script` and `down_script` are inline RouterOS script strings executed on state change. test_script names a reviewed saved script to run after every test. Confirm this binding with confirm_scripts. " +
       "Returns public details by the created ID, confirmed by a follow-up `/tool netwatch print detail` lookup. " +
       "To view existing entries use `list_netwatch`; to inspect one entry's detail use `get_netwatch`; to delete use `remove_netwatch`.",
     inputSchema: {
@@ -483,6 +495,8 @@ export const networkToolTools: ToolModule = [
       ctx.info(`Adding netwatch for host ${a.host}`);
       const error = await probeError(a, ctx);
       if (error) return error;
+      const invalid = await eventScriptError(ctx, [a.test_script], a.confirm_scripts, true);
+      if (invalid) return invalid;
       const cmd = applyProbe(new Cmd("/tool netwatch add").set("host", a.host), a)
         .opt("port", a.port)
         .opt("src-address", a.src_address)
@@ -500,7 +514,9 @@ export const networkToolTools: ToolModule = [
       if (!rowId.safeParse(id).success)
         return "Error: Netwatch creation unconfirmed. Refresh before retrying.";
       const details = await readProbes(ctx, { id }).catch(() => "");
-      return isEmpty(details) || looksLikeError(details)
+      return isEmpty(details) ||
+        looksLikeError(details) ||
+        !(await eventScriptsMatch(ctx, "/tool netwatch", id, { "test-script": a.test_script }))
         ? "Error: Netwatch creation unconfirmed. Refresh before retrying."
         : `Netwatch entry added successfully: ${id}\n\n${details}`;
     },
@@ -621,10 +637,12 @@ export const networkToolTools: ToolModule = [
     title: "Update a Netwatch Probe",
     annotations: WRITE,
     description:
-      "Edit a single existing /tool netwatch probe by exact host and optional stable id for duplicate hosts. Specify type for type-specific parameters. Set timing, source, port, comment or disabled. Enabling a probe may trigger its existing scripts. Refuses ambiguous hosts.",
+      "Edit a single existing /tool netwatch probe by exact host and optional stable id for duplicate hosts. Specify type for type-specific parameters. Set timing, source, port, comment or disabled. Set up_script, down_script or test_script to a reviewed saved script name with confirm_scripts=true, or clear them with unset. Enabling a probe may trigger its scripts. Refuses ambiguous hosts.",
     inputSchema: {
       ...probeOptions,
       ...probeTarget,
+      up_script: eventScriptName.optional(),
+      down_script: eventScriptName.optional(),
       new_host: z
         .string()
         .trim()
@@ -644,7 +662,10 @@ export const networkToolTools: ToolModule = [
       if (error) return error;
       const cmd = new Cmd("/tool netwatch set");
       const before = cmd.build();
-      applyProbe(cmd, a).opt("host", a.new_host);
+      applyProbe(cmd, a)
+        .opt("host", a.new_host)
+        .opt("up-script", a.up_script)
+        .opt("down-script", a.down_script);
       cmd
         .opt("port", a.port)
         .opt("src-address", a.src_address)
@@ -661,7 +682,11 @@ export const networkToolTools: ToolModule = [
             "interval",
             "timeout",
             "comment",
-            ...Object.keys(probeOptions).filter((k) => k !== "type" && k !== "name"),
+            "up_script",
+            "down_script",
+            ...Object.keys(probeOptions).filter(
+              (k) => k !== "type" && k !== "name" && k !== "confirm_scripts",
+            ),
           ].includes(key) ||
           a[key as keyof typeof a] !== undefined
         )
@@ -669,6 +694,13 @@ export const networkToolTools: ToolModule = [
       }
       cmd.unset(a.unset);
       if (cmd.build() === before) return "Error: No changes requested.";
+      const invalid = await eventScriptError(
+        ctx,
+        [a.up_script, a.down_script, a.test_script],
+        a.confirm_scripts,
+        true,
+      );
+      if (invalid) return invalid;
       const id = await probeId(a, ctx);
       if (!id.startsWith("*")) return id;
       const result = await executeMikrotikCommand(cmd.set("numbers", id).build(), ctx);
@@ -679,6 +711,15 @@ export const networkToolTools: ToolModule = [
         .set("host", a.new_host ?? a.host);
       if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
         return "Error: Netwatch update unconfirmed. Refresh before retrying.";
+      const clear = a.unset?.map((k: string) => k.replaceAll("_", "-")) ?? [];
+      if (
+        !(await eventScriptsMatch(ctx, "/tool netwatch", id, {
+          "up-script": clear.includes("up-script") ? "" : a.up_script,
+          "down-script": clear.includes("down-script") ? "" : a.down_script,
+          "test-script": clear.includes("test-script") ? "" : a.test_script,
+        }))
+      )
+        return "Error: Probe script change unconfirmed. Verify the row before retrying.";
       return `Netwatch update accepted for ${id}. Verify with get_netwatch.`;
     },
   }),

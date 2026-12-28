@@ -1,4 +1,7 @@
 /** DHCP servers, networks, and address pools — `/ip dhcp-server` and `/ip pool`. */
+import { exactRouterOSDurationSeconds } from "../core/routeros-time";
+import { confirmScripts, eventScriptName } from "../core/schema";
+import { eventScriptError, eventScriptsMatch } from "./_checked-write";
 import { setupDhcpServer } from "./_dhcp-setup";
 import { rowOperation } from "./_row-operation";
 import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
@@ -7,6 +10,21 @@ import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
 import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
+
+const alertTimeout = z
+  .string()
+  .trim()
+  .min(1)
+  .max(64)
+  .refine((value) => {
+    if (value === "none") return true;
+    const time = /^\d{1,3}:\d{2}$/.test(value) ? `${value}:00` : value;
+    const seconds = /^\d+$/.test(time) ? Number(time) : exactRouterOSDurationSeconds(time);
+    return seconds !== null && Number.isInteger(seconds) && seconds >= 0 && seconds <= 4294967295;
+  }, "Use none or a RouterOS duration in whole seconds (0..4294967295).")
+  .describe(
+    "How long to remember an unknown server. Use 1h30m, 00:15:00, whole seconds, or none. Zero means none.",
+  );
 
 const Authoritative = z.enum(["yes", "no", "after-2sec-delay", "after-10sec-delay"]);
 
@@ -350,7 +368,7 @@ export const dhcpTools: ToolModule = [
     title: "Create a DHCP server alert",
     annotations: WRITE,
     description:
-      "Create a DHCP server alert on one interface. Set an optional list of trusted server MAC addresses and alert timeout. Does not install a script. Verify the interface before deploying as the router may send DHCP discovery requests.",
+      "Create a DHCP server alert on one interface. Set an optional list of trusted server MAC addresses and alert timeout. Set on_alert to a reviewed saved script name with confirm_scripts=true to run it when an unknown server is detected. Verify the interface before deploying as the router may send DHCP discovery requests.",
     inputSchema: {
       interface: z.string().min(1),
       valid_servers: z
@@ -358,12 +376,17 @@ export const dhcpTools: ToolModule = [
         .min(1)
         .max(128)
         .optional(),
-      alert_timeout: z.string().min(1).optional(),
+      alert_timeout: alertTimeout.optional(),
+      on_alert: eventScriptName.optional(),
+      confirm_scripts: confirmScripts,
       disabled: z.boolean().default(false),
       comment: z.string().optional(),
     },
     async handler(a, ctx) {
+      const error = await eventScriptError(ctx, [a.on_alert], a.confirm_scripts);
+      if (error) return error;
       const cmd = new Cmd("/ip dhcp-server alert add")
+        .opt("on-alert", a.on_alert)
         .set("interface", a.interface)
         .opt("alert-timeout", a.alert_timeout)
         .bool("disabled", a.disabled)
@@ -379,7 +402,8 @@ export const dhcpTools: ToolModule = [
         .set(".id", result)
         .raw("and")
         .set("interface", a.interface);
-      return (await executeMikrotikCommand(check.build(), ctx)).trim() === "1"
+      return (await executeMikrotikCommand(check.build(), ctx)).trim() === "1" &&
+        (await eventScriptsMatch(ctx, "/ip dhcp-server alert", result, { "on-alert": a.on_alert }))
         ? `DHCP alert verified: ${result}`
         : "Error: DHCP alert not verified. Refresh before retrying.";
     },
@@ -390,16 +414,18 @@ export const dhcpTools: ToolModule = [
     title: "Edit a DHCP alert",
     annotations: DANGEROUS,
     description:
-      "Change the monitored interface, timeout or trusted server MACs without modifying the on-alert script. Confirm a fresh stable .id. Only supplied properties change. Clear the comment with unset.",
+      "Change the interface, timeout, trusted server MACs or on_alert script. Confirm a fresh stable .id. Use a reviewed saved script name and confirm_scripts=true to bind an alert. Use unset to clear on_alert or comment.",
     inputSchema: {
       id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
       confirm: z.boolean(),
-      unset: z.array(z.literal("comment")).max(1).optional(),
-      interface: z.string().min(1).max(128).optional(),
-      alert_timeout: z
-        .string()
-        .regex(/^(?:none|[1-9][0-9]{0,5}[smhd])$/)
+      unset: z
+        .array(z.enum(["comment", "on-alert", "on_alert"]))
+        .max(2)
         .optional(),
+      interface: z.string().min(1).max(128).optional(),
+      alert_timeout: alertTimeout.optional(),
+      on_alert: eventScriptName.optional(),
+      confirm_scripts: confirmScripts,
       valid_server: z
         .string()
         .regex(
@@ -411,7 +437,11 @@ export const dhcpTools: ToolModule = [
     },
     async handler(a, ctx) {
       if (!a.confirm) return "Error: Explicit confirmation required.";
-      if (a.unset?.length && a.comment !== undefined)
+      const unset = a.unset?.map((k: string) => k.replaceAll("_", "-")) ?? [];
+      if (new Set(unset).size !== unset.length) return "Error: Duplicate unset option.";
+      if (unset.includes("on-alert") && a.on_alert !== undefined)
+        return "Error: Cannot set and clear the alert script together.";
+      if (unset.includes("comment") && a.comment !== undefined)
         return "Error: Cannot set and clear the comment together.";
 
       const cmd = new Cmd("/ip dhcp-server alert set").set("numbers", a.id);
@@ -421,7 +451,11 @@ export const dhcpTools: ToolModule = [
       if (a.valid_server !== undefined) cmd.set("valid-server", a.valid_server);
       if (a.disabled !== undefined) cmd.bool("disabled", a.disabled);
       if (a.comment !== undefined) cmd.set("comment", a.comment);
-      cmd.unset(a.unset);
+      const hook = unset.includes("on-alert") ? "" : a.on_alert;
+      if (hook !== undefined) cmd.set("on-alert", hook);
+      if (unset.includes("comment")) cmd.set("comment", "");
+      const error = await eventScriptError(ctx, [a.on_alert], a.confirm_scripts);
+      if (error) return error;
       if (cmd.build() === before) return "Error: No changes requested.";
       const check = new Cmd("/ip dhcp-server alert print count-only where")
         .set(".id", a.id)
@@ -432,6 +466,8 @@ export const dhcpTools: ToolModule = [
       if (looksLikeError(result)) return "Error: RouterOS rejected the edit.";
       if ((await executeMikrotikCommand(check, ctx)).trim() !== "1")
         return "Error: Edit unconfirmed. Refresh the table before retrying.";
+      if (!(await eventScriptsMatch(ctx, "/ip dhcp-server alert", a.id, { "on-alert": hook })))
+        return "Error: Alert script change unconfirmed. Verify the row before retrying.";
       return "Edit accepted. Read the row again to confirm effective values.";
     },
   }),

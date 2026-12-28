@@ -245,6 +245,8 @@ beforeEach(() => {
       return ["new-vrf", "new-qos-profile", "keep-qos-fields", "cpu-high-priority"]
         .map((name) => `child ${name} arg`)
         .join("\n");
+    if (text.startsWith(":put [/system script find where")) return "*C";
+    if (text.includes("value-name=on-alert")) return "true";
     if (text.startsWith(":put [/interface ethernet switch find where")) return "*A";
     if (text.startsWith(":put [/interface ethernet switch get number=")) return "false";
     if (text.startsWith("/interface print count-only where name=")) return "0";
@@ -325,7 +327,10 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
     if (tool.name === "create_l2tp_client") args.allow_fast_path = false;
     if (tool.name === "add_ospf_area") args.type = "nssa";
     if (tool.name === "add_rip_interface_template") delete args.passive;
-    if (tool.name === "add_logging_action") delete args.bsd_syslog;
+    if (tool.name === "add_logging_action") {
+      delete args.bsd_syslog;
+      delete args.script; // This fixture uses the memory target.
+    }
     if (tool.name === "add_ipv6_dhcp_binding") delete args.prefix;
     if (tool.name === "add_ipv6_dhcp_relay") delete args.delay_time;
     if (tool.name.endsWith("_bgp_connection")) delete args.instance; // 7.17 has no explicit instance

@@ -1299,7 +1299,7 @@ export const rowSetFields: FieldMap = {
   },
   "/system/logging/action": {
     values:
-      "cef-event-delimiter comment disk-file-count disk-file-name disk-lines-per-file email-cc email-to memory-lines name remote remote-log-format remote-port remote-protocol src-address syslog-facility syslog-severity syslog-time-format target vrf",
+      "cef-event-delimiter comment disk-file-count disk-file-name disk-lines-per-file email-cc email-to memory-lines name remote remote-log-format remote-port remote-protocol script src-address syslog-facility syslog-severity syslog-time-format target vrf",
     switches:
       "add-topics-string check-certificate disk-stop-on-full email-start-tls memory-stop-on-full remember",
   },

@@ -3,6 +3,15 @@
   "title": "update_netwatch",
   "type": "object",
   "properties": {
+    "test_script": {
+      "description": "Existing script to run after each probe. Requires confirm_scripts.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"
+    },
+    "confirm_scripts": {
+      "description": "Confirm that the named scripts have been reviewed for automatic execution.",
+      "type": "boolean"
+    },
     "type": {
       "type": "string",
       "enum": ["simple", "icmp", "tcp-conn", "http-get", "https-get", "dns"]
@@ -146,6 +155,16 @@
       "description": "Stable .id from list_netwatch. Required for duplicate hosts.",
       "type": "string",
       "pattern": "^\\*[0-9a-fA-F]+$"
+    },
+    "up_script": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$",
+      "description": "Reviewed /system script name with permission checks enabled."
+    },
+    "down_script": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$",
+      "description": "Reviewed /system script name with permission checks enabled."
     },
     "new_host": {
       "description": "Replacement host. The host input identifies the existing probe.",

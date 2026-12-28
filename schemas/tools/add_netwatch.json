@@ -8,6 +8,15 @@
       "minLength": 1,
       "description": "Host to monitor"
     },
+    "test_script": {
+      "description": "Existing script to run after each probe. Requires confirm_scripts.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"
+    },
+    "confirm_scripts": {
+      "description": "Confirm that the named scripts have been reviewed for automatic execution.",
+      "type": "boolean"
+    },
     "type": {
       "type": "string",
       "enum": ["simple", "icmp", "tcp-conn", "http-get", "https-get", "dns"]
