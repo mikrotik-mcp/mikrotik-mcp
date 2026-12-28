@@ -84,9 +84,6 @@ const IE = {
   /** IPFIX absolute timestamps (ms since epoch). */
   FLOW_START_MS: 152,
   FLOW_END_MS: 153,
-  /** IPFIX 64-bit counters — RouterOS uses these for long-lived flows. */
-  OCTET_DELTA_COUNT: 231,
-  PACKET_DELTA_COUNT: 232,
 } as const;
 
 const V5_HEADER = 24;
@@ -306,12 +303,12 @@ function decodeRecord(
     if (field.enterprise !== undefined) continue;
 
     switch (field.id) {
+      // IPFIX octetDeltaCount (1), including reduced-size encodings.
       case IE.IN_BYTES:
-      case IE.OCTET_DELTA_COUNT:
         record.bytes = uint(buf, start, length);
         break;
+      // IPFIX packetDeltaCount (2). IEs 231/232 are directional octet counts.
       case IE.IN_PKTS:
-      case IE.PACKET_DELTA_COUNT:
         record.packets = uint(buf, start, length);
         break;
       case IE.PROTOCOL:
