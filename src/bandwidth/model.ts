@@ -4,6 +4,9 @@ import { Cmd, flattenLiveOutput, looksLikeError } from "../core/routeros";
 import { parseKeyValues } from "../core/routeros-parse";
 import type { BandwidthJob, BandwidthRun } from "./types";
 
+export const bandwidthPacketSize = z.number().int().min(52).max(64000);
+export const bandwidthTxLimit = z.number().int().min(1).max(100_000_000_000);
+
 export const BandwidthJobSchema = z
   .object({
     id: z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/),
@@ -16,10 +19,10 @@ export const BandwidthJobSchema = z
     protocol: z.enum(["tcp", "udp"]).default("tcp"),
     direction: z.enum(["transmit", "receive", "both"]).default("both"),
     durationSeconds: z.number().int().min(5).max(60).default(10),
-    localTxBps: z.number().int().min(1).max(100_000_000_000).default(10_000_000),
-    remoteTxBps: z.number().int().min(1).max(100_000_000_000).default(10_000_000),
-    localUdpTxSize: z.number().int().min(28).max(64000).default(1500),
-    remoteUdpTxSize: z.number().int().min(28).max(64000).default(1500),
+    localTxBps: bandwidthTxLimit.default(10_000_000),
+    remoteTxBps: bandwidthTxLimit.default(10_000_000),
+    localUdpTxSize: bandwidthPacketSize.default(1500),
+    remoteUdpTxSize: bandwidthPacketSize.default(1500),
     randomData: z.boolean().default(false),
     connectionCount: z.number().int().min(1).max(255).default(1),
     reportIntervalSeconds: z
@@ -39,7 +42,21 @@ export const PATH_WARNING =
 
 /** Build only documented RouterOS arguments; credentials remain transient. */
 export function bandwidthCommand(
-  job: BandwidthJob,
+  job: Pick<
+    BandwidthJob,
+    | "destinationAddress"
+    | "direction"
+    | "durationSeconds"
+    | "reportIntervalSeconds"
+    | "protocol"
+    | "localTxBps"
+    | "remoteTxBps"
+    | "randomData"
+    | "connectionCount"
+  > & {
+    localUdpTxSize: number | string;
+    remoteUdpTxSize: number | string;
+  },
   credentials?: { username: string; password: string },
 ): string {
   const cmd = new Cmd("/tool bandwidth-test")
@@ -50,10 +67,11 @@ export function bandwidthCommand(
     .set("protocol", job.protocol)
     .set("local-tx-speed", job.localTxBps)
     .set("remote-tx-speed", job.remoteTxBps)
+    .set("connection-count", job.connectionCount)
     .bool("random-data", job.randomData);
   if (job.protocol === "udp") {
     cmd.set("local-udp-tx-size", job.localUdpTxSize).set("remote-udp-tx-size", job.remoteUdpTxSize);
-  } else cmd.set("connection-count", job.connectionCount);
+  }
   if (credentials) cmd.set("user", credentials.username).set("password", credentials.password);
   return cmd.build();
 }

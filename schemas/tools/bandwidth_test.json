@@ -5,32 +5,117 @@
   "properties": {
     "address": {
       "type": "string",
-      "description": "Target running a bandwidth-test server"
+      "minLength": 1,
+      "maxLength": 320,
+      "pattern": "^[^\\p{Cc}]+$",
+      "description": "Authorized RouterOS bandwidth server. Include %interface for link-local IPv6, for example fe80::1%ether2."
     },
     "duration": {
       "default": 5,
-      "description": "Test duration in seconds",
+      "description": "Test duration in seconds.",
       "type": "integer",
       "minimum": 1,
-      "maximum": 9007199254740991
+      "maximum": 60
     },
     "direction": {
       "default": "receive",
       "type": "string",
       "enum": ["receive", "transmit", "both"]
     },
-    "user": {
-      "description": "Username for the bandwidth-test server",
-      "type": "string"
-    },
-    "password": {
-      "description": "Password for the bandwidth-test server",
-      "type": "string"
-    },
     "protocol": {
       "default": "tcp",
       "type": "string",
       "enum": ["tcp", "udp"]
+    },
+    "local_udp_tx_size": {
+      "description": "Whole UDP/IP packet length in bytes, or a range such as 128-512. UDP only. Defaults to 1500.",
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 52,
+          "maximum": 64000
+        },
+        {
+          "type": "string",
+          "pattern": "^[1-9]\\d{1,4}-[1-9]\\d{1,4}$"
+        }
+      ]
+    },
+    "remote_udp_tx_size": {
+      "description": "Whole UDP/IP packet length in bytes, or a range such as 128-512. UDP only. Defaults to 1500.",
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 52,
+          "maximum": 64000
+        },
+        {
+          "type": "string",
+          "pattern": "^[1-9]\\d{1,4}-[1-9]\\d{1,4}$"
+        }
+      ]
+    },
+    "local_tx_speed": {
+      "default": 10000000,
+      "description": "Client transmit cap in bits/s, 1 to 100G. Accepts k, M or G suffixes. Default 10M.",
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000000000
+        },
+        {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^[1-9]\\d{0,11}[kKMG]?$"
+        }
+      ]
+    },
+    "remote_tx_speed": {
+      "default": 10000000,
+      "description": "Server transmit cap in bits/s, 1 to 100G. Accepts k, M or G suffixes. Default 10M.",
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000000000
+        },
+        {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^[1-9]\\d{0,11}[kKMG]?$"
+        }
+      ]
+    },
+    "connection_count": {
+      "default": 1,
+      "description": "TCP connections or UDP streams. Defaults to one.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 255
+    },
+    "random_data": {
+      "default": false,
+      "description": "Use incompressible data at additional CPU cost.",
+      "type": "boolean"
+    },
+    "interval": {
+      "default": 1,
+      "description": "Report interval in seconds with millisecond precision.",
+      "type": "number",
+      "minimum": 0.02,
+      "maximum": 5
+    },
+    "user": {
+      "description": "Server user with test and winbox permissions.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32
+    },
+    "password": {
+      "description": "Password for the server user.",
+      "type": "string",
+      "maxLength": 32
     }
   },
   "required": ["address"]

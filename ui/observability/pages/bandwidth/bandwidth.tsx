@@ -1317,8 +1317,8 @@ export function BandwidthView(): ReactNode {
                 className="flex flex-col gap-3 border-t border-line px-[18px] pt-3 pb-4"
               >
                 <p className="monitor-hint">
-                  Packet sizes apply to UDP; connection count applies to TCP. Values are kept while
-                  this section is closed.
+                  Packet sizes include the IP header and apply to UDP. The count sets TCP
+                  connections or UDP streams. Closing this section preserves your settings.
                 </p>
                 <FormField label="Test ID (automatic)">
                   <TextInput
@@ -1335,16 +1335,21 @@ export function BandwidthView(): ReactNode {
                       {
                         key: "localUdpTxSize",
                         label: "Source UDP TX size · bytes",
-                        min: 28,
+                        min: 52,
                         max: 64000,
                       },
                       {
                         key: "remoteUdpTxSize",
                         label: "Remote UDP TX size · bytes",
-                        min: 28,
+                        min: 52,
                         max: 64000,
                       },
-                      { key: "connectionCount", label: "TCP connection count", min: 1, max: 255 },
+                      {
+                        key: "connectionCount",
+                        label: "TCP connections or UDP streams",
+                        min: 1,
+                        max: 255,
+                      },
                       {
                         key: "reportIntervalSeconds",
                         label: "Report interval · seconds",

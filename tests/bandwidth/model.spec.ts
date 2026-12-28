@@ -65,16 +65,17 @@ test("documented commands include bounded rates and correct protocol-specific pa
   const udp = bandwidthCommand({
     ...job,
     protocol: "udp",
-    localUdpTxSize: 28,
+    localUdpTxSize: 52,
+    connectionCount: 2,
     remoteUdpTxSize: 64000,
     randomData: true,
     reportIntervalSeconds: 0.021,
   });
   expect(udp).toContain("interval=21ms");
-  expect(udp).toContain("local-udp-tx-size=28");
+  expect(udp).toContain("local-udp-tx-size=52");
   expect(udp).toContain("remote-udp-tx-size=64000");
   expect(udp).toContain("random-data=yes");
-  expect(udp).not.toContain("connection-count");
+  expect(udp).toContain("connection-count=2");
 });
 test("settings reject raw secrets, unbounded load, malformed IPs and fractional milliseconds", () => {
   for (const patch of [
@@ -86,7 +87,8 @@ test("settings reject raw secrets, unbounded load, malformed IPs and fractional 
     { remoteTxBps: 100_000_000_001 },
     { reportIntervalSeconds: 0.0201 },
     { destinationAddress: "a; reboot" },
-    { localUdpTxSize: 27 },
+    { localUdpTxSize: 51 },
+    { remoteUdpTxSize: 51 },
     { connectionCount: 256 },
   ]) {
     expect(BandwidthJobSchema.safeParse({ ...job, ...patch }).success).toBe(false);

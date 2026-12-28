@@ -87,6 +87,7 @@ test("new test form is disabled by default with bounded inputs and explicit live
     expect(advanced.getAttribute("aria-expanded")).toBe("false");
     const advancedContent = advanced.parentElement!.querySelector<HTMLElement>("[hidden]")!;
     expect(advancedContent.hidden).toBe(true);
+    expect(advancedContent.textContent).toContain("TCP connections or UDP streams");
     const generatedId = advancedContent.querySelector<HTMLInputElement>("input[readonly]")!;
     expect(generatedId.value).toMatch(/^[a-f0-9-]{36}$/);
     expect(advancedContent.querySelectorAll('[role="spinbutton"]')).toHaveLength(4);
@@ -102,8 +103,8 @@ test("new test form is disabled by default with bounded inputs and explicit live
       ["300", "604800"],
       ["1", "100000000000"],
       ["1", "100000000000"],
-      ["28", "64000"],
-      ["28", "64000"],
+      ["52", "64000"],
+      ["52", "64000"],
       ["1", "255"],
       ["0.02", "5"],
     ]);

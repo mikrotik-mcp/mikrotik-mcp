@@ -1,5 +1,13 @@
 import { isIP } from "node:net";
 import {
+  bandwidthCommand,
+  bandwidthPacketSize,
+  bandwidthRate,
+  bandwidthTxLimit,
+  BandwidthJobSchema,
+  parseBandwidthResult,
+} from "../bandwidth/model";
+import {
   copyEventRow,
   eventCopySource,
   eventScriptError,
@@ -336,6 +344,88 @@ const torchMacProtocol = z.enum(
 mpls-multicast mpls-unicast mvrp packing-compr packing-simple pppoe pppoe-discovery rarp romon
 service-vlan vlan`.split(/\s+/),
 );
+
+const udpPacketSize = z
+  .union([
+    bandwidthPacketSize,
+    z
+      .string()
+      .regex(/^[1-9]\d{1,4}-[1-9]\d{1,4}$/)
+      .refine((value) => {
+        const [min, max] = value.split("-").map(Number);
+        return min >= 52 && min <= max && max <= 64000;
+      }, "Expected an ordered range from 52 to 64000 bytes."),
+  ])
+  .optional()
+  .describe(
+    "Whole UDP/IP packet length in bytes, or a range such as 128-512. UDP only. Defaults to 1500.",
+  );
+function txBps(value: string | number) {
+  return typeof value === "number" ? value : bandwidthRate(`${value}bps`);
+}
+const txLimit = z
+  .union([
+    bandwidthTxLimit,
+    z
+      .string()
+      .max(16)
+      .regex(/^[1-9]\d{0,11}[kKMG]?$/)
+      .refine((v) => bandwidthTxLimit.safeParse(txBps(v)).success),
+  ])
+  .default(10_000_000);
+function bandwidthEndpoint(value: string) {
+  const [target, vrf, extra] = value.split("@");
+  if (extra !== undefined || vrf === "") return false;
+  const [host, scope, rest] = target.split("%");
+  if (rest !== undefined || scope === "") return false;
+  if (isIP(host) === 6) return !!scope || !/^fe[89ab][0-9a-f]:/i.test(host);
+  return (
+    scope === undefined &&
+    (isIP(host) === 4 || (!/^[\d.]+$/.test(host) && z.hostname().safeParse(host).success))
+  );
+}
+const bandwidthInput = z.object({
+  address: z
+    .string()
+    .trim()
+    .min(1)
+    .max(320)
+    .regex(/^[^\p{Cc}]+$/u)
+    .refine(
+      bandwidthEndpoint,
+      "Use an IP address or hostname. Link-local IPv6 requires %interface.",
+    )
+    .describe(
+      "Authorized RouterOS bandwidth server. Include %interface for link-local IPv6, for example fe80::1%ether2.",
+    ),
+  duration: z.number().int().min(1).max(60).default(5).describe("Test duration in seconds."),
+  direction: z.enum(["receive", "transmit", "both"]).default("receive"),
+  protocol: BandwidthJobSchema.shape.protocol,
+  local_udp_tx_size: udpPacketSize,
+  remote_udp_tx_size: udpPacketSize,
+  local_tx_speed: txLimit.describe(
+    "Client transmit cap in bits/s, 1 to 100G. Accepts k, M or G suffixes. Default 10M.",
+  ),
+  remote_tx_speed: txLimit.describe(
+    "Server transmit cap in bits/s, 1 to 100G. Accepts k, M or G suffixes. Default 10M.",
+  ),
+  connection_count: BandwidthJobSchema.shape.connectionCount.describe(
+    "TCP connections or UDP streams. Defaults to one.",
+  ),
+  random_data: BandwidthJobSchema.shape.randomData.describe(
+    "Use incompressible data at additional CPU cost.",
+  ),
+  interval: BandwidthJobSchema.shape.reportIntervalSeconds.describe(
+    "Report interval in seconds with millisecond precision.",
+  ),
+  user: z
+    .string()
+    .min(1)
+    .max(32)
+    .optional()
+    .describe("Server user with test and winbox permissions."),
+  password: z.string().max(32).optional().describe("Password for the server user."),
+});
 
 const fetchInput = z.object({
   url: z
@@ -932,43 +1022,49 @@ export const networkToolTools: ToolModule = [
   defineTool({
     name: "bandwidth_test",
     title: "Run Bandwidth Test",
-    annotations: READ,
+    annotations: { ...WRITE, openWorldHint: true },
     description:
-      "Runs a RouterOS throughput test to a remote host (`/tool bandwidth-test`) — use to measure available bandwidth between the router and a target that must be running the RouterOS bandwidth-test server. " +
-      "`direction` controls traffic flow: `receive` (download from server), `transmit` (upload to server), or `both`. " +
-      "`duration` (default 5 s) bounds the run so it terminates; it does not run indefinitely. " +
-      "`protocol` is `tcp` (default) or `udp`. Supply `user`/`password` if the remote server requires authentication. " +
-      "Returns throughput results or a failure message if the remote end is unreachable or not running the bandwidth-test server. " +
-      "For reachability checks use `ping`; for path diagnostics use `traceroute`.",
-    inputSchema: {
-      address: z.string().describe("Target running a bandwidth-test server"),
-      duration: z.number().int().min(1).default(5).describe("Test duration in seconds"),
-      direction: z.enum(["receive", "transmit", "both"]).default("receive"),
-      user: z.string().optional().describe("Username for the bandwidth-test server"),
-      password: z.string().optional().describe("Password for the bandwidth-test server"),
-      protocol: z.enum(["tcp", "udp"]).default("tcp"),
-    },
-    async handler(a, ctx) {
+      "Measure throughput between authorized RouterOS peers with /tool bandwidth-test. Consumes bandwidth and CPU. Defaults to a 5-second TCP receive test, one stream and 10 Mbps per sender. Use transmit for client upload or both for bidirectional traffic. UDP sizes include the IP header. Requires an enabled bandwidth server.",
+    inputSchema: bandwidthInput.shape,
+    async handler(input, ctx) {
+      const a = bandwidthInput.parse(input);
+      if (
+        a.protocol !== "udp" &&
+        (a.local_udp_tx_size !== undefined || a.remote_udp_tx_size !== undefined)
+      )
+        return "Error: UDP packet sizes require protocol=udp.";
+      if (a.password !== undefined && !a.user)
+        return "Error: A bandwidth server password requires a user.";
+      if (a.interval > a.duration) return "Error: Report interval exceeds the test duration.";
+      const cmd = bandwidthCommand(
+        {
+          destinationAddress: a.address,
+          durationSeconds: a.duration,
+          direction: a.direction,
+          protocol: a.protocol,
+          reportIntervalSeconds: a.interval,
+          localTxBps: bandwidthTxLimit.parse(txBps(a.local_tx_speed)),
+          remoteTxBps: bandwidthTxLimit.parse(txBps(a.remote_tx_speed)),
+          localUdpTxSize: a.local_udp_tx_size ?? 1500,
+          remoteUdpTxSize: a.remote_udp_tx_size ?? 1500,
+          connectionCount: a.connection_count,
+          randomData: a.random_data,
+        },
+        a.user ? { username: a.user, password: a.password ?? "" } : undefined,
+      );
       ctx.info(
         `Bandwidth test to ${a.address} (duration=${a.duration}s, direction=${a.direction})`,
       );
-      const cmd = new Cmd(`/tool bandwidth-test ${quoteValue(a.address)}`)
-        .set("duration", `${a.duration}s`)
-        .set("direction", a.direction)
-        .set("protocol", a.protocol)
-        .opt("user", a.user)
-        .opt("password", a.password)
-        .build();
-      // bandwidth-test streams a live counter and may not close the channel even
-      // after `duration` — cap the read at duration + slack and flatten the
-      // redraw so the final throughput figures are returned, never a hang.
-      const result = flattenLiveOutput(
-        await executeMikrotikCommand(cmd, ctx, { maxMs: a.duration * 1000 + 12_000 }),
-      );
-      if (looksLikeError(result)) return `Failed to run bandwidth test to ${a.address}: ${result}`;
-      return isEmpty(result)
-        ? `No bandwidth test results for ${a.address}.`
-        : `BANDWIDTH TEST:\n\n${result}`;
+      let raw: string;
+      try {
+        raw = await executeMikrotikCommand(cmd, ctx, { maxMs: a.duration * 1000 + 12000 });
+      } catch {
+        return "Error: Failed to run bandwidth test. Check server access and network settings.";
+      }
+      if (isEmpty(raw)) return "Error: No bandwidth test results from the server.";
+      const result = parseBandwidthResult(raw, a.direction);
+      if (result.status !== "ok") return `Error: Failed to run bandwidth test. ${result.message}`;
+      return `BANDWIDTH TEST:\n\n${flattenLiveOutput(raw)}`;
     },
   }),
 

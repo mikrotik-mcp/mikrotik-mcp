@@ -30,17 +30,23 @@ For SSH-key-only management, add `bandwidthAuth` to the destination device in th
 }
 ```
 
-This overrides only bandwidth-test credentials; SSH authentication stays unchanged. RouterOS accepts bandwidth-test passwords up to 32 characters. Use a dedicated RouterOS user with `test` and `winbox` policies. Treat the configuration file as a secret and restrict its filesystem permissions. Passwords are redacted from dashboard configuration responses.
+This overrides only bandwidth-test credentials; SSH authentication stays unchanged. RouterOS accepts bandwidth-test usernames and passwords up to 32 characters each. Use a dedicated RouterOS user with `test` and `winbox` policies. Treat the configuration file as a secret and restrict its filesystem permissions. Passwords are redacted from dashboard configuration responses.
 
 Restrict the destination server with `allowed-addresses4` / `allowed-addresses6` on supported RouterOS versions and input firewall rules for the intended tunnel interface and source address. A user's address restriction alone is not a substitute for the server allowlist. Keep authentication enabled. The `update_bandwidth_server` tool supports these allowlists; an empty array explicitly clears that family's restriction. Creating or changing server access is a separate operation, never part of running a dashboard test.
+
+## One-time MCP tests
+
+Use `bandwidth_test` with an authorized RouterOS peer. This operation requires write access because it generates traffic. It defaults to TCP receive for five seconds, one stream and a 10 Mbps cap on each sender. Set `duration` to 1–60 seconds. Set `interval` in seconds from 0.02 to 5, up to the test duration.
+
+Use `local_tx_speed` for traffic sent by the client and `remote_tx_speed` for traffic sent by the server. Enter bits per second or a value such as `5M`. For UDP, `local_udp_tx_size` and `remote_udp_tx_size` accept a byte count or an inclusive range such as `128-512`. For link-local IPv6, include the interface in `address`, for example `fe80::1%ether2`. A successful result requires the final averages for the requested direction.
 
 ## Controls and direction
 
 - **Transmit:** source sends to destination. **Receive:** source receives from destination. **Both:** simultaneous bidirectional traffic. All TX/RX figures are from the source router's perspective.
 - TCP or UDP; finite duration **5–60 seconds**.
 - Local and remote transmit limits **1–100,000,000,000 bits/s** each; default 10 Mbps. Zero/unlimited is deliberately not accepted. These are application safety bounds, not the full RouterOS integer range.
-- UDP local/remote packet sizes **28–64,000 bytes**, emitted only for UDP.
-- TCP connection count **1–255**, emitted only for TCP.
+- UDP packet sizes of **52–64,000 bytes** include the IP header. RouterOS accepts smaller numbers during parsing, then rejects the test. Update saved values below 52 before running a test.
+- **1–255** TCP connections or UDP streams. Existing UDP jobs now use the saved count. Review it before the next run.
 - Random data toggle (additional CPU load); reporting interval **20 ms–5 s**, with whole-millisecond precision.
 - Repeat interval **300–604,800 seconds**. Schedules start disabled. Enabling or manually running requires explicit acknowledgement of bandwidth and CPU impact.
 

@@ -37,6 +37,9 @@ test("dedicated credentials are bounded and recursively redacted", () => {
   };
   expect(MikrotikConfigSchema.safeParse(config).success).toBe(true);
   expect(JSON.stringify(redact(config))).not.toContain('"secret"');
+  config.devices.test.bandwidthAuth.username = "x".repeat(33);
+  expect(MikrotikConfigSchema.safeParse(config).success).toBe(false);
+  config.devices.test.bandwidthAuth.username = "test";
   config.devices.test.bandwidthAuth.password = "x".repeat(33);
   expect(MikrotikConfigSchema.safeParse(config).success).toBe(false);
 });

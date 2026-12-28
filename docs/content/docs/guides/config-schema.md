@@ -144,7 +144,8 @@ Use these definitions inside your `devices.json`. Defaults apply only when a val
         "properties": {
           "username": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "maxLength": 32
           },
           "password": {
             "type": "string",

@@ -225,7 +225,7 @@ test("traceroute requests DNS names and has a bounded read even if router stream
 });
 
 test("bandwidth test keeps credentials in command, caps runtime and handles unavailable peer", async () => {
-  execute.mockResolvedValueOnce("rx-current=10Mbps");
+  execute.mockResolvedValueOnce("status: done testing\nrx-total-average: 10Mbps");
   expect(
     await call("bandwidth_test", {
       address: "192.0.2.2",
@@ -257,6 +257,107 @@ test("bandwidth test keeps credentials in command, caps runtime and handles unav
       protocol: "udp",
     }),
   ).toContain("Failed to run bandwidth test");
+});
+
+test("bandwidth tests apply independent rate caps, stream counts and packet ranges", async () => {
+  const tool = networkToolTools.find((t) => t.name === "bandwidth_test")!;
+  expect(tool.annotations?.readOnlyHint).not.toBe(true);
+  execute.mockResolvedValueOnce(
+    "status: running\r\nstatus: done testing\r\ntx-total-average: 192kbps\r\nrx-total-average: 3Mbps",
+  );
+  const result = await call(tool.name, {
+    address: "fe80::1%ether2",
+    protocol: "udp",
+    direction: "both",
+    connection_count: 2,
+    local_udp_tx_size: "52-256",
+    remote_udp_tx_size: 64000,
+    local_tx_speed: "250k",
+    remote_tx_speed: "5M",
+    random_data: true,
+    interval: 0.021,
+    user: "tester",
+    password: 'x"; $secret',
+  });
+  expect(result).toContain("done testing");
+  const cmd = execute.mock.calls[0]![0];
+  expect(cmd).toContain(
+    'address="fe80::1%ether2" direction=both duration=5s interval=21ms protocol=udp',
+  );
+  expect(cmd).toContain(
+    "local-tx-speed=250000 remote-tx-speed=5000000 connection-count=2 random-data=yes",
+  );
+  expect(cmd).toContain(
+    'local-udp-tx-size=52-256 remote-udp-tx-size=64000 user=tester password="x\\"; \\$secret"',
+  );
+  const { redactSecrets } = await import("../src/utils/redact-secrets");
+  expect(redactSecrets(cmd)).not.toMatch(/tester|secret/);
+  const { bindings } = await import("../src/tools/operations/coverage");
+  expect(bindings("/tool/bandwidth-test", [])).toContainEqual(
+    expect.objectContaining({
+      tool: tool.name,
+      fields: expect.arrayContaining([
+        "local-udp-tx-size",
+        "remote-udp-tx-size",
+        "local-tx-speed",
+        "remote-tx-speed",
+        "connection-count",
+        "random-data",
+      ]),
+    }),
+  );
+});
+test("bandwidth test keeps incomplete results and diagnostics out of success output", async () => {
+  for (const raw of [
+    "status: running\nrx-total-average: 2Mbps",
+    "status: done testing\ntx-total-average: 3Mbps",
+    "status: authentication failed\nprivate",
+    "failure: private",
+    new Error("private"),
+  ]) {
+    if (typeof raw === "string") execute.mockResolvedValueOnce(raw);
+    else execute.mockRejectedValueOnce(raw);
+    const reply = await call("bandwidth_test", { address: "peer.example.org" });
+    expect(reply).toMatch(/^Error:/);
+    expect(reply).not.toContain("private");
+  }
+  expect(execute.mock.calls[0]![0]).toContain(
+    "protocol=tcp local-tx-speed=10000000 remote-tx-speed=10000000 connection-count=1 random-data=no",
+  );
+});
+test("bandwidth test validates transport, duration, packet range, scope, credentials and limits", async () => {
+  const input = { address: "192.0.2.2" };
+  for (const bad of [
+    { address: "fe80::2" },
+    { address: "bad; command" },
+    { address: "10.1.1.300" },
+    { duration: 61 },
+    { remote_tx_speed: 0 },
+    { local_tx_speed: "101G" },
+    { local_tx_speed: "-1" },
+    { remote_tx_speed: "0M" },
+    { local_udp_tx_size: 51 },
+    { remote_udp_tx_size: "52-64001" },
+    { local_udp_tx_size: "128-52" },
+    { local_udp_tx_size: "51-1024" },
+    { connection_count: 256 },
+    { connection_count: 0 },
+    { interval: 0.0201 },
+    { interval: 5.1 },
+    { user: "x".repeat(33) },
+    { password: "x".repeat(33) },
+  ]) {
+    await expect(call("bandwidth_test", { ...input, protocol: "udp", ...bad })).rejects.toThrow();
+  }
+  for (const bad of [
+    { password: "secret" },
+    { local_udp_tx_size: 128 },
+    { remote_udp_tx_size: "52-64" },
+    { interval: 2, duration: 1 },
+  ]) {
+    expect(await call("bandwidth_test", { ...input, ...bad })).toMatch(/^Error:/);
+  }
+  expect(execute).not.toHaveBeenCalled();
 });
 
 test("DNS command prints resolver expression and distinguishes empty result from failure", async () => {

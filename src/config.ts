@@ -202,7 +202,7 @@ export const DeviceConfigSchema = z
     password: z.string().default(""),
     /** Dedicated bandwidth-test credentials; never changes SSH authentication. */
     bandwidthAuth: z
-      .object({ username: z.string().min(1), password: z.string().min(1).max(32) })
+      .object({ username: z.string().min(1).max(32), password: z.string().min(1).max(32) })
       .optional(),
     /** Existing RADIUS-backed SOCKS5 container and its public client endpoint. */
     socks5: z

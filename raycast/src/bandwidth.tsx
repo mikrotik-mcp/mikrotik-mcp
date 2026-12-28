@@ -440,17 +440,17 @@ function JobForm({
       />
       <Form.TextField
         id="localUdpTxSize"
-        title="Local UDP Packet Size (28–64000 Bytes)"
+        title="Local UDP Packet Size (52–64000 Bytes)"
         defaultValue={String(job?.localUdpTxSize ?? 1500)}
       />
       <Form.TextField
         id="remoteUdpTxSize"
-        title="Remote UDP Packet Size (28–64000 Bytes)"
+        title="Remote UDP Packet Size (52–64000 Bytes)"
         defaultValue={String(job?.remoteUdpTxSize ?? 1500)}
       />
       <Form.TextField
         id="connectionCount"
-        title="TCP Connections (1–255)"
+        title="TCP Connections or UDP Streams (1–255)"
         defaultValue={String(job?.connectionCount ?? 1)}
       />
       <Form.TextField

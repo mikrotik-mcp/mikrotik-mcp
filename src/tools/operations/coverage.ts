@@ -88,6 +88,8 @@ const dedicatedFields: Readonly<Record<string, string>> = {
     "file-name skip-cert-import key-passphrase ovpn-user ovpn-password",
   "/interface/ovpn-server/server/export-client-configuration":
     "server server-address ca-certificate client-certificate client-cert-key",
+  "/tool/bandwidth-test":
+    "address protocol local-udp-tx-size remote-udp-tx-size direction connection-count local-tx-speed remote-tx-speed user password duration random-data interval",
   "/tool/speed-test": "address test-duration connection-count user password",
   "/tool/fetch":
     "url http-method tls-version src-address ip-type http-version address port mode host src-path idle-timeout http-percent-encoding duration",

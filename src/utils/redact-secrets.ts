@@ -120,6 +120,8 @@ const REDACT_RE = new RegExp(
 );
 
 export function redactSecrets(text: string): string {
+  if (text.includes("/tool bandwidth-test ") && text.includes(" user="))
+    return "/tool bandwidth-test [authenticated request omitted]";
   if (text.includes("/snmp send-trap ")) return "/snmp send-trap [notification omitted]";
   if (
     text.includes("/system script ") &&

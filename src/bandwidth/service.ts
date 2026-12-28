@@ -146,9 +146,10 @@ export async function preflightBandwidth(job: BandwidthJob): Promise<BandwidthPr
       ["no", "false"].includes(server.authenticate) ||
         (["yes", "true"].includes(server.authenticate) &&
           !!credentials.username &&
+          credentials.username.length <= 32 &&
           !!credentials.password &&
           credentials.password.length <= 32),
-      "Authenticated tests use destination credentials from server configuration at execution time. SSH keys cannot authenticate bandwidth-test; the password must be 1–32 characters. No password is collected or persisted here.",
+      "Authenticated tests use destination credentials from server configuration at execution time. SSH keys cannot authenticate bandwidth-test. The username and password must each be 1–32 characters. No password is collected or persisted here.",
     );
   } catch {
     check(

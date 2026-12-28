@@ -89,18 +89,25 @@ Traces the network path to a target host hop by hop (`/tool traceroute`) — use
 
 ## bandwidth_test
 
-**Run Bandwidth Test** · Risk: **read**
+**Run Bandwidth Test** · Risk: **write**
 
-Runs a RouterOS throughput test to a remote host (`/tool bandwidth-test`) — use to measure available bandwidth between the router and a target that must be running the RouterOS bandwidth-test server. `direction` controls traffic flow: `receive` (download from server), `transmit` (upload to server), or `both`. `duration` (default 5 s) bounds the run so it terminates; it does not run indefinitely. `protocol` is `tcp` (default) or `udp`. Supply `user`/`password` if the remote server requires authentication. Returns throughput results or a failure message if the remote end is unreachable or not running the bandwidth-test server. For reachability checks use `ping`; for path diagnostics use `traceroute`.
+Measure throughput between authorized RouterOS peers with /tool bandwidth-test. Consumes bandwidth and CPU. Defaults to a 5-second TCP receive test, one stream and 10 Mbps per sender. Use transmit for client upload or both for bidirectional traffic. UDP sizes include the IP header. Requires an enabled bandwidth server.
 
-| Parameter   | Required | Definition                                                                                       |
-| ----------- | -------- | ------------------------------------------------------------------------------------------------ |
-| `address`   | Yes      | Target running a bandwidth-test server `{"type":"string"}`                                       |
-| `duration`  | No       | Test duration in seconds `{"default":5,"type":"integer","minimum":1,"maximum":9007199254740991}` |
-| `direction` | No       | `{"default":"receive","type":"string","enum":["receive","transmit","both"]}`                     |
-| `user`      | No       | Username for the bandwidth-test server `{"type":"string"}`                                       |
-| `password`  | No       | Password for the bandwidth-test server `{"type":"string"}`                                       |
-| `protocol`  | No       | `{"default":"tcp","type":"string","enum":["tcp","udp"]}`                                         |
+| Parameter            | Required | Definition                                                                                                                                                                                                                                     |
+| -------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `address`            | Yes      | Authorized RouterOS bandwidth server. Include %interface for link-local IPv6, for example fe80::1%ether2. `{"type":"string","minLength":1,"maxLength":320,"pattern":"^[^\\p{Cc}]+$"}`                                                          |
+| `duration`           | No       | Test duration in seconds. `{"default":5,"type":"integer","minimum":1,"maximum":60}`                                                                                                                                                            |
+| `direction`          | No       | `{"default":"receive","type":"string","enum":["receive","transmit","both"]}`                                                                                                                                                                   |
+| `protocol`           | No       | `{"default":"tcp","type":"string","enum":["tcp","udp"]}`                                                                                                                                                                                       |
+| `local_udp_tx_size`  | No       | Whole UDP/IP packet length in bytes, or a range such as 128-512. UDP only. Defaults to 1500. `{"anyOf":[{"type":"integer","minimum":52,"maximum":64000},{"type":"string","pattern":"^[1-9]\\d{1,4}-[1-9]\\d{1,4}$"}]}`                         |
+| `remote_udp_tx_size` | No       | Whole UDP/IP packet length in bytes, or a range such as 128-512. UDP only. Defaults to 1500. `{"anyOf":[{"type":"integer","minimum":52,"maximum":64000},{"type":"string","pattern":"^[1-9]\\d{1,4}-[1-9]\\d{1,4}$"}]}`                         |
+| `local_tx_speed`     | No       | Client transmit cap in bits/s, 1 to 100G. Accepts k, M or G suffixes. Default 10M. `{"default":10000000,"anyOf":[{"type":"integer","minimum":1,"maximum":100000000000},{"type":"string","maxLength":16,"pattern":"^[1-9]\\d{0,11}[kKMG]?$"}]}` |
+| `remote_tx_speed`    | No       | Server transmit cap in bits/s, 1 to 100G. Accepts k, M or G suffixes. Default 10M. `{"default":10000000,"anyOf":[{"type":"integer","minimum":1,"maximum":100000000000},{"type":"string","maxLength":16,"pattern":"^[1-9]\\d{0,11}[kKMG]?$"}]}` |
+| `connection_count`   | No       | TCP connections or UDP streams. Defaults to one. `{"default":1,"type":"integer","minimum":1,"maximum":255}`                                                                                                                                    |
+| `random_data`        | No       | Use incompressible data at additional CPU cost. `{"default":false,"type":"boolean"}`                                                                                                                                                           |
+| `interval`           | No       | Report interval in seconds with millisecond precision. `{"default":1,"type":"number","minimum":0.02,"maximum":5}`                                                                                                                              |
+| `user`               | No       | Server user with test and winbox permissions. `{"type":"string","minLength":1,"maxLength":32}`                                                                                                                                                 |
+| `password`           | No       | Password for the server user. `{"type":"string","maxLength":32}`                                                                                                                                                                               |
 
 ## resolve_dns
 

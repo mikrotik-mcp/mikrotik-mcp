@@ -31,8 +31,8 @@ export function validateJob(job: JobInput): void {
     ["durationSeconds", 5, 60],
     ["localTxBps", 1, 1e11],
     ["remoteTxBps", 1, 1e11],
-    ["localUdpTxSize", 28, 64000],
-    ["remoteUdpTxSize", 28, 64000],
+    ["localUdpTxSize", 52, 64000],
+    ["remoteUdpTxSize", 52, 64000],
     ["connectionCount", 1, 255],
   ] as const)
     if (!Number.isInteger(job[key]) || job[key] < min || job[key] > max)
