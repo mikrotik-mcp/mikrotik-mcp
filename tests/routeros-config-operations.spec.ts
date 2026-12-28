@@ -914,6 +914,80 @@ test("serial staging refuses ambiguous ports, wildcard clients and missing chann
   expect(command).toHaveBeenCalledTimes(2);
 });
 
+test("SNMPv3 edits verify private read-only access and never read passwords", async () => {
+  const menu = "/snmp/community",
+    name = "edit_routeros_item";
+  const properties = {
+    "authentication-protocol": "SHA384",
+    "encryption-protocol": "AES",
+    name: "monitor",
+    security: "private",
+    "write-access": false,
+  };
+  const args = {
+    menu,
+    id: "*A",
+    confirm_target: `${menu} *A`,
+    authentication_password: "private-auth",
+    encryption_password: "private-encrypt",
+    properties,
+  };
+  const edit = (changes = {}, extra = {}) =>
+    run(name, { ...args, properties: { ...properties, ...changes }, ...extra });
+  const { auditArguments } = await import("../src/observability/event");
+  expect(JSON.stringify(auditArguments(name, args, false))).not.toContain("private-");
+  for (const bad of [
+    { disabled: false },
+    { security: "none" },
+    { "write-access": true },
+    { "authentication-protocol": "MD5" },
+    { "encryption-protocol": "DES" },
+    { name: "" },
+    { addresses: "::/0" },
+  ])
+    expect(await edit(bad)).toMatch(/^Error:/);
+  expect(await edit({}, { authentication_password: undefined })).toMatch(/^Error:/);
+  expect(await edit({}, { encryption_password: args.authentication_password })).toContain(
+    "distinct",
+  );
+  ros.minor = 25;
+  expect(await edit({ "encryption-protocol": "AES256" })).toContain("7.26");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await edit()).toContain("private read-only");
+  expect(command).toHaveBeenCalledTimes(1);
+  command.mockClear().mockResolvedValueOnce("1").mockRejectedValueOnce(new Error("private-auth"));
+  expect(await edit()).toBe("Error: Credential change unconfirmed. Verify state before retrying.");
+  for (const count of ["0", "1"]) {
+    command
+      .mockClear()
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(count);
+    expect(await edit()).toContain(count === "1" ? "without reading" : "unconfirmed");
+    const [pre, write, post] = command.mock.calls.map(([cmd]) => cmd);
+    expect(pre).toContain(
+      "where .id=*A and disabled=yes and !default and security=private and read-access=yes and write-access=no",
+    );
+    expect(write).toContain("set numbers=*A");
+    expect(write).toContain(
+      "authentication-password=private-auth encryption-password=private-encrypt",
+    );
+    expect(post).toContain(pre);
+    expect(post).not.toContain("password");
+    for (const expected of [
+      "name=monitor",
+      "authentication-protocol=SHA384",
+      "encryption-protocol=AES",
+      "security=private",
+      "write-access=no",
+    ]) {
+      expect(write).toContain(expected);
+      expect(post).toContain(expected);
+    }
+  }
+});
+
 test("SNMPv3 staging verifies one read-only private manager, excluded OIDs and both requested protocols", async () => {
   const request = {
     menu: "/snmp/community",

@@ -156,6 +156,8 @@ const wifiInterworking = {
 };
 
 export const syncModes = ["download", "upload"] as const;
+export const snmpAuth = ["SHA256", "SHA384", "SHA512"] as const;
+export const snmpEncryption = ["AES", "AES256"] as const;
 export const configChoices: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> =
   {
     "/file/sync": { mode: syncModes },
@@ -607,6 +609,11 @@ export const configChoices: Readonly<Record<string, Readonly<Record<string, read
     "/routing/pimsm/instance": { afi: ["ip", "ipv6"] },
     "/routing/rip/interface-template": { mode: ["passive", "strict"] },
     "/snmp": { "trap-version": ["1", "2", "3"] },
+    "/snmp/community": {
+      "authentication-protocol": snmpAuth,
+      "encryption-protocol": snmpEncryption,
+      security: ["private"],
+    },
     "/port": {
       "data-bits": ["7", "8"],
       "stop-bits": ["1", "2"],

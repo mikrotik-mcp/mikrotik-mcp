@@ -3,6 +3,18 @@
   "title": "edit_routeros_item",
   "type": "object",
   "properties": {
+    "authentication_password": {
+      "description": "For disabled private read-only SNMPv3 rows. Supply both passwords and both protocols.",
+      "type": "string",
+      "minLength": 12,
+      "maxLength": 128
+    },
+    "encryption_password": {
+      "description": "A distinct privacy password for SNMPv3. Supply both passwords and both protocols.",
+      "type": "string",
+      "minLength": 12,
+      "maxLength": 128
+    },
     "sync_password": {
       "description": "Replacement password for a disabled /file/sync rule. Required when setting remote-address or user. Use a trusted client and transport.",
       "type": "string",

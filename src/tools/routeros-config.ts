@@ -63,7 +63,7 @@ import {
   isRouterOS7253,
 } from "../core/routeros-v6";
 import { mac, wifiVersionError, wifiCredentials, appendWifiCredentials } from "./_wifi-options";
-import { configChoices, syncModes } from "./_config-choices";
+import { configChoices, syncModes, snmpAuth, snmpEncryption } from "./_config-choices";
 import { listLifetimeError } from "./_address-list";
 import { addSelectors, addVerifiedRow, executeRuleCreate, placement } from "./_create-rule";
 import { Cmd, quoted, looksLikeError } from "../core/routeros";
@@ -840,7 +840,33 @@ const rowCredentials = {
     ),
 };
 const syncPassword = z.string().min(1).max(256);
+const snmpPassword = z
+  .string()
+  .min(12)
+  .max(128)
+  .refine((v) => !v.includes("\0"), "Omit NUL characters.");
+async function snmpCredentialError(
+  ctx: ToolContext,
+  auth: string,
+  privacy: string,
+  encryption: unknown,
+) {
+  if (auth === privacy) return "Error: Use distinct authentication and encryption credentials.";
+  if (encryption === "AES256") {
+    const v = await routerOSVersion(ctx.device);
+    if (!v || v.major < 7 || (v.major === 7 && v.minor < 26))
+      return "Error: SNMP AES256 requires a verified RouterOS 7.26 or later.";
+  }
+}
 const editCredentialInputs = {
+  authentication_password: snmpPassword
+    .optional()
+    .describe(
+      "For disabled private read-only SNMPv3 rows. Supply both passwords and both protocols.",
+    ),
+  encryption_password: snmpPassword
+    .optional()
+    .describe("A distinct privacy password for SNMPv3. Supply both passwords and both protocols."),
   sync_password: syncPassword
     .optional()
     .describe(
@@ -1531,12 +1557,9 @@ const stageServiceInput = {
       ),
       name: serviceLabel,
       manager: serviceHost,
-      authentication_protocol: z
-        .enum(["SHA256", "SHA384", "SHA512"])
-        .optional()
-        .describe("Defaults to SHA256."),
+      authentication_protocol: z.enum(snmpAuth).optional().describe("Defaults to SHA256."),
       encryption_protocol: z
-        .enum(["AES", "AES256"])
+        .enum(snmpEncryption)
         .optional()
         .describe("Defaults to AES. AES256 requires RouterOS 7.26+."),
       denied_oids: z
@@ -1551,8 +1574,8 @@ const stageServiceInput = {
         .optional()
         .describe("OID subtrees to exclude from reads, e.g. 1.3.6.1.2.1.1.5."),
       comment: z.string().max(512).optional(),
-      authentication_password: z.string().min(12).max(128),
-      encryption_password: z.string().min(12).max(128),
+      authentication_password: snmpPassword,
+      encryption_password: snmpPassword,
     }),
     z.strictObject({
       menu: z.literal("/tool/netinstall"),
@@ -1810,7 +1833,7 @@ export const routerConfigTools: ToolModule = [
     title: "Edit one existing RouterOS configuration row",
     annotations: DANGEROUS,
     description:
-      "Edit only selected properties of one row in a supported menu. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys, Wi-Fi multi-passphrases, User Manager routers, static RoMON ports or RIP templates without a key chain. RIP template passwords travel unencrypted. Use secret alone for a disconnected TLS MQTT broker with auto-connect=no and a username, a non-default APN with PAP or CHAP and a username, or a non-default HotSpot profile with MAC login and mac-as-username. Supply secret alone for an NTP key, L2TP secret or local package source. These changes apply immediately. For disabled L2TP, SSTP or legacy PPTP clients with usernames, omit properties and supply ppp_password or (L2TP only) ipsec_secret. Keep L2TP IPsec on and FastPath off. Require both SSTP certificate checks. Use socks5_password separately on a disabled SOCKSify service with a username. Change RIP chain, key-id (0 to 254) or Wi-Fi passphrase group on disabled rows only. Enable separately. For shared CAPsMAN security or configuration profiles already set to WPA2-PSK, send wifi_passphrase alone. All users of that profile may disconnect. For Wi-Fi interface rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept. For PPP dialing or credentials, L2TP Ethernet secrets and OSPF keys, select a disabled interface and supply disabled=true. For disabled remote serial rows supply port with channel, or protocol, ip-port, local-address and remote-addresses together. Use one peer (host@port for tcp-client). Only an empty log-file is supported. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason.",
+      "Edit only selected properties of one row in a supported menu. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys, Wi-Fi multi-passphrases, User Manager routers, static RoMON ports or RIP templates without a key chain. RIP template passwords travel unencrypted. Use secret alone for a disconnected TLS MQTT broker with auto-connect=no and a username, a non-default APN with PAP or CHAP and a username, or a non-default HotSpot profile with MAC login and mac-as-username. Supply secret alone for an NTP key, L2TP secret or local package source. These changes apply immediately. For disabled L2TP, SSTP or legacy PPTP clients with usernames, omit properties and supply ppp_password or (L2TP only) ipsec_secret. Keep L2TP IPsec on and FastPath off. Require both SSTP certificate checks. For disabled private read-only SNMPv3 rows supply authentication_password, encryption_password and both protocols in properties. You may include name, security=private and write-access=false. Use socks5_password separately on a disabled SOCKSify service with a username. Change RIP chain, key-id (0 to 254) or Wi-Fi passphrase group on disabled rows only. Enable separately. For shared CAPsMAN security or configuration profiles already set to WPA2-PSK, send wifi_passphrase alone. All users of that profile may disconnect. For Wi-Fi interface rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept. For PPP dialing or credentials, L2TP Ethernet secrets and OSPF keys, select a disabled interface and supply disabled=true. For disabled remote serial rows supply port with channel, or protocol, ip-port, local-address and remote-addresses together. Use one peer (host@port for tcp-client). Only an empty log-file is supported. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason.",
     inputSchema: rowInput,
     async handler(input, ctx) {
       const args = z.object(rowInput).parse(input);
@@ -1962,6 +1985,32 @@ export const routerConfigTools: ToolModule = [
           ? undefined
           : await applyFields(ctx, menu, cmd, spec, changes, unset, id);
       if (problem) return problem;
+      const snmpFields = [
+        "name",
+        "security",
+        "write-access",
+        "authentication-protocol",
+        "encryption-protocol",
+      ];
+      const snmp =
+        menu === "/snmp/community" &&
+        (rotating || snmpFields.some((k) => Object.hasOwn(changes, k)));
+      if (snmp) {
+        const { authentication_password: auth, encryption_password: privacy } = args;
+        if (
+          !auth ||
+          !privacy ||
+          !changes["authentication-protocol"] ||
+          !changes["encryption-protocol"] ||
+          (changes.name !== undefined && !serviceLabel.safeParse(changes.name).success) ||
+          (changes["write-access"] !== undefined && changes["write-access"] !== false) ||
+          Object.keys(changes).some((k) => !snmpFields.includes(k))
+        )
+          return "Error: Supply both SNMPv3 passwords and protocols. Only name, security=private and write-access=false may accompany them.";
+        const error = await snmpCredentialError(ctx, auth, privacy, changes["encryption-protocol"]);
+        if (error) return error;
+        cmd.set("authentication-password", auth).set("encryption-password", privacy);
+      }
       if (syncChange || serialChange) return writeDisabledService(menu, id, cmd, changes, ctx);
       const dialChange = menu === "/interface/ppp-client" && changes["dial-command"] !== undefined;
       if (rotating || dialChange) {
@@ -2008,6 +2057,10 @@ export const routerConfigTools: ToolModule = [
           : undefined;
       if (rotationCheck) {
         if (staged?.guard) rotationCheck.raw(staged.guard);
+        if (snmp)
+          rotationCheck.raw(
+            "and !default and security=private and read-access=yes and write-access=no",
+          );
         if (vpn) {
           rotationCheck.raw('and user~"."');
           if (menu === "/interface/l2tp-client")
@@ -2032,19 +2085,21 @@ export const routerConfigTools: ToolModule = [
             rotationCheck.raw("and !multi-passphrase-group");
         }
         if ((await executeMikrotikCommand(rotationCheck.build(), ctx)).trim() !== "1")
-          return vpn
-            ? "Error: Expected a disabled client with a username. Check IPsec and FastPath for L2TP or both certificate checks for SSTP."
-            : wifi
-              ? "Error: Expected a disabled Wi-Fi record. For access rules match one existing client without a passphrase group."
-              : args.socks5_password
-                ? "Error: Expected a disabled static SOCKSify service with a username."
-                : staged?.profile
-                  ? `Error: Expected ${staged.profile.requirement}.`
-                  : staged
-                    ? "Error: Expected a disabled, non-default credential record. Check the menu-specific requirements."
-                    : !lora_auth_key && !scep_challenge_password
-                      ? "Error: Expected a disabled interface."
-                      : "Error: Expected a disabled SCEP registration authority or a TLS-enabled LoRa LNS or CUPS server.";
+          return snmp
+            ? "Error: Expected a disabled non-default private read-only SNMPv3 row."
+            : vpn
+              ? "Error: Expected a disabled client with a username. Check IPsec and FastPath for L2TP or both certificate checks for SSTP."
+              : wifi
+                ? "Error: Expected a disabled Wi-Fi record. For access rules match one existing client without a passphrase group."
+                : args.socks5_password
+                  ? "Error: Expected a disabled static SOCKSify service with a username."
+                  : staged?.profile
+                    ? `Error: Expected ${staged.profile.requirement}.`
+                    : staged
+                      ? "Error: Expected a disabled, non-default credential record. Check the menu-specific requirements."
+                      : !lora_auth_key && !scep_challenge_password
+                        ? "Error: Expected a disabled interface."
+                        : "Error: Expected a disabled SCEP registration authority or a TLS-enabled LoRa LNS or CUPS server.";
         if (ripChange) {
           // RouterOS allows duplicate pairs. Use the existing half for a partial edit.
           const duplicate = new Cmd(`${path} print count-only where`).raw(`.id!=${quoted(id)}`);
@@ -2947,15 +3002,15 @@ export const routerConfigTools: ToolModule = [
               : "Error: Serial service settings unconfirmed. Verify state before retrying.";
           }
           case "/snmp/community": {
-            if (r.authentication_password === r.encryption_password)
-              return "Error: Use distinct authentication and encryption credentials.";
             const auth = r.authentication_protocol ?? "SHA256",
               encryption = r.encryption_protocol ?? "AES";
-            if (encryption === "AES256") {
-              const v = await routerOSVersion(ctx.device);
-              if (!v || v.major < 7 || (v.major === 7 && v.minor < 26))
-                return "Error: SNMP AES256 requires a verified RouterOS 7.26 or later.";
-            }
+            const error = await snmpCredentialError(
+              ctx,
+              r.authentication_password,
+              r.encryption_password,
+              encryption,
+            );
+            if (error) return error;
             if (r.copy_from) {
               if (!(await exists(menu, r.copy_from, ctx)))
                 return "Error: SNMP source missing. Refresh the table.";

@@ -410,8 +410,9 @@ export const rowSetFields: FieldMap = {
     switches: "only-one disabled",
   },
   "/snmp/community": {
-    values: "comment addresses denied-oids",
-    switches: "disabled read-access",
+    values:
+      "comment addresses denied-oids name authentication-protocol encryption-protocol security",
+    switches: "disabled read-access write-access",
   },
   "/system/ntp/key": {
     values: "comment key-id",
@@ -3157,6 +3158,10 @@ export const stagedCredentials = new Map<
 ]);
 export const editableCredentials: Readonly<Record<string, Record<string, string>>> = {
   ...sharedCredentials,
+  "/snmp/community": {
+    "authentication-password": "authentication_password",
+    "encryption-password": "encryption_password",
+  },
   "/ip/dhcp-server/config": { "radius-password": "secret" },
   "/system/package/local-update/mirror": { password: "secret" },
   "/interface/l2tp-client": { password: "ppp_password", "ipsec-secret": "ipsec_secret" },
