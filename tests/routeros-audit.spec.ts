@@ -1470,6 +1470,7 @@ test("Back To Home validates the share directory and hides failed key writes", a
   const error = await run("add_back_to_home_user", { ...args, file_access_path: "usb1/files" });
   expect(error).toMatch(/^Error/);
   expect(error).not.toContain(key);
+  expect(command.mock.calls[0]![0]).toContain(`private-key="${key}"`);
 });
 
 test("Back To Home mode has a local preview, exact confirmation and post-check", async () => {

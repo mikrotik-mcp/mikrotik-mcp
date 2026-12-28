@@ -1,5 +1,6 @@
 /** Back to Home VPN users and file shares on RouterOS v7. */
 import { rowOperation, resolveSingleRowId, rowId } from "./_row-operation";
+import { requiredBackToHomeFileInputs } from "../core/routeros-config-fields";
 import { publicCloudStatus } from "./ip-cloud";
 import { cliOptions } from "./_cli-options";
 import { projectedRows } from "./_projected-rows";
@@ -325,7 +326,7 @@ export const backToHomeTools: ToolModule = [
       comment: z.string().optional(),
       expires: fileExpiry.optional(),
     },
-    required: ["path", "expires"],
+    required: requiredBackToHomeFileInputs,
     validate: (a, op) => {
       if (op === "add") a.allow_uploads ??= false;
       if (op === "set" && (a.disabled === false || a.allow_uploads || a.path) && !a.expires)

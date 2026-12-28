@@ -1540,13 +1540,13 @@ test("dedicated script creation records explicit fields without executing the sc
   expect(command.mock.calls.some(([line]) => line.includes("script run"))).toBe(false);
 });
 test("dedicated add descriptions and audit bindings use the registered creation inputs", async () => {
+  const describeAdd = async (menu: string) =>
+    JSON.parse(z.string().parse(await run("describe_routeros_fields", { menu, operation: "add" })));
   for (const menu of Object.keys(dedicatedAddFields)) {
     const path = `${menu}/add`;
     const name = dedicatedOperations.get(path)!;
     const schema = tools.get(name)!.inputSchema!;
-    const info = JSON.parse(
-      z.string().parse(await run("describe_routeros_fields", { menu, operation: "add" })),
-    );
+    const info = await describeAdd(menu);
     expect(info.add.tool, menu).toBe(name);
     expect(info.edit).toBeUndefined();
     expect(rowAddFields[menu]).toBeUndefined();
@@ -1556,6 +1556,18 @@ test("dedicated add descriptions and audit bindings use the registered creation 
       info.fields.map((field: { name: string }) => field.name),
     );
   }
+  expect((await describeAdd("/ip/cloud/back-to-home-file")).add).toMatchObject({
+    fixed_arguments: { action: "add" },
+    required_inputs: ["path", "expires"],
+  });
+  for (const [menu, name] of [
+    ["/container", "cmd"],
+    ["/file", "contents"],
+    ["/ip/cloud/back-to-home-user", "private-key"],
+  ] as const)
+    expect((await describeAdd(menu)).fields).toContainEqual(
+      expect.objectContaining({ name, sensitive: true }),
+    );
   const netinstall = bindings("/tool/netinstall/add", [])[0]!;
   expect(netinstall.tool).toBe("stage_routeros_service");
   expect(netinstall.fields).toContain("place-before");

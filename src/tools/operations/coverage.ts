@@ -134,8 +134,6 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/app/check-update": "numbers check-certificate",
   "/beep": "frequency length",
   "/blink": "duration",
-  "/certificate/add":
-    "name common-name key-size days-valid key-usage country state locality organization unit subject-alt-name trusted trust-store digest-algorithm",
   "/certificate/scep-server/requests/grant": "numbers",
   "/certificate/sign": "number name ca ca-crl-host ca-on-smart-card",
   "/certificate/import": "file-name name pem passphrase trusted trust-store no-key-export",
@@ -195,12 +193,9 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/user/ssh-keys/remove": "numbers",
   "/user/active/remove": "numbers",
   "/user/active/request-logout": "numbers",
-  "/ip/cloud/back-to-home-file/add": "path allow-uploads expires comment disabled",
   "/ip/cloud/back-to-home-file/remove": "numbers",
   "/ip/cloud/back-to-home-file/disable": "numbers",
   "/ip/cloud/back-to-home-file/enable": "numbers",
-  "/ip/cloud/back-to-home-user/add":
-    "name allow-lan expires disabled comment client-dns client-allowed-address file-access file-access-path private-key public-key",
   "/ip/cloud/back-to-home-user/remove": "numbers",
 };
 

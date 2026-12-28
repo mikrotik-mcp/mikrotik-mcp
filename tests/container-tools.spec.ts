@@ -220,7 +220,7 @@ describe("container input validation and current/legacy command fields", () => {
     expect(exec).toHaveBeenCalledTimes(1);
   });
   test.each([
-    { envlists: "env", mountlists: "data" },
+    { envlists: "env", mountlists: "data", cmd: "status" },
     { envlist: "env", mounts: "data" },
   ])("explicit syntax is preserved, no fallback writes: %j", async (fields) => {
     exec

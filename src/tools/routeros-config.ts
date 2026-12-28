@@ -3439,10 +3439,10 @@ export const routerConfigTools: ToolModule = [
                 ? { request: { action: selector } }
                 : nested
                   ? { confirm_menu: a.menu, [section]: { [tag]: selector } }
-                  : undefined,
-              required_inputs: variant?.required
-                ?.filter((k) => k !== tag)
-                .map((k) => `${section}.${k}`),
+                  : dedicatedAddFields[a.menu]?.fixed,
+              required_inputs:
+                variant?.required?.filter((k) => k !== tag).map((k) => `${section}.${k}`) ??
+                dedicatedAddFields[a.menu]?.requiredInputs,
               required: schema?.required,
               available: ctx.tools ? !!schema : undefined,
             }
@@ -3584,6 +3584,7 @@ export const routerConfigTools: ToolModule = [
               name === "encryption-key" ||
               name === "sim-pin" ||
               name === "preshared-key" ||
+              (a.menu === "/file" && name === "contents") ||
               (a.menu === "/container/envs" && name === "value") ||
               (a.menu === "/container" &&
                 ["env", "cmd", "entrypoint", "shell", "healthcheck-cmd"].includes(name)) ||

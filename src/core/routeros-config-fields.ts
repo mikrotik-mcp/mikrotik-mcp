@@ -2587,9 +2587,30 @@ function firewallAddFields(menu: string) {
   return { values: `${dedicatedEditFields[menu]!.values} copy-from disabled place-before` };
 }
 
+export const requiredBackToHomeFileInputs = ["path", "expires"];
+type DedicatedCreationToolInputs = Pick<EditorSpec, "aliases" | "fixed"> & {
+  requiredInputs?: string[];
+};
+
 // CLI fields accepted by dedicated creation tools. Never grant generic write access here.
-export const dedicatedAddFields: Readonly<Record<string, FieldList & Pick<EditorSpec, "aliases">>> =
+export const dedicatedAddFields: Readonly<Record<string, FieldList & DedicatedCreationToolInputs>> =
   {
+    "/certificate": {
+      values:
+        "name common-name key-size days-valid key-usage country state locality organization unit subject-alt-name trusted trust-store digest-algorithm",
+    },
+    "/container": {
+      values: `${dedicatedEditFields["/container"]!.values} ${dedicatedEditFields["/container"]!.setOnly} file remote-image`,
+    },
+    "/file": { values: "contents name type" },
+    "/ip/cloud/back-to-home-user": {
+      values: `${dedicatedEditFields["/ip/cloud/back-to-home-user"]!.values} ${dedicatedEditFields["/ip/cloud/back-to-home-user"]!.setOnly}`,
+    },
+    "/ip/cloud/back-to-home-file": {
+      values: "path allow-uploads expires comment disabled",
+      fixed: { action: "add" },
+      requiredInputs: requiredBackToHomeFileInputs,
+    },
     "/special-login": { values: "channel copy-from disabled port user" },
     "/user": { values: `${dedicatedEditFields["/user"]!.values} disabled password` },
     "/user/group": { values: dedicatedEditFields["/user/group"]!.values },
