@@ -178,7 +178,20 @@ async function readValue(a: ValueInput, available: string[], ctx: ToolContext, c
   const read = health
     ? `${healthSummary(`[${get.build()}]`)}; :put ("value=" . $brief)`
     : `:put ("value=" . [:tostr [${get.build()}]])`;
-  const query = exists ? `:if ([:len [${exists}]] = 1) do={ ${read} }` : read;
+  // CHR returns null for cache get even when the same ID has a populated print row.
+  const cacheRow =
+    a.menu === "/ip/proxy/cache-contents" && a.id && !(await isRouterOS6(ctx))
+      ? new Cmd(`${path} print as-value`)
+          .set("proplist", a.value_name)
+          .raw("where")
+          .set(".id", a.id)
+          .build()
+      : undefined;
+  const query = cacheRow
+    ? `:do { :local rows [${cacheRow}]; :if ([:len $rows]=1) do={ :put ("value=" . [:tostr ([:pick $rows 0]->${quoted(a.value_name)})]) } }`
+    : exists
+      ? `:if ([:len [${exists}]] = 1) do={ ${read} }`
+      : read;
   const raw = await executeMikrotikCommand(query, ctx, { maxMs: 10000 }).catch(() => "");
   if (!raw.startsWith("value=")) {
     if (a.menu === "/interface/ethernet" && a.value_name === "switch")

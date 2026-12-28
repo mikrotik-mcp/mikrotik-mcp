@@ -27,7 +27,7 @@ import {
 import { filterDetailBlocks } from "../core/routeros-parse";
 import type { ToolContext } from "../core/context";
 import { inspectArguments } from "./_checked-write";
-import { listItemIds, ruleResolver } from "./_resolve-rule-id";
+import { moveRuleToPosition, ruleResolver } from "./_resolve-rule-id";
 import { firewallCreateFields, executeFirewallCreate, readCreatedRule } from "./_create-rule";
 import { firewallRuleCounters } from "./firewall-rule-counters";
 
@@ -868,14 +868,14 @@ export const firewallFilterTools: ToolModule = [
     title: "Move Firewall Filter Rule",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Reorders one IPv4 firewall FILTER rule (`/ip firewall filter`) within its chain. Order is " +
+      "Reorders one IPv4 firewall FILTER rule (`/ip firewall filter`) in the ordered filter table. Order is " +
       "significant — the first matching rule decides the packet's fate, so position an accept " +
       "before a broad drop. For IPv6 use move_ipv6_filter_rule. " +
       'rule_id: the `.id` from list_filter_rules e.g. "*1" or "0". ' +
-      "destination: 0-based target position index.",
+      "destination: 0-based final position across all chains.",
     inputSchema: {
       rule_id: z.string(),
-      destination: z.number().int().min(0).describe("0-based target position index"),
+      destination: z.number().int().min(0).describe("0-based final position across all chains"),
     },
     async handler(a, ctx) {
       ctx.info(`Moving firewall filter rule: rule_id=${a.rule_id} to position ${a.destination}`);
@@ -883,43 +883,9 @@ export const firewallFilterTools: ToolModule = [
       const id = await resolveFilterRuleId(a.rule_id, ctx);
       if (!id) return `Firewall filter rule '${a.rule_id}' not found.`;
 
-      const before = await listItemIds("/ip firewall filter", ctx);
-      const from = before.indexOf(id);
-      if (a.destination < 0 || a.destination >= before.length) {
-        return `NO CHANGE: destination ${a.destination} is outside the ${before.length} rule positions.`;
-      }
-      if (from === a.destination)
-        return `NO CHANGE: firewall filter rule ${id} is already at position ${from}.`;
-      const target = before[a.destination];
-      const result = await executeMikrotikCommand(`/ip firewall filter move ${id} ${target}`, ctx);
-      if (looksLikeError(result)) return `Failed to move firewall filter rule: ${result}`;
-
-      // RouterOS silently no-ops a `move` whose destination is out of range or
-      // already the rule's position — it returns nothing, exactly like success.
-      // Reporting the requested position on that basis is a lie the caller acts
-      // on (they believe the ordering changed), so read the order back and
-      // report where the rule ACTUALLY is.
-      const after = await listItemIds("/ip firewall filter", ctx);
-      const to = after.indexOf(id);
-      if (to === -1) {
-        return `Firewall filter rule ${id} moved, but it could not be located afterwards — verify with list_filter_rules.`;
-      }
-      if (to === a.destination) {
-        return `Firewall filter rule '${a.rule_id}' (${id}) moved to position ${to}.`;
-      }
-      if (to === from) {
-        return (
-          `NO CHANGE: firewall filter rule '${a.rule_id}' (${id}) is still at position ${to} — ` +
-          `RouterOS ignored the move to ${a.destination}. Destination is 0-based and counts ` +
-          `ALL rules in the menu (${after.length} total), not just this rule's chain; a ` +
-          "destination at or past the end, or equal to the current position, does nothing."
-        );
-      }
-      return (
-        `Firewall filter rule '${a.rule_id}' (${id}) moved from position ${from} to ${to} ` +
-        `(requested ${a.destination} — RouterOS places the rule BEFORE the item currently at ` +
-        "the destination index, so the final index can differ when moving downward)."
-      );
+      const problem = await moveRuleToPosition("/ip firewall filter", id, a.destination, ctx);
+      if (problem) return problem;
+      return `Firewall filter rule ${id} moved to position ${a.destination}.`;
     },
   }),
 

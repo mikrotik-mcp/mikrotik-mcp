@@ -96,7 +96,7 @@ export async function moveRuleToPosition(
   const before = await listItemIds(scope, ctx);
   if (!before.includes(id)) return "Error: Source rule disappeared before move.";
   if (!Number.isInteger(destination) || destination < 0 || destination >= before.length)
-    return "Error: Destination position is out of range.";
+    return "Error: Destination position is out of range. NO CHANGE.";
   if (before[destination] === id) return "NO CHANGE: Rule is already at the requested position.";
   const target = before.filter((item) => item !== id)[destination];
   const cmd = new Cmd(`${scope} move`).raw(id).raw(target);

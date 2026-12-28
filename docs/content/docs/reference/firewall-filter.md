@@ -248,12 +248,12 @@ Permanently deletes one IPv4 firewall FILTER rule (`/ip firewall filter`) by id 
 
 **Move Firewall Filter Rule** · Risk: **write-idempotent**
 
-Reorders one IPv4 firewall FILTER rule (`/ip firewall filter`) within its chain. Order is significant — the first matching rule decides the packet's fate, so position an accept before a broad drop. For IPv6 use move_ipv6_filter_rule. rule_id: the `.id` from list_filter_rules e.g. "*1" or "0". destination: 0-based target position index.
+Reorders one IPv4 firewall FILTER rule (`/ip firewall filter`) in the ordered filter table. Order is significant — the first matching rule decides the packet's fate, so position an accept before a broad drop. For IPv6 use move_ipv6_filter_rule. rule_id: the `.id` from list_filter_rules e.g. "*1" or "0". destination: 0-based final position across all chains.
 
-| Parameter     | Required | Definition                                                                                |
-| ------------- | -------- | ----------------------------------------------------------------------------------------- |
-| `rule_id`     | Yes      | `{"type":"string"}`                                                                       |
-| `destination` | Yes      | 0-based target position index `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
+| Parameter     | Required | Definition                                                                                           |
+| ------------- | -------- | ---------------------------------------------------------------------------------------------------- |
+| `rule_id`     | Yes      | `{"type":"string"}`                                                                                  |
+| `destination` | Yes      | 0-based final position across all chains `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
 
 ## enable_filter_rule
 

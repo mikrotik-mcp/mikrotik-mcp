@@ -54,6 +54,15 @@ export async function webProxyRoutes(req: Request, url: URL, history?: ProxyHist
         requireAccess(device, "get_web_proxy", "READ");
         const raw = await executeMikrotikCommand("/ip proxy print", ctx);
         const settings = parseKeyValues(raw);
+        // /ip proxy print puts each additional listener on its own indented line.
+        const lines = raw.split(/\r?\n/);
+        const first = lines.findIndex((line) => line.trimStart().startsWith("port:"));
+        if (first >= 0 && settings.port) {
+          const ports = [settings.port];
+          for (let i = first + 1; i < lines.length && /^\s+\d+\s*$/.test(lines[i]!); i++)
+            ports.push(lines[i]!.trim());
+          settings.port = ports.join(",");
+        }
         if (!settings.enabled) throw new Error("The router did not return its web proxy settings.");
         return json({
           settings,

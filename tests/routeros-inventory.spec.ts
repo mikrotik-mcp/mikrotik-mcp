@@ -341,3 +341,28 @@ test("User Manager selects each received status without losing accounting ID zer
   ).toContain("Error:");
   expect(command).toHaveBeenCalledTimes(1);
 });
+
+test("cache get uses one projected print field because RouterOS returns null on native get", async () => {
+  const menu = "/ip/proxy/cache-contents",
+    id = "*85C851F4";
+  for (const [field, value] of [
+    ["last-accessed", "2026-12-28"],
+    ["last-modified", "2026-12-28"],
+    ["file-size", "0"],
+  ]) {
+    command.mockResolvedValueOnce(`value=${value}\r\n`);
+    const result = await run({ menu, id, value_name: field });
+    expect(JSON.parse(typeof result === "string" ? result : result.text)).toEqual({
+      menu,
+      id,
+      values: { [field]: value },
+    });
+    expect(command.mock.calls.at(-1)?.[0]).toContain(
+      `/ip proxy cache-contents print as-value proplist=${field} where .id=${id}`,
+    );
+  }
+  expect(await run({ menu, id, value_name: "uri" })).toContain("Error:");
+  expect(command).toHaveBeenCalledTimes(3);
+  command.mockResolvedValueOnce("");
+  expect(await run({ menu, id, value_name: "file-size" })).toContain("Error:");
+});

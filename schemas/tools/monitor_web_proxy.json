@@ -2,5 +2,32 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "monitor_web_proxy",
   "type": "object",
-  "properties": {}
+  "properties": {
+    "proplist": {
+      "minItems": 1,
+      "maxItems": 11,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "status",
+          "uptime",
+          "client-connections",
+          "server-connections",
+          "requests",
+          "hits",
+          "cache-used",
+          "total-ram-used",
+          "received-from-servers",
+          "sent-to-clients",
+          "hits-sent-to-clients"
+        ]
+      }
+    },
+    "as_value": {
+      "default": false,
+      "description": "Serialize the RouterOS sample as JSON.",
+      "type": "boolean"
+    }
+  }
 }

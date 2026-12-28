@@ -14,7 +14,7 @@ import {
   quoted,
 } from "../core/routeros";
 import type { ToolContext } from "../core/context";
-import { listItemIds, ruleResolver } from "./_resolve-rule-id";
+import { moveRuleToPosition, ruleResolver } from "./_resolve-rule-id";
 import { firewallCreateFields, executeFirewallCreate, readCreatedRule } from "./_create-rule";
 
 const RejectWith = z.enum([
@@ -577,10 +577,10 @@ export const ipv6FirewallFilterTools: ToolModule = [
       "Reorders an IPv6 firewall FILTER rule to a target position within its chain (`/ipv6 firewall filter move`). " +
       "Evaluation order is top-to-bottom; use this to ensure a rule fires before or after others. " +
       "For the IPv4 equivalent use move_filter_rule; for IPv6 NAT reordering use move_ipv6_nat_rule. " +
-      "rule_id takes the `.id` from list_ipv6_filter_rules; destination is the 0-based target position index.",
+      "rule_id takes the `.id` from list_ipv6_filter_rules; destination is the 0-based final position across all chains.",
     inputSchema: {
       rule_id: z.string(),
-      destination: z.number().int().min(0).describe("0-based target position index"),
+      destination: z.number().int().min(0).describe("0-based final position across all chains"),
     },
     async handler(a, ctx) {
       ctx.info(
@@ -590,23 +590,9 @@ export const ipv6FirewallFilterTools: ToolModule = [
       const id = await resolveRuleId(a.rule_id, ctx);
       if (!id) return `IPv6 firewall filter rule '${a.rule_id}' not found.`;
 
-      const before = await listItemIds("/ipv6 firewall filter", ctx);
-      const from = before.indexOf(id);
-      if (a.destination < 0 || a.destination >= before.length) {
-        return `NO CHANGE: destination ${a.destination} is outside the ${before.length} rule positions.`;
-      }
-      if (from === a.destination)
-        return `NO CHANGE: IPv6 firewall filter rule ${id} is already at position ${from}.`;
-      const result = await executeMikrotikCommand(
-        `/ipv6 firewall filter move ${id} ${before[a.destination]}`,
-        ctx,
-      );
-      if (looksLikeError(result)) return `Failed to move IPv6 firewall filter rule: ${result}`;
-      const after = await listItemIds("/ipv6 firewall filter", ctx);
-      const to = after.indexOf(id);
-      return to === a.destination
-        ? `IPv6 firewall filter rule '${a.rule_id}' (${id}) moved to position ${to}.`
-        : `NO CHANGE or different position: IPv6 firewall filter rule ${id} is at ${to} (requested ${a.destination}); inspect list_ipv6_filter_rules.`;
+      const problem = await moveRuleToPosition("/ipv6 firewall filter", id, a.destination, ctx);
+      if (problem) return problem;
+      return `IPv6 firewall filter rule ${id} moved to position ${a.destination}.`;
     },
   }),
 

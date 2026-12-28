@@ -1,4 +1,6 @@
 /** RouterOS HTTP/HTTPS CONNECT web proxy and its ordered access policy. */
+import { routerOSDurationNanos } from "../core/routeros-time";
+import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
 import { portNumber } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
@@ -13,8 +15,44 @@ import {
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError } from "../core/routeros";
 import { executeRuleCreate, readCreatedRule } from "./_create-rule";
-import { listItemIds, ruleResolver } from "./_resolve-rule-id";
+import { moveRuleToPosition, ruleResolver } from "./_resolve-rule-id";
 
+const positiveLimit = z.number().int().min(1).max(4294967295);
+// RouterOS scales M/G/T by powers of 1000 KiB and silently drops partial KiB.
+function kibibytes(minimum: number) {
+  return z.union([
+    z.number().int().min(minimum).max(4294967295),
+    z
+      .string()
+      .trim()
+      .max(64)
+      .refine((value) => {
+        const match = /^(\d*)(?:\.(\d+))?(KiB|K|k|M|G|T)?$/.exec(value);
+        if (!match || (!match[1] && !match[2])) return false;
+        const exponent = match[3] === "T" ? 9 : match[3] === "G" ? 6 : match[3] === "M" ? 3 : 0;
+        const decimals = (match[2] ?? "").replace(/0+$/, "");
+        if (decimals.length > exponent) return false;
+        const kib = Number(match[1] + decimals.padEnd(exponent, "0"));
+        return kib >= minimum && kib <= 4294967295;
+      }, "Use a whole number of KiB, optionally expressed with K, M, G or T."),
+  ]);
+}
+const cacheSize = z
+  .union([z.enum(["none", "unlimited"]), kibibytes(0)])
+  .describe("Cache limit in KiB. 0 means none and 4294967295 means unlimited.");
+const monitorFields = z.enum([
+  "status",
+  "uptime",
+  "client-connections",
+  "server-connections",
+  "requests",
+  "hits",
+  "cache-used",
+  "total-ram-used",
+  "received-from-servers",
+  "sent-to-clients",
+  "hits-sent-to-clients",
+]);
 const scope = "/ip proxy access";
 const resolveAccessId = ruleResolver(scope);
 
@@ -39,18 +77,32 @@ export const webProxyTools: ToolModule = [
       "configure IPv4/IPv6 input firewall rules and inspect web proxy access rules first. " +
       "The outgoing src_address can select existing source-based policy routing; verify the route and NAT separately.",
     inputSchema: {
-      cache_administrator: z.string().trim().min(1).optional(),
+      cache_administrator: z
+        .string()
+        .trim()
+        .optional()
+        .describe("Use an empty string to clear the administrator."),
       cache_path: z.string().trim().min(1).optional(),
-      max_fresh_time: z.string().trim().min(1).optional(),
+      max_fresh_time: z
+        .string()
+        .trim()
+        .refine((value) => {
+          const ns = routerOSDurationNanos(value);
+          return ns !== null && ns % 1000000000n === 0n && ns <= 4294967295000000000n;
+        }, "Use a whole number of seconds from 0 to 4294967295.")
+        .optional()
+        .describe("Maximum freshness in whole seconds or RouterOS duration, e.g. 1d."),
       always_from_cache: z.boolean().optional(),
       cache_on_disk: z.boolean().optional(),
       serialize_connections: z.boolean().optional(),
       parent_proxy: z.union([z.ipv4(), z.ipv6()]).optional(),
       parent_proxy_port: z.number().int().min(0).max(65535).optional(),
       cache_hit_dscp: z.number().int().min(0).max(63).optional(),
-      max_cache_object_size: z.number().int().min(0).optional(),
-      max_client_connections: z.number().int().min(1).optional(),
-      max_server_connections: z.number().int().min(1).optional(),
+      max_cache_object_size: kibibytes(1)
+        .optional()
+        .describe("Largest cacheable object in KiB, from 1 to 4294967295."),
+      max_client_connections: positiveLimit.optional(),
+      max_server_connections: positiveLimit.optional(),
 
       enabled: z.boolean().optional(),
       port: z
@@ -66,9 +118,9 @@ export const webProxyTools: ToolModule = [
             ),
         ])
         .optional(),
-      src_address: z.string().optional(),
+      src_address: z.union([z.ipv4(), z.ipv6()]).optional(),
       anonymous: z.boolean().optional(),
-      max_cache_size: z.string().optional(),
+      max_cache_size: cacheSize.optional(),
       confirm_firewall_ready: z
         .boolean()
         .optional()
@@ -83,7 +135,7 @@ export const webProxyTools: ToolModule = [
         .opt("port", a.port)
         .opt("src-address", a.src_address)
         .bool("anonymous", a.anonymous)
-        .opt("cache-administrator", a.cache_administrator)
+
         .opt("cache-path", a.cache_path)
         .opt("max-fresh-time", a.max_fresh_time)
         .bool("always-from-cache", a.always_from_cache)
@@ -96,6 +148,8 @@ export const webProxyTools: ToolModule = [
         .opt("max-client-connections", a.max_client_connections)
         .opt("max-server-connections", a.max_server_connections)
         .opt("max-cache-size", a.max_cache_size);
+      if (a.cache_administrator !== undefined)
+        cmd.set("cache-administrator", a.cache_administrator);
       if (cmd.build() === "/ip proxy set") return "No updates specified.";
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to update web proxy: ${result}`;
@@ -107,9 +161,23 @@ export const webProxyTools: ToolModule = [
     title: "Monitor Web Proxy",
     annotations: READ,
     description:
-      "Read one `/ip proxy monitor once` sample, including connection and request counters.",
-    async handler(_a, ctx) {
-      return executeMikrotikCommand("/ip proxy monitor once", ctx);
+      "Read one /ip proxy monitor once sample. Select counters with proplist or request JSON using as_value.",
+    inputSchema: {
+      proplist: z
+        .array(monitorFields)
+        .min(1)
+        .max(monitorFields.options.length)
+        .refine((fields) => new Set(fields).size === fields.length, "Choose distinct counters.")
+        .optional(),
+      as_value: z.boolean().default(false).describe("Serialize the RouterOS sample as JSON."),
+    },
+    async handler(a, ctx) {
+      if ((a.as_value || a.proplist) && (await isRouterOS6(ctx)))
+        return "Error: Selected counters and JSON require RouterOS 7. Omit proplist and as_value on RouterOS 6.";
+      const cmd = new Cmd("/ip proxy monitor once")
+        .raw(a.as_value ? "as-value" : undefined)
+        .opt("proplist", a.proplist?.join(","));
+      return executeMikrotikCommand(a.as_value ? cmd.jsonResult(true) : cmd.build(), ctx);
     },
   }),
   defineTool({
@@ -119,7 +187,11 @@ export const webProxyTools: ToolModule = [
     description:
       "Read ordered `/ip proxy access` rules and their `.id`s. An unmatched request is allowed by RouterOS; use firewall input rules to control source address lists.",
     async handler(_a, ctx) {
-      const result = await executeMikrotikCommand(`${scope} print detail`, ctx);
+      const read = `${scope} print detail show-ids`;
+      const result = await executeMikrotikCommand(
+        (await isRouterOS6(ctx)) ? legacyPrint(read) : read,
+        ctx,
+      );
       return isEmpty(result)
         ? "No web proxy access rules (unmatched requests are allowed)."
         : result;
@@ -175,20 +247,9 @@ export const webProxyTools: ToolModule = [
     async handler(a, ctx) {
       const id = await resolveAccessId(a.rule_id, ctx);
       if (!id) return `Web proxy access rule '${a.rule_id}' not found.`;
-      const before = await listItemIds(scope, ctx);
-      if (a.destination >= before.length)
-        return `NO CHANGE: destination ${a.destination} is outside the ${before.length} rule positions.`;
-      if (before.indexOf(id) === a.destination)
-        return `NO CHANGE: web proxy access rule ${id} is already at position ${a.destination}.`;
-      const result = await executeMikrotikCommand(
-        `${scope} move ${id} ${before[a.destination]}`,
-        ctx,
-      );
-      if (looksLikeError(result)) return `Failed to move web proxy access rule: ${result}`;
-      const to = (await listItemIds(scope, ctx)).indexOf(id);
-      return to === a.destination
-        ? `Web proxy access rule ${id} moved to position ${to}.`
-        : `Web proxy access rule ${id} is at position ${to} (requested ${a.destination}); inspect the ordered list.`;
+      const problem = await moveRuleToPosition(scope, id, a.destination, ctx);
+      if (problem) return problem;
+      return `Web proxy access rule ${id} moved to position ${a.destination}.`;
     },
   }),
 ];

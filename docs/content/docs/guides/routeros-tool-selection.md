@@ -107,6 +107,14 @@ Use only values assigned to this unit by the operator. Supply `equipment-id`, `v
 
 The [Netinstall package](https://manual.mikrotik.com/docs/getting-started/installation-and-upgrade/netinstall/netinstall-package/) populates `/tool/netinstall/devices` from client BOOTP requests. Use `read_routeros_table` to check observed clients. On CHR 7.26rc4, console inspection listed `devices add copy-from`, but adding an empty record or copying a nonexistent ID failed. A standard iPXE boot did not populate this list. No copy of a real RouterBOOT client has been verified. For an offline server specify a package version and check the rule's `invalid` flag. An unavailable update channel can invalidate the rule.
 
+## Web proxy and rule order
+
+Use `monitor_web_proxy` for one sample. Select counters with `proplist`, for example `["status", "requests", "hits"]`. Set `as_value` to true for JSON. For cached objects, `read_routeros_table` can select `last-modified` and `last-accessed` alongside the time fields. The tool reads a single selected field through a filtered print because CHR 7.26rc4 returned null for a native cache get on an existing row. The projection omits URLs.
+
+In `update_web_proxy`, use a comma-separated list for multiple ports. Cache sizes are in KiB. RouterOS interprets `1.5M` as 1500 KiB. A maximum cache size of zero disables caching and 4294967295 means unlimited. Use whole seconds for `max_fresh_time`. Clear the administrator with an empty string.
+
+For `move_web_proxy_access_rule`, `move_filter_rule` and `move_ipv6_filter_rule`, `destination` is the final zero-based position across the entire table. To put the first of three rules last, select the first rule by its stable ID and use destination 2. The tools read the order back after moving the rule.
+
 ## User Manager accounting and active logins
 
 Use `list_user_manager_sessions` with `show_ids=true` to see the stable row IDs. Keep `acct_session_id` as text so that leading zeros survive. A row can contain several RADIUS messages. For example, `status_filter="stop"` finds a session that received both start and stop messages. The `status` filter on `read_routeros_table` for `/user-manager/session` uses the same membership test. Select `ended_only` or `active_only` individually.

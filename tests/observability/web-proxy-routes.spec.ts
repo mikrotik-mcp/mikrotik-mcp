@@ -88,3 +88,15 @@ test("fallback rule output does not invent an identifier", async () => {
   expect((await request("rules?device=home")).ok).toBe(false);
   expect((await request("unknown?device=home", {})).ok).toBe(false);
 });
+
+test("the proxy editor preserves additional ports across CRLF continuation lines", async () => {
+  run.mockResolvedValueOnce(
+    "enabled: yes\r\n    port: 8128     \r\n          8181    \r\n          8080\r\n   anonymous: no\r\n",
+  );
+  expect(await (await request("settings?device=home")).json()).toMatchObject({
+    settings: { port: "8128,8181,8080", anonymous: "no" },
+  });
+  run.mockResolvedValueOnce("").mockResolvedValueOnce("enabled: yes");
+  expect((await request("settings?device=home", { port: "8128,8181" })).status).toBe(200);
+  expect(run.mock.calls[1]?.[0]).toBe("/ip proxy set port=8128,8181");
+});

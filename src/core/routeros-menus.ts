@@ -1765,6 +1765,7 @@ export const tableQueryFields = {
   "/ip/pool": `${tableSummaryFields["/ip/pool"]},available,total,used`,
   "/ip/proxy/access": `${tableSummaryFields["/ip/proxy/access"]},local-port`,
   "/ip/proxy/cache": `${tableSummaryFields["/ip/proxy/cache"]},dst-host,hits`,
+  "/ip/proxy/cache-contents": `${tableSummaryFields["/ip/proxy/cache-contents"]},last-modified,last-accessed`,
   "/ip/proxy/connections": `${tableSummaryFields["/ip/proxy/connections"]},client,last-protocol`,
   "/ip/proxy/direct": `${tableSummaryFields["/ip/proxy/direct"]},dst-host,hits`,
   "/ip/reverse-proxy": `${tableSummaryFields["/ip/reverse-proxy"]},ip-address`,

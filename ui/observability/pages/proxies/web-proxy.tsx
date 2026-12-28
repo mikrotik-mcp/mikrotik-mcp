@@ -109,10 +109,10 @@ function ProxyWorkspace({ device, picker }: { device: string; picker: React.Reac
     if (form.kind === "settings") {
       const original = form.original;
       if (form.port !== original.port) {
-        const port = Number(form.port);
-        if (!Number.isInteger(port) || port < 1 || port > 65535)
-          return setError("Enter a port between 1 and 65535.");
-        args.port = port;
+        const ports = form.port.split(",").map((port) => port.trim());
+        if (ports.some((port) => !/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535))
+          return setError("Enter ports from 1 to 65535, separated by commas.");
+        args.port = ports.join(",");
       }
       if (form.src.trim() !== original["src-address"]) args.src_address = form.src.trim();
       if (form.anonymous !== (original.anonymous === "yes")) args.anonymous = form.anonymous;
@@ -371,10 +371,9 @@ function ProxyWorkspace({ device, picker }: { device: string; picker: React.Reac
                   />
                 )}
                 <div className="grid min-w-0 gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-                  <Field label="Listener port">
+                  <Field label="Listener ports (comma-separated)">
                     <TextInput
                       mono
-                      inputMode="numeric"
                       disabled={busy}
                       value={form.port}
                       onChange={(port) => setForm({ ...form, port })}
