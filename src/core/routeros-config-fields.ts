@@ -199,8 +199,10 @@ export const globalSetFields: FieldMap = {
     switches: "cpu-overtemp-check",
   },
   "/system/routerboard/settings": {
-    values: "baud-rate boot-delay init-delay enter-setup-on",
-    switches: "auto-upgrade silent-boot",
+    values:
+      "baud-rate boot-delay init-delay enter-setup-on boot-device boot-os boot-protocol etherboot-port preboot-etherboot preboot-etherboot-server preferred-architecture gpio-function cpu-mode cpu-frequency memory-frequency memory-data-rate protected-routerboot reformat-hold-button reformat-hold-button-max",
+    switches:
+      "auto-upgrade silent-boot disable-pci enable-jumper-reset force-backup-booter regulatory-domain-ce",
   },
   "/system/package/local-update/mirror": {
     values: "check-interval primary-server secondary-server user",

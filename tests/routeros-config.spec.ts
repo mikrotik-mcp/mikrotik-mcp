@@ -812,6 +812,147 @@ test("RouterBOARD buttons expose saved script bindings and certificate settings 
   expect(preview.switches).toEqual(["crl-download", "crl-use"]);
   expect(command).not.toHaveBeenCalled();
 });
+const bootMenu = "/system/routerboard/settings";
+const boot = (properties: Record<string, unknown>, confirm_routerboot = true) =>
+  run("configure_routeros_settings", {
+    menu: bootMenu,
+    confirm_menu: bootMenu,
+    confirm_routerboot,
+    properties,
+  });
+function bootProbe(keys: string[], allowed = "true") {
+  command
+    .mockResolvedValueOnce(["self set cmd", ...keys.map((k) => `child ${k} arg`)].join("\n"))
+    .mockResolvedValueOnce(allowed);
+}
+const completionOf = (value: string) => JSON.stringify([{ type: "completion", completion: value }]);
+test.each([
+  [
+    {
+      "boot-device": "nand-only",
+      "boot-protocol": "bootp",
+      "boot-os": "router-os",
+      "etherboot-port": "ether2",
+    },
+    "boot-device=nand-only boot-protocol=bootp boot-os=router-os etherboot-port=ether2",
+    ["nand-only"],
+  ],
+  [
+    { "preboot-etherboot": "9s", "preboot-etherboot-server": "192.168.99.100" },
+    "preboot-etherboot=9s preboot-etherboot-server=192.168.99.100",
+    [],
+  ],
+  [
+    { "preboot-etherboot": "disabled", "preboot-etherboot-server": "any" },
+    "preboot-etherboot=disabled preboot-etherboot-server=any",
+    [],
+  ],
+  [
+    { "reformat-hold-button": "1m", "reformat-hold-button-max": "65s" },
+    "reformat-hold-button=1m reformat-hold-button-max=65s",
+    [],
+  ],
+  [
+    { "preferred-architecture": "arm64", "gpio-function": "", "cpu-mode": "power-save" },
+    'preferred-architecture=arm64 gpio-function="" cpu-mode=power-save',
+    [],
+  ],
+  [
+    { "cpu-frequency": "auto", "memory-frequency": "1066DDR", "memory-data-rate": "800MHz" },
+    "cpu-frequency=auto memory-frequency=1066DDR memory-data-rate=800MHz",
+    ["auto", "1066DDR", "800MHz"],
+  ],
+  [
+    {
+      "disable-pci": false,
+      "force-backup-booter": true,
+      "enable-jumper-reset": false,
+      "regulatory-domain-ce": true,
+    },
+    "disable-pci=no force-backup-booter=yes enable-jumper-reset=no regulatory-domain-ce=yes",
+    [],
+  ],
+  [{ "protected-routerboot": "enabled" }, "protected-routerboot=enabled", []],
+  [{ "baud-rate": "off" }, "baud-rate=off", ["off"]],
+] as const)(
+  "checks device support and RouterBOOT readback for %j",
+  async (properties, expected, choices) => {
+    bootProbe(Object.keys(properties));
+    for (const value of choices) command.mockResolvedValueOnce(completionOf(value));
+    const saved = Object.fromEntries(
+      Object.entries(properties).map(([k, v]) => [
+        k,
+        v === "1m" ? "00:01:00" : v === false ? "no" : v,
+      ]),
+    );
+    command.mockResolvedValueOnce("").mockResolvedValueOnce(JSON.stringify(saved));
+    expect(await boot(properties)).toContain("verified");
+    expect(command.mock.calls[0]![0]).toContain("system,routerboard,settings,set");
+    expect(command.mock.calls[1]![0]).toContain("device-mode get routerboard");
+    expect(command.mock.calls.at(-2)![0]).toBe(`/system routerboard settings set ${expected}`);
+    expect(command.mock.calls.at(-1)![0]).toContain("/system routerboard settings print as-value");
+    expect(command).toHaveBeenCalledTimes(4 + choices.length);
+  },
+);
+test("RouterBOOT rejects unconfirmed changes, open preboot and invalid reformat windows before device I/O", async () => {
+  expect(await boot({ "baud-rate": "off" }, false)).toContain("confirm_routerboot");
+  expect(await boot({ "boot-os": "swos" }, false)).toContain("confirm_routerboot");
+  for (const properties of [
+    { "preboot-etherboot": "9s" },
+    { "preboot-etherboot-server": "any" },
+    { "preboot-etherboot": "9s", "preboot-etherboot-server": "any" },
+    { "preboot-etherboot": "31s", "preboot-etherboot-server": "192.0.2.1" },
+    { "preboot-etherboot": "0.5s", "preboot-etherboot-server": "192.0.2.1" },
+    { "preboot-etherboot-server": "224.0.0.1" },
+    { "preboot-etherboot-server": "0.0.0.0" },
+    { "reformat-hold-button": "5s" },
+    { "reformat-hold-button": "4s", "reformat-hold-button-max": "20s" },
+    { "reformat-hold-button": "20s", "reformat-hold-button-max": "20s" },
+    { "reformat-hold-button": "5s", "reformat-hold-button-max": "11m" },
+    { "protected-routerboot": "enabled", "boot-device": "nand-only" },
+  ])
+    expect(await boot(properties)).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+});
+test("RouterBOOT discovery and writes use model-specific completions and reject missing capabilities", async () => {
+  const field = "cpu-frequency";
+  command
+    .mockResolvedValueOnce("self set cmd\nchild cpu-frequency arg")
+    .mockResolvedValueOnce(completionOf("auto"));
+  const info = JSON.parse(
+    (await run("describe_routeros_fields", {
+      menu: bootMenu,
+      operation: "set",
+      field,
+      live: true,
+    })) as string,
+  );
+  expect(info.fields[0]).toMatchObject({ advertised: true, enum: ["auto"] });
+  expect(info.fields[0].input_hint).toContain("confirm_routerboot");
+  expect(command.mock.calls[1]![0]).toContain("/system routerboard settings set cpu-frequency=");
+  command.mockResolvedValueOnce("self set cmd\nchild boot-protocol arg");
+  expect(await boot({ [field]: "auto" })).toContain("fields");
+  bootProbe([field], "false");
+  expect(await boot({ [field]: "auto" })).toContain("device-mode");
+  bootProbe([field]);
+  command.mockResolvedValueOnce(completionOf("auto"));
+  expect(await boot({ [field]: "3000MHz" })).toContain("did not advertise");
+  expect(command).toHaveBeenCalledTimes(8);
+});
+test("RouterBOOT reports physical confirmation and silent or ambiguous writes without retry", async () => {
+  bootProbe(["protected-routerboot"]);
+  command
+    .mockResolvedValueOnce("press button within 60 seconds")
+    .mockResolvedValueOnce('{"protected-routerboot":"disabled"}');
+  expect(await boot({ "protected-routerboot": "enabled" })).toContain("60 seconds");
+  bootProbe(["boot-os"]);
+  command.mockResolvedValueOnce("").mockResolvedValueOnce('{"boot-os":"router-os"}');
+  expect(await boot({ "boot-os": "swos" })).toContain("unconfirmed");
+  bootProbe(["etherboot-port"]);
+  command.mockRejectedValueOnce(new Error("disconnected"));
+  expect(await boot({ "etherboot-port": "ether2" })).toContain("unconfirmed");
+  expect(command).toHaveBeenCalledTimes(11);
+});
 const buttonArgs = "self set cmd\nchild enabled arg\nchild hold-time arg\nchild on-event arg";
 test.each(["mode", "reset", "wps"])(
   "RouterBOARD %s button verifies a saved binding and the effective interval",

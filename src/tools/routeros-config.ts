@@ -1,4 +1,12 @@
 import { cmrActions, cmrActionFields, writeCmrActions, describeCmrAction } from "./_cmr-actions";
+import {
+  routerBootHelp,
+  routerBootMenu,
+  confirmRouterBoot,
+  writeRouterBoot,
+  routerBootHint,
+  routerBootChoices,
+} from "./_routerboot";
 import { createHash } from "node:crypto";
 import { directoryUrl } from "./cert-steward";
 import { exactRouterOSDurationSeconds } from "../core/routeros-time";
@@ -111,6 +119,7 @@ function preview(menu: string, spec: FieldList, creating = false) {
     ...fieldsOf(spec, creating),
     credential_inputs: inputs ? Object.values(inputs) : undefined,
     cmr_actions: menu === "/cmr/alert" ? cmrActionFields : undefined,
+    routerboot: menu === routerBootMenu ? routerBootHelp : undefined,
     required_on_create_7_26: creating ? requiredOnCreate[menu]?.split(" ") : undefined,
     note: "Field names only. Check the target RouterOS version for required combinations and valid values. No command executed.",
   });
@@ -844,6 +853,7 @@ async function applyFields(
 }
 
 const settingsInput = {
+  confirm_routerboot: confirmRouterBoot,
   confirm_scripts: confirmScripts,
   trap_community_id: stableId
     .optional()
@@ -2090,12 +2100,19 @@ export const routerConfigTools: ToolModule = [
 
     title: "Configure a RouterOS singleton",
     annotations: DANGEROUS,
-    description:
-      "Change supported global settings, e.g. /user/settings, DHCP server defaults, SNMP, IPv6 ND, Wi-Fi CAP or bridge settings. For CLI edit, put the value-name and replacement in properties. Use unset to clear listed overrides. First supply only menu to see the allowed properties without device I/O. Confirm the exact menu after operator review. For /app/settings, review trust and per-app update overrides. With auto-update off, use comma-separated HTTPS app-store-urls and registry-mirrors in source:destination form. A wildcard source applies to every registry. An empty string clears the list. For RouterBOARD buttons supply hold-time as a range (3..5 or 0s..1m). For on-event use a reviewed saved script with confirm_scripts=true or an empty string to clear it. Check existing bindings before enabling a button. Use seconds with s for fan and boot delays. Fan switch supports auto or on. On supported boards cpu-overtemp-check accepts true only, cpu-overtemp-threshold accepts 0..105 and cpu-overtemp-startup-delay accepts 30s..5m. Check fan-on-threshold against the board specifications. Review Modbus access rules first and set disable-security-rules=false when enabling it. Modbus timeout is in milliseconds. Boot, cooling and service changes can interrupt access. For built-in certificate authorities use configure_builtin_trust_store. On /snmp use trap_community_id for trap-community. Never put credentials in properties. Use secret alone for a fixed DHCP RADIUS password or a disabled local update mirror. Verify the trusted server before changing its password.",
+    description: `${routerBootHelp} Change supported global settings, e.g. /user/settings, DHCP server defaults, SNMP, IPv6 ND, Wi-Fi CAP or bridge settings. For CLI edit, put the value-name and replacement in properties. Use unset to clear listed overrides. First supply only menu to see the allowed properties without device I/O. Confirm the exact menu after operator review. For /app/settings, review trust and per-app update overrides. With auto-update off, use comma-separated HTTPS app-store-urls and registry-mirrors in source:destination form. A wildcard source applies to every registry. An empty string clears the list. For RouterBOARD buttons supply hold-time as a range (3..5 or 0s..1m). For on-event use a reviewed saved script with confirm_scripts=true or an empty string to clear it. Check existing bindings before enabling a button. Use seconds with s for fan and boot delays. Fan switch supports auto or on. On supported boards cpu-overtemp-check accepts true only, cpu-overtemp-threshold accepts 0..105 and cpu-overtemp-startup-delay accepts 30s..5m. Check fan-on-threshold against the board specifications. Review Modbus access rules first and set disable-security-rules=false when enabling it. Modbus timeout is in milliseconds. Boot, cooling and service changes can interrupt access. For built-in certificate authorities use configure_builtin_trust_store. On /snmp use trap_community_id for trap-community. Never put credentials in properties. Use secret alone for a fixed DHCP RADIUS password or a disabled local update mirror. Verify the trusted server before changing its password.`,
     inputSchema: settingsInput,
     async handler(input, ctx) {
-      const { menu, properties, unset, confirm_menu, secret, trap_community_id, confirm_scripts } =
-        z.object(settingsInput).parse(input);
+      const {
+        menu,
+        properties,
+        unset,
+        confirm_menu,
+        secret,
+        trap_community_id,
+        confirm_scripts,
+        confirm_routerboot,
+      } = z.object(settingsInput).parse(input);
       const spec = globalSetFields[menu]!;
       if (properties === undefined && !unset && !secret && !trap_community_id)
         return preview(menu, spec);
@@ -2163,6 +2180,10 @@ export const routerConfigTools: ToolModule = [
         } catch {
           return unknown;
         }
+      }
+      if (menu === routerBootMenu) {
+        const result = await writeRouterBoot(cmd, changes, confirm_routerboot, ctx);
+        if (result) return result;
       }
       if (fieldChecks[menu] === buttonFields)
         return writeButton(menu, cmd, changes, confirm_scripts, ctx);
@@ -3669,6 +3690,10 @@ export const routerConfigTools: ToolModule = [
         if (!available) return "Error: Could not inspect target fields.";
         if (!available.size) return "Error: No argument names recognized on this target.";
       }
+      const boardValues =
+        a.menu === routerBootMenu && a.field && available?.has(a.field)
+          ? await routerBootChoices(a.field, ctx)
+          : undefined;
       const details = new Map<string, { type: string; mandatory: number; since: string | null }>();
       let warning: string | undefined;
       if (a.reference) {
@@ -3804,35 +3829,47 @@ export const routerConfigTools: ToolModule = [
             name,
             input_key: inputKey,
             input_hint:
-              fieldChecks[a.menu] === buttonFields && name === "on-event"
-                ? "Use a reviewed saved script name with confirm_scripts=true or an empty string to clear. Allowed policies are ftp, reboot, read, write, test and romon."
-                : fieldChecks[a.menu] === buttonFields && name === "hold-time"
-                  ? "Use an ordered range within 0s..1m, e.g. 3..5."
-                  : a.menu === "/app/settings" && name === "app-store-urls"
-                    ? "Comma-separated trusted HTTPS catalog URLs without credentials, queries or fragments. An empty string clears all custom stores."
-                    : a.menu === "/app/settings" && name === "registry-mirrors"
-                      ? "Comma-separated source:destination pairs. *:mirror.example.com applies to all registries. An empty string clears all mirrors."
-                      : a.menu === "/file/sync" && name === "remote-address" && !nested
-                        ? "Supply 1 to 32 comma-separated unicast IP addresses and a new sync_password. Keep this rule disabled."
-                        : a.menu === "/system/health/settings" && name === "cpu-overtemp-check"
-                          ? "Supply true to enable monitoring. This tool cannot disable overtemperature protection."
-                          : inputKey === "type" && name === "blackhole"
-                            ? "Use type=blackhole to discard traffic or type=unicast for next-hop routing."
-                            : a.menu === "/ip/dhcp-server/lease" && inputKey === "new_server"
-                              ? "Supply the current server and id. Set new_server to the replacement server or all."
-                              : a.menu === "/port/remote-access" && nested
-                                ? name === "remote-addresses"
-                                  ? "Supply request.remote_port only for tcp-client, where it is required."
-                                  : name === "ip-port"
-                                    ? "Supply request.ip_port or its legacy alias request.tcp_port."
-                                    : undefined
-                                : numeric?.description,
+              a.menu === routerBootMenu
+                ? routerBootHint(name)
+                : fieldChecks[a.menu] === buttonFields && name === "on-event"
+                  ? "Use a reviewed saved script name with confirm_scripts=true or an empty string to clear. Allowed policies are ftp, reboot, read, write, test and romon."
+                  : fieldChecks[a.menu] === buttonFields && name === "hold-time"
+                    ? "Use an ordered range within 0s..1m, e.g. 3..5."
+                    : a.menu === "/app/settings" && name === "app-store-urls"
+                      ? "Comma-separated trusted HTTPS catalog URLs without credentials, queries or fragments. An empty string clears all custom stores."
+                      : a.menu === "/app/settings" && name === "registry-mirrors"
+                        ? "Comma-separated source:destination pairs. *:mirror.example.com applies to all registries. An empty string clears all mirrors."
+                        : a.menu === "/file/sync" && name === "remote-address" && !nested
+                          ? "Supply 1 to 32 comma-separated unicast IP addresses and a new sync_password. Keep this rule disabled."
+                          : a.menu === "/system/health/settings" && name === "cpu-overtemp-check"
+                            ? "Supply true to enable monitoring. This tool cannot disable overtemperature protection."
+                            : inputKey === "type" && name === "blackhole"
+                              ? "Use type=blackhole to discard traffic or type=unicast for next-hop routing."
+                              : a.menu === "/ip/dhcp-server/lease" && inputKey === "new_server"
+                                ? "Supply the current server and id. Set new_server to the replacement server or all."
+                                : a.menu === "/port/remote-access" && nested
+                                  ? name === "remote-addresses"
+                                    ? "Supply request.remote_port only for tcp-client, where it is required."
+                                    : name === "ip-port"
+                                      ? "Supply request.ip_port or its legacy alias request.tcp_port."
+                                      : undefined
+                                  : numeric?.description,
             fixed_arguments: fileEdit ? fileAction(name) : undefined,
             input_schema: inputSchema,
             type:
               credential ||
               name === "copy-from" ||
               name === "place-before" ||
+              (a.menu === routerBootMenu &&
+                [
+                  "preboot-etherboot",
+                  "preboot-etherboot-server",
+                  "boot-device",
+                  "reformat-hold-button",
+                  "reformat-hold-button-max",
+                  "boot-delay",
+                  "init-delay",
+                ].includes(name)) ||
               (fieldChecks[a.menu] === buttonFields && name !== "enabled") ||
               (a.menu === "/app/settings" && appSources.some((key) => key === name)) ||
               (a.menu === "/file/sync" && !nested && name !== "disabled")
@@ -3852,7 +3889,8 @@ export const routerConfigTools: ToolModule = [
             cli_type: r?.type,
             enum: numeric
               ? undefined
-              : (inputSchema?.enum ??
+              : (boardValues ??
+                inputSchema?.enum ??
                 choice ??
                 r?.type.match(/^enum \(([^)]+)\)/)?.[1]?.split(" | ")),
             since: r?.since,
