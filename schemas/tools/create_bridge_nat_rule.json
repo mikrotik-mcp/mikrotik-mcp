@@ -384,18 +384,22 @@
     "to_arp_reply_mac_address": {
       "type": "string"
     },
+    "comment": {
+      "type": "string"
+    },
+    "copy_from": {
+      "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
+    "disabled": {
+      "type": "boolean"
+    },
     "log": {
       "type": "boolean"
     },
     "log_prefix": {
       "type": "string"
-    },
-    "comment": {
-      "type": "string"
-    },
-    "disabled": {
-      "default": false,
-      "type": "boolean"
     },
     "preview": {
       "description": "Resolve place_before and show the exact command without adding a rule. On apply, save the returned stable ID for targeted removal.",

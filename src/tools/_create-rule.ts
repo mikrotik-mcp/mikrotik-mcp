@@ -76,6 +76,39 @@ export const rulePreview = z
     "Resolve place_before and show the exact command without adding a rule. On apply, save the returned stable ID for targeted removal.",
   );
 
+export const firewallCreateFields = {
+  copy_from: addSelectors.copy_from,
+  disabled: z.boolean().optional(),
+  log: z.boolean().optional(),
+  log_prefix: z.string().optional(),
+  preview: rulePreview,
+};
+
+export async function executeFirewallCreate(
+  scope: string,
+  cmd: Cmd,
+  ctx: ToolContext,
+  a: {
+    action: string;
+    copy_from?: string;
+    disabled?: boolean;
+    log?: boolean;
+    log_prefix?: string;
+    place_before?: string;
+    preview?: boolean;
+  },
+) {
+  if (a.copy_from !== undefined) {
+    if (a.action.startsWith("sniff-"))
+      return "failure: copy-from is unavailable for capture actions";
+    if (!rowId.safeParse(a.copy_from).success || !(await ruleResolver(scope)(a.copy_from, ctx)))
+      return "failure: copy-from source missing. Refresh the rule list.";
+    cmd.set("copy-from", a.copy_from);
+  }
+  cmd.bool("disabled", a.disabled).bool("log", a.log).opt("log-prefix", a.log_prefix);
+  return executeRuleCreate(scope, cmd, ctx, a.place_before, a.preview);
+}
+
 /** Create once and print the assigned ID, resolving insertion positions before writing. */
 export async function executeRuleCreate(
   scope: string,

@@ -28,7 +28,7 @@ import { filterDetailBlocks } from "../core/routeros-parse";
 import type { ToolContext } from "../core/context";
 import { inspectArguments } from "./_checked-write";
 import { listItemIds, ruleResolver } from "./_resolve-rule-id";
-import { rulePreview, executeRuleCreate, readCreatedRule } from "./_create-rule";
+import { firewallCreateFields, executeFirewallCreate, readCreatedRule } from "./_create-rule";
 import { firewallRuleCounters } from "./firewall-rule-counters";
 
 /** Resolve a filter rule identifier (`*1F` or positional row index) to its `.id`. */
@@ -495,10 +495,7 @@ export const firewallFilterTools: ToolModule = [
         .optional()
         .describe('Timeout for the address-list entry e.g. "1d" or "none"'),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
-      log: z.boolean().default(false),
-      log_prefix: z.string().optional(),
-      preview: rulePreview,
+      ...firewallCreateFields,
       place_before: z
         .string()
         .optional()
@@ -583,18 +580,8 @@ export const firewallFilterTools: ToolModule = [
         .opt("reject-with", a.reject_with)
         .opt("address-list", a.address_list)
         .opt("address-list-timeout", a.address_list_timeout)
-        .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .flag("log", a.log)
-        .opt("log-prefix", a.log_prefix);
-
-      const result = await executeRuleCreate(
-        "/ip firewall filter",
-        cmd,
-        ctx,
-        a.place_before,
-        a.preview,
-      );
+        .opt("comment", a.comment);
+      const result = await executeFirewallCreate("/ip firewall filter", cmd, ctx, a);
 
       const trimmed = result.trim();
 

@@ -1,4 +1,4 @@
-import { rulePreview, executeRuleCreate, readCreatedRule } from "./_create-rule";
+import { firewallCreateFields, executeFirewallCreate, readCreatedRule } from "./_create-rule";
 /** Bridge L2 Filter, NAT, and Multicast Database — `/interface bridge filter|nat|mdb`. */
 import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
 import { cliOptions } from "./_cli-options";
@@ -120,10 +120,7 @@ export const bridgeFirewallTools: ToolModule = [
       action: BridgeFilterAction,
       ...bridgeMatches.schema,
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
-      log: z.boolean().default(false),
-      log_prefix: z.string().optional(),
-      preview: rulePreview,
+      ...firewallCreateFields,
       place_before: z.string().optional().describe("Rule ID (*N) or position to insert before"),
     },
     async handler(a, ctx) {
@@ -131,14 +128,9 @@ export const bridgeFirewallTools: ToolModule = [
       const cmd = new Cmd("/interface bridge filter add")
         .set("chain", a.chain)
         .set("action", a.action);
-      bridgeMatches
-        .append(cmd, a)
-        .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .flag("log", a.log)
-        .opt("log-prefix", a.log_prefix);
+      bridgeMatches.append(cmd, a).opt("comment", a.comment);
       const scope = "/interface bridge filter";
-      const result = await executeRuleCreate(scope, cmd, ctx, a.place_before, a.preview);
+      const result = await executeFirewallCreate(scope, cmd, ctx, a);
       if (looksLikeError(result)) return `Failed to create bridge filter rule: ${result}`;
       if (a.preview) return result;
       return readCreatedRule(scope, result, "Bridge filter rule", ctx, a.place_before);
@@ -249,11 +241,8 @@ export const bridgeFirewallTools: ToolModule = [
       to_src_mac_address: z.string().optional(),
       to_dst_mac_address: z.string().optional(),
       to_arp_reply_mac_address: z.string().optional(),
-      log: z.boolean().optional(),
-      log_prefix: z.string().optional(),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
-      preview: rulePreview,
+      ...firewallCreateFields,
       place_before: z.string().optional().describe("Rule ID (*N) or position to insert before"),
     },
     async handler(a, ctx) {
@@ -266,12 +255,9 @@ export const bridgeFirewallTools: ToolModule = [
         .opt("to-src-mac-address", a.to_src_mac_address)
         .opt("to-dst-mac-address", a.to_dst_mac_address)
         .opt("to-arp-reply-mac-address", a.to_arp_reply_mac_address)
-        .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .bool("log", a.log)
-        .opt("log-prefix", a.log_prefix);
+        .opt("comment", a.comment);
       const scope = "/interface bridge nat";
-      const result = await executeRuleCreate(scope, cmd, ctx, a.place_before, a.preview);
+      const result = await executeFirewallCreate(scope, cmd, ctx, a);
       if (looksLikeError(result)) return `Failed to create bridge NAT rule: ${result}`;
       if (a.preview) return result;
       return readCreatedRule(scope, result, "Bridge NAT rule", ctx, a.place_before);

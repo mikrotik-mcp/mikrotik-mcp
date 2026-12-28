@@ -2383,6 +2383,10 @@ export function supportsRowEdit(menu: string, operation: "comment" | "unset"): b
   return operation === "comment" ? !!spec?.values?.split(" ").includes("comment") : !!spec?.unset;
 }
 
+function firewallAddFields(menu: string) {
+  return { values: `${dedicatedEditFields[menu]!.values} copy-from disabled place-before` };
+}
+
 // CLI fields accepted by dedicated creation tools. Never grant generic write access here.
 export const dedicatedAddFields: Readonly<Record<string, FieldList & Pick<EditorSpec, "aliases">>> =
   {
@@ -2396,6 +2400,16 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & Pick<Editor
         "wins-server": "wins_servers",
       },
     },
+    "/interface/bridge/filter": firewallAddFields("/interface/bridge/filter"),
+    "/interface/bridge/nat": firewallAddFields("/interface/bridge/nat"),
+    "/ip/firewall/filter": firewallAddFields("/ip/firewall/filter"),
+    "/ip/firewall/mangle": firewallAddFields("/ip/firewall/mangle"),
+    "/ip/firewall/nat": firewallAddFields("/ip/firewall/nat"),
+    "/ip/firewall/raw": firewallAddFields("/ip/firewall/raw"),
+    "/ipv6/firewall/filter": firewallAddFields("/ipv6/firewall/filter"),
+    "/ipv6/firewall/mangle": firewallAddFields("/ipv6/firewall/mangle"),
+    "/ipv6/firewall/nat": firewallAddFields("/ipv6/firewall/nat"),
+    "/ipv6/firewall/raw": firewallAddFields("/ipv6/firewall/raw"),
     "/ip/firewall/address-list": {
       values: "address comment copy-from disabled dynamic list timeout",
     },

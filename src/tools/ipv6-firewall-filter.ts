@@ -15,7 +15,7 @@ import {
 } from "../core/routeros";
 import type { ToolContext } from "../core/context";
 import { listItemIds, ruleResolver } from "./_resolve-rule-id";
-import { rulePreview, executeRuleCreate, readCreatedRule } from "./_create-rule";
+import { firewallCreateFields, executeFirewallCreate, readCreatedRule } from "./_create-rule";
 
 const RejectWith = z.enum([
   "icmp-address-unreachable",
@@ -300,10 +300,7 @@ export const ipv6FirewallFilterTools: ToolModule = [
         .optional()
         .describe('Timeout for the added address-list entry e.g. "1d" or "none"'),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
-      log: z.boolean().default(false),
-      log_prefix: z.string().optional(),
-      preview: rulePreview,
+      ...firewallCreateFields,
       place_before: z
         .string()
         .optional()
@@ -366,18 +363,8 @@ export const ipv6FirewallFilterTools: ToolModule = [
         .opt("reject-with", a.reject_with)
         .opt("address-list", a.address_list)
         .opt("address-list-timeout", a.address_list_timeout)
-        .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .flag("log", a.log)
-        .opt("log-prefix", a.log_prefix);
-
-      const result = await executeRuleCreate(
-        "/ipv6 firewall filter",
-        cmd,
-        ctx,
-        a.place_before,
-        a.preview,
-      );
+        .opt("comment", a.comment);
+      const result = await executeFirewallCreate("/ipv6 firewall filter", cmd, ctx, a);
 
       const trimmed = result.trim();
 

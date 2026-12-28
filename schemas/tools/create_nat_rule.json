@@ -286,12 +286,15 @@
     "comment": {
       "type": "string"
     },
+    "copy_from": {
+      "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "disabled": {
-      "default": false,
       "type": "boolean"
     },
     "log": {
-      "default": false,
       "type": "boolean"
     },
     "log_prefix": {

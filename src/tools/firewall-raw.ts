@@ -16,7 +16,7 @@ import {
 } from "../core/routeros";
 import type { ToolContext } from "../core/context";
 import { ruleResolver } from "./_resolve-rule-id";
-import { rulePreview, executeRuleCreate, readCreatedRule } from "./_create-rule";
+import { firewallCreateFields, executeFirewallCreate, readCreatedRule } from "./_create-rule";
 
 const resolveRuleId = ruleResolver("/ip firewall raw");
 
@@ -229,10 +229,7 @@ export const firewallRawTools: ToolModule = [
       address_list: z.string().optional(),
       address_list_timeout: z.string().optional(),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
-      log: z.boolean().default(false),
-      log_prefix: z.string().optional(),
-      preview: rulePreview,
+      ...firewallCreateFields,
       place_before: z.string().optional().describe("Rule ID to insert this rule before, e.g. '*1'"),
     },
     async handler(a, ctx) {
@@ -285,18 +282,8 @@ export const firewallRawTools: ToolModule = [
         .opt("jump-target", a.jump_target)
         .opt("address-list", a.address_list)
         .opt("address-list-timeout", a.address_list_timeout)
-        .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .flag("log", a.log)
-        .opt("log-prefix", a.log_prefix);
-
-      const result = await executeRuleCreate(
-        "/ip firewall raw",
-        cmd,
-        ctx,
-        a.place_before,
-        a.preview,
-      );
+        .opt("comment", a.comment);
+      const result = await executeFirewallCreate("/ip firewall raw", cmd, ctx, a);
       const trimmed = result.trim();
       if (looksLikeError(trimmed)) {
         return `Failed to create IPv4 firewall raw rule: ${trimmed}`;

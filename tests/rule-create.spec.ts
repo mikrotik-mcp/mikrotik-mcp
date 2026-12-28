@@ -6,6 +6,7 @@ import { getConfig, setConfig } from "../src/core/runtime";
 import { firewallFilterTools } from "../src/tools/firewall-filter";
 import { firewallMangleTools } from "../src/tools/firewall-mangle";
 import { firewallNatTools } from "../src/tools/firewall-nat";
+import { firewallRawTools } from "../src/tools/firewall-raw";
 import { ipv6FirewallFilterTools } from "../src/tools/ipv6-firewall-filter";
 import { ipv6FirewallMangleTools } from "../src/tools/ipv6-firewall-mangle";
 import { ipv6FirewallNatTools } from "../src/tools/ipv6-firewall-nat";
@@ -34,6 +35,7 @@ const cases = [
     tools: ipv6FirewallMangleTools,
   },
   { name: "create_ipv6_raw_rule", scope: "/ipv6 firewall raw", tools: ipv6FirewallRawTools },
+  { name: "create_raw_rule", scope: "/ip firewall raw", tools: firewallRawTools },
   { name: "add_switch_rule", scope: "/interface ethernet switch rule", tools: switchRuleTools },
 ];
 
@@ -175,6 +177,65 @@ test.each(cases.filter((item) => item.name !== "add_switch_rule"))(
     expect(command.mock.calls[2][0]).toBe(`${item.scope} print detail where .id=*10`);
   },
 );
+
+test.each(cases.filter((item) => item.name !== "add_switch_rule"))(
+  "$name previews and applies the same verified copy without resetting omitted flags",
+  async (item) => {
+    const input = { chain: "trial", action: "accept", copy_from: "*A", place_before: "1" };
+    const source = `${item.scope} print count-only where .id=*A`;
+    const insert = `${item.scope} add chain=trial action=accept copy-from=*A place-before=*BC`;
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("*A\n*BC");
+    const result = await invoke({ ...input, preview: true }, item);
+    expect(JSON.stringify(result.content)).toContain(`Preview: ${insert}`);
+    expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([
+      source,
+      `:foreach i in=[${item.scope} find] do={:put $i}`,
+    ]);
+    command
+      .mockReset()
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("*A\n*BC")
+      .mockResolvedValueOnce("*B")
+      .mockResolvedValueOnce("2 X chain=trial action=accept log=yes")
+      .mockResolvedValueOnce("*A\n*B\n*BC");
+    const applied = await invoke(input, item);
+    expect(JSON.stringify(applied.content)).toContain("place_before=1 was applied");
+    expect(command.mock.calls[2][0]).toBe(`:put [${insert}]`);
+    expect(command.mock.calls[3][0]).toBe(`${item.scope} print detail where .id=*B`);
+    command.mockReset().mockResolvedValueOnce("1");
+    const override = await invoke(
+      {
+        chain: "trial",
+        action: "accept",
+        copy_from: "*A",
+        preview: true,
+        disabled: false,
+        log: false,
+        log_prefix: "",
+      },
+      item,
+    );
+    expect(JSON.stringify(override.content)).toContain(
+      String.raw`disabled=no log=no log-prefix=\"\"`,
+    );
+    expect(command).toHaveBeenCalledOnce();
+  },
+);
+
+test("copies reject row numbers and missing or ambiguous source IDs before insertion", async () => {
+  const input = { chain: "trial", action: "accept", place_before: "*B" };
+  for (const copy_from of ["0", "*1;quit"]) {
+    expect((await invoke({ ...input, copy_from })).isError).toBe(true);
+  }
+  expect(command).not.toHaveBeenCalled();
+  for (const count of ["0", "2", ""]) {
+    command.mockReset().mockResolvedValueOnce(count);
+    const result = await invoke({ ...input, copy_from: "*A" });
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toContain("copy-from source missing");
+    expect(command).toHaveBeenCalledOnce();
+  }
+});
 
 test("the row shown is the real one, not the stale number RouterOS prints after an insert", async () => {
   // Seen on RouterOS 7.25.1: a rule added with place-before at row 0 of 7 is printed as "6".

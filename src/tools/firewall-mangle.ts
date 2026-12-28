@@ -24,7 +24,7 @@ import {
 } from "../core/routeros";
 import type { ToolContext } from "../core/context";
 import { moveRuleToPosition, ruleResolver } from "./_resolve-rule-id";
-import { rulePreview, executeRuleCreate, readCreatedRule } from "./_create-rule";
+import { firewallCreateFields, executeFirewallCreate, readCreatedRule } from "./_create-rule";
 
 const resolveMangleRuleId = ruleResolver("/ip firewall mangle");
 
@@ -364,10 +364,7 @@ export const firewallMangleTools: ToolModule = [
         .describe('Entry timeout for add-*-to-address-list e.g. "1h", "none"'),
       passthrough: z.boolean().optional(),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
-      log: z.boolean().default(false),
-      log_prefix: z.string().optional(),
-      preview: rulePreview,
+      ...firewallCreateFields,
       place_before: z.string().optional().describe("Rule number or ID (*N) to insert before"),
     },
     async handler(a, ctx) {
@@ -447,18 +444,8 @@ export const firewallMangleTools: ToolModule = [
         .opt("address-list", a.address_list)
         .opt("address-list-timeout", a.address_list_timeout)
         .bool("passthrough", a.passthrough)
-        .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .flag("log", a.log)
-        .opt("log-prefix", a.log_prefix);
-
-      const result = await executeRuleCreate(
-        "/ip firewall mangle",
-        cmd,
-        ctx,
-        a.place_before,
-        a.preview,
-      );
+        .opt("comment", a.comment);
+      const result = await executeFirewallCreate("/ip firewall mangle", cmd, ctx, a);
 
       const trimmed = result.trim();
 
