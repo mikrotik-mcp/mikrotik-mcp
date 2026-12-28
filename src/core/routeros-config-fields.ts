@@ -3028,7 +3028,7 @@ export const rowAddFields: FieldMap = {
     switches: "disabled",
   },
   "/system/ntp/client/servers": {
-    values: "address auth-key comment max-poll min-poll",
+    values: "address auth-key comment max-poll min-poll copy-from",
     switches: "disabled iburst",
   },
   "/user-manager/attribute": {

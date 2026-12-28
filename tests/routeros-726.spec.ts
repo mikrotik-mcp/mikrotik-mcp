@@ -119,7 +119,7 @@ test("bridge defaults apply only on creation and reset", async () => {
 });
 test("generic add validates selectors and verifies the inserted position in each supported menu", async () => {
   for (const [field, total] of [
-    ["copy-from", 49],
+    ["copy-from", 50],
     ["place-before", 21],
   ] as const) {
     const menus = Object.entries(rowAddFields).filter(([, spec]) =>
@@ -130,9 +130,11 @@ test("generic add validates selectors and verifies the inserted position in each
       command.mockReset();
       const names = spec.values!.split(" ");
       const patch =
-        field === "copy-from" && names.includes("name")
-          ? { name: "new-entry" }
-          : { disabled: true };
+        menu === "/system/ntp/client/servers"
+          ? { address: "192.0.2.156" }
+          : field === "copy-from" && names.includes("name")
+            ? { name: "new-entry" }
+            : { disabled: true };
       const create = (id: string | number) =>
         run("add_routeros_item", {
           menu,
@@ -1772,6 +1774,41 @@ test("NTP sources reference numeric key IDs on creation, read and partial edits"
   expect(await run("read_routeros_table", { menu, fields: ["key-val"] })).toMatch(/^Error:/);
   await run("set_ntp_server", { auth_key: "65535", local_clock_stratum: 16 });
   expect(command.mock.calls[6]?.[0]).toContain("auth-key=65535 local-clock-stratum=16");
+});
+
+test("partial NTP copies and edits use the other interval stored on the same row", async () => {
+  const menu = "/system/ntp/client/servers";
+  const create = (props: Record<string, unknown>) =>
+    run("add_routeros_item", {
+      menu,
+      confirm_menu: menu,
+      properties: { address: "192.0.2.156", "copy-from": "*A", ...props },
+    });
+  const edit = (properties: Record<string, unknown>) =>
+    run("edit_routeros_item", { menu, id: "*A", confirm_target: `${menu} *A`, properties });
+  expect(await create({ "copy-from": "0", "min-poll": 7 })).toContain("stable");
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("12")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1");
+  expect(await create({ "min-poll": 11 })).toContain("verified");
+  expect(command.mock.calls[0]?.[0]).toBe(
+    ":put [/system ntp client servers get number=*A value-name=max-poll]",
+  );
+  expect(command.mock.calls[2]?.[0]).toContain("min-poll=11 copy-from=*A");
+  command
+    .mockReset()
+    .mockResolvedValueOnce("9")
+    .mockResolvedValueOnce("9")
+    .mockRejectedValueOnce(new Error("gone"));
+  expect(await create({ "max-poll": 8 })).toContain("smaller");
+  expect(await edit({ "max-poll": 8 })).toContain("smaller");
+  expect(await edit({ "max-poll": 10 })).toContain("Cannot verify");
+  expect(command).toHaveBeenCalledTimes(3);
+  for (const [cmd] of command.mock.calls)
+    expect(cmd).toBe(":put [/system ntp client servers get number=*A value-name=min-poll]");
 });
 
 test("NTP sources reject invalid addresses, key references and polling intervals before I/O", async () => {

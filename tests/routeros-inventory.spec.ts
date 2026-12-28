@@ -11,6 +11,28 @@ const ctx: ToolContext = { device: "inventory", info: vi.fn(), error: vi.fn() };
 const run = async (input: unknown) => tool.handler(schema.parse(input) as never, ctx);
 beforeEach(() => command.mockReset());
 test.each([
+  [
+    "/tool/netinstall",
+    ["extra-packages", "auto-reboot", "install-once", "keep-old-configuration"],
+    "script-file",
+  ],
+  [
+    "/tool/netinstall/devices",
+    ["model", "arch", "last-state", "last-state-update"],
+    "branding-and-custom-packages",
+  ],
+] as const)("reads selected public Netinstall fields for %s", async (menu, fields, hidden) => {
+  expect(await run({ menu, fields: [hidden] })).toContain("public");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce(
+    JSON.stringify({ total: 1, rows: [{ ".id": "*1", [fields[0]]: "lab", [hidden]: "redact" }] }),
+  );
+  const result = await run({ menu, fields });
+  expect(result).toContain("lab");
+  expect(result).not.toContain("redact");
+  expect(command.mock.calls[0][0]).toContain(`proplist=${fields.join(",")}`);
+});
+test.each([
   ["/routing/bgp/evpn", "rd", "export.route-targets", "import.route-targets"],
   ["/routing/bgp/vpls", "rd", "export-route-targets", "import-route-targets"],
   ["/routing/bgp/vpn", "route-distinguisher", "export.route-targets", "import.route-targets"],

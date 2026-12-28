@@ -543,6 +543,7 @@ async function ntpSourceError(
   changes: NonNullable<z.infer<typeof properties>>,
   creating: boolean,
   ctx: ToolContext,
+  row?: string,
 ) {
   if (
     (creating || changes.address !== undefined) &&
@@ -551,11 +552,27 @@ async function ntpSourceError(
     return "Error: Supply an NTP server address.";
   if (changes["auth-key"] !== undefined && !ntpKeyReference.safeParse(changes["auth-key"]).success)
     return "Error: Use an existing NTP key ID (1-65535) or none.";
-  const min = changes["min-poll"] ?? (creating ? 6 : undefined);
-  const max = changes["max-poll"] ?? (creating ? 10 : undefined);
-  for (const v of [min, max]) {
-    if (v !== undefined && !/^(?:[3-9]|1[0-7])$/.test(String(v)))
-      return "Error: NTP poll values must be integers from 3 to 17.";
+  const source = row ?? changes["copy-from"];
+  if (source !== undefined && !stableId.safeParse(source).success)
+    return "Error: Supply the stable .id of an existing row for copy-from.";
+  const defaults = creating && !source;
+  let min = changes["min-poll"] ?? (defaults ? 6 : undefined);
+  let max = changes["max-poll"] ?? (defaults ? 10 : undefined);
+  const poll = /^(?:[3-9]|1[0-7])$/;
+  if ([min, max].some((v) => v !== undefined && !poll.test(String(v))))
+    return "Error: NTP poll values must be integers from 3 to 17.";
+  if (typeof source === "string" && (min === undefined) !== (max === undefined)) {
+    const key = min === undefined ? "min-poll" : "max-poll";
+    const read = new Cmd("/system ntp client servers get")
+      .set("number", source)
+      .set("value-name", key);
+    const other = (
+      await executeMikrotikCommand(`:put [${read.build()}]`, ctx).catch(() => "")
+    ).trim();
+    if (!poll.test(other))
+      return "Error: Cannot verify the existing NTP polling interval. Refresh the source row.";
+    min ??= other;
+    max ??= other;
   }
   if (min === undefined || max === undefined || Number(min) < Number(max)) return;
   // 7.25.3 accepts equal intervals. The 7.26 reference requires strict ordering.
@@ -943,7 +960,7 @@ export const routerConfigTools: ToolModule = [
       )
         return "Error: RouterOS 7.25.3 ignores NTP key comments. Omit comment.";
       if (menu === "/system/ntp/client/servers") {
-        const error = await ntpSourceError(changes, false, ctx);
+        const error = await ntpSourceError(changes, false, ctx, id);
         if (error) return error;
       }
       const path = cli(menu);

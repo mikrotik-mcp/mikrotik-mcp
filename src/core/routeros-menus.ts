@@ -1697,6 +1697,8 @@ export const tableQueryFields = {
   "/tool/apptraffic/stats/categories": `${tableSummaryFields["/tool/apptraffic/stats/categories"]},${appTrafficFields}`,
   "/tool/bandwidth-server/session": `${tableSummaryFields["/tool/bandwidth-server/session"]},client,direction,local-tx-speed,lost-packets,random-data,remote-tx-speed,rx-10-second-average,rx-current,rx-size,rx-total-average,tcp-connection-count,tx-10-second-average,tx-current,tx-size,tx-total-average`,
   "/tool/graphing/queue": `${tableSummaryFields["/tool/graphing/queue"]},allow-target`,
+  "/tool/netinstall": `${tableSummaryFields["/tool/netinstall"]},allow-etherboot,allow-flashfig,apply-default-configuration,auto-reboot,comment,extra-packages,install-once,ip-range,keep-old-configuration,remove-branding,wait`,
+  "/tool/netinstall/devices": `${tableSummaryFields["/tool/netinstall/devices"]},arch,auto-reboot,extra-packages,flashfig,last-state,last-state-update,model,netinstall`,
   "/tool/netwatch": `${tableSummaryFields["/tool/netwatch"]},accept-icmp-time-exceeded,check-certificate,done-tests,early-failure-detection,early-success-detection,failed-tests,host,http-codes,http-resp-time,http-status-code,ignore-initial-down,ignore-initial-up,ip,ip6,mail-servers,name-servers,packet-count,packet-interval,packet-size,record-type,resolve-time,sent-count,since,start-delay,startup-delay,tcp-connect-time,thr-avg,thr-fail-count,thr-http-time,thr-jitter,thr-loss-count,thr-loss-percent,thr-max,thr-resolve-time,thr-stdev,thr-tcp-conn-time`,
   "/tool/romon/port": `${tableSummaryFields["/tool/romon/port"]},forbid`,
   "/tool/traffic-monitor": `${tableSummaryFields["/tool/traffic-monitor"]},traffic,trigger`,
