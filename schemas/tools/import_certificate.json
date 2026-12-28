@@ -83,8 +83,12 @@
       "type": "string",
       "minLength": 1
     },
+    "as_value": {
+      "description": "Return verified RouterOS import counters as JSON instead of a text summary.",
+      "type": "boolean"
+    },
     "pem": {
-      "description": "Inline PEM on supported versions. Do not combine with file_name.",
+      "description": "Inline PEM. For certificate and key pairs, trust defaults to off and key export is blocked by default. Do not combine with file_name.",
       "type": "string",
       "maxLength": 65536
     },

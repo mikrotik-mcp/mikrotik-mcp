@@ -1,4 +1,5 @@
-import { X509Certificate } from "node:crypto";
+import { auditArguments } from "../src/observability/event";
+import { generateKeyPairSync, X509Certificate } from "node:crypto";
 import { rootCertificates } from "node:tls";
 import { redactSecrets } from "../src/utils/redact-secrets";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
@@ -89,22 +90,40 @@ test.each(["default", "all", "untrusted", "fetch"])(
     }
   },
 );
-test("exports a public PEM only and checks the destination", async () => {
-  for (const value of ["1", "0", "certificates-exported: 1", "1"])
-    command.mockResolvedValueOnce(value);
+test("public PEM remains the default and refuses overwrite on the router", async () => {
+  for (const value of ["0", "sent", "1"]) command.mockResolvedValueOnce(value);
   expect(await run("export_certificate", { name: "site CA", file_name: "site" })).toContain(
     "site.crt",
   );
-  expect(command.mock.calls[2]?.[0]).toBe(
-    '/certificate export-certificate [find name="site CA"] type=pem file-name=site',
-  );
-  expect(command.mock.calls[3]?.[0]).toBe("/file print count-only where name=site.crt");
+  const script = command.mock.calls[1]![0];
+  expect(script).toContain('/certificate find where name="site CA" and fingerprint~');
+  expect(script).toContain("/file find where name=site.crt");
+  expect(script).toContain("/certificate export-certificate numbers=$cert type=pem file-name=site");
+  expect(script).not.toMatch(/export-passphrase|!private-key/);
+  expect(command.mock.calls[2]?.[0]).toBe("/file print count-only where name=site.crt");
+});
+
+test("PKCS#12 selects public-only certificates, checks the .p12 path and never retries", async () => {
+  const input = { name: "site", file_name: "site", type: "pkcs12" };
+  for (const status of ["blocked", "timeout", "sent"]) {
+    command.mockReset().mockResolvedValueOnce("0").mockResolvedValueOnce(status);
+    if (status === "sent") command.mockResolvedValueOnce("1");
+    const result = await run("export_certificate", input);
+    const script = command.mock.calls[1]![0];
+    expect(script).toContain("and !private-key]");
+    expect(script).toContain("/file find where name=site.p12");
+    expect(script).toContain("type=pkcs12 file-name=site");
+    expect(script).not.toContain("export-passphrase");
+    expect(result).toContain(status === "sent" ? "site.p12" : "Error:");
+    expect(command).toHaveBeenCalledTimes(status === "sent" ? 3 : 2);
+  }
+  await expect(run("export_certificate", { ...input, type: "der" })).rejects.toThrow();
 });
 test("refuses path traversal and existing files", async () => {
   await expect(run("export_certificate", { name: "site", file_name: "../x" })).rejects.toThrow();
-  command.mockResolvedValueOnce("1").mockResolvedValueOnce("1");
+  command.mockResolvedValueOnce("1");
   expect(await run("export_certificate", { name: "site", file_name: "site" })).toContain("Error:");
-  expect(command).toHaveBeenCalledTimes(2);
+  expect(command).toHaveBeenCalledTimes(1);
 });
 
 test.each([
@@ -283,6 +302,132 @@ test("old matching IDs cannot mask new trust mismatch", async () => {
   );
 });
 const pem = "-----BEGIN CERTIFICATE-----\nQUJD\n-----END CERTIFICATE-----";
+const passphrase = "fixture-only";
+const testKey = generateKeyPairSync("ec", { namedCurve: "prime256v1" })
+  .privateKey.export({
+    type: "pkcs8",
+    format: "pem",
+    cipher: "aes-256-cbc",
+    passphrase,
+  })
+  .toString()
+  .trim();
+const publicPem = rootCertificates[0]!.trim();
+const pair = [publicPem, testKey].join("\r\n\r\n");
+const stats = {
+  "certificates-imported": 1,
+  "private-keys-imported": 1,
+  "files-imported": 1,
+  "decryption-failures": 0,
+  "keys-with-no-certificate": 0,
+};
+
+test("pair order, key, passphrase and certificate-only boundaries are checked locally", async () => {
+  for (const text of [
+    [testKey, publicPem],
+    [publicPem, publicPem],
+    [pair, testKey],
+  ].map((x) => x.join("\n")))
+    await expect(run("import_certificate", { pem: text })).rejects.toThrow();
+  await expect(run("create_certificate", { name: "public", pem: pair })).rejects.toThrow();
+  expect(await run("import_certificate", { pem: pair, passphrase })).toContain("does not match");
+  expect(await run("import_certificate", { pem: pair, passphrase: "wrong" })).toContain(
+    "Nothing imported",
+  );
+  expect(command).not.toHaveBeenCalled();
+});
+
+test("paired import checks the key flag and fingerprint of the new ID and hides secrets", async () => {
+  const fingerprint = new X509Certificate(publicPem).fingerprint256
+    .replaceAll(":", "")
+    .toLowerCase();
+  const match = vi.spyOn(X509Certificate.prototype, "checkPrivateKey").mockReturnValue(true);
+  try {
+    for (const mismatch of [{ fingerprint: "unknown" }, { "private-key": false }, {}]) {
+      command
+        .mockReset()
+        .mockResolvedValueOnce(
+          "(evl /certificate/importas-value=true;no-key-export=true;pem=probe;trusted=false)",
+        )
+        .mockResolvedValueOnce("[]")
+        .mockResolvedValueOnce(JSON.stringify({ ...stats, extra: passphrase }))
+        .mockResolvedValueOnce(
+          JSON.stringify([
+            { ".id": "*F", trusted: false, "private-key": true, fingerprint, ...mismatch },
+          ]),
+        );
+      const input = { pem: pair, passphrase, as_value: true };
+      const response = await run("import_certificate", input);
+      if (Object.keys(mismatch).length) expect(response).toContain("could not verify");
+      else expect(publicRows(response)).toEqual(stats);
+      const cmd = command.mock.calls[2]![0];
+      expect(cmd).toContain("trusted=no no-key-export=yes as-value");
+      expect(cmd).toContain("BEGIN ENCRYPTED PRIVATE KEY");
+      for (const value of [
+        response,
+        command.mock.calls[0]![0],
+        redactSecrets(cmd),
+        JSON.stringify(auditArguments("import_certificate", input, false)),
+      ]) {
+        expect(value).not.toContain(testKey.split("\n")[1]!);
+        expect(value).not.toContain(passphrase);
+      }
+    }
+    const probe = "(evl /certificate/importno-key-export=true;pem=probe;trusted=false)";
+    command
+      .mockReset()
+      .mockResolvedValueOnce(probe)
+      .mockResolvedValueOnce(JSON.stringify([{ ".id": "*1", fingerprint }]));
+    expect(await run("import_certificate", { pem: pair, passphrase })).toContain(
+      "already installed",
+    );
+    expect(command).toHaveBeenCalledTimes(2);
+    command
+      .mockReset()
+      .mockResolvedValueOnce(probe)
+      .mockResolvedValueOnce("[]")
+      .mockResolvedValueOnce("certificates-imported: 1\nprivate-keys-imported: 0");
+    expect(await run("import_certificate", { pem: pair, passphrase })).toContain("incomplete");
+    expect(command).toHaveBeenCalledTimes(3);
+  } finally {
+    match.mockRestore();
+  }
+});
+
+test("as-value requires parser support and returns only valid counters", async () => {
+  const args = { file_name: "site.crt", as_value: true };
+  command.mockResolvedValueOnce("(evl /certificate/importfile-name=probe.crt)");
+  expect(await run("import_certificate", args)).toContain("Nothing imported");
+  expect(command).toHaveBeenCalledTimes(1);
+  for (const result of [
+    "{}",
+    JSON.stringify({ ...stats, "decryption-failures": 1 }),
+    JSON.stringify({ ...stats, "private-keys-imported": -1 }),
+  ]) {
+    command
+      .mockReset()
+      .mockResolvedValueOnce("(evl /certificate/importas-value=true;file-name=probe.crt)")
+      .mockResolvedValueOnce(result);
+    expect(await run("import_certificate", args)).toMatch(/unconfirmed|Failed/);
+    expect(command).toHaveBeenCalledTimes(2);
+  }
+});
+
+test("set pem is a silent no-op on CHR. Direct callers to supported tools without writing", async () => {
+  for (const [name, input] of [
+    ["describe_routeros_fields", { menu: "/certificate", operation: "set", field: "pem" }],
+    [
+      "edit_routeros_item",
+      { menu: "/certificate", id: "*1", confirm_target: "/certificate *1", properties: { pem } },
+    ],
+  ] as const) {
+    const result = await run(name, input);
+    expect(result).toContain("create_certificate");
+    expect(result).toContain("import_certificate");
+  }
+  expect(command).not.toHaveBeenCalled();
+});
+
 test("PEM capability checks use a placeholder and reject ambiguous input before import", async () => {
   const name = "import_certificate";
   for (const args of [{}, { file_name: "ca.crt", pem }])

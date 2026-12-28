@@ -77,6 +77,14 @@ Use `configure_routeros_settings` with `menu` and `confirm_menu` both set to
 Keep these inputs separate from `properties` and `unset`. The router acknowledges
 the write. The tool does not read the credentials back or contact PayPal.
 
+## Certificate import and public export
+
+RouterOS 7.26rc4 accepts `/certificate set pem` but left the original fingerprint and template unchanged in CHR tests. Use `create_certificate` to add one new public certificate, or `import_certificate` to import a certificate and its private key. See the [RouterOS certificate guide](https://manual.mikrotik.com/docs/authentication-authorization-accounting/certificates/).
+
+For an inline pair, provide one PEM certificate followed by its matching private key, preserving line breaks. Supply the passphrase separately on a trusted connection. Keep both out of comments and audit reasons. The tool checks the key locally. Inline pairs default to `trusted=false` and `no_key_export=true`. After import, the tool checks the new ID, fingerprint, presence of the key and requested trust. RouterOS does not expose a matching readback of the export restriction. For an existing certificate, import its key separately. If an import is unconfirmed, check `list_certificates` before retrying. RouterOS consumes uploaded files on import.
+
+Use `as_value=true` to get JSON import counters. The default response is text. For a public export, supply an unused filename stem. The default `type=pem` creates a `.crt` file. Use `type=pkcs12` only with a certificate that has no private key. RouterOS 7.26rc4 produced a public `.p12` archive without an integrity MAC. Verify the SHA-256 certificate fingerprint independently after download.
+
 ## Hardware self-encryption
 
 Use [MikroTik's self-encrypting drive guide](https://manual.mikrotik.com/docs/storage/self-encrypting-drives/) to check drive support. With `rose-storage` installed, run `list_disks` with `show_ids=true` and `detail=true`. Look for lowercase `o` on a directly attached SATA or NVMe drive. Uppercase `O` means encryption is already active. USB bridges, RAID members, active exports and swap disks are excluded.

@@ -100,7 +100,7 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/tool/traceroute":
     "address port size dscp do-not-fragment use-dns count max-hops protocol src-address timeout vrf interface",
   "/password": "old-password new-password confirm-new-password",
-  "/certificate/export-certificate": "numbers file-name",
+  "/certificate/export-certificate": "numbers file-name type",
   "/import": "file-name from-line verbose dry-run",
   "/system/reset-configuration":
     "keep-users keep-apps no-defaults caps-mode wps-sync-mode skip-backup force-v6-to-v7-configuration-upgrade shutdown run-after-reset",
@@ -240,7 +240,7 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/blink": "duration",
   "/certificate/scep-server/requests/grant": "numbers",
   "/certificate/sign": "number name ca ca-crl-host ca-on-smart-card",
-  "/certificate/import": "file-name name pem passphrase trusted trust-store no-key-export",
+  "/certificate/import": "file-name name pem passphrase trusted trust-store no-key-export as-value",
   "/certificate/enable-ssl-certificate":
     "dns-name directory-url eab-kid eab-hmac-key reset-private-key",
   "/certificate/add-acme": "name domain-names directory-url eab-kid eab-key-b64",

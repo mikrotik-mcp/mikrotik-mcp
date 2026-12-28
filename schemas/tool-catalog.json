@@ -49566,7 +49566,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Import a TLS certificate or private key using exactly one of file_name or pem. RouterOS deletes the input file after import. A certificate may be trusted by all services by default. Use trusted and trust_store to restrict trust. Set no_key_export to prevent export of an imported private key. Use a staged file for devices without inline PEM support.",
+      "description": "Import a TLS certificate, private key or matching pair using exactly one of file_name or pem. Inline pairs require the certificate first. Check validity and trust independently. Use a trusted connection and keep credentials out of audit reasons. RouterOS deletes the input file after import. A certificate may be trusted by all services by default. Use trusted and trust_store to restrict trust. Set no_key_export to prevent export of an imported private key. Use a staged file for devices without inline PEM support.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -49651,8 +49651,12 @@
             "type": "string",
             "minLength": 1
           },
+          "as_value": {
+            "description": "Return verified RouterOS import counters as JSON instead of a text summary.",
+            "type": "boolean"
+          },
           "pem": {
-            "description": "Inline PEM on supported versions. Do not combine with file_name.",
+            "description": "Inline PEM. For certificate and key pairs, trust defaults to off and key export is blocked by default. Do not combine with file_name.",
             "type": "string",
             "maxLength": 65536
           },
@@ -49675,7 +49679,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Export a named public certificate as a .crt file on the router (/certificate export-certificate type=pem). Never exports a private key. Use a new filename stem, then download_file to retrieve it.",
+      "description": "Export a public certificate on the router as PEM (.crt, default) or PKCS#12 (.p12, only for a certificate without a private key). No key or passphrase export. Use a new filename stem, then download_file to retrieve it. Verify the SHA-256 fingerprint independently, especially for PKCS#12 without an integrity MAC.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -49683,6 +49687,11 @@
           "name": {
             "type": "string",
             "minLength": 1
+          },
+          "type": {
+            "description": "Default pem. Use pkcs12 only for a public certificate without an associated key.",
+            "type": "string",
+            "enum": ["pem", "pkcs12"]
           },
           "file_name": {
             "type": "string",

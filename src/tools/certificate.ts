@@ -1,7 +1,7 @@
 /** Certificates — `/certificate`. */
 import { directoryUrl, eabId, eabKey } from "./cert-steward";
 import { readParseAnswer } from "../core/syntax-check";
-import { X509Certificate } from "node:crypto";
+import { createPrivateKey, X509Certificate } from "node:crypto";
 import { rowId } from "./_row-operation";
 import { projectedRecords, projectedRows } from "./_projected-rows";
 import type { ToolContext } from "../core/context";
@@ -143,6 +143,29 @@ async function installedCertificates(ctx: ToolContext, where?: Cmd) {
   return rows.length ? JSON.stringify(rows) : "No certificates found matching the criteria.";
 }
 
+const splitPem = (text: string) => text.split(/\r?\n(?=-----BEGIN )/).map((block) => block.trim());
+function validPemBlock(v: string) {
+  const lines = v.split(/\r?\n/);
+  const label = /^-----BEGIN (CERTIFICATE|(?:ENCRYPTED |RSA |EC )?PRIVATE KEY)-----$/.exec(
+    lines[0]!,
+  )?.[1];
+  return (
+    !!label &&
+    lines.length > 2 &&
+    lines.at(-1) === `-----END ${label}-----` &&
+    lines.slice(1, -1).every((line) => /^[A-Za-z0-9+/]+={0,2}$/.test(line))
+  );
+}
+
+const importCounter = z.number().int().nonnegative();
+const importCounters = z.object({
+  "certificates-imported": importCounter,
+  "private-keys-imported": importCounter,
+  "files-imported": importCounter,
+  "decryption-failures": importCounter,
+  "keys-with-no-certificate": importCounter,
+});
+
 const certificateImportInput = {
   trusted: z.boolean().optional().describe("Set trust on import and verify new certificate IDs."),
   trust_store: trustStore,
@@ -156,24 +179,28 @@ const certificateImportInput = {
     .min(1)
     .optional()
     .describe("Certificate or key file on the router. Consumed on import."),
+  as_value: z
+    .boolean()
+    .optional()
+    .describe("Return verified RouterOS import counters as JSON instead of a text summary."),
   pem: z
     .string()
     .trim()
     .max(65536)
-    .refine((v) => {
-      const lines = v.split(/\r?\n/);
-      const label = /^-----BEGIN (CERTIFICATE|(?:ENCRYPTED |RSA |EC )?PRIVATE KEY)-----$/.exec(
-        lines[0]!,
-      )?.[1];
+    .refine((text) => {
+      const blocks = splitPem(text);
       return (
-        !!label &&
-        lines.length > 2 &&
-        lines.at(-1) === `-----END ${label}-----` &&
-        lines.slice(1, -1).every((line) => /^[A-Za-z0-9+/]+={0,2}$/.test(line))
+        blocks.every(validPemBlock) &&
+        (blocks.length === 1 ||
+          (blocks.length === 2 &&
+            blocks[0]!.startsWith("-----BEGIN CERTIFICATE-----") &&
+            blocks[1]!.endsWith("PRIVATE KEY-----")))
       );
-    }, "Expected a single PEM certificate or key block.")
+    }, "Expected a certificate, a key or a certificate followed by its matching private key.")
     .optional()
-    .describe("Inline PEM on supported versions. Do not combine with file_name."),
+    .describe(
+      "Inline PEM. For certificate and key pairs, trust defaults to off and key export is blocked by default. Do not combine with file_name.",
+    ),
   passphrase: z.string().optional().describe("Passphrase protecting the imported key, if any"),
   name: z.string().optional().describe("Name to assign to the imported certificate"),
 };
@@ -181,22 +208,37 @@ const importSchema = z.object(certificateImportInput);
 export async function importCertificate(a: z.infer<typeof importSchema>, ctx: ToolContext) {
   if ((a.file_name === undefined) === (a.pem === undefined))
     return "Error: Specify exactly one of file_name and pem.";
+  const [certificate, key] = a.pem ? splitPem(a.pem) : [];
+  let fingerprint: string | undefined;
+  if (certificate && key) {
+    try {
+      const cert = new X509Certificate(certificate);
+      if (!cert.checkPrivateKey(createPrivateKey({ key, passphrase: a.passphrase ?? "" })))
+        return "Error: Private key does not match the certificate. Nothing imported.";
+      fingerprint = cert.fingerprint256.replaceAll(":", "").toLowerCase();
+    } catch {
+      return "Error: Check the certificate, private key and passphrase. Nothing imported.";
+    }
+    a = { ...a, trusted: a.trusted ?? false, no_key_export: a.no_key_export ?? true };
+  }
   const store = storeList(a.trust_store);
   const build = (probe: boolean) => {
     const cmd = new Cmd("/certificate import");
     if (a.pem !== undefined) cmd.set("pem", probe ? "probe" : a.pem);
     else cmd.set("file-name", probe ? "probe.crt" : a.file_name!);
     if (!probe) cmd.set("passphrase", a.passphrase ?? "").opt("name", a.name);
-    return cmd
+    cmd
       .bool("trusted", a.trusted)
       .opt("trust-store", store)
       .bool("no-key-export", a.no_key_export)
-      .build();
+      .raw(a.as_value ? "as-value" : undefined);
+    return a.as_value && !probe ? cmd.jsonResult(true) : cmd.build();
   };
   if (
     a.trusted !== undefined ||
     store !== undefined ||
     a.no_key_export !== undefined ||
+    a.as_value ||
     a.pem !== undefined
   ) {
     const unsupported =
@@ -210,6 +252,7 @@ export async function importCertificate(a: z.infer<typeof importSchema>, ctx: To
       if (
         readParseAnswer(parsed, probe) ||
         !parsed.includes("/certificate/import") ||
+        (a.as_value && !parsed.includes("as-value=true")) ||
         (a.trusted !== undefined && !parsed.includes(`trusted=${String(a.trusted)}`)) ||
         (store !== undefined && !parsed.includes("trust-store=")) ||
         (a.no_key_export !== undefined &&
@@ -224,7 +267,13 @@ export async function importCertificate(a: z.infer<typeof importSchema>, ctx: To
   const inventory = () =>
     projectedRows(
       new Cmd("/certificate print"),
-      [".id", "name", "trusted", ...(store === undefined ? [] : ["trust-store"])],
+      [
+        ".id",
+        "name",
+        "trusted",
+        ...(store === undefined ? [] : ["trust-store"]),
+        ...(fingerprint ? ["fingerprint", "private-key"] : []),
+      ],
       ctx,
     );
   let before: Set<string> | undefined;
@@ -232,6 +281,8 @@ export async function importCertificate(a: z.infer<typeof importSchema>, ctx: To
     const rows = await inventory();
     if (!rows || rows.some((row) => !row[".id"]))
       return "Error: Cannot read stable certificate IDs. Nothing imported.";
+    if (fingerprint && rows.some((row) => row.fingerprint?.toLowerCase() === fingerprint))
+      return "Error: Certificate already installed. Use a separate key import if needed.";
     before = new Set(rows.map((row) => row[".id"]!));
   }
   const cmd = build(false);
@@ -241,32 +292,50 @@ export async function importCertificate(a: z.infer<typeof importSchema>, ctx: To
   } catch {
     return "Failed to confirm import. Check the certificate store before retrying.";
   }
-  const counts = result.match(/^\s*certificates-imported:\s*(\d+)\s*$/m);
-  if (
-    looksLikeError(result) ||
-    /^\s*(?:decryption-failures|keys-with-no-certificate):\s*[1-9]/m.test(result)
-  )
+  let counters: z.infer<typeof importCounters> | undefined;
+  if (a.as_value) {
+    try {
+      counters = importCounters.parse(JSON.parse(result));
+    } catch {
+      return "Error: Import unconfirmed. Verify the store before retrying.";
+    }
+  }
+  const count = (field: keyof z.infer<typeof importCounters>) => {
+    if (counters) return counters[field];
+    const value = result.match(new RegExp(`^\\s*${field}:\\s*(\\d+)\\s*$`, "m"))?.[1];
+    return value === undefined ? undefined : Number(value);
+  };
+  const certs = count("certificates-imported");
+  const keys = count("private-keys-imported") ?? 0;
+  if (looksLikeError(result) || count("decryption-failures") || count("keys-with-no-certificate"))
     return "Failed to import certificate. Check the file, passphrase and certificate store.";
-  if (!counts && !/^\s*private-keys-imported:\s*[1-9]/m.test(result))
+  if (certs === undefined && !keys)
     return "Error: Import unconfirmed. Verify the store before retrying.";
-  if (counts?.[1] === "0" && !/^\s*private-keys-imported:\s*[1-9]/m.test(result))
-    return "Error: RouterOS did not import any certificates or keys.";
+  if (!certs && !keys) return "Error: RouterOS did not import any certificates or keys.";
+  if (fingerprint && (certs !== 1 || keys !== 1))
+    return "Error: Certificate and key import incomplete. Inspect the store before retrying.";
   if (!before)
-    return `Certificate import completed.${counts ? ` Certificates imported: ${counts[1]}.` : ""}`;
+    return counters
+      ? JSON.stringify(counters)
+      : `Certificate import completed.${certs !== undefined ? ` Certificates imported: ${certs}.` : ""}`;
   const added = (await inventory())?.filter((row) => !before.has(row[".id"]!));
   if (
     !added?.length ||
-    added.length !== Number(counts?.[1]) ||
+    added.length !== certs ||
     added.some(
       (row) =>
         !/^\*[a-f0-9]+$/i.test(row[".id"] ?? "") ||
+        (fingerprint &&
+          (row.fingerprint?.toLowerCase() !== fingerprint || row["private-key"] !== "true")) ||
         (a.trusted !== undefined && row.trusted !== String(a.trusted)) ||
         (store !== undefined &&
           row["trust-store"]?.split(",").sort().join(",") !== store.split(",").sort().join(",")),
     )
   )
-    return "Error: Import ran but could not verify the requested trust on all new certificate IDs. Inspect list_certificates before retrying.";
+    return "Error: Import ran but could not verify the requested trust or identity on all new certificate IDs. Inspect list_certificates before retrying.";
+  if (counters) return JSON.stringify(counters);
   const verified = [
+    ...(fingerprint ? ["matching certificate and key"] : []),
     a.trusted !== undefined && (a.trusted ? "trusted=yes" : "trusted=no"),
     store && `trust-store=${store}`,
   ]
@@ -466,7 +535,7 @@ export const certificateTools: ToolModule = [
       pem: certificateImportInput.pem
         .unwrap()
         .refine(
-          (v) => v.startsWith("-----BEGIN CERTIFICATE-----"),
+          (v) => v.startsWith("-----BEGIN CERTIFICATE-----") && splitPem(v).length === 1,
           "Use import_certificate for keys.",
         )
         .optional()
@@ -771,7 +840,7 @@ export const certificateTools: ToolModule = [
     title: "Import Certificate from a File or PEM",
     annotations: WRITE,
     description:
-      "Import a TLS certificate or private key using exactly one of file_name or pem. RouterOS deletes the input file after import. A certificate may be trusted by all services by default. Use trusted and trust_store to restrict trust. Set no_key_export to prevent export of an imported private key. Use a staged file for devices without inline PEM support.",
+      "Import a TLS certificate, private key or matching pair using exactly one of file_name or pem. Inline pairs require the certificate first. Check validity and trust independently. Use a trusted connection and keep credentials out of audit reasons. RouterOS deletes the input file after import. A certificate may be trusted by all services by default. Use trusted and trust_store to restrict trust. Set no_key_export to prevent export of an imported private key. Use a staged file for devices without inline PEM support.",
     inputSchema: certificateImportInput,
     handler: importCertificate,
   }),
@@ -780,34 +849,48 @@ export const certificateTools: ToolModule = [
     title: "Export a Public Certificate",
     annotations: WRITE,
     description:
-      "Export a named public certificate as a .crt file on the router (/certificate export-certificate type=pem). Never exports a private key. Use a new filename stem, then download_file to retrieve it.",
+      "Export a public certificate on the router as PEM (.crt, default) or PKCS#12 (.p12, only for a certificate without a private key). No key or passphrase export. Use a new filename stem, then download_file to retrieve it. Verify the SHA-256 fingerprint independently, especially for PKCS#12 without an integrity MAC.",
     inputSchema: {
       name: z.string().trim().min(1),
+      type: z
+        .enum(["pem", "pkcs12"])
+        .optional()
+        .describe(
+          "Default pem. Use pkcs12 only for a public certificate without an associated key.",
+        ),
       file_name: z
         .string()
         .regex(/^[A-Za-z0-9_-]{1,80}$/)
         .describe("New filename without extension or directory"),
     },
     async handler(a, ctx) {
-      const find = new Cmd("find").set("name", a.name).build();
-      const count = new Cmd("/certificate print count-only where").set("name", a.name).build();
-      if ((await executeMikrotikCommand(count, ctx)).trim() !== "1")
-        return "Error: Certificate missing or ambiguous.";
-      const file = `${a.file_name}.crt`;
+      const type = a.type ?? "pem";
+      const file = a.file_name + (type === "pkcs12" ? ".p12" : ".crt");
       const check = new Cmd("/file print count-only where").set("name", file).build();
       if ((await executeMikrotikCommand(check, ctx)).trim() !== "0")
         return "Error: File already exists or could not be checked.";
-      const cmd = new Cmd("/certificate export-certificate")
-        .raw(`[${find}]`)
-        .set("type", "pem")
-        .set("file-name", a.file_name);
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
-      if (looksLikeError(result)) return "Error: RouterOS rejected certificate export.";
+      // RouterOS can include a private key in PKCS#12. Only select a public-only row.
+      const source = new Cmd("/certificate find where")
+        .raw(`name=${quoted(a.name)}`)
+        .raw(`and fingerprint~${quoted("^[a-fA-F0-9]+$")}`)
+        .raw(type === "pkcs12" ? "and !private-key" : undefined);
+      const cmd = new Cmd(":do {")
+        .raw(`:local cert [${source.build()}]; :if (([:len $cert]=1) and ([:len [/file find where`)
+        .set("name", file)
+        .raw("]]=0)) do={ /certificate export-certificate numbers=$cert")
+        .set("type", type)
+        .set("file-name", a.file_name)
+        .raw('; :put "sent" } else={ :put "blocked" } }');
+      const status = (await executeMikrotikCommand(cmd.build(), ctx).catch(() => "")).trim();
+      if (status === "blocked")
+        return "Error: Check the certificate name, issued certificate, unused filename and PKCS#12 key restriction.";
+      if (status !== "sent") return "Error: Export unconfirmed. Check list_files before retrying.";
       // CHR can acknowledge export before the file appears. Never repeat the write.
       for (const delay of [0, 250, 500, 1000, 2000]) {
         if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
         const count = (await executeMikrotikCommand(check, ctx)).trim();
-        if (count === "1") return `Public certificate exported to ${file}`;
+        if (count === "1")
+          return `Public certificate exported to ${file}${type === "pkcs12" ? ". The archive may lack an integrity MAC. Verify the certificate fingerprint independently." : ""}`;
         if (count !== "0") break;
       }
       return "Error: Export not yet confirmed. Check list_files before retrying.";

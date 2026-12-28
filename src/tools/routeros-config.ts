@@ -103,6 +103,8 @@ function menuOf(map: FieldMap) {
   return z.enum(Object.keys(map) as [string, ...string[]]);
 }
 const stableId = z.string().regex(/^\*[0-9A-Fa-f]+$/);
+const certificatePemHelp =
+  "Error: RouterOS 7.26rc4 accepts /certificate set pem without replacing the certificate. Use create_certificate for a new public certificate or import_certificate for a certificate and key.";
 const properties = z
   .record(
     z.string().regex(/^(?:[a-z0-9][a-z0-9.-]*|rates-a\/g)$/),
@@ -2390,6 +2392,8 @@ export const routerConfigTools: ToolModule = [
       const allowed = Object.values(editableCredentials[menu] ?? {});
       if ((rotating && unset) || supplied.some((key) => !allowed.includes(key)))
         return "Error: Supply credentials for the selected menu separately from unset.";
+      if (menu === "/certificate" && properties && Object.hasOwn(properties, "pem"))
+        return certificatePemHelp;
       const spec = rowEditFields[menu]!;
       if (args.confirm_files && menu !== "/tool/netinstall")
         return "Error: confirm_files is for Netinstall rules only.";
@@ -3766,6 +3770,8 @@ export const routerConfigTools: ToolModule = [
       const member =
         a.menu === "/zerotier/controller/member" &&
         (a.operation === "edit" || a.operation === "set");
+      if (a.menu === "/certificate" && a.operation === "set" && a.field === "pem")
+        return certificatePemHelp;
       const alternatives = alternateEditors(a.menu, a.operation);
       const [alternate, ...additional] = alternatives;
       const selected = a.field
