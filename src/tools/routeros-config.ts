@@ -14,6 +14,7 @@ import {
   globalSetFields,
 } from "../core/routeros-config-fields";
 import { dedicatedOperations } from "../core/routeros-menus";
+import { snoopingVlans } from "./bridge";
 import { verifyTunnelDscp } from "./ipv6-tunnels";
 import { eventScriptError, inspectArguments } from "./_checked-write";
 import { TunnelDscp } from "./_interface-options";
@@ -21,6 +22,7 @@ import ipaddr from "ipaddr.js";
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
 import {
+  vlanId,
   routeDistance,
   routerDateTime,
   eventScriptName,
@@ -118,6 +120,31 @@ const routeFields = z
   })
   .partial();
 const fieldChecks: Readonly<Record<string, z.ZodType>> = {
+  "/interface/bridge": z
+    .object({
+      pvid: numericField(vlanId()),
+      "max-hops": integer(1, 255),
+      "dhcp-snooping-vlan-ids": snoopingVlans,
+    })
+    .partial(),
+  "/interface/bonding": z
+    .object({
+      "lacp-user-key": integer(0, 1023),
+      "mlag-id": integer(0, 65535),
+      esi: z.string().regex(/^(?:[0-9a-fA-F]{2}:){9}[0-9a-fA-F]{2}$/),
+    })
+    .partial(),
+  "/interface/vlan": z.object({ "vlan-id": numericField(vlanId()) }).partial(),
+  "/interface/vxlan": z
+    .object({
+      vni: integer(1, 16777215),
+      "bridge-pvid": numericField(vlanId()),
+      port: numericField(portNumber()),
+    })
+    .partial(),
+  "/ip/dns": z
+    .object({ "max-udp-packet-size": integer(512, 65535), "cache-size": integer(64, 4294967295) })
+    .partial(),
   "/ip/route": routeFields,
   "/ipv6/route": routeFields,
   "/routing/bfd/configuration": z.object({ multiplier: integer(1, 255) }).partial(),
@@ -351,6 +378,24 @@ const settingsInput = {
 const stableId = z.string().regex(/^\*[0-9A-Fa-f]+$/);
 // Do not reset learned entries, protocol-generated records or the main routing table.
 const resetHasDynamic = new Set([
+  "/interface/bridge",
+  "/interface/bridge/host",
+  "/interface/bridge/port",
+  "/interface/bridge/vlan",
+  "/interface/l2tp-server",
+  "/interface/mesh/port",
+  "/interface/ovpn-server",
+  "/interface/pppoe-server",
+  "/interface/pptp-server",
+  "/interface/sstp-server",
+  "/interface/vpls",
+  "/interface/vxlan/vteps",
+  "/ip/arp",
+  "/ip/dhcp-server/lease",
+  "/ip/dhcp-server/network",
+  "/ip/dns/static",
+  "/ipv6/dhcp-server/binding",
+  "/ipv6/neighbor",
   "/interface/bridge/mdb",
   "/interface/bridge/msti",
   "/interface/bridge/port/mst-override",
@@ -368,6 +413,21 @@ const resetHasDynamic = new Set([
   "/routing/igmp-proxy/mfc",
   "/routing/ospf/area",
   "/routing/table",
+]);
+const resetInterfaces = new Set([
+  "/interface/bridge",
+  "/interface/vlan",
+  "/interface/macvlan",
+  "/interface/vxlan",
+  "/interface/bonding",
+  "/interface/mesh",
+  "/interface/veth",
+  "/interface/vpls",
+  "/interface/pppoe-server",
+  "/interface/l2tp-server",
+  "/interface/ovpn-server",
+  "/interface/pptp-server",
+  "/interface/sstp-server",
 ]);
 const resetInput = {
   menu: menuOf(resetFields),
@@ -394,8 +454,10 @@ async function exists(
   id: string,
   ctx: ToolContext,
   guard?: "and static=yes" | "and !dynamic",
+  expectedName?: string,
 ) {
   const count = new Cmd(`${path} print count-only where`).set(".id", id).raw(guard);
+  if (expectedName !== undefined) count.raw("and").set("name", expectedName);
   return (await executeMikrotikCommand(count.build(), ctx)).trim() === "1";
 }
 
@@ -656,7 +718,7 @@ export const routerConfigTools: ToolModule = [
     title: "Reset one RouterOS row or settings menu to defaults",
     annotations: DANGEROUS,
     description:
-      "RouterOS reset can restore omitted properties to defaults, including names and enabled state. IPv6 pools require a name and may retain their prefix source. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
+      "RouterOS reset can restore omitted properties to defaults, including names and enabled state. IPv6 pools require a name and may retain their prefix source. It can disrupt connectivity. For one property use unset instead. Supply menu alone to list fields. Read the existing settings, then preview with properties ({} for no overrides) and a stable id for a static row. For routes, verify the destination and management path. For interfaces, omit name or keep the current name. Reset can remove VLAN filtering or port isolation. Repeat the preview with confirm_target only after operator review. This does not reset counters or factory settings.",
     inputSchema: resetInput,
     async handler(input, ctx) {
       const { menu, id, properties, confirm_target } = z.object(resetInput).parse(input);
@@ -681,6 +743,12 @@ export const routerConfigTools: ToolModule = [
         return "Error: Specify replacement ranges for the pool.";
       if (menu === "/ipv6/pool" && !String(properties.name ?? "").trim())
         return "Error: Specify a name for the IPv6 pool reset.";
+      if (
+        menu === "/interface/bridge" &&
+        properties["last-member-interval"] !== undefined &&
+        properties["last-member-query-interval"] !== undefined
+      )
+        return "Error: Use last-member-query-interval without its deprecated alias.";
       const args = await inspectArguments(`${menu}/reset`, ctx, true);
       if (!args?.size || args.has("numbers") !== row || keys.some((k) => !args.has(k)))
         return "Error: Cannot verify reset and its arguments on this router.";
@@ -693,13 +761,34 @@ export const routerConfigTools: ToolModule = [
           : resetHasDynamic.has(menu)
             ? "and !dynamic"
             : undefined;
+      // CHR accepts the current interface name on reset but rejects a simultaneous rename.
+      const currentName =
+        resetInterfaces.has(menu) && properties.name !== undefined
+          ? String(properties.name)
+          : undefined;
       const snapshot = async () => {
-        if (id && !(await exists(path, id, ctx, guard))) return;
+        if (id && !(await exists(path, id, ctx, guard, currentName))) return;
         const raw = await executeMikrotikCommand(read, ctx);
-        if (raw.trim() && !looksLikeError(raw)) return raw;
+        if (looksLikeError(raw)) return;
+        // Ignore only runtime counters. Configuration values still invalidate the preview.
+        if (menu === "/ip/dns" || menu === "/mpls/settings") {
+          const counter =
+            menu === "/ip/dns" ? /^\s*cache-used:/ : /^\s*mpls-fast-path-(?:bytes|packets):/;
+          return (
+            raw
+              .split(/\r?\n/)
+              .filter((line) => !counter.test(line))
+              .join("\n")
+              .trim() || undefined
+          );
+        }
+        if (raw.trim()) return raw;
       };
       const before = await snapshot();
-      if (!before) return "Error: Cannot verify one readable, static reset target.";
+      if (!before)
+        return currentName === undefined
+          ? "Error: Cannot verify one readable, static reset target."
+          : "Error: Check the static interface ID and current name. Rename the interface separately.";
       const command = cmd.build();
       const approval = createHash("sha256")
         .update(JSON.stringify([ctx.device, command, before]))

@@ -35,7 +35,7 @@ const PortEdge = z.enum(["auto", "no", "yes", "no-discover", "yes-discover"]);
 const PortPointToPoint = z.enum(["auto", "yes", "no"]);
 const MulticastRouter = z.enum(["disabled", "permanent", "temporary-query"]);
 
-const snoopingVlans = z
+export const snoopingVlans = z
   .string()
   .regex(/^\d{1,4}(?:-\d{1,4})?(?:,\d{1,4}(?:-\d{1,4})?)*$/)
   .refine(

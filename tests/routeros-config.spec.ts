@@ -1141,3 +1141,69 @@ test.each([
     expect(command).toHaveBeenCalledTimes(3);
   },
 );
+
+test.each([
+  ["/interface/bridge", { "dhcp-snooping-vlan-ids": "22-20" }],
+  ["/interface/bridge", { "last-member-interval": "1s", "last-member-query-interval": "2s" }],
+  ["/interface/bridge", { pvid: 4095 }],
+  ["/interface/vlan", { "vlan-id": 0 }],
+  ["/interface/vxlan", { vni: 16777216 }],
+  ["/interface/bonding", { "lacp-user-key": 1024 }],
+  ["/ip/dns", { "max-udp-packet-size": 511 }],
+] as const)("reset validates %s before inspecting live properties", async (menu, properties) => {
+  const args = resetSettingsFields[menu] ? { menu } : { menu, id: "*2" };
+  expect(await run(resetTool, { ...args, properties })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+});
+test("reset checks the interface's current name but permits independent list renames", async () => {
+  const listing = "self reset cmd\nchild numbers arg\nchild name arg";
+  const props = { id: "*A", properties: { name: "new name" } };
+  for (const menu of [
+    "/interface/bridge",
+    "/interface/vlan",
+    "/interface/macvlan",
+    "/interface/vxlan",
+  ]) {
+    command.mockResolvedValueOnce(listing).mockResolvedValueOnce("0");
+    expect(await run(resetTool, { ...props, menu })).toContain("Rename the interface separately");
+    expect(command.mock.calls.at(-1)?.[0]).toContain('and name="new name"');
+  }
+  command
+    .mockResolvedValueOnce(listing)
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*A name=old");
+  expect(await run(resetTool, { ...props, menu: "/interface/list" })).toContain("confirm_target");
+  expect(command.mock.calls.at(-2)?.[0]).not.toContain("and name=");
+});
+test("reset skips writes for unsupported version-specific bridge fields", async () => {
+  command.mockResolvedValueOnce("self reset cmd\nchild numbers arg\nchild dhcp-snooping arg");
+  expect(
+    await run(resetTool, {
+      menu: "/interface/bridge",
+      id: "*A",
+      properties: { "dhcp-snooping-vlan-ids": "40-44" },
+    }),
+  ).toContain("Cannot verify reset");
+  expect(command).toHaveBeenCalledOnce();
+});
+test.each([
+  ["/ip/dns", "cache-size: 2048KiB", "cache-used: 34KiB", "cache-used: 42KiB"],
+  [
+    "/mpls/settings",
+    "propagate-ttl: yes",
+    "mpls-fast-path-packets: 42",
+    "mpls-fast-path-packets: 50",
+  ],
+])("changing runtime counters alone does not invalidate a %s reset", async (menu, config, a, b) => {
+  const listing = `self reset cmd\nchild ${config.split(":")[0]} arg`;
+  const read = (state: string) =>
+    command.mockResolvedValueOnce(listing).mockResolvedValueOnce(state);
+  const input = { menu, properties: {} };
+  read(`${config}\r\n  ${a}`);
+  const plan = JSON.parse((await run(resetTool, input)) as string);
+  const confirmed = { ...input, confirm_target: plan.confirm_target };
+  read(`${config}changed\r\n  ${b}`);
+  expect(await run(resetTool, confirmed)).toContain("Preview again");
+  read(`${config}\r\n  ${b}`).mockResolvedValueOnce("").mockResolvedValueOnce(config);
+  expect(await run(resetTool, confirmed)).toContain("Reset accepted");
+});

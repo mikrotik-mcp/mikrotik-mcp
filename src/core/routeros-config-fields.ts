@@ -1344,6 +1344,18 @@ export const rowSetFields: FieldMap = {
 
 // Reset also changes omitted properties. Only include reviewed menus with no secret or executable fields.
 export const resetSettingsFields: FieldMap = {
+  "/interface/detect-internet": {
+    values:
+      "detect-interface-list internet-interface-list lan-interface-list request-interval wan-interface-list",
+  },
+  "/interface/lte/settings": globalSetFields["/interface/lte/settings"]!,
+  "/ip/cloud/advanced": { switches: "use-local-address" },
+  "/ip/dns": {
+    values:
+      "address-list-extra-time cache-max-ttl cache-size doh-max-concurrent-queries doh-max-server-connections doh-timeout max-concurrent-queries max-concurrent-tcp-sessions max-udp-packet-size mdns-repeat-ifaces query-server-timeout query-total-timeout servers use-doh-server vrf",
+    switches: "allow-remote-requests verify-doh-cert",
+  },
+  "/ip/media/settings": { values: "thumbnails" },
   "/mpls/settings": { values: "dynamic-label-range", switches: "allow-fast-path propagate-ttl" },
   "/routing/igmp-proxy": {
     values: "last-member-query-interval query-interval query-response-interval robustness",
@@ -1361,6 +1373,76 @@ export const resetSettingsFields: FieldMap = {
 };
 export const resetFields: FieldMap = {
   ...resetSettingsFields,
+  "/interface/bonding": {
+    values:
+      "arp arp-interval arp-ip-targets arp-timeout comment down-delay esi forced-mac-address lacp-mode lacp-rate lacp-system-id lacp-system-priority lacp-user-key link-monitoring mii-interval min-links mlag-id mode mtu name primary slaves transmit-hash-policy up-delay",
+    switches: "disabled lacp-strict",
+  },
+  "/interface/bridge/host": rowSetFields["/interface/bridge/host"]!,
+  "/interface/bridge/port": rowSetFields["/interface/bridge/port"]!,
+  "/interface/bridge": {
+    values:
+      "admin-mac ageing-time arp arp-timeout comment dhcp-agent-circuit-id dhcp-agent-remote-id dhcp-snooping-option82-policy dhcp-snooping-vlan-ids dhcpv6-agent-circuit-id dhcpv6-agent-remote-id ether-type forward-delay frame-types igmp-version last-member-interval last-member-query-count last-member-query-interval max-hops max-learned-entries max-message-age membership-interval mlag-heartbeat mlag-init-delay mlag-peer-port mlag-priority mld-version mtu multicast-router name port-cost-mode priority protocol-mode pvid querier-interval query-interval query-response-interval region-name region-revision startup-query-count startup-query-interval transmit-hold-count",
+    switches:
+      "arp-inspection auto-mac dhcp-snooping dhcpv6-snooping disabled fast-forward forward-reserved-addresses igmp-snooping ingress-filtering ip-source-guard mlag-lacp-fallback multicast-querier mvrp querier-uses-bridge-address ra-guard vlan-filtering",
+  },
+  "/interface/bridge/vlan": rowSetFields["/interface/bridge/vlan"]!,
+  "/interface/l2tp-server": rowSetFields["/interface/l2tp-server"]!,
+  "/interface/macvlan": {
+    values:
+      "arp arp-timeout comment interface loop-protect loop-protect-disable-time loop-protect-send-interval mac-address mode mtu name",
+    switches: "arp-accept disabled",
+  },
+  "/interface/mesh/port": rowSetFields["/interface/mesh/port"]!,
+  "/interface/mesh": rowSetFields["/interface/mesh"]!,
+  "/interface/ovpn-server": rowSetFields["/interface/ovpn-server"]!,
+  "/interface/pppoe-server": rowSetFields["/interface/pppoe-server"]!,
+  "/interface/pptp-server": rowSetFields["/interface/pptp-server"]!,
+  "/interface/sstp-server": rowSetFields["/interface/sstp-server"]!,
+  "/interface/veth": rowSetFields["/interface/veth"]!,
+  "/interface/vlan": {
+    values:
+      "arp arp-timeout comment forced-mac-address interface loop-protect loop-protect-disable-time loop-protect-send-interval mtu name vlan-id",
+    switches: "arp-accept disabled mvrp use-service-tag",
+  },
+  "/interface/vpls": rowSetFields["/interface/vpls"]!,
+  "/interface/vxlan": {
+    values:
+      "arp arp-timeout bridge bridge-pvid comment dont-fragment group interface local-address loop-protect loop-protect-disable-time loop-protect-send-interval mac-address max-fdb-size mtu name port rem-csum ttl vni vtep-vrf vteps-ip-version",
+    switches: "allow-fast-path arp-accept checksum disabled hw learning",
+  },
+  "/interface/vxlan/vteps": rowSetFields["/interface/vxlan/vteps"]!,
+  "/ip/arp": rowSetFields["/ip/arp"]!,
+  "/ip/dhcp-relay": {
+    values:
+      "delay-threshold dhcp-server dhcp-server-vrf interface local-address name relay-info-remote-id",
+    switches: "add-relay-info disabled local-address-as-src-ip",
+  },
+  "/ip/dhcp-server/lease": {
+    values:
+      "address address-lists agent-circuit-id agent-remote-id client-id comment dhcp-option dhcp-option-set insert-queue-before lease-time mac-address parent-queue queue-type rate-limit routes server",
+    switches: "allow-dual-stack-queue always-broadcast block-access disabled use-src-mac",
+  },
+  "/ip/dhcp-server/matcher": rowSetFields["/ip/dhcp-server/matcher"]!,
+  "/ip/dhcp-server/network": rowSetFields["/ip/dhcp-server/network"]!,
+  "/ip/dns/forwarders": rowSetFields["/ip/dns/forwarders"]!,
+  "/ip/dns/static": {
+    values:
+      "address address-list cname comment forward-to mx-exchange mx-preference name ns regexp srv-port srv-priority srv-target srv-weight text ttl type",
+    switches: "disabled match-subdomain",
+  },
+  "/ip/packing": rowSetFields["/ip/packing"]!,
+  "/ipv6/dhcp-relay": rowSetFields["/ipv6/dhcp-relay"]!,
+  "/ipv6/dhcp-server/binding": rowSetFields["/ipv6/dhcp-server/binding"]!,
+  "/ipv6/neighbor": rowSetFields["/ipv6/neighbor"]!,
+  "/interface/ethernet/switch/port": {
+    values: "default-vlan-id egress-rate ingress-rate vlan-header vlan-mode",
+  },
+  "/interface/ethernet/switch/port-isolation": { values: "forwarding-override" },
+  "/interface/ethernet/switch/vlan": {
+    values: "comment ports switch vlan-id",
+    switches: "disabled independent-learning",
+  },
   "/ip/address": {
     values: "address broadcast comment interface netmask network",
     switches: "disabled",
