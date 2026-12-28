@@ -8,11 +8,17 @@
       "type": "string",
       "pattern": "^\\*[0-9a-fA-F]+$"
     },
+    "identity": {
+      "description": "Public ZeroTier identity only. Do not include the private component.",
+      "type": "string",
+      "pattern": "^[a-fA-F0-9]{10}:0:[a-fA-F0-9]+$"
+    },
     "instance": {
       "type": "string",
       "minLength": 1
     },
     "addresses": {
+      "description": "IP/port pairs separated by commas, e.g. 192.0.2.1/9993,2001:db8::1/9993.",
       "type": "string",
       "minLength": 1
     },
@@ -21,10 +27,6 @@
     },
     "comment": {
       "type": "string"
-    },
-    "identity": {
-      "type": "string",
-      "pattern": "^[a-fA-F0-9]{10}:0:[a-fA-F0-9]+$"
     },
     "action": {
       "type": "string",

@@ -1217,10 +1217,48 @@ test.each([
   ],
   ["/system/script/environment/set", "apply_routeros_row_operation", "numbers value"],
   ["/certificate/crl/set", "configure_routeros_list_source", "numbers url"],
-  ["/zerotier/controller/member/set", "manage_zerotier_member", "numbers authorized"],
+  [
+    "/zerotier/controller/member/set",
+    "manage_zerotier_membership",
+    "numbers bridge comment disabled ip-address name network zt-address",
+  ],
 ])("%s exposes its supported set arguments in the audit", (path, tool, fields) => {
   expect(cliToolForQuery(path)).toBe(tool);
   expect(bindings(path, []).find((b) => b.tool === tool)?.fields).toEqual(fields.split(" "));
+});
+
+test("ZeroTier membership discovery separates replacement fields and authorization", async () => {
+  const menu = "/zerotier/controller/member";
+  for (const operation of ["set", "edit"]) {
+    const info = JSON.parse(
+      z.string().parse(await run("describe_routeros_fields", { menu, operation })),
+    );
+    expect(info.edit).toMatchObject({
+      tool: "manage_zerotier_membership",
+      selector_key: "id",
+      fixed_arguments: { action: "set" },
+      authorization_tool: "manage_zerotier_member",
+    });
+    expect(info.fields).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: "network", input_key: "new_network" }),
+        expect.objectContaining({ name: "zt-address", input_key: "new_zt_address" }),
+      ]),
+    );
+    const auth = JSON.parse(
+      z
+        .string()
+        .parse(await run("describe_routeros_fields", { menu, operation, field: "authorized" })),
+    );
+    expect(auth.edit.tool).toBe("manage_zerotier_member");
+    expect(auth.edit.selector_key).toBeUndefined();
+    expect(auth.fields).toMatchObject([{ name: "authorized", input_key: "authorized" }]);
+  }
+  for (const command of ["/set *A authorized=no", "/edit *A value-name=authorized"])
+    expect(cliToolForQuery(menu + command)).toBe("manage_zerotier_member");
+  expect(
+    bindings(`${menu}/set`, []).find((b) => b.tool === "manage_zerotier_member")?.fields,
+  ).toEqual(["numbers", "authorized"]);
 });
 
 test("dedicated set discovery agrees with audited selectors and tool schemas", async () => {

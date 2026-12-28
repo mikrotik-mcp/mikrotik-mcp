@@ -841,6 +841,12 @@ export function cliToolForQuery(query: string): string | undefined {
     words.slice(4).some((w) => w.startsWith("file=") || w.startsWith("url="))
   )
     return "configure_routeros_list_source";
+  if (
+    words.slice(0, 3).join(" ") === "zerotier controller member" &&
+    ((words[3] === "set" && words.slice(4).some((w) => w.startsWith("authorized="))) ||
+      (words[3] === "edit" && words.slice(4).includes("value-name=authorized")))
+  )
+    return "manage_zerotier_member";
   const edit = words.indexOf("edit");
   if (edit > 0) {
     const menu = `/${words.slice(0, edit).join("/")}`;

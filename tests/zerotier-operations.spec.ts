@@ -58,16 +58,19 @@ test("ZeroTier binds authorization to one network and node, then checks the resu
   expect(await run("manage_zerotier_member", { ...input, authorized: true })).toMatch(/^Error/);
   expect(command).not.toHaveBeenCalled();
   command
-    .mockResolvedValueOnce("2")
-    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*B;*C")
+    .mockResolvedValueOnce("*B")
     .mockResolvedValueOnce("")
     .mockResolvedValueOnce("1");
   expect(await run("manage_zerotier_member", input)).toMatch(/^Error/);
   expect(await run("manage_zerotier_member", input)).toContain("verified");
-  expect(command.mock.calls[2]?.[0]).toBe(
-    "/zerotier controller member set [find where network=[/zerotier controller find where network=abcdef0123456789] and zt-address=0123456789] authorized=no",
+  expect(command.mock.calls[1]?.[0]).toBe(
+    ":put [/zerotier controller member find where network=[/zerotier controller find where network=abcdef0123456789] and zt-address=0123456789]",
   );
-  expect(command.mock.calls[3]?.[0]).toContain("and authorized=no");
+  expect(command.mock.calls[2]?.[0]).toBe(
+    "/zerotier controller member set numbers=*B authorized=no",
+  );
+  expect(command.mock.calls[3]?.[0]).toContain("and .id=*B and authorized=no");
 });
 
 test.each([
@@ -104,6 +107,112 @@ test("ZeroTier interface creation requires a 16-digit hex network and defaults t
   command.mockResolvedValueOnce("").mockResolvedValueOnce("name=zt-lab");
   await run("add_zerotier_interface", input);
   expect(command.mock.calls[0][0]).toContain("allow-managed=yes");
+});
+
+test("moving members verifies the original identity, privileges, assignments and replacement", async () => {
+  const input = {
+    action: "set",
+    id: "*A",
+    network: "office",
+    zt_address: "0123456789",
+    new_network: "lab",
+    new_zt_address: "AC01234567",
+    disabled: true,
+    confirm: true,
+  };
+  const edit = (changes: Record<string, unknown> = {}) =>
+    run("manage_zerotier_membership", { ...input, ...changes });
+  for (const change of [
+    { action: "add" },
+    { disabled: false },
+    { bridge: true },
+    { clear_ip_address: true, ip_address: "192.0.2.1" },
+  ])
+    expect(await edit(change)).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  const before = {
+    ".id": "*A",
+    network: "office",
+    "zt-address": input.zt_address,
+    disabled: true,
+    authorized: false,
+    bridge: false,
+    "ip-address": ["192.0.2.1"],
+  };
+  const after = { ...before, network: "lab", "zt-address": "ac01234567", "ip-address": [] };
+  const rows = (obj: Record<string, unknown>) => JSON.stringify([obj]);
+  for (const change of [
+    { disabled: false },
+    { authorized: true },
+    { authorized: undefined },
+    { network: "changed" },
+    {},
+  ]) {
+    command.mockResolvedValueOnce(rows({ ...before, ...change }));
+    expect(await edit()).toMatch(/^Error:/);
+  }
+  expect(command).toHaveBeenCalledTimes(5);
+  command.mockClear().mockResolvedValueOnce(rows(before)).mockResolvedValueOnce(rows(after));
+  expect(await edit({ clear_ip_address: true })).toContain("already present");
+  expect(command.mock.calls[1][0]).toContain("zt-address~");
+  expect(command.mock.calls[1][0]).toContain("[aA][cC]01234567");
+  for (const saved of [
+    before,
+    { ...after, bridge: true },
+    { ...after, authorized: true },
+    { ...after, "ip-address": ["192.0.2.1"] },
+    after,
+  ]) {
+    command
+      .mockClear()
+      .mockResolvedValueOnce(rows(before))
+      .mockResolvedValueOnce("[]")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(rows(saved));
+    expect(await edit({ clear_ip_address: true })).toContain(
+      saved === after ? "presence" : "unconfirmed",
+    );
+    expect(command.mock.calls[2][0]).toContain(
+      'set numbers=*A network=lab zt-address=AC01234567 authorized=no ip-address="" bridge=no disabled=yes',
+    );
+  }
+});
+
+test("both peer hint writers accept public identities and IP/port lists only", async () => {
+  const menu = "/zerotier/peer/hint";
+  const edit = (properties: Record<string, unknown>) =>
+    run("edit_routeros_item", { menu, properties, id: "*A", confirm_target: `${menu} *A` });
+  for (const invalid of [
+    { identity: "0123456789:0:abcd:private" },
+    { instance: " " },
+    ...["192.0.2.1", "::1/0", "::1/65536", "::1/12/1", "192.0.2.1/7,bad/8"].map((addresses) => ({
+      addresses,
+    })),
+  ]) {
+    expect(await edit(invalid)).toMatch(/^Error:/);
+    await expect(
+      run("manage_zerotier_peer_hint", { action: "set", confirm: true, id: "*A", ...invalid }),
+    ).rejects.toThrow();
+  }
+  expect(command).not.toHaveBeenCalled();
+  const properties = {
+    instance: "zt1",
+    identity: "0123456789:0:abcd",
+    addresses: "192.0.2.1/9993,2001:db8::1/9993",
+  };
+  for (const count of ["0", "1"]) {
+    command
+      .mockClear()
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(count);
+    expect(await edit(properties)).toContain(count === "1" ? "verified" : "unconfirmed");
+    for (const [cmd] of command.mock.calls.slice(1)) {
+      expect(cmd).toContain("instance=zt1");
+      expect(cmd).toContain("identity=0123456789:0:abcd");
+      expect(cmd).toContain("192.0.2.1/9993,2001:db8::1/9993");
+    }
+  }
 });
 
 test("ZeroTier member copies check the network and IPs and never inherit authorization", async () => {

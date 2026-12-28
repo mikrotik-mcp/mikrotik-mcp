@@ -21,6 +21,7 @@ export async function manage(
   fields: Record<string, string | number | boolean | undefined>,
   projection: string,
   guard?: (row: Row | undefined) => Promise<string | undefined>,
+  verify?: (row: Row) => boolean,
 ) {
   const { id, action: verb } = change;
   if ((verb === "add") !== (id === undefined))
@@ -67,6 +68,8 @@ export async function manage(
       : after.length !== 1 || after[0]?.[".id"]?.toUpperCase() !== target.toUpperCase())
   )
     return "Error: Change unverified. Refresh before retrying.";
+  if (verify && (!after[0] || !verify(after[0])))
+    return "Error: Saved settings unconfirmed. Verify the row before retrying.";
   return JSON.stringify({
     ...preview,
     id: target,

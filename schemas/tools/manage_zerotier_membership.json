@@ -31,6 +31,21 @@
       "type": "string",
       "pattern": "^[0-9a-fA-F]{10}$"
     },
+    "new_network": {
+      "description": "Replacement controller name. Only for set on disabled, unauthorized members.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "new_zt_address": {
+      "description": "Replacement ZeroTier node address. Only for set on disabled, unauthorized members.",
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{10}$"
+    },
+    "clear_ip_address": {
+      "description": "Clear all assigned addresses on set. Do not combine with ip_address.",
+      "type": "boolean"
+    },
     "name": {
       "type": "string",
       "minLength": 1,

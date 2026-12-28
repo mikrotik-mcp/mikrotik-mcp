@@ -124,7 +124,7 @@ test("every supported table edit binds exactly one present row and one selected 
     expect(command.mock.calls.map(([text]) => text)).toEqual([
       check,
       `${path} set numbers=*A ${expected}`,
-      staged ? `${check} and ${expected}` : check,
+      staged || menu === "/zerotier/peer/hint" ? `${check} and ${expected}` : check,
     ]);
   }
 });

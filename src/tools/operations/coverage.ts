@@ -76,7 +76,6 @@ const dedicatedFields: Readonly<Record<string, string>> = {
     "numbers comment days disabled interval name on-event policy start-date start-time",
   "/system/script/environment/set": "numbers value",
   "/certificate/crl/set": "numbers url",
-  "/zerotier/controller/member/set": "numbers authorized",
   "/ip/ssh/known-hosts/add": "host key comment",
   "/tool/netinstall/devices/install": "numbers version extra-packages",
   "/user-manager/user/add-batch-users":
@@ -218,6 +217,13 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
   const fields = setter?.values
     ? [...(setter.selector ? ["numbers"] : []), ...setter.values.split(" ")]
     : ((create ?? dedicatedFields[path])?.split(" ") ?? []);
+  if (path === "/zerotier/controller/member/set")
+    result.push({
+      path,
+      source: "dedicated",
+      tool: "manage_zerotier_member",
+      fields: ["numbers", "authorized"],
+    });
   if (path === "/ip/dns/adlist/set")
     result.push({
       path,

@@ -1369,7 +1369,7 @@ export const tableSummaryFields = {
   "/user/ssh-keys": "fingerprint",
   "/user/ssh-keys/private": "user,key-type,bits",
   "/zerotier": "name,disabled,state,interfaces,port,route-distance",
-  "/zerotier/controller/member": "name,disabled,network,last-seen,bridge",
+  "/zerotier/controller/member": "name,disabled,network,zt-address,last-seen,bridge",
   "/zerotier/interface":
     "name,disabled,running,dynamic,status,type,network,mac-address,bridge,mtu,arp-timeout,instance",
   "/zerotier/peer": "instance",
@@ -1990,7 +1990,7 @@ export const dedicatedOperations = new Map<string, string>([
   ["/system/scheduler/set", "update_scheduler"],
   ["/system/script/environment/set", "apply_routeros_row_operation"],
   ["/certificate/crl/set", "configure_routeros_list_source"],
-  ["/zerotier/controller/member/set", "manage_zerotier_member"],
+  ["/zerotier/controller/member/set", "manage_zerotier_membership"],
   ["/file/set", "manage_router_file"],
   ["/container/set", "update_container"],
   ["/container/envs/set", "update_container_env"],

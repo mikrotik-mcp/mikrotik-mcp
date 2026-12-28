@@ -8,6 +8,37 @@
  */
 import { z } from "zod";
 
+const peerAddress = z.union([z.ipv4(), z.ipv6()]);
+export const zerotierHintFields = {
+  identity: z
+    .string()
+    .regex(/^[a-fA-F0-9]{10}:0:[a-fA-F0-9]+$/)
+    .optional()
+    .describe("Public ZeroTier identity only. Do not include the private component."),
+  instance: z.string().trim().min(1).optional(),
+  addresses: z
+    .string()
+    .trim()
+    .min(1)
+    .refine(
+      (value) =>
+        value.split(",").every((item) => {
+          const [address, port, ...extra] = item.trim().split("/");
+          return (
+            extra.length === 0 &&
+            peerAddress.safeParse(address).success &&
+            !!port &&
+            /^\d{1,5}$/.test(port) &&
+            Number(port) >= 1 &&
+            Number(port) <= 65535
+          );
+        }),
+      "Use comma-separated IPv4/port or IPv6/port entries, with ports from 1 to 65535.",
+    )
+    .optional()
+    .describe("IP/port pairs separated by commas, e.g. 192.0.2.1/9993,2001:db8::1/9993."),
+};
+
 export const routerDateTime = z
   .templateLiteral([z.iso.date(), " ", z.iso.time({ precision: 0 })])
   .describe("YYYY-MM-DD HH:MM:SS using the clock on the router.");

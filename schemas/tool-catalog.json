@@ -3510,7 +3510,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Preview, add, edit or remove a local ZeroTier controller member. Supply the controller name as network. New members are unauthorized. Grant access separately with manage_zerotier_member. Edits and removal verify network, node and stable row ID.",
+      "description": "Preview, add, edit or remove a local ZeroTier controller member. Supply the controller name as network. New members are unauthorized. Grant access separately with manage_zerotier_member. Edits and removal verify the current network, node and stable row ID. To change network or node, supply disabled=true and replace or explicitly clear any assigned IPs. The member must already be disabled and unauthorized. Bridge access is reset.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -3542,6 +3542,21 @@
           "zt_address": {
             "type": "string",
             "pattern": "^[0-9a-fA-F]{10}$"
+          },
+          "new_network": {
+            "description": "Replacement controller name. Only for set on disabled, unauthorized members.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "new_zt_address": {
+            "description": "Replacement ZeroTier node address. Only for set on disabled, unauthorized members.",
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{10}$"
+          },
+          "clear_ip_address": {
+            "description": "Clear all assigned addresses on set. Do not combine with ip_address.",
+            "type": "boolean"
           },
           "name": {
             "type": "string",
@@ -24157,7 +24172,7 @@
           },
           "address": {
             "type": "string",
-            "pattern": "^[a-fA-F0-9]{10}$"
+            "pattern": "^[0-9a-fA-F]{10}$"
           },
           "authorized": {
             "type": "boolean"
@@ -24283,11 +24298,17 @@
             "type": "string",
             "pattern": "^\\*[0-9a-fA-F]+$"
           },
+          "identity": {
+            "description": "Public ZeroTier identity only. Do not include the private component.",
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{10}:0:[a-fA-F0-9]+$"
+          },
           "instance": {
             "type": "string",
             "minLength": 1
           },
           "addresses": {
+            "description": "IP/port pairs separated by commas, e.g. 192.0.2.1/9993,2001:db8::1/9993.",
             "type": "string",
             "minLength": 1
           },
@@ -24296,10 +24317,6 @@
           },
           "comment": {
             "type": "string"
-          },
-          "identity": {
-            "type": "string",
-            "pattern": "^[a-fA-F0-9]{10}:0:[a-fA-F0-9]+$"
           },
           "action": {
             "type": "string",

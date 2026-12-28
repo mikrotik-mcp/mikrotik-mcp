@@ -333,7 +333,7 @@ export const rowSetFields: FieldMap = {
     values: "comment instance ip-range ip6-range mtu multicast-limit name network routes",
     switches: "broadcast disabled ip6-6plane ip6-rfc4193 private",
   },
-  "/zerotier/peer/hint": { values: "addresses comment", switches: "disabled" },
+  "/zerotier/peer/hint": { values: "addresses comment identity instance", switches: "disabled" },
   // Restricted metadata and non-secret settings. No packet data or credential changes.
 
   "/app": {
@@ -1851,6 +1851,12 @@ type EditorSpec = FieldList & {
 };
 const netwatchUnset = `${dedicatedUnset["/tool/netwatch"]} up-script down-script test-script`;
 export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
+  "/zerotier/controller/member": {
+    selector: "id",
+    fixed: { action: "set" },
+    values: "bridge comment disabled ip-address name network zt-address",
+    aliases: { network: "new_network", "zt-address": "new_zt_address" },
+  },
   "/container": {
     selector: "id",
     aliases: { name: "new_name" },
@@ -2482,7 +2488,12 @@ for (const [menu, spec] of Object.entries({
   const names = new Set(
     [spec.values, spec.switches, spec.bare].flatMap((s) => s?.split(" ") ?? []),
   );
-  if (menu !== "/zerotier/controller" && menu !== "/iot/modbus") names.delete("disabled");
+  if (
+    menu !== "/zerotier/controller" &&
+    menu !== "/zerotier/controller/member" &&
+    menu !== "/iot/modbus"
+  )
+    names.delete("disabled");
   if (menu === "/interface/ethernet") names.delete("cable-settings");
   if (menu === "/system/health/settings") names.delete("use-fan2");
   if (names.size) editorFields.set(menu, names);

@@ -51,6 +51,7 @@ import {
   ntpKeyReference,
   netinstallExtras,
   portNumber,
+  zerotierHintFields,
 } from "../core/schema";
 import {
   routerOSVersion,
@@ -230,6 +231,7 @@ function matchSettings(check: Cmd, fields: Record<string, string | number | bool
 }
 const appNetwork = z.enum(["default", "internal", "lan"]);
 const fieldChecks: Readonly<Record<string, z.ZodType>> = {
+  "/zerotier/peer/hint": z.object(zerotierHintFields),
   "/tool/netinstall": z
     .object({
       "auto-reboot": netinstallBoot,
@@ -1904,6 +1906,13 @@ export const routerConfigTools: ToolModule = [
           return `Error: ${label} unconfirmed. Verify the row before enabling.`;
         return `Edit accepted. Disabled ${label} verified.`;
       }
+      if (menu === "/zerotier/peer/hint") {
+        const check = new Cmd("/zerotier peer hint print count-only where").set(".id", id);
+        matchSettings(check, changes);
+        return (await executeMikrotikCommand(check.build(), ctx)).trim() === "1"
+          ? "Edit accepted. ZeroTier peer hint verified."
+          : "Error: Peer hint settings unconfirmed. Verify state before retrying.";
+      }
       if (!(await exists(path, id, ctx)))
         return "Error: Row unavailable after edit. Refresh before retrying.";
       if (menu === "/system/logging/action" && typeof changes.script === "string") {
@@ -2854,22 +2863,29 @@ export const routerConfigTools: ToolModule = [
     },
     async handler(a, ctx) {
       const path = `${a.menu}/${a.operation}`;
-      const setter = Object.hasOwn(dedicatedEditFields, a.menu)
-        ? a.operation === "edit" || a.operation === "set"
-          ? dedicatedOperations.get(`${a.menu}/set`)
-          : a.operation === "comment" || a.operation === "unset"
-            ? dedicatedOperations.get(path)
-            : undefined
-        : undefined;
+      const member =
+        a.menu === "/zerotier/controller/member" &&
+        (a.operation === "edit" || a.operation === "set");
+      const authorization = member && a.field === "authorized";
+      const setter = authorization
+        ? "manage_zerotier_member"
+        : Object.hasOwn(dedicatedEditFields, a.menu)
+          ? a.operation === "edit" || a.operation === "set"
+            ? dedicatedOperations.get(`${a.menu}/set`)
+            : a.operation === "comment" || a.operation === "unset"
+              ? dedicatedOperations.get(path)
+              : undefined
+          : undefined;
       const nested = a.operation === "add" ? nestedAddFields[a.menu] : undefined;
       const creator =
         a.operation === "add" && (nested || Object.hasOwn(dedicatedAddFields, a.menu))
           ? dedicatedOperations.get(path)
           : undefined;
       const tool = creator ?? setter;
-      const editor = setter ? dedicatedEditFields[a.menu] : undefined;
+      const editor = setter && !authorization ? dedicatedEditFields[a.menu] : undefined;
       let spec: FieldList | undefined;
-      if (a.operation === "add")
+      if (authorization) spec = { switches: "authorized" };
+      else if (a.operation === "add")
         spec = creator ? (nested ?? dedicatedAddFields[a.menu]) : rowAddFields[a.menu];
       else if (a.operation === "reset") spec = resetFields[a.menu];
       else if (a.operation === "comment") {
@@ -2912,7 +2928,7 @@ export const routerConfigTools: ToolModule = [
       ).filter(
         (k) =>
           (a.field === undefined || a.field === k) &&
-          (a.operation !== "edit" || editorFields.get(a.menu)?.has(k)),
+          (a.operation !== "edit" || authorization || editorFields.get(a.menu)?.has(k)),
       );
       if (!names.length) return "Error: Field is outside this operation's allowlist.";
       const fileEdit =
@@ -3006,12 +3022,16 @@ export const routerConfigTools: ToolModule = [
               tool: setter,
               menu: a.menu,
               selector_key: editor?.selector,
+              authorization_tool: member && !authorization ? "manage_zerotier_member" : undefined,
               fixed_arguments:
                 fileEdit && names.length === 1 ? fileAction(names[0]!) : editor?.fixed,
               required: schema?.required,
               available: ctx.tools ? !!schema : undefined,
-              input:
-                a.menu === "/routing/route"
+              input: member
+                ? authorization
+                  ? "Supply the 16-digit network ID, node address, authorized and confirm_target. Check the current controller first."
+                  : "Supply id, the current network name and zt_address. Use new_network and new_zt_address only on disabled, unauthorized members. Query field=authorized for the separate authorization tool."
+                : a.menu === "/routing/route"
                   ? "Supply route_id and dst_address from the same static row with action=set. Pass names in unset to clear fields. Preview before confirming."
                   : a.menu === "/tool/netwatch"
                     ? "Supply the current host and the stable id for duplicate hosts. Set a replacement using input_key, or pass field names in unset. Supply type for type-specific options. Review saved scripts before setting confirm_scripts=true."

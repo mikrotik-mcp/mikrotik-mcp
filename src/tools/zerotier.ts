@@ -1,7 +1,8 @@
 /** ZeroTier SD-WAN — `/zerotier` & `/zerotier interface` & `/zerotier controller`. */
 import { prepareRename, replacementName } from "./_checked-write";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
-import { rowOperation } from "./_row-operation";
+import { nodeAddress, memberAddressFilter } from "./operations/manage-zerotier-membership";
+import { rowId, rowOperation } from "./_row-operation";
 import { projectedRows } from "./_projected-rows";
 import {
   DANGEROUS,
@@ -15,7 +16,13 @@ import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted } from "../core/routeros";
-import { interfaceName, portNumber, routeDistance, unsetProperties } from "../core/schema";
+import {
+  interfaceName,
+  portNumber,
+  routeDistance,
+  unsetProperties,
+  zerotierHintFields,
+} from "../core/schema";
 import type { ToolContext } from "../core/context";
 
 const copySource = addSelectors.copy_from.describe(
@@ -301,7 +308,7 @@ export const zerotierTools: ToolModule = [
       "Authorize or deauthorize a single existing ZeroTier member. Confirm the network ID and the 10-digit ZeroTier node address after checking list_zerotier_controller. May grant or interrupt network access.",
     inputSchema: {
       network: networkId,
-      address: z.string().regex(/^[a-fA-F0-9]{10}$/),
+      address: nodeAddress,
       authorized: z.boolean(),
       confirm_target: z
         .string()
@@ -318,17 +325,26 @@ export const zerotierTools: ToolModule = [
       const where = new Cmd("where")
         .raw(`network=[${controller}]`)
         .raw("and")
-        .set("zt-address", a.address)
+        .raw(memberAddressFilter(a.address))
         .build();
-      const count = new Cmd("/zerotier controller member print count-only").raw(where);
-      if ((await executeMikrotikCommand(count.build(), ctx)).trim() !== "1")
-        return "Error: Expected one controller member.";
+      const find = new Cmd("/zerotier controller member find").raw(where);
+      const id = rowId.safeParse(
+        (
+          await executeMikrotikCommand(new Cmd(":put").raw(`[${find.build()}]`).build(), ctx)
+        ).trim(),
+      );
+      if (!id.success) return "Error: Expected one controller member.";
       const cmd = new Cmd("/zerotier controller member set")
-        .raw(`[find ${where}]`)
+        .set("numbers", id.data)
         .bool("authorized", a.authorized);
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return "Error: Member authorization change rejected.";
-      const post = count.raw("and").bool("authorized", a.authorized);
+      const post = new Cmd("/zerotier controller member print count-only")
+        .raw(where)
+        .raw("and")
+        .set(".id", id.data)
+        .raw("and")
+        .bool("authorized", a.authorized);
       if ((await executeMikrotikCommand(post.build(), ctx)).trim() !== "1")
         return "Error: Could not verify member authorization.";
       return "Member authorization verified.";
@@ -375,14 +391,9 @@ export const zerotierTools: ToolModule = [
       "Manage a peer hint with a public identity and address/port list. Private identity material is not accepted.",
     fields: {
       copy_from: copySource,
-      instance: z.string().trim().min(1).optional(),
-      addresses: z.string().trim().min(1).optional(),
+      ...zerotierHintFields,
       disabled: z.boolean().optional(),
       comment: z.string().optional(),
-      identity: z
-        .string()
-        .regex(/^[a-fA-F0-9]{10}:0:[a-fA-F0-9]+$/)
-        .optional(),
     },
     required: ["instance", "identity", "addresses"],
     validate: (a) => {

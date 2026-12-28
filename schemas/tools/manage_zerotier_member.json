@@ -9,7 +9,7 @@
     },
     "address": {
       "type": "string",
-      "pattern": "^[a-fA-F0-9]{10}$"
+      "pattern": "^[0-9a-fA-F]{10}$"
     },
     "authorized": {
       "type": "boolean"
