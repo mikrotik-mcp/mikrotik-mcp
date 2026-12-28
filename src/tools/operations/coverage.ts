@@ -327,6 +327,21 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
       fields: ["numbers", "file", "url", "comment"],
     });
   if (path === "/ip/cloud/set") add("set_back_to_home_vpn", ["back-to-home-vpn"]);
+  if (path === "/snmp/send-trap") add("check_snmp_health", ["oid", "type", "value"]);
+  if (path === "/tool/snmp-get" || path === "/tool/snmp-walk")
+    add("check_snmp_health", [
+      "address",
+      "port",
+      "tries",
+      "try-timeout",
+      "community",
+      "authentication-password",
+      "authentication-protocol",
+      "encryption-password",
+      "encryption-protocol",
+      "as-value",
+      ...(path === "/tool/snmp-get" ? ["next"] : []),
+    ]);
   if (dedicated)
     result.push({
       path,

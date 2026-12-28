@@ -19,6 +19,7 @@ import { routerOSDurationNanos, routerOSDurationSeconds } from "../core/routeros
 import { redactSecrets } from "../utils";
 import { projectedRows } from "./_projected-rows";
 import { inspectArguments } from "./_checked-write";
+import { ip } from "./operations/read";
 import { listItemIds } from "./_resolve-rule-id";
 import { z } from "zod";
 import { Cmd, looksLikeError, quoted } from "../core/routeros";
@@ -483,7 +484,7 @@ const signalCommands = {
     "channel,signal-strength",
   ],
 } as const;
-function spectrumTime(minMs: number, maxMs: number) {
+function measurementTime(minMs: number, maxMs: number) {
   return z
     .string()
     .max(32)
@@ -557,7 +558,9 @@ const signalInput = {
       "Legacy history interference samples per frequency, only if advertised by the radio.",
     ),
   buckets: z.int().positive().optional().describe("Legacy wireless frequency buckets."),
-  peak_hold_time: spectrumTime(0, 30000).describe("Legacy spectral-scan peak hold from 0s to 30s."),
+  peak_hold_time: measurementTime(0, 30000).describe(
+    "Legacy spectral-scan peak hold from 0s to 30s.",
+  ),
   save_file_name: z
     .string()
     .regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$/)
@@ -575,13 +578,13 @@ const signalInput = {
     .describe(
       "Play legacy spectral-history on the radio's speaker. Incompatible with value=interference.",
     ),
-  interval: spectrumTime(20, 5000).describe(
+  interval: measurementTime(20, 5000).describe(
     "Spectral history line interval from 20ms to 5s. Also accepted on WiFi spectral-scan if advertised.",
   ),
-  duration: spectrumTime(1, 3000).describe(
+  duration: measurementTime(1, 3000).describe(
     "Spectrum measurement duration up to 3s. Defaults to 3s.",
   ),
-  freeze_frame_interval: spectrumTime(20, 30000).describe(
+  freeze_frame_interval: measurementTime(20, 30000).describe(
     "Spectrum display refresh from 20ms to 30s.",
   ),
   as_value: z.boolean().optional().describe("Return spectral-scan rows as values."),
@@ -660,6 +663,100 @@ const boundOperationInput = {
       "Repeat action, ID, selected path/name/MAC and the requested value, separated by spaces. Hardware values: allow or deny.",
     ),
 };
+const snmpAddress = z
+  .string()
+  .max(128)
+  .refine((value) => {
+    const [addr, vrf, ...rest] = value.split("@");
+    return (
+      !rest.length && ip.safeParse(addr).success && (vrf === undefined || /^[\w.-]+$/.test(vrf))
+    );
+  }, "Use one IPv4 or IPv6 address, optionally followed by @VRF.");
+
+// RouterOS 7.26rc4 accepts 2.40.x silently but emits a binding without the OID value.
+const trapOid = z
+  .string()
+  .max(1408)
+  .refine((value) => {
+    const arcs = value.replace(/^\./, "").split(".");
+    return (
+      arcs.length >= 2 &&
+      arcs.length <= 128 &&
+      Number(arcs[0]) <= 2 &&
+      Number(arcs[1]) <= 39 &&
+      arcs.every((arc) => /^(?:0|[1-9]\d{0,9})$/.test(arc) && Number(arc) <= 0xffffffff)
+    );
+  }, "Use a dotted OID with 2 to 128 arcs, first arc 0-2 and second arc 0-39.");
+
+const notification = z
+  .strictObject({
+    metric: z.literal("send-trap"),
+    confirm_receivers: z
+      .array(ip)
+      .min(1)
+      .describe(
+        "All existing trap-target addresses in router order, from inspect_snmp_configuration with include_traps=true. Does not change destinations.",
+      ),
+    oid: trapOid.describe("Dotted object identifier such as 1.3.6.1.2.1.1.5.0."),
+    type: z.enum([
+      "integer",
+      "string",
+      "nullobj",
+      "obj-id",
+      "ip-address",
+      "counter32",
+      "timeticks",
+      "unsigned",
+    ]),
+    value: z
+      .union([z.string().max(65535), z.int()])
+      .optional()
+      .describe(
+        "Omit for nullobj. Use text for string, dotted OID for obj-id, IPv4 for ip-address, signed 32-bit integer for integer, or unsigned 32-bit integer for counter32, timeticks (hundredths of a second) and unsigned. Do not send secrets.",
+      ),
+  })
+  .refine(
+    ({ type, value }) => {
+      if (type === "nullobj") return value === undefined;
+      if (type === "string") return typeof value === "string" && Buffer.byteLength(value) <= 65535;
+      if (type === "obj-id") return trapOid.safeParse(value).success;
+      if (type === "ip-address") return z.ipv4().safeParse(value).success;
+      if (!/^-?(?:0|[1-9]\d{0,9})$/.test(String(value))) return false;
+      const n = Number(value);
+      return type === "integer" ? n >= -2147483648 && n <= 2147483647 : n >= 0 && n <= 0xffffffff;
+    },
+    { path: ["value"], message: "Value does not match the SNMP trap type or range." },
+  );
+
+async function sendTrap(
+  r: z.infer<typeof notification> | { metric: "test-trap"; confirm_configured_receivers: true },
+  ctx: ToolContext,
+) {
+  const test = r.metric === "test-trap";
+  const cmd = new Cmd("/snmp send-trap")
+    .set("oid", test ? "1.3.6.1.2.1.1.6.0" : r.oid.replace(/^\./, ""))
+    .set("type", test ? "string" : r.type);
+  if (test) cmd.set("value", "MCP-test");
+  else if (r.value !== undefined) {
+    const text = String(r.value);
+    cmd.raw(`value=${quoted(r.type === "obj-id" ? text.replace(/^\./, "") : text)}`);
+  }
+  const expected = test ? "[:len $targets]>0" : `$targets=${quoted(r.confirm_receivers.join(";"))}`;
+  const guarded = new Cmd(":local targets [:tostr [/snmp get trap-target]];").raw(
+    `:if ([/snmp get enabled] && (${expected})) do={ ${cmd.build()}; :put "submitted" } else={ :put "not-ready" }`,
+  );
+  const result = (await executeMikrotikCommand(guarded.build(), ctx, { maxMs: 8000 })).trim();
+  if (result === "not-ready")
+    return "Error: SNMP disabled or trap targets missing or changed. No notification sent.";
+  if (result !== "submitted")
+    return "Error: SNMP notification unconfirmed. Check the collector before retrying.";
+  const warning =
+    !test && r.type === "ip-address"
+      ? " RouterOS 7.26rc4 can encode IPv4 values with a nonstandard length."
+      : "";
+  return `${test ? "Test" : "SNMP"} notification submitted. Verify receipt independently.${warning}`;
+}
+
 const linkMac = z.string().regex(/^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/);
 const linkCheckInput = {
   request: z.discriminatedUnion("action", [
@@ -1911,53 +2008,97 @@ export const itemTools: ToolModule = [
   defineTool({
     name: "check_snmp_health",
 
-    title: "Check SNMPv3 health or send a fixed test notification",
+    title: "Check SNMPv3 health or send an SNMP notification",
     annotations: DANGEROUS,
     description:
-      "Check sysUpTime or processor load on one authorized managed device using SNMPv3 SHA256/AES privacy. Uses fixed health OIDs, one try and a short timeout. No arbitrary OIDs. A test trap goes to existing router trap targets only. Confirm the target first.",
+      "Check sysUpTime or processor load on one authorized device with fixed health OIDs, SNMPv3 SHA-2/AES privacy and bounded timeouts. Defaults to SHA256, AES and one 2s attempt. test-trap sends a fixed test. send-trap sends one typed, non-secret value for a specified OID to the confirmed existing receivers. Inspect the router's trap targets and version first. The collector may trigger alerts. Submission does not confirm delivery.",
     inputSchema: {
       request: z.discriminatedUnion("metric", [
         z.strictObject({
           metric: z.literal("test-trap"),
           confirm_configured_receivers: z.literal(true),
         }),
+        notification,
         z.strictObject({
           metric: z.enum(["uptime", "processor-load"]),
-          address: z.ipv4(),
+          address: snmpAddress.describe(
+            "One managed IPv4 or IPv6 address, optionally followed by @VRF.",
+          ),
+          port: z
+            .int()
+            .min(1)
+            .max(65535)
+            .optional()
+            .describe("SNMP agent UDP port. Defaults to 161."),
+          tries: z.int().min(1).max(3).optional().describe("One to three attempts, default one."),
+          try_timeout: measurementTime(1, 6000).describe(
+            "Per-attempt timeout. Defaults to 2s. Combined attempt budget must not exceed 6s.",
+          ),
+          authentication_protocol: z
+            .enum(["SHA256", "SHA384", "SHA512"])
+            .optional()
+            .describe("SNMPv3 SHA-2 authentication, default SHA256."),
+          encryption_protocol: z
+            .enum(["AES", "AES256"])
+            .optional()
+            .describe("SNMPv3 privacy, default AES."),
+          next: z
+            .boolean()
+            .optional()
+            .describe(
+              "Uptime only. Use GETNEXT on the sysUpTime object and verify its scalar instance.",
+            ),
+          as_value: z.boolean().optional().describe("Return RouterOS key-value rows."),
           user: z.string().regex(/^[A-Za-z0-9._-]{1,32}$/),
           authentication_password: z.string().min(8).max(128),
           encryption_password: z.string().min(8).max(128),
-          confirm_address: z.ipv4(),
+          confirm_address: snmpAddress.describe("Repeat the exact address including any VRF."),
         }),
       ]),
     },
     async handler(a, ctx) {
       const r = a.request;
-      const trap = r.metric === "test-trap";
-      if (!trap && r.address !== r.confirm_address)
-        return "Error: Confirm the managed device address.";
       try {
+        if (r.metric === "test-trap" || r.metric === "send-trap") return await sendTrap(r, ctx);
+        if (r.address !== r.confirm_address) return "Error: Confirm the managed device address.";
         const uptime = r.metric === "uptime";
-        const cmd = trap
-          ? new Cmd("/snmp send-trap")
-              .set("oid", "1.3.6.1.2.1.1.6.0")
-              .set("type", "string")
-              .set("value", "MCP-test")
-          : new Cmd(uptime ? "/tool snmp-get" : "/tool snmp-walk")
-              .set("address", r.address)
-              .set("version", "3")
-              .set("security", "private")
-              .set("community", r.user)
-              .set("authentication-protocol", "SHA256")
-              .set("authentication-password", r.authentication_password)
-              .set("encryption-protocol", "AES")
-              .set("encryption-password", r.encryption_password)
-              .set("oid", uptime ? "1.3.6.1.2.1.1.3.0" : "1.3.6.1.2.1.25.3.3.1.2")
-              .set("tries", 1)
-              .set("try-timeout", "2s");
-        const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 8000 });
+        if (!uptime && r.next !== undefined) return "Error: next applies only to uptime.";
+        const tries = r.tries ?? 1;
+        const timeout = r.try_timeout ?? "2s";
+        const ns = routerOSDurationNanos(timeout);
+        if (ns === null || ns * BigInt(tries) > 6000000000n)
+          return "Error: Combined SNMP attempt budget exceeds 6s.";
+        const cmd = new Cmd(uptime ? "/tool snmp-get" : "/tool snmp-walk")
+          .set("address", r.address)
+          .opt("port", r.port)
+          .set("version", "3")
+          .set("security", "private")
+          .set("community", r.user)
+          .set("authentication-protocol", r.authentication_protocol ?? "SHA256")
+          .set("authentication-password", r.authentication_password)
+          .set("encryption-protocol", r.encryption_protocol ?? "AES")
+          .set("encryption-password", r.encryption_password)
+          .set(
+            "oid",
+            uptime ? (r.next ? "1.3.6.1.2.1.1.3" : "1.3.6.1.2.1.1.3.0") : "1.3.6.1.2.1.25.3.3.1.2",
+          )
+          .bool("next", r.next)
+          .set("tries", tries)
+          .set("try-timeout", timeout)
+          .raw(r.as_value ? "as-value" : undefined);
+        const result = await executeMikrotikCommand(
+          r.as_value ? `:put [${cmd.build()}]` : cmd.build(),
+          ctx,
+          { maxMs: 8000 },
+        );
         if (looksLikeError(result)) return "Error: SNMP request rejected.";
-        if (trap) return "Test notification submitted. Verify receipt independently.";
+        if (
+          r.next &&
+          !/^(?:OID\s+TYPE\s+VALUE\s+|oid=)\.?1\.3\.6\.1\.2\.1\.1\.3\.0(?:\s+timeticks\s+|;type=timeticks;value=)\d+$/.test(
+            result.trim(),
+          )
+        )
+          return "Error: GETNEXT did not return the sysUpTime scalar.";
         if (
           !result.trim() ||
           result.includes(r.authentication_password) ||

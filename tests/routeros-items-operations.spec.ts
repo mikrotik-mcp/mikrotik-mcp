@@ -568,15 +568,155 @@ test.each(["uptime", "processor-load"])(
     expect(await run("check_snmp_health", { request })).toMatch(/^Error/);
   },
 );
+test("SNMPv3 binds IPv6 with VRF, transport and privacy choices to bounded health reads", async () => {
+  const request = {
+    metric: "uptime",
+    address: "::1@main",
+    confirm_address: "::1@main",
+    port: 1161,
+    tries: 3,
+    try_timeout: "2s",
+    authentication_protocol: "SHA512",
+    encryption_protocol: "AES256",
+    next: true,
+    as_value: true,
+    user: "monitor",
+    authentication_password: "private1",
+    encryption_password: "private2",
+  };
+  const read = (extra: Record<string, unknown> = {}) =>
+    run("check_snmp_health", { request: { ...request, ...extra } });
+  for (const change of [
+    { address: "::1@alt" },
+    { metric: "processor-load" },
+    { try_timeout: "2001ms" },
+  ])
+    expect(await read(change)).toMatch(/^Error:/);
+  for (const change of [
+    { tries: 0 },
+    { tries: 4 },
+    { try_timeout: "0s" },
+    { try_timeout: "1s;:put" },
+    { encryption_protocol: "DES" },
+    { authentication_protocol: "MD5" },
+    { address: "bad@main" },
+    { address: "::1@x@y" },
+    { port: 65536 },
+    { oid: "1.3.6.1" },
+  ])
+    await expect(read(change)).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("oid=1.3.6.1.2.1.1.3.0;type=timeticks;value=12400")
+    .mockResolvedValueOnce("oid=1.3.6.1.2.1.1.4.0;type=string;value=private-contact")
+    .mockResolvedValueOnce("OID      TYPE      VALUE\r\n1.3.6.1.2.1.1.3.0 timeticks 3200")
+    .mockResolvedValueOnce("oid=1.3.6.1.2.1.25.3.3.1.2.1;type=integer;value=5");
+  expect(await read()).toContain("12400");
+  const line = command.mock.lastCall?.[0];
+  expect(line).toContain(
+    ":put [/tool snmp-get address=::1@main port=1161 version=3 security=private",
+  );
+  expect(line).toContain("authentication-protocol=SHA512");
+  expect(line).toContain("encryption-protocol=AES256");
+  expect(line).toContain("oid=1.3.6.1.2.1.1.3 next=yes tries=3 try-timeout=2s as-value]");
+  expect(await read()).toBe("Error: GETNEXT did not return the sysUpTime scalar.");
+  expect(await read({ as_value: false })).toContain("3200");
+  expect(await read({ metric: "processor-load", next: undefined })).toContain("value=5");
+  expect(command.mock.lastCall?.[0]).toContain(":put [/tool snmp-walk");
+  expect(command.mock.lastCall?.[0]).not.toContain(" next=");
+});
 test("SNMP test notification accepts no arbitrary target or body", async () => {
   const request = { metric: "test-trap", confirm_configured_receivers: true };
   await expect(
     run("check_snmp_health", { request: { ...request, value: "other" } }),
   ).rejects.toThrow();
-  command.mockResolvedValueOnce("");
+  command.mockResolvedValueOnce("submitted");
   expect(await run("check_snmp_health", { request })).toContain("submitted");
-  expect(command.mock.calls[0]?.[0]).toBe(
+  expect(command.mock.calls[0]?.[0]).toContain(
     "/snmp send-trap oid=1.3.6.1.2.1.1.6.0 type=string value=MCP-test",
+  );
+  expect(command.mock.calls[0]?.[0]).toContain("[:len $targets]>0");
+});
+
+const oid = "1.3.6.1.2.1.1.5.0";
+const trapRequest = { metric: "send-trap", oid, confirm_receivers: ["192.0.2.10", "2001:db8::1"] };
+const send = (args: Record<string, unknown>) =>
+  run("check_snmp_health", { request: { ...trapRequest, ...args } });
+
+test.each([
+  ["integer", -2147483648, 'value="-2147483648"'],
+  ["string", "", 'value=""'],
+  ["string", ':put "مقدار"; $x', 'value=":put \\"مقدار\\"; \\$x"'],
+  ["nullobj", undefined, ""],
+  ["obj-id", ".1.3.6.1.4.1.14988", 'value="1.3.6.1.4.1.14988"'],
+  ["ip-address", "192.0.2.7", 'value="192.0.2.7"'],
+  ["counter32", 4294967295, 'value="4294967295"'],
+  ["timeticks", "0", 'value="0"'],
+  ["unsigned", "2147483648", 'value="2147483648"'],
+] as const)(
+  "SNMP trap %s binds the typed value to the exact receiver list",
+  async (type, value, expected) => {
+    command.mockResolvedValueOnce("submitted");
+    const reply = await send({ type, value });
+    expect(reply).toContain("submitted");
+    if (type === "ip-address") expect(reply).toContain("nonstandard length");
+    const line = command.mock.lastCall?.[0];
+    expect(line).toContain('[/snmp get enabled] && ($targets="192.0.2.10;2001:db8::1")');
+    expect(line).toContain(
+      `/snmp send-trap oid=${oid} type=${type}${expected ? ` ${expected}` : ""}; :put "submitted"`,
+    );
+    expect(command).toHaveBeenCalledTimes(1);
+  },
+);
+
+test("SNMP rejects malformed or unsupported OIDs, values and unconfirmed receivers", async () => {
+  for (const opts of [
+    { oid: "2.40.1" },
+    { oid: "1.3.4294967296" },
+    { oid: "1.3;:put" },
+    { oid: `${"1.".repeat(128)}1` },
+    { confirm_receivers: [] },
+    { confirm_receivers: ["example.org"] },
+    { address: "192.0.2.7" },
+    { type: "integer", value: 2147483648 },
+    { type: "integer", value: "-2147483649" },
+    { type: "integer", value: "1.2" },
+    { type: "counter32", value: -1 },
+    { type: "unsigned", value: "4294967296" },
+    { type: "timeticks", value: "10s" },
+    { type: "nullobj", value: "" },
+    { type: "string", value: 8 },
+    { type: "obj-id", value: "2.40.1" },
+    { type: "ip-address", value: "::1" },
+    { type: "string", value: undefined },
+  ])
+    await expect(send({ type: "string", value: "lab", ...opts })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
+
+test("SNMP reports changed receivers and ambiguous responses without disclosing notification data", async () => {
+  const { auditArguments, auditOutput, redactAuditText } =
+    await import("../src/observability/event");
+  const value = "notification-body-123";
+  const args = { request: { ...trapRequest, type: "string", value } };
+  command
+    .mockResolvedValueOnce("not-ready")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce(`failure: ${value}`)
+    .mockRejectedValueOnce(new Error(value));
+  expect(await send(args.request)).toContain("No notification sent");
+  for (let i = 0; i < 3; i++) expect(await send(args.request)).toMatch(/^Error:.*unconfirmed/);
+  for (const [text] of command.mock.calls) expect(redactAuditText(text)).not.toContain(value);
+  for (const [name, input] of [
+    ["check_snmp_health", args],
+    ["invoke_tool", { name: "check_snmp_health", arguments: args }],
+  ] as const) {
+    expect(JSON.stringify(auditArguments(name, input, false))).not.toContain(value);
+    expect(auditOutput(name, input, value, true)).not.toContain(value);
+  }
+  const { bindings } = await import("../src/tools/operations/coverage");
+  expect(bindings("/snmp/send-trap", [])).toContainEqual(
+    expect.objectContaining({ tool: "check_snmp_health", fields: ["oid", "type", "value"] }),
   );
 });
 

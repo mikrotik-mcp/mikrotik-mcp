@@ -60,11 +60,31 @@ export async function checkRemaining({ call, offline, id, q, setup }: Lab) {
     },
     /Verified credential/,
   );
-  await call(
-    "check_snmp_health",
-    { request: { metric: "test-trap", confirm_configured_receivers: true } },
-    /notification submitted/,
-  );
+  expect((await q(":put [/snmp get enabled]")).trim()).toBe("false");
+  expect((await q(":put [:tostr [/snmp get trap-target]]")).trim()).toBe("");
+  await setup("/snmp set enabled=yes trap-target=127.0.0.1");
+  try {
+    await call(
+      "check_snmp_health",
+      { request: { metric: "test-trap", confirm_configured_receivers: true } },
+      /notification submitted/,
+    );
+    await call(
+      "check_snmp_health",
+      {
+        request: {
+          metric: "send-trap",
+          confirm_receivers: ["127.0.0.1"],
+          oid: "1.3.6.1.2.1.1.5.0",
+          type: "integer",
+          value: -1,
+        },
+      },
+      /notification submitted/,
+    );
+  } finally {
+    await setup('/snmp set enabled=no trap-target=""');
+  }
 
   expect(await q(":put [/system script environment get [find where name=gapcounter] value]")).toBe(
     "234",

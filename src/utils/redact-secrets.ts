@@ -120,6 +120,7 @@ const REDACT_RE = new RegExp(
 );
 
 export function redactSecrets(text: string): string {
+  if (text.includes("/snmp send-trap ")) return "/snmp send-trap [notification omitted]";
   if (
     text.includes("/system script ") &&
     (text.includes(" source=") || text.includes("value-name=source]]="))

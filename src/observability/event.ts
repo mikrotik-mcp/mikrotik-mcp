@@ -166,6 +166,11 @@ function nestedTool(tool: string, args: unknown) {
 // Invalid fetch arguments may still be audited. Even an otherwise valid path
 // can contain a signed URL, so keep the method and source, never the URL.
 function auditInputFor(tool: string, args: unknown): unknown {
+  if (tool === "check_snmp_health" && args && typeof args === "object" && "request" in args) {
+    const request = args.request;
+    if (request && typeof request === "object" && "value" in request)
+      return { ...args, request: { ...request, value: REDACTED } };
+  }
   if (tool === "memory_record_outcome") return { assessment: REDACTED };
   if (
     (tool === "add_script" || tool === "update_script") &&
@@ -252,6 +257,8 @@ export function auditOutput(tool: string, args: unknown, output: string, isError
     return "Peripheral response omitted from activity history.";
   if (name === "list_script_environment")
     return "Script environment omitted from activity history.";
+  if (name === "check_snmp_health" && isError)
+    return "SNMP request failed. Details omitted from activity history.";
   if (name === "preview_router_file") return "File preview omitted from activity history.";
   if (
     ["add_script", "update_script", "list_scripts", "get_script"].includes(name) ||
