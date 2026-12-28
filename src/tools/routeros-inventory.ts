@@ -35,6 +35,17 @@ const legacyFields: Partial<Record<Menu, string>> = {
 };
 
 const since726: Partial<Record<Menu, readonly string[]>> = {
+  "/interface/bonding": ["esi", "lacp-strict"],
+  "/interface/bridge": ["dhcp-snooping-option82-policy", "dhcp-snooping-vlan-ids"],
+  "/interface/dot1x/client": ["check-certificate"],
+  "/interface/wifi": ["datapath.batman-adv"],
+  "/interface/wifi/easymesh/bss": ["branch-utilization", "ieee-chan", "opclass", "primary-chan"],
+  "/interface/wifi/easymesh/sta": ["backhaul"],
+  "/interface/lte": ["apn-profile"],
+  "/interface/wifi/configuration": ["datapath.batman-adv"],
+  "/interface/wifi/datapath": ["batman-adv"],
+  "/interface/wifi/network": ["datapath.batman-adv"],
+  "/ip/ipsec/mode-config": ["address6", "address6-pool"],
   "/interface/bridge/port": ["host-moves", "trusted-ipsg"],
   "/routing/route": ["rpki-aspa"],
   "/interface/ethernet": ["hw-version", "omcc-version", "sw-version", "vendor-id"],
@@ -330,9 +341,14 @@ export const inventoryTools: ToolModule = [
       const version = previous || newer ? await routerOSVersion(ctx.device) : null;
       const older = version && (version.major < 7 || (version.major === 7 && version.minor < 26));
       const legacyColumns = previous && older ? previous : undefined;
-      const available = (legacyColumns ?? tableQueryFields[a.menu])
-        .split(",")
-        .filter((field) => !older || !newer?.includes(field));
+      const supported = (field: string) => !older || !newer?.includes(field);
+      const available = (legacyColumns ?? tableQueryFields[a.menu]).split(",").filter(supported);
+      if (
+        older &&
+        newer &&
+        (a.fields?.some((key) => !supported(key)) || (a.value_name && !supported(a.value_name)))
+      )
+        return "Error: Selected field requires RouterOS 7.26 or later.";
       if (
         a.group_by &&
         (!available.includes(a.group_by) ||
@@ -375,7 +391,9 @@ export const inventoryTools: ToolModule = [
       if (a.ids_only && (a.fields || a.order_by || a.count_only))
         return "Error: Omit fields, order_by and count_only when using ids_only.";
       const selected = [
-        ...new Set(a.fields ?? (legacyColumns ?? tableSummaryFields[a.menu]).split(",")),
+        ...new Set(
+          a.fields ?? (legacyColumns ?? tableSummaryFields[a.menu]).split(",").filter(supported),
+        ),
       ];
       const sortKey = a.order_by?.replace(/^-/, "");
       if (

@@ -2042,6 +2042,13 @@ test("get and find never accept private keys, free text bodies or credential fie
     ["/routing/route", "debug.input.raw"],
     ["/routing/ospf/lsa", "body"],
     ["/ip/firewall/filter", "content"],
+    ["/interface/wifi", "security.eap-password"],
+    ["/caps-man/interface", "security.passphrase"],
+    ["/interface/wireless/security-profiles", "static-key-0"],
+    ["/interface/macsec", "cak"],
+    ["/interface/lte", "pin"],
+    ["/interface/vrrp", "on-master"],
+    ["/interface/l2tp-ether", "send-cookie"],
     ["/iot/lora/servers", "key"],
     ["/tool/netwatch", "up-script"],
     ["/zerotier", "identity"],
@@ -2239,6 +2246,10 @@ test.each([
 
 test.each([
   ["/interface/bridge/filter", "802.3-sap"],
+  ["/interface/wifi", "security.ft-mobility-domain"],
+  ["/caps-man/configuration", "channel.secondary-frequency"],
+  ["/interface/macsec", "rx-sc-invalid"],
+  ["/interface/pppoe-server/server", "pppoe-over-vlan-range"],
   ["/ip/firewall/filter", "ingress-priority"],
   ["/ipv6/firewall/mangle", "new-hop-limit"],
   ["/routing/bgp/template", "input.limit-process-routes-ipv6"],
@@ -2259,6 +2270,29 @@ test.each([
   expect(JSON.parse(page as string).rows).toEqual([{ ".id": "*2", [field]: 0 }]);
   expect(command.mock.calls[1]?.[0]).toContain(`proplist=${field} `);
   expect(cliToolForQuery(`${menu}/print proplist=${field}`)).toBe(name);
+});
+
+test.each([
+  ["/interface/wifi", "datapath.batman-adv", "name"],
+  ["/interface/wifi/configuration", "datapath.batman-adv", "name"],
+  ["/interface/wifi/datapath", "batman-adv", "bridge"],
+  ["/interface/wifi/network", "datapath.batman-adv", "ssid"],
+  ["/interface/lte", "apn-profile", "apn-profiles"],
+  ["/ip/ipsec/mode-config", "address6-pool", "address-pool"],
+])("omits unsupported default columns on RouterOS 7.25 for %s", async (menu, key, supported) => {
+  version.minor = 25;
+  const name = "read_routeros_table";
+  for (const selector of [{ fields: [key] }, { id: "*2", value_name: key }]) {
+    expect(await run(name, { menu, ...selector })).toContain("requires RouterOS 7.26");
+  }
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce(
+    JSON.stringify({ total: 1, rows: [{ ".id": "*2", [supported]: "ok" }] }),
+  );
+  const result = JSON.parse((await run(name, { menu, order_by: supported })) as string);
+  expect(result.fields).toContain(supported);
+  expect(result.fields).not.toContain(key);
+  expect(command.mock.calls[0]?.[0]).not.toContain(`"${key}"`);
 });
 
 test("from on Ethernet only degrades implicit switch fields, never an explicit request", async () => {
