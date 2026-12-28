@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { MikrotikConfigSchema } from "../../src/config";
+import { Cmd, consoleCommand } from "../../src/core/routeros";
 import { createContext } from "../../src/core/context";
 import { executeMikrotikCommand, executeMikrotikJson, toRecords } from "../../src/core/connector";
 import { getConfig, setConfig } from "../../src/core/runtime";
@@ -147,6 +148,27 @@ describe("connector transport lifecycle", () => {
       expect(mocks.createDeviceClient).not.toHaveBeenCalled();
     },
   );
+
+  test("UTF-8 literals reach every console path as bytes while previews remain readable", async () => {
+    const command = new Cmd("/system identity set").set("name", 'a"\\$س🚀').build();
+    expect(command).toContain("س🚀");
+    const wire = String.raw`/system identity set name="a\"\\\$\D8\B3\F0\9F\9A\80"`;
+    const ctx = createContext();
+    await executeMikrotikCommand(command, ctx);
+    expect(mocks.run.mock.calls.at(-1)?.[0]).toBe(wire);
+    await executeMikrotikCommand(command, { ...ctx, device: "layer2" });
+    expect(mocks.run.mock.calls.at(-1)?.[0]).toBe(wire);
+    mocks.isPoolEnabled.mockReturnValue(true);
+    mocks.runPooled.mockResolvedValue("");
+    await executeMikrotikCommand(command, ctx);
+    expect(mocks.runPooled.mock.calls.at(-1)?.[0]).toBe(wire);
+    mocks.safe.isActive = true;
+    mocks.safe.execute.mockResolvedValue("");
+    await executeMikrotikCommand(command, ctx);
+    expect(mocks.safe.execute).toHaveBeenCalledWith(wire);
+    expect(consoleCommand(wire)).toBe(wire);
+    expect(() => consoleCommand("/system identity set name=س")).toThrow("quoted");
+  });
 
   test("structured output preserves the text transport and empty REST conversion", async () => {
     const ctx = createContext();

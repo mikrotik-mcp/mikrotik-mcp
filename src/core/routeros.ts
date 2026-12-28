@@ -33,6 +33,29 @@ export function shellCommandHint(input: string): string | undefined {
     return "Use /quit in the interactive Shell pane you want to close. Choose Prepare quit and press Enter at the prompt.";
 }
 
+/**
+ * RouterOS 7.25.3 SSH exec silently discards non-ASCII bytes even inside quotes.
+ * Encode UTF-8 only at console dispatch, keeping REST values and previews readable.
+ */
+export function consoleCommand(command: string): string {
+  if (!/[^\p{ASCII}]/u.test(command)) return command;
+  let literal = false;
+  let escaped = false;
+  let out = "";
+  for (const char of command) {
+    if (char.charCodeAt(0) > 127) {
+      if (!literal || escaped)
+        throw new Error("Non-ASCII command text must be inside a quoted RouterOS value.");
+      for (const byte of Buffer.from(char, "utf8")) out += `\\${byte.toString(16).toUpperCase()}`;
+    } else {
+      if (!escaped && char === '"') literal = !literal;
+      escaped = !escaped && char === "\\";
+      out += char;
+    }
+  }
+  return out;
+}
+
 /** Quote and escape a value for the RouterOS console if it isn't a bare token. */
 export function quoteValue(value: string | number | boolean): string {
   if (typeof value === "boolean") return value ? "true" : "false";

@@ -27,6 +27,7 @@ import { getSafeModeManager } from "../ssh/safe-mode";
 import { MikroTikSSHClient } from "../ssh/client";
 import type { RunOptions } from "../ssh/client";
 import { toRequest } from "../rest/bridge";
+import { consoleCommand } from "./routeros";
 import { parseRecords } from "./routeros-parse";
 import type { ParsedRecords } from "./routeros-parse";
 import { RestHttpError, shouldFallbackToSsh } from "../rest/client";
@@ -115,11 +116,12 @@ async function runOnce(
     if (out !== null) return out;
   }
   if (ctx) ctx.transport = isMacTelnetDevice(dc) ? "mac-telnet" : "ssh";
+  const wire = consoleCommand(command);
 
   // Use the persistent connection pool for SSH devices when pooling is enabled.
   // MAC-Telnet has no SSH transport to pool; the one-shot path handles it.
   if (!opts?.follow && !isMacTelnetDevice(dc) && isPoolEnabled()) {
-    return runPooled(command, name, opts);
+    return runPooled(wire, name, opts);
   }
 
   // One-shot: create, connect, run, disconnect. Used for MAC-Telnet devices and
@@ -129,7 +131,7 @@ async function runOnce(
     if (!(await client.connect())) {
       throw new DeviceConnectionError(name, connectErrorMessage(name, dc, client.lastError));
     }
-    return await client.run(command, opts);
+    return await client.run(wire, opts);
   } finally {
     client.disconnect();
   }
@@ -203,7 +205,7 @@ export async function executeMikrotikCommand(
     );
     // Safe Mode holds a persistent interactive SSH session — never REST.
     ctx.transport = "ssh";
-    return answered(await safe.execute(command), ctx.device);
+    return answered(await safe.execute(consoleCommand(command)), ctx.device);
   }
   ctx.info(
     `[${deviceName}] Executing MikroTik command: ${redactSecrets(containerCommandForLog(command))}`,
