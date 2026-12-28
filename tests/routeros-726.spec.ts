@@ -1990,19 +1990,33 @@ test("public queries preserve dedicated prints and expose only approved fields",
     [settingsQueryFields, settingsFields, "read_routeros_settings"],
   ] as const) {
     for (const [menu, projection] of Object.entries(queries)) {
-      if (Object.hasOwn(print, menu)) continue;
+      const defaults = (print as Readonly<Record<string, string>>)[menu]?.split(",") ?? [];
+      const fields = projection.split(",");
       expect(projection).toMatch(/^[a-z0-9,.-]+$/);
+      expect(new Set(fields).size, menu).toBe(fields.length);
+      expect(fields, menu).toEqual(expect.arrayContaining(defaults));
+      const metadata = [
+        "tcp-syncookies",
+        "l2tpv3-cookie-length",
+        "password-authentication",
+        "minimum-password-length",
+        "http-cookie-lifetime",
+        "cookie-length",
+      ];
       expect(
-        projection
-          .split(",")
+        fields
           .filter(
             (k) =>
-              !["tcp-syncookies", "l2tpv3-cookie-length", "password-authentication"].includes(k),
+              !defaults.includes(k) &&
+              !metadata.includes(k) &&
+              !(menu === "/routing/pimsm/uib-sg" && k === "source"),
           )
           .join(","),
+        menu,
       ).not.toMatch(
         /password|passphrase|secret|script|payload|cookie|private-key|token|command|(?:^|,)(?:key|identity|message|source|note|data)(?:,|$)/,
       );
+      if (Object.hasOwn(print, menu)) continue;
       expect(cliToolForQuery(`${menu}/print`)).not.toBe(tool);
       expect(cliToolForQuery(`${menu}/get value-name=${projection.split(",")[0]}`)).toBe(tool);
       expect(bindings(`${menu}/get`, []).some((b) => b.tool === tool)).toBe(true);
@@ -2049,6 +2063,13 @@ test("get and find never accept private keys, free text bodies or credential fie
     ["/interface/lte", "pin"],
     ["/interface/vrrp", "on-master"],
     ["/interface/l2tp-ether", "send-cookie"],
+    ["/certificate", "pem"],
+    ["/ip/dhcp-client", "reconfigure-key"],
+    ["/ipv6/dhcp-server/option", "raw-value"],
+    ["/container", "env-current"],
+    ["/ip/ipsec/installed-sa", "enc-key"],
+    ["/system/logging/action", "script"],
+    ["/tool/netwatch", "up-script"],
     ["/iot/lora/servers", "key"],
     ["/tool/netwatch", "up-script"],
     ["/zerotier", "identity"],
@@ -2228,6 +2249,9 @@ test.each([
 
 test.each([
   ["/interface/bridge/port", "host-moves"],
+  ["/ip/dhcp-client", "cmr-address"],
+  ["/ipv6/dhcp-server", "dns-none"],
+  ["/tool/netwatch", "thr-resolve-time"],
   ["/routing/route", "rpki-aspa"],
   ["/interface/ethernet", "omcc-version"],
   ["/interface/ethernet/switch/port", "egress-rate"],
@@ -2246,6 +2270,14 @@ test.each([
 
 test.each([
   ["/interface/bridge/filter", "802.3-sap"],
+  ["/ip/dns/static", "mx-preference"],
+  ["/ip/dhcp-server/network", "netmask"],
+  ["/ipv6/nd", "ra-interval"],
+  ["/ip/ipsec/installed-sa", "enc-key-size"],
+  ["/certificate", "invalid-after"],
+  ["/container", "healthcheck-interval"],
+  ["/system/logging/action", "remote-protocol"],
+  ["/user-manager/limitation", "rate-limit-burst-rx"],
   ["/interface/wifi", "security.ft-mobility-domain"],
   ["/caps-man/configuration", "channel.secondary-frequency"],
   ["/interface/macsec", "rx-sc-invalid"],

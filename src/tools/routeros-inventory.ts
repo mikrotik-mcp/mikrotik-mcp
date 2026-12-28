@@ -35,6 +35,14 @@ const legacyFields: Partial<Record<Menu, string>> = {
 };
 
 const since726: Partial<Record<Menu, readonly string[]>> = {
+  "/container": ["check-update-result"],
+  "/iot/lora": ["ftime-mode"],
+  "/ip/dhcp-client": ["cmr-address"],
+  "/ip/dhcp-server/network": ["cmr-none", "cmr-server"],
+  "/ipv6/dhcp-server": ["dns-none"],
+  "/ipv6/pool": ["address-lists"],
+  "/tool/netwatch": ["resolve-time", "thr-fail-count", "thr-resolve-time"],
+  "/user-manager/user/group": ["allowed-auth-methods", "offered-eap-methods"],
   "/interface/bonding": ["esi", "lacp-strict"],
   "/interface/bridge": ["dhcp-snooping-option82-policy", "dhcp-snooping-vlan-ids"],
   "/interface/dot1x/client": ["check-certificate"],
