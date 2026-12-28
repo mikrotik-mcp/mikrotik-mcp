@@ -71516,7 +71516,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Update exactly one container. Runtime settings require positive fully-stopped evidence. RouterOS accepts logging, comment and start_on_boot on a running container and may restart it when applying the change. Check lifecycle and application health afterwards. Named env/mount lists can affect other consumers.",
+      "description": "Update exactly one container by id, name or tag. Use new_name to rename a stopped container. Review references in scripts before renaming. Runtime settings require positive fully-stopped evidence. RouterOS accepts logging, comment and start_on_boot on a running container and may restart it when applying the change. Check lifecycle and application health afterwards. Named env/mount lists can affect other consumers.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -71617,6 +71617,11 @@
           },
           "tag": {
             "description": "Exact unique image tag, not a regex; prefer id when images are shared",
+            "type": "string",
+            "minLength": 1
+          },
+          "new_name": {
+            "description": "Unused replacement name",
             "type": "string",
             "minLength": 1
           },

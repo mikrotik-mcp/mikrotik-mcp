@@ -124,6 +124,40 @@ describe("container target and lifecycle safety", () => {
     expect(await run("update_container", { id: "*A", comment: "ok" })).toContain("update accepted");
     expect(calls()[1]).toBe("/container set numbers=*A comment=ok");
   });
+  test("container rename checks a stopped unique target and verifies the new name by ID", async () => {
+    exec
+      .mockResolvedValueOnce("1\n*A")
+      .mockResolvedValueOnce("confirmed-stopped")
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("name=new");
+    expect(await run("update_container", { name: "old", new_name: "new" })).toContain(
+      "update accepted",
+    );
+    expect(calls().slice(2, 5)).toEqual([
+      "/container print count-only where name=new",
+      "/container set numbers=*A name=new",
+      "/container print count-only where .id=*A and name=new",
+    ]);
+  });
+  test("container rename rejects duplicate names and never retries unverified writes", async () => {
+    const args = { id: "*A", new_name: "taken" };
+    exec
+      .mockResolvedValueOnce("1\n*A")
+      .mockResolvedValueOnce("confirmed-stopped")
+      .mockResolvedValueOnce("1");
+    await expect(run("update_container", args)).rejects.toThrow("already exists");
+    expect(exec).toHaveBeenCalledTimes(3);
+    exec
+      .mockResolvedValueOnce("1\n*A")
+      .mockResolvedValueOnce("confirmed-stopped")
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce("")
+      .mockRejectedValueOnce(new Error("offline"));
+    expect(await run("update_container", args)).toContain("unverified");
+    expect(calls().filter((c) => c.startsWith("/container set"))).toHaveLength(1);
+  });
   test("explicit empty env clears overrides instead of silently omitting the update", async () => {
     exec
       .mockResolvedValueOnce("1\n*A")

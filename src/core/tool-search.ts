@@ -460,7 +460,6 @@ const CLI_TOOLS = new Map<string, string>([
   ["container find", "get_container"],
   ["container get", "get_container"],
   ["container add", "add_container"],
-  ["container set", "update_container"],
   ["container remove", "remove_container"],
   ["container start", "start_container"],
   ["container stop", "stop_container"],
@@ -507,8 +506,6 @@ const CLI_TOOLS = new Map<string, string>([
   ["system scheduler set", "update_scheduler"],
   ["system scheduler remove", "remove_scheduler"],
   ["interface reset-counters", "reset_interface_counters"],
-  ["interface set", "update_interface"],
-  ["interface ovpn-client set", "update_ovpn_client"],
   ["file add", "create_router_file"],
   ["ipv6 firewall connection print", "list_ipv6_firewall_connections"],
   ["ip firewall connection remove", "remove_firewall_connections"],
@@ -681,7 +678,6 @@ tableRoutes.set("system ntp monitor-peers", "inspect_routeros_metadata");
 tableRoutes.set("iot mqtt subscriptions monitor-data", "inspect_routeros_metadata");
 tableRoutes.set("container log print", "inspect_routeros_metadata");
 tableRoutes.set("user ssh-keys private print", "inspect_routeros_metadata");
-tableRoutes.set("container mounts set", "update_container_mount");
 tableRoutes.set("container run", "maintain_container");
 tableRoutes.set("file recursive-print", "preview_router_file");
 tableRoutes.set("file read", "preview_router_file");
@@ -714,8 +710,6 @@ tableRoutes.set("routing bgp session refresh", "manage_bgp_session");
 tableRoutes.set("routing bgp session clear", "manage_bgp_session");
 tableRoutes.set("routing rpki rpki-check", "query_rpki_prefix");
 tableRoutes.set("routing rpki rpki-query", "query_rpki_prefix");
-tableRoutes.set("ip hotspot user set", "update_hotspot_user");
-tableRoutes.set("ip ipsec identity set", "update_ipsec_identity");
 tableRoutes.set("container shell", "exec_container_command");
 tableRoutes.set("tool sniffer quick", "quick_sniffer");
 tableRoutes.set("ip ipsec active-peers kill-connections", "disconnect_all_ipsec_peers");
@@ -732,9 +726,6 @@ tableRoutes.set("interface wireless info country-info", "get_legacy_wireless_inf
 tableRoutes.set("interface wireless info country-list", "get_legacy_wireless_info");
 tableRoutes.set("interface wifi radio reg-info", "get_wifi_radio_reg_info");
 tableRoutes.set("ip dhcp-server alert add", "add_dhcp_alert");
-tableRoutes.set("container envs set", "update_container_env");
-tableRoutes.set("ipv6 route set", "update_ipv6_route");
-tableRoutes.set("ip ipsec policy set", "update_ipsec_policy");
 function registerMenus(menus: readonly string[], verb: string, tool: string) {
   for (const path of menus) tableRoutes.set(`${path.slice(1).replaceAll("/", " ")} ${verb}`, tool);
 }

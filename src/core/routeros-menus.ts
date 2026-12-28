@@ -1926,6 +1926,15 @@ export const logLevels = ["info", "warning", "error", "debug"] as const;
 // Exact action bindings are shared by CLI discovery and the offline coverage audit.
 export const dedicatedOperations = new Map<string, string>([
   ["/file/set", "manage_router_file"],
+  ["/container/set", "update_container"],
+  ["/container/envs/set", "update_container_env"],
+  ["/container/mounts/set", "update_container_mount"],
+  ["/interface/set", "update_interface"],
+  ["/interface/ovpn-client/set", "update_ovpn_client"],
+  ["/ip/hotspot/user/set", "update_hotspot_user"],
+  ["/ip/ipsec/identity/set", "update_ipsec_identity"],
+  ["/ip/ipsec/policy/set", "update_ipsec_policy"],
+  ["/ipv6/route/set", "update_ipv6_route"],
   ...logLevels.map((level): [string, string] => [`/log/${level}`, "write_log_message"]),
   ["/routing/rule/add", "add_routing_rule"],
   ["/routing/rule/set", "update_routing_rule"],

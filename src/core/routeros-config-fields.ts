@@ -1548,6 +1548,63 @@ type EditorSpec = FieldList & {
 };
 const netwatchUnset = `${dedicatedUnset["/tool/netwatch"]} up-script down-script test-script`;
 export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
+  "/container": {
+    selector: "id",
+    aliases: { name: "new_name" },
+    values:
+      "check-certificate comment cpu-list dns domain-name envlists healthcheck-interval healthcheck-retries healthcheck-start-interval healthcheck-start-period healthcheck-timeout hostname hosts ignore-remote-image-change interface labels layer-dir logging memory-high memory-max mount mountlists name restart-interval restart-max-count restart-policy root-dir shm-size start-on-boot stop-on-unhealthy stop-signal stop-time swap-max tmpfs user workdir",
+  },
+  "/container/envs": {
+    selector: "id",
+    aliases: { key: "new_key", list: "new_list" },
+    values: "comment key list",
+  },
+  "/container/mounts": { selector: "id", values: "comment dst list mode src" },
+  "/interface": { selector: "name", values: "comment l2mtu mtu name" },
+  "/interface/ethernet/switch/vlan": {
+    selector: "id",
+    fixed: { action: "set" },
+    values: "comment independent-learning ports switch vlan-id",
+  },
+  "/interface/ovpn-client": {
+    selector: "name",
+    values:
+      "add-default-route auth certificate cipher comment connect-to disconnect-notify mac-address max-mtu mode port profile protocol route-nopull tls-version use-peer-dns user verify-server-certificate",
+  },
+  "/ip/cloud/back-to-home-file": {
+    selector: "id",
+    fixed: { action: "set" },
+    values: "allow-uploads comment expires path",
+  },
+  "/ip/cloud/back-to-home-user": {
+    selector: "numbers",
+    values:
+      "allow-lan client-allowed-address client-dns comment expires file-access file-access-path name",
+  },
+  "/ip/hotspot/user": {
+    selector: "id",
+    values:
+      "address comment email limit-bytes-in limit-bytes-out limit-bytes-total limit-uptime mac-address name profile routes server",
+  },
+  "/ip/ipsec/identity": {
+    selector: "id",
+    values:
+      "auth-method certificate comment eap-methods generate-policy match-by mode-config my-id notrack-chain peer policy-template-group remote-certificate remote-id username",
+  },
+  "/ip/ipsec/policy": {
+    selector: "id",
+    values:
+      "action comment dst-address dst-port group ipsec-protocols level peer proposal protocol sa-dst-address sa-src-address src-address src-port template tunnel",
+  },
+  "/ipv6/route": {
+    selector: "id",
+    values:
+      "check-gateway comment distance dst-address gateway pref-src routing-table scope target-scope vrf-interface",
+  },
+  "/zerotier": {
+    selector: "name",
+    values: "backup-priorities comment interfaces port route-distance",
+  },
   "/disk": {
     selector: "slot",
     values:

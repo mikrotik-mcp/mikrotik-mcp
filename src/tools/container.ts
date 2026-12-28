@@ -66,6 +66,16 @@ async function target(a: Identity, ctx: ToolContext): Promise<string> {
   );
 }
 
+async function requireFreeContainerName(name: string, ctx: ToolContext) {
+  const count = await containerRead(
+    new Cmd("/container print count-only where").set("name", name).build(),
+    ctx,
+  );
+  if (count.trim() !== "0")
+    throw new Error(
+      "Container name already exists or uniqueness could not be verified; no mutation performed.",
+    );
+}
 const runtimeSettings = {
   domain_name: textValue.optional(),
   hosts: textValue.optional().describe("Container host entries in host=ip format"),
@@ -629,14 +639,7 @@ const deviceTools: ToolModule = [
       if (!a.name || !a.interface || !a.root_dir)
         throw new Error("Provide name, interface and root_dir.");
       validateSettings(a);
-      const count = await containerRead(
-        new Cmd("/container print count-only where").set("name", a.name).build(),
-        ctx,
-      );
-      if (count.trim() !== "0")
-        throw new Error(
-          "Container name already exists or uniqueness could not be verified; no mutation performed.",
-        );
+      await requireFreeContainerName(a.name, ctx);
       const cmd = new Cmd("/container add")
         .set("name", a.name)
         .opt("remote-image", a.remote_image)
@@ -654,10 +657,11 @@ const deviceTools: ToolModule = [
     title: "Update Container",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Update exactly one container. Runtime settings require positive fully-stopped evidence. RouterOS accepts logging, comment and start_on_boot on a running container and may restart it when applying the change. Check lifecycle and application health afterwards. Named env/mount lists can affect other consumers.",
+      "Update exactly one container by id, name or tag. Use new_name to rename a stopped container. Review references in scripts before renaming. Runtime settings require positive fully-stopped evidence. RouterOS accepts logging, comment and start_on_boot on a running container and may restart it when applying the change. Check lifecycle and application health afterwards. Named env/mount lists can affect other consumers.",
     inputSchema: {
       ...runtimeSettings,
       ...IDENTITY,
+      new_name: textValue.optional().describe("Unused replacement name"),
       ...SETTINGS,
     },
     async handler(a, ctx) {
@@ -665,11 +669,23 @@ const deviceTools: ToolModule = [
       const changes = Object.keys({ ...SETTINGS, ...runtimeSettings }).filter(
         (key) => a[key] !== undefined,
       );
+      if (a.new_name !== undefined) changes.push("new_name");
       if (!changes.length) return "No updates specified.";
       const id = await target(a, ctx);
       if (changes.some((key) => !["logging", "comment", "start_on_boot"].includes(key)))
         await requireStopped(id, ctx);
-      await containerWrite(settings(new Cmd("/container set").set("numbers", id), a), ctx);
+      if (a.new_name !== undefined) await requireFreeContainerName(a.new_name, ctx);
+      const cmd = new Cmd("/container set").set("numbers", id).opt("name", a.new_name);
+      await containerWrite(settings(cmd, a), ctx);
+      if (a.new_name !== undefined) {
+        const verify = new Cmd("/container print count-only where")
+          .set(".id", id)
+          .raw("and")
+          .set("name", a.new_name);
+        const count = await containerReadBack(verify.build(), ctx);
+        if (count.trim() !== "1")
+          return "Error: Container rename unverified. Inspect the original ID before retrying.";
+      }
       return `Container update accepted. Observed read-back:\n\n${await containerReadBack(detailCommand(id), ctx)}`;
     },
   }),

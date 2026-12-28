@@ -102,6 +102,11 @@
       "type": "string",
       "minLength": 1
     },
+    "new_name": {
+      "description": "Unused replacement name",
+      "type": "string",
+      "minLength": 1
+    },
     "interface": {
       "description": "VETH interface(s); verify target syntax and image interface names",
       "type": "string",
