@@ -137,12 +137,86 @@ const inventoryInput = {
     .string()
     .min(1)
     .optional()
-    .describe("Sort this page ascending by one selected field. Offset follows router order."),
+    .describe(
+      "Sort by a selected public field. Prefix with - for descending order. By default only this page is sorted.",
+    ),
+  order_scope: z
+    .enum(["page", "table"])
+    .optional()
+    .describe(
+      "Use table for native order-by across the filtered table before pagination. The router must sort all matching keys.",
+    ),
+  group_by: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "Group by one public field. Use count_only to page groups or ids_only to page IDs across groups. Each count covers the entire group.",
+    ),
   menu: z.enum(menus),
   offset: z.number().int().min(0).max(1000000).default(0),
   limit: z.number().int().min(1).max(100).default(25),
   count_only: z.boolean().default(false),
 };
+// RouterOS count-only overwrites the group named "total". Keep the native
+// show-ids buckets and count on-device so even that label survives.
+async function groupedPage(
+  a: z.infer<z.ZodObject<typeof inventoryInput>>,
+  base: string,
+  where: string,
+  ctx: ToolContext,
+) {
+  const read = new Cmd(`${base} print as-value show-ids`)
+    .raw(a.config ? "config" : undefined)
+    .set("group-by", a.group_by!)
+    .raw(where.trim())
+    .build();
+  const end = a.offset + a.limit;
+  const entry = a.ids_only ? `"ids"=[:pick $bucket $skip (${end} - $cursor)];` : "";
+  const command = new Cmd(
+    `:do { :local data [${read}]; :local page [:toarray ""]; :local cursor 0; :foreach label,bucket in=$data do={ :local n [:len $bucket]; :local finish ($cursor + ${a.ids_only ? "$n" : "1"}); :if ($cursor < ${end} && $finish > ${a.offset}) do={ :local skip 0; :if ($cursor < ${a.offset}) do={ :set skip (${a.offset} - $cursor) }; :set ($page->[:len $page]) {${entry}"value"=[:tostr $label];"count"=$n} }; :set cursor $finish }; :put [:serialize to=json options=json.no-string-conversion value={"groups"=$page;"total"=$cursor}] }`,
+  ).build();
+  const raw = await executeMikrotikCommand(command, ctx, { maxMs: 15000 }).catch(() => "");
+  try {
+    const { groups, total } = z
+      .object({
+        total: z.int().nonnegative(),
+        groups: z
+          .array(
+            z.object({
+              value: z.string(),
+              count: z.int().positive(),
+              ids: a.ids_only
+                ? z
+                    .array(z.string().refine((id) => validId(a.menu, id)))
+                    .min(1)
+                    .max(a.limit)
+                : z.never().optional(),
+            }),
+          )
+          .max(a.limit),
+      })
+      .parse(JSON.parse(raw));
+    const received = groups.reduce((n, g) => n + (g.ids?.length ?? 1), 0);
+    if (
+      received !== Math.min(a.limit, Math.max(0, total - a.offset)) ||
+      groups.some((g) => g.ids && g.ids.length > g.count)
+    )
+      return "Error: Incomplete group page. Refresh the table.";
+    return JSON.stringify({
+      menu: a.menu,
+      group_by: a.group_by,
+      unit: a.ids_only ? "ids" : "groups",
+      total,
+      offset: a.offset,
+      next: end < total ? end : null,
+      groups,
+    });
+  } catch {
+    return "Error: Grouped print unavailable. Check RouterOS version, menu and field.";
+  }
+}
+
 function projectFields(fields: string[], source: "item" | "values") {
   const names = fields.map(quoted).join(";");
   return `:local selected [:toarray ""]; :foreach field in={${names}} do={ :if ([:typeof ($${source}->$field)]!="nil" && [:typeof ($${source}->$field)]!="nothing") do={ :set ($selected->$field) ($${source}->$field) } }`;
@@ -191,19 +265,30 @@ export const inventoryTools: ToolModule = [
       if (
         from &&
         (a.id ||
-          a.ids_only ||
+          (a.ids_only && !a.group_by) ||
           a.value_name ||
           filterById.has(a.menu) ||
           from.some((id) => !validId(a.menu, id)) ||
           new Set(from).size !== from.length)
       )
         return "Error: Use distinct supported from IDs for print, without id, get or find.";
-      if (a.config && (a.ids_only || !valueSourceMenus.has(a.menu)))
+      if (a.config && ((a.ids_only && !a.group_by) || !valueSourceMenus.has(a.menu)))
         return "Error: Use config only with print on a supported menu.";
       const previous = legacyFields[a.menu];
       const version = previous ? await routerOSVersion(ctx.device) : null;
       const older = version && (version.major < 7 || (version.major === 7 && version.minor < 26));
       const available = (previous && older ? previous : tableQueryFields[a.menu]).split(",");
+      if (
+        a.group_by &&
+        (!available.includes(a.group_by) ||
+          (!a.ids_only && !a.count_only) ||
+          a.fields ||
+          a.order_by ||
+          a.values)
+      )
+        return "Error: Select one public group_by field and either count_only or ids_only without columns, sorting or values.";
+      if ((a.order_scope && !a.order_by) || (a.order_by && a.count_only))
+        return "Error: order_scope requires order_by, and sorting cannot be combined with count_only.";
       if (a.value_name || a.as_string || a.as_string_value) {
         if (
           !a.id ||
@@ -221,6 +306,7 @@ export const inventoryTools: ToolModule = [
         !a.ids_only &&
         !a.fields &&
         !a.count_only &&
+        !a.order_by &&
         !a.config &&
         !from &&
         !Object.hasOwn(inventoryFields, a.menu)
@@ -231,10 +317,12 @@ export const inventoryTools: ToolModule = [
       if (a.ids_only && (a.fields || a.order_by || a.count_only))
         return "Error: Omit fields, order_by and count_only when using ids_only.";
       const selected = [...new Set(a.fields ?? available)];
+      const sortKey = a.order_by?.replace(/^-/, "");
       if (
         selected.some((k) => !available.includes(k)) ||
         a.filters?.some(({ field }) => !available.includes(field)) ||
-        (a.order_by && !selected.includes(a.order_by))
+        (sortKey !== undefined &&
+          !(a.order_scope === "table" ? available : selected).includes(sortKey))
       )
         return "Error: Select only public fields of this menu and sort by a selected field.";
       const fields = selected.join(",");
@@ -246,6 +334,7 @@ export const inventoryTools: ToolModule = [
       const path = a.menu.replaceAll("/", " ").trimStart();
       const base = `/${path}`;
       const config = a.config ? " config" : "";
+      if (a.group_by) return groupedPage(a, base, where, ctx);
       if (a.count_only) {
         const count = await executeMikrotikCommand(
           new Cmd(`${base} print count-only${config}${where}`).build(),
@@ -290,6 +379,22 @@ export const inventoryTools: ToolModule = [
       const resolve = requested
         ? `:local matched [:toarray ""]; :foreach item in=[${find}] do={ :set ($matched->[:tostr $item]) $item }; :local ids [:toarray ""]; :foreach ref in=${requested} do={ :if ([:tostr ($matched->$ref)]=$ref) do={ :set ($ids->[:len $ids]) ($matched->$ref) } }`
         : `:local ids [${find}]`;
+      // Only sort keys and IDs need global ordering. Fetch the full columns for one page.
+      const nativeOrder = a.order_scope === "table" ? a.order_by : undefined;
+      // Each print of /system/script/job can itself create a new transient job ID.
+      const snapshotJobs = nativeOrder && a.menu === "/system/script/job";
+      const ordering = nativeOrder
+        ? new Cmd(`${base} print as-value${config}`)
+            .set("proplist", snapshotJobs ? fields : sortKey!)
+            .set("order-by", nativeOrder)
+            .raw(where.trim())
+            .build()
+        : undefined;
+      const pageSelection = snapshotJobs
+        ? `:local ids [${ordering}]; :local page [:pick $ids ${a.offset} ${end}]`
+        : ordering
+          ? `:local ids [${ordering}]; :local page [:toarray ""]; :foreach item in=[:pick $ids ${a.offset} ${end}] do={ :local ref ($item->".id"); :if ([:len [:tostr $ref]]=0) do={ :error "Missing row ID" }; :set ($page->[:len $page]) $ref }`
+          : `${resolve}; :local page [:pick $ids ${a.offset} ${end}]`;
       // Limit rows on the router. An empty "from" needs a guard because it can select all records.
       const read = (columns: string) =>
         new Cmd(`${base} print as-value${config}`)
@@ -307,10 +412,16 @@ export const inventoryTools: ToolModule = [
       const fallback =
         hardwareField &&
         !a.fields &&
-        a.order_by !== hardwareField &&
+        sortKey !== hardwareField &&
         !a.filters?.some((f) => f.field === hardwareField) &&
         selected.includes(hardwareField);
-      const assign = `:set rows [${read(fields)}]`;
+      // CHR can ignore from= or return no rows when order-by is repeated.
+      // For ID filters, restore the requested order on just the selected page.
+      const reorder =
+        nativeOrder && filterById.has(a.menu)
+          ? '; :local indexed [:toarray ""]; :foreach item in=$rows do={ :set ($indexed->[:tostr ($item->".id")]) $item }; :foreach i,ref in=$page do={ :set ($rows->$i) ($indexed->[:tostr $ref]) }'
+          : "";
+      const assign = snapshotJobs ? ":set rows $page" : `:set rows [${read(fields)}]${reorder}`;
       const fetch = fallback
         ? `:do { ${assign} } on-error={ :set rows [${read(selected.filter((k) => k !== hardwareField).join(","))}]; :set reduced true }`
         : assign;
@@ -319,12 +430,14 @@ export const inventoryTools: ToolModule = [
       // unrequested keys on-device before serializing the page over SSH.
       const project = `:foreach idx,item in=$rows do={ ${projectFields(keys, "item")}; :set ($rows->$idx) $selected }`;
       const command = new Cmd(
-        `:do { ${resolve}; :local page [:pick $ids ${a.offset} ${end}]; :local rows [:toarray ""]; ${fallback ? ":local reduced false; " : ""}:if ([:len $page]>0) do={ ${fetch}; ${project} }; :put [:serialize to=json options=json.no-string-conversion value={"rows"=$rows;"total"=[:len $ids]${fallback ? ';"reduced"=$reduced' : ""}}] }`,
+        `:do { ${pageSelection}; :local rows [:toarray ""]; ${fallback ? ":local reduced false; " : ""}:if ([:len $page]>0) do={ ${fetch}; ${project} }; :put [:serialize to=json options=json.no-string-conversion value={"rows"=$rows;"total"=[:len $ids]${fallback ? ';"reduced"=$reduced' : ""}}] }`,
       ).build();
       const legacy = await isRouterOS6(ctx);
+      if (legacy && nativeOrder)
+        return "Error: Native table ordering requires RouterOS 7. Use page ordering on RouterOS 6.";
       const request = legacy
         ? new Cmd(
-            `${resolve}; :put [:len $ids]; :local page [:pick $ids ${a.offset} ${end}]; :if ([:len $page]>0) do={ :foreach row in=[${base} print as-value${config} ${filterById.has(a.menu) ? "where .id in $page" : "from=$page"}] do={ ${legacyProjection(keys)} } }`,
+            `${pageSelection}; :put [:len $ids]; :if ([:len $page]>0) do={ :foreach row in=[${base} print as-value${config} ${filterById.has(a.menu) ? "where .id in $page" : "from=$page"}] do={ ${legacyProjection(keys)} } }`,
           ).build()
         : command;
       const raw = await executeMikrotikCommand(request, ctx, { maxMs: 15000 });
@@ -359,11 +472,14 @@ export const inventoryTools: ToolModule = [
           (!rows.length && result.total > a.offset)
         )
           return "Error: Inventory fields unavailable or table changed. Refresh before continuing.";
-        const order = a.order_by;
+        const order = nativeOrder ? undefined : sortKey;
         if (order) {
           const collator = new Intl.Collator("en", { numeric: true });
           const key = (v: unknown) => (typeof v === "string" ? v : (JSON.stringify(v ?? "") ?? ""));
-          rows.sort((left, right) => collator.compare(key(left[order]), key(right[order])));
+          const direction = a.order_by?.startsWith("-") ? -1 : 1;
+          rows.sort(
+            (left, right) => direction * collator.compare(key(left[order]), key(right[order])),
+          );
         }
         return JSON.stringify({
           menu: a.menu,

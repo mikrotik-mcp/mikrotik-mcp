@@ -8380,7 +8380,17 @@
             }
           },
           "order_by": {
-            "description": "Sort this page ascending by one selected field. Offset follows router order.",
+            "description": "Sort by a selected public field. Prefix with - for descending order. By default only this page is sorted.",
+            "type": "string",
+            "minLength": 1
+          },
+          "order_scope": {
+            "description": "Use table for native order-by across the filtered table before pagination. The router must sort all matching keys.",
+            "type": "string",
+            "enum": ["page", "table"]
+          },
+          "group_by": {
+            "description": "Group by one public field. Use count_only to page groups or ids_only to page IDs across groups. Each count covers the entire group.",
             "type": "string",
             "minLength": 1
           },

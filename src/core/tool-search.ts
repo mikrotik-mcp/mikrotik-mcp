@@ -797,22 +797,44 @@ export function printSelection(query: string) {
   if (!table && !Object.hasOwn(settingsQueryFields, menu)) return;
   const columns: Readonly<Record<string, string>> = table ? tableQueryFields : settingsQueryFields;
   const args: Record<string, string | string[] | boolean> = { menu };
+  const allowed = columns[menu]!.split(",");
   for (const token of tokens.slice(pos + 1)) {
     if (token === "as-value" || token === "without-paging") continue;
     if (token === "config" && valueSourceMenus.has(menu)) args.config = true;
     else if (table && token === "count-only") args.count_only = true;
-    else if (table && token.startsWith("proplist=") && !args.fields) {
+    else if (table && token === "show-ids") args.ids_only = true;
+    else if (table && token.startsWith("group-by=") && !args.group_by) {
+      const group = token.slice(9);
+      if (!allowed.includes(group)) return;
+      args.group_by = group;
+    } else if (table && token.startsWith("order-by=") && !args.order_by) {
+      const order = token.slice(9);
+      if (!allowed.includes(order.replace(/^-/, ""))) return;
+      args.order_by = order;
+      args.order_scope = "table";
+    } else if (table && token.startsWith("proplist=") && !args.fields) {
       const fields = token.slice(9).split(",");
-      const allowed = columns[menu]!.split(",");
+
       if (fields.length > 64 || fields.some((k) => !allowed.includes(k))) return;
       args.fields = fields;
     } else if (table && token.startsWith("from=") && !args.from && !filterById.has(menu)) {
       const ids = token.slice(5).split(",");
-      if (ids.length > 100 || ids.some((id) => !validId(menu, id))) return;
+      if (
+        ids.length > 100 ||
+        ids.some((id) => !validId(menu, id)) ||
+        new Set(ids.map((id) => (id.startsWith("**") ? id : id.toUpperCase()))).size !== ids.length
+      )
+        return;
       args.from = ids;
     } else return;
   }
   if (Object.keys(args).length === 1) return;
+  if (
+    args.group_by &&
+    (Boolean(args.count_only) === Boolean(args.ids_only) || args.fields || args.order_by)
+  )
+    return;
+  if (!args.group_by && (args.ids_only || (args.order_by && args.count_only))) return;
   return { tool: table ? "read_routeros_table" : "read_routeros_settings", args };
 }
 

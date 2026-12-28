@@ -181,6 +181,24 @@ describe("find_tools", () => {
     const text = await run("find_tools", { query, limit: 1 });
     expect(text).toContain(`invoke_tool ${JSON.stringify({ name, arguments: args })}`);
   });
+  test.each([
+    [
+      "/interface bridge print order-by=-mtu proplist=name",
+      { order_by: "-mtu", order_scope: "table", fields: ["name"] },
+    ],
+    [
+      "/interface bridge print show-ids group-by=disabled",
+      { ids_only: true, group_by: "disabled" },
+    ],
+    ["/interface bridge print group-by=name count-only", { group_by: "name", count_only: true }],
+  ] as const)("preserves sorting and grouping in %s", async (query, args) => {
+    const text = await run("find_tools", { query, limit: 1 });
+    const call = JSON.parse(text.match(/invoke_tool (\{.*\})$/m)![1]!);
+    expect(call).toEqual({
+      name: "read_routeros_table",
+      arguments: { menu: "/interface/bridge", ...args },
+    });
+  });
   test("keeps server-required fields and does not infer a read from extra text", async () => {
     const ctx = createContext();
     const find = (query: string) =>

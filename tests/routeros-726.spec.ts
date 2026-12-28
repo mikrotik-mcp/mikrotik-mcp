@@ -2057,3 +2057,109 @@ test("from on Ethernet only degrades implicit switch fields, never an explicit r
   expect(await run("read_routeros_table", { menu, from, fields: ["switch"] })).toContain("Error:");
   expect(command.mock.calls[1]![0]).not.toContain("on-error=");
 });
+
+test("native order-by sorts matching IDs before slicing without overriding from", async () => {
+  const menu = "/interface/bridge";
+  const args = {
+    menu,
+    fields: ["name"],
+    order_by: "-mtu",
+    order_scope: "table",
+    limit: 2,
+    offset: 1,
+  };
+  command.mockResolvedValueOnce('{"total":4,"rows":[{"name":"zzz"},{"name":"aaa"}]}');
+  const result = JSON.parse((await run("read_routeros_table", args)) as string);
+  expect(result.rows.map((r: { name: string }) => r.name)).toEqual(["zzz", "aaa"]);
+  expect(result.next).toBe(3);
+  const query = command.mock.calls[0]![0];
+  expect(query).toContain("print as-value proplist=mtu order-by=-mtu");
+  expect(query).toContain("[:pick $ids 1 3]");
+  expect(query).toContain("print as-value proplist=name from=$page");
+  expect(query).not.toContain("order-by=-mtu from=$page");
+  command.mockResolvedValueOnce('{"total":2,"rows":[{"name":"aaa"},{"name":"zzz"}]}');
+  const local = JSON.parse(
+    (await run("read_routeros_table", { menu, fields: ["name"], order_by: "-name" })) as string,
+  );
+  expect(local.rows[0].name).toBe("zzz");
+});
+
+test("group-by counts include a group named total without colliding with the total", async () => {
+  const args = { menu: "/interface/bridge", group_by: "name", count_only: true };
+  command.mockResolvedValueOnce(
+    '{"total":2,"groups":[{"value":"aaa","count":2},{"value":"total","count":1}]}',
+  );
+  const result = JSON.parse((await run("read_routeros_table", args)) as string);
+  expect(result).toMatchObject({
+    total: 2,
+    unit: "groups",
+    groups: [
+      { value: "aaa", count: 2 },
+      { value: "total", count: 1 },
+    ],
+  });
+  const cmd = command.mock.calls[0]![0];
+  expect(cmd).toContain("print as-value show-ids group-by=name");
+  expect(cmd).not.toContain('"ids"=');
+});
+test("grouped ID pages validate identifiers and page size", async () => {
+  const args = {
+    menu: "/interface/bridge",
+    group_by: "disabled",
+    ids_only: true,
+    offset: 1,
+    limit: 2,
+  };
+  const page = (ids: string[]) =>
+    JSON.stringify({ total: 4, groups: [{ value: "true", count: 4, ids }] });
+  command
+    .mockResolvedValueOnce(page(["*A", "*B"]))
+    .mockResolvedValueOnce(page(["*B"]))
+    .mockResolvedValueOnce(page(["*A", "bad"]));
+  const read = async () => run("read_routeros_table", args);
+  const result = JSON.parse((await read()) as string);
+  expect(result).toMatchObject({
+    total: 4,
+    next: 3,
+    unit: "ids",
+    groups: [{ count: 4, ids: ["*A", "*B"] }],
+  });
+  expect(command.mock.calls[0]![0]).toContain("[:pick $bucket $skip (3 - $cursor)]");
+  expect(await read()).toContain("Error:");
+  expect(await read()).toContain("Error:");
+});
+test("sorting and grouping reject private columns and conflicts before SSH", async () => {
+  for (const args of [
+    { group_by: "name" },
+    { group_by: "private-key", count_only: true },
+    { group_by: "name", count_only: true, fields: ["name"] },
+    { group_by: "name", count_only: true, ids_only: true },
+    { order_by: "-private-key", order_scope: "table" },
+    { order_scope: "table" },
+    { order_by: "name", count_only: true },
+    { order_by: "name;:put", order_scope: "table" },
+  ])
+    expect(await run("read_routeros_table", { menu: "/interface/wireguard", ...args })).toContain(
+      "Error:",
+    );
+  expect(command).not.toHaveBeenCalled();
+});
+
+test("native sorting never repeats order-by on the page fetch", async () => {
+  for (const [menu, order_by] of [
+    ["/log", "time"],
+    ["/system/script/job", "type"],
+  ] as const) {
+    command.mockResolvedValueOnce('{"total":0,"rows":[]}');
+    await run("read_routeros_table", { menu, order_by, order_scope: "table", fields: [order_by] });
+    const cmd = command.mock.calls.at(-1)![0];
+    expect(cmd.match(/order-by=/g)).toHaveLength(1);
+    if (menu === "/log") {
+      expect(cmd).toContain("where .id in $page");
+      expect(cmd).toContain("($indexed->[:tostr $ref])");
+    } else {
+      expect(cmd.match(/script job print/g)).toHaveLength(1);
+      expect(cmd).toContain(":set rows $page");
+    }
+  }
+});
