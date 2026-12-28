@@ -16,15 +16,17 @@ description: "IPv6 firewall address-lists (`/ipv6 firewall address-list`)."
 
 **Add IPv6 Firewall Address-List Entry** · Risk: **write**
 
-Adds an IPv6 address or prefix to a named group (`/ipv6 firewall address-list`) referenced by IPv6 filter, mangle, NAT, and raw rules — use this to build blocklists, allowlists, or dynamic-population targets for IPv6 traffic. For IPv4 address lists use `add_address_list_entry`. Accepts a static entry or a timeout-expiring one (e.g. `1d00:00:00`); address formats: `2001:db8::1` or `2001:db8::/32`. Returns the created entry's detail including its `.id`.
+Adds an IPv6 address or prefix to a named group (`/ipv6 firewall address-list`) referenced by IPv6 filter, mangle, NAT, and raw rules — use this to build blocklists, allowlists, or dynamic-population targets for IPv6 traffic. For IPv4 address lists use `add_address_list_entry`. Supply a timeout for an expiring entry or dynamic=true for a memory-only entry. Use copy_from with a stable .id to inherit settings. Returns details including the new .id.
 
-| Parameter  | Required | Definition                                                                               |
-| ---------- | -------- | ---------------------------------------------------------------------------------------- |
-| `list`     | Yes      | Address-list name `{"type":"string"}`                                                    |
-| `address`  | Yes      | IPv6 address or prefix to add, e.g. '2001:db8::1' or '2001:db8::/32' `{"type":"string"}` |
-| `timeout`  | No       | Auto-remove timeout, e.g. '1d00:00:00' `{"type":"string"}`                               |
-| `comment`  | No       | `{"type":"string"}`                                                                      |
-| `disabled` | No       | `{"default":false,"type":"boolean"}`                                                     |
+| Parameter   | Required | Definition                                                                                                                                                           |
+| ----------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list`      | Yes      | Address-list name `{"type":"string","minLength":1}`                                                                                                                  |
+| `address`   | Yes      | Address, subnet or DNS name to add `{"type":"string","minLength":1}`                                                                                                 |
+| `timeout`   | No       | Expiry, e.g. 1d00:00:00. Use 0s to clear an inherited expiry. `{"type":"string","minLength":1}`                                                                      |
+| `dynamic`   | No       | Keep in memory only, even without an expiry. Dynamic entries cannot be disabled. `{"type":"boolean"}`                                                                |
+| `comment`   | No       | `{"type":"string"}`                                                                                                                                                  |
+| `disabled`  | No       | `{"type":"boolean"}`                                                                                                                                                 |
+| `copy_from` | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
 
 ## list_ipv6_address_lists
 

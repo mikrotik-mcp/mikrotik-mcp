@@ -346,6 +346,57 @@ test("ND requires an interface for a fresh prefix, DHCP allows no gateway and FI
   await run("add_routing_table", { name: "lab" });
   expect(command.mock.calls[0]?.[0]).toBe("/routing table add name=lab fib");
 });
+test.each([
+  ["ip", "add_address_list_entry", "192.0.2.1"],
+  ["ipv6", "add_ipv6_address_list_entry", "2001:db8::1"],
+])(
+  "%s address lists preserve dynamic copies, disabled overrides and read back the new ID",
+  async (family, tool, address) => {
+    const path = `/${family} firewall address-list`;
+    const args = { list: "lab", address, copy_from: "*A", disabled: false };
+    command
+      .mockResolvedValueOnce("true")
+      .mockResolvedValueOnce("*F")
+      .mockResolvedValueOnce(`Flags: D - DYNAMIC\r\n*F D list=lab address=${address}`);
+    expect(await run(tool, args)).toContain("added successfully");
+    expect(command.mock.calls.map(([c]) => c)).toEqual([
+      `:put [${path} get number=*A value-name=dynamic]`,
+      `:put [${path} add list=lab address=${address} dynamic=yes disabled=no copy-from=*A]`,
+      `${path} print detail show-ids where .id=*F`,
+    ]);
+    command.mockResolvedValueOnce("");
+    expect(await run(tool, args)).toContain("Source unavailable");
+    expect(command).toHaveBeenCalledTimes(4);
+    command.mockResolvedValueOnce("*1").mockResolvedValueOnce(`*11 list=lab address=${address}`);
+    expect(await run(tool, { address, list: "lab", dynamic: true })).toContain("unconfirmed");
+  },
+);
+
+test.each([
+  ["ip", "add_address_list_entry", "192.0.2.1"],
+  ["ipv6", "add_ipv6_address_list_entry", "2001:db8::1"],
+])(
+  "%s address lists require explicit timer removal before persistence",
+  async (family, tool, address) => {
+    const menu = `/${family}/firewall/address-list`;
+    const args = { list: "lab", address };
+    expect(await run(tool, { ...args, dynamic: true, disabled: true })).toMatch(/^Error:/);
+    expect(await run(tool, { ...args, dynamic: false, timeout: "10m" })).toMatch(/^Error:/);
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("true");
+    expect(await run(tool, { ...args, copy_from: "*A", dynamic: false })).toContain("timeout=0s");
+    const target = { menu, id: "*A", confirm_target: `${menu} *A` };
+    expect(
+      await run("edit_routeros_item", { ...target, properties: { dynamic: false } }),
+    ).toContain("timeout=0s");
+    expect(command.mock.calls.some(([cmd]) => / add | set /.test(cmd))).toBe(false);
+    await run("edit_routeros_item", { ...target, properties: { dynamic: false, timeout: "0s" } });
+    expect(
+      command.mock.calls.some(([cmd]) => cmd.endsWith(" set numbers=*A dynamic=no timeout=0s")),
+    ).toBe(true);
+  },
+);
+
 test("dedicated add descriptions and audit bindings use the registered creation inputs", async () => {
   for (const menu of Object.keys(dedicatedAddFields)) {
     const path = `${menu}/add`;

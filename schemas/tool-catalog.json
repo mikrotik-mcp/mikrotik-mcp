@@ -34434,29 +34434,40 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Adds an IPv6 address or prefix to a named group (`/ipv6 firewall address-list`) referenced by IPv6 filter, mangle, NAT, and raw rules — use this to build blocklists, allowlists, or dynamic-population targets for IPv6 traffic. For IPv4 address lists use `add_address_list_entry`. Accepts a static entry or a timeout-expiring one (e.g. `1d00:00:00`); address formats: `2001:db8::1` or `2001:db8::/32`. Returns the created entry's detail including its `.id`.",
+      "description": "Adds an IPv6 address or prefix to a named group (`/ipv6 firewall address-list`) referenced by IPv6 filter, mangle, NAT, and raw rules — use this to build blocklists, allowlists, or dynamic-population targets for IPv6 traffic. For IPv4 address lists use `add_address_list_entry`. Supply a timeout for an expiring entry or dynamic=true for a memory-only entry. Use copy_from with a stable .id to inherit settings. Returns details including the new .id.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "list": {
             "type": "string",
+            "minLength": 1,
             "description": "Address-list name"
           },
           "address": {
             "type": "string",
-            "description": "IPv6 address or prefix to add, e.g. '2001:db8::1' or '2001:db8::/32'"
+            "minLength": 1,
+            "description": "Address, subnet or DNS name to add"
           },
           "timeout": {
-            "description": "Auto-remove timeout, e.g. '1d00:00:00'",
-            "type": "string"
+            "description": "Expiry, e.g. 1d00:00:00. Use 0s to clear an inherited expiry.",
+            "type": "string",
+            "minLength": 1
+          },
+          "dynamic": {
+            "description": "Keep in memory only, even without an expiry. Dynamic entries cannot be disabled.",
+            "type": "boolean"
           },
           "comment": {
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
+          },
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
           }
         },
         "required": ["list", "address"]
@@ -45067,29 +45078,40 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Adds an address or subnet to a named IPv4 firewall address-list (`/ip firewall address-list`) — the mechanism for grouping IPs so firewall filter, NAT, and mangle rules can match them via `src-address-list` or `dst-address-list`. Use this for static entries; dynamic entries are auto-populated by firewall rules with `action=add-to-list`. Accepts a `timeout` (e.g. `'1d00:00:00'`) to auto-expire the entry. Returns the created entry's details including its `.id`.",
+      "description": "Adds an address or subnet to a named IPv4 firewall address-list (`/ip firewall address-list`) — the mechanism for grouping IPs so firewall filter, NAT, and mangle rules can match them via `src-address-list` or `dst-address-list`. Supply a timeout for an expiring entry or dynamic=true for a memory-only entry. Use copy_from with a stable .id to inherit settings. Returns details including the new .id.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "list": {
             "type": "string",
+            "minLength": 1,
             "description": "Address-list name"
           },
           "address": {
             "type": "string",
-            "description": "Address or subnet to add, e.g. '10.0.0.1' or '10.0.0.0/24'"
+            "minLength": 1,
+            "description": "Address, subnet or DNS name to add"
           },
           "timeout": {
-            "description": "Auto-remove timeout, e.g. '1d00:00:00'",
-            "type": "string"
+            "description": "Expiry, e.g. 1d00:00:00. Use 0s to clear an inherited expiry.",
+            "type": "string",
+            "minLength": 1
+          },
+          "dynamic": {
+            "description": "Keep in memory only, even without an expiry. Dynamic entries cannot be disabled.",
+            "type": "boolean"
           },
           "comment": {
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
+          },
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
           }
         },
         "required": ["list", "address"]

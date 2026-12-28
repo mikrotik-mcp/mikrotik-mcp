@@ -2396,6 +2396,12 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & Pick<Editor
         "wins-server": "wins_servers",
       },
     },
+    "/ip/firewall/address-list": {
+      values: "address comment copy-from disabled dynamic list timeout",
+    },
+    "/ipv6/firewall/address-list": {
+      values: "address comment copy-from disabled dynamic list timeout",
+    },
     "/ip/pool": { values: "comment copy-from name next-pool ranges" },
     "/ipv6/pool": { values: "address-lists comment copy-from from-pool name prefix prefix-length" },
     "/ipv6/nd/prefix": {

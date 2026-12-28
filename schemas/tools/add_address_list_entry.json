@@ -5,22 +5,33 @@
   "properties": {
     "list": {
       "type": "string",
+      "minLength": 1,
       "description": "Address-list name"
     },
     "address": {
       "type": "string",
-      "description": "Address or subnet to add, e.g. '10.0.0.1' or '10.0.0.0/24'"
+      "minLength": 1,
+      "description": "Address, subnet or DNS name to add"
     },
     "timeout": {
-      "description": "Auto-remove timeout, e.g. '1d00:00:00'",
-      "type": "string"
+      "description": "Expiry, e.g. 1d00:00:00. Use 0s to clear an inherited expiry.",
+      "type": "string",
+      "minLength": 1
+    },
+    "dynamic": {
+      "description": "Keep in memory only, even without an expiry. Dynamic entries cannot be disabled.",
+      "type": "boolean"
     },
     "comment": {
       "type": "string"
     },
     "disabled": {
-      "default": false,
       "type": "boolean"
+    },
+    "copy_from": {
+      "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
     }
   },
   "required": ["list", "address"]

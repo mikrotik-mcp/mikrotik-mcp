@@ -46,6 +46,7 @@ import {
 import { routerOSVersion, tlsVersionError, loggingVersionError } from "../core/routeros-v6";
 import { wifiVersionError } from "./_wifi-options";
 import { configChoices } from "./_config-choices";
+import { listLifetimeError } from "./_address-list";
 import { addSelectors, addVerifiedRow, executeRuleCreate, placement } from "./_create-rule";
 import { Cmd, quoted, looksLikeError } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
@@ -988,6 +989,10 @@ export const routerConfigTools: ToolModule = [
         }
       }
       if (!(await exists(path, id, ctx))) return "Error: Expected a single accessible row.";
+      if (menu === "/ip/firewall/address-list" || menu === "/ipv6/firewall/address-list") {
+        const error = await listLifetimeError(ctx, path, changes, id);
+        if (error) return error;
+      }
       if (
         menu === "/ip/hotspot/profile" &&
         changes["rate-limit"] &&

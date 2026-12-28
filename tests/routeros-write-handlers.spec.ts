@@ -350,6 +350,10 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
     if (tool.name === "create_ipv6_pool" || tool.name === "update_ipv6_pool")
       Object.assign(args, { prefix: "2001:db8::/48", prefix_length: 64, unset: undefined });
     if (tool.name === "add_ipv6_dhcp_client") args.pool_name = "isp-pd";
+    if (tool.name === "add_address_list_entry" || tool.name === "add_ipv6_address_list_entry") {
+      delete args.copy_from; // This fixture has no source row.
+      Object.assign(args, { dynamic: true, disabled: false });
+    }
     if (tool.name === "add_ipv6_dhcp_binding") delete args.prefix;
     if (tool.name === "add_ipv6_dhcp_relay") delete args.delay_time;
     if (tool.name.endsWith("_bgp_connection")) delete args.instance; // 7.17 has no explicit instance

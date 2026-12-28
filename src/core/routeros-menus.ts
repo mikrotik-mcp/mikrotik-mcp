@@ -2346,6 +2346,7 @@ export const dedicatedOperations = new Map<string, string>([
   ["/ip/dns/static/print", "list_dns_static"],
   ["/ip/dns/static/remove", "remove_dns_static"],
   ["/ip/dns/static/set", "update_dns_static"],
+  ["/ip/firewall/address-list/add", "add_address_list_entry"],
   ["/ip/firewall/address-list/disable", "disable_address_list_entry"],
   ["/ip/firewall/address-list/enable", "enable_address_list_entry"],
   ["/ip/firewall/connection/tracking/print", "get_connection_tracking_settings"],

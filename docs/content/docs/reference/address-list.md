@@ -55,15 +55,17 @@ Check exact group comment, stable IDs and original match fields for address-list
 
 **Add Firewall Address-List Entry** · Risk: **write**
 
-Adds an address or subnet to a named IPv4 firewall address-list (`/ip firewall address-list`) — the mechanism for grouping IPs so firewall filter, NAT, and mangle rules can match them via `src-address-list` or `dst-address-list`. Use this for static entries; dynamic entries are auto-populated by firewall rules with `action=add-to-list`. Accepts a `timeout` (e.g. `'1d00:00:00'`) to auto-expire the entry. Returns the created entry's details including its `.id`.
+Adds an address or subnet to a named IPv4 firewall address-list (`/ip firewall address-list`) — the mechanism for grouping IPs so firewall filter, NAT, and mangle rules can match them via `src-address-list` or `dst-address-list`. Supply a timeout for an expiring entry or dynamic=true for a memory-only entry. Use copy_from with a stable .id to inherit settings. Returns details including the new .id.
 
-| Parameter  | Required | Definition                                                                     |
-| ---------- | -------- | ------------------------------------------------------------------------------ |
-| `list`     | Yes      | Address-list name `{"type":"string"}`                                          |
-| `address`  | Yes      | Address or subnet to add, e.g. '10.0.0.1' or '10.0.0.0/24' `{"type":"string"}` |
-| `timeout`  | No       | Auto-remove timeout, e.g. '1d00:00:00' `{"type":"string"}`                     |
-| `comment`  | No       | `{"type":"string"}`                                                            |
-| `disabled` | No       | `{"default":false,"type":"boolean"}`                                           |
+| Parameter   | Required | Definition                                                                                                                                                           |
+| ----------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list`      | Yes      | Address-list name `{"type":"string","minLength":1}`                                                                                                                  |
+| `address`   | Yes      | Address, subnet or DNS name to add `{"type":"string","minLength":1}`                                                                                                 |
+| `timeout`   | No       | Expiry, e.g. 1d00:00:00. Use 0s to clear an inherited expiry. `{"type":"string","minLength":1}`                                                                      |
+| `dynamic`   | No       | Keep in memory only, even without an expiry. Dynamic entries cannot be disabled. `{"type":"boolean"}`                                                                |
+| `comment`   | No       | `{"type":"string"}`                                                                                                                                                  |
+| `disabled`  | No       | `{"type":"boolean"}`                                                                                                                                                 |
+| `copy_from` | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
 
 ## list_address_lists
 

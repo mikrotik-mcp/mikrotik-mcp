@@ -6,10 +6,11 @@
  * action=add-src-to-address-list).
  */
 import { z } from "zod";
+import { addListEntry, listEntryFields } from "./_address-list";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
+import { whereClause, looksLikeError, isEmpty, quoted } from "../core/routeros";
 
 export const ipv6FirewallAddressListTools: ToolModule = [
   defineTool({
@@ -21,37 +22,10 @@ export const ipv6FirewallAddressListTools: ToolModule = [
       "referenced by IPv6 filter, mangle, NAT, and raw rules — use this to build blocklists, " +
       "allowlists, or dynamic-population targets for IPv6 traffic. " +
       "For IPv4 address lists use `add_address_list_entry`. " +
-      "Accepts a static entry or a timeout-expiring one (e.g. `1d00:00:00`); address formats: " +
-      "`2001:db8::1` or `2001:db8::/32`. " +
-      "Returns the created entry's detail including its `.id`.",
-    inputSchema: {
-      list: z.string().describe("Address-list name"),
-      address: z
-        .string()
-        .describe("IPv6 address or prefix to add, e.g. '2001:db8::1' or '2001:db8::/32'"),
-      timeout: z.string().optional().describe("Auto-remove timeout, e.g. '1d00:00:00'"),
-      comment: z.string().optional(),
-      disabled: z.boolean().default(false),
-    },
+      "Supply a timeout for an expiring entry or dynamic=true for a memory-only entry. Use copy_from with a stable .id to inherit settings. Returns details including the new .id.",
+    inputSchema: listEntryFields,
     async handler(a, ctx) {
-      ctx.info(`Adding ${a.address} to IPv6 address-list '${a.list}'`);
-      const cmd = new Cmd("/ipv6 firewall address-list add")
-        .set("list", a.list)
-        .set("address", a.address)
-        .opt("timeout", a.timeout)
-        .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to add IPv6 address-list entry: ${result}`;
-
-      const details = await executeMikrotikCommand(
-        `/ipv6 firewall address-list print detail where list=${quoted(a.list)} address=${quoted(a.address)}`,
-        ctx,
-      );
-      return details.trim()
-        ? `IPv6 address-list entry added successfully:\n\n${details}`
-        : "IPv6 address-list entry added but unable to verify.";
+      return addListEntry("/ipv6 firewall address-list", a, ctx);
     },
   }),
 

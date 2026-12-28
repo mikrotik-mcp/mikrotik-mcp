@@ -5,6 +5,7 @@
  * static or dynamically populated (e.g. by rules with action=add-to-list).
  */
 import { z } from "zod";
+import { addListEntry, listEntryFields } from "./_address-list";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -150,35 +151,10 @@ export const addressListTools: ToolModule = [
     description:
       "Adds an address or subnet to a named IPv4 firewall address-list (`/ip firewall address-list`) — " +
       "the mechanism for grouping IPs so firewall filter, NAT, and mangle rules can match them via " +
-      "`src-address-list` or `dst-address-list`. Use this for static entries; dynamic entries are " +
-      "auto-populated by firewall rules with `action=add-to-list`. Accepts a `timeout` (e.g. " +
-      "`'1d00:00:00'`) to auto-expire the entry. Returns the created entry's details including its `.id`.",
-    inputSchema: {
-      list: z.string().describe("Address-list name"),
-      address: z.string().describe("Address or subnet to add, e.g. '10.0.0.1' or '10.0.0.0/24'"),
-      timeout: z.string().optional().describe("Auto-remove timeout, e.g. '1d00:00:00'"),
-      comment: z.string().optional(),
-      disabled: z.boolean().default(false),
-    },
+      "`src-address-list` or `dst-address-list`. Supply a timeout for an expiring entry or dynamic=true for a memory-only entry. Use copy_from with a stable .id to inherit settings. Returns details including the new .id.",
+    inputSchema: listEntryFields,
     async handler(a, ctx) {
-      ctx.info(`Adding ${a.address} to address-list '${a.list}'`);
-      const cmd = new Cmd("/ip firewall address-list add")
-        .set("list", a.list)
-        .set("address", a.address)
-        .opt("timeout", a.timeout)
-        .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to add address-list entry: ${result}`;
-
-      const details = await executeMikrotikCommand(
-        `/ip firewall address-list print detail where list=${quoted(a.list)} address=${quoted(a.address)}`,
-        ctx,
-      );
-      return details.trim()
-        ? `Address-list entry added successfully:\n\n${details}`
-        : "Address-list entry added but unable to verify.";
+      return addListEntry("/ip firewall address-list", a, ctx);
     },
   }),
 
