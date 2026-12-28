@@ -25,6 +25,7 @@ import { InvestigationsView } from "../pages/investigations/investigations";
 import { ServiceContractsView } from "../pages/service-contracts/service-contracts";
 import { ServiceRoutingView } from "../pages/service-routing/service-routing";
 import { IpIntelligenceView } from "../pages/ip-intelligence/ip-intelligence";
+import { LearningLab } from "../pages/learning-lab";
 import { NetworkLab } from "../pages/network-lab";
 import { BandwidthView } from "../pages/bandwidth/bandwidth";
 import { AutomationStudio } from "../pages/studio/studio";
@@ -248,6 +249,7 @@ export const pages = {
   "service-contracts": ServiceContractsView,
   "service-routing": ServiceRoutingView,
   "ip-intelligence": IpIntelligenceView,
+  "learning-lab": LearningLab,
   "network-lab": NetworkLab,
   bandwidth: BandwidthView,
   "automation-studio": AutomationStudio,

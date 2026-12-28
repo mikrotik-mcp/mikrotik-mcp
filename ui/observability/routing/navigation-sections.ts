@@ -58,6 +58,7 @@ const sections: Omit<NavigationSection, "views">[] = [
         label: "Performance lab",
         views: ["automation-studio", "network-lab", "bandwidth", "round-trip", "simulator"],
       },
+      { label: "Guided practice", views: ["learning-lab"] },
       { label: "Capture & evidence", views: ["packets", "flight-recorder", "support-bundles"] },
     ],
   },
@@ -127,6 +128,8 @@ export const PAGE_SEARCH_TERMS: Partial<Record<ViewId, string>> = {
   files:
     "files file manager winbox upload download drag drop sftp backup rsc npk copy transfer search disk storage",
   terminal: "terminal console cli shell winbox command run ssh routeros script history favourites",
+  "learning-lab":
+    "interactive training lessons tutorials tutor practice sandbox scenarios learning lab",
   "network-lab": "intelligence analytics experiments network lab replay twin",
   bandwidth: "tunnel speed throughput bandwidth test tcp udp transmit receive",
   "ip-intelligence":

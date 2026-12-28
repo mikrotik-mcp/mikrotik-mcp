@@ -92,6 +92,7 @@ export function NavIcon({ name }: { name: ViewId }): ReactNode {
         <path d="M3 6h7l4 6h7M3 18h7l4-6M18 9l3 3-3 3" />
       </>
     ),
+    "learning-lab": <path d="M2 9l10-5 10 5-10 5L2 9Zm4 2v6q6 5 12 0v-6m4-2v7" />,
     "network-lab": <path d="M9 3h6M10 3v6L4 19q-1 2 2 2h12q3 0 2-2L14 9V3M8 14h8M11 17h1" />,
     bandwidth: <path d="M3 17h18M5 13l4-5 4 3 6-7M15 4h4v4" />,
     "automation-studio": <path d="M3 4h6v6H3zM15 14h6v6h-6zM9 7h9v7M6 10v7h9" />,

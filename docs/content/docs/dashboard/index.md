@@ -13,6 +13,8 @@ Under **Router configuration**, open [RouterOS Inventory](/docs/dashboard/router
 
 Open [RouterOS Atlas](/docs/dashboard/atlas) to search offline manuals, compare releases and hardware, and read several routers together.
 
+Open [Learning Lab](/docs/dashboard/learning-lab) to rehearse router operations on sample data, check your answers and ask the tutor.
+
 Open [Network Lab](/docs/dashboard/network-lab) to compare tunnel performance, replay incidents, check dependencies and review routing scenarios.
 
 Open [Logs](/docs/dashboard/logs) to follow several routers at once, filter their messages and export matching entries.

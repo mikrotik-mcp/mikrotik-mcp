@@ -13,6 +13,7 @@ export type RootViewId =
   | "address-lists"
   | "files"
   | "logs"
+  | "learning-lab"
   | "network-lab"
   | "bandwidth"
   | "ip-intelligence"
@@ -82,6 +83,11 @@ export const VIEWS: { id: ViewId; label: string; sub: string }[] = [
     id: "network-lab",
     label: "Network Lab",
     sub: "Compare evidence and rehearse network decisions",
+  },
+  {
+    id: "learning-lab",
+    label: "Learning Lab",
+    sub: "Practice RouterOS scenarios and ask the tutor",
   },
   {
     id: "bandwidth",

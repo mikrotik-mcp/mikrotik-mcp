@@ -42,6 +42,13 @@ const HELP: Record<RootViewId, { what: string; tips: string[] }> = {
       "Unknown submission outcomes require polling the same run, not resubmission. Cleanup must be confirmed.",
     ],
   },
+  "learning-lab": {
+    what: "Interactive lessons on a synthetic network. No router commands are sent.",
+    tips: [
+      "Choose a workspace learner and version track. Only checked steps advance saved progress.",
+      "Try a worked example or trace a packet before answering. The tutor uses reference material unless you select a local model.",
+    ],
+  },
   "network-lab": {
     what: "Network evidence and what-if analysis.",
     tips: [

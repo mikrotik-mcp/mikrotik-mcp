@@ -640,6 +640,14 @@
       "viewportHeight": 990
     },
     {
+      "id": "learning-lab",
+      "fullPage": true,
+      "height": 1210,
+      "width": 1440,
+      "canvasCount": 0,
+      "viewportHeight": 1210
+    },
+    {
       "id": "network-lab",
       "fullPage": true,
       "height": 1460,
