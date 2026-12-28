@@ -8286,11 +8286,33 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read one page of selected, non-secret fields and .id values from a supported RouterOS v7 table. Includes User Manager payments, routing tables, DNS cache metadata, Dude inventory, bridge MST, VXLAN VTEPs, DNS adlists and forwarders, HotSpot, DHCP options, routing, Wi-Fi, container layers, switch host/VLAN tables, switch QoS ports and profiles, powerline, PTP, BFD key metadata, EVPN and optional packages. Use the exact slash-separated menu enum. Results are projections, not full configurations. Missing package or device support returns an error.",
+      "description": "Read public fields and .id values from a supported RouterOS table. For find use ids_only with optional exact filters. For get select one stable id and value_name. Includes User Manager payments, routing tables, DNS cache metadata, Dude inventory, bridge MST, VXLAN VTEPs, DNS adlists and forwarders, HotSpot, DHCP options, routing, Wi-Fi, container layers, switch host/VLAN tables, switch QoS ports and profiles, powerline, PTP, BFD key metadata, EVPN and optional packages. Use the exact slash-separated menu enum. Results are projections, not full configurations. Missing package or device support returns an error.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "value_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Read one public CLI field via get. A table requires id. Omit fields and filters."
+          },
+          "as_string": {
+            "description": "Request RouterOS as-string formatting for get.",
+            "type": "boolean"
+          },
+          "as_string_value": {
+            "description": "Request RouterOS as-string-value formatting for get.",
+            "type": "boolean"
+          },
+          "values": {
+            "description": "For get or find on Wi-Fi, Wi-Fi configuration/dashboard settings, CMR alerts/upgrades and apptraffic only.",
+            "type": "string",
+            "enum": ["all", "config"]
+          },
+          "ids_only": {
+            "description": "Use find to return one page of stable row IDs and total count without reading row contents.",
+            "type": "boolean"
+          },
           "fields": {
             "description": "Subset of the menu's public field names. Omit for all allowed fields.",
             "minItems": 1,
@@ -8660,11 +8682,29 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read selected properties and status of a supported singleton, including DHCP server defaults, IPsec settings, User Manager database usage, proxy statistics, clock, Wi-Fi, EasyMesh, CMR, PoE power limits, hardware routing, fans, RouterBOARD boot settings and button status. No button event scripts. No table selector. Passwords and credentials are omitted.",
+      "description": "Read selected properties and status of a supported singleton. Use value_name for one public get field. Supports menus including DHCP server defaults, IPsec settings, User Manager database usage, proxy statistics, clock, Wi-Fi, EasyMesh, CMR, PoE power limits, hardware routing, fans, RouterBOARD boot settings and button status. No button event scripts. No table selector. Passwords and credentials are omitted.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "value_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Read one public CLI field via get. A table requires id. Omit fields and filters."
+          },
+          "as_string": {
+            "description": "Request RouterOS as-string formatting for get.",
+            "type": "boolean"
+          },
+          "as_string_value": {
+            "description": "Request RouterOS as-string-value formatting for get.",
+            "type": "boolean"
+          },
+          "values": {
+            "description": "For get or find on Wi-Fi, Wi-Fi configuration/dashboard settings, CMR alerts/upgrades and apptraffic only.",
+            "type": "string",
+            "enum": ["all", "config"]
+          },
           "fields": {
             "description": "Subset of the menu's public field names. Omit for all allowed fields.",
             "minItems": 1,

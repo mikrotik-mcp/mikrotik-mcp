@@ -3,6 +3,24 @@
   "title": "read_routeros_settings",
   "type": "object",
   "properties": {
+    "value_name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Read one public CLI field via get. A table requires id. Omit fields and filters."
+    },
+    "as_string": {
+      "description": "Request RouterOS as-string formatting for get.",
+      "type": "boolean"
+    },
+    "as_string_value": {
+      "description": "Request RouterOS as-string-value formatting for get.",
+      "type": "boolean"
+    },
+    "values": {
+      "description": "For get or find on Wi-Fi, Wi-Fi configuration/dashboard settings, CMR alerts/upgrades and apptraffic only.",
+      "type": "string",
+      "enum": ["all", "config"]
+    },
     "fields": {
       "description": "Subset of the menu's public field names. Omit for all allowed fields.",
       "minItems": 1,

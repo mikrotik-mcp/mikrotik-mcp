@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   inventoryFields,
+  valueSourceMenus,
   settingsFields,
   removableMenus,
   moveMenus,
@@ -214,6 +215,13 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
     (op === "reset-counters-all" && allCounterMenus.some((m) => m === menu))
   )
     add("reset_routeros_counters");
+  if (op === "get" || op === "find") {
+    const variants = valueSourceMenus.has(menu) ? ["values"] : [];
+    const fields = ["value-name", "as-string", "as-string-value", ...variants];
+    if (Object.hasOwn(inventoryFields, menu))
+      add("read_routeros_table", op === "get" ? ["number", ...fields] : ["where", ...variants]);
+    if (op === "get" && Object.hasOwn(settingsFields, menu)) add("read_routeros_settings", fields);
+  }
   if (op === "print") {
     const tool = reads.get(menu);
     if (tool && tool !== dedicated) result.push({ path, tool, source: "dedicated", fields: [] });

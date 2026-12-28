@@ -1,4 +1,14 @@
 /** Static menu allowlists shared by tool schemas and CLI discovery. */
+// Only these menus advertise values=all|config for get or find.
+export const valueSourceMenus = new Set([
+  "/interface/wifi",
+  "/interface/wifi/configuration",
+  "/interface/wifi/dashboard/settings",
+  "/cmr/alert",
+  "/cmr/upgrade",
+  "/tool/apptraffic",
+]);
+
 export const inventoryFields = {
   "/ip/smb/users": "name,read-only,disabled",
   "/ppp/secret": "name,service,profile,disabled",

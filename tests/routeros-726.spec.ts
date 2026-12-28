@@ -1736,3 +1736,97 @@ test.each([
   expect(z.safeParse(schema, valid).success).toBe(true);
   expect(z.safeParse(schema, invalid).success).toBe(false);
 });
+
+test.each([
+  ["/interface/wifi/get", "read_routeros_table", "number"],
+  ["/interface/wifi/find", "read_routeros_table", "where"],
+  ["/interface/wifi/cap/get", "read_routeros_settings", "value-name"],
+  ["/interface/wifi/dashboard/settings/get", "read_routeros_settings", "values"],
+] as const)("public CLI discovery and coverage agree for %s", (path, tool, field) => {
+  expect(cliToolForQuery(path)).toBe(tool);
+  expect(bindings(path, []).find((b) => b.tool === tool)?.fields).toContain(field);
+});
+
+test("get selects exactly one allowed column, preserving empty values and rejecting missing targets", async () => {
+  const menu = "/interface/wifi",
+    args = { menu, id: "*A", value_name: "configuration.ssid", values: "config", as_string: true };
+  command
+    .mockResolvedValueOnce("value=  Guest  \r\n")
+    .mockResolvedValueOnce("value=\n")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("value=no\n");
+  const get = async () => run("read_routeros_table", args);
+  expect(JSON.parse((await get()) as string)).toEqual({
+    menu,
+    id: "*A",
+    values: { "configuration.ssid": "  Guest  " },
+  });
+  expect(command.mock.calls[0]?.[0]).toContain("[:len [/interface wifi find where .id=*A]] = 1");
+  expect(command.mock.calls[0]?.[0]).toContain(
+    "get number=*A value-name=configuration.ssid values=config as-string]",
+  );
+  expect(JSON.parse((await get()) as string).values["configuration.ssid"]).toBe("");
+  expect(await get()).toContain("Error:");
+  const result = await run("read_routeros_settings", {
+    menu: "/interface/wifi/cap",
+    value_name: "enabled",
+    as_string_value: true,
+  });
+  expect(JSON.parse(result as string).values).toEqual({ enabled: "no" });
+  expect(command.mock.calls[3]?.[0]).toContain(
+    "/interface wifi cap get value-name=enabled as-string-value]",
+  );
+});
+
+test("find reads only one page of stable IDs with quoted filters and no contents", async () => {
+  const menu = "/interface/wifi";
+  command.mockResolvedValueOnce("5\r\n*B\r\n*c\r\n").mockResolvedValueOnce("0\n");
+  const page = await run("read_routeros_table", {
+    menu,
+    ids_only: true,
+    values: "all",
+    offset: 1,
+    limit: 2,
+    filters: [{ field: "name", value: "Guest $name" }],
+  });
+  expect(JSON.parse(page as string)).toEqual({
+    menu,
+    total: 5,
+    ids: ["*B", "*c"],
+    offset: 1,
+    next: 3,
+  });
+  const query = command.mock.calls[0]?.[0];
+  expect(query).toContain('find values=all where name="Guest \\$name"');
+  expect(query).toContain("[:pick $ids 1 3]");
+  expect(query).not.toContain("print");
+  expect(
+    JSON.parse((await run("read_routeros_table", { menu, ids_only: true })) as string).ids,
+  ).toEqual([]);
+  for (const raw of ["", "2\n*2", "1\n0", "1\nprivate", "1\n*1\n*2"]) {
+    command.mockResolvedValueOnce(raw);
+    expect(await run("read_routeros_table", { menu, ids_only: true })).toContain("Error:");
+  }
+});
+
+test("get and find fail closed on secret fields and conflicting options", async () => {
+  const menu = "/ip/smb/users";
+  for (const options of [
+    { value_name: "name" },
+    { id: "*A", value_name: "password" },
+    { id: "*A", as_string: true },
+    { id: "*A", value_name: "name", values: "config" },
+    { id: "*A", value_name: "name", fields: ["name"] },
+    { id: "*A", value_name: "name", ids_only: true },
+    { ids_only: true, fields: ["name"] },
+    { ids_only: true, filters: [{ field: "password", value: "private" }] },
+    { ids_only: true, count_only: true },
+    { ids_only: true, order_by: "name" },
+    { ids_only: true, values: "all" },
+  ])
+    expect(await run("read_routeros_table", { menu, ...options })).toContain("Error:");
+  expect(
+    await run("read_routeros_settings", { menu: "/interface/wifi/cap", value_name: "password" }),
+  ).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+});

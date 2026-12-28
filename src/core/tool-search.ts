@@ -728,6 +728,13 @@ tableRoutes.set("ip ipsec policy set", "update_ipsec_policy");
 function registerMenus(menus: readonly string[], verb: string, tool: string) {
   for (const path of menus) tableRoutes.set(`${path.slice(1).replaceAll("/", " ")} ${verb}`, tool);
 }
+for (const [menu, tool] of menuDefaults) {
+  if (tool !== "read_routeros_table" && tool !== "read_routeros_settings") continue;
+  for (const verb of tool === "read_routeros_table" ? ["get", "find"] : ["get"]) {
+    const key = `${menu} ${verb}`;
+    if (!CLI_TOOLS.has(key) && !tableRoutes.has(key)) tableRoutes.set(key, tool);
+  }
+}
 registerMenus(Object.keys(settingsFields), "print", "read_routeros_settings");
 registerMenus(Object.keys(inventoryFields), "print", "read_routeros_table");
 registerMenus(stateMenus, "enable", "set_routeros_item_enabled");

@@ -6,9 +6,10 @@ import { z } from "zod";
 import { Cmd, looksLikeError, quoted } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { READ, defineTool } from "../core/registry";
+import type { ToolContext } from "../core/context";
 import type { ToolModule } from "../core/registry";
 
-import { settingsFields, inventoryFields } from "../core/routeros-menus";
+import { settingsFields, inventoryFields, valueSourceMenus } from "../core/routeros-menus";
 export { inventoryFields };
 
 // On CHR 7.25.3 these tables reject from= or interrupt populated reads.
@@ -36,7 +37,64 @@ const selection = z
   .max(64)
   .optional()
   .describe("Subset of the menu's public field names. Omit for all allowed fields.");
+const valueInput = {
+  value_name: z
+    .string()
+    .min(1)
+    .describe("Read one public CLI field via get. A table requires id. Omit fields and filters.")
+    .optional(),
+  as_string: z.boolean().optional().describe("Request RouterOS as-string formatting for get."),
+  as_string_value: z
+    .boolean()
+    .optional()
+    .describe("Request RouterOS as-string-value formatting for get."),
+  values: z
+    .enum(["all", "config"])
+    .optional()
+    .describe(
+      "For get or find on Wi-Fi, Wi-Fi configuration/dashboard settings, CMR alerts/upgrades and apptraffic only.",
+    ),
+};
+
+type ValueInput = z.infer<z.ZodObject<typeof valueInput>> & {
+  menu: string;
+  fields?: string[];
+  id?: string;
+};
+
+async function readValue(a: ValueInput, available: string[], ctx: ToolContext) {
+  if (!a.value_name || !available.includes(a.value_name) || a.fields)
+    return "Error: Select one public value_name without fields for get.";
+  if (a.values && !valueSourceMenus.has(a.menu)) return "Error: This menu does not support values.";
+  const path = `/${a.menu.slice(1).replaceAll("/", " ")}`;
+  const get = new Cmd(`${path} get`)
+    .opt("number", a.id)
+    .set("value-name", a.value_name)
+    .opt("values", a.values)
+    .raw(a.as_string ? "as-string" : undefined)
+    .raw(a.as_string_value ? "as-string-value" : undefined);
+  // CHR returns an empty value for both missing rows and unset properties.
+  const read = `:put ("value=" . [:tostr [${get.build()}]])`;
+  const exists = a.id ? new Cmd(`${path} find where`).set(".id", a.id).build() : undefined;
+  const query = exists ? `:if ([:len [${exists}]] = 1) do={ ${read} }` : read;
+  const raw = await executeMikrotikCommand(query, ctx, { maxMs: 10000 }).catch(() => "");
+  if (!raw.startsWith("value="))
+    return "Error: Value unavailable. Check the row, field and menu support.";
+  return JSON.stringify({
+    menu: a.menu,
+    id: a.id,
+    values: { [a.value_name]: raw.slice(6).replace(/\r?\n$/, "") },
+  });
+}
+
 const inventoryInput = {
+  ...valueInput,
+  ids_only: z
+    .boolean()
+    .optional()
+    .describe(
+      "Use find to return one page of stable row IDs and total count without reading row contents.",
+    ),
   fields: selection,
   id: z
     .string()
@@ -60,6 +118,7 @@ const inventoryInput = {
   count_only: z.boolean().default(false),
 };
 const settingsInput = {
+  ...valueInput,
   fields: selection,
   menu: z.enum(
     Object.keys(settingsFields) as [
@@ -93,7 +152,7 @@ export const inventoryTools: ToolModule = [
     title: "Read a RouterOS Inventory Table",
     annotations: READ,
     description:
-      "Read one page of selected, non-secret fields and .id values from a supported RouterOS v7 table. Includes User Manager payments, routing tables, DNS cache metadata, Dude inventory, bridge MST, VXLAN VTEPs, DNS adlists and forwarders, HotSpot, DHCP options, routing, Wi-Fi, container layers, switch host/VLAN tables, switch QoS ports and profiles, powerline, PTP, BFD key metadata, EVPN and optional packages. Use the exact slash-separated menu enum. Results are projections, not full configurations. Missing package or device support returns an error.",
+      "Read public fields and .id values from a supported RouterOS table. For find use ids_only with optional exact filters. For get select one stable id and value_name. Includes User Manager payments, routing tables, DNS cache metadata, Dude inventory, bridge MST, VXLAN VTEPs, DNS adlists and forwarders, HotSpot, DHCP options, routing, Wi-Fi, container layers, switch host/VLAN tables, switch QoS ports and profiles, powerline, PTP, BFD key metadata, EVPN and optional packages. Use the exact slash-separated menu enum. Results are projections, not full configurations. Missing package or device support returns an error.",
     inputSchema: inventoryInput,
     async handler(input, ctx) {
       const a = z.object(inventoryInput).parse(input);
@@ -101,6 +160,23 @@ export const inventoryTools: ToolModule = [
       const version = previous ? await routerOSVersion(ctx.device) : null;
       const older = version && (version.major < 7 || (version.major === 7 && version.minor < 26));
       const available = (previous && older ? previous : inventoryFields[a.menu]).split(",");
+      if (a.value_name || a.as_string || a.as_string_value) {
+        if (
+          !a.id ||
+          a.ids_only ||
+          a.count_only ||
+          a.filters ||
+          a.order_by ||
+          a.offset ||
+          a.limit !== 25
+        )
+          return "Error: Table get requires a single id without filters, sorting, pagination or count options.";
+        return readValue(a, available, ctx);
+      }
+      if (a.values && (!a.ids_only || !valueSourceMenus.has(a.menu)))
+        return "Error: Use values only with get or find on a supported menu.";
+      if (a.ids_only && (a.fields || a.order_by || a.count_only))
+        return "Error: Omit fields, order_by and count_only when using ids_only.";
       const selected = [...new Set(a.fields ?? available)];
       if (
         selected.some((k) => !available.includes(k)) ||
@@ -125,7 +201,32 @@ export const inventoryTools: ToolModule = [
         return count.trim();
       }
       const end = a.offset + a.limit;
-      const find = new Cmd(`${base} find${where}`).build();
+      const find = new Cmd(`${base} find`).opt("values", a.values).raw(where.trim()).build();
+      if (a.ids_only) {
+        const query = new Cmd(
+          `:local ids [${find}]; :put [:len $ids]; :foreach entry in=[:pick $ids ${a.offset} ${end}] do={:put $entry}`,
+        );
+        const raw = await executeMikrotikCommand(query.build(), ctx, { maxMs: 10000 }).catch(
+          () => "",
+        );
+        const [count, ...ids] = raw.trim().split(/\r?\n/);
+        const total = Number(count);
+        if (
+          !count ||
+          !/^\d+$/.test(count) ||
+          !Number.isSafeInteger(total) ||
+          ids.length !== Math.min(a.limit, Math.max(0, total - a.offset)) ||
+          ids.some((id) => !/^\*[0-9a-f]+$/i.test(id))
+        )
+          return "Error: Incomplete or invalid find result. Refresh the table.";
+        return JSON.stringify({
+          menu: a.menu,
+          total,
+          offset: a.offset,
+          next: end < total ? end : null,
+          ids,
+        });
+      }
       // Limit rows on the router. An empty "from" needs a guard because it can select all records.
       const read = (columns: string) =>
         new Cmd(`${base} print as-value`)
@@ -210,10 +311,13 @@ export const inventoryTools: ToolModule = [
     title: "Read one RouterOS settings menu",
     annotations: READ,
     description:
-      "Read selected properties and status of a supported singleton, including DHCP server defaults, IPsec settings, User Manager database usage, proxy statistics, clock, Wi-Fi, EasyMesh, CMR, PoE power limits, hardware routing, fans, RouterBOARD boot settings and button status. No button event scripts. No table selector. Passwords and credentials are omitted.",
+      "Read selected properties and status of a supported singleton. Use value_name for one public get field. Supports menus including DHCP server defaults, IPsec settings, User Manager database usage, proxy statistics, clock, Wi-Fi, EasyMesh, CMR, PoE power limits, hardware routing, fans, RouterBOARD boot settings and button status. No button event scripts. No table selector. Passwords and credentials are omitted.",
     inputSchema: settingsInput,
     async handler(input, ctx) {
-      const { menu, fields: requested } = z.object(settingsInput).parse(input);
+      const a = z.object(settingsInput).parse(input);
+      const { menu, fields: requested } = a;
+      if (a.value_name || a.as_string || a.as_string_value || a.values)
+        return readValue(a, settingsFields[menu].split(","), ctx);
       const path = `/${menu.slice(1).replaceAll("/", " ")}`;
       const available = settingsFields[menu].split(",");
       const fields = [...new Set(requested ?? available)];
