@@ -1507,6 +1507,41 @@ test.each([
   },
 );
 
+test.each(["cmd", "devices", "entrypoint", "env", "healthcheck-cmd", "shell"])(
+  "container %s discovery matches the stopped-container setter",
+  async (field) => {
+    const key = field.replaceAll("-", "_");
+    expect(
+      await run("describe_routeros_fields", { menu: "/container", operation: "edit", field }),
+    ).toMatch(/^Error:/);
+    const info = JSON.parse(
+      z
+        .string()
+        .parse(
+          await run("describe_routeros_fields", { menu: "/container", operation: "set", field }),
+        ),
+    );
+    expect(info.edit).toMatchObject({ tool: "update_container", selector_key: "id" });
+    expect(info.fields).toMatchObject([
+      { name: field, input_key: key, sensitive: field !== "devices" },
+    ]);
+    expect(command).not.toHaveBeenCalled();
+    const input = { id: "*A", [key]: "fixture" };
+    const { auditArguments } = await import("../src/observability/event");
+    if (field !== "devices")
+      expect(JSON.stringify(auditArguments("update_container", input, false))).not.toContain(
+        "fixture",
+      );
+    command
+      .mockResolvedValueOnce("1\n*A")
+      .mockResolvedValueOnce("confirmed-stopped")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("");
+    await run("update_container", input);
+    expect(command.mock.calls[2]?.[0]).toBe(`/container set numbers=*A ${field}=fixture`);
+  },
+);
+
 test("dedicated set discovery agrees with audited selectors and tool schemas", async () => {
   for (const [menu, spec] of Object.entries(dedicatedEditFields)) {
     const path = `${menu}/set`;

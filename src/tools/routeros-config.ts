@@ -3441,6 +3441,8 @@ export const routerConfigTools: ToolModule = [
               name === "sim-pin" ||
               name === "preshared-key" ||
               (a.menu === "/container/envs" && name === "value") ||
+              (a.menu === "/container" &&
+                ["env", "cmd", "entrypoint", "shell", "healthcheck-cmd"].includes(name)) ||
               name === "on-event" ||
               (name !== "token-refresh-handicap" &&
                 name !== "aaa.password-format" &&

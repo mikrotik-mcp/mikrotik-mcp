@@ -1865,6 +1865,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
     aliases: { network: "new_network", "zt-address": "new_zt_address" },
   },
   "/container": {
+    setOnly: "cmd devices entrypoint env healthcheck-cmd shell",
     selector: "id",
     aliases: { name: "new_name" },
     values:
