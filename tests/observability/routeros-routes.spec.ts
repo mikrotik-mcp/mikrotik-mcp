@@ -159,7 +159,7 @@ test("protects the review of high-impact operations and never echoes credentials
 });
 test("all reviewed operations expose a live schema with an audit reason when required", async () => {
   const catalog = await call();
-  expect(catalog.operations).toHaveLength(102);
+  expect(catalog.operations).toHaveLength(103);
   for (const op of catalog.operations) {
     const url = new URL(`https://lab.invalid/api/routeros/schema?tool=${op.name}`);
     const res = await routerosRoutes(new Request(url), url);
@@ -169,6 +169,32 @@ test("all reviewed operations expose a live schema with an audit reason when req
     if (op.name === "edit_routeros_item")
       expect(schema.menuFields["/ip/dns/forwarders"]).toBeDefined();
   }
+});
+
+test("confirmed HTTPS review masks secrets and binds the exact body", async () => {
+  const tool = "send_routeros_https_request";
+  const url = "https://example.org/private";
+  const args = {
+    url,
+    confirm_request: `POST ${url}`,
+    method: "post",
+    http_data: "private",
+    user: "alice",
+    password: "private",
+    http_auth_scheme: "basic",
+    reason: "Submit the lab check",
+  };
+  const body = { device: "lab", tool, args };
+  const { confirmation, summary } = await review(body);
+  expect(confirmation).toBeTruthy();
+  expect(summary.method).toBe("post");
+  expect(JSON.stringify(summary)).not.toMatch(/private|alice/);
+  expect(
+    (await call({ ...body, confirmation, args: { ...args, http_data: "changed" } })).status,
+  ).toBe(409);
+  configure({ dashboard: { files: false } });
+  expect((await call()).operations).not.toContainEqual(expect.objectContaining({ name: tool }));
+  expect(command).not.toHaveBeenCalled();
 });
 
 test("snapshot actions respect menu support and current write permissions", async () => {

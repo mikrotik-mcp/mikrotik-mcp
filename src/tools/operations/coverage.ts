@@ -328,6 +328,25 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
     });
   if (path === "/ip/cloud/set") add("set_back_to_home_vpn", ["back-to-home-vpn"]);
   if (path === "/snmp/send-trap") add("check_snmp_health", ["oid", "type", "value"]);
+  if (path === "/tool/fetch")
+    add("send_routeros_https_request", [
+      "url",
+      "address",
+      "src-address",
+      "ip-type",
+      "http-version",
+      "duration",
+      "idle-timeout",
+      "tls-version",
+      "http-method",
+      "http-header-field",
+      "http-data",
+      "http-content-encoding",
+      "http-auth-scheme",
+      "user",
+      "password",
+      "certificate",
+    ]);
   if (path === "/tool/snmp-get" || path === "/tool/snmp-walk")
     add("check_snmp_health", [
       "address",

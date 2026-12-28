@@ -1,4 +1,5 @@
 import { expect, test } from "vite-plus/test";
+import { redactSecrets } from "../src/utils/redact-secrets";
 import { auditArguments, auditOutput, REDACTED } from "../src/observability/event";
 
 test.each([true, false])(
@@ -30,3 +31,28 @@ test.each([true, false])(
     expect(split.src_path).toBe("/secret");
   },
 );
+
+test.each([true, false])("omits confirmed HTTPS request data even when broad=%s", (broad) => {
+  const name = "send_routeros_https_request";
+  const args = {
+    method: "post",
+    url: "https://example.org/private",
+    address: "192.0.2.1",
+    confirm_request: "POST https://example.org/private 192.0.2.1",
+    user: "alice",
+    password: "private",
+    certificate: "client",
+    http_data: "private",
+    http_header_field: [{ name: "If-Match", value: "private" }],
+  };
+  const wrapper = { name, arguments: args };
+  const expected = Object.fromEntries(
+    Object.keys(args).map((k) => [k, k === "method" ? "post" : REDACTED]),
+  );
+  expect(auditArguments(name, args, broad)).toEqual(expected);
+  expect(auditArguments("invoke_tool", wrapper, broad)).toEqual({ name, arguments: expected });
+  expect(auditOutput("invoke_tool", wrapper, "private", true)).not.toContain("private");
+  expect(redactSecrets('/tool fetch url=https://example.org/private http-data="private"')).toBe(
+    "/tool fetch [request omitted]",
+  );
+});

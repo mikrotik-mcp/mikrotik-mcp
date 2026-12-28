@@ -2394,6 +2394,7 @@
         "get_netwatch",
         "remove_netwatch",
         "fetch_from_router",
+        "send_routeros_https_request",
         "update_netwatch"
       ]
     },
@@ -14091,6 +14092,14 @@
     },
     {
       "name": "fetch_from_router",
+      "module": "network-tools",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "send_routeros_https_request",
       "module": "network-tools",
       "group": "System & Ops",
       "noDevice": false,

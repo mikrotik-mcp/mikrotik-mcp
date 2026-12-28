@@ -27,7 +27,7 @@ import { legacyPrint, routerOSVersion, tlsVersionError } from "../core/routeros-
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { dnsResolveCommand } from "../core/dns-resolve";
-import { WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
+import { WRITE, READ, DESTRUCTIVE, DANGEROUS, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import {
   looksLikeError,
@@ -286,6 +286,315 @@ async function readProbes(
     version?.major === 6 ? legacyPrint(cmd.build(), `.id,${fields}`) : cmd.build(),
     ctx,
   );
+}
+
+const fetchInput = z.object({
+  url: z
+    .url()
+    .max(2048)
+    .optional()
+    .describe("HTTP or HTTPS endpoint without embedded credentials, query or fragment"),
+  mode: z
+    .enum(["http", "https"])
+    .optional()
+    .describe("Required with a separate address instead of a URL."),
+  address: z
+    .string()
+    .min(1)
+    .max(318)
+    .regex(/^[^%\s]+$/)
+    .optional()
+    .describe(
+      "Destination IP or hostname with optional @VRF. With url, use @VRF or an approved IP optionally followed by @VRF. Use bare IPv6 here.",
+    ),
+  port: portNumber("Destination port. Must match any explicit URL port.").optional(),
+  host: z
+    .hostname()
+    .max(253)
+    .optional()
+    .describe(
+      "Virtual host and HTTPS certificate name for a separate address. With a custom hostname in a VRF, use an IP@VRF destination.",
+    ),
+  src_path: z
+    .string()
+    .max(2048)
+    .regex(/^\/[^?#\\\s]*$/)
+    .optional()
+    .describe(
+      "Absolute remote path without query or fragment. Only with separate mode and address.",
+    ),
+  http_percent_encoding: z
+    .boolean()
+    .optional()
+    .describe("Ask RouterOS to percent-encode the request path."),
+  duration_seconds: z
+    .number()
+    .int()
+    .min(1)
+    .max(10)
+    .default(10)
+    .describe("Total transfer limit in seconds."),
+  idle_timeout: z
+    .union([z.number().int().min(1).max(604800), z.literal("none")])
+    .default(5)
+    .describe("Idle timeout in seconds or none. The total transfer limit still applies."),
+  tls_version: tlsVersion.optional(),
+  method: z.enum(["get", "head"]).default("get"),
+  src_address: z
+    .union([z.ipv4(), z.ipv6()])
+    .optional()
+    .describe("Local IPv4 or IPv6 source address."),
+  ip_type: z
+    .enum(["any", "ipv4", "ipv6"])
+    .optional()
+    .describe("Address family for DNS resolution."),
+  http_version: z
+    .enum(["http1_1", "http2", "http2-forced"])
+    .optional()
+    .describe("HTTP/2 requires x86, CHR or ARM64. Use http2-forced to disallow fallback."),
+});
+const httpsRequest = fetchInput
+  .pick({
+    duration_seconds: true,
+    idle_timeout: true,
+    tls_version: true,
+    src_address: true,
+    ip_type: true,
+    http_version: true,
+  })
+  .extend({
+    url: z
+      .string()
+      .url()
+      .max(2048)
+      .describe("Exact HTTPS URL including any custom port. No credentials, query or fragment."),
+    address: fetchInput.shape.address.describe(
+      "Optional approved destination IP, IP@VRF or @VRF. Include it in confirm_request.",
+    ),
+    method: z.enum(["get", "head", "post", "put", "patch", "delete"]),
+    confirm_request: z
+      .string()
+      .max(2400)
+      .describe(
+        "Repeat uppercase method, exact URL and optional address separated by spaces. Example: POST https://example.org/api",
+      ),
+    http_data: z
+      .string()
+      .max(65536)
+      .refine(
+        (v) => !v.includes("\0") && Buffer.byteLength(v) <= 65536,
+        "Use up to 64 KiB of UTF-8 text without NUL.",
+      )
+      .optional()
+      .describe(
+        "Request body for POST, PUT or PATCH. RouterOS defaults to application/x-www-form-urlencoded.",
+      ),
+    http_content_encoding: z
+      .enum(["gzip", "deflate"])
+      .optional()
+      .describe("Compress the supplied non-empty POST or PUT body."),
+    http_header_field: z
+      .array(
+        z.strictObject({
+          name: z.enum([
+            "Accept",
+            "Accept-Language",
+            "Cache-Control",
+            "Content-Type",
+            "Content-Language",
+            "If-Match",
+            "If-None-Match",
+            "If-Modified-Since",
+            "If-Unmodified-Since",
+            "Idempotency-Key",
+            "X-Request-ID",
+          ]),
+          value: z
+            .string()
+            .min(1)
+            .max(2048)
+            .regex(/^[\x20-\x5B\x5D-\x7E]+$/),
+        }),
+      )
+      .min(1)
+      .max(11)
+      .optional()
+      .describe(
+        "Distinct request headers. Use printable ASCII without backslashes. Commas are escaped automatically.",
+      ),
+    certificate: z
+      .string()
+      .min(1)
+      .max(255)
+      .regex(/^\P{Cc}+$/u)
+      .optional()
+      .describe(
+        "Name of a valid installed client certificate with private key for mutual TLS. Server verification remains on.",
+      ),
+    http_auth_scheme: z
+      .enum(["basic", "digest"])
+      .optional()
+      .describe(
+        "Supply together with user and password. Basic sends credentials on the first request.",
+      ),
+    user: z
+      .string()
+      .min(1)
+      .max(255)
+      .regex(/^[^:\p{Cc}]+$/u)
+      .optional(),
+    password: z
+      .string()
+      .min(1)
+      .max(1024)
+      .regex(/^\P{Cc}+$/u)
+      .optional(),
+  });
+
+function requestError(a: z.infer<typeof httpsRequest>, url: URL) {
+  if (url.protocol !== "https:") return "Use HTTPS for requests with data or authentication.";
+  // Avoid applying an authenticated change to a path shortened by URL normalization.
+  const path = a.url.slice(a.url.indexOf("://") + 3).replace(/^[^/]*/, "") || "/";
+  if (path !== url.pathname)
+    return "Use the final, percent-encoded HTTPS path without dot segments.";
+  if (a.confirm_request !== [a.method.toUpperCase(), a.url, a.address].filter(Boolean).join(" "))
+    return "Confirm the method, URL and any destination address.";
+  if (a.http_data !== undefined && !["post", "put", "patch"].includes(a.method))
+    return "http_data requires POST, PUT or PATCH.";
+  if (a.http_content_encoding && (!a.http_data || !["post", "put"].includes(a.method)))
+    return "Compression requires a non-empty POST or PUT body.";
+  const auth = [a.user, a.password, a.http_auth_scheme];
+  if (auth.some(Boolean) && !auth.every(Boolean))
+    return "Supply user, password and http_auth_scheme together.";
+  if (
+    a.http_header_field &&
+    new Set(a.http_header_field.map((h) => h.name)).size !== a.http_header_field.length
+  )
+    return "Supply each header only once.";
+}
+
+async function applyHttpsRequest(cmd: Cmd, a: z.infer<typeof httpsRequest>, ctx: ToolContext) {
+  if (a.certificate) {
+    const find = new Cmd("/certificate print count-only where")
+      .set("name", a.certificate)
+      .raw("and private-key=yes and !expired and !revoked");
+    if ((await executeMikrotikCommand(find.build(), ctx)).trim() !== "1")
+      return "Error: Expected one valid installed certificate with a private key.";
+    cmd.set("certificate", a.certificate);
+  }
+  if (a.http_header_field) {
+    // RouterOS splits on commas after the console has unescaped the string.
+    const headers = a.http_header_field
+      .map((h) => `${h.name}:${h.value.replaceAll(",", "\\,")}`)
+      .join(",");
+    cmd.set("http-header-field", headers);
+  }
+  if (a.http_data !== undefined) cmd.raw(`http-data=${quoted(a.http_data)}`);
+  cmd
+    .opt("http-content-encoding", a.http_content_encoding)
+    .opt("http-auth-scheme", a.http_auth_scheme);
+  if (a.user && a.password) cmd.raw(`user=${quoted(a.user)}`).raw(`password=${quoted(a.password)}`);
+}
+
+async function fetchFromRouter(
+  a: z.infer<typeof fetchInput> | z.infer<typeof httpsRequest>,
+  ctx: ToolContext,
+) {
+  const advanced = "confirm_request" in a;
+  const probe = advanced ? undefined : a;
+  const url = a.url ? new URL(a.url) : undefined;
+  if (advanced && url) {
+    const error = requestError(a, url);
+    if (error) return `Error: ${error}`;
+  }
+  const [address = "", vrf, extra] = a.address?.split("@") ?? [];
+  if (extra !== undefined || (vrf !== undefined && !/^[A-Za-z0-9_.-]{1,63}$/.test(vrf)))
+    return "Error: Expected a single @VRF suffix in address.";
+  const ip = isIP(address);
+  const urlFamily = isIP(url?.hostname.replace(/^\[|\]$/g, "") ?? "");
+  if (url && a.url) {
+    const authority = /^https?:\/\/([^/?#]+)/i.exec(a.url)?.[1];
+    if (!authority || authority.includes("@") || /[\s\\?#]/.test(a.url) || url.port === "0")
+      return "Error: Expected a plain HTTP(S) endpoint without credentials, query or fragment.";
+    const port = /:(\d+)$/.exec(authority)?.[1];
+    if (port && probe?.port && Number(port) !== probe?.port)
+      return "Error: Conflicting URL and destination ports.";
+    if (probe?.src_path || probe?.host || (probe?.mode && `${probe?.mode}:` !== url.protocol))
+      return "Error: Use the URL for the host, path and protocol.";
+    // URL.hostname canonicalizes IPv6 and includes the brackets.
+    const pinnedHost = ip === 6 ? new URL(`http://[${address}]`).hostname : address;
+    if (address && (!ip || (urlFamily && pinnedHost !== url.hostname)))
+      return "Error: With a URL use @VRF or an IP consistent with the URL destination.";
+  } else if (
+    !probe?.mode ||
+    !address ||
+    (!ip && (/^[0-9.]+$/.test(address) || !z.hostname().safeParse(address).success))
+  ) {
+    return "Error: Provide a URL or mode and destination address.";
+  }
+  const https = url ? url.protocol === "https:" : probe?.mode === "https";
+  if (a.tls_version && !https) return "Error: tls_version requires HTTPS.";
+  // CHR 7.25 resolves hostname@vrf as one DNS name. Keep the DNS name in url.
+  const dnsVrf = !url && !ip && vrf;
+  if (dnsVrf && probe?.host && probe?.host.toLowerCase() !== address.toLowerCase())
+    return "Error: Use IP@VRF with a separate virtual host.";
+  const endpoint = dnsVrf ? `${probe?.mode}://${address}${probe?.src_path ?? "/"}` : url?.href;
+  const destination = ip || urlFamily;
+  const source = a.src_address ? isIP(a.src_address) : 0;
+  const family = a.ip_type === "ipv4" ? 4 : a.ip_type === "ipv6" ? 6 : 0;
+  if (new Set([source, destination, family].filter(Boolean)).size > 1)
+    return "Error: Source, destination and ip_type must use the same address family.";
+  const tlsError = await tlsVersionError(ctx, a.tls_version, "fetch");
+  if (tlsError) return tlsError;
+  const cmd = new Cmd("/tool fetch")
+    .opt("url", endpoint)
+    .opt("mode", probe?.mode)
+    .opt("address", dnsVrf ? `@${vrf}` : a.address)
+    .opt("port", probe?.port)
+    // Without a URL, RouterOS otherwise checks the resolved IP against the certificate.
+    .opt("host", endpoint ? undefined : (probe?.host ?? (https && !ip ? address : undefined)))
+    .opt("src-path", endpoint ? undefined : probe?.src_path)
+    .bool("http-percent-encoding", probe?.http_percent_encoding)
+    .set("http-method", a.method)
+    .set("http-max-redirect-count", 0)
+    .set("duration", `${a.duration_seconds}s`)
+    .set("idle-timeout", a.idle_timeout === "none" ? "none" : `${a.idle_timeout}s`)
+    .set("output", "none")
+    .opt("src-address", a.src_address)
+    .opt("ip-type", a.ip_type)
+    .opt("http-version", a.http_version);
+  if (https) cmd.set("check-certificate", "yes").opt("tls-version", a.tls_version);
+  let result: string;
+  try {
+    if (advanced) {
+      const error = await applyHttpsRequest(cmd, a, ctx);
+      if (error) return error;
+    }
+    result = flattenLiveOutput(await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 15000 }));
+  } catch {
+    return advanced
+      ? "Error: HTTPS request unconfirmed. Verify the destination before retrying."
+      : "Error: HTTP transfer failed. Check connectivity, endpoint settings and certificate trust.";
+  }
+  const status = result.match(/^[ \t]*status:.*$/gim)?.at(-1);
+  if (looksLikeError(result) || !status || !/^\s*status:\s*finished\s*$/i.test(status))
+    return advanced
+      ? "Error: HTTPS request unconfirmed. Verify the destination before retrying."
+      : "Error: RouterOS did not confirm a completed HTTP transfer.";
+  const code = result
+    .match(/^[ \t]*code:[ \t]*\d{3}[ \t]*$/gim)
+    ?.at(-1)
+    ?.trim()
+    .slice(-3);
+  if (code && !code.startsWith("2")) return `Error: Endpoint returned HTTP ${code}.`;
+  return result
+    .split(/\r?\n/)
+    .filter((line) =>
+      /^\s*(?:status:\s*finished|(?:downloaded|total|duration|uploaded):\s*[\d.]+[a-z\d.: ]*|code:\s*\d{3})\s*$/i.test(
+        line,
+      ),
+    )
+    .join("\n");
 }
 
 export const networkToolTools: ToolModule = [
@@ -686,148 +995,18 @@ export const networkToolTools: ToolModule = [
     title: "Check an HTTP Endpoint From the Router",
     annotations: WRITE,
     description:
-      "Run one bounded RouterOS /tool fetch GET or HEAD from the router. Provide a URL or separate mode, address and optional src_path. Reports transfer status and byte counts only. No file, body output, credential, query string or redirect support. HTTPS verifies the certificate. Use an authorized endpoint.",
-    inputSchema: {
-      url: z
-        .string()
-        .url()
-        .max(2048)
-        .optional()
-        .describe("HTTP or HTTPS endpoint without embedded credentials, query or fragment"),
-      mode: z
-        .enum(["http", "https"])
-        .optional()
-        .describe("Required with a separate address instead of a URL."),
-      address: z
-        .string()
-        .min(1)
-        .max(318)
-        .regex(/^[^%\s]+$/)
-        .optional()
-        .describe(
-          "Destination IP or hostname with optional @VRF. With url, use @VRF or an approved IP optionally followed by @VRF. Use bare IPv6 here.",
-        ),
-      port: portNumber("Destination port. Must match any explicit URL port.").optional(),
-      host: z
-        .hostname()
-        .max(253)
-        .optional()
-        .describe(
-          "Virtual host and HTTPS certificate name for a separate address. With a custom hostname in a VRF, use an IP@VRF destination.",
-        ),
-      src_path: z
-        .string()
-        .max(2048)
-        .regex(/^\/[^?#\\\s]*$/)
-        .optional()
-        .describe(
-          "Absolute remote path without query or fragment. Only with separate mode and address.",
-        ),
-      http_percent_encoding: z
-        .boolean()
-        .optional()
-        .describe("Ask RouterOS to percent-encode the request path."),
-      duration_seconds: z
-        .number()
-        .int()
-        .min(1)
-        .max(10)
-        .default(10)
-        .describe("Total transfer limit in seconds."),
-      idle_timeout: z
-        .union([z.number().int().min(1).max(604800), z.literal("none")])
-        .default(5)
-        .describe("Idle timeout in seconds or none. The total transfer limit still applies."),
-      tls_version: tlsVersion.optional(),
-      method: z.enum(["get", "head"]).default("get"),
-      src_address: z
-        .union([z.ipv4(), z.ipv6()])
-        .optional()
-        .describe("Local IPv4 or IPv6 source address."),
-      ip_type: z
-        .enum(["any", "ipv4", "ipv6"])
-        .optional()
-        .describe("Address family for DNS resolution."),
-      http_version: z
-        .enum(["http1_1", "http2", "http2-forced"])
-        .optional()
-        .describe("HTTP/2 requires x86, CHR or ARM64. Use http2-forced to disallow fallback."),
-    },
-    async handler(a, ctx) {
-      const url = a.url ? new URL(a.url) : undefined;
-      const [address = "", vrf, extra] = a.address?.split("@") ?? [];
-      if (extra !== undefined || (vrf !== undefined && !/^[A-Za-z0-9_.-]{1,63}$/.test(vrf)))
-        return "Error: Expected a single @VRF suffix in address.";
-      const ip = isIP(address);
-      const urlFamily = isIP(url?.hostname.replace(/^\[|\]$/g, "") ?? "");
-      if (url && a.url) {
-        const authority = /^https?:\/\/([^/?#]+)/i.exec(a.url)?.[1];
-        if (!authority || authority.includes("@") || /[\s\\?#]/.test(a.url) || url.port === "0")
-          return "Error: Expected a plain HTTP(S) endpoint without credentials, query or fragment.";
-        const port = /:(\d+)$/.exec(authority)?.[1];
-        if (port && a.port && Number(port) !== a.port)
-          return "Error: Conflicting URL and destination ports.";
-        if (a.src_path || a.host || (a.mode && `${a.mode}:` !== url.protocol))
-          return "Error: Use the URL for the host, path and protocol.";
-        // URL.hostname canonicalizes IPv6 and includes the brackets.
-        const pinnedHost = ip === 6 ? new URL(`http://[${address}]`).hostname : address;
-        if (address && (!ip || (urlFamily && pinnedHost !== url.hostname)))
-          return "Error: With a URL use @VRF or an IP consistent with the URL destination.";
-      } else if (
-        !a.mode ||
-        !address ||
-        (!ip && (/^[0-9.]+$/.test(address) || !z.hostname().safeParse(address).success))
-      ) {
-        return "Error: Provide a URL or mode and destination address.";
-      }
-      const https = url ? url.protocol === "https:" : a.mode === "https";
-      if (a.tls_version && !https) return "Error: tls_version requires HTTPS.";
-      // CHR 7.25 resolves hostname@vrf as one DNS name. Keep the DNS name in url.
-      const dnsVrf = !url && !ip && vrf;
-      if (dnsVrf && a.host && a.host.toLowerCase() !== address.toLowerCase())
-        return "Error: Use IP@VRF with a separate virtual host.";
-      const endpoint = dnsVrf ? `${a.mode}://${address}${a.src_path ?? "/"}` : url?.href;
-      const destination = ip || urlFamily;
-      const source = a.src_address ? isIP(a.src_address) : 0;
-      const family = a.ip_type === "ipv4" ? 4 : a.ip_type === "ipv6" ? 6 : 0;
-      if (new Set([source, destination, family].filter(Boolean)).size > 1)
-        return "Error: Source, destination and ip_type must use the same address family.";
-      const tlsError = await tlsVersionError(ctx, a.tls_version, "fetch");
-      if (tlsError) return tlsError;
-      const cmd = new Cmd("/tool fetch")
-        .opt("url", endpoint)
-        .opt("mode", a.mode)
-        .opt("address", dnsVrf ? `@${vrf}` : a.address)
-        .opt("port", a.port)
-        // Without a URL, RouterOS otherwise checks the resolved IP against the certificate.
-        .opt("host", endpoint ? undefined : (a.host ?? (https && !ip ? address : undefined)))
-        .opt("src-path", endpoint ? undefined : a.src_path)
-        .bool("http-percent-encoding", a.http_percent_encoding)
-        .set("http-method", a.method)
-        .set("http-max-redirect-count", 0)
-        .set("duration", `${a.duration_seconds}s`)
-        .set("idle-timeout", a.idle_timeout === "none" ? "none" : `${a.idle_timeout}s`)
-        .set("output", "none")
-        .opt("src-address", a.src_address)
-        .opt("ip-type", a.ip_type)
-        .opt("http-version", a.http_version);
-      if (https) cmd.set("check-certificate", "yes").opt("tls-version", a.tls_version);
-      let result: string;
-      try {
-        result = flattenLiveOutput(
-          await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 15000 }),
-        );
-      } catch {
-        return "Error: HTTP transfer failed. Check connectivity, endpoint settings and certificate trust.";
-      }
-      const status = result.match(/^[ \t]*status:.*$/gim)?.at(-1);
-      if (looksLikeError(result) || !status || !/^\s*status:\s*finished\s*$/i.test(status))
-        return "Error: RouterOS did not confirm a completed HTTP transfer.";
-      return result
-        .split(/\r?\n/)
-        .filter((line) => /^\s*(?:status|downloaded|total|duration|uploaded):/i.test(line))
-        .join("\n");
-    },
+      "Run one bounded RouterOS /tool fetch GET or HEAD from the router. Provide a URL or separate mode, address and optional src_path. Reports transfer status and byte counts only. No file, body output, credential, query string or redirect support. HTTPS verifies the certificate. Use an authorized endpoint. For headers, authentication or writes use send_routeros_https_request.",
+    inputSchema: fetchInput.shape,
+    handler: (input, ctx) => fetchFromRouter(fetchInput.parse(input), ctx),
+  }),
+  defineTool({
+    name: "send_routeros_https_request",
+    title: "Send one confirmed HTTPS request from the router",
+    annotations: DANGEROUS,
+    description:
+      "Use /tool fetch for one authorized HTTPS request with optional request headers, client certificate, authentication or text body. POST, PUT, PATCH and DELETE can change remote data. Confirm the exact method and destination. Never include secrets in the reason. No redirects, disk writes or response body. Verify the remote result before retrying. For an ordinary GET or HEAD probe use fetch_from_router.",
+    inputSchema: httpsRequest.shape,
+    handler: (input, ctx) => fetchFromRouter(httpsRequest.parse(input), ctx),
   }),
   defineTool({
     name: "update_netwatch",

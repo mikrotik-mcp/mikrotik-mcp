@@ -205,9 +205,24 @@ function auditInputFor(tool: string, args: unknown): unknown {
   if (tool === "upload_file" && args && typeof args === "object" && "content_base64" in args)
     return { ...args, content_base64: REDACTED };
   if (tool === "test_doh_endpoint") return { url: REDACTED, name: REDACTED };
-  if (tool === "fetch_from_router" && args && typeof args === "object") {
+  if (
+    (tool === "fetch_from_router" || tool === "send_routeros_https_request") &&
+    args &&
+    typeof args === "object"
+  ) {
     const input = { ...args } as Record<string, unknown>;
-    for (const key of ["url", "address", "host", "src_path"])
+    for (const key of [
+      "url",
+      "address",
+      "host",
+      "src_path",
+      "confirm_request",
+      "http_data",
+      "http_header_field",
+      "user",
+      "password",
+      "certificate",
+    ])
       if (Object.hasOwn(input, key)) input[key] = REDACTED;
     return input;
   }
@@ -269,7 +284,12 @@ export function auditOutput(tool: string, args: unknown, output: string, isError
     return isError
       ? "File transfer failed. Details omitted from activity history."
       : "File transfer response omitted from activity history.";
-  if ((name === "fetch_from_router" || name === "test_doh_endpoint") && isError)
+  if (
+    (name === "fetch_from_router" ||
+      name === "send_routeros_https_request" ||
+      name === "test_doh_endpoint") &&
+    isError
+  )
     return "Endpoint check failed. Details omitted from activity history.";
   if (name === "create_client_check")
     return "Client check created. Private invitation omitted from activity history.";

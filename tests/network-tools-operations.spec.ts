@@ -184,6 +184,131 @@ test("fetch requires the last transfer status to be finished", async () => {
     /^Error/,
   );
 });
+
+const requestTool = "send_routeros_https_request";
+const url = "https://example.org/ready";
+const post = { url, method: "post", confirm_request: `POST ${url}` };
+
+test.each(["post", "put", "patch", "delete", "get", "head"])(
+  "confirmed HTTPS %s is bounded and returns only transfer metadata",
+  async (method) => {
+    const address = "192.0.2.1@main";
+    command.mockResolvedValueOnce(
+      "status: connecting\r\nstatus: finished\r\ncode: 200\r\ndownloaded: 1KiB\r\ndata: private",
+    );
+    const result = await run(requestTool, {
+      url,
+      method,
+      address,
+      confirm_request: [method.toUpperCase(), url, address].join(" "),
+    });
+    expect(result).toContain("finished");
+    expect(result).not.toContain("private");
+    expect(command).toHaveBeenCalledTimes(1);
+    const cmd = command.mock.calls[0]![0];
+    expect(cmd).toContain(`/tool fetch url=${url}`);
+    expect(cmd).toContain("address=192.0.2.1@main");
+    expect(cmd).toContain(
+      `http-method=${method} http-max-redirect-count=0 duration=10s idle-timeout=5s output=none check-certificate=yes`,
+    );
+  },
+);
+
+test("fetch validates a client key and preserves UTF-8 data, commas and quoted credentials", async () => {
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("status: finished");
+  await run(requestTool, {
+    ...post,
+    certificate: "client",
+    http_data: 'پیام "$x"',
+    http_header_field: [
+      { name: "Accept", value: "application/json, text/plain" },
+      { name: "Content-Type", value: "application/json" },
+    ],
+    http_content_encoding: "gzip",
+    http_auth_scheme: "digest",
+    user: "alice",
+    password: "$key",
+  });
+  expect(command.mock.calls[0]![0]).toBe(
+    "/certificate print count-only where name=client and private-key=yes and !expired and !revoked",
+  );
+  const cmd = command.mock.calls[1]![0];
+  expect(cmd).toContain("certificate=client");
+  expect(cmd).toContain(
+    'http-header-field="Accept:application/json\\\\, text/plain,Content-Type:application/json"',
+  );
+  expect(cmd).toContain('http-data="پیام \\"\\$x\\""');
+  expect(cmd).toContain(
+    'http-content-encoding=gzip http-auth-scheme=digest user="alice" password="\\$key"',
+  );
+});
+test("fetch stops on a missing certificate and never echoes transport details", async () => {
+  command
+    .mockResolvedValueOnce("0")
+    .mockRejectedValueOnce(new Error("/private-token"))
+    .mockResolvedValueOnce("status: finished\ncode: 403\ndata: /private-token");
+  expect(await run(requestTool, { ...post, certificate: "ca" })).toContain("private key");
+  expect(command).toHaveBeenCalledTimes(1);
+  expect(await run(requestTool, post)).toMatch(/^Error: HTTPS request unconfirmed\.[^/]+$/);
+  expect(await run(requestTool, post)).toBe("Error: Endpoint returned HTTP 403.");
+});
+test("fetch rejects ambiguous destinations and invalid option combinations before SSH", async () => {
+  const header = { name: "Accept", value: "text/plain" };
+  for (const input of [
+    { confirm_request: `PUT ${url}` },
+    { address: "@main" },
+    { user: "u", password: "p" },
+    { http_auth_scheme: "basic" },
+    { http_header_field: [header, header] },
+    { http_content_encoding: "gzip", http_data: "" },
+    { method: "get", confirm_request: `GET ${url}`, http_data: "body" },
+    {
+      method: "patch",
+      confirm_request: `PATCH ${url}`,
+      http_data: "data",
+      http_content_encoding: "deflate",
+    },
+    ...[
+      "http://example.org",
+      `${url}/../other`,
+      `${url}/%2e%2e/other`,
+      `${url}?id=1`,
+      "https://u:p@example.org/",
+    ].map((target) => ({ url: target, confirm_request: `POST ${target}` })),
+  ])
+    expect(await run(requestTool, { ...post, ...input })).toMatch(/^Error:/);
+  for (const input of [
+    { confirm_request: undefined },
+    { method: "trace" },
+    { http_data: "\0" },
+    { http_data: "آ".repeat(32769) },
+    { http_header_field: [{ name: "Host", value: "example.org" }] },
+    ...["x\r\nHost: test", "x\\,hidden"].map((value) => ({
+      http_header_field: [{ ...header, value }],
+    })),
+  ])
+    await expect(run(requestTool, { ...post, ...input })).rejects.toThrow();
+  await expect(run("fetch_from_router", post)).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
+test("fetch exposes the separate HTTPS binding for authenticated requests", async () => {
+  const { bindings } = await import("../src/tools/operations/coverage");
+  expect(bindings("/tool/fetch", [])).toContainEqual(
+    expect.objectContaining({
+      tool: requestTool,
+      fields: expect.arrayContaining([
+        "http-data",
+        "http-content-encoding",
+        "http-header-field",
+        "certificate",
+        "user",
+        "password",
+        "http-auth-scheme",
+      ]),
+    }),
+  );
+});
+
 test("traceroute sends an explicit negative DNS choice", async () => {
   command.mockResolvedValueOnce("1 192.0.2.1");
   await run("traceroute", { address: "192.0.2.1", use_dns: false });

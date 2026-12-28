@@ -104,6 +104,7 @@ const changes = new Set([
   "read_modbus_holding_registers",
   "test_lora_lab_transmitter",
   "fetch_from_router",
+  "send_routeros_https_request",
   "update_netwatch",
   "quick_sniffer",
   "copy_lab_traffic_template",
@@ -131,6 +132,7 @@ const fileTools = new Set([
   "manage_router_file",
   "create_router_file",
   "fetch_from_router",
+  "send_routeros_https_request",
 ]);
 const configMaps = new Map([
   ["add_routeros_item", rowAddFields],

@@ -1,6 +1,6 @@
 {
   "version": "7.21.2",
-  "toolCount": 1500,
+  "toolCount": 1501,
   "moduleCount": 198,
   "dashboardCount": 77,
   "modules": [
@@ -1800,6 +1800,7 @@
         "get_netwatch",
         "remove_netwatch",
         "fetch_from_router",
+        "send_routeros_https_request",
         "update_netwatch"
       ]
     },
