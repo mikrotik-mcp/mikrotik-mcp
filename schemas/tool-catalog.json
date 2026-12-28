@@ -36818,6 +36818,10 @@
             "pattern": "^\\*[0-9a-fA-F]+$",
             "description": "Stable .id from a fresh listing"
           },
+          "disabled": {
+            "description": "Add accepts true only. For set, use false alone with expected_count to enable, or true alone to disable. Other edits require a disabled rule.",
+            "type": "boolean"
+          },
           "copy_from": {
             "description": "Copy a stable source ID into a new disabled lab entry.",
             "type": "string",

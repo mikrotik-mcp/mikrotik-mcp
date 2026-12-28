@@ -2296,6 +2296,8 @@ test("Fantasy rules are created disabled with explicit route capacity and stable
     expect(await run(tool, { ...input, ...bad })).toMatch(/^Error:/);
   const preview = z.string().parse(await run(tool, input));
   expect(preview).toContain("capacity needed: 3.");
+  expect(await run(tool, { ...input, disabled: false })).toMatch(/^Error:/);
+  expect(await run(tool, { ...input, disabled: true })).toBe(preview);
   const confirm_target = preview.split("confirm_target: ")[1];
   expect(await run(tool, { ...input, count: 3, confirm_target })).toMatch(/^Error:/);
   expect(command).not.toHaveBeenCalled();
@@ -2305,6 +2307,16 @@ test("Fantasy rules are created disabled with explicit route capacity and stable
     ':put [/routing fantasy add disabled=yes name=lab dst-address=192.0.2.0/24 prefix-length=28-30 gateway=ether1 scope=40-50 target-scope=30 instance-id=0 dealer-id=0 seed=test count=2 offset=0 priv-offs=0 priv-size=0 use-hold=no comment="only a test"]',
   );
   expect(command.mock.calls[1]?.[0]).toContain("where .id=*F and disabled=yes and count=2");
+  const edit = { ...input, action: "set", id: "*F" };
+  const target = z
+    .string()
+    .parse(await run(tool, edit))
+    .split("confirm_target: ")[1];
+  command.mockResolvedValueOnce("changed").mockResolvedValueOnce("1");
+  expect(await run(tool, { ...edit, confirm_target: target })).toContain("*F is disabled");
+  expect(command.mock.calls[2]?.[0]).toContain(
+    '/routing fantasy set numbers=*F name=lab dst-address=192.0.2.0/24 prefix-length=28-30 gateway=ether1 scope=40-50 target-scope=30 instance-id=0 dealer-id=0 seed=test count=2 offset=0 priv-offs=0 priv-size=0 use-hold=no comment="only a test"',
+  );
 });
 
 test.each([
@@ -2312,6 +2324,9 @@ test.each([
   [{ action: "disable" }, "disabled=no", "disabled"],
   [{ action: "remove" }, "disabled=yes", "Removed"],
   [{ action: "set", count: 0 }, "disabled=yes", "disabled"],
+  [{ action: "set", disabled: true, count: 0 }, "disabled=yes", "disabled"],
+  [{ action: "set", disabled: false, expected_count: 0 }, "disabled=yes and count=0", "enabled"],
+  [{ action: "set", disabled: true }, "disabled=no", "disabled"],
 ] as const)("Fantasy guard and readback for %o", async (input, guard, expected) => {
   const tool = "manage_fantasy_routes";
   const args = { ...input, id: "*C" };
@@ -2331,9 +2346,38 @@ test.each([
     `[:len [/routing fantasy find where .id=*C and ${guard}]]`,
   );
   expect(command.mock.calls[0]?.[0]).toContain(`/routing fantasy ${input.action} numbers=*C`);
+  if ("disabled" in input) {
+    expect(command.mock.calls[0]?.[0]).toContain(
+      `set numbers=*C disabled=${input.disabled ? "yes" : "no"}`,
+    );
+    expect(command.mock.calls[2]?.[0]).toContain(`disabled=${input.disabled ? "yes" : "no"}`);
+  }
   expect(command.mock.calls[2]?.[0]).toContain(":put [:len [/routing fantasy find where .id=*C");
 });
 
+test("Fantasy set cannot combine activation with edits or reuse a preview for another count", async () => {
+  const name = "manage_fantasy_routes";
+  const args = { action: "set", id: "*A", disabled: false };
+  for (const bad of [
+    {},
+    { expected_count: 0, count: 0 },
+    { expected_count: 0, comment: "change" },
+    { action: "enable", expected_count: 0 },
+    { action: "remove", disabled: true },
+    { action: "disable" },
+    { disabled: true, expected_count: 0 },
+  ])
+    expect(await run(name, { ...args, ...bad })).toMatch(/^Error:/);
+  const target = z
+    .string()
+    .parse(await run(name, { ...args, expected_count: 0 }))
+    .split("confirm_target: ")[1];
+  expect(target).toContain("disabled=no");
+  expect(await run(name, { ...args, expected_count: 1, confirm_target: target })).toMatch(
+    /^Error:/,
+  );
+  expect(command).not.toHaveBeenCalled();
+});
 test("Fantasy activation rejects absent count and fails closed on uncertain outcomes", async () => {
   const tool = "manage_fantasy_routes";
   const args = { action: "enable", id: "*3" };

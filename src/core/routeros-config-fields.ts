@@ -1875,6 +1875,13 @@ type EditorSpec = FieldList & {
 };
 const netwatchUnset = `${dedicatedUnset["/tool/netwatch"]} up-script down-script test-script`;
 export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
+  "/routing/fantasy": {
+    selector: "id",
+    fixed: { action: "set" },
+    values:
+      "comment count dealer-id dst-address gateway instance-id name offset prefix-length priv-offs priv-size scope seed target-scope use-hold",
+    setOnly: "disabled",
+  },
   "/zerotier/controller/member": {
     selector: "id",
     fixed: { action: "set" },
@@ -2891,8 +2898,9 @@ export const dedicatedAddFields: Readonly<Record<string, FieldList & DedicatedCr
       aliases: { afi: "address_families", "output.filter-chain": "output_filter" },
     },
     "/routing/fantasy": {
-      values:
-        "comment copy-from count dealer-id dst-address gateway instance-id name offset prefix-length priv-offs priv-size scope seed target-scope use-hold",
+      values: `${dedicatedEditFields["/routing/fantasy"]!.values} copy-from disabled`,
+      fixed: { action: "add" },
+      requiredInputs: ["name", "dst_address", "gateway", "count"],
     },
     "/user-manager/profile": {
       values:
