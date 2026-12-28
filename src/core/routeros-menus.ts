@@ -1074,6 +1074,7 @@ export const printModes = [
   "status",
   "usage",
   "pfc",
+  "activity",
 ] as const;
 export const menuPrintModes: Readonly<Record<string, readonly (typeof printModes)[number][]>> = {
   "/caps-man/registration-table": ["stats"],
@@ -1105,7 +1106,7 @@ export const menuPrintModes: Readonly<Record<string, readonly (typeof printModes
   "/ip/hotspot/host": ["bytes", "packets", "status"],
   "/ip/hotspot/user": ["bytes", "packets"],
   "/ip/ipsec/active-peers": ["stats"],
-  "/ip/kid-control/device": ["stats"],
+  "/ip/kid-control/device": ["stats", "activity"],
   "/ip/route": ["stats"],
   "/ipv6/firewall/filter": ["stats"],
   "/ipv6/firewall/mangle": ["stats"],
@@ -1407,11 +1408,19 @@ const ethernetCounters = [
   "current-learned,custom-drop-packet,fc-fec-block-corrected,fc-fec-block-uncorrected,fc-fec-rx-block,not-learned,policy-drop-packet,rs-fec-codewords,rs-fec-corrected,rs-fec-symbol-error,rs-fec-uncorrected",
 ].join(",");
 
-// Hardware-specific thresholds and queue capacities are opt-in.
-export const qosPortSummaries: Partial<Record<(typeof printModes)[number], string>> = {
-  stats: "name,tx-packet,tx-bytes,tx-drop-packet,tx-drop-byte",
-  usage: "name,packet-use,byte-use,byte-max",
-  pfc: "name,pfc,pfc-rx,pfc-tx,pfc-paused-tc",
+export const printSummaries: Partial<
+  Record<keyof typeof tableSummaryFields, Partial<Record<(typeof printModes)[number], string>>>
+> = {
+  "/interface/ethernet/switch/qos/port": {
+    stats: "name,tx-packet,tx-bytes,tx-drop-packet,tx-drop-byte",
+    usage: "name,packet-use,byte-use,byte-max",
+    pfc: "name,pfc,pfc-rx,pfc-tx,pfc-paused-tc",
+  },
+  "/interface/ethernet/switch/rule": { stats: "switch,ports,packets,bytes" },
+  "/ip/kid-control/device": {
+    activity: "name,rate-down,rate-up",
+    stats: "name,idle-time,rate-down,rate-up,bytes-down,bytes-up",
+  },
 };
 const qosPortCounters = [
   "name,switch,tx-packet,tx-bytes,tx-drop-packet,tx-drop-byte,packet-use,byte-use,byte-max,rx-pause,tx-pause,pfc-rx,pfc-tx,pfc-unknown,pfc-paused-tc",
@@ -1458,6 +1467,9 @@ const dhcpClientFields =
 
 export const tableQueryFields = {
   ...tableSummaryFields,
+  "/ip/ipsec/key/rsa": `${tableSummaryFields["/ip/ipsec/key/rsa"]},key-size`,
+  "/interface/w60g": `${tableSummaryFields["/interface/w60g"]},disabled,running,rx-mpdu-crc-err,rx-mpdu-crc-ok,rx-ppdu,tx-fw-msdu,tx-io-msdu,tx-mpdu-new,tx-mpdu-retry,tx-mpdu-total,tx-ppdu,tx-ppdu-from-q,tx-sw-msdu`,
+  "/ip/kid-control/device": `${tableSummaryFields["/ip/kid-control/device"]},activity,blocked,dynamic,idle-time,inactive,ip-address,limited,rate-down,rate-up`,
   "/interface/ethernet/switch/qos/port": `${tableSummaryFields["/interface/ethernet/switch/qos/port"]},${qosPortCounters}`,
   "/interface/pwr-line": `${tableSummaryFields["/interface/pwr-line"]},${ethernetCounters},arp,arp-accept,arp-timeout,default-name,driver-rx-byte,driver-rx-packet,driver-tx-byte,driver-tx-packet,l2mtu,loop-protect,loop-protect-disable-time,loop-protect-send-interval,orig-mac-address,rx-drop,rx-flow-control,rx-packet,switch,tx-drop,tx-flow-control,tx-packet`,
   "/disk": `${tableSummaryFields["/disk"]},active-time,available-spare,available-spare-threshold,compress,controller-busy-time,critical-temperature,critical-temperature-time,critical-warning,discard-bytes,discard-merges,discard-ops,discard-time,file-offset,file-size,flush-ops,flush-time,free-inodes,fs-label,fw-version,host-read-cmds,host-write-cmds,in-flight-ops,interface-speed,io-ops,iscsi-address,iscsi-export,iscsi-port,iscsi-server-port,last-seen,media-interface,media-sharing,mount-filesystem,mount-read-only,nfs-address,nfs-sharing,nvme-tcp-address,nvme-tcp-export,nvme-tcp-port,nvme-tcp-server-port,parent,partition-number,partition-offset,partition-size,percentage-used,power-cycles,power-on-time,raid-chunk-size,raid-device-count,raid-master,raid-max-component-size,raid-member-failed,raid-member-state,raid-role,raid-type,ramdisk-size,read-merges,read-ops,read-ops-per-second,read-rate,read-time,sector-size,slot-default,smb-address,smb-encryption,smb-server-encryption,smb-sharing,sshfs-address,sshfs-port,state,swap,temperature,temperatures,tmpfs-max-size,total-inodes,unrecovered-integrity-errors,unsafe-shutdowns,use,wait-time,warning-temperature,warning-temperature-time,write-merges,write-ops,write-ops-per-second,write-rate,write-time`,
@@ -1469,7 +1481,7 @@ export const tableQueryFields = {
   "/interface/ethernet/switch/host": `${tableSummaryFields["/interface/ethernet/switch/host"]},copy-to-cpu,redirect-to-cpu,share-vlan-learned,timeout`,
   "/interface/ethernet/switch/port": `${tableSummaryFields["/interface/ethernet/switch/port"]},${ethernetCounters},default-vlan-id,egress-rate,ingress-rate,storm-rate,limit-broadcasts,limit-unknown-multicasts,limit-unknown-unicasts,l3-hw-offloading`,
   "/interface/ethernet/switch/port-isolation": `${tableSummaryFields["/interface/ethernet/switch/port-isolation"]},current-forwarding-override,forwarding-override`,
-  "/interface/ethernet/switch/rule": `${tableSummaryFields["/interface/ethernet/switch/rule"]},copy-to-cpu,cpu-high-priority,keep-qos-fields,new-qos-profile,new-vrf,dscp,dst-address,dst-address6,dst-mac-address,dst-port,flow-label,internal-priority,mac-protocol,mirror,new-dst-ports,new-vlan-id,new-vlan-priority,rate,redirect-to-cpu,src-address,src-address6,src-mac-address,src-port,traffic-class,vlan-header,vlan-priority`,
+  "/interface/ethernet/switch/rule": `${tableSummaryFields["/interface/ethernet/switch/rule"]},copy-to-cpu,cpu-high-priority,keep-qos-fields,new-qos-profile,new-vrf,dscp,dst-address,dst-address6,dst-mac-address,dst-port,flow-label,internal-priority,mac-protocol,mirror,new-dst-ports,new-vlan-id,new-vlan-priority,rate,redirect-to-cpu,src-address,src-address6,src-mac-address,src-port,traffic-class,vlan-header,vlan-priority,bytes,dynamic,invalid,packets`,
   "/interface/ethernet/switch/vlan": `${tableSummaryFields["/interface/ethernet/switch/vlan"]},independent-learning,switch`,
   "/interface/bridge/filter": `${tableSummaryFields["/interface/bridge/filter"]},${bridgeMatchFields}`,
   "/interface/bridge/host": `${tableSummaryFields["/interface/bridge/host"]},dhcpv4-expires-after,dhcpv4-ip,dhcpv4-server-id,dhcpv4-status,on-interface,remote-ip,vid`,
@@ -1647,7 +1659,7 @@ export const tableQueryFields = {
   "/dude/ros/address": `${tableSummaryFields["/dude/ros/address"]},broadcast,interface,netmask`,
   "/dude/ros/arp": `${tableSummaryFields["/dude/ros/arp"]},published`,
   "/dude/ros/health": `${tableSummaryFields["/dude/ros/health"]},active-fan,active-fan2,battery,board-temperature1,board-temperature2,board-temperature3,cpu-overtemp-check,cpu-overtemp-startup-delay,cpu-overtemp-threshold,fan-mode,fan-on-threshold,fan-speed2,fan-switch,fan1-speed,fan2-speed,fan3-speed,fan4-speed,fan5-speed,fan6-speed,psu1-current,psu1-state,psu1-voltage,psu2-current,psu2-state,psu2-voltage,use-fan,use-fan2`,
-  "/dude/ros/interface": `${tableSummaryFields["/dude/ros/interface"]},default-name,l2mtu,last-link-down-time,last-link-up-time,link-downs,mac-address,max-l2mtu,mtu`,
+  "/dude/ros/interface": `${tableSummaryFields["/dude/ros/interface"]},default-name,l2mtu,last-link-down-time,last-link-up-time,link-downs,mac-address,max-l2mtu,mtu,fast-path,slave`,
   "/dude/ros/lease": `${tableSummaryFields["/dude/ros/lease"]},active-mac-address,address-lists,always-broadcast,block-access,dhcp-option,dhcp-option-set,expires-after,insert-queue-before,last-seen,lease-time,mac-address,rate-limit,server,src-mac-address,use-src-mac`,
   "/dude/ros/queue": `${tableSummaryFields["/dude/ros/queue"]},bucket-size,burst-limit,burst-threshold,burst-time,limit-at,max-limit,packet-marks,parent,pcq-queues,priority,queue,rate,target,time,total-bucket-size,total-burst-limit,total-burst-threshold,total-burst-time,total-limit-at,total-max-limit,total-pcq-queues,total-priority,total-queue`,
   "/dude/ros/registration-table": `${tableSummaryFields["/dude/ros/registration-table"]},802.1x-port-enabled,ack-timeout,ap,ap-tx-limit,authentication-type,bridge,client-tx-limit,compression,distance,encryption,evm-ch0,evm-ch1,evm-ch2,frame-bytes,frames,framing-current-size,framing-limit,framing-mode,group-encryption,hw-frame-bytes,hw-frames,last-activity,last-ip,management-protection,nstreme,p-throughput,packed-bytes,packed-frames,routeros-version,rx-ccq,rx-rate,signal-strength,signal-strength-ch0,signal-strength-ch1,signal-strength-ch2,signal-to-noise,strength-at-rates,tdma-retx,tdma-rx-size,tdma-timing-offset,tdma-tx-size,tdma-winfull,tx-ccq,tx-evm-ch0,tx-evm-ch1,tx-evm-ch2,tx-frames-timed-out,tx-rate,tx-rate-set,tx-signal-strength,tx-signal-strength-ch0,tx-signal-strength-ch1,tx-signal-strength-ch2,wds,wmm-enabled,wmm-ps-enabled`,

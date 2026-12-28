@@ -5230,6 +5230,66 @@ test.each([
     }
   },
 );
+test.each([
+  ["/ip/kid-control/device", "activity", "name,rate-down,rate-up"],
+  ["/ip/kid-control/device", "stats", "name,idle-time,rate-down,rate-up,bytes-down,bytes-up"],
+  ["/interface/ethernet/switch/rule", "stats", "switch,ports,packets,bytes"],
+])(
+  "%s print %s preserves zero counters and omits unavailable columns",
+  async (menu, print_mode, columns) => {
+    const path = menu.replaceAll("/", " ").trim();
+    const result = printSelection(`/${path} print ${print_mode}`)!;
+    expect(result).toEqual({ tool: "read_routeros_table", args: { menu, print_mode } });
+    const values = Object.fromEntries(
+      columns
+        .split(",")
+        .filter((k) => k !== "idle-time")
+        .map((k) => [k, 0]),
+    );
+    command.mockResolvedValueOnce(
+      JSON.stringify({ total: 1, rows: [{ ".id": "*1", ...values, comment: "private" }] }),
+    );
+    const data = JSON.parse((await run(result.tool, result.args)) as string);
+    expect(data.rows).toEqual([{ ".id": "*1", ...values }]);
+    expect(command.mock.calls.at(-1)![0]).toContain(
+      `/${path} print as-value ${print_mode} proplist=${columns} from=$page`,
+    );
+  },
+);
+test("Kid Control activity honors explicit fields and stays scoped to devices", async () => {
+  const query = "/ip kid-control device print activity static proplist=name,inactive,blocked";
+  const result = printSelection(query)!;
+  expect(result.args).toEqual({
+    menu: "/ip/kid-control/device",
+    entry_type: "static",
+    print_mode: "activity",
+    fields: ["name", "inactive", "blocked"],
+  });
+  command.mockResolvedValueOnce(
+    '{"total":1,"rows":[{".id":"*1","name":"lab","inactive":true,"blocked":false,"rate-down":0}]}',
+  );
+  expect(JSON.parse((await run(result.tool, result.args)) as string).rows).toEqual([
+    { ".id": "*1", name: "lab", inactive: true, blocked: false },
+  ]);
+  expect(printSelection("/interface print activity")).toBeUndefined();
+  expect(await run(result.tool, { menu: "/interface", print_mode: "activity" })).toContain(
+    "Error:",
+  );
+  expect(command).toHaveBeenCalledTimes(1);
+});
+test.each([
+  ["/interface/w60g", "rx-mpdu-crc-ok", "password"],
+  ["/dude/ros/interface", "fast-path", "password"],
+  ["/ip/ipsec/key/rsa", "key-size", "private-key"],
+])("%s exposes metadata only when selected", async (menu, field, secret) => {
+  command.mockResolvedValueOnce(
+    JSON.stringify({ total: 1, rows: [{ ".id": "*1", [field]: 1, [secret]: "private" }] }),
+  );
+  const data = JSON.parse((await run("read_routeros_table", { menu, fields: [field] })) as string);
+  expect(data.rows).toEqual([{ ".id": "*1", [field]: 1 }]);
+  expect(await run("read_routeros_table", { menu, fields: [secret] })).toContain("Error:");
+  expect(command).toHaveBeenCalledTimes(1);
+});
 test("switch QoS and PWR-LINE expose only the documented counters", async () => {
   const menu = "/interface/ethernet/switch/qos/port",
     power = "/interface/pwr-line";

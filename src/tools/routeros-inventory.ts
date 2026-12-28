@@ -23,7 +23,7 @@ import {
   tableSummaryFields,
   defaultScripts,
   menuPrintModes,
-  qosPortSummaries,
+  printSummaries,
   printSelectors,
   printModes,
   filterById,
@@ -185,7 +185,7 @@ const inventoryInput = {
     .enum(printModes)
     .optional()
     .describe(
-      "Select a supported RouterOS print view. Use stats for interface and firewall counters, stats-detail for expanded device counters, or bytes, packets, rate or status where available. On switch QoS ports use stats for traffic, usage for buffers or pfc for priority flow control. Select individual queue fields for more detail. Print rows only.",
+      "Select a supported RouterOS print view. Use stats for interface and firewall counters, stats-detail for expanded device counters, or bytes, packets, rate or status where available. For Kid Control devices use activity for current rates or stats for rates, idle time and byte counters. On switch QoS ports use stats for traffic, usage for buffers or pfc for priority flow control. Select individual queue fields for more detail. Print rows only.",
     ),
   from: z
     .array(idInput)
@@ -456,16 +456,11 @@ export const inventoryTools: ToolModule = [
         return "Error: Use values only with get or find on a supported menu.";
       if (a.ids_only && (a.fields || a.order_by || a.count_only))
         return "Error: Omit fields, order_by and count_only when using ids_only.";
-      const qosSummary =
-        a.menu === "/interface/ethernet/switch/qos/port" && a.print_mode
-          ? qosPortSummaries[a.print_mode]
-          : undefined;
+      const summary = a.print_mode ? printSummaries[a.menu]?.[a.print_mode] : undefined;
       const selected = [
         ...new Set(
           a.fields ??
-            (legacyColumns ?? qosSummary ?? tableSummaryFields[a.menu])
-              .split(",")
-              .filter(supported),
+            (legacyColumns ?? summary ?? tableSummaryFields[a.menu]).split(",").filter(supported),
         ),
       ];
       const order = tableOrder(a.order_by, a.order_scope === "table" ? available : selected);
