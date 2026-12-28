@@ -131,7 +131,7 @@ export function redactAuditText(text: string): string {
   }
   return redactSecrets(text)
     .replace(
-      /(\bpin(?:[-_]number)?["']?\s*[:=]\s*)("(?:\\[\s\S]|[^"\\])*(?:"|$)|[^\s,;}]+)/gi,
+      /(\b(?:sim[-_])?pin(?:[-_]number)?["']?\s*[:=]\s*)("(?:\\[\s\S]|[^"\\])*(?:"|$)|[^\s,;}]+)/gi,
       `$1${REDACTED}`,
     )
     .replace(

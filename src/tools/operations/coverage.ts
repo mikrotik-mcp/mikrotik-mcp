@@ -30,6 +30,7 @@ import {
   supportsRowEdit,
   editorFields,
   dedicatedAddFields,
+  creationCredentials,
   dedicatedEditFields,
 } from "../../core/routeros-config-fields";
 export const pathName = z
@@ -325,7 +326,13 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
         : rowSetFields[menu]
           ? "edit_routeros_item"
           : "configure_routeros_settings",
-      [op === "set" && rowSetFields[menu] ? "numbers" : "", spec.values, spec.switches, spec.bare]
+      [
+        op === "set" && rowSetFields[menu] ? "numbers" : "",
+        spec.values,
+        spec.switches,
+        spec.bare,
+        op === "add" ? Object.keys(creationCredentials[menu] ?? {}).join(" ") : "",
+      ]
         .filter(Boolean)
         .join(" ")
         .split(" ")

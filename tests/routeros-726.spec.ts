@@ -1457,6 +1457,77 @@ test("CMR accepts EAP identities and group names independently of credentials", 
   );
 });
 
+test.each([
+  [
+    "/interface/lte",
+    "pin",
+    "sim_pin",
+    "0835",
+    { master: "lte1", "apn-profile": "lab", disabled: true },
+  ],
+  [
+    "/certificate/scep-server/ra",
+    "challenge-password",
+    "scep_challenge_password",
+    "challenge193",
+    { name: "ra", template: "client", "server-url": "https://ca.example.test", disabled: true },
+  ],
+  [
+    "/iot/lora/servers",
+    "key",
+    "lora_auth_key",
+    "lora193",
+    { name: "lns", protocol: "LNS", address: "lns.example.test", ssl: true },
+  ],
+  [
+    "/iot/lora/servers",
+    "key",
+    "lora_auth_key",
+    "cups193",
+    { name: "cups", protocol: "CUPS", address: "cups.example.test", ssl: true },
+  ],
+] as const)(
+  "stage protected credentials for %s separately from properties",
+  async (menu, field, input, value, properties) => {
+    const args = { menu, confirm_menu: menu, properties, [input]: value };
+    expect(JSON.stringify(redact(args))).not.toContain(value);
+    expect(redactAuditText(JSON.stringify({ [input]: value }).slice(0, -1))).not.toContain(value);
+    const preview = JSON.parse(z.string().parse(await run("add_routeros_item", { menu })));
+    expect(preview.credential_inputs).toContain(input);
+    expect(preview.values).not.toContain(field);
+    const info = JSON.parse(
+      z.string().parse(await run("describe_routeros_fields", { menu, operation: "add", field })),
+    );
+    expect(info.fields).toMatchObject([
+      { name: field, input_key: input, sensitive: true, type: "string" },
+    ]);
+    expect(bindings(`${menu}/add`, [])[0]?.fields).toContain(field);
+    expect(
+      await run("add_routeros_item", { ...args, properties: { ...properties, [field]: value } }),
+    ).toMatch(/^Error:/);
+    expect(
+      await run("add_routeros_item", {
+        ...args,
+        properties: {
+          ...properties,
+          ...("ssl" in properties ? { ssl: false } : { disabled: false }),
+        },
+      }),
+    ).toMatch(/^Error:/);
+    expect(await run("add_routeros_item", { ...args, properties: {} })).toMatch(/^Error:/);
+    if ("ssl" in properties)
+      expect(
+        await run("add_routeros_item", { ...args, properties: { ...properties, protocol: "UDP" } }),
+      ).toMatch(/^Error:/);
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+    expect(await run("add_routeros_item", args)).toContain("Created and verified");
+    expect(command.mock.calls[0]?.[0]).toContain(`${field}=${value}`);
+    expect(command.mock.calls[1]?.[0]).not.toContain(value);
+    command.mockRejectedValueOnce(new Error(value));
+    expect(await run("add_routeros_item", args)).not.toContain(value);
+  },
+);
 test("SCEP registration authorities accept an explicit smart card switch", async () => {
   const menu = "/certificate/scep-server/ra";
   const properties = {

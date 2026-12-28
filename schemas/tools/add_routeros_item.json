@@ -23,9 +23,21 @@
       "maxLength": 512
     },
     "sim_pin": {
-      "description": "Serial PPP client SIM PIN. Stage disabled and verify before enabling.",
+      "description": "SIM PIN for serial PPP or LTE. Stage disabled and verify before enabling. Repeated wrong PINs can lock the SIM.",
       "type": "string",
       "pattern": "^[0-9]{4,8}$"
+    },
+    "scep_challenge_password": {
+      "description": "One-time registration authority challenge. Supply a template, server-url, name and disabled=true.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "lora_auth_key": {
+      "description": "LoRa LNS or CUPS server key. Use ssl=true and import the trusted root certificate first.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
     },
     "ipsec_secret": {
       "description": "L2TP Ethernet shared secret. Set use-ipsec and disabled to true.",

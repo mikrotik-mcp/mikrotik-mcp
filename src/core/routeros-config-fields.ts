@@ -2864,6 +2864,28 @@ function copyable(fields: FieldList): FieldList {
   return { ...fields, values: `${fields.values} copy-from` };
 }
 
+// These add-only inputs must stay outside properties and readable table fields.
+const stationCredentials = {
+  "security.passphrase": "wifi_passphrase",
+  "security.eap-password": "wifi_eap_password",
+};
+export const creationCredentials: Readonly<Record<string, Record<string, string>>> = {
+  "/caps-man/security": { passphrase: "wifi_passphrase" },
+  "/caps-man/access-list": { "private-passphrase": "wifi_passphrase" },
+  "/caps-man/configuration": { "security.passphrase": "wifi_passphrase" },
+  "/caps-man/interface": { "security.passphrase": "wifi_passphrase" },
+  "/cmr/wifi": stationCredentials,
+  "/interface/wifi/configuration": stationCredentials,
+  "/interface/wifi/network": stationCredentials,
+  "/ip/hotspot/profile": { "mac-auth-password": "mac_auth_password" },
+  "/routing/ospf/interface": { "auth-key": "ospf_auth_key" },
+  "/interface/ppp-client": { password: "ppp_password", pin: "sim_pin" },
+  "/interface/l2tp-ether": { "ipsec-secret": "ipsec_secret" },
+  "/interface/lte": { pin: "sim_pin" },
+  "/certificate/scep-server/ra": { "challenge-password": "scep_challenge_password" },
+  "/iot/lora/servers": { key: "lora_auth_key" },
+};
+
 export const rowAddFields: FieldMap = {
   "/zerotier": {
     values: "backup-priorities comment interfaces name port route-distance",

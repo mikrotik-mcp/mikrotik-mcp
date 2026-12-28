@@ -8,6 +8,7 @@ import {
   supportsRowEdit,
   editorFields,
   dedicatedAddFields,
+  creationCredentials,
   dedicatedEditFields,
   editorInputName,
   resetFields,
@@ -89,37 +90,12 @@ function fieldsOf(spec: FieldList, creating = false) {
     switches: [spec.switches, spec.bare].filter(Boolean).join(" ").split(" ").filter(Boolean),
   };
 }
-const modernWifiMenus = new Set([
-  "/cmr/wifi",
-  "/interface/wifi/configuration",
-  "/interface/wifi/network",
-]);
-const wifiPskFields: Record<string, string> = {
-  "/caps-man/security": "passphrase",
-  "/caps-man/access-list": "private-passphrase",
-  "/caps-man/configuration": "security.passphrase",
-  "/caps-man/interface": "security.passphrase",
-  "/cmr/wifi": "security.passphrase",
-  "/interface/wifi/configuration": "security.passphrase",
-  "/interface/wifi/network": "security.passphrase",
-};
-
-const credentialInputs: Record<string, string[]> = {
-  "/ip/hotspot/profile": ["mac_auth_password"],
-  "/routing/ospf/interface": ["ospf_auth_key"],
-  "/interface/ppp-client": ["ppp_password", "sim_pin"],
-  "/interface/l2tp-ether": ["ipsec_secret"],
-};
 function preview(menu: string, spec: FieldList, creating = false) {
-  const inputs = wifiPskFields[menu]
-    ? modernWifiMenus.has(menu)
-      ? ["wifi_passphrase", "wifi_eap_password"]
-      : ["wifi_passphrase"]
-    : credentialInputs[menu];
+  const inputs = creationCredentials[menu];
   return JSON.stringify({
     menu,
     ...fieldsOf(spec, creating),
-    credential_inputs: creating ? inputs : undefined,
+    credential_inputs: creating && inputs ? Object.values(inputs) : undefined,
     required_on_create_7_26: creating ? requiredOnCreate[menu]?.split(" ") : undefined,
     note: "Field names only. Check the target RouterOS version for required combinations and valid values. No command executed.",
   });
@@ -689,7 +665,25 @@ const createInput = {
     .string()
     .regex(/^[0-9]{4,8}$/)
     .optional()
-    .describe("Serial PPP client SIM PIN. Stage disabled and verify before enabling."),
+    .describe(
+      "SIM PIN for serial PPP or LTE. Stage disabled and verify before enabling. Repeated wrong PINs can lock the SIM.",
+    ),
+  scep_challenge_password: z
+    .string()
+    .min(1)
+    .max(512)
+    .optional()
+    .describe(
+      "One-time registration authority challenge. Supply a template, server-url, name and disabled=true.",
+    ),
+  lora_auth_key: z
+    .string()
+    .min(1)
+    .max(4096)
+    .optional()
+    .describe(
+      "LoRa LNS or CUPS server key. Use ssl=true and import the trusted root certificate first.",
+    ),
   ipsec_secret: z
     .string()
     .min(1)
@@ -724,9 +718,12 @@ function applyWifiCreation(
   psk?: string,
   password?: string,
 ) {
-  const field = wifiPskFields[menu];
+  const field = Object.entries(creationCredentials[menu] ?? {}).find(
+    ([, input]) => input === "wifi_passphrase",
+  )?.[0];
+  if (!field && !psk && !password) return;
   if (!field) return "Error: Wi-Fi credentials are unavailable for this menu.";
-  const modern = modernWifiMenus.has(menu);
+  const modern = !!creationCredentials[menu]?.["security.eap-password"];
   if (
     (modern || menu === "/caps-man/interface" || menu === "/caps-man/access-list") &&
     changes.disabled !== true
@@ -1486,6 +1483,8 @@ export const routerConfigTools: ToolModule = [
         ipsec_secret,
         ppp_password,
         sim_pin,
+        scep_challenge_password,
+        lora_auth_key,
       } = z.object(createInput).parse(input);
       const spec = rowAddFields[menu]!;
       if (changes === undefined) return preview(menu, spec, true);
@@ -1496,7 +1495,7 @@ export const routerConfigTools: ToolModule = [
       }
       const path = cli(menu);
       const cmd = new Cmd(`${path} add`);
-      if (wifi_passphrase || wifi_eap_password || (changes["copy-from"] && wifiPskFields[menu])) {
+      if (wifi_passphrase || wifi_eap_password || changes["copy-from"]) {
         const error = applyWifiCreation(cmd, menu, changes, wifi_passphrase, wifi_eap_password);
         if (error) return error;
       }
@@ -1509,8 +1508,36 @@ export const routerConfigTools: ToolModule = [
           return "Error: Supply a HotSpot profile with mac-as-username and include mac in login-by.";
         cmd.set("mac-auth-password", mac_auth_password);
       }
-      if ((ppp_password || sim_pin) && menu !== "/interface/ppp-client")
+      if (ppp_password && menu !== "/interface/ppp-client")
         return "Error: Serial credentials require /interface/ppp-client.";
+      const missingIdentity = () =>
+        requiredOnCreate[menu]!.split(" ").some(
+          (k) => typeof changes[k] !== "string" || !changes[k].trim(),
+        );
+      if (sim_pin && menu !== "/interface/ppp-client") {
+        if (menu !== "/interface/lte" || changes.disabled !== true || missingIdentity())
+          return "Error: Supply a disabled LTE interface with master and apn-profile or a disabled serial PPP client.";
+        cmd.set("pin", sim_pin);
+      }
+      if (scep_challenge_password) {
+        if (
+          menu !== "/certificate/scep-server/ra" ||
+          changes.disabled !== true ||
+          missingIdentity()
+        )
+          return "Error: Supply a disabled SCEP registration authority with name, server-url and template.";
+        cmd.set("challenge-password", scep_challenge_password);
+      }
+      if (lora_auth_key) {
+        if (
+          menu !== "/iot/lora/servers" ||
+          changes.ssl !== true ||
+          !["LNS", "CUPS"].includes(String(changes.protocol)) ||
+          missingIdentity()
+        )
+          return "Error: Supply an LNS or CUPS server with name, address and ssl=true.";
+        cmd.set("key", lora_auth_key);
+      }
       if (ipsec_secret && menu !== "/interface/l2tp-ether")
         return "Error: ipsec_secret requires /interface/l2tp-ether.";
       if (ospf_auth_key && menu !== "/routing/ospf/interface")
@@ -1700,6 +1727,8 @@ export const routerConfigTools: ToolModule = [
         mac_auth_password ||
         ppp_password ||
         sim_pin ||
+        scep_challenge_password ||
+        lora_auth_key ||
         ipsec_secret
         ? result.catch(() => "Error: Creation unconfirmed. Verify state before retrying.")
         : result;
@@ -2383,7 +2412,12 @@ export const routerConfigTools: ToolModule = [
       const variant = nested
         ? inputs?.[section]?.oneOf?.find((v) => v.properties[tag]?.const === selector)
         : undefined;
-      const names = (a.operation === "unset" ? unset : [...values, ...switches]).filter(
+      const credentials = a.operation === "add" ? creationCredentials[a.menu] : undefined;
+      const names = (
+        a.operation === "unset"
+          ? unset
+          : [...values, ...switches, ...Object.keys(credentials ?? {})]
+      ).filter(
         (k) =>
           (a.field === undefined || a.field === k) &&
           (a.operation !== "edit" || editorFields.get(a.menu)?.has(k)),
@@ -2507,18 +2541,21 @@ export const routerConfigTools: ToolModule = [
         fields: names.map((name) => {
           const r = details.get(name);
           const key = nested?.aliases?.[name] ?? name.replaceAll(/[./-]/g, "_");
-          const inputKey = nested
-            ? nested.secret === name
-              ? "secret"
-              : `${section}.${key}`
-            : creator
-              ? (dedicatedAddFields[a.menu]?.aliases?.[name] ??
-                (name === "blackhole" ? "type" : key))
-              : setter
-                ? a.operation === "unset"
-                  ? "unset"
-                  : editorInputName(a.menu, name)
-                : undefined;
+          const credential = credentials?.[name];
+          const inputKey =
+            credential ??
+            (nested
+              ? nested.secret === name
+                ? "secret"
+                : `${section}.${key}`
+              : creator
+                ? (dedicatedAddFields[a.menu]?.aliases?.[name] ??
+                  (name === "blackhole" ? "type" : key))
+                : setter
+                  ? a.operation === "unset"
+                    ? "unset"
+                    : editorInputName(a.menu, name)
+                  : undefined);
           const inputSchema =
             nested && name !== nested.secret
               ? variant?.properties[key]
@@ -2541,7 +2578,7 @@ export const routerConfigTools: ToolModule = [
             fixed_arguments: fileEdit ? fileAction(name) : undefined,
             input_schema: inputSchema,
             type:
-              name === "copy-from" || name === "place-before"
+              credential || name === "copy-from" || name === "place-before"
                 ? "string"
                 : tool
                   ? inputSchema?.type
@@ -2565,6 +2602,7 @@ export const routerConfigTools: ToolModule = [
                 : undefined,
             advertised: available?.has(name),
             sensitive:
+              !!credential ||
               inputKey === "secret" ||
               (name !== "token-refresh-handicap" &&
                 /password|secret|passphrase|private-key|token|key-material|will-message/i.test(
