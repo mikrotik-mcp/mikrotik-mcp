@@ -1403,6 +1403,97 @@ test("app input rejects invalid PVID, placeholders, duplicate variables and malf
     ).rejects.toThrow();
   expect(command).not.toHaveBeenCalled();
 });
+const appEdit = {
+  menu: "/app",
+  id: "*1",
+  confirm_target: "/app *1",
+  app_definition: {
+    name: "labdemo",
+    current: { image: "example/demo:1", environment: [] },
+    replacement: {
+      image: "example/demo:2",
+      environment: [
+        { key: "MODE", value: 'blue "sky"' },
+        { key: "EMPTY", value: "" },
+      ],
+    },
+  },
+};
+test("disabled app definition checks both YAML and the effective image on the same row", async () => {
+  for (const operation of ["set", "edit"]) {
+    const info = JSON.parse(
+      (await run("describe_routeros_fields", { menu: "/app", operation })) as string,
+    );
+    expect(
+      info.fields
+        .filter((f: { sensitive: boolean }) => f.sensitive)
+        .map((f: { input_key: string }) => f.input_key),
+    ).toEqual([
+      "app_definition.replacement",
+      "app_definition.replacement.image",
+      "app_definition.replacement.environment",
+    ]);
+  }
+  // 7.26rc4 changed YAML and variables but kept the previous image.
+  for (const response of ["*1", "", "", "*1", "true", "", "*1", "true"])
+    command.mockResolvedValueOnce(response);
+  expect(await run("edit_routeros_item", appEdit)).toContain("verified");
+  const calls = command.mock.calls.map(([cmd]) => cmd);
+  expect(calls[0]).toContain("and !environment");
+  expect(calls[1]).toContain("] yaml=");
+  expect(calls[5]).toContain("] container-command-lines=main:none:example/demo:2");
+  expect(calls[5]).toContain("container-command-lines=main:none:example/demo:1]");
+  expect(calls[7]).toContain("main:EMPTY");
+  for (const cmd of calls) {
+    expect(cmd).toContain(
+      "/app find where .id=*1 and name=labdemo and disabled=yes and custom=yes and auto-update=no and !running",
+    );
+    expect(cmd).toContain("!secrets");
+    expect(redactSecrets(cmd)).not.toContain("sky");
+    expect(formatLogMessage(cmd)).not.toContain("sky");
+  }
+  expect(JSON.stringify(auditArguments("edit_routeros_item", appEdit, false))).not.toContain("sky");
+});
+test("app edits reject unreviewed fields, stale definitions and ambiguous writes without replay", async () => {
+  const tool = "edit_routeros_item";
+  for (const field of ["environment", "yaml", "container-command-lines"])
+    expect(
+      await run(tool, { ...appEdit, app_definition: undefined, properties: { [field]: "unsafe" } }),
+    ).toContain("unavailable");
+  expect(await run(tool, { ...appEdit, properties: { disabled: false } })).toContain("separately");
+  expect(await run(tool, { ...appEdit, confirm_target: "/app *2" })).toContain("Confirm");
+  await expect(
+    run(tool, {
+      ...appEdit,
+      app_definition: {
+        ...appEdit.app_definition,
+        replacement: { image: "bad image", environment: [] },
+      },
+    }),
+  ).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("*2");
+  expect(await run(tool, appEdit)).toContain("exact disabled");
+  command.mockResolvedValueOnce("*1").mockRejectedValueOnce(new Error("sky"));
+  expect(await run(tool, appEdit)).toContain("unconfirmed");
+  for (const response of ["*1", "", "", "", ""]) command.mockResolvedValueOnce(response);
+  expect(await run(tool, appEdit)).toContain("unconfirmed");
+  expect(command.mock.calls.filter(([cmd]) => cmd.startsWith("/app set"))).toHaveLength(2);
+});
+test("app edits compare existing quoted variables and skip an unnecessary image correction", async () => {
+  const { name, current, replacement } = appEdit.app_definition;
+  const clear = {
+    ...appEdit,
+    app_definition: { name, current: replacement, replacement: current },
+  };
+  command.mockResolvedValueOnce("*1").mockResolvedValueOnce("false");
+  expect(await run("edit_routeros_item", clear)).toContain("exact disabled");
+  for (const response of ["*1", "true", "", "*1"]) command.mockResolvedValueOnce(response);
+  expect(await run("edit_routeros_item", clear)).toContain("verified");
+  expect(command.mock.calls.at(-1)![0]).toContain("!environment");
+  expect(command.mock.calls.filter(([cmd]) => cmd.startsWith("/app set"))).toHaveLength(1);
+});
+
 test("network changes require a disabled app and matching readback", async () => {
   const edit = (properties: Record<string, unknown>) =>
     run("edit_routeros_item", { menu: "/app", id: "*A", confirm_target: "/app *A", properties });

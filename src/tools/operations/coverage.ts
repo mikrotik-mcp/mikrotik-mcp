@@ -24,6 +24,7 @@ import {
 import {
   rowAddFields,
   rowSetFields,
+  appDefinitionFields,
   resetFields,
   resetSettingsFields,
   globalSetFields,
@@ -436,6 +437,7 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
         spec.switches,
         spec.bare,
         menu === "/cmr/alert" ? Object.keys(cmrActionFields).join(" ") : "",
+        menu === "/app" && op === "set" ? Object.keys(appDefinitionFields).join(" ") : "",
         Object.keys((op === "add" ? creationCredentials : editableCredentials)[menu] ?? {}).join(
           " ",
         ),

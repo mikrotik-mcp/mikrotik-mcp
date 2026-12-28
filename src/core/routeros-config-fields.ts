@@ -2567,6 +2567,11 @@ const noEditor = new Set([
   "/interface/ethernet/switch/qos/settings",
   "/system/swos",
 ]);
+export const appDefinitionFields: Readonly<Record<string, string>> = {
+  yaml: "app_definition.replacement",
+  "container-command-lines": "app_definition.replacement.image",
+  environment: "app_definition.replacement.environment",
+};
 export const editorFields = new Map<string, ReadonlySet<string>>();
 for (const [menu, spec] of Object.entries({
   ...globalSetFields,
@@ -2583,6 +2588,7 @@ for (const [menu, spec] of Object.entries({
     menu !== "/iot/modbus"
   )
     names.delete("disabled");
+  if (menu === "/app") for (const key of Object.keys(appDefinitionFields)) names.add(key);
   if (menu === "/interface/ethernet") names.delete("cable-settings");
   if (menu === "/system/health/settings") names.delete("use-fan2");
   if (names.size) editorFields.set(menu, names);

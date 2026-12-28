@@ -7,6 +7,15 @@ import {
   routerBootHint,
   routerBootChoices,
 } from "./_routerboot";
+import {
+  appName,
+  appImage,
+  appEnvironment,
+  appDefinition,
+  writeAppDefinition,
+  appYaml,
+  mainVariables,
+} from "./_app-definition";
 import { createHash } from "node:crypto";
 import { directoryUrl } from "./cert-steward";
 import { exactRouterOSDurationSeconds } from "../core/routeros-time";
@@ -14,6 +23,7 @@ import {
   requiredOnCreate,
   rowAddFields,
   rowSetFields,
+  appDefinitionFields,
   rowEditFields,
   dedicatedUnset,
   supportsRowEdit,
@@ -119,6 +129,7 @@ function preview(menu: string, spec: FieldList, creating = false) {
     ...fieldsOf(spec, creating),
     credential_inputs: inputs ? Object.values(inputs) : undefined,
     cmr_actions: menu === "/cmr/alert" ? cmrActionFields : undefined,
+    app_definition: menu === "/app" && !creating ? appDefinitionFields : undefined,
     routerboot: menu === routerBootMenu ? routerBootHelp : undefined,
     required_on_create_7_26: creating ? requiredOnCreate[menu]?.split(" ") : undefined,
     note: "Field names only. Check the target RouterOS version for required combinations and valid values. No command executed.",
@@ -1094,6 +1105,7 @@ const editCredentialInputs = {
 const rowScriptHelp =
   "For HotSpot user profile on-login or on-logout and MQTT subscription on-message, use reviewed saved script names in properties with confirm_scripts=true. Empty strings clear bindings. Staging on-message requires a disconnected TLS broker with auto-connect=no. The saved script runs via /system script run without inline event variables such as $msgData or $msgTopic.";
 const rowInput = {
+  app_definition: appDefinition,
   confirm_files: confirmFiles,
   confirm_scripts: confirmScripts,
   cmr_actions: cmrActions,
@@ -1712,29 +1724,9 @@ const appRequest = z.discriminatedUnion("action", [
       .boolean()
       .optional()
       .describe("Use the app certificate and HTTPS reverse proxy for web access."),
-    environment: z
-      .array(
-        z.strictObject({
-          key: z.string().regex(/^[A-Za-z_][A-Za-z_0-9]{0,127}$/),
-          value: z
-            .string()
-            .max(512)
-            .regex(/^[^\p{Cc}[\],;]*$/u),
-        }),
-      )
-      .min(1)
-      .max(32)
-      .refine(
-        (rows) => new Set(rows.map((row) => row.key)).size === rows.length,
-        "Duplicate environment variable.",
-      )
-      .optional()
-      .describe("Non-secret main service variables. No RouterOS placeholders or list separators."),
-    name: z.string().regex(/^[a-z][a-z0-9-]{0,40}$/),
-    image: z
-      .string()
-      .max(256)
-      .regex(/^[a-z0-9][a-z0-9_.-]*(?:\/[a-z0-9][a-z0-9_.-]*)*:[A-Za-z0-9_][A-Za-z0-9_.-]*$/),
+    environment: appEnvironment,
+    name: appName,
+    image: appImage,
   }),
 ]);
 const stageServiceInput = {
@@ -2205,7 +2197,7 @@ export const routerConfigTools: ToolModule = [
 
     title: "Edit one existing RouterOS configuration row",
     annotations: DANGEROUS,
-    description: `Edit only selected properties of one row in a supported menu. For DHCP lease-script, DHCPv6 binding-script or DHCPv6 client script, use a reviewed saved script name with confirm_scripts=true or an empty string to clear it. On disabled Netinstall rules use reviewed .rsc files or comma-separated .dpk/.npk paths with confirm_files=true. Set keep-old-configuration=false with scripts. Use an empty string to clear a file field. To disable a rule, send disabled=true alone. Use cmr_actions alone for script or HTTPS webhook changes on a disabled CMR alert. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys, Wi-Fi multi-passphrases, User Manager routers, static RoMON ports or RIP templates without a key chain. RIP template passwords travel unencrypted. Use secret alone for a disconnected TLS MQTT broker with auto-connect=no and a username, a non-default APN with PAP or CHAP and a username, or a non-default HotSpot profile with MAC login and mac-as-username. Supply secret alone for an NTP key, L2TP secret or local package source. These changes apply immediately. For disabled L2TP, SSTP or legacy PPTP clients with usernames, omit properties and supply ppp_password or (L2TP only) ipsec_secret. Keep L2TP IPsec on and FastPath off. Require both SSTP certificate checks. For disabled private read-only SNMPv3 rows supply authentication_password, encryption_password and both protocols in properties. You may include name, security=private and write-access=false. Use socks5_password separately on a disabled SOCKSify service with a username. Change RIP chain, key-id (0 to 254) or Wi-Fi passphrase group on disabled rows only. Enable separately. For non-default legacy wireless security profiles in dynamic-keys mode or shared CAPsMAN security or configuration profiles already set to WPA2-PSK, send wifi_passphrase alone. All users of that profile may disconnect. For Wi-Fi interface rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept (authentication=true on legacy wireless). For PPP dialing or credentials, L2TP Ethernet secrets and OSPF keys, select a disabled interface and supply disabled=true. For disabled remote serial rows supply port with channel, or protocol, ip-port, local-address and remote-addresses together. Use one peer (host@port for tcp-client). Only an empty log-file is supported. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason. ${rowScriptHelp}`,
+    description: `Edit only selected properties of one row in a supported menu. For DHCP lease-script, DHCPv6 binding-script or DHCPv6 client script, use a reviewed saved script name with confirm_scripts=true or an empty string to clear it. On disabled Netinstall rules use reviewed .rsc files or comma-separated .dpk/.npk paths with confirm_files=true. Set keep-old-configuration=false with scripts. Use an empty string to clear a file field. To disable a rule, send disabled=true alone. Use app_definition alone to replace the exact main image and non-secret environment of a disabled custom /app created by prepare_routeros_app. Set current and replacement with image and ordered environment arrays. An empty array clears variables. Use cmr_actions alone for script or HTTPS webhook changes on a disabled CMR alert. For CLI edit, use id for number and put the value-name and replacement in properties. For comment, use properties.comment (empty string clears it). For unset, list value-name entries in unset. Submit these separately on menus with dedicated setters. Clearing firewall matchers can broaden a rule. Supply only menu for supported fields. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Use only the separate credential inputs listed by the preview. Rotate LoRa keys on TLS-enabled LNS or CUPS servers and SCEP challenges on disabled registration authorities. Use secret on disabled SMB or SOCKS users, RIP keys, Wi-Fi multi-passphrases, User Manager routers, static RoMON ports or RIP templates without a key chain. RIP template passwords travel unencrypted. Use secret alone for a disconnected TLS MQTT broker with auto-connect=no and a username, a non-default APN with PAP or CHAP and a username, or a non-default HotSpot profile with MAC login and mac-as-username. Supply secret alone for an NTP key, L2TP secret or local package source. These changes apply immediately. For disabled L2TP, SSTP or legacy PPTP clients with usernames, omit properties and supply ppp_password or (L2TP only) ipsec_secret. Keep L2TP IPsec on and FastPath off. Require both SSTP certificate checks. For disabled private read-only SNMPv3 rows supply authentication_password, encryption_password and both protocols in properties. You may include name, security=private and write-access=false. Use socks5_password separately on a disabled SOCKSify service with a username. Change RIP chain, key-id (0 to 254) or Wi-Fi passphrase group on disabled rows only. Enable separately. For non-default legacy wireless security profiles in dynamic-keys mode or shared CAPsMAN security or configuration profiles already set to WPA2-PSK, send wifi_passphrase alone. All users of that profile may disconnect. For Wi-Fi interface rotation supply disabled=true and authentication types. On access lists also match the current single client MAC and action=accept (authentication=true on legacy wireless). For PPP dialing or credentials, L2TP Ethernet secrets and OSPF keys, select a disabled interface and supply disabled=true. For disabled remote serial rows supply port with channel, or protocol, ip-port, local-address and remote-addresses together. Use one peer (host@port for tcp-client). Only an empty log-file is supported. Edit sync destinations only on disabled rows. Use comma-separated peer IPs and supply sync_password when changing peers or user. An upload sends local data if enabled later. Never include a credential in properties or the reason. ${rowScriptHelp}`,
     inputSchema: rowInput,
     async handler(input, ctx) {
       const args = z.object(rowInput).parse(input);
@@ -2234,11 +2226,22 @@ export const routerConfigTools: ToolModule = [
       const spec = rowEditFields[menu]!;
       if (args.confirm_files && menu !== "/tool/netinstall")
         return "Error: confirm_files is for Netinstall rules only.";
-      if (!rotating && properties === undefined && !unset && !args.cmr_actions)
+      if (
+        !rotating &&
+        properties === undefined &&
+        !unset &&
+        !args.cmr_actions &&
+        !args.app_definition
+      )
         return preview(menu, spec);
       const changes = properties ?? {};
       if (!id || confirm_target !== `${menu} ${id}`)
         return "Error: Confirm the exact menu and row ID.";
+      if (args.app_definition) {
+        if (menu !== "/app" || properties || unset || rotating || args.cmr_actions)
+          return "Error: Edit app_definition separately on one disabled /app.";
+        return writeAppDefinition(ctx, id, args.app_definition);
+      }
       if (args.cmr_actions) {
         if (menu !== "/cmr/alert" || properties || unset || rotating)
           return "Error: Edit cmr_actions separately on one disabled /cmr/alert.";
@@ -3239,16 +3242,7 @@ export const routerConfigTools: ToolModule = [
         return "Error: Settings unconfirmed. Verify app settings manually.";
       }
       const env = r.environment?.map(({ key, value }) => `${key}=${value}`);
-      // The CLI accepts environment= on add but 7.25.3 rebuilds it from the service YAML.
-      const yaml = [
-        `name: ${JSON.stringify(r.name)}`,
-        "services:",
-        "  main:",
-        `    image: ${JSON.stringify(r.image)}`,
-        ...(env
-          ? ["    environment:", ...env.map((pair) => `      - ${JSON.stringify(pair)}`)]
-          : []),
-      ].join("\n");
+      const yaml = appYaml(r.name, r.image, env);
       if (Buffer.byteLength(yaml) > 4096) return "Error: App YAML exceeds 4096 bytes.";
       const check = new Cmd("/app print count-only where").set("name", r.name);
       if ((await count(check)) !== "0") return "Error: App name already present or unsupported.";
@@ -3288,7 +3282,7 @@ export const routerConfigTools: ToolModule = [
         if (looksLikeError(result) || (await count(check)) !== "1") return unknown;
         if (env) {
           const find = new Cmd("/app find where").set("name", r.name).raw("and disabled=yes");
-          const expected = env.map((pair) => `main:${pair.replace(/^([^=]+)=$/, "$1")}`).join(";");
+          const expected = mainVariables(env).join(";");
           const compare = new Cmd(":put").raw(
             `([:tostr [/app get [${find.build()}] environment]] = ${quoted(expected)})`,
           );
@@ -3642,6 +3636,10 @@ export const routerConfigTools: ToolModule = [
           : a.operation === "set"
             ? editableCredentials[a.menu]
             : undefined;
+      const appFields =
+        a.menu === "/app" && (a.operation === "edit" || a.operation === "set")
+          ? Object.keys(appDefinitionFields)
+          : [];
       const cmrFields =
         a.menu === "/cmr/alert" && (a.operation === "add" || a.operation === "set")
           ? Object.keys(cmrActionFields)
@@ -3649,7 +3647,7 @@ export const routerConfigTools: ToolModule = [
       const names = (
         a.operation === "unset"
           ? unset
-          : [...values, ...switches, ...Object.keys(credentials ?? {}), ...cmrFields]
+          : [...values, ...switches, ...Object.keys(credentials ?? {}), ...cmrFields, ...appFields]
       ).filter(
         (k) =>
           (a.field === undefined || a.field === k) &&
@@ -3790,6 +3788,18 @@ export const routerConfigTools: ToolModule = [
         reference: a.reference ? "7.25 (since is earliest observed stable release)" : undefined,
         fields: names.map((name) => {
           const r = details.get(name);
+          if (appFields.includes(name))
+            return {
+              name,
+              input_key: appDefinitionFields[name],
+              type: name === "yaml" ? "object" : name === "environment" ? "array" : "string",
+              input_hint:
+                "Use app_definition alone with name, current and replacement. Include the tagged image and all ordered non-secret environment entries in each. Use [] for no variables. Only disabled custom apps matching the generated single-service YAML are supported.",
+              advertised: available?.has(name),
+              sensitive: true,
+              can_unset: false,
+              cli_type: r?.type,
+            };
           if (cmrFields.includes(name))
             return {
               ...describeCmrAction(name),
