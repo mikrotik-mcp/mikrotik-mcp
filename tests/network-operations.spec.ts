@@ -295,6 +295,20 @@ test("detect_l2_instability handles scoped evidence", async () => {
   expect(r.review[0].from).toBe("q");
 });
 
+test("pool forecasts count every CIDR address once across a chain", async () => {
+  command
+    .mockResolvedValueOnce('[{"ranges":["192.0.2.0/28","192.0.2.30"],"next-pool":"aux"}]')
+    .mockResolvedValueOnce('[{"address":"192.0.2.15"}]')
+    .mockResolvedValueOnce('[{"ranges":["192.0.2.14-192.0.2.16"]}]')
+    .mockResolvedValueOnce("[]");
+  expect(await json("forecast_dhcp_exhaustion", { pool: "lan" })).toMatchObject({
+    capacity: 18,
+    used: 1,
+    free: 17,
+    chain: ["lan", "aux"],
+  });
+});
+
 test("forecast_dhcp_exhaustion handles scoped evidence", async () => {
   command
     .mockResolvedValueOnce('[{"ranges":"192.0.2.1-192.0.2.5,192.0.2.4-192.0.2.7"}]')

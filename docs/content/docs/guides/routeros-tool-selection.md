@@ -107,6 +107,12 @@ Use only values assigned to this unit by the operator. Supply `equipment-id`, `v
 
 The [Netinstall package](https://manual.mikrotik.com/docs/getting-started/installation-and-upgrade/netinstall/netinstall-package/) populates `/tool/netinstall/devices` from client BOOTP requests. Use `read_routeros_table` to check observed clients. On CHR 7.26rc4, console inspection listed `devices add copy-from`, but adding an empty record or copying a nonexistent ID failed. A standard iPXE boot did not populate this list. No copy of a real RouterBOOT client has been verified. For an offline server specify a package version and check the rule's `invalid` flag. An unavailable update channel can invalidate the rule.
 
+## IP pool allocations
+
+Use `list_ip_pool_used` with `pool_name` and `owner_filter` to select an IPv4 pool and service. For DHCP, `mac_filter` matches the MAC in `info`. For PPP, `info` may hold a username. Use `list_ipv6_pool_used` with `prefix_filter`, `owner_filter` and `info_filter` to identify a delegated prefix. Owner names are case-sensitive.
+
+On CHR 7.26rc4, `/ip pool used set` failed for every field on an active DHCP allocation. Change the pool or the service that owns the allocation. Use `expand_ip_pool` to append addresses, ranges or CIDRs and `update_ip_pool` to replace the entire list. An empty `next_pool` clears the chain. Check the allocation counts with `list_ip_pools` and `include_used=true` before removal.
+
 ## Container health and DNS
 
 On RouterOS 7.26rc4 a running container with a healthcheck can show `H` (healthy) or `U` (unhealthy) in place of `R`. Use `list_containers` with `flag_filter` to match one exact flag. Use `get_container` with `runtime_fields=true` to inspect the flags together with the probe timings. Only a confirmed stopped state permits an image replacement.

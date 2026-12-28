@@ -563,6 +563,8 @@ update_script update_wireguard_peer
   command.mockResolvedValue(
     [
       "remove_netwatch",
+      "remove_ip_pool",
+      "remove_ipv6_pool",
       "remove_special_login",
       "remove_script_environment",
       "update_script",
@@ -573,8 +575,8 @@ update_script update_wireguard_peer
   expect(await reply(name)).toMatch(/not found|does not exist|not exist|no such/i);
   expect(command).toHaveBeenCalledOnce();
   expect(command.mock.calls[0][0]).toContain(
-    name === "remove_ipv6_pool"
-      ? "ipv6 pool find where name="
+    name === "remove_ip_pool" || name === "remove_ipv6_pool"
+      ? `${name === "remove_ip_pool" ? "ip" : "ipv6"} pool find where name=`
       : name === "remove_pppoe_server"
         ? "pppoe-server server find where service-name="
         : name === "remove_back_to_home_user"
@@ -707,7 +709,7 @@ create_wireguard_interface
     .split(/\s+/),
 )("%s omits missing detail rows from the creation message", async (name) => {
   command.mockResolvedValue("");
-  if (name === "create_ipv6_pool") {
+  if (name === "create_ipv6_pool" || name === "create_dhcp_pool") {
     command.mockResolvedValueOnce("*1");
     expect(await reply(name)).toContain("read-back unverified");
   } else expect((await reply(name))?.trim()).toMatch(/success[^\n]*$/i);

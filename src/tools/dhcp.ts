@@ -2,6 +2,7 @@
 import { exactRouterOSDurationSeconds } from "../core/routeros-time";
 import { confirmScripts, eventScriptName } from "../core/schema";
 import { copyDhcpRow, eventScriptError, eventScriptsMatch } from "./_checked-write";
+import { createPool } from "./ip-pool";
 import { setupDhcpServer } from "./_dhcp-setup";
 import { rowOperation, matchLeaseServer } from "./_row-operation";
 import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
@@ -308,24 +309,7 @@ export const dhcpTools: ToolModule = [
       comment: z.string().optional(),
     },
     async handler(a, ctx) {
-      ctx.info(`Creating DHCP pool: name=${a.name}, ranges=${a.ranges}`);
-
-      const builder = new Cmd("/ip pool add")
-        .set("name", a.name)
-        .set("ranges", a.ranges)
-        .opt("next-pool", a.next_pool)
-        .opt("comment", a.comment);
-      if (a.copy_from) return addVerifiedRow("/ip pool", builder, ctx, a);
-      const cmd = builder.build();
-
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to create DHCP pool: ${result}`;
-
-      const details = await executeMikrotikCommand(
-        `/ip pool print detail where name=${quoted(a.name)}`,
-        ctx,
-      );
-      return `DHCP pool created successfully:\n\n${details}`;
+      return createPool(a, ctx);
     },
   }),
 

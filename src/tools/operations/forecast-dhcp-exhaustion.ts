@@ -2,6 +2,7 @@ import { z } from "zod";
 import { defineTool, READ } from "../../core/registry";
 import { table, report, label, parts } from "./read";
 import type { Row } from "./read";
+import { addressInterval } from "../../core/address-interval";
 import { parseIp } from "../../sim/ip";
 import { at } from "./timeline";
 
@@ -18,7 +19,7 @@ export const forecastDhcpExhaustion = defineTool({
   name: "forecast_dhcp_exhaustion",
   title: "Forecast DHCP pool exhaustion",
   description:
-    "Read numeric IPv4 ranges and unique pool usage over at most eight linked pools. Include known static reservations in reserved_ips. Forecast linearly only with a prior same-capacity sample. Unknown or overflowing inventory stops analysis.",
+    "Read IPv4 addresses, CIDRs, ranges and unique pool usage over at most eight linked pools. Include known static reservations in reserved_ips. Forecast linearly only with a prior same-capacity sample. Unknown or overflowing inventory stops analysis.",
   annotations: READ,
   inputSchema: input.shape,
   async handler(a: z.infer<typeof input>, ctx) {
@@ -37,11 +38,9 @@ export const forecastDhcpExhaustion = defineTool({
       if (!pools || pools.length !== 1 || !pools[0]?.ranges || !used)
         return "Error: Pool or allocation evidence unavailable.";
       for (const s of parts(pools[0].ranges)) {
-        const [lo, hi] = s.split("-"),
-          start = parseIp(lo!),
-          end = parseIp(hi ?? lo!);
-        if (start === null || end === null || start > end) return "Error: Unsupported pool range.";
-        ranges.push([start, end]);
+        const range = addressInterval(s, 4);
+        if (!range) return "Error: Unsupported pool range.";
+        ranges.push([Number(range.low), Number(range.high)]);
       }
       for (const r of used) {
         if (!r.address) return "Error: Missing allocation address.";

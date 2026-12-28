@@ -31,6 +31,7 @@ export async function resolveSingleRowId(
     | "/ipv6 dhcp-server binding"
     | "/ip address"
     | "/ipv6 address"
+    | "/ip pool"
     | "/ipv6 pool"
     | "/interface wifi"
     | "/interface wifiwave2"

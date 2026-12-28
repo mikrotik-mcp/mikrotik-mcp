@@ -166,20 +166,39 @@ export const ipv6PoolTools: ToolModule = [
       "shows which sub-prefixes have been handed out (e.g. via DHCPv6 prefix delegation) " +
       "and to which clients. This is the runtime usage view, not the pool definitions. " +
       "For the pool configuration itself use `list_ipv6_pools` or `get_ipv6_pool`. " +
-      "Optionally filter by pool name substring (`pool_filter`). " +
+      "Filter by pool, delegated prefix, exact owner or allocation info. " +
       "Returns delegated prefix entries with pool name, prefix, and binding information.",
     inputSchema: {
       pool_filter: z.string().optional().describe("Partial pool-name match"),
+      prefix_filter: z
+        .string()
+        .optional()
+        .describe("RouterOS pattern for the assigned IPv6 prefix."),
+      owner_filter: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Exact case-sensitive owner, e.g. Address."),
+      info_filter: z
+        .string()
+        .optional()
+        .describe("RouterOS pattern for allocation info, e.g. an interface name."),
     },
     async handler(a, ctx) {
       ctx.info("Listing IPv6 pool usage");
       const filters: string[] = [];
       if (a.pool_filter) filters.push(`pool~${quoted(a.pool_filter)}`);
 
+      if (a.prefix_filter) filters.push(`prefix~${quoted(a.prefix_filter)}`);
+      if (a.owner_filter) filters.push(`owner=${quoted(a.owner_filter)}`);
+      if (a.info_filter) filters.push(`info~${quoted(a.info_filter)}`);
       const result = await executeMikrotikCommand(
-        `/ipv6 pool used print${whereClause(filters)}`,
+        new Cmd("/ipv6 pool used print")
+          .raw(filters.length ? `where ${filters.join(" and ")}` : undefined)
+          .build(),
         ctx,
       );
+      if (looksLikeError(result)) return "Error: Unable to read IPv6 pool allocations.";
       return isEmpty(result)
         ? "No IPv6 pool usage found matching the criteria."
         : `IPV6 POOL USAGE:\n\n${result}`;

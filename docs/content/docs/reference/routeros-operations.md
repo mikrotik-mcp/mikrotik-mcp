@@ -187,7 +187,7 @@ Correlate time-stamped bridge observations from logs or the flight recorder. Cou
 
 **Forecast DHCP pool exhaustion** · Risk: **read**
 
-Read numeric IPv4 ranges and unique pool usage over at most eight linked pools. Include known static reservations in reserved_ips. Forecast linearly only with a prior same-capacity sample. Unknown or overflowing inventory stops analysis.
+Read IPv4 addresses, CIDRs, ranges and unique pool usage over at most eight linked pools. Include known static reservations in reserved_ips. Forecast linearly only with a prior same-capacity sample. Unknown or overflowing inventory stops analysis.
 
 | Parameter         | Required | Definition                                                                                                                                                                                                                                                                                                                   |
 | ----------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

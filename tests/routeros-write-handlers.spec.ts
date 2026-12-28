@@ -294,6 +294,8 @@ beforeEach(() => {
     if (text.includes("count-only")) {
       if (
         text.includes("/ip pool used ") ||
+        text.includes("/ip pool print count-only where next-pool=") ||
+        text.includes("/ip pool print count-only where .id=") ||
         text.includes("/ip dhcp-server print count-only where address-pool=") ||
         text.includes("/user print count-only where group=")
       )
@@ -310,6 +312,7 @@ beforeEach(() => {
       text.startsWith(":put [/ip address find where ") ||
       text.startsWith(":put [/ipv6 address find where ") ||
       text.startsWith(":put [/ipv6 dhcp-server binding find where ") ||
+      text.startsWith(":put [/ip pool find where ") ||
       text.startsWith(":put [/ipv6 pool find where ") ||
       text.startsWith(":put [/ipv6 dhcp-client find where ") ||
       text.startsWith(":put [/queue type find where name=") ||

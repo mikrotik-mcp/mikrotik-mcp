@@ -4,22 +4,24 @@
   "type": "object",
   "properties": {
     "unset": {
-      "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+      "description": "Clear a comment or reset next-pool to none.",
       "type": "array",
       "items": {
         "type": "string",
-        "pattern": "^[a-z][a-z0-9_-]*$"
+        "enum": ["comment", "next_pool", "next-pool"]
       }
     },
     "name": {
       "type": "string"
     },
     "new_name": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "ranges": {
       "description": "Hyphen-separated range(s) e.g. \"192.168.1.1-192.168.1.100\". Multiple ranges comma-separated: \"10.0.0.1-10.0.0.50,10.0.0.100-10.0.0.120\"",
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "next_pool": {
       "type": "string"

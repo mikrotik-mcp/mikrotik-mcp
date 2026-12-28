@@ -9,8 +9,15 @@
     "address_filter": {
       "type": "string"
     },
+    "owner_filter": {
+      "description": "Exact case-sensitive owner, e.g. DHCP.",
+      "type": "string",
+      "minLength": 1
+    },
     "mac_filter": {
-      "type": "string"
+      "description": "DHCP MAC substring, e.g. 02:AB. Matches the info field.",
+      "type": "string",
+      "pattern": "^[\\da-fA-F:-]+$"
     },
     "info_filter": {
       "type": "string"

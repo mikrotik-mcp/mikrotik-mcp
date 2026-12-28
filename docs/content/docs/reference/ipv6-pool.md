@@ -53,11 +53,14 @@ Fetches full detail of a single IPv6 prefix pool (`/ipv6 pool print detail`) ide
 
 **List IPv6 Pool Delegated Prefixes** · Risk: **read**
 
-Lists actively delegated prefixes from IPv6 pools (`/ipv6 pool used print`) — shows which sub-prefixes have been handed out (e.g. via DHCPv6 prefix delegation) and to which clients. This is the runtime usage view, not the pool definitions. For the pool configuration itself use `list_ipv6_pools` or `get_ipv6_pool`. Optionally filter by pool name substring (`pool_filter`). Returns delegated prefix entries with pool name, prefix, and binding information.
+Lists actively delegated prefixes from IPv6 pools (`/ipv6 pool used print`) — shows which sub-prefixes have been handed out (e.g. via DHCPv6 prefix delegation) and to which clients. This is the runtime usage view, not the pool definitions. For the pool configuration itself use `list_ipv6_pools` or `get_ipv6_pool`. Filter by pool, delegated prefix, exact owner or allocation info. Returns delegated prefix entries with pool name, prefix, and binding information.
 
-| Parameter     | Required | Definition                                  |
-| ------------- | -------- | ------------------------------------------- |
-| `pool_filter` | No       | Partial pool-name match `{"type":"string"}` |
+| Parameter       | Required | Definition                                                                        |
+| --------------- | -------- | --------------------------------------------------------------------------------- |
+| `pool_filter`   | No       | Partial pool-name match `{"type":"string"}`                                       |
+| `prefix_filter` | No       | RouterOS pattern for the assigned IPv6 prefix. `{"type":"string"}`                |
+| `owner_filter`  | No       | Exact case-sensitive owner, e.g. Address. `{"type":"string","minLength":1}`       |
+| `info_filter`   | No       | RouterOS pattern for allocation info, e.g. an interface name. `{"type":"string"}` |
 
 ## update_ipv6_pool
 
