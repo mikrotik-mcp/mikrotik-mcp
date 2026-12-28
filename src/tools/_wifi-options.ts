@@ -141,7 +141,171 @@ const personal = {
   "sae-pwe": z.enum(["both", "hash-to-element", "hunting-and-pecking"]),
   wps: z.enum(["disable", "push-button"]),
 };
-export const securityOptions = cliOptions({ ...personal, disabled: z.boolean() });
+const certificateMode = z.enum(["verify-certificate", "verify-certificate-with-crl"]);
+const commonProfile = {
+  "disable-pmkid": personal["disable-pmkid"],
+  "group-key-update": personal["group-key-update"],
+  "management-protection": personal["management-protection"],
+};
+const station = cliOptions({
+  "eap-username": value,
+  "eap-anonymous-identity": value,
+  "eap-password": value.describe(
+    "Station password for PEAP or TTLS. Never put this in the name or comment.",
+  ),
+  "eap-certificate-mode": certificateMode,
+  "eap-tls-certificate": value,
+});
+const legacyEap = cliOptions({
+  "tls-mode": certificateMode,
+  "tls-certificate": value,
+  "supplicant-identity": value,
+  "radius-eap-accounting": z.boolean(),
+  "mschapv2-username": value,
+  "mschapv2-password": value,
+});
+const legacyProfile = cliOptions({
+  "group-ciphers": z.literal("aes-ccm"),
+  "unicast-ciphers": z.literal("aes-ccm"),
+  "radius-called-format": z.enum(["mac", "mac:ssid", "ssid"]),
+  "radius-mac-mode": z.enum(["as-username", "as-username-and-password"]),
+  "radius-mac-format": z.enum([
+    "XX:XX:XX:XX:XX:XX",
+    "XXXX:XXXX:XXXX",
+    "XXXXXX:XXXXXX",
+    "XX-XX-XX-XX-XX-XX",
+    "XXXXXX-XXXXXX",
+    "XXXXXXXXXXXX",
+    "XX XX XX XX XX XX",
+    "xx:xx:xx:xx:xx:xx",
+    "xxxx:xxxx:xxxx",
+    "xxxxxx:xxxxxx",
+    "xx-xx-xx-xx-xx-xx",
+    "xxxxxx-xxxxxx",
+    "xxxxxxxxxxxx",
+    "xx xx xx xx xx xx",
+  ]),
+  "radius-mac-authentication": z.boolean(),
+  "radius-mac-accounting": z.boolean(),
+  "radius-mac-caching": value,
+  "interim-update": value,
+});
+const modernProfile = cliOptions({
+  ...personal,
+  disabled: z.boolean(),
+  "dh-groups": list(["19", "20", "21"]),
+  "owe-transition-interface": value,
+  "eap-accounting": z.boolean(),
+});
+const sharedProfile = cliOptions(commonProfile);
+const modernMethods = list(["tls", "peap", "ttls"]);
+const legacyMethods = list(["passthrough", "eap-tls", "peap", "eap-ttls-mschapv2"]);
+export const profileInputs = {
+  ...modernProfile.schema,
+  ...station.schema,
+  ...legacyEap.schema,
+  ...legacyProfile.schema,
+  eap_methods: z
+    .union([modernMethods, legacyMethods])
+    .optional()
+    .describe(
+      "Wi-Fi station methods tls,peap,ttls or legacy passthrough,eap-tls,peap,eap-ttls-mschapv2.",
+    ),
+  authentication: z
+    .enum([
+      "wpa2-psk",
+      "wpa3-psk",
+      "wpa2-psk,wpa3-psk",
+      "wpa2-psk-sha2",
+      "wpa3-psk-gd",
+      "wpa2-eap",
+      "wpa3-eap",
+      "wpa2-eap,wpa3-eap",
+      "wpa3-eap-192",
+      "owe",
+    ])
+    .default("wpa2-psk"),
+  passphrase: z
+    .string()
+    .min(8)
+    .max(63)
+    .regex(/^[ -~]+$/)
+    .optional()
+    .describe("Required only for PSK authentication. Use 8–63 printable ASCII characters."),
+};
+
+export function appendProfile(
+  cmd: Cmd,
+  check: Cmd,
+  modern: boolean,
+  a: z.output<z.ZodObject<typeof profileInputs>>,
+) {
+  const eap = a.authentication.includes("-eap");
+  if (a.authentication.includes("-psk") !== !!a.passphrase)
+    return "Error: Supply a passphrase for PSK authentication only.";
+  if (
+    !eap &&
+    (a.eap_methods ||
+      a.eap_accounting !== undefined ||
+      station.supplied(a) ||
+      legacyEap.supplied(a))
+  )
+    return "Error: EAP settings require enterprise authentication.";
+  if (a.eap_methods && !(modern ? modernMethods : legacyMethods).safeParse(a.eap_methods).success)
+    return "Error: EAP methods do not match the selected driver.";
+  if (!a.authentication.includes("-psk") && (a.multi_passphrase_group || a.wps === "push-button"))
+    return "Error: A passphrase group or push-button WPS requires PSK authentication.";
+  if (modern) {
+    if (legacyProfile.supplied(a) || legacyEap.supplied(a))
+      return "Error: These settings require legacy wireless.";
+    if (a.owe_transition_interface && a.authentication !== "owe")
+      return "Error: Use OWE authentication with an OWE transition interface.";
+    if (a.dh_groups && !a.authentication.includes("wpa3-psk"))
+      return "Error: dh_groups requires WPA3 SAE.";
+    if (
+      a.eap_password &&
+      (!a.eap_username ||
+        (a.eap_methods && !a.eap_methods.split(",").some((x) => x === "peap" || x === "ttls")))
+    )
+      return "Error: A station password requires an EAP username and PEAP or TTLS.";
+    if (a.eap_tls_certificate && a.eap_methods && !a.eap_methods.split(",").includes("tls"))
+      return "Error: Include tls when using an EAP client certificate.";
+    modernProfile.append(cmd, a);
+    if (station.supplied(a) || a.eap_methods) {
+      const mode = a.eap_certificate_mode ?? "verify-certificate";
+      station.append(cmd, { ...a, eap_certificate_mode: mode });
+      check.raw("and").set("eap-certificate-mode", mode);
+    }
+  } else {
+    if (a.authentication !== "wpa2-psk" && a.authentication !== "wpa2-eap")
+      return "Error: Legacy wireless requires WPA2 for this tool.";
+    if (
+      station.supplied(a) ||
+      [...modernProfile.names.keys()].some(
+        (k) => !sharedProfile.names.has(k) && a[k as keyof typeof a] !== undefined,
+      )
+    )
+      return "Error: These settings require the Wi-Fi driver.";
+    const tls = a.eap_methods?.split(",").includes("eap-tls");
+    if (!tls && (a.tls_mode || a.tls_certificate))
+      return "Error: Legacy TLS options require eap-tls.";
+    if (
+      a.mschapv2_password &&
+      (!a.mschapv2_username ||
+        !a.eap_methods?.split(",").some((x) => x === "peap" || x === "eap-ttls-mschapv2"))
+    )
+      return "Error: Legacy station password requires an MSCHAPv2 username and PEAP or EAP-TTLS-MSCHAPv2.";
+    cmd.set("mode", "dynamic-keys");
+    sharedProfile.append(cmd, a);
+    legacyProfile.append(cmd, a);
+    const mode = a.tls_mode ?? "verify-certificate";
+    legacyEap.append(cmd, tls ? { ...a, tls_mode: mode } : a);
+    if (tls) check.raw("and").set("tls-mode", mode);
+  }
+  cmd
+    .opt("eap-methods", a.eap_methods)
+    .opt(modern ? "passphrase" : "wpa2-pre-shared-key", a.passphrase);
+}
 const shared = {
   arp: z.enum(["disabled", "enabled", "local-proxy-arp", "proxy-arp", "reply-only"]),
   "arp-timeout": value,
@@ -444,14 +608,21 @@ export async function wifiVersionError(
   unset: string[] = [],
 ) {
   const width = fields.channel_width ?? fields["channel.width"] ?? fields.width;
+  const auth =
+    fields.authentication ??
+    fields.authentication_types ??
+    fields["security.authentication-types"] ??
+    fields["authentication-types"];
   const feature =
-    width === "1080mhz"
-      ? "1080mhz"
-      : ["datapath_batman_adv", "datapath.batman-adv", "batman-adv", "default-country"].find(
-          (key) =>
-            fields[key] !== undefined ||
-            unset.some((k) => k === key || k.replaceAll("-", "_") === key),
-        );
+    typeof auth === "string" && auth.split(",").includes("wpa3-psk-gd")
+      ? "wpa3-psk-gd"
+      : width === "1080mhz"
+        ? "1080mhz"
+        : ["datapath_batman_adv", "datapath.batman-adv", "batman-adv", "default-country"].find(
+            (key) =>
+              fields[key] !== undefined ||
+              unset.some((k) => k === key || k.replaceAll("-", "_") === key),
+          );
   // 7.25.3 stores values above the 7.26 Interworking limits.
   let rangeError: string | undefined;
   for (const [key, max] of [

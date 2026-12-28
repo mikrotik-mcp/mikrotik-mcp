@@ -19586,7 +19586,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Create a named personal Wi-Fi profile without assigning it. Modern Wi-Fi supports WPA2, WPA3 or mixed PSK. Legacy wireless supports WPA2 only. Use set_wireless_security_profile to assign it.",
+      "description": "Create an unassigned Wi-Fi profile. PSK requires passphrase. For enterprise authentication choose WPA2-EAP or modern WPA3-EAP. Configure RADIUS separately for APs. Wi-Fi station EAP options default to server certificate verification. Modern Wi-Fi also supports OWE. Select driver on mixed systems. Use set_wireless_security_profile to assign it.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -19699,27 +19699,158 @@
           "disabled": {
             "type": "boolean"
           },
-          "name": {
+          "dh_groups": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comma-separated values from 19, 20, 21"
+          },
+          "owe_transition_interface": {
             "type": "string",
             "minLength": 1
           },
-          "passphrase": {
+          "eap_accounting": {
+            "type": "boolean"
+          },
+          "eap_username": {
             "type": "string",
-            "minLength": 8,
-            "maxLength": 63,
-            "pattern": "^[ -~]+$",
-            "description": "8–63 printable ASCII characters"
+            "minLength": 1
+          },
+          "eap_anonymous_identity": {
+            "type": "string",
+            "minLength": 1
+          },
+          "eap_password": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Station password for PEAP or TTLS. Never put this in the name or comment."
+          },
+          "eap_certificate_mode": {
+            "type": "string",
+            "enum": ["verify-certificate", "verify-certificate-with-crl"]
+          },
+          "eap_tls_certificate": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tls_mode": {
+            "type": "string",
+            "enum": ["verify-certificate", "verify-certificate-with-crl"]
+          },
+          "tls_certificate": {
+            "type": "string",
+            "minLength": 1
+          },
+          "supplicant_identity": {
+            "type": "string",
+            "minLength": 1
+          },
+          "radius_eap_accounting": {
+            "type": "boolean"
+          },
+          "mschapv2_username": {
+            "type": "string",
+            "minLength": 1
+          },
+          "mschapv2_password": {
+            "type": "string",
+            "minLength": 1
+          },
+          "group_ciphers": {
+            "type": "string",
+            "const": "aes-ccm"
+          },
+          "unicast_ciphers": {
+            "type": "string",
+            "const": "aes-ccm"
+          },
+          "radius_called_format": {
+            "type": "string",
+            "enum": ["mac", "mac:ssid", "ssid"]
+          },
+          "radius_mac_mode": {
+            "type": "string",
+            "enum": ["as-username", "as-username-and-password"]
+          },
+          "radius_mac_format": {
+            "type": "string",
+            "enum": [
+              "XX:XX:XX:XX:XX:XX",
+              "XXXX:XXXX:XXXX",
+              "XXXXXX:XXXXXX",
+              "XX-XX-XX-XX-XX-XX",
+              "XXXXXX-XXXXXX",
+              "XXXXXXXXXXXX",
+              "XX XX XX XX XX XX",
+              "xx:xx:xx:xx:xx:xx",
+              "xxxx:xxxx:xxxx",
+              "xxxxxx:xxxxxx",
+              "xx-xx-xx-xx-xx-xx",
+              "xxxxxx-xxxxxx",
+              "xxxxxxxxxxxx",
+              "xx xx xx xx xx xx"
+            ]
+          },
+          "radius_mac_authentication": {
+            "type": "boolean"
+          },
+          "radius_mac_accounting": {
+            "type": "boolean"
+          },
+          "radius_mac_caching": {
+            "type": "string",
+            "minLength": 1
+          },
+          "interim_update": {
+            "type": "string",
+            "minLength": 1
+          },
+          "eap_methods": {
+            "description": "Wi-Fi station methods tls,peap,ttls or legacy passthrough,eap-tls,peap,eap-ttls-mschapv2.",
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "description": "Comma-separated values from tls, peap, ttls"
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "description": "Comma-separated values from passthrough, eap-tls, peap, eap-ttls-mschapv2"
+              }
+            ]
           },
           "authentication": {
             "default": "wpa2-psk",
             "type": "string",
-            "enum": ["wpa2-psk", "wpa3-psk", "wpa2-psk,wpa3-psk"]
+            "enum": [
+              "wpa2-psk",
+              "wpa3-psk",
+              "wpa2-psk,wpa3-psk",
+              "wpa2-psk-sha2",
+              "wpa3-psk-gd",
+              "wpa2-eap",
+              "wpa3-eap",
+              "wpa2-eap,wpa3-eap",
+              "wpa3-eap-192",
+              "owe"
+            ]
+          },
+          "passphrase": {
+            "description": "Required only for PSK authentication. Use 8–63 printable ASCII characters.",
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 63,
+            "pattern": "^[ -~]+$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
           },
           "comment": {
             "type": "string"
           }
         },
-        "required": ["name", "passphrase"]
+        "required": ["name"]
       }
     },
     {

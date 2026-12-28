@@ -2770,6 +2770,43 @@ test("Interworking checks use the device version for both Wi-Fi entry points", a
   );
 });
 
+test("WPA3-PSK-GD needs 7.26 in security profiles, interfaces and generic edits", async () => {
+  const menu = "/interface/wifi/security";
+  const create = () =>
+    run("create_wireless_security_profile", {
+      driver: "wifi",
+      name: "lab",
+      authentication: "wpa3-psk-gd",
+      passphrase: "test only",
+    });
+  version.minor = 25;
+  expect(await create()).toContain("7.26");
+  expect(
+    await run("update_wireless_interface", {
+      name: "wifi1",
+      driver: "wifi",
+      authentication_types: "wpa3-psk,wpa3-psk-gd",
+    }),
+  ).toContain("7.26");
+  expect(
+    await run("edit_routeros_item", {
+      menu,
+      id: "*A",
+      confirm_target: `${menu} *A`,
+      properties: { "authentication-types": "wpa3-psk-gd" },
+    }),
+  ).toContain("7.26");
+  expect(command.mock.calls.some(([cmd]) => / (?:add|set) /.test(cmd))).toBe(false);
+  version.minor = 26;
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1");
+  expect(await create()).toContain("created");
+  expect(command.mock.calls.at(-2)?.[0]).toContain("authentication-types=wpa3-psk-gd");
+});
+
 test("7.25 rejects new Wi-Fi properties before writing through either entry point", async () => {
   version.minor = 25;
   const channel = "/interface/wifi/channel",

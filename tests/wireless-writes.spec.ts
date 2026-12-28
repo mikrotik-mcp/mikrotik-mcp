@@ -103,6 +103,94 @@ test("never echoes a secret in a RouterOS error", async () => {
   expect(result).not.toContain("random sample");
 });
 
+const enterprise = { driver: "wifi", name: "corp", authentication: "wpa2-eap" };
+const profile = (input: Record<string, unknown>) =>
+  run("create_wireless_security_profile", { ...enterprise, ...input });
+test("modern EAP station verifies the server certificate setting and never queries a password", async () => {
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1");
+  const result = await profile({
+    eap_methods: "peap,ttls",
+    eap_username: "student",
+    eap_anonymous_identity: "anonymous",
+    eap_password: "lab secret",
+    disabled: true,
+  });
+  expect(result).toContain("created");
+  expect(result).not.toContain("lab secret");
+  const cmds = command.mock.calls.map(([c]) => c);
+  expect(cmds[1]).toBe("/interface wifi security print count-only where name=corp");
+  expect(cmds[2]).toContain("eap-certificate-mode=verify-certificate");
+  expect(cmds[2]).toContain('eap-password="lab secret"');
+  expect(cmds[2]).not.toContain("passphrase");
+  expect(cmds[3]).toBe(
+    "/interface wifi security print count-only where name=corp and authentication-types=wpa2-eap and eap-certificate-mode=verify-certificate",
+  );
+});
+test.each([
+  [{ authentication: "owe", owe_transition_interface: "auto" }, "owe-transition-interface=auto"],
+  [{ eap_accounting: false }, "eap-accounting=no"],
+  [
+    { driver: "wireless", eap_methods: "passthrough", radius_eap_accounting: true },
+    "radius-eap-accounting=yes",
+  ],
+  [
+    { driver: "wireless", eap_methods: "eap-tls", tls_mode: "verify-certificate-with-crl" },
+    "tls-mode=verify-certificate-with-crl",
+  ],
+] as const)("checks saved profile after applying %o", async (input, expected) => {
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("0");
+  expect(await profile(input)).toContain("not confirmed");
+  expect(command.mock.calls[2]?.[0]).toContain(expected);
+  expect(command.mock.calls[2]?.[0]).not.toContain("pre-shared-key");
+  if ("tls_mode" in input) expect(command.mock.calls[3]?.[0]).toContain(expected);
+});
+test("invalid security combinations fail before creation", async () => {
+  command.mockResolvedValue("1");
+  for (const input of [
+    { authentication: "wpa2-psk" },
+    { passphrase: "not a PSK" },
+    { eap_password: "example" },
+    { eap_methods: "tls", eap_username: "lab", eap_password: "example" },
+    { authentication: "owe", eap_username: "lab" },
+    { eap_methods: "passthrough" },
+    { radius_eap_accounting: false },
+    { driver: "wireless", eap_methods: "tls" },
+    { driver: "wireless", eap_username: "lab" },
+    { driver: "wireless", tls_mode: "verify-certificate" },
+    { driver: "wireless", authentication: "wpa3-eap" },
+    { driver: "wireless", mschapv2_password: "example" },
+  ])
+    expect(await profile(input)).toMatch(/^Error:/);
+  await expect(profile({ eap_certificate_mode: "dont-verify-certificate" })).rejects.toThrow();
+  expect(command.mock.calls.every(([c]) => !c.includes(" add "))).toBe(true);
+});
+test.each([
+  { eap_username: "lab", eap_methods: "peap", eap_password: "test secret" },
+  {
+    driver: "wireless",
+    eap_methods: "peap",
+    mschapv2_username: "lab",
+    mschapv2_password: "test secret",
+  },
+])("never returns station credentials in device errors", async (input) => {
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("failure: test secret");
+  const result = await profile(input);
+  expect(result).toContain("Error:");
+  expect(result).not.toContain("test secret");
+  expect(command.mock.calls.at(-1)?.[0]).toContain('password="test secret"');
+});
+
 test("removes a profile only after checking both modern reference types", async () => {
   for (const value of ["1", "1", "0", "0", "", "0"]) command.mockResolvedValueOnce(value);
   expect(await run("remove_wireless_security_profile", { name: "guest wifi" })).toContain(

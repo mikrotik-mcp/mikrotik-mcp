@@ -24,7 +24,8 @@ import {
   wifiVersionError,
   wirelessSettings,
   applyWirelessSettings,
-  securityOptions,
+  profileInputs,
+  appendProfile,
   mac,
 } from "./_wifi-options";
 import { cliOptions } from "./_cli-options";
@@ -635,46 +636,39 @@ For legacy systems:
     title: "Create a Wi-Fi Security Profile",
     annotations: WRITE,
     description:
-      "Create a named personal Wi-Fi profile without assigning it. Modern Wi-Fi supports WPA2, WPA3 or mixed PSK. Legacy wireless supports WPA2 only. Use set_wireless_security_profile to assign it.",
+      "Create an unassigned Wi-Fi profile. PSK requires passphrase. For enterprise authentication choose WPA2-EAP or modern WPA3-EAP. Configure RADIUS separately for APs. Wi-Fi station EAP options default to server certificate verification. Modern Wi-Fi also supports OWE. Select driver on mixed systems. Use set_wireless_security_profile to assign it.",
     inputSchema: {
       driver,
-      ...securityOptions.schema,
+      ...profileInputs,
       name: z.string().trim().min(1),
-      passphrase: z
-        .string()
-        .min(8)
-        .max(63)
-        .regex(/^[ -~]+$/)
-        .describe("8–63 printable ASCII characters"),
-      authentication: z.enum(["wpa2-psk", "wpa3-psk", "wpa2-psk,wpa3-psk"]).default("wpa2-psk"),
       comment: z.string().optional(),
     },
     async handler(a, ctx) {
+      const unsupported = await wifiVersionError(ctx, a);
+      if (unsupported) return unsupported;
       const path = await detectWirelessInterfaceType(ctx, a.driver);
       if (!path)
         return "Error: Requested wireless driver unavailable or no wireless support detected.";
       const modern = V7_WIFI.includes(path);
-      if (!modern && securityOptions.supplied(a))
-        return "Error: These security settings require the Wi-Fi driver.";
-      if (!modern && a.authentication !== "wpa2-psk")
-        return "Error: Legacy wireless only supports WPA2 for this tool.";
       const menu = modern ? `${path} security` : `${path} security-profiles`;
-      const check = new Cmd(`${menu} print count-only where`).set("name", a.name).build();
-      if ((await executeMikrotikCommand(check, ctx)).trim() !== "0")
-        return "Error: Profile name already used or availability could not be verified.";
+      const check = new Cmd(`${menu} print count-only where`).set("name", a.name);
       const cmd = new Cmd(`${menu} add`)
         .set("name", a.name)
         .set("authentication-types", a.authentication)
         .opt("comment", a.comment);
-      if (modern) securityOptions.append(cmd, a).set("passphrase", a.passphrase);
-      else cmd.set("mode", "dynamic-keys").set("wpa2-pre-shared-key", a.passphrase);
+      const unique = check.build();
+      check.raw("and").set("authentication-types", a.authentication);
+      const error = appendProfile(cmd, check, modern, a);
+      if (error) return error;
+      if ((await executeMikrotikCommand(unique, ctx)).trim() !== "0")
+        return "Error: Profile name already used or availability could not be verified.";
       try {
         const response = await executeMikrotikCommand(cmd.build(), ctx);
         if (looksLikeError(response)) return "Error: RouterOS rejected Wi-Fi profile creation.";
       } catch {
         return "Error: Wi-Fi profile creation was interrupted. Check the profile before retrying.";
       }
-      return (await executeMikrotikCommand(check, ctx)).trim() === "1"
+      return (await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() === "1"
         ? "Wi-Fi security profile created."
         : "Error: Wi-Fi profile creation not confirmed. Inspect before retrying.";
     },
