@@ -9,7 +9,13 @@ import { READ, defineTool } from "../core/registry";
 import type { ToolContext } from "../core/context";
 import type { ToolModule } from "../core/registry";
 
-import { settingsFields, inventoryFields, valueSourceMenus } from "../core/routeros-menus";
+import {
+  settingsFields,
+  inventoryFields,
+  valueSourceMenus,
+  tableQueryFields,
+  settingsQueryFields,
+} from "../core/routeros-menus";
 export { inventoryFields };
 
 // On CHR 7.25.3 these tables reject from= or interrupt populated reads.
@@ -21,7 +27,7 @@ const filterById = new Set<string>([
   "/routing/stats/pcap",
   "/tool/traffic-generator/stats/latency-distribution",
 ]);
-type Menu = keyof typeof inventoryFields;
+type Menu = keyof typeof tableQueryFields;
 const legacyFields: Partial<Record<Menu, string>> = {
   "/system/resource/hardware":
     "name,owner,speed,type,category,device-name,location,parent,ports,usb-version,vendor",
@@ -29,7 +35,14 @@ const legacyFields: Partial<Record<Menu, string>> = {
   "/routing/stats/memory": "name,object-size,objects,pages,procid,unused,used",
 };
 
-const menus = Object.keys(inventoryFields) as [Menu, ...Menu[]];
+// CHR file IDs are opaque and case-sensitive, e.g. **NQMkAHLmXTJHX.
+const rowId = /^\*[0-9a-f]+$/i;
+const fileId = /^\*\*[A-Za-z0-9]{1,512}$/;
+function validId(menu: Menu, id: string) {
+  return rowId.test(id) || (menu === "/file" && fileId.test(id));
+}
+
+const menus = Object.keys(tableQueryFields) as [Menu, ...Menu[]];
 
 const selection = z
   .array(z.string().min(1))
@@ -52,7 +65,7 @@ const valueInput = {
     .enum(["all", "config"])
     .optional()
     .describe(
-      "For get or find on Wi-Fi, Wi-Fi configuration/dashboard settings, CMR alerts/upgrades and apptraffic only.",
+      "For get or find on Wi-Fi, Wi-Fi configuration/dashboard settings, CMR alerts/upgrades, apptraffic, IGMP proxy interfaces and device mode only.",
     ),
 };
 
@@ -97,8 +110,7 @@ const inventoryInput = {
     ),
   fields: selection,
   id: z
-    .string()
-    .regex(/^\*[0-9a-fA-F]+$/)
+    .union([z.string().regex(rowId), z.string().regex(fileId)])
     .optional()
     .describe("Match one stable .id before pagination"),
   filters: z
@@ -121,9 +133,9 @@ const settingsInput = {
   ...valueInput,
   fields: selection,
   menu: z.enum(
-    Object.keys(settingsFields) as [
-      keyof typeof settingsFields,
-      ...(keyof typeof settingsFields)[],
+    Object.keys(settingsQueryFields) as [
+      keyof typeof settingsQueryFields,
+      ...(keyof typeof settingsQueryFields)[],
     ],
   ),
 };
@@ -152,14 +164,15 @@ export const inventoryTools: ToolModule = [
     title: "Read a RouterOS Inventory Table",
     annotations: READ,
     description:
-      "Read public fields and .id values from a supported RouterOS table. For find use ids_only with optional exact filters. For get select one stable id and value_name. Includes User Manager payments, routing tables, DNS cache metadata, Dude inventory, bridge MST, VXLAN VTEPs, DNS adlists and forwarders, HotSpot, DHCP options, routing, Wi-Fi, container layers, switch host/VLAN tables, switch QoS ports and profiles, powerline, PTP, BFD key metadata, EVPN and optional packages. Use the exact slash-separated menu enum. Results are projections, not full configurations. Missing package or device support returns an error.",
+      "Read public fields and .id values from a supported RouterOS table. For find use ids_only with optional exact filters. For get select one stable id and value_name. Menus with dedicated print tools may require get or find. Includes User Manager payments, routing tables, DNS cache metadata, Dude inventory, bridge MST, VXLAN VTEPs, DNS adlists and forwarders, HotSpot, DHCP options, routing, Wi-Fi, container layers, switch host/VLAN tables, switch QoS ports and profiles, powerline, PTP, BFD key metadata, EVPN and optional packages. Use the exact slash-separated menu enum. Results are projections, not full configurations. Missing package or device support returns an error.",
     inputSchema: inventoryInput,
     async handler(input, ctx) {
       const a = z.object(inventoryInput).parse(input);
+      if (a.id && !validId(a.menu, a.id)) return "Error: Invalid ID for this menu.";
       const previous = legacyFields[a.menu];
       const version = previous ? await routerOSVersion(ctx.device) : null;
       const older = version && (version.major < 7 || (version.major === 7 && version.minor < 26));
-      const available = (previous && older ? previous : inventoryFields[a.menu]).split(",");
+      const available = (previous && older ? previous : tableQueryFields[a.menu]).split(",");
       if (a.value_name || a.as_string || a.as_string_value) {
         if (
           !a.id ||
@@ -173,6 +186,8 @@ export const inventoryTools: ToolModule = [
           return "Error: Table get requires a single id without filters, sorting, pagination or count options.";
         return readValue(a, available, ctx);
       }
+      if (!a.ids_only && !Object.hasOwn(inventoryFields, a.menu))
+        return `Error: Use the dedicated print tool, ids_only or id with value_name. Public fields: ${available.join(", ")}.`;
       if (a.values && (!a.ids_only || !valueSourceMenus.has(a.menu)))
         return "Error: Use values only with get or find on a supported menu.";
       if (a.ids_only && (a.fields || a.order_by || a.count_only))
@@ -216,7 +231,7 @@ export const inventoryTools: ToolModule = [
           !/^\d+$/.test(count) ||
           !Number.isSafeInteger(total) ||
           ids.length !== Math.min(a.limit, Math.max(0, total - a.offset)) ||
-          ids.some((id) => !/^\*[0-9a-f]+$/i.test(id))
+          ids.some((id) => !validId(a.menu, id))
         )
           return "Error: Incomplete or invalid find result. Refresh the table.";
         return JSON.stringify({
@@ -311,15 +326,17 @@ export const inventoryTools: ToolModule = [
     title: "Read one RouterOS settings menu",
     annotations: READ,
     description:
-      "Read selected properties and status of a supported singleton. Use value_name for one public get field. Supports menus including DHCP server defaults, IPsec settings, User Manager database usage, proxy statistics, clock, Wi-Fi, EasyMesh, CMR, PoE power limits, hardware routing, fans, RouterBOARD boot settings and button status. No button event scripts. No table selector. Passwords and credentials are omitted.",
+      "Read selected properties and status of a supported singleton. Use value_name for one public get field. Menus with dedicated print tools may require value_name. Supports menus including DHCP server defaults, IPsec settings, User Manager database usage, proxy statistics, clock, Wi-Fi, EasyMesh, CMR, PoE power limits, hardware routing, fans, RouterBOARD boot settings and button status. No button event scripts. No table selector. Passwords and credentials are omitted.",
     inputSchema: settingsInput,
     async handler(input, ctx) {
       const a = z.object(settingsInput).parse(input);
       const { menu, fields: requested } = a;
       if (a.value_name || a.as_string || a.as_string_value || a.values)
-        return readValue(a, settingsFields[menu].split(","), ctx);
+        return readValue(a, settingsQueryFields[menu].split(","), ctx);
+      if (!Object.hasOwn(settingsFields, menu))
+        return `Error: Use the dedicated print tool or choose value_name from: ${settingsQueryFields[menu]}.`;
       const path = `/${menu.slice(1).replaceAll("/", " ")}`;
-      const available = settingsFields[menu].split(",");
+      const available = settingsQueryFields[menu].split(",");
       const fields = [...new Set(requested ?? available)];
       if (fields.some((k) => !available.includes(k)))
         return "Error: Select only public settings of this menu.";

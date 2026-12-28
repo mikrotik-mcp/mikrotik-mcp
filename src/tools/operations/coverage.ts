@@ -1,6 +1,8 @@
 import { z } from "zod";
 import {
   inventoryFields,
+  tableQueryFields,
+  settingsQueryFields,
   valueSourceMenus,
   settingsFields,
   removableMenus,
@@ -223,9 +225,10 @@ export function bindings(path: string, supplied: z.infer<typeof contract>[]) {
   if (op === "get" || op === "find") {
     const variants = valueSourceMenus.has(menu) ? ["values"] : [];
     const fields = ["value-name", "as-string", "as-string-value", ...variants];
-    if (Object.hasOwn(inventoryFields, menu))
+    if (Object.hasOwn(tableQueryFields, menu))
       add("read_routeros_table", op === "get" ? ["number", ...fields] : ["where", ...variants]);
-    if (op === "get" && Object.hasOwn(settingsFields, menu)) add("read_routeros_settings", fields);
+    if (op === "get" && Object.hasOwn(settingsQueryFields, menu))
+      add("read_routeros_settings", fields);
   }
   if (op === "print") {
     const tool = reads.get(menu);

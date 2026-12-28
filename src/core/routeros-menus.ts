@@ -7,6 +7,8 @@ export const valueSourceMenus = new Set([
   "/cmr/alert",
   "/cmr/upgrade",
   "/tool/apptraffic",
+  "/system/device-mode",
+  "/routing/igmp-proxy/interface",
 ]);
 
 export const inventoryFields = {
@@ -1021,6 +1023,306 @@ export const settingsFields = {
     "latency-distribution-max,latency-distribution-measure-interval,latency-distribution-samples,measure-out-of-order,running,stats-samples-to-keep,test-id",
   "/user-manager/advanced": "paypal-allow,paypal-currency,paypal-use-sandbox",
   "/user-manager/database": "db-path,db-size,found-legacy-db-path,free-disk-space",
+} as const;
+
+// Additional menus already have dedicated print tools. Only get and find use these public fields.
+export const tableQueryFields = {
+  ...inventoryFields,
+  "/certificate": "name,dynamic,state,status,expires-after,key-size,trusted,revoked,fingerprint",
+  "/container/envs": "disabled,list",
+  "/container/log": "time,container",
+  "/container/mounts": "disabled,list,mode",
+  "/file": "name,type,size,last-modified",
+  "/interface":
+    "name,disabled,running,dynamic,default-name,type,mac-address,mtu,actual-mtu,l2mtu,max-l2mtu,link-downs,last-link-down-time,last-link-up-time,rx-byte,tx-byte,rx-packet,tx-packet,rx-error,tx-error,rx-drop,tx-drop",
+  "/interface/bonding":
+    "name,disabled,running,mac-address,mtu,arp,arp-timeout,mode,slaves,primary,lacp-rate,mii-interval,transmit-hash-policy",
+  "/interface/bridge":
+    "name,disabled,running,dynamic,mac-address,pvid,ingress-filtering,frame-types,mtu,actual-mtu,l2mtu,arp,arp-timeout,priority,vlan-filtering,protocol-mode,fast-forward,query-interval,last-member-interval",
+  "/interface/bridge/filter":
+    "disabled,dynamic,invalid,dst-address,src-address,vlan-id,chain,action,src-port,dst-port,in-interface,out-interface,in-interface-list,out-interface-list,log,limit",
+  "/interface/bridge/host": "disabled,dynamic,invalid,interface,mac-address,bridge",
+  "/interface/bridge/mdb": "disabled,dynamic,invalid,interface,bridge,group",
+  "/interface/bridge/nat":
+    "disabled,dynamic,invalid,dst-address,src-address,vlan-id,chain,action,src-port,dst-port,in-interface,out-interface,in-interface-list,out-interface-list,log,limit",
+  "/interface/bridge/port":
+    "disabled,dynamic,status,interface,bridge,pvid,edge,hw,ingress-filtering,frame-types,priority,parent,trusted,forwarding,learning,hw-offload",
+  "/interface/bridge/vlan":
+    "disabled,dynamic,vlan-ids,bridge,tagged,untagged,current-tagged,current-untagged",
+  "/interface/detect-internet/state": "name,state",
+  "/interface/dot1x/client": "disabled,status,interface,certificate",
+  "/interface/dot1x/server": "disabled,interface,accounting",
+  "/interface/eoip":
+    "name,disabled,running,local-address,remote-address,mac-address,mtu,actual-mtu,l2mtu,arp,arp-timeout,tunnel-id,keepalive,dont-fragment,allow-fast-path",
+  "/interface/ethernet":
+    "name,disabled,running,default-name,mac-address,mtu,l2mtu,arp,arp-timeout,rx-packet,tx-packet,rx-drop,tx-drop,speed,auto-negotiation,switch,advertise",
+  "/interface/ethernet/switch": "name,invalid,type,rx-packet,tx-packet,rx-drop,tx-drop",
+  "/interface/ethernet/switch/port":
+    "name,running,invalid,rx-packet,tx-packet,rx-drop,tx-drop,switch,vlan-mode,vlan-header",
+  "/interface/ethernet/switch/port-isolation": "name,invalid,switch",
+  "/interface/gre":
+    "name,disabled,running,local-address,remote-address,mtu,actual-mtu,keepalive,dont-fragment,allow-fast-path",
+  "/interface/ipip":
+    "name,disabled,running,dynamic,local-address,remote-address,mtu,actual-mtu,keepalive,dont-fragment,allow-fast-path",
+  "/interface/l2tp-client":
+    "name,disabled,running,src-address,use-peer-dns,keepalive-timeout,profile,add-default-route,default-route-distance,allow-fast-path",
+  "/interface/list": "name,dynamic",
+  "/interface/list/member": "disabled,dynamic,interface,list",
+  "/interface/lte/apn": "name,default,use-peer-dns,add-default-route,default-route-distance",
+  "/interface/macvlan":
+    "name,disabled,running,interface,mac-address,mtu,l2mtu,arp,arp-timeout,mode",
+  "/interface/mesh": "name,disabled,running,mac-address,mtu,arp,arp-timeout",
+  "/interface/mesh/fdb": "active,type,mac-address,metric,lifetime",
+  "/interface/mesh/port": "disabled,dynamic,interface",
+  "/interface/ovpn-client":
+    "name,disabled,running,port,use-peer-dns,mac-address,mode,protocol,profile,certificate,add-default-route,tls-version",
+  "/interface/ovpn-server": "name,disabled,running,dynamic,mtu,uptime",
+  "/interface/ovpn-server/server":
+    "name,disabled,port,mac-address,mode,protocol,vrf,keepalive-timeout,certificate,tls-version",
+  "/interface/ppp-client":
+    "name,disabled,running,port,remote-address,use-peer-dns,keepalive-timeout,profile,add-default-route,default-route-distance",
+  "/interface/ppp-server": "name,disabled,running,port,profile",
+  "/interface/pppoe-client":
+    "name,disabled,running,invalid,interface,use-peer-dns,keepalive-timeout,profile,add-default-route,default-route-distance",
+  "/interface/pppoe-server":
+    "name,disabled,running,dynamic,interface,remote-address,mtu,uptime,service",
+  "/interface/pppoe-server/server": "disabled,invalid,interface,keepalive-timeout,max-sessions",
+  "/interface/pptp-client":
+    "name,disabled,running,use-peer-dns,keepalive-timeout,profile,add-default-route,default-route-distance",
+  "/interface/sstp-client":
+    "name,disabled,running,port,keepalive-timeout,profile,certificate,add-default-route,default-route-distance,ciphers,tls-version",
+  "/interface/veth": "name,disabled,running,address,gateway,mac-address",
+  "/interface/vlan":
+    "name,disabled,running,interface,mac-address,vlan-id,mtu,l2mtu,arp,arp-timeout",
+  "/interface/vrrp":
+    "name,disabled,running,invalid,interface,remote-address,mac-address,mtu,arp,arp-timeout,priority,version,interval",
+  "/interface/vxlan":
+    "name,disabled,running,interface,port,local-address,mac-address,bridge,hw,mtu,l2mtu,arp,arp-timeout,ttl,group,dont-fragment,vni,learning,allow-fast-path",
+  "/interface/wifi/access-list": "disabled,interface,mac-address,vlan-id,action,time",
+  "/interface/wifi/radio": "interface,radio-mac,ciphers",
+  "/interface/wifi/security": "name,disabled,encryption",
+  "/interface/wireguard": "name,disabled,running,mtu,listen-port,vrf",
+  "/interface/wireguard/peers":
+    "name,disabled,dynamic,interface,rx,tx,last-handshake,persistent-keepalive,allowed-address,endpoint-port",
+  "/interface/wireless/access-list":
+    "disabled,interface,mac-address,vlan-id,vlan-mode,time,forwarding",
+  "/interface/wireless/security-profiles": "name,default,mode",
+  "/iot/bluetooth": "name",
+  "/iot/lora": "name,disabled,status,network,version,servers,forward,band",
+  "/iot/lora/servers": "name,port,address,protocol,interval,certificate",
+  "/iot/lora/traffic": "type,time,size,band",
+  "/iot/mqtt/brokers": "name,port,address,certificate",
+  "/ip/address":
+    "disabled,dynamic,invalid,interface,address,network,actual-interface,vrf,broadcast",
+  "/ip/cloud/back-to-home-user": "name,disabled,active",
+  "/ip/dhcp-client":
+    "name,disabled,dynamic,status,invalid,interface,address,gateway,use-peer-dns,dhcp-server,expires-after,add-default-route,default-route-distance",
+  "/ip/dhcp-relay": "name,disabled,invalid,interface,local-address,dhcp-server",
+  "/ip/dhcp-server":
+    "name,disabled,dynamic,invalid,interface,address-pool,lease-time,use-radius,always-broadcast,relay,parent-queue",
+  "/ip/dhcp-server/lease":
+    "disabled,dynamic,status,address,server,lease-time,expires-after,mac-address,active-address,active-mac-address,last-seen,queue-type,always-broadcast,parent-queue",
+  "/ip/dhcp-server/network": "dynamic,address,gateway,dns-server,ntp-server,domain",
+  "/ip/dns/cache": "name,type,static,ttl",
+  "/ip/dns/static": "name,disabled,dynamic,type,address,ttl,address-list",
+  "/ip/firewall/address-list": "disabled,dynamic,list,address,timeout,creation-time",
+  "/ip/firewall/connection": "dst-address,src-address,timeout,protocol,src-port,dst-port",
+  "/ip/firewall/filter":
+    "disabled,dynamic,invalid,port,dst-address,src-address,chain,action,protocol,src-port,dst-port,src-address-list,dst-address-list,in-interface,out-interface,in-interface-list,out-interface-list,connection-state,log,routing-mark,priority,ttl",
+  "/ip/firewall/mangle":
+    "disabled,dynamic,invalid,port,dst-address,src-address,chain,action,protocol,src-port,dst-port,src-address-list,dst-address-list,in-interface,out-interface,in-interface-list,out-interface-list,connection-state,log,routing-mark,priority,ttl",
+  "/ip/firewall/nat":
+    "disabled,dynamic,invalid,port,dst-address,src-address,chain,action,protocol,src-port,dst-port,src-address-list,dst-address-list,in-interface,out-interface,in-interface-list,out-interface-list,log,routing-mark,priority,ttl,limit",
+  "/ip/firewall/raw":
+    "disabled,dynamic,invalid,port,dst-address,src-address,chain,action,protocol,src-port,dst-port,src-address-list,dst-address-list,in-interface,out-interface,in-interface-list,out-interface-list,log,priority,ttl,limit,time",
+  "/ip/ipsec/active-peers": "state,port,local-address,remote-address,last-seen,uptime",
+  "/ip/ipsec/identity": "disabled,dynamic,peer,auth-method,certificate",
+  "/ip/ipsec/peer": "name,disabled,dynamic,port,address,local-address,profile,passive",
+  "/ip/ipsec/policy":
+    "disabled,dynamic,active,invalid,default,dst-address,src-address,action,protocol,src-port,dst-port,level,peer,group,ph2-count",
+  "/ip/ipsec/profile": "name,default,dpd-interval,dpd-maximum-failures,lifetime,nat-traversal",
+  "/ip/ipsec/proposal": "name,disabled,default,lifetime,pfs-group",
+  "/ip/neighbor": "running,interface,address,mac-address,uptime,version,interface-name",
+  "/ip/packing": "disabled,interface",
+  "/ip/pool": "name,ranges,next-pool",
+  "/ip/pool/used": "address,pool,owner",
+  "/ip/reverse-proxy": "disabled,dynamic,port,vrf,certificate",
+  "/ip/route":
+    "disabled,dynamic,active,gateway,dst-address,local-address,routing-table,distance,scope,target-scope,immediate-gw,pref-src,static,blackhole",
+  "/ip/service":
+    "name,disabled,dynamic,invalid,port,address,vrf,certificate,container,max-sessions,tls-version,local,remote",
+  "/ip/smb/shares": "name,disabled,dynamic,default,read-only",
+  "/ip/tftp": "disabled,read-only",
+  "/ip/traffic-flow/target": "disabled,port,dst-address,src-address,version",
+  "/ip/vrf": "name,disabled,interfaces",
+  "/ipv6/address": "disabled,dynamic,invalid,interface,address,actual-interface,vrf,advertise",
+  "/ipv6/dhcp-client":
+    "disabled,dynamic,status,invalid,interface,address,prefix,use-peer-dns,add-default-route,default-route-distance,request",
+  "/ipv6/dhcp-relay": "name,disabled,invalid,interface,dhcp-server",
+  "/ipv6/dhcp-server":
+    "name,disabled,dynamic,invalid,interface,address-pool,lease-time,use-radius,parent-queue,route-distance",
+  "/ipv6/dhcp-server/binding":
+    "disabled,dynamic,status,invalid,address,server,expires-after,last-seen,queue-type,parent-queue",
+  "/ipv6/dhcp-server/option": "name,code",
+  "/ipv6/firewall/address-list": "disabled,dynamic,list,address,timeout,creation-time",
+  "/ipv6/firewall/connection": "dst-address,src-address,timeout,protocol,src-port,dst-port",
+  "/ipv6/firewall/filter":
+    "disabled,dynamic,invalid,port,dst-address,src-address,chain,action,protocol,src-port,dst-port,src-address-list,dst-address-list,in-interface,out-interface,in-interface-list,out-interface-list,connection-state,log,routing-mark,priority,limit",
+  "/ipv6/firewall/mangle":
+    "disabled,dynamic,invalid,port,dst-address,src-address,chain,action,protocol,src-port,dst-port,src-address-list,dst-address-list,in-interface,out-interface,in-interface-list,out-interface-list,connection-state,log,routing-mark,priority,limit",
+  "/ipv6/firewall/nat":
+    "disabled,dynamic,invalid,port,dst-address,src-address,chain,action,protocol,src-port,dst-port,src-address-list,dst-address-list,in-interface,out-interface,in-interface-list,out-interface-list,connection-state,log,routing-mark,priority,limit",
+  "/ipv6/firewall/raw":
+    "disabled,dynamic,invalid,port,dst-address,src-address,chain,action,protocol,src-port,dst-port,src-address-list,dst-address-list,in-interface,out-interface,in-interface-list,out-interface-list,log,priority,limit,time,address-list",
+  "/ipv6/nd": "disabled,invalid,default,interface,mtu,reachable-time",
+  "/ipv6/nd/prefix": "disabled,dynamic,invalid,interface,prefix,valid-lifetime,preferred-lifetime",
+  "/ipv6/neighbor": "disabled,dynamic,status,interface,address,mac-address,vrf",
+  "/ipv6/pool": "name,dynamic,prefix,prefix-length,valid-lifetime,preferred-lifetime",
+  "/ipv6/pool/used": "prefix,pool,owner",
+  "/ipv6/route":
+    "disabled,dynamic,active,gateway,dst-address,routing-table,distance,scope,target-scope,immediate-gw,pref-src,static,blackhole",
+  "/log": "time,topics,buffer",
+  "/mpls/forwarding-table": "type,prefix,vrf",
+  "/mpls/interface": "disabled,interface",
+  "/mpls/ldp": "disabled,afi,vrf",
+  "/mpls/ldp/interface": "disabled,interface,afi,hold-time",
+  "/mpls/traffic-eng/interface": "disabled,invalid,interface,bandwidth",
+  "/mpls/traffic-eng/path": "name,disabled",
+  "/mpls/traffic-eng/tunnel": "name,disabled,invalid,vrf,bandwidth,primary",
+  "/ppp/profile":
+    "name,default,local-address,remote-address,bridge,queue-type,dns-server,interface-list,address-list,parent-queue",
+  "/queue/interface": "interface,queue",
+  "/queue/simple":
+    "name,disabled,dynamic,invalid,bytes,packets,priority,limit-at,max-limit,target,parent,queue,rate,time,total-packets,total-bytes,dst",
+  "/queue/tree":
+    "name,disabled,invalid,bytes,packets,priority,limit-at,max-limit,parent,queue,rate",
+  "/queue/type": "name,default,kind",
+  "/radius": "disabled,status,address,src-address,timeout,protocol,service,certificate,domain",
+  "/routing/bfd/session": "state,local-address,remote-address,uptime,vrf,multihop,hold-time",
+  "/routing/bgp/advertisements": "afi,origin,peer,dst",
+  "/routing/bgp/connection":
+    "name,disabled,dynamic,routing-table,afi,as,instance,vrf,multihop,local.role,remote.as,remote.address,local.address,nexthop-choice,hold-time,keepalive-time,listen",
+  "/routing/bgp/instance": "name,disabled,routing-table,as,router-id,vrf",
+  "/routing/bgp/session":
+    "name,uptime,routing-table,instance,vrf,multihop,local.role,remote.as,remote.address,local.address,nexthop-choice,hold-time,keepalive-time,prefix-count,remote.id,local.id,last-started,last-stopped",
+  "/routing/bgp/template":
+    "name,disabled,default,routing-table,afi,as,vrf,multihop,nexthop-choice,hold-time,keepalive-time",
+  "/routing/filter/num-list": "disabled,list",
+  "/routing/filter/rule": "disabled,chain",
+  "/routing/filter/select-rule": "disabled,invalid,chain",
+  "/routing/id": "name,disabled,dynamic",
+  "/routing/igmp-proxy/interface":
+    "disabled,dynamic,interface,upstream,alternative-subnets,threshold,query-interval",
+  "/routing/isis/instance": "name,disabled,afi,vrf",
+  "/routing/isis/interface-template": "disabled,interfaces,instance,passive",
+  "/routing/isis/lsp": "dynamic,level,instance,lsp-id,sequence",
+  "/routing/isis/neighbor": "dynamic,state,interface,instance",
+  "/routing/nexthop": "address,scope,target-scope,afi",
+  "/routing/ospf/area": "name,disabled,dynamic,type,instance",
+  "/routing/ospf/area/range": "disabled,prefix,area,cost,advertise",
+  "/routing/ospf/instance": "name,disabled,routing-table,router-id,vrf,version",
+  "/routing/ospf/interface-template": "disabled,type,interfaces,area,cost,priority,passive",
+  "/routing/ospf/lsa": "dynamic,type,instance,area,sequence",
+  "/routing/ospf/neighbor":
+    "dynamic,state,interface,address,timeout,router-id,instance,area,priority",
+  "/routing/pimsm/instance": "name,disabled,afi,vrf",
+  "/routing/pimsm/interface-template": "disabled,interfaces,instance,priority",
+  "/routing/pimsm/neighbor": "address,timeout,instance,priority",
+  "/routing/pimsm/static-rp": "disabled,address,instance,group",
+  "/routing/rip/instance": "name,disabled,routing-table,afi,vrf,update-interval",
+  "/routing/rip/interface-template": "disabled,interfaces,mode,instance,cost",
+  "/routing/rip/neighbor": "dynamic,address,instance",
+  "/routing/rip/static-neighbor": "disabled,address,instance",
+  "/routing/rpki": "disabled,port,address,vrf,group",
+  "/routing/stats/origin": "name,type",
+  "/routing/table": "name,disabled,dynamic,invalid,fib",
+  "/special-login": "disabled,port,channel",
+  "/system/console": "disabled,default,port,channel",
+  "/system/health": "name,type,value",
+  "/system/history": "action,time",
+  "/system/leds": "disabled,default,type,interface",
+  "/system/logging": "disabled,invalid,default,prefix,action,topics",
+  "/system/logging/action": "name,default,src-address,vrf,target,remote",
+  "/system/package": "name,disabled,version,size,build-time,scheduled",
+  "/system/resource/cpu": "cpu,load,irq",
+  "/system/resource/irq": "cpu,irq,count",
+  "/system/script/job": "type,owner,parent,started",
+  "/system/ups": "name,disabled,invalid,port,version,model,load",
+  "/tool/bandwidth-server/session": "protocol",
+  "/tool/mac-server/sessions": "interface,src-address,uptime",
+  "/tool/netwatch":
+    "name,disabled,status,type,port,src-address,timeout,interval,ttl,certificate,dns-server",
+  "/tool/romon/port": "disabled,dynamic,default,interface,cost",
+  "/tool/sms/inbox": "type,timestamp",
+  "/tool/traffic-monitor": "name,disabled,invalid,interface,threshold",
+  "/user": "name,disabled,address,group",
+  "/user-manager/profile-limitation": "profile",
+  "/user-manager/user-profile": "state,profile",
+  "/user-manager/user/group": "name,default,default-name",
+  "/user/active": "name,address,group",
+  "/user/group": "name",
+  "/user/ssh-keys": "fingerprint",
+  "/zerotier": "name,disabled,state,interfaces,port,route-distance",
+  "/zerotier/controller/member": "name,disabled,network,last-seen,bridge",
+  "/zerotier/interface":
+    "name,disabled,running,dynamic,status,type,network,mac-address,bridge,mtu,arp-timeout,instance",
+  "/zerotier/peer": "instance",
+} as const;
+
+export const settingsQueryFields = {
+  ...settingsFields,
+  "/certificate/settings": "builtin-trust-store,crl-download,crl-store,crl-use",
+  "/container/config": "memory-current,memory-high,memory-max",
+  "/dude": "enabled,status",
+  "/interface/detect-internet":
+    "detect-interface-list,internet-interface-list,lan-interface-list,request-interval,wan-interface-list",
+  "/interface/l2tp-server/server": "enabled,keepalive-timeout,max-sessions,allow-fast-path",
+  "/interface/pptp-server/server": "enabled,keepalive-timeout",
+  "/interface/sstp-server/server": "enabled,port,keepalive-timeout,certificate,ciphers,tls-version",
+  "/iot/modbus": "disabled,timeout",
+  "/ip/cloud": "status,update-time,ddns-enabled,ddns-update-interval,dns-name",
+  "/ip/dns":
+    "vrf,servers,dynamic-servers,allow-remote-requests,cache-size,cache-used,cache-max-ttl",
+  "/ip/firewall/connection/tracking":
+    "enabled,total-entries,max-entries,tcp-established-timeout,udp-timeout",
+  "/ip/ipsec/statistics":
+    "in-buffer-errors,in-errors,in-header-errors,in-no-policies,in-no-states,out-errors,out-no-states",
+  "/ip/media/settings": "thumbnails",
+  "/ip/proxy": "enabled,port,src-address",
+  "/ip/settings":
+    "arp-timeout,ip-forward,accept-redirects,accept-source-route,rp-filter,tcp-syncookies,max-neighbor-entries,allow-fast-path,icmp-rate-limit",
+  "/ip/smb": "enabled,status,interfaces,domain",
+  "/ip/socks": "enabled,port,vrf,version,auth-method",
+  "/ip/ssh": "ciphers,host-key-type,host-key-size",
+  "/ip/traffic-flow":
+    "enabled,interfaces,cache-entries,sampling-interval,packet-sampling,active-flow-timeout,inactive-flow-timeout",
+  "/ipv6/settings":
+    "forward,accept-redirects,accept-router-advertisements,max-neighbor-entries,allow-fast-path",
+  "/ppp/aaa": "use-radius,accounting",
+  "/radius/incoming": "port,vrf",
+  "/routing/igmp-proxy": "query-interval",
+  "/snmp": "enabled,src-address,vrf",
+  "/system/device-mode": "mode,container,allowed-versions,flagged",
+  "/system/gps": "enabled,port,channel",
+  "/system/identity": "name",
+  "/system/leds/settings": "all-leds-off",
+  "/system/license": "level",
+  "/system/note": "show-at-login,show-at-cli-login",
+  "/system/ntp/server": "enabled,vrf,manycast,multicast,broadcast,local-clock-stratum",
+  "/system/routerboard": "board-name,model,firmware-type,current-firmware,upgrade-firmware",
+  "/system/routerboard/usb": "type",
+  "/system/watchdog":
+    "auto-send-supout,automatic-supout,ping-start-after-boot,ping-timeout,watchdog-timer",
+  "/tool/bandwidth-server": "enabled,max-sessions",
+  "/tool/e-mail": "port,server,vrf,tls-version",
+  "/tool/mac-server": "allowed-interface-list",
+  "/tool/mac-server/mac-winbox": "allowed-interface-list",
+  "/tool/mac-server/ping": "enabled",
+  "/tool/romon": "enabled",
+  "/tool/sms": "status,port,channel",
+  "/tr069-client": "enabled,status,vrf",
+  "/user-manager": "enabled,certificate",
+  "/user/aaa": "use-radius,accounting",
 } as const;
 
 export function itemSelector(action: string) {

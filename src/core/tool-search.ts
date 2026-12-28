@@ -36,6 +36,8 @@ import {
   moveMenus,
   monitorMenus,
   inventoryFields,
+  tableQueryFields,
+  settingsQueryFields,
   settingsFields,
 } from "./routeros-menus";
 
@@ -733,10 +735,13 @@ tableRoutes.set("ip ipsec policy set", "update_ipsec_policy");
 function registerMenus(menus: readonly string[], verb: string, tool: string) {
   for (const path of menus) tableRoutes.set(`${path.slice(1).replaceAll("/", " ")} ${verb}`, tool);
 }
-for (const [menu, tool] of menuDefaults) {
-  if (tool !== "read_routeros_table" && tool !== "read_routeros_settings") continue;
-  for (const verb of tool === "read_routeros_table" ? ["get", "find"] : ["get"]) {
-    const key = `${menu} ${verb}`;
+for (const [menus, verb, tool] of [
+  [settingsQueryFields, "get", "read_routeros_settings"],
+  [tableQueryFields, "get", "read_routeros_table"],
+  [tableQueryFields, "find", "read_routeros_table"],
+] as const) {
+  for (const menu of Object.keys(menus)) {
+    const key = `${menu.slice(1).replaceAll("/", " ")} ${verb}`;
     if (!CLI_TOOLS.has(key) && !tableRoutes.has(key)) tableRoutes.set(key, tool);
   }
 }

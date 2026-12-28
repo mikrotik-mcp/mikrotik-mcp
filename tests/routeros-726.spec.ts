@@ -1,7 +1,14 @@
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { z } from "zod";
 import type { ToolContext } from "../src/core/context";
-import { dedicatedOperations, snapshotCommands } from "../src/core/routeros-menus";
+import {
+  dedicatedOperations,
+  snapshotCommands,
+  inventoryFields,
+  settingsFields,
+  tableQueryFields,
+  settingsQueryFields,
+} from "../src/core/routeros-menus";
 import { cliToolForQuery } from "../src/core/tool-search";
 import { moduleCatalog } from "../src/tools";
 import { bindings } from "../src/tools/operations/coverage";
@@ -1831,4 +1838,102 @@ test("get and find fail closed on secret fields and conflicting options", async 
     await run("read_routeros_settings", { menu: "/interface/wifi/cap", value_name: "password" }),
   ).toContain("Error:");
   expect(command).not.toHaveBeenCalled();
+});
+
+test("public queries preserve dedicated prints and expose only approved fields", async () => {
+  for (const [queries, print, tool] of [
+    [tableQueryFields, inventoryFields, "read_routeros_table"],
+    [settingsQueryFields, settingsFields, "read_routeros_settings"],
+  ] as const) {
+    for (const [menu, projection] of Object.entries(queries)) {
+      if (Object.hasOwn(print, menu)) continue;
+      expect(projection).toMatch(/^[a-z0-9,.-]+$/);
+      expect(
+        projection
+          .split(",")
+          .filter((k) => k !== "tcp-syncookies")
+          .join(","),
+      ).not.toMatch(
+        /password|passphrase|secret|script|payload|cookie|private-key|token|command|(?:^|,)(?:key|identity|message|source|note|data)(?:,|$)/,
+      );
+      expect(cliToolForQuery(`${menu}/print`)).not.toBe(tool);
+      expect(cliToolForQuery(`${menu}/get`)).toBe(tool);
+      expect(bindings(`${menu}/get`, []).some((b) => b.tool === tool)).toBe(true);
+      const table = tool === "read_routeros_table";
+      if (table && !["/file", "/system/logging/action"].includes(menu))
+        expect(cliToolForQuery(`${menu}/find`)).toBe(tool);
+      command.mockClear();
+      expect(await run(tool, { menu })).toContain("Error:");
+      expect(command).not.toHaveBeenCalled();
+      const id = table ? "*AB" : undefined;
+      const key = projection.split(",")[0]!;
+      command.mockResolvedValueOnce("value=0\r\n");
+      expect(JSON.parse((await run(tool, { menu, id, value_name: key })) as string)).toEqual({
+        menu,
+        id,
+        values: { [key]: "0" },
+      });
+      expect(command.mock.calls[0]?.[0]).toContain(
+        `/${menu.slice(1).replaceAll("/", " ")} get ${table ? "number=*AB " : ""}value-name=${key}]`,
+      );
+    }
+  }
+});
+
+test("get and find never accept private keys, free text bodies or credential fields", async () => {
+  for (const [menu, field] of [
+    ["/interface/wireguard", "private-key"],
+    ["/interface/wireguard/peers", "preshared-key"],
+    ["/container/envs", "value"],
+    ["/log", "message"],
+    ["/file", "contents"],
+    ["/iot/lora/servers", "key"],
+    ["/tool/netwatch", "up-script"],
+    ["/zerotier", "identity"],
+  ] as const) {
+    expect(await run("read_routeros_table", { menu, id: "*A", value_name: field })).toContain(
+      "Error:",
+    );
+    expect(
+      await run("read_routeros_table", { menu, ids_only: true, filters: [{ field, value: "x" }] }),
+    ).toContain("Error:");
+  }
+  expect(
+    await run("read_routeros_settings", { menu: "/tool/e-mail", value_name: "password" }),
+  ).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+});
+test("device mode and IGMP interfaces accept the documented values selector", async () => {
+  command.mockResolvedValueOnce("value=advanced\n").mockResolvedValueOnce("0\n");
+  await run("read_routeros_settings", {
+    menu: "/system/device-mode",
+    value_name: "mode",
+    values: "config",
+  });
+  expect(command.mock.calls[0]?.[0]).toContain("get value-name=mode values=config");
+  await run("read_routeros_table", {
+    menu: "/routing/igmp-proxy/interface",
+    ids_only: true,
+    values: "all",
+  });
+  expect(command.mock.calls[1]?.[0]).toContain("find values=all");
+});
+
+test("opaque file IDs round-trip through find and get only for /file", async () => {
+  const menu = "/file",
+    id = "**20guhw5HYh9WJjAljGCQhTI",
+    tool = "read_routeros_table";
+  command.mockResolvedValueOnce(`1\r\n${id}\r\n`).mockResolvedValueOnce("value=lab.txt\r\n");
+  expect(JSON.parse((await run(tool, { menu, ids_only: true })) as string).ids).toEqual([id]);
+  expect(JSON.parse((await run(tool, { menu, id, value_name: "name" })) as string).values).toEqual({
+    name: "lab.txt",
+  });
+  expect(command.mock.calls[1]?.[0]).toContain(`/file get number=${id} value-name=name`);
+  command.mockClear();
+  expect(await run(tool, { menu: "/interface", id, value_name: "name" })).toContain("Error:");
+  for (const bad of ["**", "**X;", "**A$B", "**file\n", `**${"x".repeat(513)}`])
+    await expect(run(tool, { menu, id: bad, value_name: "name" })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce(`1\n${id}\n`);
+  expect(await run(tool, { menu: "/interface", ids_only: true })).toContain("Error:");
 });
