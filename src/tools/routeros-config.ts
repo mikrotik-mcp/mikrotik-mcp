@@ -2,6 +2,8 @@ import {
   requiredOnCreate,
   rowAddFields,
   rowSetFields,
+  rowEditFields,
+  supportsRowEdit,
   globalSetFields,
 } from "../core/routeros-config-fields";
 import type { ToolContext } from "../core/context";
@@ -22,7 +24,7 @@ import {
 import { routerOSVersion, tlsVersionError } from "../core/routeros-v6";
 import { wifiVersionError } from "./_wifi-options";
 import { configChoices } from "./_config-choices";
-import { Cmd, looksLikeError } from "../core/routeros";
+import { Cmd, quoted, looksLikeError } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { READ, DANGEROUS, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -289,7 +291,7 @@ const settingsInput = {
 
 const stableId = z.string().regex(/^\*[0-9A-Fa-f]+$/);
 const rowInput = {
-  menu: menuOf(rowSetFields),
+  menu: menuOf(rowEditFields),
   unset: unsetFields,
   id: stableId.optional().describe("Stable .id, required for changes."),
   properties,
@@ -301,6 +303,21 @@ const rowInput = {
 async function exists(path: string, id: string, ctx: ToolContext) {
   const count = new Cmd(`${path} print count-only where`).set(".id", id);
   return (await executeMikrotikCommand(count.build(), ctx)).trim() === "1";
+}
+
+async function commentRow(path: string, id: string, value: string, ctx: ToolContext) {
+  const match = new Cmd(`${path} find where`).set(".id", id).build();
+  const write = new Cmd(`${path} comment`).set("numbers", id).raw("comment=$newLabel").build();
+  const read = new Cmd(`${path} get`).set("number", id).set("value-name", "comment").build();
+  // Never send the old label back. A missing row can also read as an empty string on CHR.
+  const check = `[:len [${match}]]=1`;
+  const cmd = new Cmd(
+    `:do { :local newLabel ${quoted(value)}; :if (${check}) do={ ${write}; :if (${check}) do={ :put ([:tostr [${read}]] = $newLabel) } } }`,
+  );
+  const reply = await executeMikrotikCommand(cmd.build(), ctx).catch(() => "");
+  return reply.trim() === "true"
+    ? "Comment accepted and verified."
+    : "Error: Comment not confirmed. Check the row and its comment before retrying.";
 }
 
 const createInput = {
@@ -434,11 +451,16 @@ export const routerConfigTools: ToolModule = [
     inputSchema: rowInput,
     async handler(input, ctx) {
       const { menu, id, properties, unset, confirm_target } = z.object(rowInput).parse(input);
-      const spec = rowSetFields[menu]!;
+      const spec = rowEditFields[menu]!;
       if (properties === undefined && !unset) return preview(menu, spec);
       const changes = properties ?? {};
       if (!id || confirm_target !== `${menu} ${id}`)
         return "Error: Confirm the exact menu and row ID.";
+      if (!Object.hasOwn(rowSetFields, menu)) {
+        if (unset || Object.keys(changes).length !== 1 || typeof changes.comment !== "string")
+          return "Error: This menu only accepts a text comment.";
+        return commentRow(cli(menu), id, changes.comment, ctx);
+      }
       if (menu === "/system/ntp/client/servers") {
         const error = await ntpSourceError(changes, false, ctx);
         if (error) return error;
@@ -792,8 +814,8 @@ export const routerConfigTools: ToolModule = [
     description:
       "Read allowed properties and whether each supports unset for a menu and operation without write privileges. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
     inputSchema: {
-      menu: menuOf({ ...globalSetFields, ...rowAddFields, ...rowSetFields }),
-      operation: z.enum(["add", "set"]),
+      menu: menuOf({ ...globalSetFields, ...rowAddFields, ...rowEditFields }),
+      operation: z.enum(["add", "set", "comment"]),
       field: z.string().optional(),
       live: z.boolean().default(false),
       reference: z.boolean().default(false),
@@ -802,7 +824,11 @@ export const routerConfigTools: ToolModule = [
       const spec =
         a.operation === "add"
           ? rowAddFields[a.menu]
-          : (rowSetFields[a.menu] ?? globalSetFields[a.menu]);
+          : a.operation === "comment"
+            ? supportsRowEdit(a.menu, "comment")
+              ? { values: "comment" }
+              : undefined
+            : (rowSetFields[a.menu] ?? globalSetFields[a.menu]);
       if (!spec) return "Error: Unsupported menu and operation.";
       const { values, switches, unset } = fieldsOf(spec, a.operation === "add");
       const path = `${a.menu}/${a.operation}`;
@@ -856,11 +882,14 @@ export const routerConfigTools: ToolModule = [
           const choice = configChoices[a.menu]?.[name];
           return {
             name,
-            type: switches.includes(name)
-              ? "boolean"
-              : choice && !choice.some((v) => /^\d+(?:\.\d+)?$/.test(v))
+            type:
+              a.operation === "comment"
                 ? "string"
-                : "string | number",
+                : switches.includes(name)
+                  ? "boolean"
+                  : choice && !choice.some((v) => /^\d+(?:\.\d+)?$/.test(v))
+                    ? "string"
+                    : "string | number",
             can_unset: unset.includes(name),
             cli_type: r?.type,
             enum: choice ?? r?.type.match(/^enum \(([^)]+)\)/)?.[1]?.split(" | "),

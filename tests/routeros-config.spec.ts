@@ -1,6 +1,7 @@
 import {
   rowAddFields,
   rowSetFields,
+  rowEditFields,
   globalSetFields,
   requiredOnCreate,
 } from "../src/core/routeros-config-fields";
@@ -108,6 +109,71 @@ test("every supported table edit binds exactly one present row and one selected 
     ]);
   }
 });
+test("comment-only menus preserve dedicated setters and expose no other edit", async () => {
+  for (const menu of Object.keys(rowEditFields).filter(
+    (key) => !Object.hasOwn(rowSetFields, key),
+  )) {
+    expect(cliToolForQuery(`${menu}/comment`), menu).toBe("edit_routeros_item");
+    expect(cliToolForQuery(`${menu}/set`), menu).not.toBe("edit_routeros_item");
+    expect(JSON.parse((await run("edit_routeros_item", { menu })) as string)).toMatchObject({
+      values: ["comment"],
+      unset: [],
+      switches: [],
+    });
+    const details = await run("describe_routeros_fields", { menu, operation: "comment" });
+    expect(JSON.parse(details as string)).toMatchObject({
+      path: `${menu}/comment`,
+      fields: [{ name: "comment", type: "string", can_unset: false }],
+    });
+    expect(
+      await run("edit_routeros_item", {
+        menu,
+        id: "*2",
+        confirm_target: `${menu} *2`,
+        properties: { comment: "a", disabled: true },
+      }),
+    ).toMatch(/^Error:/);
+  }
+  expect(command).not.toHaveBeenCalled();
+});
+
+test("comments require one exact target, escape text, and verify on the same row", async () => {
+  const tool = "edit_routeros_item",
+    menu = "/ip/firewall/filter";
+  const args = {
+    menu,
+    id: "*A",
+    confirm_target: `${menu} *A`,
+    properties: { comment: '"; $test\n[:put 1]' },
+  };
+  for (const patch of [
+    { confirm_target: `${menu} *B` },
+    { unset: ["comment"] },
+    { properties: { comment: false } },
+    { properties: {} },
+  ]) {
+    expect(await run(tool, { ...args, ...patch })).toMatch(/^Error:/);
+  }
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("true\r\n").mockResolvedValueOnce("true");
+  expect(await run(tool, args)).toContain("verified");
+  const script = command.mock.calls[0]![0];
+  expect(script).toContain("comment numbers=*A comment=$newLabel");
+  expect(script.match(/find where \.id=\*A/g)).toHaveLength(2);
+  expect(script).toContain("get number=*A value-name=comment");
+  expect(script).not.toContain("\n");
+  expect(script).toContain(String.raw`\$test`);
+  expect(await run(tool, { ...args, properties: { comment: "" } })).toContain("verified");
+  expect(command.mock.calls[1]![0]).toContain(':local newLabel ""');
+  for (const raw of ["", "false", "failure: row changed", "true\nfalse"]) {
+    command.mockResolvedValueOnce(raw);
+    expect(await run(tool, args)).toMatch(/^Error:/);
+  }
+  command.mockRejectedValueOnce(new Error("lost response"));
+  expect(await run(tool, args)).toMatch(/^Error:/);
+  expect(command).toHaveBeenCalledTimes(7);
+});
+
 test("row edits reject stale IDs, selectors, credentials and script hooks", async () => {
   const base = { menu: "/ip/dhcp-server", id: "*A", confirm_target: "/ip/dhcp-server *A" };
   for (const properties of [

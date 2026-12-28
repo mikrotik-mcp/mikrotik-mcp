@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { rowSetFields, rowAddFields, globalSetFields } from "../core/routeros-config-fields";
+import { rowEditFields, rowAddFields, globalSetFields } from "../core/routeros-config-fields";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { ToolModule } from "../core/registry";
@@ -134,7 +134,7 @@ const fileTools = new Set([
 ]);
 const configMaps = new Map([
   ["add_routeros_item", rowAddFields],
-  ["edit_routeros_item", rowSetFields],
+  ["edit_routeros_item", rowEditFields],
   ["configure_routeros_settings", globalSetFields],
 ]);
 
@@ -156,7 +156,7 @@ const actionMenus = new Map<string, readonly string[]>([
   ["move_routeros_item", moveMenus],
   ["set_routeros_item_enabled", stateMenus],
   ["remove_routeros_item", removableMenus],
-  ["edit_routeros_item", Object.keys(rowSetFields)],
+  ["edit_routeros_item", Object.keys(rowEditFields)],
   ["add_routeros_item", Object.keys(rowAddFields)],
   ["configure_routeros_settings", Object.keys(globalSetFields)],
 ]);

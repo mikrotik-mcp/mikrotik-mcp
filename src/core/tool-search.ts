@@ -19,6 +19,7 @@ import { catalogTerms } from "./tool-vocabulary";
 import {
   rowAddFields,
   rowSetFields,
+  rowEditFields,
   globalSetFields,
   supportsRowEdit,
 } from "./routeros-config-fields";
@@ -769,7 +770,7 @@ registerMenus(Object.keys(globalSetFields), "set", "configure_routeros_settings"
 registerMenus(Object.keys(rowSetFields), "set", "edit_routeros_item");
 for (const verb of ["comment", "unset"] as const) {
   registerMenus(
-    Object.keys(rowSetFields).filter((menu) => supportsRowEdit(menu, verb)),
+    Object.keys(rowEditFields).filter((menu) => supportsRowEdit(menu, verb)),
     verb,
     "edit_routeros_item",
   );
