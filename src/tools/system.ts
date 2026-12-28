@@ -17,6 +17,7 @@ import { WRITE, READ, defineTool, DANGEROUS } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { commandUnsupported, looksLikeError, isEmpty, Cmd } from "../core/routeros";
 
+import { clockDate, clockTime, clockZone, clockDateError, clockMatches } from "./_clock";
 import { projectedRows } from "./_projected-rows";
 
 const powerResetMenu = z.enum([
@@ -252,36 +253,48 @@ export const systemTools: ToolModule = [
     title: "Set System Clock",
     annotations: WRITE,
     description:
-      "Set the system date, time, and/or time-zone (`/system clock set`). " +
-      "Provide at least one of `time_zone_name` (e.g. `'Europe/Amsterdam'` or `'manual'`), " +
-      "`date` (e.g. `'jun/19/2026'`), or `time` (e.g. `'13:45:00'`). " +
-      "For automatic time synchronization configure NTP with `set_ntp_client`. " +
-      "Returns the updated clock after the change.",
+      "Set local time zone, date and time in that order. Separate commands avoid an incorrect offset across daylight saving changes. Disable time_zone_autodetect to keep a manually chosen zone. Check NTP and cloud time settings if the clock changes again. Earlier steps can remain applied on failure.",
     inputSchema: {
-      time_zone_name: z.string().optional().describe("e.g. 'Europe/Amsterdam' or 'manual'"),
-      date: z.string().optional().describe("e.g. 'jun/19/2026'"),
-      time: z.string().optional().describe("e.g. '13:45:00'"),
+      time_zone_name: clockZone.optional(),
+      date: clockDate.optional(),
+      time: clockTime.optional(),
       time_zone_autodetect: z
         .boolean()
         .optional()
-        .describe("Auto-detect the time zone from the public IP"),
+        .describe("Detect the time zone from the public IP"),
     },
     async handler(a, ctx) {
-      ctx.info("Setting system clock");
       if (!a.time_zone_name && !a.date && !a.time && a.time_zone_autodetect === undefined)
         return "No clock settings specified.";
-
-      const cmd = new Cmd("/system clock set")
-        .opt("time-zone-name", a.time_zone_name)
-        .opt("date", a.date)
-        .opt("time", a.time)
-        .bool("time-zone-autodetect", a.time_zone_autodetect)
-        .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to set system clock: ${result}`;
-
-      const details = await executeMikrotikCommand("/system clock print", ctx);
-      return `System clock updated successfully:\n\n${details}`;
+      if (a.date) {
+        const problem = await clockDateError(a.date, ctx);
+        if (problem) return problem;
+      }
+      const commands: Cmd[] = [];
+      if (a.time_zone_name || a.time_zone_autodetect !== undefined)
+        commands.push(
+          new Cmd("/system clock set")
+            .opt("time-zone-name", a.time_zone_name)
+            .bool("time-zone-autodetect", a.time_zone_autodetect),
+        );
+      if (a.date) commands.push(new Cmd("/system clock set").set("date", a.date));
+      if (a.time) commands.push(new Cmd("/system clock set").set("time", a.time));
+      const failure =
+        "Failed to set system clock. Changes may be partial. Check get_system_clock before retrying.";
+      let sent = 0;
+      try {
+        for (const command of commands) {
+          sent = performance.now();
+          const reply = await executeMikrotikCommand(command.build(), ctx);
+          if (looksLikeError(reply)) return failure;
+        }
+        const details = await executeMikrotikCommand("/system clock print", ctx);
+        if (looksLikeError(details) || !clockMatches(details, a, performance.now() - sent))
+          return failure;
+        return `System clock updated successfully:\n\n${details}`;
+      } catch {
+        return failure;
+      }
     },
   }),
 

@@ -49,7 +49,7 @@ test.each([
   ],
   [
     "set_system_clock",
-    { date: "jun/19/2026", time_zone_autodetect: false },
+    { time_zone_autodetect: false },
     "/system clock set",
     "/system clock print",
     "system clock",
@@ -64,6 +64,8 @@ test.each([
 ] as const)(
   "%s writes then verifies, but skips verification on failure",
   async (name, args, prefix, read, label) => {
+    if (name === "set_system_clock")
+      execute.mockResolvedValueOnce("").mockResolvedValueOnce("time-zone-autodetect: no");
     expect(((await call(name, args)) as string).toLowerCase()).toContain(
       `${label.toLowerCase()} updated successfully`,
     );
@@ -101,4 +103,90 @@ test("lifecycle and NTP schemas reject invalid inputs", () => {
     z.object(systemTools.find((tool) => tool.name === name)!.inputSchema);
   expect(schema("reboot_system").safeParse({ confirm: "true" }).success).toBe(false);
   expect(schema("set_ntp_client").safeParse({ mode: "invalid" }).success).toBe(false);
+});
+
+const clock = z.object(systemTools.find((t) => t.name === "set_system_clock")!.inputSchema!);
+
+test.each(["2027-02-29", "feb/30/2028", "2038-01-20", "1969-12-31", "2026-03-10 02:00:00"])(
+  "clock rejects %s without calendar rollover",
+  (date) => {
+    expect(clock.safeParse({ date }).success).toBe(false);
+  },
+);
+test.each(["99:00:00", "24:00:00", "23:60", "12:12:60", "1d", "86400"])(
+  "clock rejects time rollover %s",
+  (time) => {
+    expect(clock.safeParse({ time }).success).toBe(false);
+  },
+);
+test.each(["13:42", "01:02:03", "1:2:3", "10:15:20.55", "10"])(
+  "clock accepts RouterOS local time %s",
+  (time) => {
+    expect(clock.safeParse({ date: "2028-2-29", time }).success).toBe(true);
+  },
+);
+
+test("clock changes zone, date and time separately and checks the local result", async () => {
+  execute
+    .mockResolvedValueOnce("2026-12-07 12:09:26")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce(
+      "time: 13:45:01\r\ndate: 2028-02-29\r\ntime-zone-name: Europe/Riga\r\ntime-zone-autodetect: no",
+    );
+  expect(
+    await call("set_system_clock", {
+      date: "feb/29/2028",
+      time: "13:45:00",
+      time_zone_name: "Europe/Riga",
+      time_zone_autodetect: false,
+    }),
+  ).toContain("updated successfully");
+  expect(execute.mock.calls.map(([c]) => c)).toEqual([
+    ":put [/system resource get build-time]",
+    "/system clock set time-zone-name=Europe/Riga time-zone-autodetect=no",
+    "/system clock set date=feb/29/2028",
+    "/system clock set time=13:45:00",
+    "/system clock print",
+  ]);
+});
+
+test("an older date or unreadable build stops before any clock write", async () => {
+  for (const build of ["dec/07/2026 12:09:26", "failure: denied"]) {
+    execute.mockResolvedValueOnce(build);
+    expect(
+      await call("set_system_clock", { date: "jun/19/2026", time_zone_autodetect: false }),
+    ).toContain("Error:");
+  }
+  expect(execute.mock.calls.every(([c]) => c === ":put [/system resource get build-time]")).toBe(
+    true,
+  );
+});
+
+test("clock does not claim success on ignored writes or continue after a partial change", async () => {
+  execute
+    .mockResolvedValueOnce("2026-12-07 12:09:26")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("date: 2026-12-29");
+  expect(await call("set_system_clock", { date: "2038-01-19" })).toContain(
+    "Failed to set system clock",
+  );
+  execute.mockClear();
+  execute
+    .mockResolvedValueOnce("2026-12-07 12:09:26")
+    .mockResolvedValueOnce("")
+    .mockRejectedValueOnce(new Error("lost"));
+  expect(
+    await call("set_system_clock", {
+      date: "2027-01-02",
+      time: "13:42",
+      time_zone_autodetect: false,
+    }),
+  ).toContain("partial");
+  expect(execute.mock.calls.at(-1)?.[0]).toBe("/system clock set date=2027-01-02");
+  execute.mockResolvedValueOnce("").mockResolvedValueOnce("time: 15:45:00");
+  expect(await call("set_system_clock", { time: "13:45:00" })).toContain(
+    "Failed to set system clock",
+  );
 });

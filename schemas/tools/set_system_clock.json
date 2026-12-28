@@ -4,19 +4,23 @@
   "type": "object",
   "properties": {
     "time_zone_name": {
-      "description": "e.g. 'Europe/Amsterdam' or 'manual'",
-      "type": "string"
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Case-sensitive time zone, e.g. Europe/Riga or manual."
     },
     "date": {
-      "description": "e.g. 'jun/19/2026'",
-      "type": "string"
+      "type": "string",
+      "maxLength": 12,
+      "description": "Local YYYY-MM-DD or legacy mmm/DD/YYYY. RouterOS ignores instants after 2038-01-19 03:14:07 UTC."
     },
     "time": {
-      "description": "e.g. '13:45:00'",
-      "type": "string"
+      "type": "string",
+      "maxLength": 32,
+      "description": "Local HH:MM:SS, e.g. 13:45:00."
     },
     "time_zone_autodetect": {
-      "description": "Auto-detect the time zone from the public IP",
+      "description": "Detect the time zone from the public IP",
       "type": "boolean"
     }
   }

@@ -103,14 +103,14 @@ No tool-specific parameters.
 
 **Set System Clock** · Risk: **write**
 
-Set the system date, time, and/or time-zone (`/system clock set`). Provide at least one of `time_zone_name` (e.g. `'Europe/Amsterdam'` or `'manual'`), `date` (e.g. `'jun/19/2026'`), or `time` (e.g. `'13:45:00'`). For automatic time synchronization configure NTP with `set_ntp_client`. Returns the updated clock after the change.
+Set local time zone, date and time in that order. Separate commands avoid an incorrect offset across daylight saving changes. Disable time_zone_autodetect to keep a manually chosen zone. Check NTP and cloud time settings if the clock changes again. Earlier steps can remain applied on failure.
 
-| Parameter              | Required | Definition                                                        |
-| ---------------------- | -------- | ----------------------------------------------------------------- |
-| `time_zone_name`       | No       | e.g. 'Europe/Amsterdam' or 'manual' `{"type":"string"}`           |
-| `date`                 | No       | e.g. 'jun/19/2026' `{"type":"string"}`                            |
-| `time`                 | No       | e.g. '13:45:00' `{"type":"string"}`                               |
-| `time_zone_autodetect` | No       | Auto-detect the time zone from the public IP `{"type":"boolean"}` |
+| Parameter              | Required | Definition                                                                                                                          |
+| ---------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `time_zone_name`       | No       | Case-sensitive time zone, e.g. Europe/Riga or manual. `{"type":"string","minLength":1,"maxLength":128}`                             |
+| `date`                 | No       | Local YYYY-MM-DD or legacy mmm/DD/YYYY. RouterOS ignores instants after 2038-01-19 03:14:07 UTC. `{"type":"string","maxLength":12}` |
+| `time`                 | No       | Local HH:MM:SS, e.g. 13:45:00. `{"type":"string","maxLength":32}`                                                                   |
+| `time_zone_autodetect` | No       | Detect the time zone from the public IP `{"type":"boolean"}`                                                                        |
 
 ## get_ntp_client
 
