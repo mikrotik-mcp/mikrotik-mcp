@@ -23,13 +23,27 @@ export async function runWifiSurvey(
   iface: string,
   duration: number,
   ctx: ToolContext,
+  options: {
+    frequency?: string;
+    rounds?: number;
+    save_file?: string;
+    freeze_frame_interval_ms?: number;
+    proplist?: string[];
+  } = {},
 ): Promise<string> {
   const base = `mcp-wifi-survey-${randomUUID()}`;
-  const report = `${base}.txt`;
+  const report = options.save_file ? `${options.save_file}-${base}.txt` : `${base}.txt`;
   const status = `${base}-status.txt`;
   const scan = new Cmd(`${path} frequency-scan`)
     .raw(quoteValue(iface))
     .set("duration", `${duration}s`)
+    .opt("frequency", options.frequency)
+    .opt("rounds", options.rounds)
+    .opt(
+      "freeze-frame-interval",
+      options.freeze_frame_interval_ms && `${options.freeze_frame_interval_ms}ms`,
+    )
+    .opt("proplist", options.proplist?.join(","))
     .set("save-file", report)
     .build();
   // Router-owned execution survives loss of the SSH connection over the scanned radio.
@@ -47,6 +61,7 @@ export async function runWifiSurvey(
 
   const deadline = Date.now() + (duration + 60) * 1000;
   let response: string | undefined;
+  let keep = false;
   while (Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 2000));
     try {
@@ -65,7 +80,9 @@ export async function runWifiSurvey(
         lastError = redactSecrets(data.trim());
         continue;
       }
-      response = /^\s*\d{4,5}\s*[,\s]/m.test(data)
+      const measured = /^[ \t]*(?:"\d{3,5}"|\d{3,5})(?:[,\t ]|$)/m.test(data);
+      keep = measured && !!options.save_file;
+      response = measured
         ? `WI-FI CHANNEL SURVEY (${path}):\n\n${data.trim()}`
         : "Failed to survey Wi-Fi channels: completed report contains no channel measurements. A longer scan may be needed; scan was not retried.";
       break;
@@ -79,7 +96,8 @@ export async function runWifiSurvey(
       `Failed to retrieve Wi-Fi survey before the recovery deadline: ${lastError}. ` +
       `Scan was not retried. Preserve/retrieve router files ${report} and ${status}; the job may have completed while disconnected.`
     );
-  for (const file of [report, status]) {
+  if (keep) response += `\nSaved report: ${report}`;
+  for (const file of keep ? [status] : [report, status]) {
     try {
       const selector = new Cmd("/file find").set("name", file).build();
       const result = await executeMikrotikCommand(

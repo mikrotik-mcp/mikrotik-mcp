@@ -505,11 +505,65 @@ NOTE: If you see wireless interfaces above, they might be using a different comm
       "DISCONNECTS associated clients/station during the scan; obtain explicit user approval and set confirm=true. " +
       "Runs once as a router-owned background job so temporary SSH loss does not stop the scan; retries only result reads for up to duration + 60 seconds. " +
       "Never use during a strictly read-only/non-disruptive audit; get_wireless_interface_status reads the current channel safely. " +
-      "Captures results through unique temporary report/status files (requires file/test permissions), then removes them after recovery; on timeout reports their paths for later retrieval. " +
+      "Uses unique report/status files (requires file/test permissions). After recovery, deletes temporary files unless save_file requests a retained report. Returns file paths on timeout. " +
       "Does not auto-tune or modify configuration, and never automatically retries a disruptive scan; frequency-scan availability depends on RouterOS/driver.",
     inputSchema: {
       interface: z.string().trim().min(1),
       duration: z.number().int().min(1).max(30).default(5),
+      frequency: z
+        .string()
+        .max(512)
+        .refine(
+          (value) =>
+            value.split(",").every((part) => {
+              const match = /^([1-9]\d{2,4})(?:-([1-9]\d{2,4}):([1-9]\d{0,4}))?$/.exec(part);
+              return match && (!match[2] || Number(match[1]) < Number(match[2]));
+            }),
+          "Expected MHz or start-end:step ranges",
+        )
+        .optional()
+        .describe(
+          "Channel frequencies in MHz, e.g. 2412,2432 or 5180-5240:20,5500-5580:20. Defaults to all supported channels.",
+        ),
+      rounds: z
+        .number()
+        .int()
+        .min(1)
+        .max(30)
+        .optional()
+        .describe("Passes over the channels within the duration limit."),
+      save_file: z
+        .string()
+        .regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$/)
+        .optional()
+        .describe(
+          "Keep a successful report on the router with this filename prefix and a unique suffix. No paths or overwrites.",
+        ),
+      freeze_frame_interval_ms: z
+        .number()
+        .int()
+        .min(20)
+        .max(30000)
+        .optional()
+        .describe("Display refresh in milliseconds, at most the survey duration."),
+      proplist: z
+        .array(
+          z.enum([
+            "channel",
+            "networks",
+            "load",
+            "nf",
+            "max-signal",
+            "min-signal",
+            "srp-networks",
+            "srp-load",
+          ]),
+        )
+        .min(1)
+        .max(8)
+        .refine((v) => v[0] === "channel" && new Set(v).size === v.length)
+        .optional()
+        .describe("Unique report columns with channel first."),
       confirm: z
         .boolean()
         .default(false)
@@ -518,10 +572,12 @@ NOTE: If you see wireless interfaces above, they might be using a different comm
     async handler(a, ctx) {
       if (!a.confirm)
         return "Error: Frequency scan disconnects clients. Obtain explicit user approval and set confirm=true.";
+      if ((a.freeze_frame_interval_ms ?? 0) > a.duration * 1000)
+        return "Error: Refresh interval exceeds the survey duration.";
       const path = await detectWirelessInterfaceType(ctx);
       if (!path || !V7_WIFI.includes(path))
         return "Error: Modern Wi-Fi frequency-scan is unavailable; this tool requires /interface wifi or /interface wifiwave2.";
-      return runWifiSurvey(path, a.interface, a.duration, ctx);
+      return runWifiSurvey(path, a.interface, a.duration, ctx, a);
     },
   }),
 

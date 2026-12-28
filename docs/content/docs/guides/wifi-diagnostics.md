@@ -37,8 +37,20 @@ Both can disconnect Wi-Fi clients and require explicit user approval via
 `confirm=true`, with a duration of 1–30 seconds. They are not read-only-safe.
 Driver/version support varies; unsupported scan commands are reported as errors.
 
-`tune_wifi_channel` remains **legacy-only** and must not be used on modern Wi-Fi.
-Modern RF surveys do not automatically tune or modify configuration.
+For modern radios, pass `frequency="2412,2432"` or a list of stepped MHz ranges
+such as `"5180-5240:20,5500-5580:20"`. Optional `rounds` limits passes to 1–30.
+The duration limit remains in place. Put `channel` first in `proplist`.
+Set `save_file="office"` to keep a successful report with a unique suffix on
+the router. The tool returns its filename. Otherwise it removes the temporary
+report after reading it. A lost SSH connection only triggers retries of the
+result reads. Modern surveys never tune the channel.
+
+**Legacy callers must now pass `confirm=true` to `tune_wifi_channel`**, including
+when `apply=false`. The legacy monitor can interrupt clients even when the
+channel stays unchanged. Use a duration from `"1s"` to `"30s"` (bare seconds
+also work). Only `apply=true` requests tuning. Keep `freq` and `use` in the
+column list and add `nf` for the noise floor. On both drivers, the optional
+`freeze_frame_interval_ms` ranges from 20 ms to the survey duration.
 
 ## Manage security profiles
 

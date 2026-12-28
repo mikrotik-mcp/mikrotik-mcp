@@ -21619,7 +21619,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Runs a bounded /interface wifi (or wifiwave2) frequency-scan to measure channel load, networks, noise floor and signal levels. Modern Wi-Fi equivalent of a legacy frequency survey, NOT /interface wireless frequency-monitor. DISCONNECTS associated clients/station during the scan; obtain explicit user approval and set confirm=true. Runs once as a router-owned background job so temporary SSH loss does not stop the scan; retries only result reads for up to duration + 60 seconds. Never use during a strictly read-only/non-disruptive audit; get_wireless_interface_status reads the current channel safely. Captures results through unique temporary report/status files (requires file/test permissions), then removes them after recovery; on timeout reports their paths for later retrieval. Does not auto-tune or modify configuration, and never automatically retries a disruptive scan; frequency-scan availability depends on RouterOS/driver.",
+      "description": "Runs a bounded /interface wifi (or wifiwave2) frequency-scan to measure channel load, networks, noise floor and signal levels. Modern Wi-Fi equivalent of a legacy frequency survey, NOT /interface wireless frequency-monitor. DISCONNECTS associated clients/station during the scan; obtain explicit user approval and set confirm=true. Runs once as a router-owned background job so temporary SSH loss does not stop the scan; retries only result reads for up to duration + 60 seconds. Never use during a strictly read-only/non-disruptive audit; get_wireless_interface_status reads the current channel safely. Uses unique report/status files (requires file/test permissions). After recovery, deletes temporary files unless save_file requests a retained report. Returns file paths on timeout. Does not auto-tune or modify configuration, and never automatically retries a disruptive scan; frequency-scan availability depends on RouterOS/driver.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -21633,6 +21633,47 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 30
+          },
+          "frequency": {
+            "description": "Channel frequencies in MHz, e.g. 2412,2432 or 5180-5240:20,5500-5580:20. Defaults to all supported channels.",
+            "type": "string",
+            "maxLength": 512
+          },
+          "rounds": {
+            "description": "Passes over the channels within the duration limit.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30
+          },
+          "save_file": {
+            "description": "Keep a successful report on the router with this filename prefix and a unique suffix. No paths or overwrites.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$"
+          },
+          "freeze_frame_interval_ms": {
+            "description": "Display refresh in milliseconds, at most the survey duration.",
+            "type": "integer",
+            "minimum": 20,
+            "maximum": 30000
+          },
+          "proplist": {
+            "description": "Unique report columns with channel first.",
+            "minItems": 1,
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "channel",
+                "networks",
+                "load",
+                "nf",
+                "max-signal",
+                "min-signal",
+                "srp-networks",
+                "srp-load"
+              ]
+            }
           },
           "confirm": {
             "default": false,
@@ -23698,25 +23739,48 @@
     },
     {
       "name": "tune_wifi_channel",
-      "title": "Survey & Tune Wi-Fi Channel",
+      "title": "Survey & Tune Legacy Wi-Fi Channel (Disruptive)",
       "risk": "write",
       "annotations": {
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Runs an RF survey on a wireless radio (`/interface wireless frequency-monitor`, blocking for `duration`), finds the least-congested channel, and reports a before/after. DEFAULTS TO A DRY RUN (`apply=false`) — it surveys and recommends; set `apply=true` to set the radio to the best frequency (`/interface wireless set`). Targets ONLY the LEGACY wireless stack, including legacy drivers on v7; for modern wifi/wifiwave2 use get_wireless_interface_status for a non-disruptive current-channel read or scan_wifi_channels for an explicitly approved, disruptive channel-load survey (no auto-tuning). Returns the per-channel usage finding and the chosen frequency.",
+      "description": "Runs an RF survey on a wireless radio (`/interface wireless frequency-monitor`, blocking for `duration`), finds the least-congested channel. Even a survey can disconnect clients. Obtain approval and set confirm=true. DEFAULTS TO A DRY RUN (`apply=false`) — it surveys and recommends; set `apply=true` to set the radio to the best frequency (`/interface wireless set`). Targets ONLY the LEGACY wireless stack, including legacy drivers on v7; for modern wifi/wifiwave2 use get_wireless_interface_status for a non-disruptive current-channel read or scan_wifi_channels for an explicitly approved, disruptive channel-load survey (no auto-tuning). Returns the per-channel usage finding and the chosen frequency.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "interface": {
             "type": "string",
+            "minLength": 1,
             "description": "Wireless interface, e.g. 'wlan1'"
           },
           "duration": {
             "default": "5",
-            "description": "Survey duration in seconds",
-            "type": "string"
+            "description": "1 to 30 seconds, e.g. 5 or 5s.",
+            "type": "string",
+            "maxLength": 32
+          },
+          "confirm": {
+            "default": false,
+            "description": "Explicit approval for a potentially disruptive survey, even with apply=false.",
+            "type": "boolean"
+          },
+          "freeze_frame_interval_ms": {
+            "description": "Display refresh in milliseconds, at most the survey duration.",
+            "type": "integer",
+            "minimum": 20,
+            "maximum": 30000
+          },
+          "proplist": {
+            "description": "Unique output columns including freq and use, optionally nf.",
+            "minItems": 2,
+            "maxItems": 3,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["freq", "use", "nf"]
+            }
           },
           "apply": {
             "default": false,

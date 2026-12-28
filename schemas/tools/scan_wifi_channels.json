@@ -13,6 +13,47 @@
       "minimum": 1,
       "maximum": 30
     },
+    "frequency": {
+      "description": "Channel frequencies in MHz, e.g. 2412,2432 or 5180-5240:20,5500-5580:20. Defaults to all supported channels.",
+      "type": "string",
+      "maxLength": 512
+    },
+    "rounds": {
+      "description": "Passes over the channels within the duration limit.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 30
+    },
+    "save_file": {
+      "description": "Keep a successful report on the router with this filename prefix and a unique suffix. No paths or overwrites.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$"
+    },
+    "freeze_frame_interval_ms": {
+      "description": "Display refresh in milliseconds, at most the survey duration.",
+      "type": "integer",
+      "minimum": 20,
+      "maximum": 30000
+    },
+    "proplist": {
+      "description": "Unique report columns with channel first.",
+      "minItems": 1,
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "channel",
+          "networks",
+          "load",
+          "nf",
+          "max-signal",
+          "min-signal",
+          "srp-networks",
+          "srp-load"
+        ]
+      }
+    },
     "confirm": {
       "default": false,
       "description": "Explicit user approval to temporarily disconnect Wi-Fi clients.",

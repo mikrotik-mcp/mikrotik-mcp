@@ -12,6 +12,58 @@ const run = async (name: string, input: Record<string, unknown> = {}) => {
 };
 beforeEach(() => command.mockReset());
 
+test("channel occupancy paths select the correct driver and declare their CLI fields", async () => {
+  const { bindings } = await import("../src/tools/operations/coverage");
+  const { cliToolForQuery } = await import("../src/core/tool-search");
+  for (const [path, tool, extra] of [
+    ["/interface/wifi/frequency-scan", "scan_wifi_channels", ["rounds", "frequency", "save-file"]],
+    ["/interface/wireless/frequency-monitor", "tune_wifi_channel", []],
+  ] as const) {
+    expect(cliToolForQuery(path)).toBe(tool);
+    expect(bindings(path, [])).toContainEqual(
+      expect.objectContaining({
+        tool,
+        fields: expect.arrayContaining([
+          "number",
+          "duration",
+          "proplist",
+          "freeze-frame-interval",
+          ...extra,
+        ]),
+      }),
+    );
+  }
+});
+
+test("legacy channel monitoring needs approval, bounds time and keeps tuning separate", async () => {
+  const survey = (args: Record<string, unknown>) =>
+    run("tune_wifi_channel", { interface: "wlan1", ...args });
+  expect(await survey({ apply: true })).toMatch(/^Error/);
+  for (const duration of ["0", "31", "1m", "30s1ns"])
+    await expect(survey({ duration, confirm: true })).rejects.toThrow();
+  expect(await survey({ confirm: true, freeze_frame_interval_ms: 5001 })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  const data = "2412 12.5% -105\n2437 8% -99";
+  command.mockResolvedValueOnce(data);
+  const output = await survey({
+    confirm: true,
+    duration: "5s",
+    freeze_frame_interval_ms: 20,
+    proplist: ["freq", "use", "nf"],
+  });
+  expect(output).toContain("2437 MHz (8% busy)");
+  expect(output).toContain(data);
+  expect(command).toHaveBeenCalledTimes(1);
+  expect(command.mock.calls[0][0]).toContain(
+    "frequency-monitor wlan1 duration=5s freeze-frame-interval=20ms proplist=",
+  );
+  command.mockResolvedValueOnce(data).mockResolvedValueOnce("");
+  await survey({ confirm: true, apply: true });
+  expect(command.mock.calls[2][0]).toBe(
+    '/interface wireless set [find name="wlan1"] frequency=2437',
+  );
+});
+
 test("diagnostics bind the selector and sampling options to the action", async () => {
   const cases = {
     "/disk/monitor-traffic": ["numbers", "once"],

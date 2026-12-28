@@ -19,6 +19,7 @@ function replies(
     header?: boolean;
     pending?: boolean;
     cleanup?: boolean;
+    data?: string;
   } = {},
 ) {
   let failures = options.failures ?? 0;
@@ -34,7 +35,7 @@ function replies(
     if (failures-- > 0) throw new Error("offline");
     if (options.pending) return "MCP-SURVEY-PENDING";
     if (cmd.includes("-status.txt")) return "MCP-SURVEY-DONE\r\n";
-    return options.header ? "CHANNEL,FLAGS,NETWORKS,LOAD,NOISE-FLOOR" : report;
+    return options.header ? "CHANNEL,FLAGS,NETWORKS,LOAD,NOISE-FLOOR" : (options.data ?? report);
   });
 }
 async function invoke() {
@@ -54,6 +55,34 @@ describe("router-owned Wi-Fi survey", () => {
     expect(launches[0][0]).toContain(quoteValue(quoteValue('wifi "5GHz"')).slice(1, -1));
     expect(run.mock.calls.filter(([cmd]) => cmd.startsWith("/file remove"))).toHaveLength(2);
   });
+  test("an approved channel report retains only the unique requested output after recovery", async () => {
+    replies({ lostLaunch: true });
+    const result = runWifiSurvey("/interface wifi", "wifi1", 5, ctx, {
+      frequency: "2412,5180-5240:20",
+      rounds: 2,
+      save_file: "office",
+      freeze_frame_interval_ms: 100,
+      proplist: ["channel", "load"],
+    });
+    await vi.advanceTimersByTimeAsync(70000);
+    const output = await result;
+    const file = output.match(/Saved report: (office-mcp-wifi-survey-[a-f0-9-]+\.txt)/)?.[1];
+    expect(file).toBeTruthy();
+    const commands = run.mock.calls.map(([cmd]) => cmd);
+    expect(commands.filter((cmd) => cmd.startsWith(":execute"))).toHaveLength(1);
+    for (const part of [
+      "duration=5s",
+      "2412,5180-5240:20",
+      "rounds=2",
+      "freeze-frame-interval=100ms",
+      "channel,load",
+      file,
+    ])
+      expect(commands[0]).toContain(part);
+    expect(commands.filter((cmd) => cmd.startsWith("/file remove"))).toEqual([
+      expect.stringContaining("-status.txt"),
+    ]);
+  });
   test("deadline preserves files and never deletes or relaunches pending job", async () => {
     replies({ pending: true });
     const result = await invoke();
@@ -62,6 +91,13 @@ describe("router-owned Wi-Fi survey", () => {
     expect(run.mock.calls.filter(([cmd]) => cmd.startsWith(":execute"))).toHaveLength(1);
     expect(run.mock.calls.some(([cmd]) => cmd.startsWith("/file remove"))).toBe(false);
   });
+  test.each(['CHANNEL,LOAD\r\n"915",5', "CHANNEL\n915"])(
+    "accepts sub-GHz report %s",
+    async (data) => {
+      replies({ data });
+      expect(await invoke()).toContain(data);
+    },
+  );
   test("header-only completed reports are not successful", async () => {
     replies({ header: true });
     expect(await invoke()).toContain("no channel measurements");

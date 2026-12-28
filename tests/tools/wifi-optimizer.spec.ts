@@ -18,6 +18,16 @@ describe("pickBestFrequency", () => {
     const monitor = "5180 30%\n5500 8%\n5745 60%";
     expect(pickBestFrequency(monitor)?.frequency).toBe(5500);
   });
+  test("uses the full percentage and excludes impossible readings", () => {
+    expect(pickBestFrequency("2412 12.5%\n2437 8.7%\n2462 100.1%")).toEqual({
+      frequency: 2437,
+      usePct: 8.7,
+    });
+    expect(pickBestFrequency("freq=5180 use=0.25% nf=-102")).toEqual({
+      frequency: 5180,
+      usePct: 0.25,
+    });
+  });
   test("returns null when nothing parses", () => {
     expect(pickBestFrequency("no usable data here")).toBeNull();
   });

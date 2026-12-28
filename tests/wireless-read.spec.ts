@@ -210,9 +210,46 @@ describe("runtime monitoring and bounded scans", () => {
       expect(
         await invoke("scan_wifi_channels", { interface: "wifi1", confirm: true, duration: 3 }),
       ).toContain("5180");
-      expect(survey).toHaveBeenCalledWith(path, "wifi1", 3, ctx);
+      expect(survey).toHaveBeenCalledWith(
+        path,
+        "wifi1",
+        3,
+        ctx,
+        expect.objectContaining({ duration: 3 }),
+      );
     },
   );
+
+  test("channel surveys validate channel ranges, output columns and router filenames before SSH", async () => {
+    const input = {
+      interface: "wifi1",
+      confirm: true,
+      duration: 5,
+      frequency: "2412,5180-5240:20",
+      rounds: 2,
+      save_file: "office",
+      proplist: ["channel", "load"],
+      freeze_frame_interval_ms: 1000,
+    };
+    for (const bad of [
+      { rounds: 0 },
+      { frequency: "5240-5180:20" },
+      { frequency: "2412-2472:0" },
+      { frequency: "2412;:put 1" },
+      { save_file: "../office" },
+      { proplist: ["load"] },
+      { freeze_frame_interval_ms: 19 },
+    ])
+      expect(() => invoke("scan_wifi_channels", { ...input, ...bad })).toThrow();
+    expect(
+      await invoke("scan_wifi_channels", { ...input, freeze_frame_interval_ms: 5001 }),
+    ).toContain("Error:");
+    expect(run).not.toHaveBeenCalled();
+    stack(paths[0]);
+    survey.mockResolvedValue("5180,32");
+    await invoke("scan_wifi_channels", input);
+    expect(survey).toHaveBeenCalledWith(paths[0], "wifi1", 5, ctx, input);
+  });
 
   test("rejects modern RF surveys on legacy drivers", async () => {
     stack(paths[2]);

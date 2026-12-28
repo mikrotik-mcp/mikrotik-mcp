@@ -5,12 +5,35 @@
   "properties": {
     "interface": {
       "type": "string",
+      "minLength": 1,
       "description": "Wireless interface, e.g. 'wlan1'"
     },
     "duration": {
       "default": "5",
-      "description": "Survey duration in seconds",
-      "type": "string"
+      "description": "1 to 30 seconds, e.g. 5 or 5s.",
+      "type": "string",
+      "maxLength": 32
+    },
+    "confirm": {
+      "default": false,
+      "description": "Explicit approval for a potentially disruptive survey, even with apply=false.",
+      "type": "boolean"
+    },
+    "freeze_frame_interval_ms": {
+      "description": "Display refresh in milliseconds, at most the survey duration.",
+      "type": "integer",
+      "minimum": 20,
+      "maximum": 30000
+    },
+    "proplist": {
+      "description": "Unique output columns including freq and use, optionally nf.",
+      "minItems": 2,
+      "maxItems": 3,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["freq", "use", "nf"]
+      }
     },
     "apply": {
       "default": false,

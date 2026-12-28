@@ -203,6 +203,9 @@ const dedicatedFields: Readonly<Record<string, string>> = {
   "/iot/modbus/transceive": "address function data rx-switch-offset",
   "/tool/romon/ping": "id size interval count",
   "/interface/mesh/traceroute": "mesh address hoplimit",
+  "/interface/wifi/frequency-scan":
+    "number duration frequency rounds save-file freeze-frame-interval proplist",
+  "/interface/wireless/frequency-monitor": "number duration freeze-frame-interval proplist",
   "/interface/lte/esim/activate": "number",
   "/interface/lte/esim/deactivate": "number",
   "/interface/lte/esim/delete": "number force-delete",

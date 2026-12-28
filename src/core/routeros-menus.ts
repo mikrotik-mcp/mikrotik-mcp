@@ -2958,6 +2958,8 @@ export const dedicatedOperations = new Map<string, string>([
   ["/iot/modbus/transceive", "read_modbus_holding_registers"],
   ["/tool/romon/ping", "check_local_link_health"],
   ["/interface/mesh/traceroute", "check_local_link_health"],
+  ["/interface/wifi/frequency-scan", "scan_wifi_channels"],
+  ["/interface/wireless/frequency-monitor", "tune_wifi_channel"],
   ["/interface/lte/esim/activate", "manage_lte_esim"],
   ["/interface/lte/esim/deactivate", "manage_lte_esim"],
   ["/interface/lte/esim/delete", "manage_lte_esim"],
