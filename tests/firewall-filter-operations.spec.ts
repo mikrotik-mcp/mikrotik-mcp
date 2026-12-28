@@ -12,6 +12,94 @@ const run = async (name: string, input: Record<string, unknown> = {}) => {
 };
 beforeEach(() => command.mockReset());
 
+const fastTrack = {
+  chain: "forward",
+  action: "fasttrack-connection",
+  hw_offload: false,
+  disabled: true,
+};
+const advertised = "child hw-offload arg";
+test("IPv4 FastTrack preview preserves explicit false and unrelated actions reject the option before IO", async () => {
+  expect(await run("create_filter_rule", { ...fastTrack, preview: true })).toContain(
+    "action=fasttrack-connection hw-offload=no",
+  );
+  expect(await run("create_filter_rule", { ...fastTrack, action: "accept" })).toContain("Error:");
+  expect(
+    await run("update_filter_rule", { rule_id: "*1", hw_offload: true, action: "drop" }),
+  ).toContain("Error:");
+  expect(await run("update_filter_rule", { rule_id: "*1", unset: ["hw_offload"] })).toContain(
+    "Error:",
+  );
+  expect(command).not.toHaveBeenCalled();
+});
+test("unsupported FastTrack hardware and unverified current actions prevent writes", async () => {
+  command.mockResolvedValueOnce("child hw-offload-status arg");
+  expect(await run("create_filter_rule", fastTrack)).toContain("No change sent");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
+  expect(await run("update_filter_rule", { rule_id: "*4", hw_offload: true })).toContain(
+    "existing FastTrack",
+  );
+  command.mockResolvedValueOnce("1").mockRejectedValueOnce(new Error("offline"));
+  expect(
+    await run("update_filter_rule", {
+      rule_id: "*4",
+      hw_offload: false,
+      action: "fasttrack-connection",
+    }),
+  ).toContain("No change sent");
+  expect(
+    command.mock.calls.every(
+      ([c]) => c.startsWith("/console inspect ") || c.includes("print count-only"),
+    ),
+  ).toBe(true);
+});
+test("FastTrack creation checks the returned rule ID, action and saved hardware flag", async () => {
+  command
+    .mockResolvedValueOnce(advertised)
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0 chain=forward action=fasttrack-connection hw-offload=no")
+    .mockResolvedValueOnce("*F");
+  expect(await run("create_filter_rule", fastTrack)).toContain("created successfully");
+  expect(command.mock.calls[0]?.[0]).toContain("ip,firewall,filter,add");
+  expect(command.mock.calls[1]?.[0]).toContain("hw-offload=no");
+  expect(command.mock.calls[2]?.[0]).toContain(
+    "where .id=*F and action=fasttrack-connection and hw-offload=no",
+  );
+  command.mockResolvedValueOnce(advertised).mockResolvedValueOnce("*3").mockResolvedValueOnce("0");
+  expect(await run("create_filter_rule", { ...fastTrack, hw_offload: true })).toContain(
+    "Do not repeat creation",
+  );
+});
+test("FastTrack can change hardware offload alone with a stable ID and confirmed action", async () => {
+  const input = { rule_id: "0", hw_offload: true };
+  command
+    .mockResolvedValueOnce("*B")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce(advertised)
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0 chain=forward action=fasttrack-connection hw-offload=yes");
+  expect(await run("update_filter_rule", input)).toContain("updated successfully");
+  expect(command.mock.calls[1]?.[0]).toContain("where .id=*B and action=fasttrack-connection");
+  expect(command.mock.calls[2]?.[0]).toContain("ip,firewall,filter,set");
+  expect(command.mock.calls[3]?.[0]).toBe("/ip firewall filter set *B hw-offload=yes");
+  expect(command.mock.calls[4]?.[0]).toContain("and hw-offload=yes");
+  command
+    .mockResolvedValueOnce("*B")
+    .mockResolvedValueOnce(advertised)
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("0");
+  expect(
+    await run("update_filter_rule", {
+      ...input,
+      action: "fasttrack-connection",
+      hw_offload: false,
+    }),
+  ).toContain("unconfirmed");
+  expect(command.mock.calls.at(-2)?.[0]).toContain("action=fasttrack-connection hw-offload=no");
+});
+
 test.each(["ipv4", "ipv6"])("resets only the selected %s table", async (family) => {
   for (const table of ["filter", "mangle", "nat", "raw"]) {
     command.mockResolvedValueOnce("");

@@ -13,6 +13,7 @@ import {
 import type { ToolModule } from "../core/registry";
 import {
   hasConsoleError,
+  extractCreatedId,
   whereClause,
   quoteValue,
   looksLikeError,
@@ -25,6 +26,7 @@ import {
 } from "../core/routeros";
 import { filterDetailBlocks } from "../core/routeros-parse";
 import type { ToolContext } from "../core/context";
+import { inspectArguments } from "./_checked-write";
 import { listItemIds, ruleResolver } from "./_resolve-rule-id";
 import { rulePreview, executeRuleCreate, readCreatedRule } from "./_create-rule";
 import { firewallRuleCounters } from "./firewall-rule-counters";
@@ -60,9 +62,33 @@ function interfaceFieldMisuse(
 }
 
 /** Shared update routine — used by update/enable/disable. */
+const hwOffload = z
+  .boolean()
+  .optional()
+  .describe(
+    "Prestera FastTrack hardware offloading. Only valid for action=fasttrack-connection. Check hardware support and routing policy first.",
+  );
+
+async function supportsOffload(op: "add" | "set", ctx: ToolContext) {
+  const args = await inspectArguments(`/ip/firewall/filter/${op}`, ctx).catch(() => undefined);
+  return args?.has("hw-offload") === true;
+}
+const unavailableOffload =
+  "Error: Cannot confirm hw-offload support on this router. No change sent.";
+
+async function matchesFastTrack(id: string, ctx: ToolContext, expected?: boolean) {
+  const check = new Cmd("/ip firewall filter print count-only where")
+    .set(".id", id)
+    .raw("and")
+    .set("action", "fasttrack-connection");
+  if (expected !== undefined) check.raw("and").bool("hw-offload", expected);
+  return (await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() === "1";
+}
+
 async function updateFilterRule(
   a: {
     rule_id: string;
+    hw_offload?: boolean;
     preview?: boolean;
     unset?: string[];
     chain?: string;
@@ -140,6 +166,12 @@ async function updateFilterRule(
   if (misuse) return `Failed to update firewall filter rule: ${misuse}`;
 
   const updates: string[] = unsetFragments(a.unset);
+  if (updates.includes("!hw-offload")) return "Error: Set hw_offload to true or false explicitly.";
+  if (
+    a.hw_offload !== undefined &&
+    (updates.includes("!action") || (a.action !== undefined && a.action !== "fasttrack-connection"))
+  )
+    return "Error: hw_offload requires action=fasttrack-connection.";
   if (a.reject_with === "" || updates.includes("!reject-with"))
     return "Error: RouterOS cannot unset reject-with. Specify a replacement response.";
   // Clearable string fields: undefined -> skip, "" -> `!field`, else `field=value`.
@@ -215,12 +247,19 @@ async function updateFilterRule(
   if ((a.log || a.action === "log") && a.log_prefix !== undefined)
     updates.push(`log-prefix=${quoteValue(a.log_prefix)}`);
 
-  if (updates.length === 0) return "No updates specified.";
+  if (updates.length === 0 && a.hw_offload === undefined) return "No updates specified.";
 
   const id = await resolveFilterRuleId(a.rule_id, ctx);
   if (!id) return `Firewall filter rule '${a.rule_id}' not found.`;
-  const cmd = new Cmd("/ip firewall filter set").raw(id).raw(updates.join(" ")).build();
+  if (a.hw_offload !== undefined && a.action === undefined && !(await matchesFastTrack(id, ctx)))
+    return "Error: hw_offload requires an existing FastTrack rule or action=fasttrack-connection.";
+  const cmd = new Cmd("/ip firewall filter set")
+    .raw(id)
+    .raw(updates.join(" "))
+    .bool("hw-offload", a.hw_offload)
+    .build();
   if (a.preview) return `Preview: ${cmd}`;
+  if (a.hw_offload !== undefined && !(await supportsOffload("set", ctx))) return unavailableOffload;
   const result = await executeMikrotikCommand(cmd, ctx);
   if (looksLikeError(result)) {
     const hint = interfaceValueError(result, [
@@ -230,6 +269,8 @@ async function updateFilterRule(
     return `Failed to update firewall filter rule: ${hint ?? result}`;
   }
 
+  if (a.hw_offload !== undefined && !(await matchesFastTrack(id, ctx, a.hw_offload)))
+    return `Error: FastTrack hw-offload update unconfirmed on ${id}. Inspect before retrying.`;
   const details = await executeMikrotikCommand(
     `/ip firewall filter print detail where .id=${id}`,
     ctx,
@@ -367,6 +408,7 @@ export const firewallFilterTools: ToolModule = [
             "jump-target=<that chain> sends traffic into it; use this to build tagging/detection sub-chains.",
         ),
       action: FilterAction,
+      hw_offload: hwOffload,
       src_address: z.string().optional(),
       dst_address: z.string().optional(),
       src_port: z.string().optional(),
@@ -473,9 +515,15 @@ export const firewallFilterTools: ToolModule = [
       ]);
       if (misuse) return `Failed to create firewall filter rule: ${misuse}`;
 
+      if (a.hw_offload !== undefined) {
+        if (a.action !== "fasttrack-connection")
+          return "Error: hw_offload requires action=fasttrack-connection.";
+        if (!a.preview && !(await supportsOffload("add", ctx))) return unavailableOffload;
+      }
       const cmd = new Cmd("/ip firewall filter add")
         .set("chain", a.chain)
         .set("action", a.action)
+        .bool("hw-offload", a.hw_offload)
         .opt("src-address", a.src_address)
         .opt("dst-address", a.dst_address)
         .opt("src-port", a.src_port)
@@ -560,6 +608,11 @@ export const firewallFilterTools: ToolModule = [
       }
 
       if (a.preview) return result;
+      if (a.hw_offload !== undefined) {
+        const id = extractCreatedId(trimmed);
+        if (id && !(await matchesFastTrack(id, ctx, a.hw_offload)))
+          return `Error: FastTrack hw-offload unconfirmed on ${id}. Do not repeat creation. Inspect the rule first.`;
+      }
       return readCreatedRule(
         "/ip firewall filter",
         trimmed,
@@ -731,6 +784,7 @@ export const firewallFilterTools: ToolModule = [
       rule_id: z.string(),
       chain: z.string().optional(),
       action: FilterAction.optional(),
+      hw_offload: hwOffload,
       src_address: z.string().optional(),
       dst_address: z.string().optional(),
       src_port: z.string().optional(),

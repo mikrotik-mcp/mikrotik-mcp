@@ -1439,7 +1439,7 @@ export const tableQueryFields = {
   "/interface/bridge/vlan": `${tableSummaryFields["/interface/bridge/vlan"]},mvrp-forbidden`,
   "/interface/bridge/vlan/mvrp": `${tableSummaryFields["/interface/bridge/vlan/mvrp"]},applicant-state,last-event,registrar-state`,
   "/ip/firewall/connection": `${tableSummaryFields["/ip/firewall/connection"]},${trackingFields}`,
-  "/ip/firewall/filter": `${tableSummaryFields["/ip/firewall/filter"]},${firewallMatchFields},${firewallStateFields},connection-nat-state,fragment,hotspot,ipv4-options,layer7-protocol,limit,p2p,psd,realm,reject-with,tcp-flags,tls-host`,
+  "/ip/firewall/filter": `${tableSummaryFields["/ip/firewall/filter"]},${firewallMatchFields},${firewallStateFields},connection-nat-state,fragment,hotspot,hw-offload,ipv4-options,layer7-protocol,limit,p2p,psd,realm,reject-with,tcp-flags,tls-host`,
   "/ip/firewall/mangle": `${tableSummaryFields["/ip/firewall/mangle"]},${firewallMatchFields},${firewallStateFields},${mangleFields},fragment,hotspot,ipv4-options,layer7-protocol,limit,new-ttl,p2p,psd,realm,route-dst`,
   "/ip/firewall/nat": `${tableSummaryFields["/ip/firewall/nat"]},${firewallMatchFields},${firewallStateFields},fragment,hotspot,ipv4-options,layer7-protocol,psd,randomise-ports,realm,same-not-by-dst,socks5-port,socks5-server,socksify-service,to-addresses,to-ports`,
   "/ip/firewall/raw": `${tableSummaryFields["/ip/firewall/raw"]},${firewallMatchFields},address-list,fragment,hotspot,ipv4-options,psd,tcp-flags,tls-host`,

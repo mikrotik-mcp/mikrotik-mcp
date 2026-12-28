@@ -320,6 +320,8 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
   if (args) {
     if (tool.name === "add_switch_rule" || tool.name === "update_switch_rule")
       args.confirm_drop = false; // Nonempty redirect destination.
+    if (tool.name === "create_filter_rule" || tool.name === "update_filter_rule")
+      delete args.hw_offload; // The default accept fixture is not a FastTrack rule.
     if (tool.name === "create_l2tp_client") args.allow_fast_path = false;
     if (tool.name === "add_ospf_area") args.type = "nssa";
     if (tool.name === "add_rip_interface_template") delete args.passive;

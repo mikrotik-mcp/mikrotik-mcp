@@ -40189,6 +40189,10 @@
               "add-dst-to-address-list"
             ]
           },
+          "hw_offload": {
+            "description": "Prestera FastTrack hardware offloading. Only valid for action=fasttrack-connection. Check hardware support and routing policy first.",
+            "type": "boolean"
+          },
           "src_address": {
             "type": "string"
           },
@@ -40608,6 +40612,10 @@
               "add-src-to-address-list",
               "add-dst-to-address-list"
             ]
+          },
+          "hw_offload": {
+            "description": "Prestera FastTrack hardware offloading. Only valid for action=fasttrack-connection. Check hardware support and routing policy first.",
+            "type": "boolean"
           },
           "src_address": {
             "type": "string"
