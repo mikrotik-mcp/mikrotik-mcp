@@ -114,18 +114,19 @@ Notes:
 autonomous: allow hosts to auto-configure addresses from this prefix (SLAAC, the A flag).
 prefix format: e.g. '2001:db8:1::/64'.
 
-| Parameter               | Required | Definition                                                      |
-| ----------------------- | -------- | --------------------------------------------------------------- |
-| `six_to_four_interface` | No       | `{"type":"string","minLength":1}`                               |
-| `on_link`               | No       | `{"type":"boolean"}`                                            |
-| `dhcp6_pd_preferred`    | No       | `{"type":"boolean"}`                                            |
-| `prefix`                | Yes      | Prefix to advertise, e.g. '2001:db8:1::/64' `{"type":"string"}` |
-| `interface`             | No       | `{"type":"string"}`                                             |
-| `valid_lifetime`        | No       | `{"type":"string"}`                                             |
-| `preferred_lifetime`    | No       | `{"type":"string"}`                                             |
-| `autonomous`            | No       | `{"type":"boolean"}`                                            |
-| `comment`               | No       | `{"type":"string"}`                                             |
-| `disabled`              | No       | `{"default":false,"type":"boolean"}`                            |
+| Parameter               | Required | Definition                                                                                                                                                           |
+| ----------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`             | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `six_to_four_interface` | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
+| `on_link`               | No       | `{"type":"boolean"}`                                                                                                                                                 |
+| `dhcp6_pd_preferred`    | No       | `{"type":"boolean"}`                                                                                                                                                 |
+| `prefix`                | No       | Prefix to advertise. Omit to inherit or use the RouterOS default (::/64). `{"type":"string","minLength":1}`                                                          |
+| `interface`             | No       | Required unless inherited via copy_from. `{"type":"string","minLength":1}`                                                                                           |
+| `valid_lifetime`        | No       | `{"type":"string"}`                                                                                                                                                  |
+| `preferred_lifetime`    | No       | `{"type":"string"}`                                                                                                                                                  |
+| `autonomous`            | No       | `{"type":"boolean"}`                                                                                                                                                 |
+| `comment`               | No       | `{"type":"string"}`                                                                                                                                                  |
+| `disabled`              | No       | `{"type":"boolean"}`                                                                                                                                                 |
 
 ## list_ipv6_nd_prefixes
 

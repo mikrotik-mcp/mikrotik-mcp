@@ -3,6 +3,11 @@
   "title": "add_ipv6_nd_prefix",
   "type": "object",
   "properties": {
+    "copy_from": {
+      "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "six_to_four_interface": {
       "type": "string",
       "minLength": 1
@@ -14,11 +19,14 @@
       "type": "boolean"
     },
     "prefix": {
+      "description": "Prefix to advertise. Omit to inherit or use the RouterOS default (::/64).",
       "type": "string",
-      "description": "Prefix to advertise, e.g. '2001:db8:1::/64'"
+      "minLength": 1
     },
     "interface": {
-      "type": "string"
+      "description": "Required unless inherited via copy_from.",
+      "type": "string",
+      "minLength": 1
     },
     "valid_lifetime": {
       "type": "string"
@@ -33,9 +41,7 @@
       "type": "string"
     },
     "disabled": {
-      "default": false,
       "type": "boolean"
     }
-  },
-  "required": ["prefix"]
+  }
 }

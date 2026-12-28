@@ -1,6 +1,7 @@
 /** Routing Router-ID — `/routing id` (RouterOS v7). */
 import { unsetProperties } from "../core/schema";
 import { z } from "zod";
+import { addVerifiedRow, addSelectors } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -85,6 +86,7 @@ export const routingIdTools: ToolModule = [
       "Requires RouterOS v7 with the routing package. " +
       "Returns the created instance's full detail.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       select_from_vrf: z.string().trim().min(1).optional(),
 
       name: z.string().describe("Unique instance name, referenced by OSPF/BGP"),
@@ -94,18 +96,19 @@ export const routingIdTools: ToolModule = [
         .optional()
         .describe("Interface/loopback name to auto-derive the id from when `id` is omitted"),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Adding routing ID: ${a.name}`);
-      const cmd = new Cmd("/routing id add")
+      const builder = new Cmd("/routing id add")
         .set("name", a.name)
         .opt("id", a.id)
         .opt("select-from-vrf", a.select_from_vrf)
         .opt("select-dynamic-id", a.select_dynamic_id)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
+        .bool("disabled", a.copy_from ? a.disabled : a.disabled || undefined);
+      if (a.copy_from) return addVerifiedRow("/routing id", builder, ctx, a);
+      const cmd = builder.build();
 
       const result = await executeMikrotikCommand(cmd, ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;

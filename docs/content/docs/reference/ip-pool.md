@@ -19,12 +19,13 @@ description: "Address pools for DHCP/PPP (`/ip pool`)."
 
 Creates a named IPv4 address pool (`/ip pool`) — a set of IP ranges that DHCP servers (via `address-pool`) and PPP/tunnel interfaces draw leases from. For full DHCP server provisioning use `create_dhcp_server`. Ranges use hyphen notation e.g. `192.168.1.1-192.168.1.100`; multiple ranges are comma-separated. Optionally chains to another pool via `next_pool` when this pool is exhausted. Returns the created pool's detail.
 
-| Parameter   | Required | Definition                                                                                                                                                  |
-| ----------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`      | Yes      | `{"type":"string"}`                                                                                                                                         |
-| `ranges`    | Yes      | Hyphen-separated range(s) e.g. "192.168.1.1-192.168.1.100". Multiple ranges comma-separated: "10.0.0.1-10.0.0.50,10.0.0.100-10.0.0.120" `{"type":"string"}` |
-| `next_pool` | No       | `{"type":"string"}`                                                                                                                                         |
-| `comment`   | No       | `{"type":"string"}`                                                                                                                                         |
+| Parameter   | Required | Definition                                                                                                                                                           |
+| ----------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from` | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `name`      | Yes      | `{"type":"string"}`                                                                                                                                                  |
+| `ranges`    | Yes      | Hyphen-separated range(s) e.g. "192.168.1.1-192.168.1.100". Multiple ranges comma-separated: "10.0.0.1-10.0.0.50,10.0.0.100-10.0.0.120" `{"type":"string"}`          |
+| `next_pool` | No       | `{"type":"string"}`                                                                                                                                                  |
+| `comment`   | No       | `{"type":"string"}`                                                                                                                                                  |
 
 ## list_ip_pools
 

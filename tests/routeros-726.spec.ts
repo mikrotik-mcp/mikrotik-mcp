@@ -290,6 +290,62 @@ test.each(["create_bridge", "update_bridge", "create_vrrp_interface", "update_vr
   },
 );
 
+test.each([
+  [
+    "create_dhcp_network",
+    { network: "192.0.2.0/24", gateway: ["192.0.2.1", "192.0.2.2"] },
+    "/ip dhcp-server network add address=192.0.2.0/24 gateway=192.0.2.1,192.0.2.2",
+  ],
+  [
+    "create_dhcp_pool",
+    { name: "p", ranges: "192.0.2.10-192.0.2.20" },
+    "/ip pool add name=p ranges=192.0.2.10-192.0.2.20",
+  ],
+  [
+    "create_ip_pool",
+    { name: "p", ranges: "192.0.2.10-192.0.2.20" },
+    "/ip pool add name=p ranges=192.0.2.10-192.0.2.20",
+  ],
+  [
+    "create_ipv6_pool",
+    { name: "p", prefix: "2001:db8::/48", prefix_length: 64 },
+    "/ipv6 pool add name=p prefix=2001:db8::/48 prefix-length=64",
+  ],
+  ["add_ipv6_nd_prefix", { prefix: "2001:db8::/64" }, "/ipv6 nd prefix add prefix=2001:db8::/64"],
+  ["add_routing_table", { name: "lab" }, "/routing table add name=lab"],
+  [
+    "add_routing_table",
+    { name: "lab", fib: false, disabled: false },
+    "/routing table add name=lab !fib disabled=no",
+  ],
+  ["add_routing_id", { name: "lab" }, "/routing id add name=lab"],
+] as const)(
+  "%s verifies copy source IDs and preserves omitted settings %j",
+  async (name, args, commandText) => {
+    await expect(run(name, { ...args, copy_from: "1" })).rejects.toThrow();
+    command.mockResolvedValueOnce("0");
+    expect(await run(name, { ...args, copy_from: "*A" })).toContain("missing");
+    expect(command).toHaveBeenCalledOnce();
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+    expect(await run(name, { ...args, copy_from: "*A" })).toContain("verified *F");
+    expect(command.mock.calls[2]?.[0]).toBe(`:put [${commandText} copy-from=*A]`);
+  },
+);
+test("ND requires an interface for a fresh prefix, DHCP allows no gateway and FIB defaults to enabled", async () => {
+  expect(await run("add_ipv6_nd_prefix", { prefix: "2001:db8::/64" })).toContain("interface");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("*A").mockResolvedValueOnce("1");
+  expect(await run("add_ipv6_nd_prefix", { interface: "lab", disabled: true })).toContain(
+    "verified",
+  );
+  expect(command.mock.calls[0]?.[0]).toBe(":put [/ipv6 nd prefix add interface=lab disabled=yes]");
+  command.mockClear();
+  await run("create_dhcp_network", { network: "192.0.2.0/24" });
+  expect(command.mock.calls[0]?.[0]).toBe("/ip dhcp-server network add address=192.0.2.0/24");
+  command.mockClear();
+  await run("add_routing_table", { name: "lab" });
+  expect(command.mock.calls[0]?.[0]).toBe("/routing table add name=lab fib");
+});
 test("dedicated add descriptions and audit bindings use the registered creation inputs", async () => {
   for (const menu of Object.keys(dedicatedAddFields)) {
     const path = `${menu}/add`;

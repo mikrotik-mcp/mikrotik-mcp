@@ -3,6 +3,7 @@ import { inspectArguments } from "./_checked-write";
 import { resolveSingleRowId } from "./_row-operation";
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
+import { addVerifiedRow, addSelectors } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -66,6 +67,7 @@ export const ipv6PoolTools: ToolModule = [
       "equal to or longer than the pool prefix length. When both prefix and from_pool are supplied, prefix requests a specific parent allocation. " +
       "Returns the created pool's full detail including name and prefix configuration.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       name,
       from_pool: z.string().trim().min(1).optional(),
       prefix: z.cidrv6().optional().describe("Overall block, e.g. '2001:db8::/48'"),
@@ -86,14 +88,15 @@ export const ipv6PoolTools: ToolModule = [
       if (a.address_lists && !(await supportsLists("add", ctx)))
         return "Error: Cannot verify IPv6 pool address-lists support on this router.";
       ctx.info(`Creating IPv6 pool: name=${a.name}`);
-      const cmd = new Cmd("/ipv6 pool add")
+      const builder = new Cmd("/ipv6 pool add")
         .set("name", a.name)
         .opt("prefix", a.prefix)
         .opt("from-pool", a.from_pool)
         .set("prefix-length", a.prefix_length)
         .opt("address-lists", a.address_lists)
-        .opt("comment", a.comment)
-        .build();
+        .opt("comment", a.comment);
+      if (a.copy_from) return addVerifiedRow("/ipv6 pool", builder, ctx, a);
+      const cmd = builder.build();
 
       const result = await executeMikrotikCommand(`:put [${cmd}]`, ctx);
       if (looksLikeError(result)) return `Failed to create IPv6 pool: ${result}`;

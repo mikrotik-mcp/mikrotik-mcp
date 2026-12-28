@@ -1,6 +1,7 @@
 /** Routing tables (FIB) — `/routing table` (RouterOS v7). */
 import { unsetProperties } from "../core/schema";
 import { z } from "zod";
+import { addVerifiedRow, addSelectors } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -24,18 +25,27 @@ export function fibToken(fib: boolean | undefined, onSet = false): string | unde
 }
 
 /** Build the `/routing table add` command (pure — unit-tested). */
+function tableBuilder(a: {
+  name: string;
+  fib?: boolean;
+  comment?: string;
+  disabled?: boolean;
+  copy_from?: string;
+}) {
+  const copying = !!a.copy_from;
+  return new Cmd("/routing table add")
+    .set("name", a.name)
+    .raw(fibToken(copying ? a.fib : (a.fib ?? true), copying))
+    .opt("comment", a.comment)
+    .bool("disabled", copying ? a.disabled : a.disabled || undefined);
+}
 export function buildAddRoutingTableCommand(a: {
   name: string;
   fib: boolean;
   comment?: string;
   disabled: boolean;
 }): string {
-  return new Cmd("/routing table add")
-    .set("name", a.name)
-    .raw(fibToken(a.fib))
-    .opt("comment", a.comment)
-    .flag("disabled", a.disabled)
-    .build();
+  return tableBuilder(a).build();
 }
 
 export const routingTableTools: ToolModule = [
@@ -93,7 +103,7 @@ export const routingTableTools: ToolModule = [
     annotations: WRITE,
     description:
       "Creates a named routing table (`/routing table add`) on RouterOS v7 — establishes a new RIB container " +
-      "for policy-based routing. `fib` defaults to `true`, which installs the table's routes into the forwarding plane; " +
+      "for policy-based routing. `fib` defaults to `true` for new tables (copies inherit it), which installs the table's routes into the forwarding plane; " +
       "set `fib=false` to keep it RIB-only, used purely for lookups by routing rules/marks. " +
       "After creation, assign IPv4 routes to this table via `add_route` (set its `routing-table` argument); " +
       "for IPv6 routes use `add_ipv6_route`. " +
@@ -101,14 +111,17 @@ export const routingTableTools: ToolModule = [
       "To modify an existing table use `update_routing_table`. " +
       "Returns the new table's full detail record on success.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       name: z.string().describe("Unique table name, referenced by routes and routing rules"),
-      fib: z.boolean().default(true).describe("Install routes into the FIB (forwarding plane)"),
+      fib: z.boolean().optional().describe("Install routes into the FIB (forwarding plane)"),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Adding routing table: ${a.name}`);
-      const cmd = buildAddRoutingTableCommand(a);
+      const builder = tableBuilder(a);
+      if (a.copy_from) return addVerifiedRow("/routing table", builder, ctx, a);
+      const cmd = builder.build();
 
       const result = await executeMikrotikCommand(cmd, ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;

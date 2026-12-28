@@ -2384,63 +2384,88 @@ export function supportsRowEdit(menu: string, operation: "comment" | "unset"): b
 }
 
 // CLI fields accepted by dedicated creation tools. Never grant generic write access here.
-export const dedicatedAddFields: FieldMap = {
-  "/container/envs": { values: "comment disabled key list value" },
-  "/interface/bridge/port": {
-    values:
-      "auto-isolate bpdu-guard bridge broadcast-flood comment copy-from disabled edge fast-leave frame-types horizon hw ingress-filtering interface internal-path-cost learn multicast-router mvrp-applicant-state mvrp-registrar-state path-cost place-before point-to-point priority pvid restricted-role restricted-tcn tag-stacking trusted trusted-arp trusted-dhcpv6 trusted-ipsg trusted-ra unknown-multicast-flood unknown-unicast-flood",
-  },
-  "/interface/ethernet/switch/rule": {
-    values:
-      "comment copy-to-cpu cpu-high-priority disabled dscp dst-address dst-address6 dst-mac-address dst-port flow-label keep-qos-fields mac-protocol mirror new-dst-ports new-qos-profile new-vlan-id new-vlan-priority new-vrf place-before ports protocol rate redirect-to-cpu src-address src-address6 src-mac-address src-port switch traffic-class vlan-header vlan-id vlan-priority",
-  },
-  "/interface/veth": {
-    values: "address comment container-mac-address dhcp disabled gateway gateway6 mac-address name",
-  },
-  "/ip/dns/static": {
-    values:
-      "address address-list cname comment copy-from disabled forward-to match-subdomain mx-exchange mx-preference name ns place-before regexp srv-port srv-priority srv-target srv-weight text ttl type",
-  },
-  "/ip/route": {
-    values:
-      "blackhole check-gateway comment copy-from disabled distance dst-address gateway pref-src routing-table scope suppress-hw-offload target-scope vrf-interface",
-  },
-  "/ip/tftp": {
-    values:
-      "allow allow-overwrite allow-rollover comment disabled ip-addresses place-before read-only reading-window-size real-filename req-filename",
-  },
-  "/ip/traffic-flow/target": {
-    values: "disabled dst-address port src-address v9-template-refresh v9-template-timeout version",
-  },
-  "/ip/vrf": {
-    values: "comment copy-from disabled interfaces name place-before",
-  },
-  "/ipv6/route": {
-    values:
-      "blackhole check-gateway comment copy-from disabled distance dst-address gateway pref-src routing-table scope suppress-hw-offload target-scope vrf-interface",
-  },
-  "/mpls/interface": {
-    values: "comment copy-from disabled input interface mpls-mtu place-before",
-  },
-  "/radius": {
-    values:
-      "accounting-backup accounting-port address authentication-port called-id certificate comment disabled domain place-before protocol radsec-timeout realm require-message-auth secret service src-address timeout",
-  },
-  "/routing/bfd/configuration": {
-    values:
-      "address-list addresses comment copy-from disabled forbid-bfd interfaces keyring min-rx min-tx multiplier place-before vrf",
-  },
-  "/routing/filter/num-list": {
-    values: "comment copy-from disabled list place-before range",
-  },
-  "/routing/pimsm/interface-template": {
-    values:
-      "copy-from disabled hello-delay hello-period instance interfaces join-prune-period join-tracking-support override-interval place-before priority propagation-delay source-addresses",
-  },
-  "/system/ups": {
-    values: "alarm-setting check-capabilities comment disabled min-runtime name offline-time port",
-  },
-};
+export const dedicatedAddFields: Readonly<Record<string, FieldList & Pick<EditorSpec, "aliases">>> =
+  {
+    "/ip/dhcp-server/network": {
+      values:
+        "address boot-file-name caps-manager cmr-none cmr-server comment copy-from dhcp-option dhcp-option-set dns-none dns-server domain gateway netmask next-server ntp-none ntp-server wins-server",
+      aliases: {
+        address: "network",
+        "dns-server": "dns_servers",
+        "ntp-server": "ntp_servers",
+        "wins-server": "wins_servers",
+      },
+    },
+    "/ip/pool": { values: "comment copy-from name next-pool ranges" },
+    "/ipv6/pool": { values: "address-lists comment copy-from from-pool name prefix prefix-length" },
+    "/ipv6/nd/prefix": {
+      values:
+        "6to4-interface autonomous comment copy-from dhcp6-pd-preferred disabled interface on-link preferred-lifetime prefix valid-lifetime",
+      aliases: { "6to4-interface": "six_to_four_interface" },
+    },
+    "/routing/table": { values: "comment copy-from disabled fib name" },
+    "/routing/id": {
+      values: "comment copy-from disabled id name select-dynamic-id select-from-vrf",
+    },
+    "/container/envs": { values: "comment disabled key list value" },
+    "/interface/bridge/port": {
+      values:
+        "auto-isolate bpdu-guard bridge broadcast-flood comment copy-from disabled edge fast-leave frame-types horizon hw ingress-filtering interface internal-path-cost learn multicast-router mvrp-applicant-state mvrp-registrar-state path-cost place-before point-to-point priority pvid restricted-role restricted-tcn tag-stacking trusted trusted-arp trusted-dhcpv6 trusted-ipsg trusted-ra unknown-multicast-flood unknown-unicast-flood",
+    },
+    "/interface/ethernet/switch/rule": {
+      values:
+        "comment copy-to-cpu cpu-high-priority disabled dscp dst-address dst-address6 dst-mac-address dst-port flow-label keep-qos-fields mac-protocol mirror new-dst-ports new-qos-profile new-vlan-id new-vlan-priority new-vrf place-before ports protocol rate redirect-to-cpu src-address src-address6 src-mac-address src-port switch traffic-class vlan-header vlan-id vlan-priority",
+    },
+    "/interface/veth": {
+      values:
+        "address comment container-mac-address dhcp disabled gateway gateway6 mac-address name",
+    },
+    "/ip/dns/static": {
+      values:
+        "address address-list cname comment copy-from disabled forward-to match-subdomain mx-exchange mx-preference name ns place-before regexp srv-port srv-priority srv-target srv-weight text ttl type",
+    },
+    "/ip/route": {
+      values:
+        "blackhole check-gateway comment copy-from disabled distance dst-address gateway pref-src routing-table scope suppress-hw-offload target-scope vrf-interface",
+    },
+    "/ip/tftp": {
+      values:
+        "allow allow-overwrite allow-rollover comment disabled ip-addresses place-before read-only reading-window-size real-filename req-filename",
+    },
+    "/ip/traffic-flow/target": {
+      values:
+        "disabled dst-address port src-address v9-template-refresh v9-template-timeout version",
+    },
+    "/ip/vrf": {
+      values: "comment copy-from disabled interfaces name place-before",
+    },
+    "/ipv6/route": {
+      values:
+        "blackhole check-gateway comment copy-from disabled distance dst-address gateway pref-src routing-table scope suppress-hw-offload target-scope vrf-interface",
+    },
+    "/mpls/interface": {
+      values: "comment copy-from disabled input interface mpls-mtu place-before",
+    },
+    "/radius": {
+      values:
+        "accounting-backup accounting-port address authentication-port called-id certificate comment disabled domain place-before protocol radsec-timeout realm require-message-auth secret service src-address timeout",
+    },
+    "/routing/bfd/configuration": {
+      values:
+        "address-list addresses comment copy-from disabled forbid-bfd interfaces keyring min-rx min-tx multiplier place-before vrf",
+    },
+    "/routing/filter/num-list": {
+      values: "comment copy-from disabled list place-before range",
+    },
+    "/routing/pimsm/interface-template": {
+      values:
+        "copy-from disabled hello-delay hello-period instance interfaces join-prune-period join-tracking-support override-interval place-before priority propagation-delay source-addresses",
+    },
+    "/system/ups": {
+      values:
+        "alarm-setting check-capabilities comment disabled min-runtime name offline-time port",
+    },
+  };
 
 export const rowAddFields: FieldMap = {
   "/zerotier": {

@@ -38,14 +38,15 @@ Returns full detail for a single named Router-ID instance (`/routing id print de
 
 Creates a new Router-ID instance (`/routing id add`) that assigns a stable 32-bit router identifier to a routing process (OSPF, BGP). Either pin a fixed `id` (an IPv4 address, e.g. '10.0.0.1') or let RouterOS auto-derive it from an interface/loopback via `select_dynamic_id` — at least one of the two should be set. For BGP connections that consume a router-id use `add_bgp_connection`; to modify an existing instance use `update_routing_id`; for IPv4 static routes use `add_route`; for IPv6 static routes use `add_ipv6_route`. Requires RouterOS v7 with the routing package. Returns the created instance's full detail.
 
-| Parameter           | Required | Definition                                                                                  |
-| ------------------- | -------- | ------------------------------------------------------------------------------------------- |
-| `select_from_vrf`   | No       | `{"type":"string","minLength":1}`                                                           |
-| `name`              | Yes      | Unique instance name, referenced by OSPF/BGP `{"type":"string"}`                            |
-| `id`                | No       | Fixed router-id as an IPv4 address, e.g. '10.0.0.1' `{"type":"string"}`                     |
-| `select_dynamic_id` | No       | Interface/loopback name to auto-derive the id from when `id` is omitted `{"type":"string"}` |
-| `comment`           | No       | `{"type":"string"}`                                                                         |
-| `disabled`          | No       | `{"default":false,"type":"boolean"}`                                                        |
+| Parameter           | Required | Definition                                                                                                                                                           |
+| ------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`         | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `select_from_vrf`   | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
+| `name`              | Yes      | Unique instance name, referenced by OSPF/BGP `{"type":"string"}`                                                                                                     |
+| `id`                | No       | Fixed router-id as an IPv4 address, e.g. '10.0.0.1' `{"type":"string"}`                                                                                              |
+| `select_dynamic_id` | No       | Interface/loopback name to auto-derive the id from when `id` is omitted `{"type":"string"}`                                                                          |
+| `comment`           | No       | `{"type":"string"}`                                                                                                                                                  |
+| `disabled`          | No       | `{"type":"boolean"}`                                                                                                                                                 |
 
 ## update_routing_id
 

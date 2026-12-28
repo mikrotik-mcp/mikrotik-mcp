@@ -2,6 +2,7 @@
 import { parseItemId } from "./_resolve-rule-id";
 import { unsetProperties } from "../core/schema";
 import { z } from "zod";
+import { addVerifiedRow, addSelectors } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -58,6 +59,7 @@ export const ipPoolTools: ToolModule = [
       " Optionally chains to another pool via `next_pool` when this pool is exhausted." +
       " Returns the created pool's detail.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       name: z.string(),
       ranges: z
         .string()
@@ -69,12 +71,13 @@ export const ipPoolTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Creating IP pool: name=${a.name}, ranges=${a.ranges}`);
-      const cmd = new Cmd("/ip pool add")
+      const builder = new Cmd("/ip pool add")
         .set("name", a.name)
         .set("ranges", a.ranges)
         .opt("next-pool", a.next_pool)
-        .opt("comment", a.comment)
-        .build();
+        .opt("comment", a.comment);
+      if (a.copy_from) return addVerifiedRow("/ip pool", builder, ctx, a);
+      const cmd = builder.build();
 
       const result = await executeMikrotikCommand(cmd, ctx);
       const t = result.trim();

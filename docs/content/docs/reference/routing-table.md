@@ -36,14 +36,15 @@ Gets the definition of a single named routing table (`/routing table print detai
 
 **Add Routing Table Definition** · Risk: **write**
 
-Creates a named routing table (`/routing table add`) on RouterOS v7 — establishes a new RIB container for policy-based routing. `fib` defaults to `true`, which installs the table's routes into the forwarding plane; set `fib=false` to keep it RIB-only, used purely for lookups by routing rules/marks. After creation, assign IPv4 routes to this table via `add_route` (set its `routing-table` argument); for IPv6 routes use `add_ipv6_route`. For the policy rules that steer packets into a table use `list_routing_rules` / `update_routing_rule`. To modify an existing table use `update_routing_table`. Returns the new table's full detail record on success.
+Creates a named routing table (`/routing table add`) on RouterOS v7 — establishes a new RIB container for policy-based routing. `fib` defaults to `true` for new tables (copies inherit it), which installs the table's routes into the forwarding plane; set `fib=false` to keep it RIB-only, used purely for lookups by routing rules/marks. After creation, assign IPv4 routes to this table via `add_route` (set its `routing-table` argument); for IPv6 routes use `add_ipv6_route`. For the policy rules that steer packets into a table use `list_routing_rules` / `update_routing_rule`. To modify an existing table use `update_routing_table`. Returns the new table's full detail record on success.
 
-| Parameter  | Required | Definition                                                                         |
-| ---------- | -------- | ---------------------------------------------------------------------------------- |
-| `name`     | Yes      | Unique table name, referenced by routes and routing rules `{"type":"string"}`      |
-| `fib`      | No       | Install routes into the FIB (forwarding plane) `{"default":true,"type":"boolean"}` |
-| `comment`  | No       | `{"type":"string"}`                                                                |
-| `disabled` | No       | `{"default":false,"type":"boolean"}`                                               |
+| Parameter   | Required | Definition                                                                                                                                                           |
+| ----------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from` | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `name`      | Yes      | Unique table name, referenced by routes and routing rules `{"type":"string"}`                                                                                        |
+| `fib`       | No       | Install routes into the FIB (forwarding plane) `{"type":"boolean"}`                                                                                                  |
+| `comment`   | No       | `{"type":"string"}`                                                                                                                                                  |
+| `disabled`  | No       | `{"type":"boolean"}`                                                                                                                                                 |
 
 ## update_routing_table
 

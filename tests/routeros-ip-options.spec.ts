@@ -123,6 +123,7 @@ test("ND reads back a moved interface and validates all advertised NAT64 prefixe
   expect(() => parse("update_ipv6_nd", { ...options, pref64: "64:ff9b::/96,::/80" })).toThrow();
   await run("add_ipv6_nd_prefix", {
     prefix: "2001:db8::/64",
+    interface: "bridge1",
     six_to_four_interface: "wan",
     on_link: false,
     dhcp6_pd_preferred: true,

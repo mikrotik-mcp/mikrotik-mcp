@@ -25091,6 +25091,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "name": {
             "type": "string"
           },
@@ -28480,6 +28485,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "ntp_none": {
             "type": "boolean"
           },
@@ -28487,7 +28497,21 @@
             "type": "string"
           },
           "gateway": {
-            "type": "string"
+            "description": "One gateway, comma-separated addresses, or a list of IPv4 gateways. Omit for no gateway or to inherit.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "ipv4",
+                  "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+                }
+              }
+            ]
           },
           "netmask": {
             "type": "string"
@@ -28554,7 +28578,7 @@
             "type": "string"
           }
         },
-        "required": ["network", "gateway"]
+        "required": ["network"]
       }
     },
     {
@@ -28570,6 +28594,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "name": {
             "type": "string"
           },
@@ -34812,6 +34841,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "six_to_four_interface": {
             "type": "string",
             "minLength": 1
@@ -34823,11 +34857,14 @@
             "type": "boolean"
           },
           "prefix": {
+            "description": "Prefix to advertise. Omit to inherit or use the RouterOS default (::/64).",
             "type": "string",
-            "description": "Prefix to advertise, e.g. '2001:db8:1::/64'"
+            "minLength": 1
           },
           "interface": {
-            "type": "string"
+            "description": "Required unless inherited via copy_from.",
+            "type": "string",
+            "minLength": 1
           },
           "valid_lifetime": {
             "type": "string"
@@ -34842,11 +34879,9 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
-        },
-        "required": ["prefix"]
+        }
       }
     },
     {
@@ -34990,6 +35025,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "name": {
             "type": "string"
           },
@@ -35680,6 +35720,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "select_from_vrf": {
             "type": "string",
             "minLength": 1
@@ -35700,7 +35745,6 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
         },
@@ -36082,17 +36126,21 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates a named routing table (`/routing table add`) on RouterOS v7 — establishes a new RIB container for policy-based routing. `fib` defaults to `true`, which installs the table's routes into the forwarding plane; set `fib=false` to keep it RIB-only, used purely for lookups by routing rules/marks. After creation, assign IPv4 routes to this table via `add_route` (set its `routing-table` argument); for IPv6 routes use `add_ipv6_route`. For the policy rules that steer packets into a table use `list_routing_rules` / `update_routing_rule`. To modify an existing table use `update_routing_table`. Returns the new table's full detail record on success.",
+      "description": "Creates a named routing table (`/routing table add`) on RouterOS v7 — establishes a new RIB container for policy-based routing. `fib` defaults to `true` for new tables (copies inherit it), which installs the table's routes into the forwarding plane; set `fib=false` to keep it RIB-only, used purely for lookups by routing rules/marks. After creation, assign IPv4 routes to this table via `add_route` (set its `routing-table` argument); for IPv6 routes use `add_ipv6_route`. For the policy rules that steer packets into a table use `list_routing_rules` / `update_routing_rule`. To modify an existing table use `update_routing_table`. Returns the new table's full detail record on success.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "copy_from": {
+            "description": "Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
+          },
           "name": {
             "type": "string",
             "description": "Unique table name, referenced by routes and routing rules"
           },
           "fib": {
-            "default": true,
             "description": "Install routes into the FIB (forwarding plane)",
             "type": "boolean"
           },
@@ -36100,7 +36148,6 @@
             "type": "string"
           },
           "disabled": {
-            "default": false,
             "type": "boolean"
           }
         },

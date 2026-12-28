@@ -1,6 +1,7 @@
 /** IPv6 Neighbor Discovery / Router Advertisements — `/ipv6 nd` and `/ipv6 nd prefix`. */
 import { mtuBytes, unsetProperties } from "../core/schema";
 import { z } from "zod";
+import { addVerifiedRow, addSelectors } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -295,22 +296,35 @@ export const ipv6NdTools: ToolModule = [
       "    autonomous: allow hosts to auto-configure addresses from this prefix (SLAAC, the A flag).\n" +
       "    prefix format: e.g. '2001:db8:1::/64'.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       six_to_four_interface: z.string().trim().min(1).optional(),
       on_link: z.boolean().optional(),
       dhcp6_pd_preferred: z.boolean().optional(),
 
-      prefix: z.string().describe("Prefix to advertise, e.g. '2001:db8:1::/64'"),
-      interface: z.string().optional(),
+      prefix: z
+        .string()
+        .trim()
+        .min(1)
+        .optional()
+        .describe("Prefix to advertise. Omit to inherit or use the RouterOS default (::/64)."),
+      interface: z
+        .string()
+        .trim()
+        .min(1)
+        .optional()
+        .describe("Required unless inherited via copy_from."),
       valid_lifetime: z.string().optional(),
       preferred_lifetime: z.string().optional(),
       autonomous: z.boolean().optional(),
       comment: z.string().optional(),
-      disabled: z.boolean().default(false),
+      disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
+      if (!a.interface && !a.copy_from)
+        return "Error: Supply the advertising interface or a copy source.";
       ctx.info(`Adding IPv6 ND prefix: prefix=${a.prefix}`);
-      const cmd = new Cmd("/ipv6 nd prefix add")
-        .set("prefix", a.prefix)
+      const builder = new Cmd("/ipv6 nd prefix add")
+        .opt("prefix", a.prefix)
         .opt("interface", a.interface)
         .opt("valid-lifetime", a.valid_lifetime)
         .opt("preferred-lifetime", a.preferred_lifetime)
@@ -319,8 +333,9 @@ export const ipv6NdTools: ToolModule = [
         .bool("dhcp6-pd-preferred", a.dhcp6_pd_preferred)
         .bool("autonomous", a.autonomous)
         .opt("comment", a.comment)
-        .flag("disabled", a.disabled)
-        .build();
+        .bool("disabled", a.copy_from ? a.disabled : a.disabled || undefined);
+      if (a.copy_from || !a.prefix) return addVerifiedRow("/ipv6 nd prefix", builder, ctx, a);
+      const cmd = builder.build();
 
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to add IPv6 ND prefix: ${result}`;

@@ -7,6 +7,7 @@ import { rowOperation } from "./_row-operation";
 import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
 import { DANGEROUS, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import { z } from "zod";
+import { addVerifiedRow, addSelectors } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
 import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
@@ -213,10 +214,16 @@ export const dhcpTools: ToolModule = [
       "dns_servers, wins_servers, and ntp_servers accept arrays of IP address strings; dhcp_option accepts an array of DHCP option names. " +
       "Returns the created network entry's full detail.",
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       ntp_none: z.boolean().optional(),
 
       network: z.string(),
-      gateway: z.string(),
+      gateway: z
+        .union([z.string(), z.array(z.ipv4()).min(1)])
+        .optional()
+        .describe(
+          "One gateway, comma-separated addresses, or a list of IPv4 gateways. Omit for no gateway or to inherit.",
+        ),
       netmask: z.string().optional(),
       dns_servers: z.array(z.string()).optional(),
       domain: z.string().optional(),
@@ -247,9 +254,9 @@ export const dhcpTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info(`Creating DHCP network: network=${a.network}, gateway=${a.gateway}`);
 
-      const cmd = new Cmd("/ip dhcp-server network add")
+      const builder = new Cmd("/ip dhcp-server network add")
         .set("address", a.network)
-        .set("gateway", a.gateway)
+        .opt("gateway", Array.isArray(a.gateway) ? a.gateway.join(",") : a.gateway)
         .opt("netmask", a.netmask)
         .opt("dns-server", a.dns_servers?.length ? a.dns_servers.join(",") : undefined)
         .opt("domain", a.domain)
@@ -264,8 +271,9 @@ export const dhcpTools: ToolModule = [
         .opt("next-server", a.next_server)
         .opt("boot-file-name", a.boot_file_name)
         .opt("caps-manager", a.caps_manager?.length ? a.caps_manager.join(",") : undefined)
-        .opt("comment", a.comment)
-        .build();
+        .opt("comment", a.comment);
+      if (a.copy_from) return addVerifiedRow("/ip dhcp-server network", builder, ctx, a);
+      const cmd = builder.build();
 
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to create DHCP network: ${result}`;
@@ -290,6 +298,7 @@ export const dhcpTools: ToolModule = [
       'Notes:\n    ranges: hyphen-separated range e.g. "192.168.1.1-192.168.1.100"\n' +
       '        Multiple ranges comma-separated: "10.0.0.1-10.0.0.50,10.0.0.100-10.0.0.120"',
     inputSchema: {
+      copy_from: addSelectors.copy_from,
       name: z.string(),
       ranges: z.string().describe('IP range(s) e.g. "192.168.1.1-192.168.1.100"'),
       next_pool: z.string().optional(),
@@ -298,12 +307,13 @@ export const dhcpTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info(`Creating DHCP pool: name=${a.name}, ranges=${a.ranges}`);
 
-      const cmd = new Cmd("/ip pool add")
+      const builder = new Cmd("/ip pool add")
         .set("name", a.name)
         .set("ranges", a.ranges)
         .opt("next-pool", a.next_pool)
-        .opt("comment", a.comment)
-        .build();
+        .opt("comment", a.comment);
+      if (a.copy_from) return addVerifiedRow("/ip pool", builder, ctx, a);
+      const cmd = builder.build();
 
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to create DHCP pool: ${result}`;
