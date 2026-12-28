@@ -148,12 +148,13 @@ test("logging actions only bind an explicitly selected existing script and verif
     "where name=notify-log and target=script and script=reviewed",
   );
 });
-test("logging action edits require a paired script name and target and fail closed on mismatched readback", async () => {
+test("logging action changes to target=script require a paired script name and fail closed on mismatched readback", async () => {
   const name = "edit_routeros_item",
     menu = "/system/logging/action",
     input = { menu, id: "*B", confirm_target: `${menu} *B` };
   for (const properties of [
-    { script: "hook" },
+    { target: "memory", script: "hook" },
+    { target: "unknown" },
     { target: "script" },
     { target: "script", script: ":log info wrong" },
   ]) {
@@ -172,4 +173,15 @@ test("logging action edits require a paired script name and target and fail clos
   expect(command.mock.calls.at(-1)?.[0]).toContain(
     "where .id=*B and target=script and script=hook",
   );
+});
+
+test("edit script on an existing script action checks the target before touching the binding", async () => {
+  const menu = "/system/logging/action",
+    args = { menu, id: "*4", confirm_target: `${menu} *4`, properties: { script: "notify" } };
+  command.mockResolvedValueOnce("0");
+  expect(await run("edit_routeros_item", args)).toContain("current script target");
+  expect(command).toHaveBeenCalledOnce();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValue("1");
+  expect(await run("edit_routeros_item", args)).toContain("accepted");
+  expect(command.mock.calls[4]?.[0]).toBe("/system logging action set numbers=*4 script=notify");
 });

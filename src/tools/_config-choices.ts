@@ -1,6 +1,7 @@
 import {
   checkGateway,
   logProtocol,
+  logTarget,
   logFormat,
   syslogTime,
   syslogFacility,
@@ -530,6 +531,7 @@ export const configChoices: Readonly<Record<string, Readonly<Record<string, read
     },
     "/system/keymat-provider": { type: ["hkdf", "qkd"] },
     "/system/logging/action": {
+      target: logTarget.options,
       "remote-log-format": logFormat.options,
       "remote-protocol": logProtocol.options,
       "syslog-facility": syslogFacility.options,

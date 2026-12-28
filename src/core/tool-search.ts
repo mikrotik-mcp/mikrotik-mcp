@@ -531,7 +531,6 @@ const CLI_TOOLS = new Map<string, string>([
   ["ip firewall nat print", "list_nat_rules"],
   ["ip firewall raw print", "list_raw_rules"],
   ["ip dhcp-server network print", "list_dhcp_networks"],
-  ["tool netwatch set", "update_netwatch"],
   ["tool fetch", "fetch_from_router"],
   ["certificate export-certificate", "export_certificate"],
   ["user-manager profile-limitation print", "list_user_manager_profile_limitations"],
@@ -717,7 +716,6 @@ tableRoutes.set("routing rpki rpki-check", "query_rpki_prefix");
 tableRoutes.set("routing rpki rpki-query", "query_rpki_prefix");
 tableRoutes.set("ip hotspot user set", "update_hotspot_user");
 tableRoutes.set("ip ipsec identity set", "update_ipsec_identity");
-tableRoutes.set("ip dhcp-server alert set", "update_dhcp_alert");
 tableRoutes.set("container shell", "exec_container_command");
 tableRoutes.set("tool sniffer quick", "quick_sniffer");
 tableRoutes.set("ip ipsec active-peers kill-connections", "disconnect_all_ipsec_peers");

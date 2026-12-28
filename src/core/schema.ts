@@ -67,6 +67,7 @@ export const radiusProtocol = z.enum(["udp", "radsec"]);
 
 export const logCount = z.number().int().min(1).max(65535);
 export const logPort = z.number().int().min(0).max(65535);
+export const logTarget = z.enum(["memory", "disk", "echo", "remote", "email", "cmr", "script"]);
 export const logProtocol = z.enum(["udp", "tcp", "tls"]);
 export const logFormat = z.enum(["default", "syslog", "cef"]);
 export const syslogTime = z.enum(["bsd-syslog", "iso8601"]);

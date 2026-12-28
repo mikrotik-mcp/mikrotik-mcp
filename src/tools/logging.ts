@@ -6,6 +6,7 @@ import {
   logCount,
   logPort,
   logProtocol,
+  logTarget,
   logFormat,
   syslogTime,
   syslogFacility,
@@ -153,9 +154,7 @@ export const systemLoggingTools: ToolModule = [
       cef_event_delimiter: z.string().min(1).optional(),
 
       name: z.string().describe("Name for the new logging action"),
-      target: z
-        .enum(["memory", "disk", "echo", "remote", "email", "cmr", "script"])
-        .describe("Where log messages are written"),
+      target: logTarget.describe("Where log messages are written"),
       script: eventScriptName.optional(),
       confirm_scripts: confirmScripts,
       remote: z.string().optional().describe("Remote syslog server address (target=remote)"),

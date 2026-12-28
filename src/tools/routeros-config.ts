@@ -585,9 +585,19 @@ export const routerConfigTools: ToolModule = [
       const problem = await applyFields(ctx, menu, cmd, spec, changes, unset);
       if (problem) return problem;
       if (menu === "/system/logging/action") {
-        if ((changes.target === "script") !== (changes.script !== undefined))
+        if (
+          changes.target !== undefined &&
+          (changes.target === "script") !== (changes.script !== undefined)
+        )
           return "Error: Supply script together with target=script.";
         if (typeof changes.script === "string") {
+          if (changes.target === undefined) {
+            const check = new Cmd("/system logging action print count-only where")
+              .set(".id", id)
+              .raw("and target=script");
+            if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+              return "Error: A script-only edit requires a current script target.";
+          }
           const error = await eventScriptError(ctx, [changes.script], true);
           if (error) return error;
         }
@@ -1163,11 +1173,13 @@ export const routerConfigTools: ToolModule = [
               required: schema?.required,
               available: ctx.tools ? !!schema : undefined,
               input:
-                a.operation === "unset"
-                  ? "Supply the listed names in unset with the stable id and fixed_arguments. Review the change before confirming."
-                  : editor?.selector
-                    ? "Use selector_key for the current target and input_key for its replacement value. Include fixed_arguments from the selected field or the editor when present. Check the tool schema for required inputs and confirmations."
-                    : "Use the dedicated tool with the listed input_key. Check its schema for required inputs. Do not send menu or properties.",
+                a.menu === "/tool/netwatch"
+                  ? "Supply the current host and the stable id for duplicate hosts. Set a replacement using input_key, or pass field names in unset. Supply type for type-specific options. Review saved scripts before setting confirm_scripts=true."
+                  : a.operation === "unset"
+                    ? "Supply the listed names in unset with the stable id and fixed_arguments. Review the change before confirming."
+                    : editor?.selector
+                      ? "Use selector_key for the current target and input_key for its replacement value. Include fixed_arguments from the selected field or the editor when present. Check the tool schema for required inputs and confirmations."
+                      : "Use the dedicated tool with the listed input_key. Check its schema for required inputs. Do not send menu or properties.",
             }
           : a.operation === "edit"
             ? {

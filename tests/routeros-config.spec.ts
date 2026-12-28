@@ -145,7 +145,10 @@ test("dedicated tables expose only the approved unset keys and keep the original
     command.mockClear();
     const unset = list.split(" ");
     expect(unset.length).toBe(new Set(unset).size);
-    expect(cliToolForQuery(`${menu}/unset`), menu).toBe("edit_routeros_item");
+    const probe = menu === "/tool/netwatch";
+    expect(cliToolForQuery(`${menu}/unset`), menu).toBe(
+      probe ? "update_netwatch" : "edit_routeros_item",
+    );
     if (!Object.hasOwn(rowSetFields, menu))
       expect(cliToolForQuery(`${menu}/set`), menu).not.toBe("edit_routeros_item");
     expect(JSON.parse((await run("edit_routeros_item", { menu })) as string).unset).toEqual(unset);
@@ -153,7 +156,9 @@ test("dedicated tables expose only the approved unset keys and keep the original
       (await run("describe_routeros_fields", { menu, operation: "unset" })) as string,
     );
     expect(desc.path).toBe(`${menu}/unset`);
-    expect(desc.fields.map((f: { name: string }) => f.name)).toEqual(unset);
+    expect(desc.fields.map((f: { name: string }) => f.name)).toEqual(
+      probe ? [...unset, "up-script", "down-script", "test-script"] : unset,
+    );
     expect(desc.fields.every((f: { can_unset: boolean }) => f.can_unset)).toBe(true);
     expect(command).not.toHaveBeenCalled();
     const args = { menu, id: "*A", confirm_target: `${menu} *A` };
@@ -267,6 +272,10 @@ test("editor discovery only offers permitted properties and a confirmed noninter
   expect(command).not.toHaveBeenCalled();
 });
 test.each([
+  ["/tool/netwatch", "host", "host", "new_host", undefined],
+  ["/tool/netwatch", "test-script", "host", "test_script", undefined],
+  ["/ip/dhcp-server/alert", "on-alert", "id", "on_alert", undefined],
+  ["/ip/dhcp-server/alert", "valid-server", "id", "valid_server", undefined],
   ["/file", "name", "source", "destination", { action: "rename" }],
   ["/file", "contents", "source", "contents", { action: "write" }],
   ["/interface/ethernet/switch", "name", "switch_id", "name", undefined],

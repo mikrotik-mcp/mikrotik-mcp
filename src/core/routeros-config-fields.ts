@@ -1518,7 +1518,17 @@ export const rowEditFields: FieldMap = editable;
 // Only expose edit completions with a matching dedicated setter input.
 // Keep these names out of globalSetFields so the dedicated policy and validation always apply.
 type EditorSpec = FieldList & { selector?: string; fixed?: Readonly<Record<string, string>> };
+const netwatchUnset = `${dedicatedUnset["/tool/netwatch"]} up-script down-script test-script`;
 export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
+  "/tool/netwatch": {
+    values: `host name type comment ${netwatchUnset}`,
+    selector: "host",
+    unset: netwatchUnset,
+  },
+  "/ip/dhcp-server/alert": {
+    values: "alert-timeout comment interface on-alert valid-server",
+    selector: "id",
+  },
   "/file": { values: "name contents", selector: "source" },
   "/interface/ethernet/switch": {
     values: "cpu-flow-control name switch-all-ports",
@@ -1688,6 +1698,7 @@ export const dedicatedEditFields: Readonly<Record<string, EditorSpec>> = {
 };
 
 export function editorInputName(menu: string, name: string) {
+  if (menu === "/tool/netwatch" && name === "host") return "new_host";
   if (name === "name") {
     const selector = dedicatedEditFields[menu]?.selector;
     if (selector === "source") return "destination";
