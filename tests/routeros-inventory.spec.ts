@@ -289,3 +289,35 @@ test("distinguishes an interrupted CHR listing from malformed JSON without assum
     /^Error: RouterOS interrupted.*menu support/,
   );
 });
+
+test("container health is reduced on the router and checked again before returning rows and scalars", async () => {
+  const menu = "/container",
+    key = "healthcheck-status";
+  for (const [raw, expected] of [
+    ["good", "good"],
+    ["failed", "failed"],
+    ["good, output: private", "unknown"],
+  ]) {
+    command
+      .mockResolvedValueOnce(JSON.stringify({ total: 1, rows: [{ ".id": "*1", [key]: raw }] }))
+      .mockResolvedValueOnce(`value=${raw}\n`);
+    const result = JSON.parse(z.string().parse(await run({ menu, fields: [key] })));
+    expect(result.rows[0][key]).toBe(expected);
+    const detail = JSON.parse(z.string().parse(await run({ menu, id: "*1", value_name: key })));
+    expect(detail.values[key]).toBe(expected);
+    expect(command.mock.calls.at(-2)?.[0]).toContain(
+      ':set ($selected->"healthcheck-status") $brief',
+    );
+    expect(command.mock.calls.at(-1)?.[0]).toContain(':put ("value=" . $brief)');
+  }
+});
+test("raw health output cannot be filtered, grouped or ordered on the router", async () => {
+  const field = "healthcheck-status";
+  for (const input of [
+    { group_by: field, count_only: true },
+    { filters: [{ field, value: "private" }] },
+    { order_by: `-${field}`, order_scope: "table" },
+  ])
+    expect(await run({ menu: "/container", ...input })).toContain("healthy or unhealthy");
+  expect(command).not.toHaveBeenCalled();
+});

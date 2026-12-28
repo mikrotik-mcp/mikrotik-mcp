@@ -8,7 +8,7 @@
  * parser which names it knows before they write anything.
  */
 import { z } from "zod";
-import { archive, remoteImage } from "./_container-safety";
+import { archive, remoteImage, containerColumns } from "./_container-safety";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolContext } from "../core/context";
 import { READ, WRITE, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -135,7 +135,9 @@ function lifecycle(row?: Record<string, string>) {
   if (!row) return "unknown";
   if (row.status) return row.status;
   const stopped = row.flags === "S" || /^(yes|true)$/.test(row.stopped ?? row[".stopped"]);
-  const running = row.flags === "R" || /^(yes|true)$/.test(row.running ?? row[".running"]);
+  const running =
+    /^[RHU]$/.test(row.flags ?? "") ||
+    ["running", "healthy", "unhealthy"].some((k) => /^(yes|true)$/.test(row[k] ?? row[`.${k}`]));
   return stopped === running ? "unknown" : stopped ? "stopped" : "running";
 }
 export const containerStackTools: ToolModule = [
@@ -538,12 +540,12 @@ export const containerStackTools: ToolModule = [
     async handler(a, ctx) {
       if (a.file && a.remote_image) return "Error: Choose either file or remote_image.";
       const find = `[find name=${quoted(a.name)}]`;
-      const rows = parseRecords(
-        await executeMikrotikCommand(
-          `/container print detail where name=${quoted(a.name)}`,
-          read(ctx),
-        ),
-      ).rows;
+      const detail = new Cmd("/container print detail")
+        .set("proplist", containerColumns(ctx))
+        .raw("where")
+        .set("name", a.name)
+        .build();
+      const rows = parseRecords(await executeMikrotikCommand(detail, read(ctx))).rows;
       if (rows.length > 1) return "Not upgraded: ambiguous container name.";
       const row = rows[0];
       if (!row) return `No container named '${a.name}' is on this router.`;
@@ -605,12 +607,7 @@ export const containerStackTools: ToolModule = [
         // A container takes a moment to stop; a pull on a running one is refused.
         for (let attempt = 0; attempt < 15; attempt += 1) {
           const now = lifecycle(
-            parseRecords(
-              await executeMikrotikCommand(
-                `/container print detail where name=${quoted(a.name)}`,
-                read(ctx),
-              ),
-            ).rows[0],
+            parseRecords(await executeMikrotikCommand(detail, read(ctx))).rows[0],
           );
           if (now === "stopped") break;
           if (attempt === 14)
@@ -653,9 +650,9 @@ export const containerStackTools: ToolModule = [
     async handler(a, ctx) {
       const services = a.services as StackService[];
       const existing = new Set(
-        parseRecords(await executeMikrotikCommand("/container print detail", read(ctx))).rows.map(
-          (row) => row.name,
-        ),
+        parseRecords(
+          await executeMikrotikCommand("/container print detail proplist=name", read(ctx)),
+        ).rows.map((row) => row.name),
       );
       const veths = new Set(
         parseRecords(

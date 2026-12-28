@@ -3,7 +3,7 @@ import { accountSnapshot, uniqueAccounts } from "../core/proxy-account-counters"
 import { hasDisconnectHeartbeat } from "../core/proxy-disconnect-file";
 import { withDeviceSftp } from "../core/connector";
 import { createContext } from "../core/context";
-import { parseFlagLegend, parseRecords } from "../core/routeros-parse";
+import { containerStates, parseRecords } from "../core/routeros-parse";
 import { containerTools } from "../tools/container";
 import { getDevice } from "../core/runtime";
 import { assertDeviceAccess } from "../core/scoped-access";
@@ -45,12 +45,7 @@ export async function getSocks5UsageSnapshot(device: string) {
   if (typeof detail !== "string")
     throw new SocksAccessError(502, "Cannot verify SOCKS container state.");
   const row = parseRecords(detail).rows.find((r) => r.name === target.containerName);
-  const flags = parseFlagLegend(detail);
-  if (
-    !row ||
-    (row.status !== "running" &&
-      !Array.from(row.flags ?? "").some((f) => flags[f]?.toLowerCase() === "running"))
-  )
+  if (!row || !containerStates(row, detail).includes("running"))
     throw new SocksAccessError(409, "The SOCKS accounting container is not running.");
   const result = await withDeviceSftp(device, "read", async (sftp) => {
     guard();

@@ -20,7 +20,7 @@
     },
     "runtime_fields": {
       "default": false,
-      "description": "Read individual lifecycle, image, mount, resource and network properties, including defaults omitted from print detail. Unavailable properties are marked explicitly.",
+      "description": "Read lifecycle and health flags, probe timings, image, mounts, resources and network properties. dns lists explicit servers. default-dns lists the router defaults. Unavailable properties are marked explicitly.",
       "type": "boolean"
     }
   }

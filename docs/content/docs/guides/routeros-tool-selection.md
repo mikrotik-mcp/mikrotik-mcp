@@ -107,6 +107,14 @@ Use only values assigned to this unit by the operator. Supply `equipment-id`, `v
 
 The [Netinstall package](https://manual.mikrotik.com/docs/getting-started/installation-and-upgrade/netinstall/netinstall-package/) populates `/tool/netinstall/devices` from client BOOTP requests. Use `read_routeros_table` to check observed clients. On CHR 7.26rc4, console inspection listed `devices add copy-from`, but adding an empty record or copying a nonexistent ID failed. A standard iPXE boot did not populate this list. No copy of a real RouterBOOT client has been verified. For an offline server specify a package version and check the rule's `invalid` flag. An unavailable update channel can invalidate the rule.
 
+## Container health and DNS
+
+On RouterOS 7.26rc4 a running container with a healthcheck can show `H` (healthy) or `U` (unhealthy) in place of `R`. Use `list_containers` with `flag_filter` to match one exact flag. Use `get_container` with `runtime_fields=true` to inspect the flags together with the probe timings. Only a confirmed stopped state permits an image replacement.
+
+Use `read_routeros_table` on `/container` for `healthcheck-status`. It returns `good`, `failed`, an empty string or `unknown`. Probe commands and their output may contain secrets. Filter or group by `healthy` or `unhealthy` instead.
+
+The `dns` field holds the container override. Set it to an empty string to inherit the router's DNS servers. The `default-dns` field shows those servers even when an override exists. RouterOS accepted writes to `default-dns` and `healthcheck-status` in the lab but ignored both values.
+
 ## WireGuard profile transfers
 
 Use `transfer_local_vpn_profile` only with a trusted configuration. Review the addresses, endpoints and allowed networks before importing. An import can create an enabled interface immediately. Set `sensitive_file_approved` to true only after reviewing the operation.

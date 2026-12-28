@@ -26,7 +26,10 @@ import {
 const command = vi.hoisted(() => vi.fn<(text: string) => Promise<string>>());
 const version = vi.hoisted(() => ({ major: 7, minor: 26 }));
 vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: command }));
-vi.mock("../src/core/capability-cache", () => ({ getCapabilities: async () => ({ version }) }));
+vi.mock("../src/core/capability-cache", () => ({
+  getCapabilities: async () => ({ version }),
+  peekCapabilities: () => ({ version }),
+}));
 const ctx: ToolContext = { device: "fixture", info: vi.fn(), error: vi.fn() };
 const tools = new Map(moduleCatalog.flatMap((m) => m.tools).map((t) => [t.name, t]));
 async function run(name: string, input: Record<string, unknown>) {
@@ -7554,4 +7557,16 @@ test("Btrfs local transfers protect destinations and distinguish row creation fr
       ":put [/disk btrfs transfer get number=*B value-name=status]",
     );
   }
+});
+
+test.each([
+  [20, "mounts"],
+  [21, "mountlists,envlists"],
+  [25, "default-dns"],
+] as const)("container details on 7.%i select supported mount fields", async (minor, field) => {
+  version.minor = minor;
+  await run("list_containers", { detail: true });
+  expect(command).toHaveBeenCalledTimes(1);
+  expect(command.mock.calls[0][0]).toContain(`,${field}`);
+  expect(command.mock.calls[0][0]).not.toMatch(/healthcheck-(cmd|status)/);
 });

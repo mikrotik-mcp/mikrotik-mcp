@@ -1,8 +1,28 @@
 import { z } from "zod";
+import { peekCapabilities } from "../core/capability-cache";
 import type { ToolContext } from "../core/context";
 import { executeMikrotikCommand } from "../core/connector";
 import { Cmd, commandUnsupported, looksLikeError, parseItemId } from "../core/routeros";
 import { redactContainerText } from "../utils/container-redaction";
+
+// Raw detail and terse include unquoted multi-word commands and healthcheck output.
+export function containerColumns(ctx: ToolContext) {
+  const version = peekCapabilities(ctx.device)?.version;
+  if (version?.major === 7 && version.minor < 25) {
+    const base = "name,tag,interface,arch,root-dir,hostname,dns,logging,start-on-boot,comment";
+    return version.minor >= 21 ? `${base},mountlists,envlists` : `${base},mounts`;
+  }
+  return "name,tag,interface,arch,os,root-dir,layer-dir,file,image-id,remote-image,mountlists,envlists,hostname,domain-name,dns,default-dns,logging,start-on-boot,stop-on-unhealthy,check-certificate,privileged,stop-time,stop-signal,restart-policy,restart-interval,restart-max-count,restart-count,cpu-list,cpu-usage,memory-high,memory-max,memory-current,swap-max,swap-current,shm-size,container-size,data-size,healthcheck-interval,healthcheck-timeout,healthcheck-retries,healthcheck-start-period,healthcheck-start-interval,comment";
+}
+
+export async function containerRunning(id: string, ctx: ToolContext) {
+  const probe = new Cmd("{ :local c [/container get")
+    .raw(id)
+    .raw(
+      ']; :if ((($c->"status")="running") || (($c->"running")=true) || (($c->".running")=true) || (($c->"healthy")=true) || (($c->"unhealthy")=true)) do={:put 1} else={:put 0} }',
+    );
+  return (await containerRead(probe.build(), ctx)).trim() === "1";
+}
 
 export const CONTAINER_UNAVAILABLE =
   "Container command unavailable. Inspect the target's version, package, device-mode and supported fields before planning changes; no automatic install/reboot.";
@@ -68,7 +88,7 @@ export async function requireStopped(
   allowFailedExtraction = false,
 ): Promise<void> {
   const otherwise = allowFailedExtraction
-    ? new Cmd("/container print detail where").set(".id", id).build()
+    ? new Cmd("/container print detail proplist=name where").set(".id", id).build()
     : ':put "not-confirmed-stopped"';
   const reply = await containerRead(
     `:local c [/container get ${id}]; :if ((($c->"status")="stopped") || (($c->"stopped")=true) || (($c->".stopped")=true)) do={:put "confirmed-stopped"} else={${otherwise}}`,

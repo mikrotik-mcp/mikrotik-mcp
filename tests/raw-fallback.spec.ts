@@ -202,7 +202,16 @@ test("container fields use a unique id and avoid environment values", async () =
   expect(await run("get_container", { name: "web", runtime_fields: true })).toBe("running=true");
   const cmd = exec.mock.calls[1]![0];
   expect(cmd).toContain("/container get *A $k");
-  expect(cmd).not.toMatch(/"(env|cmd|config-json)"/);
+  expect(cmd).not.toMatch(/"(env|cmd|config-json|healthcheck-cmd|healthcheck-status)"/);
+  for (const key of [
+    "healthy",
+    "unhealthy",
+    "default-dns",
+    "dns",
+    "healthcheck-interval",
+    "healthcheck-retries",
+  ])
+    expect(cmd).toContain(`"${key}"`);
 });
 test("reference and key counts never infer zero from an error", async () => {
   exec

@@ -2,6 +2,11 @@
 export function redactContainerText(text: string): string {
   return (
     text
+      // Terse output can omit quotes around a command and its entire result.
+      .replace(
+        /(^|\s)((?:default-)?(?:healthcheck-cmd|healthcheck-status))=(?!")[^\r\n]*/g,
+        '$1$2="***"',
+      )
       .replace(
         /^(\s*(?:env(?:-current)?|password|(?:default-)?(?:cmd|entrypoint|shell|healthcheck-cmd|healthcheck-status)|config-json):)[ \t]*[^\r\n]*/gm,
         "$1 ***",

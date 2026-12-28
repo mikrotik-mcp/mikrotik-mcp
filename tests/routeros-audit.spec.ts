@@ -7,6 +7,7 @@ import type { ToolContext } from "../src/core/context";
 const command = vi.hoisted(() => vi.fn<(text: string) => Promise<string>>());
 vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: command }));
 vi.mock("../src/core/capability-cache", () => ({
+  peekCapabilities: () => ({ version: { major: 7, minor: 25, patch: 3 } }),
   getCapabilities: async () => ({ version: { major: 7, minor: 25, patch: 3 } }),
 }));
 const ctx: ToolContext = { device: "offline", info: vi.fn(), error: vi.fn() };

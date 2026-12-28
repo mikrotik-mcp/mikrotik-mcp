@@ -20,9 +20,19 @@
       "type": "string"
     },
     "flag_filter": {
-      "description": "Exact lifecycle flag on newer RouterOS versions",
+      "description": "Exact flag. On newer RouterOS healthy and unhealthy replace running while a healthcheck is active. dynamic requires 7.26.",
       "type": "string",
-      "enum": ["running", "stopped"]
+      "enum": [
+        "running",
+        "stopped",
+        "starting",
+        "stopping",
+        "healthy",
+        "unhealthy",
+        "starting-with-healthcheck",
+        "downloading/extracting",
+        "dynamic"
+      ]
     },
     "status_filter": {
       "description": "Legacy status regex; newer releases may expose flags instead",

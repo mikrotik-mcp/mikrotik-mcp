@@ -8567,7 +8567,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read public fields and .id values from a supported RouterOS table. For find use ids_only with optional exact filters. For get select one stable id and value_name. Use exact flag names including HTTPS, DHCP, AH, ESP and downloading/extracting. For private-key on certificate or IPsec RSA rows, HotSpot mac-cookie, OpenVPN tls-auth and tls-crypt, and active IPsec peer ppk, only boolean status is available by id and value_name. No key or cookie values are read. BGP rd and route targets use text by default to avoid time conversion. Use fields for print proplist, from for selected stable IDs, and print_mode=stats for traffic counters. Menus with dedicated summaries require explicit selectors. Includes User Manager payments, routing tables, DNS cache metadata, Dude inventory, bridge MST, VXLAN VTEPs, DNS adlists and forwarders, HotSpot, DHCP options, routing, Wi-Fi, container layers, switch host/VLAN tables, switch QoS ports and profiles, powerline, PTP, BFD key metadata, EVPN and optional packages. Use the exact slash-separated menu enum. Results are projections, not full configurations. Missing package or device support returns an error.",
+      "description": "Read public fields and .id values from a supported RouterOS table. For find use ids_only with optional exact filters. For get select one stable id and value_name. Container healthcheck-status returns good, failed, empty or unknown without command output. Use healthy or unhealthy for filters and groups. Use exact flag names including HTTPS, DHCP, AH, ESP and downloading/extracting. For private-key on certificate or IPsec RSA rows, HotSpot mac-cookie, OpenVPN tls-auth and tls-crypt, and active IPsec peer ppk, only boolean status is available by id and value_name. No key or cookie values are read. BGP rd and route targets use text by default to avoid time conversion. Use fields for print proplist, from for selected stable IDs, and print_mode=stats for traffic counters. Menus with dedicated summaries require explicit selectors. Includes User Manager payments, routing tables, DNS cache metadata, Dude inventory, bridge MST, VXLAN VTEPs, DNS adlists and forwarders, HotSpot, DHCP options, routing, Wi-Fi, container layers, switch host/VLAN tables, switch QoS ports and profiles, powerline, PTP, BFD key metadata, EVPN and optional packages. Use the exact slash-separated menu enum. Results are projections, not full configurations. Missing package or device support returns an error.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -76330,9 +76330,19 @@
             "type": "string"
           },
           "flag_filter": {
-            "description": "Exact lifecycle flag on newer RouterOS versions",
+            "description": "Exact flag. On newer RouterOS healthy and unhealthy replace running while a healthcheck is active. dynamic requires 7.26.",
             "type": "string",
-            "enum": ["running", "stopped"]
+            "enum": [
+              "running",
+              "stopped",
+              "starting",
+              "stopping",
+              "healthy",
+              "unhealthy",
+              "starting-with-healthcheck",
+              "downloading/extracting",
+              "dynamic"
+            ]
           },
           "status_filter": {
             "description": "Legacy status regex; newer releases may expose flags instead",
@@ -76399,7 +76409,7 @@
           },
           "runtime_fields": {
             "default": false,
-            "description": "Read individual lifecycle, image, mount, resource and network properties, including defaults omitted from print detail. Unavailable properties are marked explicitly.",
+            "description": "Read lifecycle and health flags, probe timings, image, mounts, resources and network properties. dns lists explicit servers. default-dns lists the router defaults. Unavailable properties are marked explicitly.",
             "type": "boolean"
           }
         }
@@ -76561,6 +76571,7 @@
             "type": "string"
           },
           "dns": {
+            "description": "Comma-separated DNS addresses. Set an empty string to inherit default-dns from /ip dns.",
             "type": "string"
           },
           "user": {
@@ -76843,6 +76854,7 @@
             "type": "string"
           },
           "dns": {
+            "description": "Comma-separated DNS addresses. Set an empty string to inherit default-dns from /ip dns.",
             "type": "string"
           },
           "user": {

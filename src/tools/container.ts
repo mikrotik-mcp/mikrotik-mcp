@@ -30,6 +30,8 @@ import {
   copyContainer,
   changeContainerSource,
   containerRead,
+  containerColumns,
+  containerRunning,
   containerReadBack,
   containerWrite,
   requireStopped,
@@ -168,7 +170,12 @@ const SETTINGS = {
   entrypoint: z.string().optional().describe("Entrypoint override; may contain secrets"),
   workdir: z.string().optional(),
   hostname: z.string().optional(),
-  dns: z.string().optional(),
+  dns: z
+    .string()
+    .optional()
+    .describe(
+      "Comma-separated DNS addresses. Set an empty string to inherit default-dns from /ip dns.",
+    ),
   user: z.string().optional(),
   stop_signal: containerSignal.optional(),
   devices: z
@@ -231,8 +238,12 @@ function settings(cmd: Cmd, a: Record<string, unknown>): string {
     .bool("start-on-boot", a.start_on_boot as boolean | undefined)
     .build();
 }
-const detailCommand = (id: string): string =>
-  new Cmd("/container print").raw("detail where").set(".id", id).build();
+const detailCommand = (id: string, ctx: ToolContext): string =>
+  new Cmd("/container print detail")
+    .set("proplist", containerColumns(ctx))
+    .raw("where")
+    .set(".id", id)
+    .build();
 const vethAddress = z.union([z.cidrv4(), z.cidrv6()]);
 
 const diagnostics = {
@@ -382,11 +393,7 @@ const deviceTools: ToolModule = [
       const id = await target({ id: a.id }, ctx);
       const cmd = new Cmd(`/container ${action}`).set("number", id);
       if (action === "kill") {
-        const state = new Cmd("/container print count-only where")
-          .set(".id", id)
-          .raw("and status=running");
-        if ((await containerRead(state.build(), ctx)).trim() !== "1")
-          return "Error: Require one running container.";
+        if (!(await containerRunning(id, ctx))) return "Error: Require one running container.";
         cmd.set("signal", a.signal ?? "15-SIGTERM");
       } else {
         await requireStopped(id, ctx);
@@ -420,9 +427,7 @@ const deviceTools: ToolModule = [
       if ((dependency || diagnostic === "tls_peer") !== (a.host !== undefined))
         return "Error: Specify one approved host only for tls_peer, dns or https.";
       const id = await target(a, ctx);
-      const running = `{ :local c [/container get ${id}]; :if ((($c->"status")="running") || (($c->"running")=true) || (($c->".running")=true)) do={:put 1} else={:put 0} }`;
-      if ((await containerRead(running, ctx)).trim() !== "1")
-        return "Error: Select one running container.";
+      if (!(await containerRunning(id, ctx))) return "Error: Select one running container.";
       const probe =
         diagnostic === "file_metadata"
           ? fileProbe(a.path!)
@@ -562,9 +567,21 @@ const deviceTools: ToolModule = [
         .describe("RouterOS name regex, escaped as a command value"),
       tag_filter: z.string().optional(),
       flag_filter: z
-        .enum(["running", "stopped"])
+        .enum([
+          "running",
+          "stopped",
+          "starting",
+          "stopping",
+          "healthy",
+          "unhealthy",
+          "starting-with-healthcheck",
+          "downloading/extracting",
+          "dynamic",
+        ])
         .optional()
-        .describe("Exact lifecycle flag on newer RouterOS versions"),
+        .describe(
+          "Exact flag. On newer RouterOS healthy and unhealthy replace running while a healthcheck is active. dynamic requires 7.26.",
+        ),
       status_filter: z
         .string()
         .optional()
@@ -585,6 +602,7 @@ const deviceTools: ToolModule = [
       if (a.terse) return tersePrint("/container", where, ctx);
       const cmd = new Cmd("/container print")
         .raw(a.detail ? "detail" : undefined)
+        .opt("proplist", a.detail ? containerColumns(ctx) : undefined)
         .raw(where.trim() || undefined);
       const result = await containerRead(cmd.build(), ctx);
       return result.trim()
@@ -621,7 +639,7 @@ const deviceTools: ToolModule = [
         .boolean()
         .default(false)
         .describe(
-          "Read individual lifecycle, image, mount, resource and network properties, including defaults omitted from print detail. Unavailable properties are marked explicitly.",
+          "Read lifecycle and health flags, probe timings, image, mounts, resources and network properties. dns lists explicit servers. default-dns lists the router defaults. Unavailable properties are marked explicitly.",
         ),
     },
     async handler(a, ctx) {
@@ -635,10 +653,21 @@ const deviceTools: ToolModule = [
           "envlists",
           "mountlists",
           "running",
+          "healthy",
+          "unhealthy",
+          "starting-with-healthcheck",
+          "starting",
+          "stopping",
           "stopped",
           "start-on-boot",
           "logging",
           "dns",
+          "default-dns",
+          "healthcheck-interval",
+          "healthcheck-retries",
+          "healthcheck-timeout",
+          "healthcheck-start-period",
+          "healthcheck-start-interval",
           "stop-time",
           "file",
           "root-dir",
@@ -659,7 +688,7 @@ const deviceTools: ToolModule = [
         );
         return redactContainerText(await containerRead(cmd.build(), ctx));
       }
-      return `CONTAINER ${id}:\n\n${redactContainerText(await containerRead(detailCommand(id), ctx))}`;
+      return `CONTAINER ${id}:\n\n${redactContainerText(await containerRead(detailCommand(id, ctx), ctx))}`;
     },
   }),
   defineTool({
@@ -706,7 +735,11 @@ const deviceTools: ToolModule = [
           return "Error: Container privilege setting unconfirmed. Verify state before retrying.";
       }
       const readback = await containerReadBack(
-        new Cmd("/container print detail where").set("name", a.name).build(),
+        new Cmd("/container print detail")
+          .set("proplist", containerColumns(ctx))
+          .raw("where")
+          .set("name", a.name)
+          .build(),
         ctx,
       );
       return `Container add accepted; extraction is asynchronous. Inspect the observed state before start; do not repeat add.\n\n${readback}`;
@@ -768,7 +801,7 @@ const deviceTools: ToolModule = [
             ? "Error: Container settings unverified. Inspect privilege and name before retrying."
             : "Error: Container rename unverified. Inspect the original ID before retrying.";
       }
-      return `Container update accepted. Observed read-back:\n\n${await containerReadBack(detailCommand(id), ctx)}`;
+      return `Container update accepted. Observed read-back:\n\n${await containerReadBack(detailCommand(id, ctx), ctx)}`;
     },
   }),
   ...(["start", "stop", "restart", "remove"] as const).map((operation) =>
@@ -800,7 +833,7 @@ const deviceTools: ToolModule = [
             ? `Container ${id} removal verified. Application-volume contents were not inspected.`
             : "Removal accepted but absence is UNVERIFIED/pending; inspect before retrying.";
         }
-        return `Container ${operation} accepted; lifecycle may still be pending.\n\n${await containerReadBack(detailCommand(id), ctx)}`;
+        return `Container ${operation} accepted; lifecycle may still be pending.\n\n${await containerReadBack(detailCommand(id, ctx), ctx)}`;
       },
     }),
   ),

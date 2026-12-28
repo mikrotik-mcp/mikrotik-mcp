@@ -258,6 +258,21 @@ export function parseFlagLegend(text: string): Record<string, string> {
   return out;
 }
 
+// A running container with a healthcheck reports H or U in place of R.
+export function containerStates(row: Record<string, string>, text: string) {
+  const legend = parseFlagLegend(text);
+  const states = row.status
+    ? [row.status.toLowerCase()]
+    : Array.from(row.flags ?? "", (flag) => legend[flag]?.toLowerCase()).filter(Boolean);
+  if (
+    !states.includes("stopped") &&
+    !states.includes("running") &&
+    (states.includes("healthy") || states.includes("unhealthy"))
+  )
+    states.unshift("running");
+  return states;
+}
+
 /** Skip whole candidate names, including bare words with no assignment. */
 function nextField(chunk: string, from: number): { key: string; valueAt: number } | undefined {
   const words = /\.?[A-Za-z][\w.-]*=?/g;

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { createContext } from "../core/context";
-import { parseFlagLegend, parseRecords } from "../core/routeros-parse";
+import { containerStates, parseRecords } from "../core/routeros-parse";
 import { assertDeviceAccess } from "../core/scoped-access";
 import { containerTools } from "../tools/container";
 import { firewallMangleTools } from "../tools/firewall-mangle";
@@ -57,15 +57,7 @@ export async function readProxyContainer(device: string, name: string) {
   const raw = await invoke(device, "get_container", { name });
   const row = parseRecords(raw).rows.find((r) => r.name === name);
   if (!row) throw new Error("The configured proxy container could not be identified.");
-  const legend = parseFlagLegend(raw);
-  const state =
-    row.status?.toLowerCase() ||
-    (row.flags ?? "")
-      .split("")
-      .map((f) => legend[f]?.toLowerCase())
-      .filter(Boolean)
-      .join(", ") ||
-    "unknown";
+  const state = containerStates(row, raw).join(", ") || "unknown";
   return {
     name: row.name,
     state,

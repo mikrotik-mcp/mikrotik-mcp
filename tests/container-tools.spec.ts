@@ -93,7 +93,7 @@ describe("container target and lifecycle safety", () => {
     const result = run("remove_container", { id: "*A" });
     if (allowed) await expect(result).resolves.toContain("removal verified");
     else await expect(result).rejects.toThrow("fully stopped");
-    expect(calls()[1]).toContain("/container print detail where .id=*A");
+    expect(calls()[1]).toContain("/container print detail proplist=name where .id=*A");
   });
   test("failed read-back does not report a confirmed removal", async () => {
     exec
@@ -813,6 +813,8 @@ test("listener probe is fixed and requires positive running evidence", async () 
   exec.mockResolvedValueOnce("1\n*A").mockResolvedValueOnce("1").mockResolvedValueOnce("LISTEN");
   await run("exec_container_command", { id: "*A", diagnostic: "listeners", confirm: true });
   expect(calls()[1]).toContain('->"running"');
+  expect(calls()[1]).toContain('->"healthy"');
+  expect(calls()[1]).toContain('->"unhealthy"');
   expect(calls()[2]).toContain('cmd="netstat -lnt"');
 });
 const peer = { id: "*A", diagnostic: "tls_peer", host: "resolver.example", confirm: true };
@@ -1016,4 +1018,24 @@ test("rejects unverified digests and unrelated parameters", async () => {
   expect(await run("exec_container_command", { ...fileCheck, path: undefined })).toContain(
     "Error:",
   );
+});
+
+test("container reads request public columns and omit healthcheck stdout", async () => {
+  const reply =
+    "0 U name=app healthcheck-cmd=echo test-private\r\n healthcheck-status=failed with exit code 1, output: test-private";
+  expect(redactContainerText(reply)).not.toContain("test-private");
+  exec.mockResolvedValueOnce("1\n*A").mockResolvedValue(reply);
+  expect(await run("get_container", { id: "*A" })).not.toContain("test-private");
+  expect(await run("list_containers", { detail: true, flag_filter: "unhealthy" })).not.toContain(
+    "test-private",
+  );
+  expect(await run("list_containers", { terse: true, flag_filter: "healthy" })).not.toContain(
+    "test-private",
+  );
+  for (const cmd of calls().slice(1)) {
+    expect(cmd).toMatch(/proplist=[^\s]*default-dns/);
+    expect(cmd).not.toMatch(/healthcheck-(cmd|status)|env-current|config-json/);
+  }
+  expect(calls()[2]).toContain("where unhealthy=yes");
+  expect(calls()[3]).toContain("where healthy=yes");
 });

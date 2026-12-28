@@ -568,3 +568,10 @@ test("managed Portal Atlas starts require an official platform config digest", (
   expect(isManagedWhatsAppImage(`${repository}:latest`, indexDigest)).toBe(false);
   expect(isManagedWhatsAppImage(`${repository}:1.2.0`, legacyDigest)).toBe(false);
 });
+
+test("preserves health separately from process state", async () => {
+  run.mockImplementation((c: string) =>
+    router(c).replace("R - RUNNING\n0 R", "U - UNHEALTHY\n0 U"),
+  );
+  expect((await (await request()).json()).container.state).toBe("running, unhealthy");
+});

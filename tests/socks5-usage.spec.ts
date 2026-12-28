@@ -137,3 +137,8 @@ test("an installed minute-heartbeat gate rejects frozen usage even if its own co
   directory.mockResolvedValueOnce([file, marker((now - 120000) / 1000)]);
   expect(await getSocks5UsageSnapshot("home")).toMatchObject({ historyMaxAgeMs: 90_000 });
 });
+
+test("a healthchecked accounting container can publish a snapshot", async () => {
+  details.mockResolvedValue('CONTAINER *1:\n\nFlags: H - HEALTHY\n0 H name="gate"');
+  expect((await getSocks5UsageSnapshot("home")).epoch).toBe(current.epoch);
+});

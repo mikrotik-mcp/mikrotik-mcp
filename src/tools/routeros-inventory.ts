@@ -131,6 +131,14 @@ function bgpTextField(menu: string, field: string) {
   );
 }
 
+// healthcheck-status includes arbitrary stdout after the result. Only emit known states.
+function healthSummary(expression: string) {
+  return `:local hc [:tostr ${expression}]; :local brief "unknown"; :if ([:len $hc]=0) do={ :set brief "" }; :if ($hc~"^good(,|\\$)") do={ :set brief "good" }; :if ($hc~"^failed( |,|\\$)") do={ :set brief "failed" }`;
+}
+function healthState(value: unknown) {
+  return value === "good" || value === "failed" || value === "" ? value : "unknown";
+}
+
 async function readValue(a: ValueInput, available: string[], ctx: ToolContext, column?: string) {
   const path = `/${a.menu.slice(1).replaceAll("/", " ")}`;
   const find = a.id ? new Cmd(`${path} find where`).set(".id", a.id) : undefined;
@@ -165,7 +173,10 @@ async function readValue(a: ValueInput, available: string[], ctx: ToolContext, c
     .raw(asString ? "as-string" : undefined)
     .raw(a.as_string_value ? "as-string-value" : undefined);
   // CHR returns an empty value for both missing rows and unset properties.
-  const read = `:put ("value=" . [:tostr [${get.build()}]])`;
+  const health = a.menu === "/container" && a.value_name === "healthcheck-status";
+  const read = health
+    ? `${healthSummary(`[${get.build()}]`)}; :put ("value=" . $brief)`
+    : `:put ("value=" . [:tostr [${get.build()}]])`;
   const query = exists ? `:if ([:len [${exists}]] = 1) do={ ${read} }` : read;
   const raw = await executeMikrotikCommand(query, ctx, { maxMs: 10000 }).catch(() => "");
   if (!raw.startsWith("value=")) {
@@ -173,10 +184,11 @@ async function readValue(a: ValueInput, available: string[], ctx: ToolContext, c
       return "Error: Check the Ethernet ID and switch hardware. CHR does not expose this field.";
     return "Error: Value unavailable. Check the row, field and menu support.";
   }
+  const value = raw.slice(6).replace(/\r?\n$/, "");
   return JSON.stringify({
     menu: a.menu,
     id: a.id,
-    values: { [a.value_name]: raw.slice(6).replace(/\r?\n$/, "") },
+    values: { [a.value_name]: health ? healthState(value) : value },
   });
 }
 
@@ -368,7 +380,7 @@ export const inventoryTools: ToolModule = [
     title: "Read a RouterOS Inventory Table",
     annotations: READ,
     description:
-      "Read public fields and .id values from a supported RouterOS table. For find use ids_only with optional exact filters. For get select one stable id and value_name. Use exact flag names including HTTPS, DHCP, AH, ESP and downloading/extracting. For private-key on certificate or IPsec RSA rows, HotSpot mac-cookie, OpenVPN tls-auth and tls-crypt, and active IPsec peer ppk, only boolean status is available by id and value_name. No key or cookie values are read. BGP rd and route targets use text by default to avoid time conversion. Use fields for print proplist, from for selected stable IDs, and print_mode=stats for traffic counters. Menus with dedicated summaries require explicit selectors. Includes User Manager payments, routing tables, DNS cache metadata, Dude inventory, bridge MST, VXLAN VTEPs, DNS adlists and forwarders, HotSpot, DHCP options, routing, Wi-Fi, container layers, switch host/VLAN tables, switch QoS ports and profiles, powerline, PTP, BFD key metadata, EVPN and optional packages. Use the exact slash-separated menu enum. Results are projections, not full configurations. Missing package or device support returns an error.",
+      "Read public fields and .id values from a supported RouterOS table. For find use ids_only with optional exact filters. For get select one stable id and value_name. Container healthcheck-status returns good, failed, empty or unknown without command output. Use healthy or unhealthy for filters and groups. Use exact flag names including HTTPS, DHCP, AH, ESP and downloading/extracting. For private-key on certificate or IPsec RSA rows, HotSpot mac-cookie, OpenVPN tls-auth and tls-crypt, and active IPsec peer ppk, only boolean status is available by id and value_name. No key or cookie values are read. BGP rd and route targets use text by default to avoid time conversion. Use fields for print proplist, from for selected stable IDs, and print_mode=stats for traffic counters. Menus with dedicated summaries require explicit selectors. Includes User Manager payments, routing tables, DNS cache metadata, Dude inventory, bridge MST, VXLAN VTEPs, DNS adlists and forwarders, HotSpot, DHCP options, routing, Wi-Fi, container layers, switch host/VLAN tables, switch QoS ports and profiles, powerline, PTP, BFD key metadata, EVPN and optional packages. Use the exact slash-separated menu enum. Results are projections, not full configurations. Missing package or device support returns an error.",
     inputSchema: inventoryInput,
     async handler(input, ctx) {
       const a = z.object(inventoryInput).parse(input);
@@ -396,6 +408,13 @@ export const inventoryTools: ToolModule = [
           a.group_by)
       )
         return "Error: Choose a print mode supported by this menu and omit get, config, count and ID-only options.";
+      if (
+        a.menu === "/container" &&
+        (a.group_by === "healthcheck-status" ||
+          a.filters?.some((f) => f.field === "healthcheck-status") ||
+          (a.order_scope === "table" && a.order_by?.includes("healthcheck-status")))
+      )
+        return "Error: Use healthy or unhealthy flags to filter, group or sort containers on the router.";
       const selectors = printSelectors[a.menu];
       if (
         (a.entry_type &&
@@ -627,7 +646,11 @@ export const inventoryTools: ToolModule = [
           return `:if ([:typeof ${cell}]!="nil" && [:typeof ${cell}]!="nothing") do={ :set ${cell} ${value} }; `;
         })
         .join("");
-      const project = `:foreach idx,item in=$rows do={ ${projectFields(keys, "item")}; ${bgpFields}:set ($rows->$idx) $selected }`;
+      const health =
+        a.menu === "/container" && columns.includes("healthcheck-status")
+          ? `${healthSummary('($item->"healthcheck-status")')}; :set ($selected->"healthcheck-status") $brief; `
+          : "";
+      const project = `:foreach idx,item in=$rows do={ ${projectFields(keys, "item")}; ${bgpFields}${health}:set ($rows->$idx) $selected }`;
       const command = new Cmd(
         `:do { ${pageSelection}; :local rows [:toarray ""]; ${fallback ? ":local reduced false; " : ""}:if ([:len $page]>0) do={ ${fetch}; ${project} }; :put [:serialize to=json options=json.no-string-conversion value={"rows"=$rows;"total"=[:len $ids]${fallback ? ';"reduced"=$reduced' : ""}}] }`,
       ).build();
@@ -667,7 +690,9 @@ export const inventoryTools: ToolModule = [
         const rows = result.rows.map((row) => {
           const item: Record<string, unknown> = {};
           for (const [key, source] of projection)
-            if (Object.hasOwn(row, source)) item[key] = row[source];
+            if (Object.hasOwn(row, source))
+              item[key] =
+                health && key === "healthcheck-status" ? healthState(row[source]) : row[source];
           return item;
         });
         if (

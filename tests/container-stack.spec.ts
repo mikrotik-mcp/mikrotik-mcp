@@ -339,3 +339,15 @@ test("in-use or unreadable migration resources fail closed", async () => {
   expect(await run("cleanup_migration_resource", args)).toContain("unconfirmed");
   for (const [q] of command.mock.calls) expect(q).not.toContain(" remove ");
 });
+
+test.each(["H", "U"])("flag %s still requires stopping before an image upgrade", async (flag) => {
+  command.mockImplementation(
+    router({ containers: `0 ${flag} name=app tag=app:1 mountlists=data` }),
+  );
+  expect(await run("upgrade_container_image", { name: "app", apply: true })).toContain(
+    "must be stopped",
+  );
+  expect(command.mock.calls.some(([cmd]) => String(cmd).startsWith("/container repull "))).toBe(
+    false,
+  );
+});
