@@ -559,7 +559,9 @@ update_script update_wireguard_peer
     .split(/\s+/),
 )("%s stops after the existence check when the target is missing", async (name) => {
   command.mockResolvedValue(
-    name === "remove_netwatch" || name === "remove_special_login" ? "" : "0",
+    ["remove_netwatch", "remove_special_login", "remove_script_environment"].includes(name)
+      ? ""
+      : "0",
   );
   expect(await reply(name)).toMatch(/not found|does not exist|not exist|no such/i);
   expect(command).toHaveBeenCalledOnce();
@@ -574,7 +576,9 @@ update_script update_wireguard_peer
             ? "netwatch find where host="
             : name === "remove_special_login"
               ? "special-login find where user="
-              : "count-only",
+              : name === "remove_script_environment"
+                ? "script environment find where name="
+                : "count-only",
   );
 });
 

@@ -543,7 +543,7 @@ describe("Corner-cases: specialized logic, quoting, unset, renames, and short-ci
     expect(command).toHaveBeenCalledTimes(1);
 
     command.mockReset();
-    command.mockResolvedValueOnce("0");
+    command.mockResolvedValueOnce("");
     expect(
       await getTool(schedulerTools, "remove_script_environment").handler(
         { name: "missing_var" } as never,

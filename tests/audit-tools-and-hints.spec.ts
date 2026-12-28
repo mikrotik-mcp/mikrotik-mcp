@@ -206,12 +206,24 @@ test("list_script_environment and remove_script_environment", async () => {
     ctx,
   );
 
-  command.mockResolvedValueOnce("1").mockResolvedValueOnce("");
+  for (const found of ["*A;*B", "*C", "failure"]) {
+    command.mockResolvedValueOnce(found);
+    expect(await rmEnv.handler({ name: "aliLock", id: "*A" } as never, ctx)).toMatch(/^Error:/);
+  }
+  expect(command.mock.calls.some(([cmd]) => cmd.includes(" remove "))).toBe(false);
+  command.mockResolvedValueOnce("*A").mockResolvedValueOnce("").mockResolvedValueOnce("0");
   expect(await rmEnv.handler({ name: "aliLock" } as never, ctx)).toContain("removed successfully");
   expect(command).toHaveBeenCalledWith(
-    '/system script environment remove [find name="aliLock"]',
+    ":put [/system script environment find where name=aliLock]",
     ctx,
   );
+  expect(command).toHaveBeenCalledWith("/system script environment remove numbers=*A", ctx);
+  expect(command).toHaveBeenCalledWith(
+    "/system script environment print count-only where .id=*A",
+    ctx,
+  );
+  command.mockResolvedValueOnce("*A").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(await rmEnv.handler({ name: "aliLock", id: "*a" } as never, ctx)).toContain("unconfirmed");
 });
 
 test("list_address_lists detail/comment_filter and list_nat_rules show_ids/comment_filter", async () => {

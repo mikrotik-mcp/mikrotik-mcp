@@ -1,6 +1,7 @@
 /** Scheduler & scripts — `/system scheduler` and `/system script`. */
 import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
 import { redactSecrets } from "../utils/redact-secrets";
+import { rowId } from "./_row-operation";
 import { readScriptField } from "./_script-source";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
@@ -632,10 +633,11 @@ export const schedulerTools: ToolModule = [
     description:
       "Lists live RouterOS global script variables (`/system script environment print detail`) — " +
       "inspect runtime state, locks, counters, or cached alert text stored in `:global` variables " +
-      "by scripts and schedulers. Use format=environment for /environment print with native values. name_filter is only available in detail mode. If the output may contain credentials, only variable names are shown.",
+      "by scripts and schedulers. Use format=environment for /environment print with native values. Use show_ids in detail mode for stable IDs. name_filter is only available in detail mode. If the output may contain credentials, only variable names are shown.",
     inputSchema: {
       name_filter: z.string().optional().describe("Partial variable name match"),
       format: z.enum(["detail", "environment"]).optional(),
+      show_ids: z.boolean().optional().describe("Show stable IDs in detail mode."),
     },
     async handler(a, ctx) {
       ctx.info("Listing script environment variables");
@@ -643,10 +645,16 @@ export const schedulerTools: ToolModule = [
       if (compact && a.name_filter !== undefined)
         return "Error: name_filter requires format=detail.";
       const where = a.name_filter ? whereClause([`name~${quoted(a.name_filter)}`]) : "";
+      if (compact && a.show_ids) return "Error: show_ids requires format=detail.";
+      const legacy = a.show_ids && (await isRouterOS6(ctx));
+      const ids = a.show_ids ? " show-ids" : "";
       const cmd = new Cmd(
-        compact ? "/environment print" : `/system script environment print detail${where}`,
+        compact ? "/environment print" : `/system script environment print detail${ids}${where}`,
+      ).build();
+      const result = await executeMikrotikCommand(
+        legacy ? legacyPrint(cmd, ".id,name,value") : cmd,
+        ctx,
       );
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return "Error: Script environment unavailable.";
       if (isEmpty(result)) return "No script environment variables found.";
       // Native strings can contain literal newlines, so line-based masking is unsafe here.
@@ -656,7 +664,9 @@ export const schedulerTools: ToolModule = [
         )
       ) {
         const names = await executeMikrotikCommand(
-          new Cmd(`/system script environment print terse proplist=name${where}`).build(),
+          legacy
+            ? legacyPrint(cmd, ".id,name")
+            : new Cmd(`/system script environment print terse${ids} proplist=name${where}`).build(),
           ctx,
         );
         if (looksLikeError(names) || isEmpty(names) || /\bvalue=/.test(names))
@@ -672,25 +682,27 @@ export const schedulerTools: ToolModule = [
     title: "Remove Global Script Environment Variable",
     annotations: DESTRUCTIVE,
     description:
-      "Removes a live RouterOS `:global` script variable (`/system script environment remove [find name=...]`) — " +
-      "useful for clearing stale script locks or cached state without rebooting the router. " +
-      "Inspect existing variables first with list_script_environment.",
+      "Remove one live RouterOS global variable by exact name. Use list_script_environment with show_ids to check the current stable ID. A script may recreate the variable after removal.",
     inputSchema: {
-      name: z.string().describe("Exact global variable name to remove"),
+      name: z.string().min(1).describe("Exact global variable name to remove"),
+      id: rowId
+        .optional()
+        .describe("Only remove the named variable if it still has this stable ID."),
     },
     async handler(a, ctx) {
-      ctx.info(`Removing script environment variable: name=${a.name}`);
-      const count = await executeMikrotikCommand(
-        `/system script environment print count-only where name=${quoted(a.name)}`,
-        ctx,
-      );
-      if (count.trim() === "0") return `Script environment variable '${a.name}' not found.`;
-      const result = await executeMikrotikCommand(
-        `/system script environment remove [find name=${quoted(a.name)}]`,
-        ctx,
-      );
-      if (looksLikeError(result)) return `Failed to remove script environment variable: ${result}`;
-      return `Script environment variable '${a.name}' removed successfully.`;
+      const path = "/system script environment";
+      const find = new Cmd(`${path} find where`).set("name", a.name);
+      const id = (await executeMikrotikCommand(`:put [${find.build()}]`, ctx)).trim();
+      if (!id) return "Script environment variable not found.";
+      if (!rowId.safeParse(id).success || (a.id && a.id.toUpperCase() !== id.toUpperCase()))
+        return "Error: Expected a single matching variable. Refresh list_script_environment.";
+      const remove = new Cmd(`${path} remove`).set("numbers", id);
+      const result = await executeMikrotikCommand(remove.build(), ctx);
+      if (looksLikeError(result)) return "Error: RouterOS rejected variable removal.";
+      const check = new Cmd(`${path} print count-only where`).set(".id", id);
+      if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "0")
+        return "Error: Variable removal unconfirmed. Refresh list_script_environment before retrying.";
+      return `Script environment variable ${id} removed successfully.`;
     },
   }),
   defineTool({

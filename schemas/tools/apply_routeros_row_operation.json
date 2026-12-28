@@ -41,7 +41,8 @@
             },
             "value": {
               "type": "string",
-              "pattern": "^[A-Za-z0-9_.-]{1,128}$"
+              "pattern": "^[A-Za-z0-9_.:/ -]{1,128}$",
+              "description": "Non-secret scalar. RouterOS infers the type even for quoted text. Use canonical values such as true, 5 or 00:05:00. The saved representation is checked after writing."
             }
           },
           "required": ["action", "name", "value"],

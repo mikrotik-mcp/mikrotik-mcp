@@ -317,11 +317,34 @@ test.each([
     command.mockResolvedValueOnce("0").mockResolvedValueOnce("1");
     if (request.action === "binding") command.mockResolvedValueOnce("0");
     command.mockResolvedValueOnce("");
+    if (request.action === "variable") command.mockResolvedValueOnce("true");
     expect(await run("apply_routeros_row_operation", input)).toMatch(/^Error/);
     expect(await run("apply_routeros_row_operation", input)).toContain("accepted");
-    expect(command.mock.calls.at(-1)?.[0]).toBe(expected);
+    expect(command.mock.calls.at(request.action === "variable" ? -2 : -1)?.[0]).toBe(expected);
+    if (request.action === "variable")
+      expect(command.mock.calls.at(-1)?.[0]).toContain('get number=*A value-name=value]="true"');
   },
 );
+
+test("variable writes recheck ID and name without returning the stored value", async () => {
+  const edit = (name: string, value: string) =>
+    run("apply_routeros_row_operation", {
+      id: "*B",
+      request: { action: "variable", name, value },
+      confirm_target: `variable *B ${name} ${value}`,
+    });
+  for (const name of ["pwd", "pin", "authCookie", "authorization"])
+    expect(await edit(name, "no")).toContain("Sensitive");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("false");
+  expect(await edit("counter", "005")).toContain("converted");
+  expect(command.mock.calls.at(-1)?.[0]).toContain(
+    "[:len [/system script environment find where .id=*B and name=counter]]",
+  );
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("true");
+  expect(await edit("label", "morning shift")).toContain("verified");
+  expect(command.mock.calls.at(-2)?.[0]).toContain('value="morning shift"');
+});
 
 test.each(["uptime", "processor-load"])(
   "SNMP %s fixes privacy, OID and retry scope",

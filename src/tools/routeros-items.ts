@@ -519,7 +519,12 @@ const boundOperationInput = {
     z.strictObject({
       action: z.literal("variable"),
       name: z.string().regex(/^[A-Za-z0-9_]{1,64}$/),
-      value: z.string().regex(/^[A-Za-z0-9_.-]{1,128}$/),
+      value: z
+        .string()
+        .regex(/^[A-Za-z0-9_.:/ -]{1,128}$/)
+        .describe(
+          "Non-secret scalar. RouterOS infers the type even for quoted text. Use canonical values such as true, 5 or 00:05:00. The saved representation is checked after writing.",
+        ),
     }),
     z.strictObject({
       action: z.literal("binding"),
@@ -1592,7 +1597,11 @@ export const itemTools: ToolModule = [
           cmd = new Cmd(`${path} authorize`).set("numbers", id).bool("allow", r.allow);
           break;
         case "variable":
-          if (/pass|key|token|secret|cred/i.test(r.name))
+          if (
+            /pass|key|token|secret|cred|cookie|authorization|(?:^|_)(?:pin|pwd)(?:_|$)/i.test(
+              r.name,
+            )
+          )
             return "Error: Sensitive variables are excluded.";
           path = "/system script environment";
           field = "name";
@@ -1613,11 +1622,15 @@ export const itemTools: ToolModule = [
       }
       if (confirm_target !== [r.action, id, target, value].join(" "))
         return "Error: Confirm the exact row and change.";
-      const check = new Cmd(`${path} print count-only where`)
+      const mode = r.action === "variable" ? "find" : "print count-only";
+      const check = new Cmd(`${path} ${mode} where`)
         .set(".id", id)
         .raw("and")
-        .set(field, target);
-      if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+        .set(field, target)
+        .build();
+      // Nested print count-only emits a second line before the verification result.
+      const count = mode === "find" ? `:put [:len [${check}]]` : check;
+      if ((await executeMikrotikCommand(count, ctx)).trim() !== "1")
         return "Error: Row ID and identity did not match.";
       if (r.action === "binding") {
         const existing = new Cmd("/ip hotspot ip-binding print count-only where").set(
@@ -1629,6 +1642,15 @@ export const itemTools: ToolModule = [
       }
       const raw = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(raw)) return "Error: Row operation rejected.";
+      if (r.action === "variable") {
+        const get = new Cmd(`${path} get`).set("number", id).set("value-name", "value");
+        const expected = value === "yes" ? "true" : value === "no" ? "false" : value;
+        const verify = `:if ([:len [${check}]]=1) do={ :put ([${get.build()}]=${quoted(expected)}) }`;
+        const result = await executeMikrotikCommand(verify, ctx).catch(() => "");
+        return result.trim() === "true"
+          ? "Request accepted. Variable identity and saved representation verified."
+          : "Error: Variable write unconfirmed. RouterOS may have converted the value. Inspect it before retrying.";
+      }
       return "Request accepted. Verify the affected service before proceeding.";
     },
   }),

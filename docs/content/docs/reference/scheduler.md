@@ -209,22 +209,24 @@ Executes a named script from the system script repository immediately (`/system 
 
 **List Global Script Environment Variables** · Risk: **read**
 
-Lists live RouterOS global script variables (`/system script environment print detail`) — inspect runtime state, locks, counters, or cached alert text stored in `:global` variables by scripts and schedulers. Use format=environment for /environment print with native values. name_filter is only available in detail mode. If the output may contain credentials, only variable names are shown.
+Lists live RouterOS global script variables (`/system script environment print detail`) — inspect runtime state, locks, counters, or cached alert text stored in `:global` variables by scripts and schedulers. Use format=environment for /environment print with native values. Use show_ids in detail mode for stable IDs. name_filter is only available in detail mode. If the output may contain credentials, only variable names are shown.
 
-| Parameter     | Required | Definition                                          |
-| ------------- | -------- | --------------------------------------------------- |
-| `name_filter` | No       | Partial variable name match `{"type":"string"}`     |
-| `format`      | No       | `{"type":"string","enum":["detail","environment"]}` |
+| Parameter     | Required | Definition                                           |
+| ------------- | -------- | ---------------------------------------------------- |
+| `name_filter` | No       | Partial variable name match `{"type":"string"}`      |
+| `format`      | No       | `{"type":"string","enum":["detail","environment"]}`  |
+| `show_ids`    | No       | Show stable IDs in detail mode. `{"type":"boolean"}` |
 
 ## remove_script_environment
 
 **Remove Global Script Environment Variable** · Risk: **destructive**
 
-Removes a live RouterOS `:global` script variable (`/system script environment remove [find name=...]`) — useful for clearing stale script locks or cached state without rebooting the router. Inspect existing variables first with list_script_environment.
+Remove one live RouterOS global variable by exact name. Use list_script_environment with show_ids to check the current stable ID. A script may recreate the variable after removal.
 
-| Parameter | Required | Definition                                               |
-| --------- | -------- | -------------------------------------------------------- |
-| `name`    | Yes      | Exact global variable name to remove `{"type":"string"}` |
+| Parameter | Required | Definition                                                                                                       |
+| --------- | -------- | ---------------------------------------------------------------------------------------------------------------- |
+| `name`    | Yes      | Exact global variable name to remove `{"type":"string","minLength":1}`                                           |
+| `id`      | No       | Only remove the named variable if it still has this stable ID. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
 
 ## list_script_jobs
 

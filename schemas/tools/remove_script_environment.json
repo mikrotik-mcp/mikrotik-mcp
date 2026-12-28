@@ -5,7 +5,13 @@
   "properties": {
     "name": {
       "type": "string",
+      "minLength": 1,
       "description": "Exact global variable name to remove"
+    },
+    "id": {
+      "description": "Only remove the named variable if it still has this stable ID.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
     }
   },
   "required": ["name"]

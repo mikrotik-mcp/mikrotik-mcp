@@ -315,6 +315,41 @@ test("7.25.3 discards UPS comments on add, copy and edit", async () => {
   ).toContain("ignores UPS");
   expect(command).not.toHaveBeenCalled();
 });
+test("script environment IDs survive value masking and 7.25.3 rejects discarded comments", async () => {
+  const menu = "/system/script/environment";
+  Object.assign(version, { minor: 25, patch: 3 });
+  expect(
+    await run("edit_routeros_item", {
+      menu,
+      id: "*A",
+      confirm_target: `${menu} *A`,
+      properties: { comment: "example" },
+    }),
+  ).toContain("ignores");
+  const tool = "list_script_environment";
+  expect(await run(tool, { format: "environment", show_ids: true })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce('*A name="apiKey" value="sensitive"')
+    .mockResolvedValueOnce("*A name=apiKey");
+  const result = await run(tool, { show_ids: true });
+  expect(result).toContain("*A name=apiKey");
+  expect(result).not.toContain("sensitive");
+  expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([
+    "/system script environment print detail show-ids",
+    "/system script environment print terse show-ids proplist=name",
+  ]);
+  version.major = 6;
+  try {
+    command.mockResolvedValueOnce(".id=*B;name=flag;value=on");
+    expect(await run(tool, { show_ids: true })).toContain(".id=*B");
+    expect(command.mock.calls.at(-1)?.[0]).toContain("/system script environment print as-value");
+    expect(command.mock.calls.at(-1)?.[0]).not.toContain("show-ids");
+  } finally {
+    version.major = 7;
+  }
+});
+
 test("7.25.3 ignores IPsec policy group comments on create and edit", async () => {
   Object.assign(version, { minor: 25, patch: 3 });
   const menu = "/ip/ipsec/policy/group";

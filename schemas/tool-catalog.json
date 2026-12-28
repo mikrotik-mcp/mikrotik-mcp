@@ -11402,7 +11402,8 @@
                   },
                   "value": {
                     "type": "string",
-                    "pattern": "^[A-Za-z0-9_.-]{1,128}$"
+                    "pattern": "^[A-Za-z0-9_.:/ -]{1,128}$",
+                    "description": "Non-secret scalar. RouterOS infers the type even for quoted text. Use canonical values such as true, 5 or 00:05:00. The saved representation is checked after writing."
                   }
                 },
                 "required": ["action", "name", "value"],
@@ -68665,7 +68666,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Lists live RouterOS global script variables (`/system script environment print detail`) — inspect runtime state, locks, counters, or cached alert text stored in `:global` variables by scripts and schedulers. Use format=environment for /environment print with native values. name_filter is only available in detail mode. If the output may contain credentials, only variable names are shown.",
+      "description": "Lists live RouterOS global script variables (`/system script environment print detail`) — inspect runtime state, locks, counters, or cached alert text stored in `:global` variables by scripts and schedulers. Use format=environment for /environment print with native values. Use show_ids in detail mode for stable IDs. name_filter is only available in detail mode. If the output may contain credentials, only variable names are shown.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -68677,6 +68678,10 @@
           "format": {
             "type": "string",
             "enum": ["detail", "environment"]
+          },
+          "show_ids": {
+            "description": "Show stable IDs in detail mode.",
+            "type": "boolean"
           }
         }
       }
@@ -68690,14 +68695,20 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Removes a live RouterOS `:global` script variable (`/system script environment remove [find name=...]`) — useful for clearing stale script locks or cached state without rebooting the router. Inspect existing variables first with list_script_environment.",
+      "description": "Remove one live RouterOS global variable by exact name. Use list_script_environment with show_ids to check the current stable ID. A script may recreate the variable after removal.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "name": {
             "type": "string",
+            "minLength": 1,
             "description": "Exact global variable name to remove"
+          },
+          "id": {
+            "description": "Only remove the named variable if it still has this stable ID.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
           }
         },
         "required": ["name"]

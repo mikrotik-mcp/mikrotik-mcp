@@ -2068,6 +2068,8 @@ export const routerConfigTools: ToolModule = [
           typeof changes.comment !== "string"
         )
           return "Error: Select only an operation from the menu preview.";
+        if (menu === "/system/script/environment" && (await isRouterOS7253(ctx)))
+          return "Error: RouterOS 7.25.3 ignores script environment comments.";
         return commentRow(cli(menu), id, changes.comment, ctx);
       }
       if (
